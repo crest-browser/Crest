@@ -1,7 +1,7 @@
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
 
 import {
-    AddContentScript,
     DiscardStagedLink,
     LoadAddress,
     MovePage,
@@ -15,11 +15,10 @@ import {
     TransientPresentation,
 } from "@crest/contracts";
 
-import { PresentationPickup } from "../animation/PresentationPickup";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
-import { firstPaintScript } from "./peek-paint";
 import { sampleAddress } from "./peek-sample";
+import type { PeekLayerModel } from "./PeekLayerModel.svelte";
 import { ShownPage } from "./ShownPage";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -35,88 +34,68 @@ export interface Peek {
     /** The Space the link was followed in, which Open In keeps the page in. */
     readonly spaceId: string;
     readonly url: string;
+    readonly source: DOMPointReadOnly | null;
 }
 
-/**
- * How a Peek goes, which the window says as it closes it, as Motion's
- * `AnimatePresence` told its leaving children with `custom`, and what it
- * hears once the Peek has gone, as its `onExitComplete`.
- */
+/** The presentation lifecycle shared by the window and each mounted Peek. */
 export interface PeekExit {
-    /** Whether the Peek goes back into its link, rather than at once, as one kept as a tab does. */
-    readonly animates: boolean;
-    readonly pickup: number;
+    readonly isPromoting: boolean;
+    returnsToSource(pageId: string): boolean;
+    mounted(pageId: string, layer: PeekLayerModel): () => void;
     onComplete(pageId: string): void;
 }
 
 // #endregion
 
 /**
- * The Peek a link opened over the page that followed it, as the Mac's
- * `BrowserPagePool` keeps it: it shows while that page's tab is the one the
- * window shows. A Peek that goes back into its link lets its page go once it
- * has, and one kept as a tab, or closed by its page, leaves at once. Open In
- * keeps its page as a tab of a Space, which the window then shows.
+ * Keeps a Peek with its source tab and Space, as the Mac's transient browsing
+ * coordinator does, and owns return-to-source and tab handoff.
  */
 export class WindowPeek implements PeekExit {
     // #region Variables
 
     private readonly session: Session;
     private readonly contents: WindowContents;
-    private readonly releasing = new Set<string>();
-    private shown = $state.raw<Peek | null>(null);
+    private readonly peeks = new SvelteMap<string, Peek>();
+    private readonly layers = new Map<string, PeekLayerModel>();
     private returning = $state.raw<Peek | null>(null);
-    private committedPage = $state<string | null>(null);
-    private paintedPage = $state<string | null>(null);
-    private exitAnimates = $state(true);
-    private exitPickup = 0;
-    private openings = 0;
+    private readonly committedPages = new SvelteMap<string, boolean>();
+    private readonly paintedPages = new SvelteMap<string, boolean>();
+    private readonly openings = new Map<string, string>();
+    private promoting = $state.raw<Peek | null>(null);
+    private interruption: AbortController | null = null;
 
-    /** The shown Peek's expired page identity, stable across unrelated reports. */
-    private readonly closedPageId = $derived.by(() => {
-        const peek = this.shown;
-        if (!peek) return null;
-        const state = this.session.state;
-        return state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId) ? peek.pageId : null;
-    });
-
-    /** The page to release when the Peek's source no longer belongs to this window. */
-    private readonly orphanPageId = $derived.by(() => {
-        const peek = this.shown;
-        if (!peek) return null;
-        void this.session.coreVersion;
-        return this.sourceAvailable(peek.spaceId, peek.sourceTabId) ? null : peek.pageId;
-    });
+    private get shown(): Peek | null {
+        const tabId = this.contents.tabId;
+        const spaceId = this.contents.space?.id;
+        return tabId && spaceId ? (this.peeks.get(this.sourceKey(spaceId, tabId)) ?? null) : null;
+    }
 
     /** Whether a Peek's page is being kept as a tab, so the new tab opens no page of its own until it has. */
     public readonly adopting = { current: false };
 
-    /** The Peek open over the page that followed its link, whether or not its tab shows now. */
+    /** The selected tab's Peek, or the outgoing Peek while it hands off to its tab. */
     public get peek(): Peek | null {
-        return this.shown;
+        return this.promoting ?? this.shown;
     }
 
     /** Whether the Peek shows: its link's tab is the one the window shows. */
     public get isShown(): boolean {
-        return this.shown !== null && this.shown.sourceTabId === this.contents.tabId;
+        return this.peek !== null;
     }
 
     /** Whether a Peek covers the toolbar, until one going back lands in its source tab. */
     public get coversToolbar(): boolean {
-        return this.isShown || (this.returning !== null && this.returning.sourceTabId === this.contents.tabId);
+        return this.shown !== null || (this.returning !== null && this.returning.sourceTabId === this.contents.tabId);
     }
 
     /** The page the window's page commands act on while the Peek shows, or null. */
     public get commandPageId(): string | null {
-        return this.isShown ? (this.shown?.pageId ?? null) : null;
+        return this.promoting ? null : (this.shown?.pageId ?? null);
     }
 
-    public get animates(): boolean {
-        return this.exitAnimates;
-    }
-
-    public get pickup(): number {
-        return this.exitPickup;
+    public get isPromoting(): boolean {
+        return this.promoting !== null;
     }
 
     // #endregion
@@ -155,22 +134,22 @@ export class WindowPeek implements PeekExit {
 
     /** The engine committed the Peek's first navigation. */
     public committed(pageId: string): void {
-        if (pageId === this.shown?.pageId) this.committedPage = pageId;
+        if ([...this.peeks.values()].some((peek) => peek.pageId === pageId)) this.committedPages.set(pageId, true);
     }
 
     /** The Peek's page painted its first frame. */
     public painted(pageId: string): void {
-        if (pageId === this.shown?.pageId) this.paintedPage = pageId;
+        if ([...this.peeks.values()].some((peek) => peek.pageId === pageId)) this.paintedPages.set(pageId, true);
     }
 
     /** Whether the engine committed the Peek's page `pageId`. */
     public hasCommitted(pageId: string): boolean {
-        return this.committedPage === pageId || this.session.guests?.committed.has(pageId) === true;
+        return this.committedPages.has(pageId) || this.session.guests?.committed.has(pageId) === true;
     }
 
     /** Whether the Peek's page `pageId` painted. */
     public hasPainted(pageId: string): boolean {
-        return this.paintedPage === pageId || this.session.guests?.painted.has(pageId) === true;
+        return this.paintedPages.has(pageId) || this.session.guests?.painted.has(pageId) === true;
     }
 
     /** Floats the sample Peek over the Settings tab the window shows, as the Mac's Test Peek does. */
@@ -182,7 +161,12 @@ export class WindowPeek implements PeekExit {
             tab?.nativeView === NativeView.settings &&
             !SpaceAccess.shared.isLocked(this.session.core, space)
         ) {
-            void this.present(space.id, tab.id, null, sampleAddress, null);
+            const action = document.activeElement;
+            const bounds = action instanceof HTMLButtonElement ? action.getBoundingClientRect() : null;
+            const source = bounds
+                ? new DOMPointReadOnly(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+                : null;
+            void this.present(space.id, tab.id, null, sampleAddress, null, source);
         }
     }
 
@@ -192,12 +176,12 @@ export class WindowPeek implements PeekExit {
         sourcePageId: string | null,
         url: string,
         stagedLinkId: string | null,
+        source: DOMPointReadOnly | null = null,
     ): Promise<void> {
-        const attempt = ++this.openings;
-        // A link followed while a Peek is open takes its place.
-        this.close(false);
         const { core, workspaceId, windowId } = this.session;
         const pageId = crypto.randomUUID();
+        const key = this.sourceKey(spaceId, sourceTabId);
+        this.openings.set(key, pageId);
         try {
             await core.send(
                 OpenPage({
@@ -211,6 +195,7 @@ export class WindowPeek implements PeekExit {
                 }),
             );
         } catch {
+            this.endOpening(key, pageId);
             this.discardLink(sourcePageId, stagedLinkId);
             return;
         }
@@ -219,24 +204,25 @@ export class WindowPeek implements PeekExit {
             try {
                 await core.send(StageLink({ pageId, sourcePageId, stagedLinkId, url }));
             } catch {
+                this.endOpening(key, pageId);
                 this.discardLink(sourcePageId, stagedLinkId);
                 this.release(pageId);
                 return;
             }
         }
-        if (attempt !== this.openings || !this.sourceAvailable(spaceId, sourceTabId)) {
+        if (!this.endOpening(key, pageId) || !this.sourceAvailable(spaceId, sourceTabId)) {
             this.release(pageId);
             return;
         }
-        this.exitAnimates = true;
-        this.shown = { pageId, sourcePageId, sourceTabId, spaceId, url };
-        if (this.session.shell) {
-            await core
-                .request(AddContentScript({ pageId, source: firstPaintScript, mainFrameOnly: true }))
-                .catch(() => false);
-            if (this.shown?.pageId !== pageId) return;
-        }
+        const previous = this.peeks.get(key);
+        if (previous) this.remove(previous);
+        this.peeks.set(key, { pageId, sourcePageId, sourceTabId, spaceId, url, source });
         void core.send(LoadAddress({ pageId, url })).catch(() => undefined);
+    }
+
+    private endOpening(sourceKey: string, pageId: string): boolean {
+        if (this.openings.get(sourceKey) !== pageId) return false;
+        return this.openings.delete(sourceKey);
     }
 
     // #endregion
@@ -246,39 +232,67 @@ export class WindowPeek implements PeekExit {
     /** Closes the Peek from the keyboard, as Esc and Close Tab do while it shows; answers whether one showed. */
     public closeFromKeyboard(): boolean {
         if (!this.isShown) return false;
-        this.close(true, true, PresentationPickup.peekShortcut);
+        this.close();
         return true;
     }
 
     /** Closes the Peek from its own close control. */
     public closeFromPointer(): void {
-        this.close(true, true, PresentationPickup.peekPointer);
+        this.close();
     }
 
     /** A Peek that went back into its link lets its page go once it has. */
     public onComplete(pageId: string): void {
-        if (this.returning?.pageId === pageId) this.returning = null;
-        if (this.releasing.delete(pageId)) this.release(pageId);
+        if (this.returning?.pageId !== pageId) return;
+        this.returning = null;
+        this.release(pageId);
     }
 
-    private close(animated: boolean, releases = true, pickup = 0): void {
+    public returnsToSource(pageId: string): boolean {
+        return this.returning?.pageId === pageId;
+    }
+
+    public mounted(pageId: string, layer: PeekLayerModel): () => void {
+        this.layers.set(pageId, layer);
+        return () => {
+            if (this.layers.get(pageId) === layer) this.layers.delete(pageId);
+        };
+    }
+
+    private close(): void {
+        if (this.promoting) {
+            // Escape cancels capture before promotion. Once the core owns the
+            // new tab, its live page still needs to meet the traveling still.
+            this.interruption?.abort();
+            return;
+        }
         const current = this.shown;
         if (!current) return;
-        this.exitAnimates = animated;
-        this.exitPickup = pickup;
-        if (animated) this.returning = current;
-        if (releases && animated) this.releasing.add(current.pageId);
-        if (releases && !animated) this.release(current.pageId);
-        this.shown = null;
-        // The keyboard goes back to the page beneath.
-        requestAnimationFrame(() => ShownPage.focus());
+        if (this.returning) this.onComplete(this.returning.pageId);
+        this.returning = current;
+        this.openings.delete(this.sourceKey(current.spaceId, current.sourceTabId));
+        this.remove(current, false);
+        requestAnimationFrame(() => {
+            if (!this.isShown) ShownPage.focus();
+        });
     }
 
-    /** A Peek whose page closed itself, or whose link's tab left, goes at once. */
+    private remove(peek: Peek, releases = true): void {
+        const key = this.sourceKey(peek.spaceId, peek.sourceTabId);
+        if (this.peeks.get(key) === peek) this.peeks.delete(key);
+        if (releases) this.release(peek.pageId);
+    }
+
+    /** A Peek whose page closed itself, or whose link's tab left, goes at once even offscreen. */
     private closeWhenGone(): void {
-        const closedPageId = this.closedPageId;
-        const orphanPageId = this.orphanPageId;
-        if (closedPageId || orphanPageId) untrack(() => this.close(false, closedPageId === null));
+        const state = this.session.state;
+        const promoting = this.promoting;
+        for (const peek of this.peeks.values()) {
+            if (peek === promoting) continue;
+            const closed = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
+            const orphaned = !this.sourceAvailable(peek.spaceId, peek.sourceTabId);
+            if (closed || orphaned) untrack(() => this.remove(peek, !closed));
+        }
     }
 
     // #endregion
@@ -292,9 +306,17 @@ export class WindowPeek implements PeekExit {
     public async promote(spaceId: string): Promise<void> {
         const current = this.shown;
         if (!current || this.adopting.current) return;
+        const layer = this.layers.get(current.pageId);
+        const interruption = new AbortController();
+        this.interruption = interruption;
         this.adopting.current = true;
+        this.promoting = current;
         const { core, workspaceId, windowId } = this.session;
+        let kept = false;
         try {
+            await layer?.preparePromotion(interruption.signal);
+            if (interruption.signal.aborted || this.shown !== current) return;
+            this.interruption = null;
             await core.send(
                 PromoteTransientPage({
                     workspaceId,
@@ -306,19 +328,39 @@ export class WindowPeek implements PeekExit {
             );
             const outcome = core.state.promotedTransientPages.get(current.pageId);
             if (!outcome) return;
-            this.close(false, false);
-            await core
+            kept = true;
+            this.remove(current, false);
+            await tick();
+            const flight = layer?.flyToTab(outcome.tabId);
+            const adopted = await core
                 .send(
                     outcome.adoptsPage
                         ? MovePage({ pageId: current.pageId, workspaceId, spaceId, tabId: outcome.tabId, windowId })
                         : ReleasePage({ pageId: current.pageId, keepsState: false }),
                 )
-                .catch(() => undefined);
+                .then(
+                    () => outcome.adoptsPage,
+                    () => {
+                        this.release(current.pageId);
+                        return false;
+                    },
+                );
+            this.adopting.current = false;
+            this.contents.entered();
+            await layer?.completePromotion(outcome.tabId, current.pageId, adopted, flight);
         } catch {
             // A refused promotion leaves the Peek as it was.
         } finally {
+            this.interruption = null;
+            this.promoting = null;
             this.adopting.current = false;
-            this.contents.entered();
+            if (kept) {
+                this.forgetReadiness(current.pageId);
+                requestAnimationFrame(() => ShownPage.focus());
+            } else {
+                layer?.resetPromotion();
+                this.contents.entered();
+            }
         }
     }
 
@@ -327,7 +369,13 @@ export class WindowPeek implements PeekExit {
     // #region Actions - Pages
 
     private release(pageId: string): void {
+        this.forgetReadiness(pageId);
         void this.session.core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
+    }
+
+    private forgetReadiness(pageId: string): void {
+        this.committedPages.delete(pageId);
+        this.paintedPages.delete(pageId);
     }
 
     private discardLink(sourcePageId: string | null, stagedLinkId: string | null): void {
@@ -342,6 +390,10 @@ export class WindowPeek implements PeekExit {
             !SpaceAccess.shared.isLocked(this.session.core, space) &&
             space.tabs.some((tab) => tab.id === tabId)
         );
+    }
+
+    private sourceKey(spaceId: string, tabId: string): string {
+        return `${spaceId}:${tabId}`;
     }
 
     /** The live pages of the cards the window shows. */

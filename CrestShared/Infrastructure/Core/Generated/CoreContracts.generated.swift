@@ -22890,6 +22890,10 @@ struct DesignLayout: Hashable, Sendable {
     static let utilityFanOffset = DesignLayout(tag: 67, name: "utilityFanOffset", points: 30)
     static let downloadControlStroke = DesignLayout(tag: 68, name: "downloadControlStroke", points: 2.5)
     static let findBarGap = DesignLayout(tag: 69, name: "findBarGap", points: 6)
+    static let peekControlHeight = DesignLayout(tag: 70, name: "peekControlHeight", points: 48)
+    static let peekDestinationWidth = DesignLayout(tag: 71, name: "peekDestinationWidth", points: 206)
+    static let peekControlGap = DesignLayout(tag: 72, name: "peekControlGap", points: 10)
+    static let peekCardRadius = DesignLayout(tag: 73, name: "peekCardRadius", points: 15)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22961,7 +22965,11 @@ struct DesignLayout: Hashable, Sendable {
         utilityFanSpace,
         utilityFanOffset,
         downloadControlStroke,
-        findBarGap
+        findBarGap,
+        peekControlHeight,
+        peekDestinationWidth,
+        peekControlGap,
+        peekCardRadius
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -23533,6 +23541,24 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: 100,
         scalesWithSidebarSlide: false
     )
+    static let peekTravel = DesignMotion(
+        tag: 54,
+        name: "peekTravel",
+        durationMilliseconds: 240,
+        bounce: 0.16,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekScrim = DesignMotion(
+        tag: 55,
+        name: "peekScrim",
+        durationMilliseconds: 220,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23588,7 +23614,9 @@ struct DesignMotion: Hashable, Sendable {
         recovery,
         sidebarScrollBubble,
         downloadFlightAppearance,
-        downloadFlightTravel
+        downloadFlightTravel,
+        peekTravel,
+        peekScrim
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -23737,6 +23765,9 @@ struct DesignOpacity: Hashable, Sendable {
     static let quietButtonPress = DesignOpacity(tag: 33, name: "quietButtonPress", alpha: 0.16)
     static let prominentButtonRest = DesignOpacity(tag: 34, name: "prominentButtonRest", alpha: 0.92)
     static let prominentButtonPress = DesignOpacity(tag: 35, name: "prominentButtonPress", alpha: 0.78)
+    static let peekScrim = DesignOpacity(tag: 36, name: "peekScrim", alpha: 0.34)
+    static let opaquePeekScrim = DesignOpacity(tag: 37, name: "opaquePeekScrim", alpha: 0.56)
+    static let peekBorder = DesignOpacity(tag: 38, name: "peekBorder", alpha: 0.16)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23774,7 +23805,10 @@ struct DesignOpacity: Hashable, Sendable {
         quietButtonHover,
         quietButtonPress,
         prominentButtonRest,
-        prominentButtonPress
+        prominentButtonPress,
+        peekScrim,
+        opaquePeekScrim,
+        peekBorder
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {

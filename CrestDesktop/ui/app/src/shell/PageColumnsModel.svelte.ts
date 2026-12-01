@@ -4,6 +4,7 @@ import { SidebarChromeLabel } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import type { Timing } from "../animation/MotionTypes";
+import { SpringAnimation } from "../animation/SpringAnimation";
 import { CardIdentities } from "./CardIdentities";
 import { CardSnapHold } from "./CardSnapHold";
 import { ColumnEntry } from "./ColumnEntry";
@@ -47,6 +48,8 @@ export class PageColumnsModel {
     private readonly source: PageColumnsSource;
     private readonly identities: CardIdentities;
     private readonly motion: RowMotion;
+    private readonly centers = new Map<HTMLElement, number>();
+    private readonly translations = new Map<HTMLElement, SpringAnimation>();
     private drawnMembers: readonly string[];
     private drawnPlaceholder: number | null;
     private snapsLayout = false;
@@ -64,6 +67,9 @@ export class PageColumnsModel {
     /** The transition timing settled for the current layout pass. */
     public transition = $state.raw<Timing>(tokens.chrome);
 
+    /** The column supplies motion so its embedded page keeps its committed viewport size. */
+    public readonly pageTransition = PageColumnsModel.instant;
+
     /** The stable identity keys and settle flag for the current card set. */
     private readonly identity = $derived.by(() => {
         const keys = this.identities.cards(this.source.cards.tabIds);
@@ -75,14 +81,9 @@ export class PageColumnsModel {
         return PointerHold.shared.isHeld;
     }
 
-    /** The live dragged shares for the current cards, or null while idle. */
-    private get dragged(): readonly number[] | null {
-        return this.draft.sharesFor(this.source.cards);
-    }
-
-    /** The active column shares, preferring an active divider drag over saved shares. */
+    /** The column shares, including a local width awaiting core publication. */
     private get shares(): readonly number[] {
-        return this.dragged ?? this.source.cards.shares;
+        return this.draft.sharesFor(this.source.cards) ?? this.source.cards.shares;
     }
 
     /** The drop placeholder index while an interactive lift aims at this window's cards, or null. */
@@ -101,9 +102,10 @@ export class PageColumnsModel {
         return placeholder === null ? this.shares : SplitColumnLayout.inserting(placeholder, this.shares);
     });
 
-    private readonly widths = $derived(
-        this.rowWidth > 0 ? SplitColumnLayout.widths(this.rowWidth, this.slotShares) : [],
-    );
+    private readonly widths = $derived.by(() => {
+        if (this.placeholder === null && this.draft.liveWidths) return this.draft.liveWidths;
+        return this.rowWidth > 0 ? SplitColumnLayout.widths(this.rowWidth, this.slotShares) : [];
+    });
 
     /** The ordered member, placeholder, and divider entries rendered in the row. */
     public readonly entries = $derived.by<readonly ColumnEntry[]>(() => {
@@ -172,6 +174,7 @@ export class PageColumnsModel {
         });
         $effect.pre(() => this.measureBeforeDraw());
         $effect(() => this.settleAfterDraw());
+        $effect(() => () => this.cancelTranslations());
     }
 
     // #endregion
@@ -180,7 +183,7 @@ export class PageColumnsModel {
 
     /** Focuses a card column when the row is interactive. */
     public focusCard(tabId: string, byPointer: boolean): void {
-        if (this.source.interactive) this.source.focus(tabId, byPointer);
+        if (this.source.interactive && (!byPointer || this.draft.active === null)) this.source.focus(tabId, byPointer);
     }
 
     // #endregion
@@ -200,7 +203,7 @@ export class PageColumnsModel {
     private measureBeforeDraw(): void {
         const members = this.source.cards.tabIds;
         const aimed = this.placeholder;
-        const dragging = this.dragged !== null;
+        const dragging = this.draft.active !== null || this.draft.committingPointer;
         const pointerHeld = this.held;
         const snapping = CardSnapHold.shared.isSnapping;
         const { settles } = this.identity;
@@ -222,7 +225,14 @@ export class PageColumnsModel {
                 pointerHeld || snapping,
             );
             this.snapsLayout = snaps && !membersChanged && !placeholderChanged;
-            if (!this.snapsLayout) this.motion.measure(this.row);
+            if (!this.snapsLayout) {
+                this.motion.measure(this.row);
+                this.centers.clear();
+                for (const column of this.row?.querySelectorAll<HTMLElement>(":scope > .page-column[data-tab-id]") ??
+                    []) {
+                    this.centers.set(column, this.centerOf(column));
+                }
+            }
             this.measured += 1;
         });
     }
@@ -230,9 +240,53 @@ export class PageColumnsModel {
     private settleAfterDraw(): void {
         void this.measured;
         untrack(() => {
-            if (this.snapsLayout) this.motion.snap();
-            else this.motion.settle(this.transition);
+            if (this.snapsLayout) {
+                this.motion.snap();
+                this.cancelTranslations();
+                return;
+            }
+            this.motion.settle(this.transition);
+            this.settleColumns();
         });
+    }
+
+    private centerOf(column: HTMLElement): number {
+        const box = column.getBoundingClientRect();
+        return box.left + box.width / 2;
+    }
+
+    private settleColumns(): void {
+        const timing = this.transition;
+        if (!("type" in timing)) {
+            this.cancelTranslations();
+            return;
+        }
+        for (const [column, center] of this.centers) {
+            const prior = this.translations.get(column);
+            const velocity = prior?.sample()?.velocity;
+            prior?.cancel();
+            this.translations.delete(column);
+            if (!column.isConnected || column.inert) continue;
+            const delta = center - this.centerOf(column);
+            if (Math.abs(delta) < 0.5 && !velocity?.[0]) continue;
+            const flight = new SpringAnimation(column);
+            this.translations.set(column, flight);
+            flight.play(
+                timing,
+                [delta],
+                [0],
+                ([x]) => ({ transform: `translateX(${x}px)` }),
+                velocity,
+                () => this.translations.delete(column),
+            );
+        }
+        this.centers.clear();
+    }
+
+    private cancelTranslations(): void {
+        for (const animation of this.translations.values()) animation.cancel();
+        this.translations.clear();
+        this.centers.clear();
     }
 
     private chooseTransition(

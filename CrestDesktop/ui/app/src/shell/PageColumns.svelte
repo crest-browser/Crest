@@ -71,13 +71,13 @@
         data-tab-id={slot.tabId}
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
-        in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.collection }}
-        out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
+        in:Presence.transition={{ pose: { opacity: 0 }, timing: model.transition }}
+        out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: model.transition }}
         onpointerdowncapture={() => model.focusCard(slot.tabId, false)}
         onfocusincapture={() => model.focusCard(slot.tabId, false)}
         onpointerenter={() => model.focusCard(slot.tabId, true)}
     >
-        {@render renderCard(slot.tabId, { focused, transition: model.transition })}
+        {@render renderCard(slot.tabId, { focused, transition: model.pageTransition })}
     </div>
 {/snippet}
 

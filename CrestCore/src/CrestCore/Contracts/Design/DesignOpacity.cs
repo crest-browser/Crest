@@ -109,6 +109,15 @@ public sealed class DesignOpacity {
     /// The prominent button's fill while pressed.
     public static readonly DesignOpacity ProminentButtonPress = new(name: "prominentButtonPress", alpha: 0.78);
 
+    /// The dimming behind a committed Peek with a pointer.
+    public static readonly DesignOpacity PeekScrim = new(name: "peekScrim", alpha: 0.34);
+
+    /// The dimming behind a committed Peek when transparency is reduced.
+    public static readonly DesignOpacity OpaquePeekScrim = new(name: "opaquePeekScrim", alpha: 0.56);
+
+    /// The white stroke over a pointer Peek's page edge.
+    public static readonly DesignOpacity PeekBorder = new(name: "peekBorder", alpha: 0.16);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
@@ -116,7 +125,7 @@ public sealed class DesignOpacity {
         DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
         CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
-        ProminentButtonRest, ProminentButtonPress
+        ProminentButtonRest, ProminentButtonPress, PeekScrim, OpaquePeekScrim, PeekBorder
     ];
 
     #endregion

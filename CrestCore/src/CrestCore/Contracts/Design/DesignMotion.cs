@@ -187,6 +187,14 @@ public sealed class DesignMotion {
     public static readonly DesignMotion PeekDismissal = new(
         name: "peekDismissal", durationMilliseconds: 160, bounce: SnappyBounce);
 
+    /// A Peek traveling between its source and its resting place, at the default pace.
+    public static readonly DesignMotion PeekTravel = new(
+        name: "peekTravel", durationMilliseconds: 240, bounce: 0.16);
+
+    /// The scrim arriving behind a Peek in a pointer window.
+    public static readonly DesignMotion PeekScrim = new(
+        name: "peekScrim", durationMilliseconds: 220, bounce: SmoothBounce);
+
     /// Updating a favicon-derived palette or comparable content state.
     public static readonly DesignMotion Palette = new(
         name: "palette", durationMilliseconds: 140, ease: DesignMotionEase.EaseInOut);
@@ -313,7 +321,7 @@ public sealed class DesignMotion {
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
-        Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel
+        Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim
     ];
 
     #endregion

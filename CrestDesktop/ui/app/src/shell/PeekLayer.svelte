@@ -6,8 +6,8 @@
     import { untrack } from "svelte";
 
     import { PeekLabel, SettingsSection } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
-    import { Presence } from "../animation/Presence";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
@@ -25,16 +25,20 @@
     const stackExit = model.motion.leave;
 </script>
 
-<div class={`peek-layer${props.hidden ? " hidden" : ""}`} inert={props.hidden} aria-hidden={props.hidden || undefined}>
+<div
+    class="peek-layer"
+    class:hidden={props.hidden || model.unpicturedHandoff}
+    inert={props.hidden}
+    aria-hidden={props.hidden || undefined}
+>
     <div
         class="peek-scrim"
         style:background={model.scrimBackground}
         aria-hidden="true"
         onclick={() => model.close()}
-        in:Presence.transition={model.motion.scrimEntrance}
-        out:Presence.transition={model.motion.scrimExit(props.exit)}
     ></div>
     <div
+        bind:this={model.stack}
         class="peek-stack"
         role="dialog"
         aria-modal={!props.hidden || undefined}
@@ -43,23 +47,24 @@
         aria-label={model.sourceLabel}
         onkeydown={(event) => model.keyDown(event)}
         style:--peek-share={model.share}
-        onintrostart={() => model.beginMoving()}
-        onintroend={() => model.endMoving()}
-        onoutrostart={() => model.beginMoving()}
-        onoutroend={() => model.endMoving()}
         in:stackEntrance
-        out:stackExit={props.exit}
+        out:stackExit
     >
-        <div class="peek-bar">
+        <div class="peek-bar" inert={model.isPromoting}>
             <button
                 class="peek-close"
                 aria-label={PeekLabel.close.text}
                 title={PeekLabel.closeHelp.text}
                 onclick={() => model.close()}
             >
-                <SymbolIcon name="xmark" size={18} strokeWidth={2.4} />
+                <SymbolIcon name="xmark" size={glyphs.toolbar.size} strokeWidth={glyphs.toolbar.strokeWidth} />
             </button>
-            <div class={`peek-destination${model.readsLight ? " reads-light" : ""}`} style:--peek-tint={model.barTint}>
+            <div
+                class="peek-destination"
+                class:reads-light={model.readsLight}
+                class:tinted={model.barTint}
+                style:--peek-tint={model.barTint}
+            >
                 <button
                     class="peek-open-in"
                     aria-label={PeekLabel.openIn.text}
@@ -75,7 +80,7 @@
                             size={22}
                         />
                     {:else}
-                        <SymbolIcon name="square.grid.2x2" size={18} />
+                        <SymbolIcon name="square.grid.2x2" size={glyphs.toolbar.size} />
                     {/if}
                     <span>{PeekLabel.openIn.text}</span>
                 </button>
@@ -88,11 +93,15 @@
                     title={PeekLabel.openInAnotherSpace.text}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
                 >
-                    <SymbolIcon name="chevron.down" size={13} strokeWidth={2.6} />
+                    <SymbolIcon
+                        name="chevron.down"
+                        size={glyphs.menuAccessory.size}
+                        strokeWidth={glyphs.menuAccessory.strokeWidth}
+                    />
                 </button>
             </div>
         </div>
-        <div class="peek-card">
+        <div bind:this={model.card} class="peek-card" inert={model.isPromoting}>
             {#if model.guest}
                 <div class="peek-loading">
                     {#if model.loadingStatus}
@@ -103,13 +112,12 @@
                     {/if}
                 </div>
             {/if}
-            {#if model.content}
+            {#if model.content && model.atRest && !model.handedOff}
                 <embed
                     bind:this={model.element}
                     class="page-frame"
                     type="application/x-chromium-surface-embed"
                     data-content-id={model.content}
-                    data-live-resize={model.liveResize}
                     tabindex={0}
                     aria-label={SettingsSection.peek.title}
                 />
@@ -126,6 +134,11 @@
                         ></iframe>
                     {/key}
                 {/if}
+            {/if}
+            {#if model.still}
+                <img class="peek-still" src={model.still} alt="" />
+            {:else if model.returnStill}
+                <img class="peek-still returning-only" src={model.returnStill} alt="" />
             {/if}
             <LinkHoverPreview hover={model.linkHover} />
         </div>

@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     NativeView,
     PagePhase,
@@ -9,14 +11,17 @@ import {
     SpaceWell,
     TextFormat,
 } from "@crest/contracts";
+import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
+import { PageStills } from "../spaces/PageStills";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PeekMotion } from "./PeekMotion";
+import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { Peek, PeekExit } from "./WindowPeek.svelte";
 
@@ -50,6 +55,7 @@ export class PeekLayerModel {
     // #region Static Variables
 
     private static readonly text = TextFormat.shared;
+    private static readonly stillWait = 1000;
 
     // #endregion
 
@@ -58,6 +64,7 @@ export class PeekLayerModel {
     private readonly layer: PeekLayerProps;
     private readonly surfaces: PeekSurfaces;
     private readonly links: LinkPreferencesModel;
+    private readonly loads = PageAddressLoads.withinWindow();
     private readonly pageId: string;
     private readonly page: PageState | undefined;
     private readonly framed: string | null | undefined;
@@ -68,7 +75,10 @@ export class PeekLayerModel {
     private framesElapsed: boolean;
     private paintWaitEnded: boolean;
     private showStatus: boolean;
-    private moving: boolean;
+    private receiveStill: ((url: string) => void) | undefined;
+    private stillBeforeCapture: string | null = null;
+    private requestStill = $state.raw<(() => void) | undefined>();
+    private capturedForReturn = false;
 
     /** The spring that animates the stack and scrim. */
     public readonly motion: PeekMotion;
@@ -78,6 +88,17 @@ export class PeekLayerModel {
 
     /** The document element, bound by the layer as it is mounted. */
     public element: HTMLEmbedElement | HTMLIFrameElement | undefined;
+    public stack = $state<HTMLElement>();
+    public card = $state<HTMLElement>();
+    public still = $state<string>();
+    public handedOff = $state(false);
+    public atRest = $state(false);
+
+    /** The picture of the embedded page that can travel back without resizing it. */
+    public get returnStill(): string | undefined {
+        void PageStills.shared.version;
+        return PageStills.shared.still(this.pageId)?.url;
+    }
 
     /** The Space the link came from. */
     public readonly space: SpaceState | null;
@@ -102,8 +123,14 @@ export class PeekLayerModel {
     /** The bar's CSS tint, when the Space has one. */
     public readonly barTint: string | undefined;
 
-    /** Whether to let the native surface resize with the card. */
-    public readonly liveResize: string | undefined;
+    public get isPromoting(): boolean {
+        return this.layer.exit?.isPromoting ?? false;
+    }
+
+    /** The tab's own loading surface takes over if the guest could not supply a still. */
+    public get unpicturedHandoff(): boolean {
+        return this.handedOff && !this.still;
+    }
 
     /** What assistive technologies call the dialog. */
     public get sourceLabel(): string {
@@ -160,24 +187,35 @@ export class PeekLayerModel {
         this.live = $derived(this.page?.phase === PagePhase.live);
         this.canReveal = $derived(
             this.guest
-                ? !!this.page?.live.failure || (this.framesElapsed && (this.layer.painted || this.paintWaitEnded))
+                ? !!this.page?.live.failure ||
+                      (this.framesElapsed &&
+                          (this.layer.painted ||
+                              this.paintWaitEnded ||
+                              (!!this.page?.live.url && this.loads?.reveals(this.page) === true)))
                 : !!this.page?.live.url,
         );
         this.loadedFrame = $state<HTMLIFrameElement>();
         this.showStatus = $state(false);
-        this.moving = $state(false);
         this.content = $state<string | null>(null);
         this.element = $state<HTMLEmbedElement | HTMLIFrameElement>();
         this.frame = $derived(!this.layer.session.shell ? this.framed : undefined);
         this.share = $derived(this.layer.session.appearance.current.peekSize);
         this.readsLight = $derived(this.tint?.textTone.readsLight ?? false);
         this.barTint = $derived(this.tint ? BrandColorStyle.css(this.tint.picked.colors[0]) : undefined);
-        this.liveResize = $derived(this.moving ? "" : undefined);
         this.links = new LinkPreferencesModel(this.layer);
-        this.motion = new PeekMotion(layer.session.appearance);
+        this.motion = new PeekMotion(
+            layer.session.appearance,
+            layer.peek,
+            () => !!layer.exit?.returnsToSource(this.pageId),
+            () => this.settle(),
+        );
         $effect(() => {
             const pageId = this.pageId;
-            return () => this.layer.exit?.onComplete(pageId);
+            const unmount = this.layer.exit?.mounted(pageId, this);
+            return () => {
+                unmount?.();
+                this.layer.exit?.onComplete(pageId);
+            };
         });
         $effect(() => this.findSurface());
         $effect(() => {
@@ -185,11 +223,19 @@ export class PeekLayerModel {
                 return this.layer.session.guests?.holdEscape(this.pageId, () => this.layer.onEscape());
         });
         $effect(() => {
-            if (this.content) this.element?.focus();
+            if (this.layer.hidden) return;
+            const focus = this.isPromoting ? this.stack : this.content ? this.element : undefined;
+            focus?.focus({ preventScroll: true });
         });
         $effect(() => this.waitForPaint());
         $effect(() => this.waitForStatus());
         $effect(() => this.reveal());
+        $effect(() => this.captureForReturn());
+        $effect(() => this.readStill());
+        $effect(() => {
+            const capture = this.requestStill;
+            if (capture && this.element && this.canReveal) untrack(capture);
+        });
     }
 
     // #endregion
@@ -219,19 +265,109 @@ export class PeekLayerModel {
         this.layer.menus.openBelow(button, PeekDestinationMenu({ workspaceId: this.layer.session.workspaceId }));
     }
 
-    /** Tells the native surface it is moving with the stack. */
-    public beginMoving(): void {
-        this.moving = true;
-    }
-
-    /** Tells the native surface the stack has settled. */
-    public endMoving(): void {
-        this.moving = false;
-    }
-
     /** Records that the fallback document loaded in its current frame. */
     public loaded(event: Event): void {
         if (event.currentTarget instanceof HTMLIFrameElement) this.loadedFrame = event.currentTarget;
+    }
+
+    // #endregion
+
+    // #region Actions - Keeping a page
+
+    private settle(): void {
+        this.atRest = true;
+    }
+
+    private captureForReturn(): void {
+        const card = this.card;
+        if (!this.layer.session.shell || !card || !this.element || !this.canReveal || this.capturedForReturn) return;
+        this.capturedForReturn = true;
+        this.capture(card);
+    }
+
+    private capture(card: HTMLElement): void {
+        const stills = PageStills.shared;
+        const unshow = stills.showing(card, this.pageId);
+        stills.leaving(this.layer.session.core);
+        unshow();
+    }
+
+    /** Captures the already-drawing guest before the core changes which tab owns it. */
+    public async preparePromotion(signal: AbortSignal): Promise<void> {
+        const card = this.card;
+        if (!this.layer.session.shell || !card || signal.aborted) return;
+        const stills = PageStills.shared;
+        const id = this.pageId;
+        this.stillBeforeCapture = stills.still(id)?.url ?? null;
+        const url = await new Promise<string | undefined>((resolve) => {
+            const done = (picture?: string): void => {
+                clearTimeout(timeout);
+                signal.removeEventListener("abort", abort);
+                this.requestStill = undefined;
+                this.receiveStill = undefined;
+                resolve(picture);
+            };
+            const abort = (): void => done();
+            const timeout = setTimeout(abort, PeekLayerModel.stillWait);
+            signal.addEventListener("abort", abort, { once: true });
+            this.requestStill = () => {
+                this.requestStill = undefined;
+                this.receiveStill = done;
+                this.capture(card);
+            };
+        });
+        if (!signal.aborted) this.still = url;
+    }
+
+    private readStill(): void {
+        const stills = PageStills.shared;
+        void stills.version;
+        const still = stills.still(this.pageId);
+        if (still && this.stillBeforeCapture !== still.url) this.receiveStill?.(still.url);
+    }
+
+    /** Keeps the decoded page on screen while the normal embed takes over. */
+    public flyToTab(tabId: string): Promise<void> | undefined {
+        this.handedOff = true;
+        const destination = this.destinationFrame(tabId);
+        if (!destination) this.still = undefined;
+        if (!this.still || !this.stack || !this.card || !destination) return;
+        const row = document.querySelector<HTMLElement>(`.tab-row[data-motion-tab="${CSS.escape(tabId)}"]`);
+        const animation = this.motion.promote(this.stack, this.card, destination.getBoundingClientRect(), row);
+        if (!animation) return;
+        return animation.finished.then(
+            () => undefined,
+            () => undefined,
+        );
+    }
+
+    /** Waits for the new embed's frame and the flight before removing the still. */
+    public async completePromotion(
+        tabId: string,
+        pageId: string,
+        adopted: boolean,
+        flight?: Promise<void>,
+    ): Promise<void> {
+        if (!this.still || !adopted) {
+            await flight;
+            return;
+        }
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        const frame = this.destinationFrame(tabId);
+        const drawn = frame?.matches("embed") ? PageStills.shared.drawn(this.layer.session.core, pageId) : undefined;
+        await Promise.all([flight, drawn]);
+    }
+
+    public resetPromotion(): void {
+        this.still = undefined;
+    }
+
+    private destinationFrame(tabId: string): HTMLElement | null {
+        const column = `.space-content-page.live .page-column[data-tab-id="${CSS.escape(tabId)}"]`;
+        return (
+            document.querySelector<HTMLElement>(`${column} .page-frame:not([data-hidden])`) ??
+            document.querySelector<HTMLElement>(`${column} .page-card`)
+        );
     }
 
     // #endregion
@@ -275,7 +411,7 @@ export class PeekLayerModel {
     private reveal(): (() => void) | undefined {
         const embed = this.element;
         if (!embed || !this.canReveal || (embed instanceof HTMLIFrameElement && this.loadedFrame !== embed)) return;
-        const { duration, css: easing } = Timed.of({ duration: 0.12, ease: "easeOut" });
+        const { duration, css: easing } = Timed.of(motion.contentReveal);
         const reveal = embed.animate([{ opacity: 0 }, { opacity: 1 }], {
             duration: Timed.reducesMotion() ? 0 : duration,
             delay: this.guest || Timed.reducesMotion() ? 0 : 34,

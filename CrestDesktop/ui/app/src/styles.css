@@ -794,6 +794,11 @@ button {
     position: relative;
     min-width: 0;
     min-height: 0;
+    --peek-margin: var(--crest-space-extraExtraLarge);
+    --peek-control-height: var(--crest-layout-peek-control-height);
+    --peek-gap: var(--crest-layout-peek-control-gap);
+    --peek-glass: light-dark(var(--crest-material-glass-light), var(--crest-material-glass-dark));
+    --peek-glass-edge: light-dark(var(--crest-material-glass-edge-light), var(--crest-material-glass-edge-dark));
 }
 
 .peek-layer.hidden {
@@ -804,46 +809,49 @@ button {
     position: absolute;
     inset: 0;
     border-radius: var(--page-corner);
-    background: rgb(0 0 0 / 0.34);
+    background: rgb(0 0 0 / var(--crest-opacity-peek-scrim));
     pointer-events: auto;
 }
 
 .peek-stack {
     position: absolute;
-    inset: calc(24px + (100% - 48px - 58px) * (1 - var(--peek-share, 1)) / 2)
-        calc(24px + (100% - 48px) * (1 - var(--peek-share, 1)) / 2);
+    inset: calc(
+            var(--peek-margin) + (100% - 2 * var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
+                (1 - var(--peek-share, 1)) / 2
+        )
+        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 10px;
+    gap: var(--peek-gap);
     pointer-events: none;
 }
 
 .peek-bar {
     flex: none;
     display: flex;
-    gap: 10px;
-    width: 264px;
-    height: 48px;
+    gap: var(--peek-gap);
+    width: calc(var(--peek-control-height) + var(--peek-gap) + var(--crest-layout-peek-destination-width));
+    max-width: 100%;
+    height: var(--peek-control-height);
     pointer-events: auto;
 }
 
 .peek-close,
 .peek-destination {
     border: 0;
-    color: rgb(0 0 0 / 0.85);
-    background: rgb(255 255 255 / 0.62);
+    color: var(--crest-display-ink);
+    background: var(--peek-glass);
     box-shadow:
-        inset 0 0 0 0.5px rgb(255 255 255 / 0.7),
-        0 0 0 0.5px rgb(0 0 0 / 0.12),
-        0 6px 18px rgb(0 0 0 / 0.18);
-    backdrop-filter: blur(16px) saturate(1.6);
+        inset 0 0 0 var(--crest-layout-address-editing-stroke) var(--peek-glass-edge),
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
 }
 
 .peek-close {
     flex: none;
-    width: 48px;
-    height: 48px;
+    width: var(--peek-control-height);
+    height: var(--peek-control-height);
     display: grid;
     place-items: center;
     border-radius: 50%;
@@ -854,13 +862,13 @@ button {
     min-width: 0;
     display: flex;
     align-items: center;
-    border-radius: 24px;
+    border-radius: var(--crest-radius-panel);
     overflow: hidden;
-    background: linear-gradient(var(--peek-tint, transparent), var(--peek-tint, transparent)), rgb(255 255 255 / 0.62);
+    background: linear-gradient(var(--peek-tint, transparent), var(--peek-tint, transparent)), var(--peek-glass);
 }
 
 .peek-destination.reads-light {
-    color: rgb(255 255 255 / 0.95);
+    color: var(--crest-cream);
 }
 
 .peek-open-in {
@@ -869,8 +877,8 @@ button {
     height: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 0 0 16px;
+    gap: var(--crest-space-small);
+    padding-inline-start: var(--crest-space-large);
     justify-content: center;
     border: 0;
     background: transparent;
@@ -881,15 +889,14 @@ button {
 
 .peek-destination-separator {
     flex: none;
-    width: 0.5px;
-    height: 22px;
-    background: currentColor;
-    opacity: 0.16;
+    width: var(--crest-layout-address-editing-stroke);
+    height: 50%;
+    background: var(--crest-divider);
 }
 
 .peek-destination-menu {
     flex: none;
-    width: 48px;
+    width: var(--peek-control-height);
     height: 100%;
     display: grid;
     place-items: center;
@@ -901,7 +908,13 @@ button {
 .peek-close:hover,
 .peek-open-in:hover,
 .peek-destination-menu:hover {
-    background-color: rgb(var(--primary-rgb) / 0.06);
+    background-color: color-mix(in srgb, currentColor calc(100% * var(--crest-opacity-hover)), transparent);
+}
+
+.peek-close:active,
+.peek-open-in:active,
+.peek-destination-menu:active {
+    background-color: color-mix(in srgb, currentColor calc(100% * var(--crest-opacity-selection)), transparent);
 }
 
 .peek-card {
@@ -910,10 +923,9 @@ button {
     align-self: stretch;
     min-height: 0;
     overflow: hidden;
-    border-radius: 15px;
-    background: rgb(246 246 246 / 0.86);
-    box-shadow: 0 14px 56px rgb(0 0 0 / 0.34);
-    backdrop-filter: blur(30px) saturate(1.4);
+    border-radius: var(--crest-layout-peek-card-radius);
+    background: var(--crest-flyout);
+    box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
 }
 
@@ -922,15 +934,15 @@ button {
     inset: 0;
     display: grid;
     place-items: center;
-    background: light-dark(rgb(246 245 243), rgb(44 41 39));
+    background: var(--crest-flyout);
 }
 
 .peek-loading-status {
     display: grid;
     justify-items: center;
-    gap: 8px;
-    color: rgb(var(--primary-rgb) / 0.61);
-    font-size: 12px;
+    gap: var(--crest-space-small);
+    color: var(--crest-display-ink);
+    font: var(--crest-type-note);
 }
 
 .peek-spinner {
@@ -948,6 +960,26 @@ button {
     opacity: 0;
 }
 
+.peek-still {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.peek-still.returning-only {
+    visibility: hidden;
+}
+
+.peek-stack[data-returning] embed {
+    display: none;
+}
+
+.peek-stack[data-returning] .peek-still.returning-only {
+    visibility: visible;
+}
+
 /* The card's edge lies over its page. */
 .peek-card::after {
     content: "";
@@ -955,43 +987,30 @@ button {
     inset: 0;
     z-index: 1;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16);
+    box-shadow: inset 0 0 0 var(--crest-layout-address-editing-stroke)
+        rgb(255 255 255 / var(--crest-opacity-peek-border));
     pointer-events: none;
 }
 
-:where(:root[data-appearance="dark"]) {
-    .peek-close,
-    .peek-destination {
-        color: rgb(255 255 255 / 0.9);
-        background-color: rgb(47 47 45 / 0.8);
-        box-shadow:
-            inset 0 1px 2px rgb(255 255 255 / 0.14),
-            inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
-            0 4px 14px rgb(0 0 0 / 0.14);
-    }
-
-    .peek-destination {
-        background: linear-gradient(var(--peek-tint, transparent), var(--peek-tint, transparent)), rgb(47 47 45 / 0.8);
-    }
-
-    .peek-destination:not(.reads-light) {
-        color: rgb(0 0 0 / 0.85);
-    }
-
-    .peek-card {
-        background: rgb(36 36 38 / 0.86);
-    }
+.peek-destination.tinted:not(.reads-light) {
+    color: var(--crest-ink);
 }
 
 @media (prefers-reduced-transparency: reduce) {
     .peek-scrim {
-        background: rgb(0 0 0 / 0.56);
+        background: rgb(0 0 0 / var(--crest-opacity-opaque-peek-scrim));
     }
 
     .peek-card {
-        background: rgb(255 255 255);
         box-shadow: none;
-        backdrop-filter: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .peek-card,
+    .peek-close,
+    .peek-destination {
+        outline: var(--crest-layout-hairline) solid CanvasText;
     }
 }
 

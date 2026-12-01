@@ -227,6 +227,18 @@ public sealed class DesignLayout {
     /// Item spacing of the pointer find bar.
     public static readonly DesignLayout FindBarGap = new(name: "findBarGap", points: 6);
 
+    /// The height of a control in the Peek action bar.
+    public static readonly DesignLayout PeekControlHeight = new(name: "peekControlHeight", points: 48);
+
+    /// The width of the destination control in the Peek action bar.
+    public static readonly DesignLayout PeekDestinationWidth = new(name: "peekDestinationWidth", points: 206);
+
+    /// The space between the Peek card and its controls.
+    public static readonly DesignLayout PeekControlGap = new(name: "peekControlGap", points: 10);
+
+    /// The rounding of the floating Peek page.
+    public static readonly DesignLayout PeekCardRadius = new(name: "peekCardRadius", points: 15);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -241,7 +253,8 @@ public sealed class DesignLayout {
         SidebarScrollBubble, FeedbackCapsuleHeight, FeedbackCapsuleWidth, FeedbackInset, FeedbackInlinePadding,
         InfoBarWidth, InfoBarBlockPadding, InfoBarControlSize, FindFieldWidth, FindStatusWidth, FindBarHeight,
         FindBarInset, LinkStatusWidth, LinkStatusRadius, DownloadFlightWidth, DownloadFlightHeight, UtilityFanButton,
-        UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap
+        UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap,
+        PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius
     ];
 
     #endregion
