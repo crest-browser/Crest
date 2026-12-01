@@ -37,6 +37,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly ClosePreparations closePreparations;
     /// Erasing what every engine keeps for a profile.
     private readonly DataDeletions dataDeletions;
+    private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
+    private readonly HashSet<Guid> closedPrivateProfiles = [];
     /// Listing the sites that keep data in a profile's engines.
     private readonly SiteDataReads siteDataReads;
     /// Which Spaces this process may show.
@@ -160,7 +162,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         lock (gate) {
             var changes = new ChangeFeed();
             apply(changes);
-            pages.PruneOfferedWindows(new PageTurn(changes, Issue, closePreparations));
+            pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
+            PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(Issue);
             // Which pages windows show now, ending the Picture in Picture of
