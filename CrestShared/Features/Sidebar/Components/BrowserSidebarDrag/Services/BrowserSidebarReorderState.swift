@@ -410,7 +410,10 @@ final class BrowserSidebarReorderState {
     }
 
     private var pinnedGeometry: (layout: BrowserPinnedTabReorderLayout, frame: CGRect, emptyHeight: CGFloat)? {
-        guard let lift, let source = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) else { return nil }
+        guard let lift else { return nil }
+        // The dragged row can leave a recycled run before the grid takes it.
+        let source = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) ?? layout.sourceFrame
+        guard !source.isEmpty else { return nil }
         let section = BrowserSidebarReorderSection.tabs(placement: .pinned, folderID: nil)
         guard let zone = restingZone(for: section, inColumn: source) else { return nil }
         let ordered = section.rows(from: registeredRows(in: lift.item.spaceAssignment))
