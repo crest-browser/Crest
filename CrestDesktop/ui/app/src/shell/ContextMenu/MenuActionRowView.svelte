@@ -10,10 +10,11 @@
     let { row, panel, index }: { row: MenuActionRow; panel: MenuPanel; index: number } = $props();
 
     const keys = $derived(ShortcutKeys.menuText(row.keys));
+    const keyShortcuts = $derived(ShortcutKeys.accessibilityText(row.keys));
 </script>
 
-<MenuItemRow {panel} {index} enabled={row.isEnabled}>
+<MenuItemRow {panel} {index} {keyShortcuts} enabled={row.isEnabled}>
     <MenuIconView icon={row.icon} />
     <span class="context-menu-title">{row.title}</span>
-    {#if keys}<span class="context-menu-keys">{keys}</span>{/if}
+    {#if keys}<span class="context-menu-keys" aria-hidden="true">{keys}</span>{/if}
 </MenuItemRow>

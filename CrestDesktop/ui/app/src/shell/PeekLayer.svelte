@@ -13,6 +13,7 @@
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
+    import { SurfaceFocus } from "./SurfaceFocus";
 
     const props: PeekLayerProps = $props();
     const model = new PeekLayerModel(
@@ -36,7 +37,11 @@
     <div
         class="peek-stack"
         role="dialog"
+        aria-modal={!props.hidden || undefined}
+        tabindex="-1"
+        {@attach !props.hidden ? SurfaceFocus.hold(true, ".peek-close") : undefined}
         aria-label={model.sourceLabel}
+        onkeydown={(event) => model.keyDown(event)}
         style:--peek-share={model.share}
         onintrostart={() => model.beginMoving()}
         onintroend={() => model.endMoving()}
@@ -77,6 +82,7 @@
                 <span class="peek-destination-separator" aria-hidden="true"></span>
                 <button
                     class="peek-destination-menu"
+                    aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
                     title={PeekLabel.openInAnotherSpace.text}
@@ -104,7 +110,8 @@
                     type="application/x-chromium-surface-embed"
                     data-content-id={model.content}
                     data-live-resize={model.liveResize}
-                    tabindex={-1}
+                    tabindex={0}
+                    aria-label={SettingsSection.peek.title}
                 />
             {:else}
                 {#if model.frame}

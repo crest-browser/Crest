@@ -6,6 +6,7 @@
     import type { Downloads } from "../Downloads.svelte";
     import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+    import { SurfaceFocus } from "../shell/SurfaceFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { UtilityListModel } from "./UtilityListModel.svelte";
     import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -43,18 +44,23 @@
 </script>
 
 <!-- The list and its toolbar come and go at once, as the Mac's presentation swaps them. -->
-<section class="utility-list" aria-label={list.surface.title}>
+<div
+    class="utility-list"
+    role="dialog"
+    tabindex="-1"
+    aria-label={list.surface.title}
+    onkeydown={(event) => list.dismissFromKey(event)}
+    {@attach SurfaceFocus.hold(false, ".utility-search-input")}
+>
     <div class="utility-toolbar">
         <div class="utility-search">
             <SymbolIcon name="magnifyingglass" size={11} strokeWidth={2.25} class="utility-search-glyph" />
-            <!-- svelte-ignore a11y_autofocus -->
             <input
                 class="utility-search-input"
                 placeholder={list.surface.searchPrompt}
                 aria-label={list.surface.searchPrompt}
                 value={presentation.searchText}
                 spellcheck={false}
-                autofocus
                 oninput={(event) => presentation.search(event.currentTarget.value)}
                 onkeydown={(event) => list.handleSearchKeydown(event)}
             />
@@ -83,4 +89,4 @@
         {@const body = list.body}
         <body.component {...body.props} />
     {/if}
-</section>
+</div>

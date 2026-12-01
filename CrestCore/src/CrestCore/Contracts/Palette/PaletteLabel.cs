@@ -31,9 +31,15 @@ public sealed class PaletteLabel {
     /// The tooltip for leaving a scope.
     public static readonly PaletteLabel ShowAllResults = new(name: "showAllResults", text: "Show all results");
 
+    /// The number of current options a screen reader announces after ranking.
+    public static readonly PaletteLabel NoResults = new(name: "noResults", text: "No results");
+    public static readonly PaletteLabel OneResult = new(name: "oneResult", text: "1 result");
+    public static readonly PaletteLabel ResultCount = new(name: "resultCount", text: "%lld results");
+
     /// The labels in wire order.
     public static IReadOnlyList<PaletteLabel> All { get; } =
-        [DialogTitle, ResultsTitle, ProvidersTitle, Close, TabKey, AcceptCompletion, AcceptCompletionHelp, Placeholder, ShowAllResults];
+        [DialogTitle, ResultsTitle, ProvidersTitle, Close, TabKey, AcceptCompletion, AcceptCompletionHelp, Placeholder,
+            ShowAllResults, NoResults, OneResult, ResultCount];
 
     #endregion
 
@@ -43,7 +49,7 @@ public sealed class PaletteLabel {
     public string Name { get; }
 
     /// The English text and its catalog key.
-    [Localized]
+    [Localized(AllowsFormat = true)]
     public string Text { get; }
 
     #endregion

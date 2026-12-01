@@ -2,6 +2,7 @@
     import { untrack } from "svelte";
 
     import { Presence } from "../../animation/Presence";
+    import { RovingFocus } from "../../shell/RovingFocus";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import NotificationBadge from "./NotificationBadge.svelte";
@@ -22,7 +23,7 @@
     const fan = new UtilityFanModel(untrack(() => presentation));
 </script>
 
-<div class="utility-fan" aria-hidden={!fan.isExpanded}>
+<div class="utility-fan" inert={!fan.isExpanded} aria-hidden={!fan.isExpanded} {@attach RovingFocus.toolbar.attach()}>
     {#each fan.surfaces as surface, index (surface.name)}
         <button
             class={["utility-fan-button", fan.isSelected(surface) && "selected"]}

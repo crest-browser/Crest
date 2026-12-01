@@ -27,6 +27,8 @@
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
         readonly marked: boolean;
         readonly held: boolean;
+        /** Whether assistive technology hears the row as selected. */
+        readonly announcedSelected: boolean;
         /** Whether a lift carries this tab now. */
         readonly lifted: boolean;
         /** Whether a lift would land just above this row. */
@@ -71,6 +73,7 @@
         elements,
         marked,
         held,
+        announcedSelected,
         lifted,
         insertsBefore,
         aimedAround,
@@ -126,10 +129,9 @@
     );
 </script>
 
-<!-- svelte-ignore a11y_role_supports_aria_props -->
 <div
-    role="button"
-    tabindex="0"
+    role={elements ? "treeitem" : "button"}
+    tabindex="-1"
     class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
     class:favicon-returns={model.faviconReturns}
     style={SidebarRowMotion.placement(depth, inSplit)}
@@ -137,8 +139,12 @@
     data-row={row?.id}
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
-    {@attach elements?.mount(SidebarItem.tab(tab.id))}
-    aria-selected={held}
+    {@attach elements ? elements.mount(SidebarItem.tab(tab.id)) : model.mountPreview}
+    aria-selected={elements ? announcedSelected : undefined}
+    aria-current={selected ? "page" : undefined}
+    aria-label={tab.displayTitle}
+    aria-busy={model.loading || undefined}
+    {...{ "aria-description": status.description(model.loaded, false) }}
     onpointerdown={onPress}
     onclick={renaming ? undefined : (event) => model.click(event)}
     ondblclick={renaming ? undefined : (event) => model.doubleClick(event)}
@@ -163,6 +169,7 @@
     {/if}
     <button
         class="row-close"
+        data-roving-action
         aria-label={model.closeLabel}
         title={model.closeLabel}
         onclick={(event) => model.closeClick(event)}

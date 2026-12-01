@@ -23,7 +23,7 @@
         <div class="status-icon" aria-hidden="true">
             <SymbolIcon name={model.symbol} size={35} strokeWidth={2.25} />
         </div>
-        <div class="headline">
+        <div class="headline" role="alert">
             <h1 class="title">{model.title}</h1>
             <p class="message">{model.message}</p>
             <p class="code" aria-label={model.codeLabel}>{model.code}</p>

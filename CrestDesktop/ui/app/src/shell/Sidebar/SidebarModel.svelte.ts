@@ -24,6 +24,7 @@ import {
 
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Browsing } from "../../core/Browsing";
+import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
 import { PageStills } from "../../spaces/PageStills";
@@ -33,6 +34,7 @@ import { SpacePager } from "../../spaces/SpacePager";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
+import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
 import { WindowCommands } from "../WindowCommands";
 import { FolderClosing } from "./FolderClosing";
 import { SidebarInput } from "./SidebarInput.svelte";
@@ -374,6 +376,11 @@ export class SidebarModel implements SidebarPageHost {
         return this.owner.selection.contains(item);
     }
 
+    /** Whether assistive technology hears `item` as selected. */
+    public isAnnouncedSelected(item: string, isShown: boolean): boolean {
+        return this.owner.selection.announcesSelected(item, isShown);
+    }
+
     /** Whether `tabId` is carried by the active drag lift. */
     public isLifted(tabId: string): boolean {
         const lift = this.lift;
@@ -507,6 +514,25 @@ export class SidebarModel implements SidebarPageHost {
 
     public activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void {
         if (this.input.activates(event)) this.input.activate(tabId);
+    }
+
+    /** Activates a tile when the option itself has the keyboard. */
+    public pressPinnedKey(event: KeyboardEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) event.currentTarget.click();
+    }
+
+    /** Whether the tab's page is loading. */
+    public tabLoading(pageId: string | null): boolean {
+        return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
+    }
+
+    /** The tile's state is spoken separately from the page title. */
+    public pinnedDescription(loaded: boolean, pageId: string | null): string {
+        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
     }
 
     /** Returns a tab to its saved URL and shows it, as BrowserSavedLocationRestoreAction does on the Mac. */

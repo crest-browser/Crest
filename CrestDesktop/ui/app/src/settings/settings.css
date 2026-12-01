@@ -130,14 +130,6 @@
     color: inherit;
 }
 
-@media (forced-colors: active) {
-    .settings-nav-row.selected {
-        background: Highlight;
-        color: HighlightText;
-        forced-color-adjust: none;
-    }
-}
-
 .settings-nav-row.sub {
     padding-inline-start: 22px;
 }

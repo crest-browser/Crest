@@ -35,6 +35,7 @@
         type="button"
         class="settings-select-trigger"
         aria-label={label}
+        {...{ "aria-description": selected?.title }}
         aria-haspopup="menu"
         aria-expanded={menu.isOpen}
         {disabled}

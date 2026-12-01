@@ -58,6 +58,12 @@ export class TabRowModel {
         return id !== null && this.session.state.pages.get(id)?.phase === PagePhase.live;
     }
 
+    /** Whether the tab's page is currently loading. */
+    public get loading(): boolean {
+        const id = this.source.pageId;
+        return id !== null && this.session.state.pages.get(id)?.live.isLoading === true;
+    }
+
     /** The scaled icon size in CSS pixels for this row. */
     public get iconSize(): number {
         return SidebarLayout.rowIconSize * this.session.appearance.current.tabContentScale;
@@ -86,6 +92,11 @@ export class TabRowModel {
     // #endregion
 
     // #region Actions - Interaction
+
+    /** A preview row is independent of the sidebar's roving focus. */
+    public mountPreview(element: HTMLElement): void {
+        element.tabIndex = 0;
+    }
 
     /** Activates the tab on Return or Space when the row itself holds focus. */
     public keyDown(event: KeyboardEvent): void {

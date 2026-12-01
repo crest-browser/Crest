@@ -30367,6 +30367,9 @@ struct PaletteLabel: Hashable, Sendable {
         name: "showAllResults",
         text: LocalizedStringResource("Show all results")
     )
+    static let noResults = PaletteLabel(tag: 9, name: "noResults", text: LocalizedStringResource("No results"))
+    static let oneResult = PaletteLabel(tag: 10, name: "oneResult", text: LocalizedStringResource("1 result"))
+    static let resultCount = PaletteLabel(tag: 11, name: "resultCount", text: LocalizedStringResource("%lld results"))
 
     static let all: [PaletteLabel] = [
         dialogTitle,
@@ -30377,7 +30380,10 @@ struct PaletteLabel: Hashable, Sendable {
         acceptCompletion,
         acceptCompletionHelp,
         placeholder,
-        showAllResults
+        showAllResults,
+        noResults,
+        oneResult,
+        resultCount
     ]
 
     static func named(_ name: String?) -> PaletteLabel? {
@@ -42196,6 +42202,21 @@ struct SidebarChromeLabel: Hashable, Sendable {
         name: "sharingTab",
         text: LocalizedStringResource("Sharing a Tab")
     )
+    static let tabs = SidebarChromeLabel(tag: 40, name: "tabs", text: LocalizedStringResource("Tabs"))
+    static let pinnedTabs = SidebarChromeLabel(
+        tag: 41,
+        name: "pinnedTabs",
+        text: LocalizedStringResource("Pinned Tabs")
+    )
+    static let pinned = SidebarChromeLabel(tag: 42, name: "pinned", text: LocalizedStringResource("Pinned"))
+    static let loaded = SidebarChromeLabel(tag: 43, name: "loaded", text: LocalizedStringResource("Loaded"))
+    static let notLoaded = SidebarChromeLabel(tag: 44, name: "notLoaded", text: LocalizedStringResource("Not loaded"))
+    static let addressAndSearch = SidebarChromeLabel(
+        tag: 45,
+        name: "addressAndSearch",
+        text: LocalizedStringResource("Address and search")
+    )
+    static let navigation = SidebarChromeLabel(tag: 46, name: "navigation", text: LocalizedStringResource("Navigation"))
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -42237,7 +42258,14 @@ struct SidebarChromeLabel: Hashable, Sendable {
         muteTab,
         unmuteTab,
         sharedTab,
-        sharingTab
+        sharingTab,
+        tabs,
+        pinnedTabs,
+        pinned,
+        loaded,
+        notLoaded,
+        addressAndSearch,
+        navigation
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {

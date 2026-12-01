@@ -28,7 +28,7 @@
             out:model.fromTop={tokens.dismissal}
         >
             <SymbolIcon name="info.circle" size={15} class="info-mark" />
-            <span class="message">{bar.message}</span>
+            <span class="message" role="status">{bar.message}</span>
             {#if bar.cancelLabel}
                 <button type="button" class="bar-button" onclick={() => model.cancel(bar)}>{bar.cancelLabel}</button>
             {/if}

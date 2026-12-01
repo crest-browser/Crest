@@ -149,6 +149,14 @@ export class UtilityListModel {
         if (event.target === event.currentTarget) this.presentation.dismiss();
     }
 
+    /** Escape closes the list after its search has cleared and its filter menu is closed. */
+    public dismissFromKey(event: KeyboardEvent): void {
+        if (event.defaultPrevented || !KeyboardKey.escape.matches(event) || this.menus.showsMenu) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.presentation.dismiss();
+    }
+
     // #endregion
 
     // #region Actions - Asking

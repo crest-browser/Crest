@@ -1,3 +1,5 @@
+import { SidebarChromeLabel } from "@crest/contracts";
+
 import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
@@ -72,6 +74,28 @@ export class TabStatusPresentation {
     /** Follows `input`'s tab for the lifetime of its row or tile. */
     public constructor(input: TabStatusInput) {
         this.input = input;
+    }
+
+    // #endregion
+
+    // #region Actions - Accessibility
+
+    /** The tab's spoken state, including any marks that share its badge. */
+    public description(loaded: boolean, pinned: boolean): string {
+        return TabStatusPresentation.describe(this.marks, loaded, pinned);
+    }
+
+    /** The state of a pinned tile whose name belongs to the grid item. */
+    public static pinnedDescription(session: Session, pageId: string | null, loaded: boolean): string {
+        const marks = pageId ? TabStatus.marks(new TabStatusSource(session.core, pageId)) : [];
+        return TabStatusPresentation.describe(marks, loaded, true);
+    }
+
+    private static describe(marks: readonly TabStatusMark[], loaded: boolean, pinned: boolean): string {
+        const residency = loaded ? SidebarChromeLabel.loaded.text : SidebarChromeLabel.notLoaded.text;
+        const state = [residency, ...marks.map((mark) => mark.title)];
+        if (pinned) state.unshift(SidebarChromeLabel.pinned.text);
+        return state.join(", ");
     }
 
     // #endregion

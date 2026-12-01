@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { type AddressLines, SidebarLabel } from "@crest/contracts";
+    import { type AddressLines, SidebarChromeLabel, SidebarLabel } from "@crest/contracts";
 
     import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -72,8 +72,10 @@
     <button
         type="button"
         class="address-summary"
-        aria-label={address ? `Address, ${address}` : "Address and search"}
-        {...{ "aria-description": "Opens the command palette" }}
+        aria-label={SidebarChromeLabel.addressAndSearch.text}
+        {...{ "aria-description": address ?? undefined }}
+        aria-haspopup="dialog"
+        aria-busy={loading || undefined}
         onclick={activate}
     >
         <AddressSwap {swap} shows>

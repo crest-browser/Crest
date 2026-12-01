@@ -100,13 +100,15 @@ export class WindowShortcuts {
         const bindings = this.bindings;
         const unavailable = new Set(this.unavailable);
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
-        const holdsEscape = this.peek.isShown && !this.palette.isOpen;
+        const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
         untrack(() => {
             this.table = holdsKeys
                 ? []
                 : [
                       ...(holdsEscape ? InterfaceShortcut.closePeek.bindings : []),
                       ...InterfaceShortcut.openSettings.bindings,
+                      ...InterfaceShortcut.focusNextRegion.bindings,
+                      ...InterfaceShortcut.focusPreviousRegion.bindings,
                       ...bindings.flatMap((binding) =>
                           unavailable.has(binding.command) ? [] : WindowShortcuts.bound(binding),
                       ),
@@ -152,11 +154,17 @@ export class WindowShortcuts {
     private install(): () => void {
         const shell = this.session.shell;
         if (shell) {
+            const regionKey = (event: KeyboardEvent): void => {
+                const binding = InterfaceShortcut.focusNextRegion.bindings[0];
+                if (event.keyCode === binding.key && !event.defaultPrevented) this.pressed(event);
+            };
+            window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);
             shell.onPageKept = (name): void => this.pageKept(name);
             return (): void => {
                 shell.onShortcut = undefined;
                 shell.onPageKept = undefined;
+                window.removeEventListener("keydown", regionKey);
                 WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);
             };
         }

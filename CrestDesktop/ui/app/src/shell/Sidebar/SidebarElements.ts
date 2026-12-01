@@ -5,6 +5,8 @@ export class SidebarElements {
     // #region Variables
 
     private readonly elements: Map<string, Set<HTMLElement>>;
+    private readonly items: WeakMap<Element, string>;
+    private readonly representatives: Set<HTMLElement>;
 
     // #endregion
 
@@ -13,6 +15,8 @@ export class SidebarElements {
     /** Starts before any rows are mounted. */
     public constructor() {
         this.elements = new Map();
+        this.items = new WeakMap();
+        this.representatives = new Set();
     }
 
     // #endregion
@@ -32,33 +36,46 @@ export class SidebarElements {
         return undefined;
     }
 
+    /** The selection item represented by a focused row. */
+    public itemAt(row: Element | null): string | undefined {
+        return row ? this.items.get(row) : undefined;
+    }
+
     /** Whether an element is inside a selectable row of this sidebar. */
     public contains(target: Element): boolean {
         return !!target.closest(".sidebar-row.tab-row, .sidebar-row.folder-row, .pinned-tile");
     }
 
-    /** Puts browser focus on the row in the unit and scrolls it into view. */
+    /** Focuses a visible member of the unit, or its split header when no member is drawn. */
     public focus(unit: readonly string[]): void {
-        for (const item of unit) {
-            const row = this.row(item);
-            if (!row || row.tabIndex !== 0) continue;
-            row.focus({ preventScroll: true });
-            row.scrollIntoView({ block: "nearest" });
-            return;
-        }
+        const row =
+            unit.map((item) => this.row(item)).find((element) => element !== undefined) ??
+            [...this.representatives].find(
+                (element) => this.items.get(element) === unit[0] && !SidebarElements.inOtherSpace(element),
+            );
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "nearest" });
     }
 
     // #endregion
 
     // #region Actions - Mounting
 
-    /** Registers an element for this item while Svelte mounts it. */
-    public mount(item: string): Attachment<HTMLElement> {
+    /**
+     * Registers an element for this item while Svelte mounts it. A row that
+     * stands for other rows, as a split group's header stands for its
+     * members, gives the selection item it speaks for as `selects`.
+     */
+    public mount(item: string, selects: string = item): Attachment<HTMLElement> {
         return (element) => {
             const rows = this.elements.get(item) ?? new Set();
             rows.add(element);
             this.elements.set(item, rows);
+            this.items.set(element, selects);
+            if (selects !== item) this.representatives.add(element);
             return () => {
+                this.items.delete(element);
+                this.representatives.delete(element);
                 rows.delete(element);
                 if (!rows.size) this.elements.delete(item);
             };

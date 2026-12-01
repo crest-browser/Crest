@@ -25,7 +25,13 @@
 {#if branding.iconStyle.kind === SpaceIconStyleKinds.LayeredCrest}
     <SpaceCrestIcon {branding} {paint} {size} />
 {:else if emoji}
-    <span class="space-identity-emoji" style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.68}px">
+    <span
+        class="space-identity-emoji"
+        aria-hidden="true"
+        style:width="{size}px"
+        style:height="{size}px"
+        style:font-size="{size * 0.68}px"
+    >
         {emoji}
     </span>
 {:else}

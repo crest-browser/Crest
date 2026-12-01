@@ -47,12 +47,10 @@
             in:Presence.transition={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
             out:Presence.transition={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
         >
-            <!-- svelte-ignore a11y_role_supports_aria_props -->
             <span
                 role="slider"
                 tabindex={0}
                 aria-label={wheel.label(handle.index)}
-                aria-selected={isChosen}
                 aria-valuemin={0}
                 aria-valuemax={360}
                 aria-valuenow={wheel.hue(handle.color)}

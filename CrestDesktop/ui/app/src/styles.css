@@ -2515,7 +2515,8 @@ button {
 
 /* Rows on a split's card sit a level in, so their corners are a level tighter;
    its header stands at the card's own padding. */
-.split-card > .sidebar-row {
+.split-card > .sidebar-row,
+.split-card > .sidebar-outline > .sidebar-row {
     border-radius: 9px;
 }
 
@@ -2752,8 +2753,9 @@ button {
 }
 
 .color-swatches {
+    --swatch-columns: 6;
     display: grid;
-    grid-template-columns: repeat(6, 28px);
+    grid-template-columns: repeat(var(--swatch-columns), 28px);
     gap: 8px;
 }
 

@@ -19,8 +19,16 @@
     }: { row: EnginePageMenuRow; checkable: boolean; exclusive: boolean; panel: MenuPanel; index: number } = $props();
 </script>
 
-<MenuItemRow {panel} {index} enabled={row.isEnabled} {checkable} {exclusive} checked={row.isChecked}>
+<MenuItemRow
+    {panel}
+    {index}
+    keyShortcuts={row.keyShortcuts}
+    enabled={row.isEnabled}
+    {checkable}
+    {exclusive}
+    checked={row.isChecked}
+>
     <span class="context-menu-icon" aria-hidden="true"><SymbolIcon name={row.symbol} role={glyphs.menu} /></span>
     <span class="context-menu-title">{row.title}</span>
-    {#if row.keys}<span class="context-menu-keys">{row.keys}</span>{/if}
+    {#if row.keys}<span class="context-menu-keys" aria-hidden="true">{row.keys}</span>{/if}
 </MenuItemRow>

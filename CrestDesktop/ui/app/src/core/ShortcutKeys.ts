@@ -83,6 +83,20 @@ export class ShortcutKeys {
         return shortcut.belongToSystem ? null : shortcut.text;
     }
 
+    /** The ARIA spelling of accelerator keys, kept separate from their Windows display text. */
+    public static accessibilityText(keys: KeyCombination | null): string | undefined {
+        if (!keys) return undefined;
+        const shortcut = new ShortcutKeys(keys);
+        if (shortcut.belongToSystem) return undefined;
+        const parts: string[] = [];
+        if (shortcut.control) parts.push("Control");
+        if (shortcut.alt) parts.push("Alt");
+        if (shortcut.shift) parts.push("Shift");
+        const special = keys.isSpecialKey ? SpecialKey.named(keys.key) : undefined;
+        parts.push(special === SpecialKey.space ? "Space" : (special?.domKey ?? keys.key.toUpperCase()));
+        return parts.join("+");
+    }
+
     /**
      * The keys of the virtual-key `code` with Ctrl, Shift and Alt as held, as
      * Chromium names a row's accelerator, or null for a key the core names

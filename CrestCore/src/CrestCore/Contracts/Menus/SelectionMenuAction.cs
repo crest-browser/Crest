@@ -34,6 +34,9 @@ public sealed partial class SelectionMenuAction {
     /// Whether the selection's menu holds the row.
     private readonly Func<SelectionMenuSubject, bool> offers;
 
+    /// Whether the keyboard can run this action on a selection the menu omits it for.
+    private readonly bool hasShortcut;
+
     /// Whether the row can run now.
     private readonly Func<SelectionMenuSubject, bool> allows;
 
@@ -55,12 +58,14 @@ public sealed partial class SelectionMenuAction {
     }
 
     private SelectionMenuAction(string name, MenuLabel label, string symbol, Func<SelectionMenuSubject, bool> offers,
-        Func<SelectionMenuSubject, bool> allows, Action<SelectionMenuSubject, MenuTurn> perform, bool isDestructive = false) {
+        Func<SelectionMenuSubject, bool> allows, Action<SelectionMenuSubject, MenuTurn> perform, bool isDestructive = false,
+        bool hasShortcut = false) {
         Name = name;
         Label = label;
         Symbol = symbol;
         IsDestructive = isDestructive;
         this.offers = offers;
+        this.hasShortcut = hasShortcut;
         this.allows = allows;
         this.perform = perform;
     }
@@ -81,11 +86,11 @@ public sealed partial class SelectionMenuAction {
             new SelectionMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Selection, this), allows(subject), IsDestructive)
         : null;
 
-    /// Does what choosing the row asks, when `subject`'s menu still holds it.
+    /// Runs a shortcut action or an action still offered in the menu.
     /// A row the core would refuse now says why, as the Mac's
     /// `BrowserTabBatchActions.perform` shows it in the selection's message.
     internal void Run(SelectionMenuSubject subject, MenuTurn turn) {
-        if (offers(subject)) perform(subject, turn);
+        if (hasShortcut || offers(subject)) perform(subject, turn);
     }
 
     #endregion
@@ -97,13 +102,13 @@ public sealed partial class SelectionMenuAction {
     /// the intent.
     private static SelectionMenuAction Committing(string name, MenuLabel label, string symbol,
         Func<SelectionMenuSubject, SessionIntent> intent, SidebarReselection reselection,
-        Func<SelectionMenuSubject, bool> offers, bool isDestructive = false) =>
+        Func<SelectionMenuSubject, bool> offers, bool isDestructive = false, bool hasShortcut = false) =>
         new(name, label, symbol, offers, subject => subject.Scope.Allows(intent(subject)),
             (subject, turn) => {
                 var before = turn.Mark();
                 if (turn.TryCommit(intent(subject), announces: true)) reselection.Apply(turn, subject, before);
             },
-            isDestructive);
+            isDestructive, hasShortcut);
 
     /// A row that files the picks at the top level of `placement`'s section,
     /// keeping them selected.

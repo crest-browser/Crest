@@ -15,6 +15,7 @@ export class EnginePageMenuRow {
 
     /** How Windows writes the row's keys, or null for a row without any. */
     public readonly keys: string | null;
+    public readonly keyShortcuts: string | undefined;
 
     /** What the row is called, as Chromium calls it. */
     public get title(): string {
@@ -46,6 +47,7 @@ export class EnginePageMenuRow {
             ? ShortcutKeys.ofCode(row.keys.key, row.keys.control, row.keys.shift, row.keys.alt)
             : null;
         this.keys = keys ? ShortcutKeys.menuText(keys.keys) : null;
+        this.keyShortcuts = ShortcutKeys.accessibilityText(keys?.keys ?? null);
     }
 
     // #endregion

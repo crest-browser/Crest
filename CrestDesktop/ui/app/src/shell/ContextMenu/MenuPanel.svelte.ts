@@ -52,6 +52,15 @@ export class MenuPanel {
         return this.highlighted >= 0 ? this.rowId(this.highlighted) : undefined;
     }
 
+    /** The owning menu item labels a submenu. */
+    public get labelledBy(): string | undefined {
+        return this.from === null ? undefined : this.layer.panels[this.depth - 1]?.rowId(this.from);
+    }
+
+    public get elementId(): string {
+        return `crest-menu-panel-${this.key}`;
+    }
+
     /** The menu grows in from where it was asked for; a submenu only appears. */
     public get entrancePose(): Pose {
         return this.from === null ? { opacity: 0, scale: entranceScale } : { opacity: 1 };
@@ -94,6 +103,12 @@ export class MenuPanel {
     /** Whether the submenu open beside the panel opened from row `index`. */
     public opens(index: number): boolean {
         return this.layer.panelAfter(this)?.from === index;
+    }
+
+    /** Links an expanded menu item to the open submenu it controls. */
+    public submenuId(index: number): string | undefined {
+        const submenu = this.layer.panelAfter(this);
+        return submenu?.from === index ? submenu.elementId : undefined;
     }
 
     /** Highlights row `index`, keeping it in view. */

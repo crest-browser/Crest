@@ -25,6 +25,7 @@
         session,
         space,
         groupId,
+        branch,
         group,
         members,
         focusedId,
@@ -38,6 +39,7 @@
         session: Session;
         space: SpaceState;
         groupId: string;
+        branch: string;
         group: SplitGroupState | null;
         members: readonly TabState[];
         focusedId: string | null;
@@ -87,12 +89,13 @@
 <div
     class="sidebar-row folder-row split-header"
     style={SidebarRowMotion.placement(depth, true)}
-    role="button"
-    tabindex="0"
+    role="treeitem"
+    tabindex="-1"
+    aria-owns={branch}
     aria-expanded={!model.collapsed}
     aria-label={model.title}
     data-split-group={groupId}
-    {@attach sidebar.elements.mount(groupId)}
+    {@attach sidebar.elements.mount(groupId, model.selectionItem)}
     {...{ "aria-description": model.description }}
     onclick={(event) => model.click(event)}
     onkeydown={(event) => model.keyDown(event)}
@@ -144,6 +147,8 @@
     <button
         type="button"
         class="split-header-actions"
+        data-roving-action
+        aria-haspopup="menu"
         aria-label={model.actionsLabel}
         title={model.actionsLabel}
         onclick={(event) => model.openActions(event)}

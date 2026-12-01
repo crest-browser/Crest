@@ -142,9 +142,19 @@ export class QuestionSheetModel {
         this.gesture.cancel();
     }
 
-    /** Space activates a focused choice after arming. */
+    /** Return or Space activates a focused choice after arming. */
     public pressChoice(event: KeyboardEvent, button: QuestionButton): void {
-        if (SpecialKey.space.matches(event) && this.freshKey(event)) this.answer(button);
+        if ((SpecialKey.returnKey.matches(event) || SpecialKey.space.matches(event)) && this.freshKey(event))
+            this.answer(button);
+    }
+
+    /** Screen reader activation reaches the focused choice without a pointer gesture. */
+    public activateChoice(event: MouseEvent, button: QuestionButton): void {
+        if (event.detail === 0) this.answer(button);
+    }
+
+    public activateLocal(event: MouseEvent, confirms: boolean): void {
+        if (event.detail === 0) this.answerLocal(confirms);
     }
 
     /** Return and Space activate a local question's focused button after arming. */

@@ -69,11 +69,6 @@ export class SiteControlsPopover {
     /** The link the panel shows as a QR code in place of its controls, or null on its first page. */
     public qrLink: CopiedLink | null;
 
-    /** Whether the open panel takes the keyboard, as it does when the person opened it. */
-    public get takesFocus(): boolean {
-        return !this.openedForRequest;
-    }
-
     /** The permission request waiting on the address field's page, which the panel shows under its header. */
     public get waiting(): WaitingPermission | null {
         const pageId = this.pageId;
@@ -218,8 +213,17 @@ export class SiteControlsPopover {
 
     /** A fresh Escape puts Site Controls away where a menu is not taking the keyboard. */
     public keyDown(event: KeyboardEvent, menuOpen: boolean): void {
-        if (SpecialKey.escape.matches(event) && !event.repeat && !event.isComposing && !menuOpen)
-            this.dismiss(this.visibleRequest());
+        if (
+            event.defaultPrevented ||
+            !SpecialKey.escape.matches(event) ||
+            event.repeat ||
+            event.isComposing ||
+            menuOpen
+        )
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.dismiss(this.visibleRequest());
     }
 
     /** Outside clicks dismiss the request visible at the press, once released outside the panel. */

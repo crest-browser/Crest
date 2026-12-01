@@ -10,11 +10,6 @@
 
 {#each lists.statesIn(group) as state (state.list.name)}
     <Row title={state.list.title} subtitle={lists.noteFor(state)}>
-        <Switch
-            label={state.list.title}
-            checked={state.isOn}
-            disabled={!row.isEnabled}
-            onChange={(isOn) => lists.toggle(state.list, isOn)}
-        />
+        <Switch checked={state.isOn} disabled={!row.isEnabled} onChange={(isOn) => lists.toggle(state.list, isOn)} />
     </Row>
 {/each}

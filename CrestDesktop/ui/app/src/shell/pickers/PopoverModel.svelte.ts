@@ -2,6 +2,7 @@ import { type Snippet, untrack } from "svelte";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import { Portal } from "../../Portal";
+import { SurfaceFocus } from "../SurfaceFocus";
 import { PopoverEdge } from "./PopoverEdge";
 import type { PopoverArrow, PopoverPlacement } from "./PopoverSide";
 
@@ -78,15 +79,22 @@ export class PopoverModel {
             close();
         };
         const escape = (event: KeyboardEvent): void => {
-            if (!SpecialKey.escape.matches(event)) return;
+            if (
+                event.defaultPrevented ||
+                !SpecialKey.escape.matches(event) ||
+                !this.panel ||
+                !SurfaceFocus.isFront(this.panel)
+            )
+                return;
+            event.preventDefault();
             event.stopPropagation();
             close();
         };
         window.addEventListener("pointerdown", away, true);
-        window.addEventListener("keydown", escape, true);
+        window.addEventListener("keydown", escape);
         return () => {
             window.removeEventListener("pointerdown", away, true);
-            window.removeEventListener("keydown", escape, true);
+            window.removeEventListener("keydown", escape);
         };
     }
 

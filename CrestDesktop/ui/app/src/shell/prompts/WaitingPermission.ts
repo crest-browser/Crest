@@ -66,6 +66,11 @@ export class WaitingPermission {
         if (this.choice.gesture.end(event)) button.press();
     }
 
+    /** Answers a focused button after native keyboard or assistive activation. */
+    public activate(event: MouseEvent, button: PromptButton): void {
+        if (event.detail === 0) button.press();
+    }
+
     /** Drops a canceled pointer gesture. */
     public cancelPress(): void {
         this.choice.gesture.cancel();

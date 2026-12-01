@@ -18,7 +18,8 @@ export class ShownPage {
         const card = ShownPage.focusedCard;
         const shown =
             document.querySelector<HTMLElement>(`${card} .page-frame:not([data-hidden])`) ??
-            document.querySelector<HTMLElement>(`${card} .start-page .palette-input input`);
+            document.querySelector<HTMLElement>(`${card} .start-page .palette-input input`) ??
+            document.querySelector<HTMLElement>(card);
         shown?.focus();
     }
 

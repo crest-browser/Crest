@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PaletteLabel, type PaletteScope, type SearchProvider } from "@crest/contracts";
+    import { PaletteLabel, type PaletteScope, type SearchProvider, SidebarChromeLabel } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
@@ -98,11 +98,11 @@
         <input
             bind:this={view.native}
             role="combobox"
-            aria-label={PaletteLabel.dialogTitle.text}
+            aria-label={SidebarChromeLabel.addressAndSearch.text}
             aria-autocomplete="list"
             aria-expanded={view.expanded}
             aria-controls={view.expanded ? props.list.id : undefined}
-            aria-activedescendant={props.list.activeOption}
+            aria-activedescendant={view.expanded ? props.list.activeOption : undefined}
             placeholder={model.fieldText.placeholder}
             spellcheck={false}
             autocomplete="off"

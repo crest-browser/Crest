@@ -8,6 +8,7 @@
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { SiteExtensionsSection } from "../ExtensionActions";
+    import { SurfaceFocus } from "../SurfaceFocus";
     import Permissions from "./Permissions.svelte";
     import SiteBlocking from "./SiteBlocking.svelte";
     import { SiteControlPanelModel, type SiteControlPanelSource } from "./SiteControlPanelModel.svelte";
@@ -25,8 +26,9 @@
     <div
         bind:this={model.element}
         class="site-control-panel"
-        role="dialog"
-        aria-label={SiteControlLabel.controls.text}
+        role={waiting ? "alertdialog" : "dialog"}
+        aria-label={waiting?.title ?? SiteControlLabel.controls.text}
+        {@attach SurfaceFocus.hold(false)}
         tabindex="-1"
         style:--site-control-left={model.leftOffset}
         style:--arrow-x={model.arrowOffset}

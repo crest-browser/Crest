@@ -94,6 +94,7 @@
 
 <main
     bind:this={model.card}
+    tabindex="-1"
     class={`page-card${model.clear ? " clear" : ""}${passive ? " passive" : ""}${model.still ? " still" : ""}`}
 >
     {#if model.usesEmbeddedSurface}

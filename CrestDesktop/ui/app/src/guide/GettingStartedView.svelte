@@ -5,6 +5,7 @@
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
+    import { RovingFocus } from "../shell/RovingFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
     import Fits from "./Fits.svelte";
     import { GettingStartedGuide } from "./GettingStartedGuide.svelte";
@@ -78,21 +79,32 @@
 
 {#snippet lessonStack()}{@render actions()}{@render nextButton()}{/snippet}
 
-<div class="getting-started" data-testid="getting-started" {@attach (element) => layout.measure(element)}>
+<section
+    class="getting-started"
+    aria-label={guide.title}
+    data-testid="getting-started"
+    {@attach (element) => layout.measure(element)}
+>
     <div class="guide-column" style:padding="{layout.padding}px" style:max-width="1240px">
         <header class="guide-masthead">
             <CrestMark size={24} />
-            <span class="guide-masthead-title">{guide.title}</span>
+            <h1 class="guide-masthead-title">{guide.title}</h1>
             <button type="button" class="guide-plain-button" data-testid="guide-reset" onclick={() => guide.reset()}>
                 <SymbolIcon name="arrow.counterclockwise" size={13} />{guide.resetPracticeTitle}
             </button>
         </header>
 
-        <div class="guide-chapters" role="tablist" aria-label={guide.chaptersLabel}>
+        <div
+            class="guide-chapters"
+            {@attach RovingFocus.spaces.attach()}
+            role="tablist"
+            aria-label={guide.chaptersLabel}
+        >
             {#each guide.chapters as option (option.name)}
                 <button
                     type="button"
                     role="tab"
+                    tabindex="-1"
                     aria-selected={guide.isSelectedChapter(option)}
                     aria-label={option.pickerTitle}
                     data-testid="guide-chapter-{option.name}"
@@ -167,4 +179,4 @@
             {/if}
         </footer>
     </div>
-</div>
+</section>

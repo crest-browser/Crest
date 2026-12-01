@@ -6,6 +6,7 @@
     import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import { NavigationButtonsModel } from "./NavigationButtonsModel.svelte";
     import { NavigationHistoryControl } from "./NavigationHistoryControl";
+    import { RovingFocus } from "./RovingFocus";
 
     /**
      * Back, forward, and reload or stop, for the page the window shows, as the
@@ -38,31 +39,33 @@
 </script>
 
 <!-- The span hears the right click and the held press, which a disabled button would swallow. -->
-{#each NavigationHistoryControl.all as control (control.direction.name)}
-    <span
-        class="navigation-history-control"
-        role="presentation"
-        onpointerdown={(event) => model.press(control, event)}
-        onpointermove={(event) => model.pointerMoved(event)}
-        onpointerup={() => model.releaseHold()}
-        onpointerleave={() => model.releaseHold()}
-        oncontextmenu={(event) => model.openMenu(control, event)}
-    >
-        <ChromeButton
-            symbol={control.symbol}
-            label={control.label}
-            disabled={!model.isAvailable(control)}
-            className="navigation-button"
-            size={23}
-            onClick={() => model.navigate(control)}
-        />
-    </span>
-{/each}
-<ChromeButton
-    symbol={model.reloadSymbol}
-    label={model.reloadLabel}
-    disabled={!model.hasPage}
-    className="navigation-button"
-    size={model.reloadSize}
-    onClick={() => model.reloadOrStop()}
-/>
+<div class="navigation-toolbar" role="toolbar" aria-label={model.toolbarLabel} {@attach RovingFocus.toolbar.attach()}>
+    {#each NavigationHistoryControl.all as control (control.direction.name)}
+        <span
+            class="navigation-history-control"
+            role="presentation"
+            onpointerdown={(event) => model.press(control, event)}
+            onpointermove={(event) => model.pointerMoved(event)}
+            onpointerup={() => model.releaseHold()}
+            onpointerleave={() => model.releaseHold()}
+            oncontextmenu={(event) => model.openMenu(control, event)}
+        >
+            <ChromeButton
+                symbol={control.symbol}
+                label={control.label}
+                disabled={!model.isAvailable(control)}
+                className="navigation-button"
+                size={23}
+                onClick={() => model.navigate(control)}
+            />
+        </span>
+    {/each}
+    <ChromeButton
+        symbol={model.reloadSymbol}
+        label={model.reloadLabel}
+        disabled={!model.hasPage}
+        className="navigation-button"
+        size={model.reloadSize}
+        onClick={() => model.reloadOrStop()}
+    />
+</div>

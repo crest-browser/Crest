@@ -291,7 +291,9 @@ export class SidebarSlotModel {
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||
-            (active instanceof HTMLInputElement && !!this.slot?.contains(active))
+            (active instanceof HTMLElement &&
+                !!this.slot?.contains(active) &&
+                (active instanceof HTMLInputElement || active.matches(":focus-visible")))
         );
     }
 

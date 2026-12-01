@@ -51,6 +51,7 @@
             onpointerup={(event) => sheet.finishLocalPress(event, false)}
             onpointercancel={() => sheet.cancelPress()}
             onkeydown={(event) => sheet.pressLocal(event, false)}
+            onclick={(event) => sheet.activateLocal(event, false)}
         >
             {sheet.cancelTitle}
         </button>
@@ -62,6 +63,7 @@
             onpointerup={(event) => sheet.finishLocalPress(event, true)}
             onpointercancel={() => sheet.cancelPress()}
             onkeydown={(event) => sheet.pressLocal(event, true)}
+            onclick={(event) => sheet.activateLocal(event, true)}
         >
             {question.confirmTitle}
         </button>

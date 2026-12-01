@@ -62,6 +62,15 @@ export class SidebarMultiSelection {
         return this.marks.has(item) && this.engaged;
     }
 
+    /**
+     * Whether assistive technology hears this item as selected: one of the
+     * picks while a selection is engaged, and otherwise the tab the window
+     * shows. A shown tab outside the engaged picks is only the current page.
+     */
+    public announcesSelected(item: string, isShown: boolean): boolean {
+        return this.engaged ? this.marks.has(item) : isShown;
+    }
+
     /** The position of a tab, folder or split member, or minus one while it is hidden. */
     public position(item: string | null): number {
         return item === null ? -1 : (this.basis?.positions.get(item) ?? -1);

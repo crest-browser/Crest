@@ -4,6 +4,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { SurfaceFocus } from "../SurfaceFocus";
     import { PopoverModel, type PopoverProps } from "./PopoverModel.svelte";
     import { PopoverSide } from "./PopoverSide";
 
@@ -17,6 +18,8 @@
     bind:this={model.panel}
     class={["crest-popover", props.className]}
     role="dialog"
+    tabindex="-1"
+    {@attach SurfaceFocus.hold(false)}
     aria-label={props.label}
     style:left="{model.place.left}px"
     style:top="{model.place.top}px"

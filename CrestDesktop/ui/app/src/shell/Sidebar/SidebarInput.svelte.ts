@@ -210,6 +210,7 @@ export class SidebarInput {
 
     private listen(): () => void {
         const keydown = (event: KeyboardEvent): void => {
+            if (event.defaultPrevented) return;
             if (
                 !this.takeKey({ code: event.keyCode, control: event.ctrlKey, shift: event.shiftKey, alt: event.altKey })
             )
@@ -253,11 +254,16 @@ export class SidebarInput {
     private hasKeyboard(): boolean {
         if (!this.sidebar.selection.current.engaged || this.menus.presenter.showsMenu) return false;
         const active = document.activeElement;
+        return active === document.body || this.rowHasFocus(active);
+    }
+
+    private rowHasFocus(active: Element | null): boolean {
         return (
-            !(active instanceof HTMLEmbedElement) &&
-            !(active instanceof HTMLInputElement) &&
-            !(active instanceof HTMLTextAreaElement) &&
-            !(active instanceof HTMLElement && active.isContentEditable)
+            active instanceof HTMLElement &&
+            !active.isContentEditable &&
+            !active.closest("button, input, select, textarea, [data-roving-action]") &&
+            !!this.sidebar.element?.contains(active) &&
+            this.sidebar.elements.contains(active)
         );
     }
 
@@ -270,12 +276,7 @@ export class SidebarInput {
             return false;
         }
         const active = document.activeElement;
-        const onRow =
-            active instanceof HTMLElement &&
-            !(active instanceof HTMLInputElement) &&
-            !active.isContentEditable &&
-            !!this.sidebar.element?.contains(active) &&
-            this.sidebar.elements.contains(active);
+        const onRow = this.rowHasFocus(active);
         if (!this.hasKeyboard() && !onRow) return false;
         if (key.code === keys.escape) {
             selection.clear();
@@ -287,7 +288,9 @@ export class SidebarInput {
             return true;
         }
         const { focused, anchor } = selection.current;
-        if (key.control && !key.shift && focused) {
+        const rowItem = onRow ? this.selectionItemAt(active) : undefined;
+        const commandItem = rowItem ?? focused;
+        if (key.control && !key.shift && commandItem) {
             const action =
                 key.code === keys.c
                     ? SelectionMenuAction.copyLinks
@@ -296,12 +299,12 @@ export class SidebarInput {
                       : key.code === keys.backspace || key.code === keys.delete
                         ? SelectionMenuAction.delete
                         : null;
-            if (action && this.batch(focused, action)) return true;
+            if (action && this.batch(commandItem, action)) return true;
         }
         const units = selection.units;
         const moves: readonly number[] = [keys.left, keys.up, keys.right, keys.down, keys.home, keys.end];
         if (moves.includes(key.code) && units.length) {
-            const at = Math.max(0, selection.position(focused ?? anchor));
+            const at = Math.max(0, selection.position(rowItem ?? focused ?? anchor));
             const backwards = key.code === keys.left || key.code === keys.up || key.code === keys.home;
             const edge = key.control || key.code === keys.home || key.code === keys.end;
             const index = edge
@@ -310,7 +313,7 @@ export class SidebarInput {
                     : units.length - 1
                 : Math.min(Math.max(at + (backwards ? -1 : 1), 0), units.length - 1);
             const unit = units[index];
-            if (key.shift) selection.click(unit[0], key.control && !edge, true, this.active);
+            if (key.shift) selection.click(unit[0], key.control && !edge, true, rowItem ?? this.active);
             else selection.selectForKeyboard(unit[0]);
             this.sidebar.elements.focus(unit);
             return true;
@@ -323,10 +326,18 @@ export class SidebarInput {
         return true;
     }
 
+    /** The item the focused row represents, when it belongs to the visible selection. */
+    private selectionItemAt(row: Element | null): string | undefined {
+        const item = this.sidebar.elements.itemAt(row);
+        return item !== undefined && this.sidebar.selection.position(item) >= 0 ? item : undefined;
+    }
+
     private takeClose(): boolean {
-        const { focused } = this.sidebar.selection.current;
-        if (!focused || !this.hasKeyboard()) return false;
-        const picks = this.sidebar.selection.pickedWith(focused);
+        if (!this.hasKeyboard()) return false;
+        const selection = this.sidebar.selection;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
+        if (!item) return false;
+        const picks = selection.pickedWith(item);
         if (!picks || (picks.length === 1 && picks[0] === this.active)) return false;
         void this.menus.actOnSelection(picks, SelectionMenuAction.archive);
         return true;

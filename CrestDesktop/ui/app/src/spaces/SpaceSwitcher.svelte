@@ -3,6 +3,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { Presence } from "../animation/Presence";
+    import { RovingFocus } from "../shell/RovingFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
     import { SpacePager } from "./SpacePager";
@@ -54,7 +55,9 @@
             onscroll={(event) => model.scrolled(event.currentTarget)}
         >
             <div
+                role="tablist"
                 aria-label={SpacePickerLabel.space.text}
+                {@attach RovingFocus.spaces.attach()}
                 class={["space-picker-track", model.showsDots && "dotted"]}
                 style:margin-inline-start="{model.geometry.offset}px"
                 style:padding="{model.style.trackPadding}px"
@@ -111,7 +114,9 @@
                         title={name}
                         aria-label={name}
                         {...{ "aria-description": model.description(locked, selected) }}
-                        aria-current={selected ? "true" : undefined}
+                        role="tab"
+                        aria-selected={selected}
+                        tabindex="-1"
                         data-space-id={space.id}
                         data-space={selected ? undefined : space.id}
                         onpointerdown={(event) => model.reordering.press(space, event)}
