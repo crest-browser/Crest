@@ -223,6 +223,7 @@
                                 {@const renamesTab = view.renamedTab === tab.id}
                                 <TabRow
                                     {session}
+                                    sidebar={view.live ? model : undefined}
                                     {tab}
                                     pageId={pagesByTab.get(tab.id) ?? null}
                                     resident={model.residesWithoutPage(tab.id)}
@@ -300,6 +301,7 @@
                 space={pageSpace}
                 pageId={page?.id ?? null}
                 pageKey={model.extensionPageKey}
+                live={view.live}
             />
         {/if}
         {#if view.showsPins}
@@ -329,6 +331,7 @@
                         onkeydown={(event) => model.pressPinnedKey(event)}
                         onpointerdown={(event) => model.input.press(SidebarItem.tab(tab.id), event)}
                         onclick={(event) => model.activateTab(tab.id, event)}
+                        ondblclick={(event) => model.returnToSavedLocation(tab.id, event)}
                         onauxclick={(event) => model.pinnedAuxClick(tab, event)}
                         oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
                         {...PreviewState.shared.rowEvents(tab.id)}
@@ -559,6 +562,7 @@
         {#snippet folderRow(tab, inner)}
             <TabRow
                 {session}
+                sidebar={model}
                 {tab}
                 preview={inner}
                 pageId={pagesByTab.get(tab.id) ?? null}

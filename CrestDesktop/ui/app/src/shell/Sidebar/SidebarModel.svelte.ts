@@ -15,6 +15,8 @@ import {
     SidebarChromeLabel,
     type SpaceState,
     TabIconMode,
+    TabMenuAction,
+    TabMenuChoice,
     TabPlacement,
     type TabState,
     TextFormat,
@@ -526,6 +528,22 @@ export class SidebarModel implements SidebarPageHost {
     /** The tile's state is spoken separately from the page title. */
     public pinnedDescription(loaded: boolean, pageId: string | null): string {
         return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
+    }
+
+    /** Returns a tab to its saved URL and shows it, as BrowserSavedLocationRestoreAction does on the Mac. */
+    public returnToSavedLocation(tabId: string, event: MouseEvent): boolean {
+        if (!this.input.activates(event) || this.shownLocked || !this.tabs.get(tabId)?.isAwayFromSavedAddress)
+            return false;
+        this.menus.presenter.choose(
+            TabMenuChoice({
+                workspaceId: this.session.workspaceId,
+                spaceId: this.source.space.id,
+                tabId,
+                action: TabMenuAction.returnToSavedUrl,
+            }),
+        );
+        this.input.activate(tabId);
+        return true;
     }
 
     /** Handles middle click on a tab row or pinned tile. */

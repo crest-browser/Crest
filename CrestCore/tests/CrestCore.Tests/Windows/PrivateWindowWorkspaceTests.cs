@@ -30,6 +30,7 @@ public sealed partial class BrowserContractsTests {
         var changes = app.Send(new OpenPrivateWindowWorkspace(replacement));
         var next = Assert.Single(changes.OfType<WorkspaceOpened>());
         Assert.Contains(new PageRemoved(quick), changes);
+        Assert.Contains(new ClosePage(quick, KeepsState: false), binding.Commands);
         Assert.Contains(new WindowClosed(frame), changes);
         Assert.False(app.Device.PublishedWindows.ContainsKey(frame));
         Assert.Contains(new WorkspaceClosed(first.WorkspaceId), changes);
