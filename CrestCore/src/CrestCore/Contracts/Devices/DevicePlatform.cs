@@ -95,7 +95,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
-            resetsChannelWhenRepackaged: true,
+            resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
             defaultReleasePageChannel: ReleasePageChannel.Development,
@@ -123,7 +123,8 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             keepsSplitProportions: true,
-            preparesTabDismissal: false),
+            preparesTabDismissal: false,
+            managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -142,7 +143,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
             requiresMainFrameForElementPicker: false,
             opensInspectorNetworkPanel: true));
 
@@ -263,7 +263,8 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
             keepsSplitProportions: true,
-            preparesTabDismissal: false),
+            preparesTabDismissal: false,
+            managesTabPageResidency: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
@@ -282,7 +283,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
             requiresMainFrameForElementPicker: false,
             opensInspectorNetworkPanel: false));
 
@@ -401,7 +401,8 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             keepsSplitProportions: true,
-            preparesTabDismissal: true),
+            preparesTabDismissal: true,
+            managesTabPageResidency: true),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -422,7 +423,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
-            renewsCrashBudgetOnLoadFinish: false,
             requiresMainFrameForElementPicker: true,
             opensInspectorNetworkPanel: false),
         verifiesSpaceProtection: true);

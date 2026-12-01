@@ -173,6 +173,15 @@ public sealed class SidebarChromeLabel {
         text: "Choose sidebar widget");
     public static readonly SidebarChromeLabel SidebarWidgetChoice = new(name: "sidebarWidgetChoice", text: "Widget %lld, %@");
 
+    /// The names of the tab row's trailing button, including the tab's title.
+    public static readonly SidebarChromeLabel CloseNamedTab = new(name: "closeNamedTab", text: "Close %@");
+    public static readonly SidebarChromeLabel UnloadNamedTab = new(name: "unloadNamedTab", text: "Unload %@");
+    public static readonly SidebarChromeLabel DeleteNamedTab = new(name: "deleteNamedTab", text: "Delete %@");
+
+    /// The tooltip and accessible name of the header's folder or group menu.
+    public static readonly SidebarChromeLabel FolderActions = new(name: "folderActions", text: "Folder actions");
+    public static readonly SidebarChromeLabel GroupActions = new(name: "groupActions", text: "Group actions");
+
     /// The close button in BrowserExtensionSidePanelCard.
     public static readonly SidebarChromeLabel CloseSidePanel = new(name: "closeSidePanel", text: "Close Side Panel");
 
@@ -201,6 +210,7 @@ public sealed class SidebarChromeLabel {
         PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
         Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
         SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
+        CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions,
         CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow
     ];
 

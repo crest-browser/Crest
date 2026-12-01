@@ -23,13 +23,6 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
     /// Every channel, in the order the picker lists them.
     static let all: [BrowserSoftwareUpdateChannel] = [stable, nightly, development, experimental]
 
-    /// The channels this build offers. A channel offered only when bundled
-    /// appears only in a build packaged for it, so once the branch it serves
-    /// reaches Development, normal builds do not show an obsolete choice.
-    static var offered: [BrowserSoftwareUpdateChannel] {
-        all.filter { !$0.isOfferedOnlyWhenBundled || $0 == bundled }
-    }
-
     /// The channel this build was packaged for, or nil when it names none.
     static var bundled: BrowserSoftwareUpdateChannel? {
         named(Bundle.main.object(forInfoDictionaryKey: "CrestDefaultUpdateChannel") as? String ?? "")
@@ -51,9 +44,6 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
     /// `nil` where the product's main feed carries it.
     let appcastName: String?
 
-    /// Whether only a build packaged for this channel offers it.
-    var isOfferedOnlyWhenBundled: Bool { channel.offeredOnlyWhenPackaged }
-
     /// The release line whose pages on the site list this channel's
     /// releases. Experimental builds are Development's, until they reach it.
     let releaseChannel: BrowserReleasePage.Channel
@@ -65,6 +55,11 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
     }
 
     // MARK: - Initializers
+
+    init?(_ channel: UpdateChannel) {
+        guard let knownChannel = Self.all.first(where: { $0.channel == channel }) else { return nil }
+        self = knownChannel
+    }
 
     private init(
         channel: UpdateChannel, releaseChannel: BrowserReleasePage.Channel, appcastName: String? = nil

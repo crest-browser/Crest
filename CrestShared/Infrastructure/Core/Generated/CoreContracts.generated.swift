@@ -2643,6 +2643,7 @@ enum MenuChoice: Equatable, Sendable {
     case setupSpaceMenuChoice(SetupSpaceMenuChoice)
     case shortcutMenuChoice(ShortcutMenuChoice)
     case shortcutPreferenceChoice(ShortcutPreferenceChoice)
+    case sidebarTabActionChoice(SidebarTabActionChoice)
     case siteControlPermissionChoice(SiteControlPermissionChoice)
     case siteControlSlotChoice(SiteControlSlotChoice)
     case siteControlSpaceChoice(SiteControlSpaceChoice)
@@ -6479,6 +6480,7 @@ struct DownloadRowPresentation: Equatable, Sendable {
     let primaryAction: DownloadRowAction
     let finishedDestinations: [DownloadDestination]
     let primaryDestination: DownloadDestination?
+    let directFinishedDestination: DownloadDestination?
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -12302,6 +12304,7 @@ struct ShownCards: Equatable, Sendable {
     let canClearOthers: Bool
     let focusedDeck: [UUID]
     let columnShares: [Double]
+    let heldUnloadedTabIDs: [UUID]
 }
 
 struct ShownTab: Equatable, Sendable {
@@ -12368,8 +12371,32 @@ struct SidebarSplitSlot: Equatable, Sendable {
     let index: Int
 }
 
+struct SidebarTabActionChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let action: SidebarTabAction
+    let middleClick: Bool
+    let isNativeResident: Bool
+}
+
 struct SidebarTabCentre: Equatable, Sendable {
     let tabID: UUID
+}
+
+struct SidebarTabControl: Equatable, Sendable {
+    let tabID: UUID
+    let button: SidebarTabAction?
+    let middleClick: SidebarTabAction?
+}
+
+struct SidebarTabControls: Query, Equatable, Sendable {
+    typealias Answer = [SidebarTabControl]
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let residentNativeTabIDs: [UUID]
 }
 
 struct SidebarWidgetCard: Equatable, Sendable, Identifiable {
@@ -13623,6 +13650,7 @@ struct TabContextMenu: Query, Equatable, Sendable {
     let tabID: UUID
     let layoutDirection: InterfaceLayoutDirection
     let isShared: Bool
+    let isNativeResident: Bool
 }
 
 struct TabCopied: CoreChange, Equatable, Sendable {
@@ -13658,6 +13686,7 @@ struct TabMenuChoice: Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let action: TabMenuAction
+    let isNativeResident: Bool
 }
 
 struct TabPagePutAway: CoreChange, Equatable, Sendable {
@@ -31673,7 +31702,7 @@ struct PaletteReason: Hashable, Sendable {
 }
 
 /// The members of the core's `PaletteRowKind`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `destination`.
+/// Core-only behavior, not emitted: `destination`, `subject`.
 struct PaletteRowKind: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -43721,28 +43750,53 @@ struct SidebarChromeLabel: Hashable, Sendable {
         name: "sidebarWidgetChoice",
         text: LocalizedStringResource("Widget %lld, %@")
     )
-    static let closeSidePanel = SidebarChromeLabel(
+    static let closeNamedTab = SidebarChromeLabel(
         tag: 50,
+        name: "closeNamedTab",
+        text: LocalizedStringResource("Close %@")
+    )
+    static let unloadNamedTab = SidebarChromeLabel(
+        tag: 51,
+        name: "unloadNamedTab",
+        text: LocalizedStringResource("Unload %@")
+    )
+    static let deleteNamedTab = SidebarChromeLabel(
+        tag: 52,
+        name: "deleteNamedTab",
+        text: LocalizedStringResource("Delete %@")
+    )
+    static let folderActions = SidebarChromeLabel(
+        tag: 53,
+        name: "folderActions",
+        text: LocalizedStringResource("Folder actions")
+    )
+    static let groupActions = SidebarChromeLabel(
+        tag: 54,
+        name: "groupActions",
+        text: LocalizedStringResource("Group actions")
+    )
+    static let closeSidePanel = SidebarChromeLabel(
+        tag: 55,
         name: "closeSidePanel",
         text: LocalizedStringResource("Close Side Panel")
     )
     static let extensionSidePanel = SidebarChromeLabel(
-        tag: 51,
+        tag: 56,
         name: "extensionSidePanel",
         text: LocalizedStringResource("Extension side panel: %@")
     )
     static let resizeSidePanel = SidebarChromeLabel(
-        tag: 52,
+        tag: 57,
         name: "resizeSidePanel",
         text: LocalizedStringResource("Resize Side Panel")
     )
     static let sidePanelUnavailable = SidebarChromeLabel(
-        tag: 53,
+        tag: 58,
         name: "sidePanelUnavailable",
         text: LocalizedStringResource("This extension's side panel is unavailable on this page.")
     )
     static let sidePanelNeedsMainWindow = SidebarChromeLabel(
-        tag: 54,
+        tag: 59,
         name: "sidePanelNeedsMainWindow",
         text: LocalizedStringResource("Side panels open in the main window. Open this page there to use it.")
     )
@@ -43798,6 +43852,11 @@ struct SidebarChromeLabel: Hashable, Sendable {
         sidebarWidgets,
         chooseSidebarWidget,
         sidebarWidgetChoice,
+        closeNamedTab,
+        unloadNamedTab,
+        deleteNamedTab,
+        folderActions,
+        groupActions,
         closeSidePanel,
         extensionSidePanel,
         resizeSidePanel,
@@ -44000,6 +44059,72 @@ struct SidebarSpacing: Hashable, Sendable {
             self.name = name
             self.title = title
             self.factor = factor
+        }
+    }
+}
+
+/// The members of the core's `SidebarTabAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `showsButton`, `intent`.
+struct SidebarTabAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var tooltip: MenuLabel? { facts.tooltip }
+    var accessibleLabel: SidebarChromeLabel { facts.accessibleLabel }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, tooltip: MenuLabel?, accessibleLabel: SidebarChromeLabel) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, tooltip: tooltip, accessibleLabel: accessibleLabel)
+    }
+
+    static let close = SidebarTabAction(
+        tag: 0,
+        name: "close",
+        symbol: "xmark",
+        tooltip: nil,
+        accessibleLabel: SidebarChromeLabel.closeNamedTab
+    )
+    static let unload = SidebarTabAction(
+        tag: 1,
+        name: "unload",
+        symbol: "minus",
+        tooltip: MenuLabel.unloadTab,
+        accessibleLabel: SidebarChromeLabel.unloadNamedTab
+    )
+    static let delete = SidebarTabAction(
+        tag: 2,
+        name: "delete",
+        symbol: "xmark",
+        tooltip: MenuLabel.deleteTab,
+        accessibleLabel: SidebarChromeLabel.deleteNamedTab
+    )
+
+    static let all: [SidebarTabAction] = [close, unload, delete]
+
+    static func named(_ name: String?) -> SidebarTabAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarTabAction, rhs: SidebarTabAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let tooltip: MenuLabel?
+        let accessibleLabel: SidebarChromeLabel
+
+        init(name: String, symbol: String, tooltip: MenuLabel?, accessibleLabel: SidebarChromeLabel) {
+            self.name = name
+            self.symbol = symbol
+            self.tooltip = tooltip
+            self.accessibleLabel = accessibleLabel
         }
     }
 }
@@ -50746,6 +50871,13 @@ struct TabMenuAction: Hashable, Sendable {
         symbol: "checkmark.circle",
         isDestructive: false
     )
+    static let newSavedFolder = TabMenuAction(
+        tag: 31,
+        name: "newSavedFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
 
     static let all: [TabMenuAction] = [
         stopSharing,
@@ -50778,7 +50910,8 @@ struct TabMenuAction: Hashable, Sendable {
         close,
         delete,
         addToSelection,
-        selectAllTabs
+        selectAllTabs,
+        newSavedFolder
     ]
 
     static func named(_ name: String?) -> TabMenuAction? {

@@ -104,6 +104,7 @@ extension MobileBrowserRootContent {
             browser: browser, pages: pages, spaceAccess: spaceAccess, dataDeleter: dataDeleter,
             state: model.settings.state
         )
+        .presentationSizing(.page)
         // A website Settings opens replaces the sheet with its new tab.
         .environment(
             \.browserOpenWebsite,

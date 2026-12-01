@@ -312,6 +312,7 @@ internal sealed partial class Device {
         foreach (var window in windows.ToArray()) {
             edit(window);
             window.SeeOnScreen(session);
+            window.RetainHeldCards(session);
             if (Publishing(window, session) is { } change) changes.Add(change);
         }
         return changes;

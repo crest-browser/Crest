@@ -2215,32 +2215,42 @@ button.settings-icon-button:hover {
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
-/* A folder or group header's close-all button, as the Mac's
-   BrowserFolderCloseAllButton: shown on hover at the header's end, 6px in as
-   a tab's control is, over the tab count, and leaving a group's title room. */
-.folder-close-all {
+/* The Mac's folder actions replace the count on hover. The archive or
+   unload button appears alongside them when the folder holds tabs to dismiss. */
+.folder-row > :is(.folder-actions, .folder-close-all) {
     position: absolute;
-    inset-inline-end: 6px;
+    inset-inline-end: var(--crest-space-extraSmall);
     top: 50%;
     z-index: 1;
     translate: 0 -50%;
-    pointer-events: none;
 }
 
-.folder-row:hover > .folder-close-all,
-.folder-row:focus-within > .folder-close-all {
+.folder-row > .folder-close-all {
+    inset-inline-end: calc(var(--crest-space-extraSmall) + var(--crest-sidebar-pointer-target));
+}
+
+.folder-row:is(:hover, :focus-within) > :is(.folder-actions, .folder-close-all) {
     opacity: 1;
     pointer-events: auto;
 }
 
-.folder-row.has-close-all:hover > .folder-count,
-.folder-row.has-close-all:focus-within > .folder-count {
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .folder-count {
     opacity: 0;
 }
 
-.group-row.has-close-all:hover > .row-title,
-.group-row.has-close-all:focus-within > .row-title {
-    padding-inline-end: var(--crest-sidebar-pointer-target);
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .row-title {
+    padding-inline-end: calc(
+        var(--folder-trailing-width, var(--crest-sidebar-pointer-target)) - var(--folder-count-width, 0px)
+    );
+}
+
+.folder-row.has-close-all {
+    --folder-trailing-width: calc(2 * var(--crest-sidebar-pointer-target));
+}
+
+.folders-show-counts .folder-row:not(.group-row),
+.groups-show-counts .group-row {
+    --folder-count-width: var(--crest-sidebar-pointer-target);
 }
 
 .row-selection {
@@ -2307,7 +2317,7 @@ button.settings-icon-button:hover {
     }
 }
 
-.sidebar-row > :not(.row-selection, .folder-close-all) {
+.sidebar-row > :not(.row-selection, .folder-actions, .folder-close-all) {
     position: relative;
     z-index: 1;
 }
@@ -2331,7 +2341,7 @@ button.settings-icon-button:hover {
     padding-block: 4px;
 }
 
-/* A tab's close button shows on hover and on the selected tab: the Mac's
+/* A tab's dismissal button shows on hover, keyboard focus and selection: the Mac's
    28px pointer control, its glyph 12px. */
 .row-close {
     flex: none;

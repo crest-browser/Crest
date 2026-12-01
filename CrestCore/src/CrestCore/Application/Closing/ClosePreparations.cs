@@ -97,23 +97,23 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// Asks about the exact tabs an intent would dismiss. An answer applies
     /// only while the issuing window and the dismissal's targets still match.
     internal void DismissTabs(CrestApp app, SessionIntent intent, Guid windowId,
-        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed> commit) {
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed, IReadOnlySet<Guid>> commit) {
         var workspace = device.Workspace(intent.WorkspaceId);
         var tabs = targets(workspace).Distinct().ToArray();
+        var tabIds = tabs.ToHashSet();
         var live = pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs);
         if (live.Length == 0) {
-            commit(changes);
+            commit(changes, tabIds);
             return;
         }
         if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
-        var tabIds = tabs.ToHashSet();
         var pageIds = live.ToHashSet();
         Start(ids.Next(), quits: false, live, changes, app.Issue, (allowed, answer) => {
             if (!allowed || workspace.IssuingWindow(windowId) is null) return;
             try {
                 if (!tabIds.SetEquals(targets(workspace)) || !pageIds.SetEquals(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
                     return;
-                commit(answer);
+                commit(answer, tabIds);
             } catch (Rejected error) when (error.Rejection is SaveFailed) {
                 answer.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
             } catch (Rejected) {

@@ -185,10 +185,13 @@ final class BrowserMacApplication {
         systemNowPlaying?.start()
         let isolatedSoftwareUpdateFeed =
             launchEnvironment.isolatedSoftwareUpdateFeedURL
+        let updatePreferences =
+            usesIsolatedLaunch && (launchEnvironment.persistentIsolationID == nil || isolatedSoftwareUpdateFeed != nil)
+            ? nil : launchEnvironment.deviceDefaults
         let softwareUpdates = BrowserSoftwareUpdateService(
             isEnabled: presentsInstalledApplicationUI
                 && (!usesIsolatedLaunch || isolatedSoftwareUpdateFeed != nil),
-            preferences: usesIsolatedLaunch ? nil : .standard,
+            preferences: updatePreferences,
             defaultChannel: isolatedSoftwareUpdateFeed.map { _ in .development },
             feedURLOverride: isolatedSoftwareUpdateFeed
         )

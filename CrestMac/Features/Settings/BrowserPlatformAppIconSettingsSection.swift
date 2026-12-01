@@ -46,6 +46,9 @@ struct BrowserPlatformAppIconSettingsSection: View {
                     customColors
                 }
                 appearancePicker
+                if !selectedName.isEmpty || appearance.colorScheme != nil {
+                    dockRefreshRow
+                }
             }
         }
         .onAppear {
@@ -136,6 +139,18 @@ struct BrowserPlatformAppIconSettingsSection: View {
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("app-icon-appearance")
+        }
+    }
+
+    private var dockRefreshRow: some View {
+        LabeledContent {
+            Button("Refresh Dock", action: BrowserMacDockTile.shared.refreshDock)
+                .buttonStyle(.crestSecondary)
+                .controlSize(.small)
+                .fixedSize()
+                .accessibilityIdentifier("app-icon-refresh-dock")
+        } label: {
+            CrestFormFootnote("If the Dock shows the standard icon after Crest quits, refresh the Dock.")
         }
     }
 

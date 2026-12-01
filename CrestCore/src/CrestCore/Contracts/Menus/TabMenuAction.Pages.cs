@@ -38,14 +38,14 @@ public sealed partial class TabMenuAction {
         offers: subject => subject.Tab.NativeContent is null && subject.Tab.KeepsPageLoaded);
 
     /// Lets an open tab's loaded page go, keeping the tab.
-    public static readonly TabMenuAction Unload = Requesting(name: "unload", MenuLabel.UnloadTab, symbol: "minus",
-        subject => new UnloadHostTabs([subject.Tab.Id]),
-        offers: subject => subject.Page is not null && !subject.Tab.Placement.IsDurable && subject.Tab.NativeContent is null);
+    public static readonly TabMenuAction Unload = new(name: "unload", MenuLabel.UnloadTab, symbol: "minus",
+        offers: subject => subject.Page is not null && !subject.Tab.Placement.IsDurable && subject.Tab.NativeContent is null,
+        allows: _ => true, perform: (subject, turn) => turn.UnloadTabs(subject.Scope, [subject.Tab.Id]));
 
     /// Puts a pinned or saved tab's loaded page away, keeping the tab.
-    public static readonly TabMenuAction PutPageAway = Requesting(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
-        subject => new UnloadHostTabs([subject.Tab.Id]),
-        offers: subject => subject.Page is not null && subject.Tab.Placement.IsDurable);
+    public static readonly TabMenuAction PutPageAway = Committing(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
+        (subject, _) => new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]),
+        offers: subject => subject.IsLoaded && subject.Tab.Placement.IsDurable);
 
     public static readonly TabMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTab,
         symbol: "plus.square.on.square",

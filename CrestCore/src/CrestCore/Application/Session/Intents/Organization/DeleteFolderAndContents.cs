@@ -11,6 +11,14 @@ namespace CrestCore.Contracts;
 /// journal, as a deletion, before the intent returns. Refused with
 /// `UnknownFolder` for a folder that is not there.
 public sealed record DeleteFolderAndContents(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid FolderId) : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) =>
+        CommitDismissing(app, changes, WindowId,
+            workspace => BrowserTabCollection.Restore(workspace.Editable(workspace.Current, SpaceId)).TabsInFolder(FolderId));
+
+    #endregion
+
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {

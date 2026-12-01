@@ -26,7 +26,6 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import { EmojiIcon } from "../../appearance/EmojiIcon";
-import type { Browsing } from "../../core/Browsing";
 import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
@@ -46,6 +45,7 @@ import { SidebarItem } from "./SidebarItem";
 import type { Lift } from "./SidebarLift.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
 import { type SidebarPageHost, SidebarPageView } from "./SidebarPageView";
+import { SidebarTabControlsModel } from "./SidebarTabControlsModel.svelte";
 import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
 
 /** Reactive inputs supplied to the window or practice sidebar. */
@@ -82,6 +82,9 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The sidebar's pointer, drag-lift, selection, and row-motion controller. */
     public readonly input: SidebarInput;
+
+    /** The core's trailing and middle-click actions in this sidebar. */
+    public readonly tabControls: SidebarTabControlsModel;
 
     /** The window's utility lists presentation, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
@@ -275,7 +278,6 @@ export class SidebarModel implements SidebarPageHost {
     /** Creates the sidebar model and wires window element, presentation, pruning, and rename effects. */
     public constructor(
         session: Session,
-        browsing: Browsing,
         owner: WindowSidebar,
         menus: SidebarMenus,
         utilityPresentation: UtilityPresentation | undefined,
@@ -287,7 +289,8 @@ export class SidebarModel implements SidebarPageHost {
         this.source = source;
         this.text = TextFormat.shared;
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
-        this.input = new SidebarInput(session, owner, menus, browsing);
+        this.input = new SidebarInput(session, owner, menus);
+        this.tabControls = new SidebarTabControlsModel(session, source, menus.presenter);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 
         $effect(() => {
@@ -552,20 +555,16 @@ export class SidebarModel implements SidebarPageHost {
                 spaceId: this.source.space.id,
                 tabId,
                 action: TabMenuAction.returnToSavedUrl,
+                isNativeResident: residentNativeTabs.has(tabId),
             }),
         );
         this.input.activate(tabId);
         return true;
     }
 
-    /** Handles middle click on a tab row or pinned tile. */
-    public middleClickTab(tab: TabState): void {
-        this.input.middleClick(tab, this.source.pagesByTab.get(tab.id));
-    }
-
     /** Handles auxiliary click on a pinned tile. */
     public pinnedAuxClick(tab: TabState, event: MouseEvent): void {
-        if (event.button === 1) this.middleClickTab(tab);
+        if (event.button === 1) this.tabControls.middleClick(tab.id);
     }
 
     /** Opens the context menu for a tab row or pinned tile. */

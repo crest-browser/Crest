@@ -320,6 +320,23 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         new ReleasePage(page.Id, putAway.KeepsState).Apply(this, turn);
     }
 
+    internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
+                     && page.TabId is { } tabId && tabIds.Contains(tabId)).ToArray())
+            new ReleasePage(page.Id, KeepsState: true).Apply(this, turn);
+    }
+
+    /// Releases pages whose tabs left the sidebar, preserving the history
+    /// and engine state of those that can be reopened from the Archive.
+    internal void ReleaseDismissedTabs(Guid workspaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
+        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId
+                     && page.TabId is not null).ToArray()) {
+            if (page.TabId is not { } tabId || !tabIds.Contains(tabId) || Tab(page) is not null) continue;
+            new ReleasePage(page.Id, KeepsState: IsArchived(workspaceId, page.SpaceId, tabId)).Apply(this, turn);
+        }
+    }
+
     #endregion
 
     #region Actions - Reports
@@ -418,14 +435,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.RunsMedia).Select(page => page.TabId).OfType<Guid>()
             .ToHashSet();
 
-    /// Forgets what a tab kept once the tab is gone from its Space, closed or
-    /// archived, or its Space is gone or being deleted.
+    /// Forgets what a tab kept once both its sidebar and Archive records are gone.
     public void PruneRestoreStates() {
         PrunePaletteLoads();
         foreach (var (key, kept) in restoreStates.ToArray())
-            if (Held(key.WorkspaceId, kept.SpaceId, key.TabId) is null) Forget(key);
+            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) Forget(key);
         foreach (var (key, kept) in histories.ToArray())
-            if (Held(key.WorkspaceId, kept.SpaceId, key.TabId) is null) ForgetHistory(key);
+            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) ForgetHistory(key);
     }
 
     /// Forgets the opener of each page, and of each history a closed page
@@ -550,9 +566,19 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// A tab its Space still holds, in a Space that is not being deleted.
     private TabState? Held(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId)?.Tabs.FirstOrDefault(tab => tab.Id == tabId);
+
+    private bool IsArchived(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId)?.ArchivedTabs.Any(entry => entry.Tab.Id == tabId) == true;
+
+    private bool RetainsTabState(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId) is { } space
+        && (space.Tabs.Any(tab => tab.Id == tabId)
+            || (device.Platform.Tabs.ManagesTabPageResidency && space.ArchivedTabs.Any(entry => entry.Tab.Id == tabId)));
+
+    private SpaceState? RetainingSpace(Guid workspaceId, Guid spaceId) =>
         device.Attached(workspaceId) is { } workspace && !workspace.IsDeleting(spaceId)
-            && workspace.Current.ViewedSpace(spaceId) is { } space
-            ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
+            ? workspace.Current.ViewedSpace(spaceId) : null;
 
     #endregion
 
@@ -595,7 +621,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The core hosts `page` from now on.
     internal void Add(Page page) {
         page.PublishesSiteControlDocument = device.Platform.PublishesSiteControlDocuments;
-        page.RenewsCrashBudgetOnLoadFinish = device.Platform.Pages.RenewsCrashBudgetOnLoadFinish;
         open[page.Id] = page;
     }
 

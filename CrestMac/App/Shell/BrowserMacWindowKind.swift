@@ -45,7 +45,7 @@ struct BrowserMacWindowKind: Hashable {
             width: BrowserQuickWindowLayout.defaultWidth, height: BrowserQuickWindowLayout.defaultHeight),
         minimumContentSize: CGSize(
             width: BrowserQuickWindowLayout.minimumWidth, height: BrowserQuickWindowLayout.minimumHeight),
-        collectionBehavior: .moveToActiveSpace)
+        collectionBehavior: .moveToActiveSpace, accessibilitySubrole: .floatingWindow)
     /// Crest Setup: the steps beside a preview of the browser they build. The
     /// setup content is fully flexible above its minimum, so the window keeps
     /// the size it opens at rather than the content's ideal one, which is that
@@ -99,6 +99,8 @@ struct BrowserMacWindowKind: Hashable {
     /// Window comes to the Space the person is on rather than taking them to
     /// the Space it opened on.
     let collectionBehavior: NSWindow.CollectionBehavior
+    /// Lets accessibility clients distinguish a Quick Window from a browser window.
+    let accessibilitySubrole: NSAccessibility.Subrole?
 
     // MARK: - Initializers
 
@@ -107,7 +109,8 @@ struct BrowserMacWindowKind: Hashable {
         hidesTitleBarSeparator: Bool = false, contentSize: CGSize, minimumContentSize: CGSize? = nil,
         sizingOptions: NSHostingSizingOptions? = nil,
         savesFrame: Bool = false, fillsScreen: Bool = false, hasWindowModel: Bool = false, hasPageRow: Bool = false,
-        isSingleton: Bool = false, identifier: String? = nil, collectionBehavior: NSWindow.CollectionBehavior = []
+        isSingleton: Bool = false, identifier: String? = nil, collectionBehavior: NSWindow.CollectionBehavior = [],
+        accessibilitySubrole: NSAccessibility.Subrole? = nil
     ) {
         self.name = name
         self.title = title
@@ -124,6 +127,7 @@ struct BrowserMacWindowKind: Hashable {
         self.isSingleton = isSingleton
         self.identifier = identifier
         self.collectionBehavior = collectionBehavior
+        self.accessibilitySubrole = accessibilitySubrole
     }
 
     // MARK: - Actions - Windows
@@ -139,6 +143,7 @@ struct BrowserMacWindowKind: Hashable {
         let window = BrowserMacWindow(
             contentRect: NSRect(origin: .zero, size: contentSize), styleMask: styleMask, backing: .buffered,
             defer: false)
+        window.reportedAccessibilitySubrole = accessibilitySubrole
         window.identifier = NSUserInterfaceItemIdentifier(identifier ?? windowID.uuidString)
         window.title = title
         window.isReleasedWhenClosed = false

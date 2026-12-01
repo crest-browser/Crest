@@ -211,13 +211,20 @@ final class BrowserSidebarReorderInputSession {
             return
         }
         liftSessionToken = nil
+        let presentation = state.prepareLanding()
         // Commit once while the native release event still supplies tear-off coordinates.
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            // The application draws the lift's preview, so it keeps it to land.
-            guard let drop = state.end(retainingPreview: true) else { return }
-            reorder.commit(drop)
+            if let drop = state.end() {
+                let receipt = reorder.commit(drop)
+                if let presentation { state.land(presentation, receipt: receipt) }
+            } else if let presentation {
+                state.land(
+                    presentation,
+                    receipt: BrowserSidebarDropReceipt(
+                        assignment: presentation.item.spaceAssignment, rows: presentation.item.selectionRowIDs))
+            }
         }
     }
 

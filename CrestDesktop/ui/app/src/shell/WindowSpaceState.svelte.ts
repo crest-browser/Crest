@@ -198,7 +198,9 @@ export class WindowSpaceState {
                 hasPage: this.page !== null,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: this.page !== null && processFailures.has(this.page.id),
-                restoresUnloaded: true,
+                restoresUnloaded: !this.window?.cards
+                    .find((cards) => cards.spaceId === this.shownSpaceId)
+                    ?.heldUnloadedTabIds.includes(this.tab?.id ?? ""),
             }),
         );
 

@@ -184,7 +184,7 @@ struct BrowserGettingStartedPracticeWindow: View {
             let state = practice.sidebarInteraction.sidebarReorderState
             return BrowserDragPreviewWindowBridge(
                 content: liftContent,
-                onSidebarLandingComplete: state.finishLanding, onSidebarLandingArrived: state.revealLanding
+                sidebarReorder: state
             )
             .frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
         }

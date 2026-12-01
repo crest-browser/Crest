@@ -63,7 +63,11 @@ export class DownloadRowModel {
     }
 
     public get showsFinishedMenuButton(): boolean {
-        return this.presentation.primaryAction.opensDestinations && this.presentation.finishedDestinations.length > 0;
+        return (
+            this.presentation.primaryAction.opensDestinations &&
+            this.presentation.directFinishedDestination === null &&
+            this.presentation.finishedDestinations.length > 0
+        );
     }
 
     public get showsPrimaryActionButton(): boolean {
@@ -96,6 +100,11 @@ export class DownloadRowModel {
 
     public runPrimaryAction(): void {
         this.menus.perform(this.download, this.presentation.primaryAction);
+    }
+
+    public openDirectDestination(): void {
+        const destination = this.presentation.directFinishedDestination;
+        if (destination) this.menus.take(this.download, destination);
     }
 
     public openFinishedMenu(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {

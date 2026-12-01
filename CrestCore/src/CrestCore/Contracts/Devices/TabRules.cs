@@ -27,6 +27,10 @@ internal sealed class TabRules {
     /// Whether the core prepares dismissals for a shell that sends them directly.
     internal bool PreparesTabDismissal { get; }
 
+    /// Whether the core releases explicitly unloaded and archived tab pages
+    /// and keeps the state the engine returns for them.
+    internal bool ManagesTabPageResidency { get; }
+
     #endregion
 
     #region Constructors
@@ -38,13 +42,15 @@ internal sealed class TabRules {
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
         bool keepsSplitProportions,
-        bool preparesTabDismissal) {
+        bool preparesTabDismissal,
+        bool managesTabPageResidency) {
         SupportsSeparatePinnedTabClose = supportsSeparatePinnedTabClose;
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         KeepsSplitProportions = keepsSplitProportions;
         PreparesTabDismissal = preparesTabDismissal;
+        ManagesTabPageResidency = managesTabPageResidency;
     }
 
     #endregion

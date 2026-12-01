@@ -329,7 +329,10 @@ export class SpaceCardModel {
                 hasPage: this.hasPage,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: !!this.page && this.source.host.processFailures.has(this.page.id),
-                restoresUnloaded: true,
+                restoresUnloaded: !this.source.host.session.state.windows
+                    .get(this.source.host.session.windowId)
+                    ?.cards.find((cards) => cards.spaceId === this.spaceId)
+                    ?.heldUnloadedTabIds.includes(this.source.tabId),
             }),
         );
 
