@@ -81,15 +81,15 @@ export class EmbeddedPageModel {
     private resolveSurface(): (() => void) | void {
         const id = this.source.pageId;
         const isLive = this.live;
-        if (!id || !isLive || this.embedded?.page === id) return;
+        if (!id || !isLive) return;
         const cached = EmbeddedPageSurfaces.shared.known(id);
-        if (cached) {
+        if (cached && untrack(() => this.embedded?.page !== id)) {
             this.embedded = { page: id, content: cached };
-            return;
         }
         let current = true;
         void EmbeddedPageSurfaces.shared.pageContentId(this.session, id).then((content) => {
-            if (content && current) this.embedded = { page: id, content };
+            if (content && current && (this.embedded?.page !== id || this.embedded.content !== content))
+                this.embedded = { page: id, content };
         });
         return () => {
             current = false;
