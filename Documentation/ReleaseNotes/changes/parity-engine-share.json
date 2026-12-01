@@ -9,14 +9,6 @@
       ]
     },
     {
-      "id": "windows-blank-window-quit-confirmation",
-      "category": "improved",
-      "message": "Closing your last blank window follows your quit preferences, and you can close other windows while keeping it open.",
-      "platforms": [
-        "windows"
-      ]
-    },
-    {
       "id": "windows-system-sharing",
       "category": "new",
       "message": "Share pages and finished downloads through the Windows share sheet.",

@@ -496,7 +496,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         );
     }
 
-    /** Opens a finished download's file in its app. */
+    /** Hands a title, text, an address and files to the system's share sheet over this window. */
     public share(content: ShellShare): Promise<CoreReply> {
         return this.channel.callMany(ShellRequest.share, [
             content.title,
@@ -506,6 +506,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ]);
     }
 
+    /** Opens a finished download's file in its app. */
     public openDownload(destination: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.openDownload, destination);
     }
@@ -577,14 +578,19 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /**
-     * Brings the one private window forward, or opens it, and has it open
-     * `url` in a new tab when one is given, as the Mac's Open Page in Private
-     * Window does.
+     * Opens a blank window: a browser window over a disposable workspace that
+     * borrows the Space `spaceId` and its profile, as the Mac's temporary
+     * window does.
      */
     public openBlankWindow(spaceId: string, profileId: string): Promise<CoreReply> {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
     }
 
+    /**
+     * Brings the one private window forward, or opens it, and has it open
+     * `url` in a new tab when one is given, as the Mac's Open Page in Private
+     * Window does.
+     */
     public openPrivateWindow(url: string | null = null): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.openPrivate.name, url ?? "");
     }
