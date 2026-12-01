@@ -33,6 +33,10 @@ internal sealed class PageRules {
     /// platform reads.
     internal bool StartsAtDefaultZoom { get; }
 
+    /// Whether the native frame takes responsibility for an adopted popup after
+    /// the opener's interface hands it over.
+    internal bool TracksOfferedWindowHandoffs { get; }
+
     #endregion
 
     #region Constructors
@@ -43,12 +47,14 @@ internal sealed class PageRules {
         bool supportsSpellChecking,
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
-        bool startsAtDefaultZoom) {
+        bool startsAtDefaultZoom,
+        bool tracksOfferedWindowHandoffs) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
+        TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
     }
 
     #endregion

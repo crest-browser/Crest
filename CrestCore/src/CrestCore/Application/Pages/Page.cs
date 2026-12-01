@@ -44,6 +44,10 @@ internal sealed class Page {
     /// How the page presents while it has no tab, as it opened.
     public TransientPresentation? Transient { get; }
 
+    /// The desktop shell's handoff for this page, while the Quick Window
+    /// owns it or is waiting for it. Shared read models handle adoption directly.
+    internal OfferedWindowHandoff? WindowHandoff { get; set; }
+
     /// Whether another page opened this one: a script's window, a link to a
     /// new tab or window, a link the person followed into a new tab, Peek or
     /// split, or an extension's tab or window, whose opener is the extension.
