@@ -6,6 +6,7 @@ export class SidebarElements {
 
     private readonly elements: Map<string, Set<HTMLElement>>;
     private readonly items: WeakMap<Element, string>;
+    private readonly representatives: Set<HTMLElement>;
 
     // #endregion
 
@@ -15,6 +16,7 @@ export class SidebarElements {
     public constructor() {
         this.elements = new Map();
         this.items = new WeakMap();
+        this.representatives = new Set();
     }
 
     // #endregion
@@ -44,15 +46,15 @@ export class SidebarElements {
         return !!target.closest(".sidebar-row.tab-row, .sidebar-row.folder-row, .pinned-tile");
     }
 
-    /** Puts browser focus on the row in the unit and scrolls it into view. */
+    /** Focuses a visible member of the unit, or its split header when no member is drawn. */
     public focus(unit: readonly string[]): void {
-        for (const item of unit) {
-            const row = this.row(item);
-            if (!row) continue;
-            row.focus({ preventScroll: true });
-            row.scrollIntoView({ block: "nearest" });
-            return;
-        }
+        const row =
+            unit.map((item) => this.row(item)).find((element) => element !== undefined) ??
+            [...this.representatives].find(
+                (element) => this.items.get(element) === unit[0] && !SidebarElements.inOtherSpace(element),
+            );
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView({ block: "nearest" });
     }
 
     // #endregion
@@ -70,8 +72,10 @@ export class SidebarElements {
             rows.add(element);
             this.elements.set(item, rows);
             this.items.set(element, selects);
+            if (selects !== item) this.representatives.add(element);
             return () => {
                 this.items.delete(element);
+                this.representatives.delete(element);
                 rows.delete(element);
                 if (!rows.size) this.elements.delete(item);
             };

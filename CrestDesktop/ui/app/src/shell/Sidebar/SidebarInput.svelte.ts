@@ -326,10 +326,7 @@ export class SidebarInput {
         return true;
     }
 
-    /**
-     * The selection item of the row that has keyboard focus. A row the
-     * selection doesn't address, such as a split group's header, has none.
-     */
+    /** The item the focused row represents, when it belongs to the visible selection. */
     private selectionItemAt(row: Element | null): string | undefined {
         const item = this.sidebar.elements.itemAt(row);
         return item !== undefined && this.sidebar.selection.position(item) >= 0 ? item : undefined;

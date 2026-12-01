@@ -348,6 +348,29 @@ public sealed partial class BrowserContractsTests {
         foreach (var row in dimmed) Assert.Empty(fixture.Choose(row.Choice));
     }
 
+    [Fact]
+    public void SelectionShortcutsApplyTheBatchRulesWhenThePicksIncludeAFolder() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        Guid[] tabs = [fixture.Second, fixture.Third, fixture.Pinned];
+        Guid[] folders = [fixture.Folder];
+        var selection = fixture.Device.Query(new SelectionPreview(fixture.Workspace, fixture.Space, tabs, folders)).Selection;
+        var menu = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, tabs, folders));
+        var offered = Actions<SelectionMenuChoice, SelectionMenuAction>(menu, choice => choice.Action);
+
+        IReadOnlyList<PlatformAction> Run(SelectionMenuAction action) {
+            Assert.DoesNotContain(action, offered);
+            return PlatformActionsIn(fixture.Choose(new SelectionMenuChoice(fixture.Workspace, fixture.Space, selection, action)));
+        }
+
+        var copied = Assert.IsType<CopyLinkUrls>(Assert.Single(Run(SelectionMenuAction.CopyLinks)));
+        Assert.Equal(4, copied.Links.Count);
+        Assert.Contains(copied.Links, link => link.CleanedUrl == "https://filed.example/");
+        foreach (var action in new[] { SelectionMenuAction.Duplicate, SelectionMenuAction.Delete, SelectionMenuAction.Archive }) {
+            var refused = Assert.IsType<ShowRejectionNotice>(Assert.Single(Run(action)));
+            Assert.IsType<SelectionHoldsFolders>(refused.Rejection);
+        }
+    }
+
     /// Duplicating picks selects the copies; filing them into a folder or
     /// pinning them keeps the same picks, folders too; deleting them clears
     /// the selection. Each names the revision the choice came from.

@@ -29,7 +29,7 @@ public sealed partial class SelectionMenuAction {
                 links.Add(CopiedLink.FromUrl(turn.App, url, tab.DisplayTitle));
             }
             turn.Request(new CopyLinkUrls(links));
-        });
+        }, hasShortcut: true);
 
     public static readonly SelectionMenuAction Unpin = Filing(name: "unpin", MenuLabel.UnpinTabs, symbol: "pin.slash",
         TabPlacement.Current, offers: subject => HoldsTabsAlone(subject) && subject.AllIn(TabPlacement.Pinned));

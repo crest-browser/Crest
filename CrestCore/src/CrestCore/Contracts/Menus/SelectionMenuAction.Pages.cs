@@ -33,7 +33,7 @@ public sealed partial class SelectionMenuAction {
     public static readonly SelectionMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTabs,
         symbol: "plus.square.on.square",
         subject => new DuplicateTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Copies, offers: HoldsTabsAlone);
+        SidebarReselection.Copies, offers: HoldsTabsAlone, hasShortcut: true);
 
     /// Lets each picked tab's page go, which the platform asks of the pages,
     /// and clears the selection, when the core would let them unload.
@@ -55,7 +55,7 @@ public sealed partial class SelectionMenuAction {
     /// commits at once, as the desktop interface does today.
     public static readonly SelectionMenuAction Archive = Committing(name: "archive", MenuLabel.ArchiveSelectedTabs,
         symbol: "archivebox", subject => new CloseTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone);
+        SidebarReselection.Cleared, offers: HoldsTabsAlone, hasShortcut: true);
 
     /// Deletes the picked tabs, pinned and saved ones too. The Mac first asks
     /// each page whether it may close (`performPageDismissal` in
@@ -65,7 +65,7 @@ public sealed partial class SelectionMenuAction {
     /// commits at once, as the desktop interface does today.
     public static readonly SelectionMenuAction Delete = Committing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
         subject => new DeleteTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone, isDestructive: true);
+        SidebarReselection.Cleared, offers: HoldsTabsAlone, isDestructive: true, hasShortcut: true);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
         symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId), offers: HoldsTabsAlone);
