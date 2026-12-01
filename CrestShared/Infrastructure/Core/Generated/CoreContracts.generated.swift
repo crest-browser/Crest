@@ -389,6 +389,12 @@ extension PresentPage {
     }
 }
 
+extension PresentPageLoading {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension ReaderModeBridge {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -9473,6 +9479,11 @@ struct PageLoadingChanged: Equatable, Sendable {
     let isLoading: Bool
 }
 
+struct PageLoadingPresented: Equatable, Sendable {
+    let waitsForPaint: Bool
+    let revealsDocument: Bool
+}
+
 struct PageMatch: Equatable, Sendable {
     let isSamePage: Bool
 }
@@ -10339,6 +10350,17 @@ struct PresentPage: Query, Equatable, Sendable {
     let hasNavigationFailure: Bool
     let hasProcessFailure: Bool
     let restoresUnloaded: Bool
+}
+
+struct PresentPageLoading: Query, Equatable, Sendable {
+    typealias Answer = PageLoadingPresented
+
+    let isPresented: Bool
+    let hasFailure: Bool
+    let hasCommittedDocument: Bool
+    let hasPainted: Bool
+    let isLoading: Bool
+    let hasPendingNavigation: Bool
 }
 
 struct PresentSamplePeek: Equatable, Sendable {
@@ -23144,6 +23166,7 @@ struct DesignLayout: Hashable, Sendable {
     static let sidebarLiftTileSize = 52
     static let sidebarLiftCardWidth = 240
     static let sidebarLiftCardHeight = 160
+    static let pageLoadingProgressHeight = 2
 
     let tag: Int
     var name: String { facts.name }
@@ -23378,6 +23401,9 @@ struct DesignMotion: Hashable, Sendable {
     static let snappyBounce = 0.15
     static let smoothBounce = 0
     static let stopSymbolDelayMilliseconds = 200
+    static let pageLoadingCueMilliseconds = 180
+    static let pageLoadingShimmerMilliseconds = 1320
+    static let pageFirstPaintWaitMilliseconds = 800
     static let completionHoldMilliseconds = 2400
     static let completionSweepMilliseconds = 1600
     static let downloadProgressRevolutionMilliseconds = 1000
@@ -24076,6 +24102,10 @@ extension DesignMotionEase {
 
 /// The members of the core's `DesignOpacity`. A member's wire tag is its index in `all`.
 struct DesignOpacity: Hashable, Sendable {
+    static let pageLoadingShimmerDark = 0.065
+    static let pageLoadingShimmerLight = 0.68
+    static let pageLoadingShimmerLightTint = 0.03
+
     let tag: Int
     var name: String { facts.name }
     var alpha: Double { facts.alpha }

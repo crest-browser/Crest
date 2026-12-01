@@ -1,11 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { motion } from "@crest/design";
-
-    import { Timed } from "../animation/Timed";
     import type { Session } from "../Session";
     import { EmbeddedPageModel } from "./EmbeddedPageModel.svelte";
+    import PageLoadingCover from "./PageLoadingCover.svelte";
 
     /**
      * A page embedded in its card. Asleep beneath its still while a slide brings
@@ -49,8 +47,8 @@
             data-content-id={model.currentSurface.content}
             tabindex={-1}
             style:opacity={model.revealed ? 1 : 0}
-            style:transition={Timed.transitionStyle("opacity", motion.contentReveal)}
             style:visibility={asleep ? "hidden" : undefined}
         />
     {/key}
 {/if}
+<PageLoadingCover {session} {pageId} hidden={asleep} />

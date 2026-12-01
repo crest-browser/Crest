@@ -13,6 +13,7 @@
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
+    import PageLoadingCover from "./PageLoadingCover.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
     import { SurfaceFocus } from "./SurfaceFocus";
     import { WindowCommands } from "./WindowCommands";
@@ -37,6 +38,7 @@
         data-content-id={model.content}
         tabindex={0}
         aria-label={SettingsSection.peek.title}
+        style:opacity={model.canReveal ? 1 : 0}
     />
 {/snippet}
 
@@ -117,16 +119,6 @@
             </div>
         </div>
         <div bind:this={model.card} class="peek-card" inert={model.isPromoting}>
-            {#if model.guest}
-                <div class="peek-loading">
-                    {#if model.loadingStatus}
-                        <div class="peek-loading-status" role="status">
-                            <span class="peek-spinner" aria-hidden="true"></span>
-                            {model.loadingStatus}
-                        </div>
-                    {/if}
-                </div>
-            {/if}
             {#if model.content && model.atRest && !model.handedOff}
                 {#if commands}
                     {#key props.peek.pageId}
@@ -155,6 +147,13 @@
                         ></iframe>
                     {/key}
                 {/if}
+            {/if}
+            {#if model.guest}
+                <PageLoadingCover
+                    session={props.session}
+                    pageId={props.peek.pageId}
+                    hidden={props.hidden || model.handedOff}
+                />
             {/if}
             {#if model.still}
                 <img class="peek-still" src={model.still} alt="" />

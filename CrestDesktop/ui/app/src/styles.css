@@ -929,33 +929,6 @@ button {
     pointer-events: auto;
 }
 
-.peek-loading {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--crest-flyout);
-}
-
-.peek-loading-status {
-    display: grid;
-    justify-items: center;
-    gap: var(--crest-space-small);
-    color: var(--crest-display-ink);
-    font: var(--crest-type-note);
-}
-
-.peek-spinner {
-    width: 16px;
-    height: 16px;
-    background: conic-gradient(from 20deg, transparent, currentColor);
-    mask:
-        radial-gradient(closest-side, transparent 34%, black 47% 87%, transparent),
-        repeating-conic-gradient(from -9deg, black 0deg 18deg, transparent 18deg 45deg);
-    mask-composite: intersect;
-    animation: settings-spin 0.8s steps(8) infinite;
-}
-
 .peek-card .page-frame {
     opacity: 0;
 }

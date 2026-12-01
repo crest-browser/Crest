@@ -130,14 +130,7 @@ embed:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :is(
-        .pinned-tile.shaken,
-        .space-access-spinner,
-        .extension-spinner,
-        .setup-spinner,
-        .settings-spinner,
-        .peek-spinner
-    ) {
+    :is(.pinned-tile.shaken, .space-access-spinner, .extension-spinner, .setup-spinner, .settings-spinner) {
         animation: none;
     }
 }
