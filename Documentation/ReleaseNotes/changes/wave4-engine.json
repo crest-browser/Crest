@@ -35,6 +35,12 @@
       "category": "improved",
       "message": "Screen sharing requests cancel promptly if the Crest window can no longer show the picker.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-full-page-png-exports",
+      "category": "internal",
+      "message": "Windows can capture a full-page PNG while preserving the page's layout and scroll position.",
+      "platforms": ["windows"]
     }
   ]
 }
