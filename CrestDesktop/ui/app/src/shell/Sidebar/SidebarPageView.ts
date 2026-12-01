@@ -27,6 +27,7 @@ export interface SplitRowView {
 export interface SidebarPageHost {
     isMarked(item: string): boolean;
     isHeld(item: string): boolean;
+    isAnnouncedSelected(item: string, isShown: boolean): boolean;
     isLifted(tabId: string): boolean;
     isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean;
     isTabLoaded(tabId: string): boolean;
@@ -205,6 +206,11 @@ export class SidebarPageView {
     /** Whether `item` is actively held in the sidebar selection. */
     public held(item: string): boolean {
         return this.live && this.host.isHeld(item);
+    }
+
+    /** Whether assistive technology hears `item` as selected; `isShown` says whether it is the shown tab. */
+    public announcedSelected(item: string, isShown: boolean): boolean {
+        return this.live ? this.host.isAnnouncedSelected(item, isShown) : isShown;
     }
 
     /** Whether `tabId` is currently carried by an active drag lift. */

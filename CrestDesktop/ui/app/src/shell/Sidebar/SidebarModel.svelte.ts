@@ -376,6 +376,11 @@ export class SidebarModel implements SidebarPageHost {
         return this.owner.selection.contains(item);
     }
 
+    /** Whether assistive technology hears `item` as selected. */
+    public isAnnouncedSelected(item: string, isShown: boolean): boolean {
+        return this.owner.selection.announcesSelected(item, isShown);
+    }
+
     /** Whether `tabId` is carried by the active drag lift. */
     public isLifted(tabId: string): boolean {
         const lift = this.lift;

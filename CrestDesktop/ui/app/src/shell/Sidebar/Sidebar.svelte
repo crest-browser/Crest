@@ -240,6 +240,10 @@
                                           }}
                                     marked={!row.kind.groupsTabs && view.marked(SidebarItem.tab(tab.id))}
                                     held={view.held(SidebarItem.tab(tab.id))}
+                                    announcedSelected={view.announcedSelected(
+                                        SidebarItem.tab(tab.id),
+                                        tab.id === view.shownTabId,
+                                    )}
                                     lifted={view.isLifted(tab.id)}
                                     elements={model.owner.elements}
                                     insertsBefore={insertsBefore && !row.kind.groupsTabs}
@@ -327,7 +331,7 @@
                         aria-busy={model.tabLoading(pageId) || undefined}
                         {...{ "aria-description": model.pinnedDescription(loaded, pageId) }}
                         aria-current={tab.id === view.shownTabId ? "page" : undefined}
-                        aria-selected={tab.id === view.shownTabId || view.held(SidebarItem.tab(tab.id))}
+                        aria-selected={view.announcedSelected(SidebarItem.tab(tab.id), tab.id === view.shownTabId)}
                         onkeydown={(event) => model.pressPinnedKey(event)}
                         onpointerdown={(event) => model.input.press(SidebarItem.tab(tab.id), event)}
                         onclick={(event) => model.activateTab(tab.id, event)}
@@ -574,6 +578,7 @@
                 row={null}
                 marked={false}
                 held={false}
+                announcedSelected={tab.id === shownTabId}
                 lifted={false}
                 insertsBefore={false}
                 aimedAround={false}

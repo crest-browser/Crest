@@ -27,6 +27,8 @@
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
         readonly marked: boolean;
         readonly held: boolean;
+        /** Whether assistive technology hears the row as selected. */
+        readonly announcedSelected: boolean;
         /** Whether a lift carries this tab now. */
         readonly lifted: boolean;
         /** Whether a lift would land just above this row. */
@@ -71,6 +73,7 @@
         elements,
         marked,
         held,
+        announcedSelected,
         lifted,
         insertsBefore,
         aimedAround,
@@ -137,7 +140,7 @@
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
     {@attach elements ? elements.mount(SidebarItem.tab(tab.id)) : model.mountPreview}
-    aria-selected={elements ? selected || held : undefined}
+    aria-selected={elements ? announcedSelected : undefined}
     aria-current={selected ? "page" : undefined}
     aria-label={tab.displayTitle}
     aria-busy={model.loading || undefined}
