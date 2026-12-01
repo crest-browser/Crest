@@ -2,6 +2,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { LayoutMotion } from "../../animation/LayoutMotion.svelte";
+    import { SettingsRowTitle } from "./SettingsRowTitle";
 
     let {
         id,
@@ -23,6 +24,7 @@
         knobClass?: string;
     } = $props();
 
+    const rowTitleId = SettingsRowTitle.current();
     let knob: HTMLSpanElement | undefined;
     const knobMotion = new LayoutMotion({ element: () => knob, track: () => checked, timing: () => tokens.collection });
 </script>
@@ -33,6 +35,7 @@
     role="switch"
     aria-checked={checked}
     aria-label={label}
+    aria-labelledby={label ? undefined : rowTitleId}
     {disabled}
     {title}
     class={[classes, checked && "on"]}

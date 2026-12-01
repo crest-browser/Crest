@@ -45,7 +45,6 @@
 {#each clearing.allCategories as category (category.name)}
     <Row title={category.title} subtitle={category.detail ?? undefined}>
         <Switch
-            label={category.title}
             checked={clearing.includes(category)}
             disabled={!row.isEnabled}
             onChange={(on) => clearing.include(category, on)}

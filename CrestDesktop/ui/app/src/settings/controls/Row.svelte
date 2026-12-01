@@ -5,6 +5,7 @@
 
     import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { SettingsRowTitle } from "./SettingsRowTitle";
 
     /**
      * CrestSettingRow: the title, and the subtitle under it, on the left, and
@@ -34,6 +35,9 @@
         /** Opens the row's menu where the person asked for it. */
         onContextMenu?: (event: MouseEvent) => void;
     } = $props();
+
+    const titleId = $props.id();
+    SettingsRowTitle.provide(titleId);
 </script>
 
 {#snippet text(content: string | Snippet)}
@@ -45,7 +49,11 @@
 <div class="settings-row" data-testid={testId ?? undefined} oncontextmenu={onContextMenu}>
     <div class="settings-row-text">
         <span class="settings-row-title">
-            {#if htmlFor}<label for={htmlFor}>{@render text(title)}</label>{:else}{@render text(title)}{/if}
+            {#if htmlFor}
+                <label id={titleId} for={htmlFor}>{@render text(title)}</label>
+            {:else}
+                <span id={titleId}>{@render text(title)}</span>
+            {/if}
             {#if onReset}
                 <button
                     type="button"

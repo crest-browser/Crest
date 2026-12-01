@@ -29,6 +29,55 @@
     outline-offset: -2px !important;
 }
 
+/* Plain editors use the caret. Any ring belongs to the shape that draws the field. */
+:is(
+    input:not([type]),
+    input:is(
+        [type="email"],
+        [type="number"],
+        [type="password"],
+        [type="search"],
+        [type="tel"],
+        [type="text"],
+        [type="url"]
+    ),
+    textarea
+):focus {
+    outline: var(--text-field-focus, none) !important;
+    outline-offset: -2px;
+}
+
+.address-summary:focus-visible {
+    outline: none !important;
+}
+
+@media (forced-colors: none) {
+    :root {
+        --field-surface-focus: 3px solid rgb(var(--crest-accent-light) / 0.32);
+    }
+
+    :root[data-appearance="dark"] {
+        --field-surface-focus: 3px solid rgb(var(--crest-accent-dark) / 0.32);
+    }
+
+    /* CrestFieldSurface draws its ring around the field, including its glyph. */
+    :is(
+        .folder-preview-search,
+        .settings-search,
+        .settings-search-field,
+        .utility-search,
+        .crest-emblem .settings-text-field
+    ):has(> input:focus) {
+        outline: var(--field-surface-focus);
+        outline-offset: -1.5px;
+    }
+
+    /* These search inputs already draw the whole field, including its corners. */
+    :is(input.symbol-picker-search, .symbol-picker > input.emoji-field):focus {
+        --text-field-focus: var(--field-surface-focus);
+    }
+}
+
 .sidebar-row:focus-within .row-close,
 .row-close:focus-visible,
 .split-header:focus-within .split-header-actions {
@@ -85,6 +134,7 @@
     :root[data-appearance="dark"],
     .reads-dark {
         --keyboard-focus: Highlight;
+        --text-field-focus: 2px solid Highlight;
     }
 
     :is(.browser-window, .quick-window, .sidebar-slot, .sidebar, .settings, .setup-window, .getting-started) {
@@ -137,9 +187,10 @@
         .address-field,
         .utility-search,
         .settings-search,
-        .palette-input,
+        .folder-preview-search,
+        .settings-search-field,
+        .settings-text-field,
         .sheet-field,
-        .find-input,
         .settings-card,
         .settings-select,
         .color-wheel,
@@ -152,11 +203,6 @@
     ) {
         outline: 1px solid ButtonText;
         outline-offset: -1px;
-    }
-
-    :is(.address-field, .utility-search, .settings-search, .palette-input):focus-within {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
     }
 
     :is(button, [role="button"], [role="switch"], [role="radio"], input, select, textarea) {
@@ -218,6 +264,23 @@
     ) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
+    }
+
+    /* The panel and field surfaces have room for an inset ring at their own radius. */
+    :is(
+        .find-bar,
+        .folder-preview-search,
+        .settings-search,
+        .settings-search-field,
+        .settings-text-field,
+        .sidebar-row,
+        .utility-search
+    ):has(> input:focus),
+    .palette-card:has(.palette-input > input:focus),
+    .address-field:has(> .address-summary:focus-visible) {
+        --text-field-focus: none;
+        outline: 3px solid Highlight !important;
+        outline-offset: -3px !important;
     }
 
     :is([aria-selected="true"], [aria-current="page"], .context-menu-item.highlighted):focus-visible {
