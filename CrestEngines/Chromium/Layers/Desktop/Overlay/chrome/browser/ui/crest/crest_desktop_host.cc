@@ -1182,8 +1182,8 @@ CoreReply DesktopHost::Request(DesktopBridge* sender,
   if (!decoded) {
     return {CREST_INVALID_MESSAGE, {}};
   }
-  // While the credential bridge is installed, the interface can use only
-  // named bridges and cannot inspect, capture or inject input into pages.
+  // With the credential bridge installed, arbitrary scripts, raw activity
+  // reads, and synthetic page input stay unavailable to the interface.
   if (LoginDevelopmentEnabled() &&
       (std::holds_alternative<engine::AddContentScript>(*decoded) ||
        std::holds_alternative<engine::EvaluateContentScript>(*decoded) ||
@@ -1194,12 +1194,18 @@ CoreReply DesktopHost::Request(DesktopBridge* sender,
        std::holds_alternative<engine::ClickPage>(*decoded) ||
        std::holds_alternative<engine::HoverPage>(*decoded) ||
        std::holds_alternative<engine::PressKeyInPage>(*decoded) ||
-       std::holds_alternative<engine::TypeInPage>(*decoded) ||
-       std::holds_alternative<engine::OpenInspector>(*decoded))) {
+       std::holds_alternative<engine::TypeInPage>(*decoded))) {
     return {CREST_INVALID_ARGUMENT, {}};
   }
-  const auto output = std::visit(
+  auto checked = std::visit(
       absl::Overload{
+          [&](const engine::OpenInspector& action) -> std::optional<CoreReply> {
+            auto* page = PageOwnedBy(sender, GuidText(action.page_id));
+            if (!page || !CanOpenInspector(sender, *page->web_contents())) {
+              return CoreReply{CREST_OK, engine::Encode(false)};
+            }
+            return RequestFromHost(request);
+          },
           [&](const engine::ExportPage& action) -> std::optional<CoreReply> {
             return StartPageOutput(sender, action.page_id, action.export_id, request);
           },
@@ -1209,7 +1215,7 @@ CoreReply DesktopHost::Request(DesktopBridge* sender,
           [](const auto&) -> std::optional<CoreReply> { return std::nullopt; },
       },
       *decoded);
-  if (output) return std::move(*output);
+  if (checked) return std::move(*checked);
   if (const auto* hidden = std::get_if<engine::HidePage>(&*decoded)) {
     UpdateLoginPage(hidden->page_id, LoginLifecycle::kClear);
   }
@@ -1476,6 +1482,11 @@ void DesktopHost::RunReaderMode(DesktopBridge* sender,
 
 bool DesktopHost::HasFilledLogin(content::WebContents& contents) const {
   return FilledLoginDocument::GetForCurrentDocument(contents.GetPrimaryMainFrame()) != nullptr;
+}
+
+bool DesktopHost::CanOpenInspector(const DesktopBridge* sender,
+                                   content::WebContents& contents) const {
+  return BridgeShowing(&contents) == sender && !HasFilledLogin(contents);
 }
 
 void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
