@@ -323,19 +323,18 @@ class DesktopPageContent final
   bool Add(const engine::AddContentScript& request) {
     if (request.source.empty()) return false;
     if (!registered_scripts_.emplace(request.source, request.main_frame_only).second) return true;
-    const std::string script =
+    scripts_.emplace_back(
         "(() => {\n"
-        "  if (!globalThis.__crestBridge) return;\n"
         "  const installed = (globalThis.__crestDesktopScripts ??= new Set());\n"
         "  const id = " + base::NumberToString(registered_scripts_.size()) + ";\n"
         "  if (installed.has(id)) return;\n"
         "  installed.add(id);\n"
-        "  try {\n" + request.source + "\n  } catch (_) {}\n})();";
-    content_.Add(script, request.main_frame_only);
-    // A document with a bridge already running only needs the new source.
-    const std::u16string late_script =
-        registered_scripts_.size() > 1 ? base::UTF8ToUTF16(script) : std::u16string();
-    InstallInLoadedFrames(late_script, request.main_frame_only);
+        "  try {\n" + request.source + "\n  } catch (_) {}\n})();\n",
+        request.main_frame_only);
+    // PageContent starts and polls the shared bridge once per document. The
+    // desktop installs its sources separately because registration can be late.
+    if (scripts_.size() == 1) content_.Add({}, /*main_frame_only=*/false);
+    InstallInLoadedFrames();
     return true;
   }
 
@@ -350,33 +349,38 @@ class DesktopPageContent final
         content::WebContentsUserData<DesktopPageContent>(*contents),
         content_(contents, page, std::move(present)) {}
 
-  void InstallInLoadedFrames(const std::u16string& late_script = {},
-                             bool main_frame_only = false) {
+  void InstallInDocument(content::RenderFrameHost* frame) {
+    if (scripts_.empty() || !frame || !frame->IsActive() || !frame->IsRenderFrameLive() ||
+        frame->GetMainFrame() != web_contents()->GetPrimaryMainFrame()) {
+      return;
+    }
+    content_.DocumentAvailable(frame);
+    std::string script = "(() => { if (!globalThis.__crestBridge) return;\n";
+    for (const auto& [source, main_frame_only] : scripts_) {
+      if (!main_frame_only || frame->IsInPrimaryMainFrame()) script += source;
+    }
+    script += "})();";
+    frame->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(script), base::NullCallback(), kContentWorldID);
+  }
+
+  void InstallInLoadedFrames() {
     auto* main = web_contents()->GetPrimaryMainFrame();
-    main->ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
-      if (frame->GetMainFrame() != main || !frame->IsActive() ||
-          !frame->IsRenderFrameLive() || !frame->IsDOMContentLoaded()) {
-        return;
-      }
-      content_.DocumentAvailable(frame);
-      if (!late_script.empty() && (!main_frame_only || frame == main)) {
-        frame->ExecuteJavaScriptInIsolatedWorld(late_script, base::NullCallback(), kContentWorldID);
-      }
+    main->ForEachRenderFrameHost([this](content::RenderFrameHost* frame) {
+      if (frame->IsDOMContentLoaded()) InstallInDocument(frame);
     });
   }
 
   void PrimaryPageChanged(content::Page&) override { InstallInLoadedFrames(); }
 
   void PrimaryMainDocumentElementAvailable() override {
-    content_.DocumentAvailable(web_contents()->GetPrimaryMainFrame());
+    InstallInDocument(web_contents()->GetPrimaryMainFrame());
   }
 
-  void DOMContentLoaded(content::RenderFrameHost* frame) override {
-    if (frame->IsActive()) content_.DocumentAvailable(frame);
-  }
+  void DOMContentLoaded(content::RenderFrameHost* frame) override { InstallInDocument(frame); }
 
   PageContent content_;
   std::set<std::pair<std::string, bool>> registered_scripts_;
+  std::vector<std::pair<std::string, bool>> scripts_;
 };
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
