@@ -87,19 +87,20 @@ internal sealed class PageContentMenuSubject {
     internal static PageContentMenuSubject? Of(CrestApp app, Guid? windowId, Guid pageId, string? linkUrl, string? selectionText) {
         if (app.Pages.Hosted(pageId) is not { } page) return null;
         var window = windowId is { } id ? app.Device.OpenWindow(id) : null;
+        var space = window is null ? null : ShownSpace(app, window, page);
+        if (page.TabId is not null && space is null) return null;
         string? selection = string.IsNullOrWhiteSpace(selectionText) ? null : selectionText;
-        return new(app, page, window?.Id, WebAddress(linkUrl), selection, window is null ? null : ShownSpace(app, window, page));
+        return new(app, page, window?.Id, WebAddress(linkUrl), selection, space);
     }
 
     /// The page's Space when `window` shows the page's tab there, unlocked and
     /// staying; otherwise null.
     private static MenuSpace? ShownSpace(CrestApp app, Window window, Page page) {
-        if (page.TabId is not { } tabId) return null;
-        Guid shownSpaceId;
-        lock (app.Device.Gate) shownSpaceId = window.ShownSpaceId;
-        if (window.WorkspaceId != page.WorkspaceId || shownSpaceId != page.SpaceId) return null;
-        return MenuSpace.Unlocked(app, page.WorkspaceId, window.Id, page.SpaceId) is { } space
-            && space.Space.Tabs.Any(tab => tab.Id == tabId) ? space : null;
+        if (page.TabId is not { } tabId || app.Device.OnScreen(window.Id) is not { } shown
+            || shown.WorkspaceId != page.WorkspaceId || !shown.TabIds.Contains(tabId))
+            return null;
+        return MenuSpace.Unlocked(app, page.WorkspaceId, window.Id, shown.SpaceId) is { } space
+            && space.Space.ProfileId == page.ProfileId && space.Space.Tabs.Any(tab => tab.Id == tabId) ? space : null;
     }
 
     /// `address` when it is a web link, HTTP or HTTPS with a host; otherwise

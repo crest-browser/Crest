@@ -586,6 +586,9 @@ public sealed partial class BrowserContractsTests {
             var quick = Assert.IsType<PlatformActionRequested>(Assert.Single(
                 windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace))));
             Assert.Equal(new OpenQuickWindow(windows.OtherSpace, link), quick.Action);
+            windows.Device.Send(new ShowTab(windows.Window, windows.Space, windows.Filed));
+            Assert.Empty(windows.Choose(Leading(answer)[0]));
+            Assert.Empty(windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace)));
         }
     }
 
