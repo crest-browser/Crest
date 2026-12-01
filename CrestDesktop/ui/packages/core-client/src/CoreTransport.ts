@@ -12,7 +12,7 @@ export interface CoreReply {
 /** The asynchronous bridge from the desktop interface to a native core host. */
 export interface CoreTransport {
     create(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply>;
-    dispatch(intent: Uint8Array): Promise<CoreReply>;
+    dispatch(intent: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
     query(query: Uint8Array): Promise<CoreReply>;
     drain(): Promise<CoreReply>;
     endTurn(): Promise<CoreReply>;
@@ -20,7 +20,7 @@ export interface CoreTransport {
     report(engine: bigint, event: Uint8Array): Promise<CoreReply>;
     ask(engine: bigint, question: Uint8Array): Promise<CoreReply>;
     /** A page request to the page's engine binding directly, where the host carries one. */
-    request?(request: Uint8Array): Promise<CoreReply>;
+    request?(request: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
     /** The batch a wake drained: what the core changed on its own. */
     onChanges?: (reply: CoreReply) => void;
     /** A command the core issued to an engine the interface registered. */

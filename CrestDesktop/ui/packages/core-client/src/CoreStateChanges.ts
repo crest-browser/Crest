@@ -294,6 +294,8 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
+        this.state.closedTransientPages.delete(change.pageId);
+        this.state.promotedTransientPages.delete(change.pageId);
     }
 
     /** Records a transient page closed by its page or engine. */
