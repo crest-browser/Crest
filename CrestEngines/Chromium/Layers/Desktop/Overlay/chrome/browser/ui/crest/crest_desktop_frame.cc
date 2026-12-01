@@ -24,15 +24,19 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/draggable_region.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/client_view.h"
 #include "ui/views/window/frame_view.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
 #include "chrome/install_static/install_util.h"
 #include "ui/base/win/shell.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
@@ -48,13 +52,22 @@ namespace {
 constexpr gfx::Size kInitialSize(1280, 820);
 // The smallest window the sidebar and a page still fit.
 constexpr gfx::Size kMinimumSize(640, 420);
+// The private window, and a Quick Window and the smallest one, as the Mac's
+// BrowserMacWindowKind and BrowserQuickWindowLayout size them.
+constexpr gfx::Size kPrivateSize(1200, 820);
+constexpr gfx::Size kQuickSize(720, 460);
+constexpr gfx::Size kQuickMinimumSize(600, 400);
 // The band along the window's top edge that resizes it, which the system's
 // own border no longer covers once the title bar is the interface's, and how
 // far along that edge its corners reach.
 constexpr int kTopResizeThickness = 5;
 constexpr int kTopResizeCornerWidth = 16;
-// How long a window asked to close waits for its interface to tell the core.
+// How long a window asked to close waits for its interface to tell the core,
+// and how long each hold of an interface that asks the person first lasts: it
+// holds again while it still asks, so only an interface that stopped
+// answering leaves the window to close by itself.
 constexpr base::TimeDelta kCloseTimeout = base::Seconds(2);
+constexpr base::TimeDelta kCloseHold = base::Minutes(1);
 // An interface whose renderer died loads again at once, as Chromium's WebUI
 // toolbar recovers its own, but one that died kRestoresAtOnce times in a row,
 // each within kRestoreSettle of the last, waits kRestoreRetry first, so an
@@ -69,18 +82,31 @@ uint64_t NextActivation() {
   return ++activations;
 }
 
-gfx::Rect InitialBounds() {
+gfx::Rect InitialBounds(WindowKind kind) {
   const gfx::Rect work_area = display::Screen::Get()->GetPrimaryDisplay().work_area();
-  gfx::Rect bounds(kInitialSize);
+  gfx::Rect bounds(DesktopFrame::SizeFor(kind));
   bounds.set_width(std::min(bounds.width(), work_area.width()));
   bounds.set_height(std::min(bounds.height(), work_area.height()));
   bounds.set_origin(work_area.CenterPoint() - gfx::Vector2d(bounds.width() / 2, bounds.height() / 2));
   return bounds;
 }
 
-// The interface of the window `window` names.
-GURL InterfaceURL(const std::string& window) {
-  return GURL(std::string(kCrestDesktopURL) + "?window=" + window);
+// The interface of the window `window` names, of `kind`.
+GURL InterfaceURL(const std::string& window, WindowKind kind) {
+  return GURL(std::string(kCrestDesktopURL) + "?window=" + window + "&kind=" + WindowKindName(kind));
+}
+
+// What the window list, the taskbar and accessibility call a window of
+// `kind`, as the Mac titles its windows.
+std::u16string TitleFor(WindowKind kind) {
+  switch (kind) {
+    case WindowKind::kBrowser:
+      return u"Crest";
+    case WindowKind::kPrivate:
+      return u"Private Browsing";
+    case WindowKind::kQuick:
+      return u"Quick Window";
+  }
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -117,13 +143,17 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
 
 // The client area, all of it the interface. Where the interface marks
 // `app-region: drag`, the point is the window's caption, which the system
-// moves, snaps and maximizes on a double click.
+// moves, snaps and maximizes on a double click. It is never smaller than its
+// window's kind allows.
 class DesktopClientView : public views::ClientView {
  public:
-  using ClientView::ClientView;
+  DesktopClientView(views::Widget* widget, views::View* contents, gfx::Size minimum_size)
+      : ClientView(widget, contents), minimum_size_(minimum_size) {}
 
   void SetDraggableRegion(SkRegion region) { draggable_region_ = std::move(region); }
   bool IsDraggable(const gfx::Point& point) const { return draggable_region_.contains(point.x(), point.y()); }
+
+  gfx::Size GetMinimumSize() const override { return minimum_size_; }
 
   int NonClientHitTest(const gfx::Point& point) override {
     if (IsDraggable(point)) return HTCAPTION;
@@ -131,6 +161,7 @@ class DesktopClientView : public views::ClientView {
   }
 
  private:
+  const gfx::Size minimum_size_;
   SkRegion draggable_region_;
 };
 
@@ -141,7 +172,7 @@ namespace {
 class DesktopFrameView : public views::FrameView {
  public:
   gfx::Rect GetBoundsForClientView() const override { return GetLocalBounds(); }
-  gfx::Size GetMinimumSize() const override { return kMinimumSize; }
+  gfx::Size GetMinimumSize() const override { return GetWidget()->client_view()->GetMinimumSize(); }
 
   int NonClientHitTest(const gfx::Point& point) override {
     if (!GetLocalBounds().Contains(point)) return HTNOWHERE;
@@ -158,12 +189,34 @@ class DesktopFrameView : public views::FrameView {
 
 }  // namespace
 
-DesktopFrame::DesktopFrame(std::string window, Profile* profile, bool launches)
-    : window_(std::move(window)), launches_(launches) {
+// static
+gfx::Size DesktopFrame::SizeFor(WindowKind kind) {
+  switch (kind) {
+    case WindowKind::kBrowser:
+      return kInitialSize;
+    case WindowKind::kPrivate:
+      return kPrivateSize;
+    case WindowKind::kQuick:
+      return kQuickSize;
+  }
+}
+
+// static
+gfx::Size DesktopFrame::MinimumSizeFor(WindowKind kind) {
+  return kind == WindowKind::kQuick ? kQuickMinimumSize : kMinimumSize;
+}
+
+DesktopFrame::DesktopFrame(std::string window,
+                           Profile* profile,
+                           WindowKind kind,
+                           bool launches,
+                           std::optional<gfx::Rect> bounds,
+                           std::string quick_request)
+    : window_(std::move(window)), kind_(kind), launches_(launches), quick_request_(std::move(quick_request)) {
   SetCanResize(true);
   SetCanMaximize(true);
   SetCanMinimize(true);
-  SetTitle(u"Crest");
+  SetTitle(TitleFor(kind_));
 
   widget_ = std::make_unique<views::Widget>();
   widget_->AddObserver(this);
@@ -171,7 +224,7 @@ DesktopFrame::DesktopFrame(std::string window, Profile* profile, bool launches)
                                    views::Widget::InitParams::TYPE_WINDOW);
   params.name = "CrestWindow";
   params.delegate = this;
-  params.bounds = InitialBounds();
+  params.bounds = bounds.value_or(InitialBounds(kind_));
 #if BUILDFLAG(IS_WIN)
   auto* native_widget = new views::DesktopNativeWidgetAura(widget_.get());
   params.native_widget = native_widget;
@@ -179,6 +232,11 @@ DesktopFrame::DesktopFrame(std::string window, Profile* profile, bool launches)
 #endif
   widget_->Init(std::move(params));
   InterceptClose();
+  // Windows reports Alt pressed and let go on its own as the menu key
+  // (HWNDMessageHandler::OnSysCommand), which opens the interface's app
+  // menu; Alt with another key never reaches it.
+  widget_->GetFocusManager()->RegisterAccelerator(ui::Accelerator(ui::VKEY_MENU, ui::EF_NONE),
+                                                  ui::AcceleratorManager::kNormalPriority, this);
 #if BUILDFLAG(IS_WIN)
   // The installed Crest's windows are its own on the taskbar: they group and
   // pin with its Start menu shortcut, which Setup gives the app user model
@@ -195,12 +253,26 @@ DesktopFrame::DesktopFrame(std::string window, Profile* profile, bool launches)
   contents->SetDelegate(this);
   contents->SetSupportsDraggableRegions(true);
   Observe(contents);
-  web_view->LoadInitialURL(InterfaceURL(window_));
+  web_view->LoadInitialURL(InterfaceURL(window_, kind_));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
 }
 
+void DesktopFrame::ReturnFocus() {
+#if BUILDFLAG(IS_WIN)
+  // The app may have closed its window meanwhile, or another may have taken
+  // its handle; only a window still on screen takes the focus.
+  if (return_window_ != gfx::kNullAcceleratedWidget && ::IsWindow(return_window_) &&
+      ::IsWindowVisible(return_window_)) {
+    ::SetForegroundWindow(return_window_);
+  }
+#endif
+  return_window_ = gfx::kNullAcceleratedWidget;
+}
+
 DesktopFrame::~DesktopFrame() {
-  if (widget_) widget_->RemoveObserver(this);
+  if (!widget_) return;
+  widget_->RemoveObserver(this);
+  if (views::FocusManager* focus_manager = widget_->GetFocusManager()) focus_manager->UnregisterAccelerators(this);
 }
 
 content::WebContents* DesktopFrame::interface_contents() const {
@@ -244,6 +316,15 @@ void DesktopFrame::CloseRequested(views::Widget::ClosedReason reason) {
   close_timeout_.Start(FROM_HERE, kCloseTimeout, base::BindOnce(&DesktopFrame::Finish, base::Unretained(this)));
 }
 
+void DesktopFrame::HoldClose() {
+  if (finishing_ || !close_timeout_.IsRunning()) return;
+  close_timeout_.Start(FROM_HERE, kCloseHold, base::BindOnce(&DesktopFrame::Finish, base::Unretained(this)));
+}
+
+void DesktopFrame::CancelClose() {
+  close_timeout_.Stop();
+}
+
 void DesktopFrame::Finish() {
   if (finishing_) return;
   finishing_ = true;
@@ -258,13 +339,15 @@ void DesktopFrame::Finish() {
                        if (!frame) return;
                        DesktopHost& host = DesktopHost::Get();
                        host.FrameClosed(frame.get());
-                       if (!host.FrameInUse()) chrome::AttemptExit();
+                       if (host.FrameInUse()) return;
+                       host.CloseCore();
+                       chrome::AttemptExit();
                      },
                      weak_factory_.GetWeakPtr()));
 }
 
 views::ClientView* DesktopFrame::CreateClientView(views::Widget* widget) {
-  client_view_ = new DesktopClientView(widget, TransferOwnershipOfContentsView());
+  client_view_ = new DesktopClientView(widget, TransferOwnershipOfContentsView(), MinimumSizeFor(kind_));
   return client_view_;
 }
 
@@ -300,6 +383,16 @@ void DesktopFrame::OnWidgetActivationChanged(views::Widget* widget, bool active)
 
 void DesktopFrame::OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) {
   ReportState();
+}
+
+bool DesktopFrame::AcceleratorPressed(const ui::Accelerator& accelerator) {
+  if (accelerator.key_code() != ui::VKEY_MENU) return false;
+  DesktopHost::Get().ShowAppMenu(this);
+  return true;
+}
+
+bool DesktopFrame::CanHandleAccelerators() const {
+  return !finishing_ && widget_ && widget_->IsVisible();
 }
 
 void DesktopFrame::ReportState() {
@@ -366,7 +459,7 @@ void DesktopFrame::RestoreInterface() {
   content::WebContents* contents = interface_contents();
   // DevTools, say, may have loaded it again already.
   if (finishing_ || !contents || !contents->IsCrashed()) return;
-  content::NavigationController::LoadURLParams params(InterfaceURL(window_));
+  content::NavigationController::LoadURLParams params(InterfaceURL(window_, kind_));
   params.transition_type = ui::PAGE_TRANSITION_AUTO_TOPLEVEL;
   params.should_replace_current_entry = true;
   contents->GetController().LoadURLWithParams(params);

@@ -37,6 +37,10 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
                         Resolve(library, "crest_buffer_free", &core->buffer_free_) &&
                         Resolve(library, "crest_engine_register", &core->engine_register_);
   if (!resolved) return nullptr;
+  core->restore_ = reinterpret_cast<decltype(core->restore_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_app_restore"));
+  core->destroy_ = reinterpret_cast<decltype(core->destroy_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
   if (core->abi_version_() != CREST_ABI_VERSION) {
     LOG(ERROR) << "The native core speaks ABI " << core->abi_version_() << ", not " << CREST_ABI_VERSION;
     return nullptr;
@@ -106,6 +110,19 @@ CoreReply CoreLibrary::RegisterEngine(uint64_t app, const std::vector<uint8_t>& 
                                   registration.size(), &binding, engine, &rejection);
   reply.bytes = Take(rejection);
   return reply;
+}
+
+CoreReply CoreLibrary::Restore(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
+  if (!restore_) return {CREST_INTERNAL_ERROR, {}};
+  crest_buffer_t rejection{};
+  CoreReply reply;
+  reply.status = restore_(fingerprint.data(), fingerprint.size(), configuration.data(), configuration.size(), &rejection);
+  reply.bytes = Take(rejection);
+  return reply;
+}
+
+crest_status_t CoreLibrary::Destroy(uint64_t app) {
+  return destroy_ ? destroy_(app) : CREST_INTERNAL_ERROR;
 }
 
 }  // namespace crest

@@ -1,6 +1,7 @@
 import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
 
 import { DownloadedFile } from "./DownloadedFile";
+import { DownloadFolderPath } from "./DownloadFolderPath";
 import type { Session } from "./Session";
 import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
 import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
@@ -73,8 +74,9 @@ export class Downloads {
      * Asks the shell where the file `question` asks about goes, as the Mac's
      * `BrowserDownloadPrompts` asks the save panel or resolves the Space's
      * folder (`DownloadPrompts.swift:55-68`): the shell claims the question
-     * for this window, then shows its Save dialog when the question asks
-     * where to save, or names a free file in the Downloads folder. Its reply
+     * for this window, then shows its Save dialog in the Space's folder when
+     * the question asks where to save, or names a free file in that folder,
+     * the Downloads folder unless the Space chose another. Its reply
      * goes back to the window's `prompts` for the core to check, even if the
      * window has changed Spaces. Without a shell the question keeps waiting.
      */
@@ -82,10 +84,25 @@ export class Downloads {
         const shell = this.session.shell;
         if (!shell) return;
         const { promptId, surface } = question;
-        void shell.downloadDestination(promptId, surface.suggestedFilename, surface.asksWhereToSave).then((answer) => {
-            if ("taken" in answer) return;
-            prompts.destinationChosen(promptId, answer.path);
-        });
+        const folder = this.folderFor(promptId)?.path ?? null;
+        void shell
+            .downloadDestination(promptId, surface.suggestedFilename, surface.asksWhereToSave, folder)
+            .then((answer) => {
+                if ("taken" in answer) return;
+                prompts.destinationChosen(promptId, answer.path);
+            });
+    }
+
+    /**
+     * The folder the Space whose download the prompt `promptId` asks about
+     * chose, as the Mac's `BrowserPlatformDownloadDirectory` resolves it, or
+     * null for the Downloads folder.
+     */
+    private folderFor(promptId: string): DownloadFolderPath | null {
+        const { state } = this.session.core;
+        const spaceId = state.downloadDestinationPrompts.get(promptId)?.spaceId;
+        const preferences = state.downloadPreferences.find((candidate) => candidate.spaceId === spaceId);
+        return DownloadFolderPath.of(preferences?.folder);
     }
 
     // #endregion

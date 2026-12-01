@@ -10,7 +10,8 @@ namespace CrestCore.Contracts;
 /// items around these, such as text editing, windows and full screen.
 /// `PageFacts` are the page's live facts the commands read, and whether the
 /// device can check for updates now (`CanCheckForUpdates`) is the platform's
-/// to say. A platform without a menu bar answers no rows.
+/// to say. A platform without a menu bar answers no rows; its window's
+/// application menu is `AppMenu`.
 public sealed record MainMenuBar(Guid? WindowId, Guid? PageId, CommandPageFacts? PageFacts = null, bool CanCheckForUpdates = true)
     : Query<MenuAnswer> {
     #region Static Variables
@@ -25,8 +26,7 @@ public sealed record MainMenuBar(Guid? WindowId, Guid? PageId, CommandPageFacts?
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (!app.Device.Platform.SupportsMenuBar) return new([]);
-        var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts);
-        var subject = new MenuBarSubject(app, context);
+        var subject = new MenuBarSubject(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts));
         var menu = new MenuBuilder()
             .Submenu(new MenuLiteralTitle(ProductName), new SymbolMenuIcon("app"), crest => crest
                 .Add(AppMenuAction.About.Row(subject))
@@ -34,16 +34,25 @@ public sealed record MainMenuBar(Guid? WindowId, Guid? PageId, CommandPageFacts?
                 .Separator()
                 .Add(AppMenuAction.Settings.Row(subject))
                 .Add(AppMenuAction.StopAllAgents.Row(subject)));
-        foreach (var shortcuts in ShortcutMenu.All) {
-            menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon("filemenu.and.selection"), commands => {
-                if (shortcuts == ShortcutMenu.Page) commands.Add(AppMenuAction.TranslatePage.Row(subject));
-                foreach (var group in shortcuts.Groups)
-                    commands.Separator().Add(group.Select(command => MenuCommandChoice.Row(app, context, command)));
-                if (shortcuts == ShortcutMenu.Page) commands.Separator().Add(OpenInEngineChoice.Rows(subject));
-            });
-        }
+        foreach (var shortcuts in ShortcutMenu.All)
+            menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon(shortcuts.Symbol),
+                commands => AddCommands(commands, shortcuts, subject));
         return menu.Submenu(MenuLabel.Help, "questionmark.circle", help => help.Add(AppMenuAction.GettingStarted.Row(subject)))
             .Build();
+    }
+
+    #endregion
+
+    #region Actions - Menus
+
+    /// Adds the commands of `shortcuts` to `commands` in their groups, with
+    /// the rows the menu bar keeps among them: Translate Page leads Page, and
+    /// a row for each engine the page may move to ends it.
+    internal static void AddCommands(MenuBuilder commands, ShortcutMenu shortcuts, MenuBarSubject subject) {
+        if (shortcuts == ShortcutMenu.Page) commands.Add(AppMenuAction.TranslatePage.Row(subject));
+        foreach (var group in shortcuts.Groups)
+            commands.Separator().Add(group.Select(command => MenuCommandChoice.Row(subject.App, subject.Context, command)));
+        if (shortcuts == ShortcutMenu.Page) commands.Separator().Add(OpenInEngineChoice.Rows(subject));
     }
 
     #endregion

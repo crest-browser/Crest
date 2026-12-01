@@ -5,6 +5,7 @@
 #include <windows.security.credentials.ui.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -12,8 +13,10 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/file_util_icu.h"
@@ -24,6 +27,7 @@
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -43,10 +47,14 @@
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_extensions.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
+#include "chrome/browser/ui/crest/crest_page_menu.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
 #include "chrome/browser/certificate_viewer.h"
 #include "chrome/browser/platform_util.h"
+#include "chrome/browser/printing/print_view_manager_common.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "chrome/browser/ui/crest/crest_desktop_frame.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
@@ -77,7 +85,9 @@
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
+#include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -193,38 +203,105 @@ base::FilePath DownloadPath(const std::string& destination) {
   return path.IsAbsolute() && !path.ReferencesParent() ? path : base::FilePath();
 }
 
-// The system's Save As dialog for one download, which keeps itself until it
-// answers with the chosen path, or an empty one when the person cancels.
-class SaveDialog : public ui::SelectFileDialog::Listener {
+// One of the system's file dialogs over the window `owner` shows, as Chromium
+// shows them: Save As, Open for one file or several, or a folder. It keeps
+// itself until it answers with the chosen paths, or none when the person
+// cancels. `types` limits the files it offers, and `suggested` names where
+// it starts and a file to save.
+class FileDialog : public ui::SelectFileDialog::Listener {
  public:
+  using Done = base::OnceCallback<void(std::vector<base::FilePath>)>;
+
   static void Show(content::WebContents* owner,
+                   ui::SelectFileDialog::Type type,
+                   const std::u16string& title,
                    const base::FilePath& suggested,
-                   base::OnceCallback<void(base::FilePath)> done) {
-    auto* dialog = new SaveDialog(std::move(done));
+                   std::optional<ui::SelectFileDialog::FileTypeInfo> types,
+                   Done done) {
+    auto* dialog = new FileDialog(std::move(done), std::move(types));
     dialog->dialog_ = ui::SelectFileDialog::Create(dialog, std::make_unique<ChromeSelectFilePolicy>(owner));
-    base::FilePath::StringType extension = suggested.Extension();
+    base::FilePath::StringType extension =
+        type == ui::SelectFileDialog::SELECT_SAVEAS_FILE ? suggested.Extension() : base::FilePath::StringType();
     if (!extension.empty()) extension.erase(0, 1);
-    dialog->dialog_->SelectFile(ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Save Download", suggested, nullptr, 0,
-                                extension, owner->GetTopLevelNativeWindow());
+    const ui::SelectFileDialog::FileTypeInfo* offered = dialog->types_ ? &*dialog->types_ : nullptr;
+    dialog->dialog_->SelectFile(type, title, suggested, offered, offered ? 1 : 0, extension,
+                                owner->GetTopLevelNativeWindow());
   }
 
-  void FileSelected(const ui::SelectedFileInfo& file, int index) override { Finish(file.file_path); }
-  void FileSelectionCanceled() override { Finish(base::FilePath()); }
+  // The Save As dialog for one download.
+  static void SaveDownload(content::WebContents* owner,
+                           const base::FilePath& suggested,
+                           base::OnceCallback<void(base::FilePath)> done) {
+    Show(owner, ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Save Download", suggested, std::nullopt,
+         base::BindOnce(
+             [](base::OnceCallback<void(base::FilePath)> done, std::vector<base::FilePath> paths) {
+               std::move(done).Run(paths.empty() ? base::FilePath() : paths.front());
+             },
+             std::move(done)));
+  }
+
+  void FileSelected(const ui::SelectedFileInfo& file, int index) override { Finish({file.file_path}); }
+  void MultiFilesSelected(const std::vector<ui::SelectedFileInfo>& files) override {
+    std::vector<base::FilePath> paths;
+    for (const ui::SelectedFileInfo& file : files) paths.push_back(file.file_path);
+    Finish(std::move(paths));
+  }
+  void FileSelectionCanceled() override { Finish({}); }
 
  private:
-  explicit SaveDialog(base::OnceCallback<void(base::FilePath)> done) : done_(std::move(done)) {}
-  ~SaveDialog() override {
+  FileDialog(Done done, std::optional<ui::SelectFileDialog::FileTypeInfo> types)
+      : done_(std::move(done)), types_(std::move(types)) {}
+  ~FileDialog() override {
     if (dialog_) dialog_->ListenerDestroyed();
   }
 
-  void Finish(base::FilePath path) {
-    std::move(done_).Run(std::move(path));
+  void Finish(std::vector<base::FilePath> paths) {
+    std::move(done_).Run(std::move(paths));
     delete this;
   }
 
-  base::OnceCallback<void(base::FilePath)> done_;
+  Done done_;
+  std::optional<ui::SelectFileDialog::FileTypeInfo> types_;
   scoped_refptr<ui::SelectFileDialog> dialog_;
 };
+
+// The files an Open dialog offers, from the interface's filters, each
+// {description, extensions}: one choice per filter, in its order.
+std::optional<ui::SelectFileDialog::FileTypeInfo> FileTypes(const std::string& filters) {
+  std::optional<base::ListValue> list = base::JSONReader::ReadList(filters, base::JSON_PARSE_RFC);
+  if (!list) return std::nullopt;
+  ui::SelectFileDialog::FileTypeInfo types;
+  for (const base::Value& entry : *list) {
+    const base::DictValue* filter = entry.GetIfDict();
+    const std::string* description = filter ? filter->FindString("description") : nullptr;
+    const base::ListValue* extensions = filter ? filter->FindList("extensions") : nullptr;
+    if (!description || !extensions) return std::nullopt;
+    std::vector<base::FilePath::StringType> names;
+    for (const base::Value& extension : *extensions) {
+      if (!extension.is_string() || extension.GetString().empty() || !base::IsStringASCII(extension.GetString())) {
+        return std::nullopt;
+      }
+      names.push_back(base::UTF8ToWide(extension.GetString()));
+    }
+    if (names.empty()) return std::nullopt;
+    types.extensions.push_back(std::move(names));
+    types.extension_description_overrides.push_back(base::UTF8ToUTF16(*description));
+  }
+  if (types.extensions.empty()) return std::nullopt;
+  return types;
+}
+
+// Writes `bytes` to `path` whole, or leaves what was there.
+bool WriteWhole(const base::FilePath& path, const std::vector<uint8_t>& bytes) {
+  return base::ImportantFileWriter::WriteFileAtomically(path, base::as_string_view(base::span(bytes)));
+}
+
+// The folder the core keeps the session in (see the interface's boot), and
+// its recovery checkpoint's name (BrowserSessionRecovery).
+base::FilePath SessionDirectory() {
+  return base::PathService::CheckedGet(chrome::DIR_USER_DATA).Append(FILE_PATH_LITERAL("Crest"));
+}
+constexpr base::FilePath::CharType kRecoveryCheckpoint[] = FILE_PATH_LITERAL("session.recovery.sqlite");
 
 }  // namespace
 
@@ -413,7 +490,32 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   const std::string& op = arguments[1].GetString();
   if (op == "downloadDestination") {
     ResolveDownloadDestination(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3),
-                               StringAt(arguments, 4) == "1");
+                               StringAt(arguments, 4) == "1", StringAt(arguments, 5));
+    return;
+  }
+  if (op == "openFiles") {
+    OpenFiles(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
+    return;
+  }
+  if (op == "saveFile") {
+    SaveFile(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4),
+             BytesAt(arguments, 5));
+    return;
+  }
+  if (op == "chooseFolder") {
+    ChooseFolder(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
+    return;
+  }
+  if (op == "readClipboardText") {
+    ReadClipboardText(arguments[0].Clone());
+    return;
+  }
+  if (op == "updateReport") {
+    UpdateReport(arguments[0].Clone());
+    return;
+  }
+  if (op == "sessionRecovery") {
+    SessionRecovery(arguments[0].Clone());
     return;
   }
   if (op == "fetchText") {
@@ -617,19 +719,25 @@ void DesktopBridge::Reply(const base::Value& id, const CoreReply& reply) {
 void DesktopBridge::ResolveDownloadDestination(base::Value id,
                                                const std::string& prompt,
                                                const std::string& suggested,
-                                               bool asks) {
+                                               bool asks,
+                                               const std::string& directory) {
   if (!DesktopHost::Get().ClaimDownloadPrompt(prompt, this)) {
     Reply(id, Text("{\"taken\":true}"));
     return;
   }
-  const base::FilePath path =
-      base::PathService::CheckedGet(chrome::DIR_DEFAULT_DOWNLOADS).Append(SafeFilename(suggested));
+  // The Space's own folder, when its download preferences name one, as an
+  // absolute path; otherwise the device's Downloads folder.
+  base::FilePath folder = base::FilePath::FromUTF8Unsafe(directory);
+  if (!folder.IsAbsolute() || folder.ReferencesParent()) {
+    folder = base::PathService::CheckedGet(chrome::DIR_DEFAULT_DOWNLOADS);
+  }
+  const base::FilePath path = folder.Append(SafeFilename(suggested));
   auto answer = base::BindOnce(&DesktopBridge::AnswerDownloadDestination, weak_factory_.GetWeakPtr(), std::move(id));
   if (asks) {
-    SaveDialog::Show(web_ui()->GetWebContents(), path, std::move(answer));
+    FileDialog::SaveDownload(web_ui()->GetWebContents(), path, std::move(answer));
     return;
   }
-  // The Downloads folder, under a name no file there has yet.
+  // The folder, under a name no file there has yet.
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
       base::BindOnce(
@@ -649,6 +757,132 @@ void DesktopBridge::AnswerDownloadDestination(base::Value id, base::FilePath pat
     answer.Set("path", path.AsUTF8Unsafe());
   }
   Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+}
+
+void DesktopBridge::OpenFiles(base::Value id, const std::string& title, const std::string& filters) {
+  std::optional<ui::SelectFileDialog::FileTypeInfo> types = FileTypes(filters);
+  if (!types) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  FileDialog::Show(web_ui()->GetWebContents(), ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE,
+                   base::UTF8ToUTF16(title), base::FilePath(), std::move(types),
+                   base::BindOnce(
+                       [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::vector<base::FilePath> paths) {
+                         if (!bridge) return;
+                         base::ListValue urls;
+                         for (const base::FilePath& path : paths) urls.Append(net::FilePathToFileURL(path).spec());
+                         bridge->Reply(id, Text(base::WriteJson(base::DictValue().Set("urls", std::move(urls)))
+                                                    .value_or("{}")));
+                       },
+                       weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::SaveFile(base::Value id,
+                             const std::string& suggested,
+                             const std::string& description,
+                             const std::string& extension,
+                             std::vector<uint8_t> bytes) {
+  const auto answer = [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::FilePath path, bool saved) {
+    if (!bridge) return;
+    base::DictValue answer;
+    answer.Set("saved", saved);
+    answer.Set("path", path.empty() ? base::Value() : base::Value(path.AsUTF8Unsafe()));
+    bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+  };
+  std::optional<ui::SelectFileDialog::FileTypeInfo> types;
+  if (!extension.empty() && base::IsStringASCII(extension)) {
+    types.emplace();
+    types->extensions.push_back({base::UTF8ToWide(extension)});
+    types->extension_description_overrides.push_back(base::UTF8ToUTF16(description));
+  }
+  const base::FilePath suggested_path =
+      base::PathService::CheckedGet(chrome::DIR_DEFAULT_DOWNLOADS).Append(SafeFilename(suggested));
+  FileDialog::Show(
+      web_ui()->GetWebContents(), ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Save", suggested_path, std::move(types),
+      base::BindOnce(
+          [](decltype(answer) answer, base::WeakPtr<DesktopBridge> bridge, base::Value id,
+             std::vector<uint8_t> bytes, std::vector<base::FilePath> paths) {
+            if (paths.empty()) {
+              answer(std::move(bridge), std::move(id), base::FilePath(), false);
+              return;
+            }
+            // Written beside where it goes and moved into place, so a
+            // failed write leaves any file already there as it was.
+            const base::FilePath path = paths.front();
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+                base::BindOnce(&WriteWhole, path, std::move(bytes)),
+                base::BindOnce(answer, std::move(bridge), std::move(id), path));
+          },
+          answer, weak_factory_.GetWeakPtr(), std::move(id), std::move(bytes)));
+}
+
+void DesktopBridge::ChooseFolder(base::Value id, const std::string& title, const std::string& start) {
+  base::FilePath folder = base::FilePath::FromUTF8Unsafe(start);
+  if (!folder.IsAbsolute()) folder = base::PathService::CheckedGet(chrome::DIR_DEFAULT_DOWNLOADS);
+  FileDialog::Show(web_ui()->GetWebContents(), ui::SelectFileDialog::SELECT_FOLDER, base::UTF8ToUTF16(title), folder,
+                   std::nullopt,
+                   base::BindOnce(
+                       [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::vector<base::FilePath> paths) {
+                         if (!bridge) return;
+                         base::DictValue answer;
+                         answer.Set("path", paths.empty() ? base::Value() : base::Value(paths.front().AsUTF8Unsafe()));
+                         bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+                       },
+                       weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::ReadClipboardText(base::Value id) {
+  ui::Clipboard::GetForCurrentThread()->ReadText(
+      ui::ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::u16string text) {
+            if (!bridge) return;
+            bridge->Reply(id, Text(base::WriteJson(base::DictValue().Set("text", base::UTF16ToUTF8(text)))
+                                       .value_or("{}")));
+          },
+          weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::UpdateReport(base::Value id) {
+  DesktopUpdates::Get().LastInstall(base::BindOnce(
+      [](base::WeakPtr<DesktopBridge> bridge, base::Value id, const DesktopUpdates::InstallReport& report) {
+        if (!bridge) return;
+        using Result = DesktopUpdates::InstallReport::Result;
+        base::DictValue answer;
+        answer.Set("result", report.result == Result::kFailed      ? "failed"
+                             : report.result == Result::kInstalled ? "installed"
+                                                                   : "none");
+        if (report.result == Result::kFailed) {
+          answer.Set("fromVersion", report.from_version);
+          answer.Set("log", report.log.empty() ? base::Value() : base::Value(report.log.AsUTF8Unsafe()));
+        }
+        bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+      },
+      weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::SessionRecovery(base::Value id) {
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+      base::BindOnce([] {
+        const base::FilePath directory = SessionDirectory();
+        base::File::Info info;
+        base::DictValue answer;
+        answer.Set("directory", directory.AsUTF8Unsafe());
+        if (base::GetFileInfo(directory.Append(kRecoveryCheckpoint), &info) && !info.is_directory) {
+          answer.Set("checkpoint", info.last_modified.InMillisecondsFSinceUnixEpochIgnoringNull());
+        } else {
+          answer.Set("checkpoint", base::Value());
+        }
+        return base::WriteJson(answer).value_or("{}");
+      }),
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::string answer) {
+            if (bridge) bridge->Reply(id, Text(answer));
+          },
+          weak_factory_.GetWeakPtr(), std::move(id)));
 }
 
 void DesktopBridge::ShowMenu(base::Value id, const std::string& items, double x, double y) {
@@ -836,6 +1070,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     if (DesktopFrame* frame = host.FrameFor(Window())) {
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
+      hello.Set("kind", WindowKindName(frame->kind()));
+      // The addresses the window opened for, which it takes once.
+      base::ListValue opens;
+      for (std::string& url : frame->TakeOpens()) opens.Append(std::move(url));
+      hello.Set("opens", std::move(opens));
+      if (frame->kind() == WindowKind::kQuick) hello.Set("quick", frame->quick_request());
     }
     return Text(base::WriteJson(hello).value_or("{}"));
   }
@@ -855,17 +1095,75 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     shortcuts_ = std::move(shortcuts);
     return {CREST_OK, {}};
   }
+  if (op == "placements") {
+    std::optional<base::DictValue> placements = base::JSONReader::ReadDict(StringAt(arguments, 2), base::JSON_PARSE_RFC);
+    if (!placements) return {CREST_INVALID_ARGUMENT, {}};
+    std::map<std::string, std::string> spaces;
+    for (const auto [profile, space] : *placements) {
+      if (space.is_string()) spaces.emplace(base::ToUpperASCII(profile), base::ToUpperASCII(space.GetString()));
+    }
+    spaces_by_profile_ = std::move(spaces);
+    return {CREST_OK, {}};
+  }
   if (op == "create") return host.Create(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "dispatch") return host.Dispatch(this, BytesAt(arguments, 2));
   if (op == "query") return host.Query(BytesAt(arguments, 2));
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "request") return host.Request(BytesAt(arguments, 2));
-  if (op == "embed") return Text(host.EmbedPage(StringAt(arguments, 2)));
+  if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
   if (op == "launchOpens") return Text(base::WriteJson(host.TakeLaunchOpens(this)).value_or("{}"));
+  if (op == "pageMenu") {
+    int token = 0;
+    if (!base::StringToInt(StringAt(arguments, 2), &token)) return {CREST_INVALID_ARGUMENT, {}};
+    return {AnswerPageMenu(this, token, StringAt(arguments, 3)) ? CREST_OK : CREST_INVALID_ARGUMENT, {}};
+  }
+  if (op == "editPage") {
+    // The Edit menu's commands, which act in the page as its own keys do.
+    using Edit = void (content::WebContents::*)();
+    static constexpr std::pair<std::string_view, Edit> kEdits[] = {
+        {"undo", &content::WebContents::Undo},
+        {"redo", &content::WebContents::Redo},
+        {"cut", &content::WebContents::Cut},
+        {"copy", &content::WebContents::Copy},
+        {"paste", &content::WebContents::Paste},
+        {"pasteAsPlainText", &content::WebContents::PasteAndMatchStyle},
+        {"delete", &content::WebContents::Delete},
+        {"selectAll", &content::WebContents::SelectAll},
+    };
+    const std::string command = StringAt(arguments, 2);
+    const auto* edit = std::ranges::find_if(kEdits, [&command](const auto& entry) { return entry.first == command; });
+    content::WebContents* contents = host.PageShownBy(this, StringAt(arguments, 3));
+    if (edit == std::end(kEdits) || !contents) return {CREST_INVALID_ARGUMENT, {}};
+    (contents->*(edit->second))();
+    return {CREST_OK, {}};
+  }
   if (op == "copy") {
     // Text the interface copies: an address Super Copy made (the core's
     // LinkToCopy), or an answer such as the palette's calculator gives.
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteText(base::UTF8ToUTF16(StringAt(arguments, 2)));
+    return {CREST_OK, {}};
+  }
+  if (op == "printPage") {
+    // Chromium prints the page itself, through print preview, so a document
+    // that runs no script, such as a saved archive, and the PDF viewer print
+    // too.
+    content::WebContents* contents = host.PageShownBy(this, StringAt(arguments, 2));
+    if (!contents) return {CREST_INVALID_ARGUMENT, {}};
+    const bool preview_disabled = Profile::FromBrowserContext(contents->GetBrowserContext())
+                                      ->GetPrefs()
+                                      ->GetBoolean(prefs::kPrintPreviewDisabled);
+    return {printing::StartPrint(contents, preview_disabled, /*has_selection=*/false) ? CREST_OK : CREST_INVALID_ARGUMENT,
+            {}};
+  }
+  if (op == "quit") {
+    // The core approved the quit: every window closes with the others.
+    host.Quit(CloseReason::kQuit);
+    return {CREST_OK, {}};
+  }
+  if (op == "restoreSession") return host.RestoreSession(BytesAt(arguments, 2), BytesAt(arguments, 3));
+  if (op == "showSavedFiles") {
+    platform_util::OpenItem(host.interface_profile(), SessionDirectory(), platform_util::OPEN_FOLDER,
+                            base::DoNothing());
     return {CREST_OK, {}};
   }
   if (op == "certificate") {
@@ -904,6 +1202,16 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     const bool names_free_window = base::Uuid::ParseCaseInsensitive(saved).is_valid() && !host.FrameFor(saved);
     if (action == "new") {
       host.OpenWindow();
+    } else if (action == "private") {
+      const std::string url = StringAt(arguments, 3);
+      host.OpenPrivateWindow(url.empty() ? std::nullopt : std::make_optional(url));
+    } else if (action == "quick") {
+      // What the Quick Window shows is its interface's to read; the shell
+      // only keeps it, as JSON.
+      std::string request = StringAt(arguments, 3);
+      if (!base::JSONReader::ReadDict(request, base::JSON_PARSE_RFC)) return {CREST_INVALID_ARGUMENT, {}};
+      DesktopFrame* quick = host.OpenQuickWindow(std::move(request), frame, StringAt(arguments, 4) == "app");
+      return Text(base::WriteJson(base::DictValue().Set("window", quick->window())).value_or("{}"));
     } else if (action == "open" && names_free_window) {
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
@@ -916,16 +1224,53 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     } else if (frame && action == "maximize") {
       frame->widget()->IsMaximized() ? frame->widget()->Restore() : frame->widget()->Maximize();
     } else if (frame && action == "close") {
-      // The interface told the core; the window goes.
+      // The interface told the core; the window goes. A Quick Window another
+      // app's link opened, closed while the person is still in it, gives that
+      // app the focus back, as the interface says.
+      const std::optional<base::DictValue> options =
+          base::JSONReader::ReadDict(StringAt(arguments, 3), base::JSON_PARSE_RFC);
+      const bool returns_focus =
+          frame->kind() == WindowKind::kQuick && options && options->FindBool("returnFocus").value_or(false);
+      // The private window names the profiles of its Spaces.
+      const base::ListValue* profiles = options ? options->FindList("releasesProfiles") : nullptr;
+      if (frame->kind() == WindowKind::kPrivate && profiles) {
+        std::vector<std::string> released;
+        for (const base::Value& profile : *profiles) {
+          if (profile.is_string()) released.push_back(profile.GetString());
+        }
+        frame->set_released_profiles(std::move(released));
+      }
       frame->Finish();
+      if (returns_focus) frame->ReturnFocus();
     } else if (frame && action == "requestClose") {
       frame->widget()->Close();
+    } else if (frame && action == "holdClose") {
+      // The interface asks the person before it answers the close, and
+      // holds it again while it still asks.
+      frame->HoldClose();
+    } else if (frame && action == "cancelClose") {
+      // The person kept the window, and Crest open.
+      frame->CancelClose();
+      host.CancelQuit();
+    } else if (frame && action == "fullscreen") {
+      // The window's buttons hear the change in crestWindowState too.
+      views::Widget* widget = frame->widget();
+      widget->SetFullscreen(!widget->IsFullscreen());
+      return Text(base::WriteJson(base::DictValue().Set("fullscreen", widget->IsFullscreen())).value_or("{}"));
+    } else if (frame && action == "bringAllToFront") {
+      host.BringAllForward(frame);
     } else {
       return {CREST_INVALID_ARGUMENT, {}};
     }
     return {CREST_OK, {}};
   }
   return {CREST_INVALID_ARGUMENT, {}};
+}
+
+std::optional<std::string> DesktopBridge::SpaceFor(const std::string& profile) const {
+  const auto found = spaces_by_profile_.find(base::ToUpperASCII(profile));
+  if (found == spaces_by_profile_.end()) return std::nullopt;
+  return found->second;
 }
 
 std::string DesktopBridge::Window() {
@@ -936,14 +1281,25 @@ std::string DesktopBridge::Window() {
   return window;
 }
 
-void DesktopBridge::CloseRequested(bool last, base::ListValue stack, base::ListValue pages) {
+void DesktopBridge::CloseRequested(bool last, base::ListValue stack, base::ListValue pages, std::string_view reason) {
   CallJavascriptFunction("crestCloseRequested", base::Value(last), base::Value(std::move(stack)),
-                         base::Value(std::move(pages)));
+                         base::Value(std::move(pages)), base::Value(reason));
 }
 
 void DesktopBridge::OpenExternal(base::ListValue urls, base::ListValue stack) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestOpenExternal", base::Value(std::move(urls)), base::Value(std::move(stack)));
+}
+
+void DesktopBridge::OpenAddresses(base::ListValue urls) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestOpenAddresses", base::Value(std::move(urls)));
+}
+
+void DesktopBridge::PageMenu(int token, const std::string& page, base::DictValue params, base::ListValue items) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestPageMenu", base::Value(token), base::Value(page), base::Value(std::move(params)),
+                         base::Value(std::move(items)));
 }
 
 void DesktopBridge::WindowState(const base::DictValue& state) {

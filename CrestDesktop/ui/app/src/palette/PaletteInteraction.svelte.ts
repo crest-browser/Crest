@@ -65,6 +65,8 @@ export interface PaletteHost {
     copy(text: string): void;
     /** Commits once at the pager handoff. */
     showSpace(move: PaletteSpaceMove): Promise<boolean>;
+    /** Opens an address where only the window can, such as a Quick Window, and reports acceptance. */
+    openNatively(move: PaletteNativeOpenMove): boolean;
 }
 
 /** A native field that owns the DOM range and keyboard focus. */
@@ -127,6 +129,10 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private installingEntry: boolean;
     private committing: boolean;
     private revision: number;
+    /** What the field held as the palette opened, which Paste and Go is offered beside. */
+    private readonly openedWith: string;
+    /** The clipboard's text as the palette opened, where Paste and Go offers it. */
+    private pasteboard: string | null;
 
     /** The origin frozen when this palette was created. */
     public readonly origin: PaletteOrigin;
@@ -185,6 +191,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
         leaveSearchLabel: null,
     });
 
+    /** Whether the field is empty or still holds what it opened with, so Paste and Go may show. */
+    private get offersPasteboard(): boolean {
+        return this.text.length === 0 || this.text === this.openedWith;
+    }
+
     /** The completion continued to the present edit. */
     public get completion(): AddressCompletion | null {
         void this.edit;
@@ -225,6 +236,8 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.installingEntry = false;
         this.committing = false;
         this.revision = 0;
+        this.openedWith = text;
+        this.pasteboard = null;
         this.suggestions = new PaletteSuggestionFetch(host.session.shell, host.session.core, this);
         this.stop = host.session.core.state.subscribe((changes) => {
             const key = this.heldKey;
@@ -264,6 +277,17 @@ export class PaletteInteraction implements PaletteMovePerformer {
             return;
         }
         if (couldPropose !== this.editor.canPropose(text)) this.ask();
+    }
+
+    /**
+     * Takes the clipboard's text as the palette opened, `text`, which the core
+     * offers as Paste and Go while the field is empty or still holds what it
+     * opened with, as the Mac's palette offers the pasteboard it read.
+     */
+    public offerPasteboard(text: string | null): void {
+        if (this.closed || !text) return;
+        this.pasteboard = text;
+        if (this.offersPasteboard) this.ask();
     }
 
     /** Hides the offer for the current edit. */
@@ -363,7 +387,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             text: this.text,
             narrowing: this.narrowing,
             allowsCompletion: this.editor.canPropose(this.text),
-            pasteboard: null,
+            pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
         });
     }
@@ -595,9 +619,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.dismiss();
     }
 
-    /** Reports an unavailable native opening if the core offers one to this host. */
-    public paletteNativeOpenMove(_move: PaletteNativeOpenMove): void {
-        throw new Error("The desktop palette has no native destination.");
+    /** Opens the address where the window opens it natively, and remembers the pick once it has. */
+    public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
+        if (!this.host.openNatively(move)) return;
+        this.dismiss();
+        void this.remember(move.remember);
     }
 
     /** Advances selection within the frame. */

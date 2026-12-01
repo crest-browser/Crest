@@ -76,6 +76,11 @@ public sealed record PageRemoved(Guid PageId) : Change;
 /// `PageRemoved` also says.
 public sealed record PageUnloaded(Guid PageId, Guid WorkspaceId, Guid TabId) : Change;
 
+/// A live, shown page asked for a protected-media key system `KeySystem` that
+/// no registered engine on this device can play. Published at most once per
+/// document.
+public sealed record ProtectedMediaUnplayable(Guid PageId, KeySystem KeySystem) : Change;
+
 /// The profile `ProfileId` keeps `Factor` as `Host`'s zoom, or no zoom of its
 /// own when null, so the host follows the device's default. Every page of the
 /// profile showing the host follows it.

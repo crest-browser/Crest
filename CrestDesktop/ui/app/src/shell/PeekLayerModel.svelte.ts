@@ -16,6 +16,7 @@ import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PeekMotion } from "./PeekMotion";
+import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { Peek, PeekExit } from "./WindowPeek.svelte";
 
 // #region Types
@@ -29,6 +30,7 @@ export interface PeekSurfaces {
 export interface PeekLayerProps {
     readonly session: Session;
     readonly menus: CoreMenuPresenter;
+    readonly linkHover: WindowLinkHover;
     readonly peek: Peek;
     readonly spaces: readonly SpaceState[];
     readonly hidden: boolean;
@@ -129,6 +131,11 @@ export class PeekLayerModel {
         const address = this.layer.peek.url;
         const host = URL.canParse(address) ? new URL(address).hostname : "";
         return host ? PeekLayerModel.text.format(PeekLabel.openingHost.text, [host]) : PeekLabel.openingPage.text;
+    }
+
+    /** The visible link hover preview for the Peek's page, if any. */
+    public get linkHover(): LinkHoverSnapshot | null {
+        return this.layer.hidden ? null : this.layer.linkHover.stateFor(this.pageId);
     }
 
     // #endregion

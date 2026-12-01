@@ -1,6 +1,8 @@
 import type { CoreReply } from "./CoreTransport";
+import { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellCallbacks, ShellFrame, ShellWheel } from "./ShellModels";
+import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
 
 // #region Types
@@ -20,11 +22,18 @@ export interface ShellHostReceiver {
     deliverWindowState(state: ShellFrame): void;
     deliverShortcut(command: string): void;
     deliverPageKept(command: string | null): void;
-    deliverCloseRequested(last: boolean, stack: readonly string[], pages: readonly string[]): void;
+    deliverCloseRequested(
+        last: boolean,
+        stack: readonly string[],
+        pages: readonly string[],
+        reason: ShellCloseReason,
+    ): void;
     deliverNotice(message: string, kind: ShellNoticeKind): void;
     deliverWheel(wheel: ShellWheel): void;
     deliverOpenExternal(urls: readonly string[], stack: readonly string[]): void;
+    deliverOpenAddresses(urls: readonly string[]): void;
     deliverUpdateProgress(received: number, total: number): void;
+    deliverPageMenu(menu: ShellPageMenu): void;
 }
 
 // #endregion
@@ -86,12 +95,16 @@ export class ShellChannel {
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);
         this.host.crestPageKept = (command) => receiver.deliverPageKept(command || null);
-        this.host.crestCloseRequested = (last, stack, pages) => receiver.deliverCloseRequested(last, stack, pages);
+        this.host.crestCloseRequested = (last, stack, pages, reason) =>
+            receiver.deliverCloseRequested(last, stack, pages, ShellCloseReason.named(reason));
         this.host.crestEngineNotice = (message, kind) => receiver.deliverNotice(message, kind);
         this.host.crestWheel = (phase, momentumPhase, deltaX, deltaY, x, y, time) =>
             receiver.deliverWheel({ phase, momentumPhase, deltaX, deltaY, x, y, time });
         this.host.crestOpenExternal = (urls, stack) => receiver.deliverOpenExternal(urls, stack);
+        this.host.crestOpenAddresses = (urls) => receiver.deliverOpenAddresses(urls);
         this.host.crestUpdateProgress = (received, total) => receiver.deliverUpdateProgress(received, total);
+        this.host.crestPageMenu = (token, page, params, items) =>
+            receiver.deliverPageMenu(ShellPageMenu.read(token, page, params, items));
     }
 
     // #endregion

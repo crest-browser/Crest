@@ -10,6 +10,7 @@ import type { SpacePaints } from "./SpacePaints.svelte";
 import { SpacePickerMetrics } from "./SpacePickerMetrics";
 import type { SpacePickerOverflow } from "./SpacePickerOverflow";
 import { SpacePickerPresentation } from "./SpacePickerPresentation";
+import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
 import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
 
 // #region Types
@@ -21,6 +22,8 @@ export interface SpaceSwitcherProps {
     readonly appearance: WindowAppearance;
     readonly paints: SpacePaints;
     readonly onSelect: (spaceId: string) => void;
+    readonly onReorder?: (spaceIds: readonly string[]) => void;
+    readonly onCrestMenu?: (spaceId: string, event: MouseEvent) => void;
     readonly leading?: Snippet;
     readonly trailing?: Snippet;
 }
@@ -33,7 +36,7 @@ interface HighlightFrames {
 // #endregion
 
 /** The Mac's compact Space switcher, following the Space pager in the sidebar. */
-export class SpaceSwitcherModel {
+export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     // #region Static Variables
 
     private static readonly utilityButtonSize = 32;
@@ -53,7 +56,9 @@ export class SpaceSwitcherModel {
     // #region Variables
 
     private readonly input: { readonly current: SpaceSwitcherProps };
-    private readonly pager: SpacePager;
+
+    /** The Space pager shared with the sidebar strip. */
+    public readonly pager: SpacePager;
     private width = $state(0);
     private edges = $state.raw<PickerEdges>({ previous: null, next: null });
     private scrolling: number | null = null;
@@ -140,8 +145,36 @@ export class SpaceSwitcherModel {
     /** The width of crest artwork within a segment. */
     public readonly artworkSize = $derived.by(() => 2 * Math.round((24 * this.scale) / 2));
 
+    /** The Spaces displayed in the switcher, in workspace order. */
+    public get spaces(): readonly SpaceState[] {
+        return this.props.spaces;
+    }
+
+    /** The width of one Space segment in pixels. */
+    public get segmentWidth(): number {
+        return this.geometry.metrics.segmentWidth;
+    }
+
+    /** Whether dragging crests in this switcher commits Space reordering. */
+    public get canReorder(): boolean {
+        return Boolean(this.props.onReorder);
+    }
+
     /** The width of the lock drawn over a protected Space's crest. */
     public readonly lockSize = $derived.by(() => Math.round(6 * this.scale));
+
+    /** Drag reordering controller for the Space crests in this switcher. */
+    public readonly reordering: SpacePickerReordering;
+
+    /** Whether the currently selected Space's crest is the one lifted during a drag. */
+    public get selectionLifted(): boolean {
+        return this.reordering.isLifted(this.restingId);
+    }
+
+    /** The selection highlight's CSS transform during a crest drag, or undefined at rest. */
+    public get selectionTransform(): string | undefined {
+        return this.reordering.selectionTransform(this.restingId);
+    }
 
     // #endregion
 
@@ -151,6 +184,7 @@ export class SpaceSwitcherModel {
     public constructor(input: { readonly current: SpaceSwitcherProps }, pager: SpacePager) {
         this.input = input;
         this.pager = pager;
+        this.reordering = new SpacePickerReordering(this);
 
         $effect(() => {
             const target = this.strip;
@@ -188,9 +222,26 @@ export class SpaceSwitcherModel {
         return `${label.text}. ${SpacePickerLabel.selectHint.text}`;
     }
 
-    /** Asks the sidebar to show this Space. */
+    /** Asks the sidebar to show this Space, ignoring the trailing click after a drag finishes. */
     public select(space: SpaceState): void {
+        if (this.reordering.suppressesActivation) return;
         this.props.onSelect(space.id);
+    }
+
+    /** Commits a reordered Space list to the sidebar owner. */
+    public reorder(spaceIds: readonly string[]): void {
+        this.props.onReorder?.(spaceIds);
+    }
+
+    /** Opens a Space crest's context menu when the switcher supports reordering. */
+    public contextMenu(space: SpaceState, event: MouseEvent): void {
+        if (!this.props.onCrestMenu || this.props.spaces.length < 2) return;
+        this.props.onCrestMenu(space.id, event);
+    }
+
+    /** The group outline's opacity, hidden while a Space crest is dragged. */
+    public outlineOpacity(resting: number): number {
+        return this.reordering.isDragging ? 0 : resting;
     }
 
     /** The ring thickness that distinguishes a protected Space's dot. */
@@ -384,7 +435,7 @@ export class SpaceSwitcherModel {
 
     private centre(): void {
         const element = this.lane;
-        if (!element) return;
+        if (!element || this.reordering.isDragging) return;
         const { position, laneWidth, geometry } = this;
         const { segmentWidth, trackPadding } = geometry.metrics;
         const key = `${position} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;

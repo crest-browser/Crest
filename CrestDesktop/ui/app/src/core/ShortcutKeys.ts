@@ -83,6 +83,21 @@ export class ShortcutKeys {
         return shortcut.belongToSystem ? null : shortcut.text;
     }
 
+    /**
+     * The keys of the virtual-key `code` with Ctrl, Shift and Alt as held, as
+     * Chromium names a row's accelerator, or null for a key the core names
+     * none for.
+     */
+    public static ofCode(code: number, control: boolean, shift: boolean, alt: boolean): ShortcutKeys | null {
+        const key = ShortcutKeys.keyOfCode(code);
+        if (key === null) return null;
+        let modifiers = 0;
+        if (control) modifiers |= ShortcutModifiers.Command;
+        if (alt) modifiers |= ShortcutModifiers.Option;
+        if (shift) modifiers |= ShortcutModifiers.Shift;
+        return new ShortcutKeys({ ...key, modifiers });
+    }
+
     // #endregion
 
     // #region Actions - Matching
@@ -117,6 +132,15 @@ export class ShortcutKeys {
 
     private holds(modifier: ShortcutModifiers): boolean {
         return (this.keys.modifiers & modifier) !== 0;
+    }
+
+    private static keyOfCode(code: number): Omit<KeyCombination, "modifiers"> | null {
+        const special = SpecialKey.all.find((candidate) => candidate.code === code);
+        if (special) return { key: special.key.name, isSpecialKey: true };
+        const character = String.fromCharCode(code);
+        if (ShortcutKeys.ownCodeKey.test(character)) return { key: character.toLowerCase(), isSpecialKey: false };
+        const punctuation = PunctuationKey.all.find((candidate) => candidate.code === code);
+        return punctuation ? { key: punctuation.character, isSpecialKey: false } : null;
     }
 
     private static codeOf(keys: KeyCombination): number | null {

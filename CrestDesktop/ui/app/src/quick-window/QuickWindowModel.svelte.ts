@@ -1,0 +1,405 @@
+import { untrack } from "svelte";
+
+import {
+    type AddressLines,
+    ArchiveTransientPage,
+    type CommandContext,
+    InterfaceLayoutDirection,
+    MovePage,
+    Navigate,
+    OpenPage,
+    type PageState,
+    PeekDestinationMenu,
+    PeekLabel,
+    PromoteTransientPage,
+    ReleasePage,
+    RememberQuickWindowSpace,
+    type SpaceState,
+    SpaceWell,
+    TabPlacement,
+    TextFormat,
+    TransientPresentation,
+} from "@crest/contracts";
+import { CoreRejection, type ShellFrame, type ShellTransport } from "@crest/core-client";
+
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
+import { Browsing } from "../core/Browsing";
+import type { Session } from "../Session";
+import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { DocumentFocus } from "../shell/DocumentFocus";
+import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { WindowFrameState } from "../shell/WindowFrameState";
+import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
+import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
+import type { QuickWindowRequest } from "./QuickWindowRequest";
+import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
+import { TransientActivityClock } from "./TransientActivityClock";
+
+// #region Types
+
+/** How a Quick Window closes: whether its page goes to the archive, and whether the app a link came from gets the focus back. */
+interface QuickWindowClose {
+    readonly archives: boolean;
+    readonly returnsFocus: boolean;
+}
+
+// #endregion
+
+/**
+ * A Quick Window, as the Mac's `BrowserQuickWindowModel`: one page of a Space
+ * in a compact window beside the browser window it came from. Its bar holds
+ * the page's navigation, its address, which edits in the palette, and Open In,
+ * which keeps the page as a tab of a Space. Closing it files the page in the
+ * Space's archive, as does going unused for as long as the person's archive
+ * policy allows; a page that closes itself, as a sign-in window's does once
+ * it is done, closes it and keeps nothing. The window is no window of the
+ * core's: its commands and menus speak for its own page, under the identity
+ * the shell gives it.
+ */
+export class QuickWindowModel {
+    // #region Static Variables
+
+    /** What Open In names where the page is private browsing's, whose Space this window's read model doesn't hold. */
+    public static readonly privateBrowsing = "Private Browsing";
+
+    private static readonly text = TextFormat.shared;
+
+    // #endregion
+
+    // #region Variables
+
+    public readonly session: Session;
+    public readonly request: QuickWindowRequest;
+    public readonly shell: ShellTransport;
+    public readonly browsing: Browsing;
+
+    /** Menus the core answers for this window, such as Open In's Spaces. */
+    public readonly menus: CoreMenuPresenter;
+
+    /** The palette its address edits in. */
+    public readonly palette: QuickWindowPalette;
+
+    private readonly clock: TransientActivityClock;
+    private closing = false;
+    private promoted = false;
+    private promoting = false;
+
+    /** The window's page: the one the core adopted for a popup, or one of its own once it has opened. */
+    public pageId = $state<string | null>(null);
+
+    /** The Space the window browses. */
+    public readonly spaceId: string;
+
+    /** The Space, once this window's read model holds it; a private page's never is. */
+    public readonly space: SpaceState | null = $derived.by(
+        () => this.session.state.workspaces.get(this.request.workspaceId)?.spaces.get(this.spaceId) ?? null,
+    );
+
+    public readonly page: PageState | null = $derived.by(() =>
+        this.pageId ? (this.session.state.pages.get(this.pageId) ?? null) : null,
+    );
+
+    private readonly backdrop: readonly SpaceState[] = $derived(this.space ? [this.space] : []);
+
+    /** A page that closed itself, or that its engine closed, which takes the window with it. */
+    private readonly pageGone: boolean = $derived.by(() => {
+        const pageId = this.pageId;
+        if (!pageId) return false;
+        const state = this.session.state;
+        return state.closedTransientPages.has(pageId) || !state.pages.has(pageId);
+    });
+
+    /** The window's frame, whose active state holds the archive's wait. */
+    public get frame(): ShellFrame {
+        return WindowFrameState.frameOf(this.shell);
+    }
+
+    public get address(): string {
+        const live = this.page?.live;
+        return live?.address ?? live?.url ?? "";
+    }
+
+    public get displayAddress(): AddressLines | null {
+        return this.page?.live.displayAddress ?? null;
+    }
+
+    public get secure(): boolean {
+        return this.page?.live.security.isSecure ?? false;
+    }
+
+    public get loading(): boolean {
+        return this.page?.live.isLoading ?? false;
+    }
+
+    /** Whether the window's text reads light over its Space's colours, or over the window's own without one. */
+    public get readsLight(): boolean {
+        const space = this.space;
+        return space ? this.session.paints.toneOf(space).readsLight : !this.session.appearance.readsDark;
+    }
+
+    /** The Space's accent, which fills the address while the page loads; none without the Space. */
+    public get accent(): string | undefined {
+        const space = this.space;
+        return space ? BrandColorStyle.css(this.session.paints.of(space).primary) : undefined;
+    }
+
+    /** The Space's background, which tints Open In as it tints a Peek's; none without the Space. */
+    public get destinationTint(): string | undefined {
+        const well = this.space?.settings.paint.wells[SpaceWell.background.slot];
+        return well ? BrandColorStyle.css(well.picked.colors[0]) : undefined;
+    }
+
+    /** Whether Open In's text reads light over its tint. */
+    public get destinationReadsLight(): boolean {
+        return this.space?.settings.paint.wells[SpaceWell.background.slot]?.textTone.readsLight ?? false;
+    }
+
+    /** The Space, as the window's backdrop draws it, or none without it. */
+    public get backdropSpaces(): readonly SpaceState[] {
+        return this.backdrop;
+    }
+
+    /** What Open In names: the Space the page would be kept in. */
+    public get destination(): string {
+        return this.space?.settings.name ?? QuickWindowModel.privateBrowsing;
+    }
+
+    /** Open In's help, naming the Space. */
+    public get destinationHelp(): string {
+        return QuickWindowModel.text.format(PeekLabel.openInSpace.text, [this.destination]);
+    }
+
+    /** Whether Open In may keep the page: it has one, and it isn't being kept already. */
+    public get canKeep(): boolean {
+        return this.page !== null;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Opens the window over `session`, whose `quick` request it shows; make it while the window's component initializes. */
+    public constructor(session: Session, menuLayer: MenuLayer) {
+        const request = session.quick;
+        const shell = session.shell;
+        // Boot opens a Quick Window's session only with its request and inside Crest's shell.
+        if (!request || !shell) throw new Error("A Quick Window opens only inside Crest, with what it shows.");
+        this.session = session;
+        this.request = request;
+        this.shell = shell;
+        this.spaceId = request.spaceId;
+        this.pageId = request.pageId;
+        this.browsing = new Browsing(session);
+        this.menus = new CoreMenuPresenter(session, this, menuLayer);
+        this.palette = new QuickWindowPalette(this);
+        this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
+        $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
+        $effect(() => this.clock.use(this.frame.active));
+        $effect(() => {
+            void this.page?.live.url;
+            untrack(() => this.clock.recordActivity());
+        });
+        $effect(() => () => this.clock.stop());
+        $effect(() => untrack(() => this.start()));
+        $effect(() => {
+            if (this.pageGone) untrack(() => void this.close({ archives: false, returnsFocus: this.frame.active }));
+        });
+        // A window this window's page asks for opens as another Quick Window, over this one.
+        new PopupWindowPresentation(session, (sourcePageId) => sourcePageId === this.pageId);
+        const performer = new QuickWindowActionPerformer(this);
+        $effect(() => session.state.platformActions.attach(session.shellWindowId, performer, new DocumentFocus()));
+        new QuickWindowShortcuts(this);
+    }
+
+    // #endregion
+
+    // #region Actions - Opening
+
+    /** Hears the window's close, and opens its page unless the core adopted one for it. */
+    private start(): () => void {
+        const closedByPerson = (): void => this.closeByPerson();
+        this.shell.onCloseRequested = closedByPerson;
+        if (!this.request.pageId) void this.openOwnPage();
+        return (): void => {
+            if (this.shell.onCloseRequested === closedByPerson) this.shell.onCloseRequested = undefined;
+        };
+    }
+
+    /** Opens the window's own page, which loads what the person asked for, or starts in its address when empty. */
+    private async openOwnPage(): Promise<void> {
+        const { core, workspaceId, windowId } = this.session;
+        const pageId = crypto.randomUUID();
+        try {
+            await core.send(
+                OpenPage({
+                    pageId,
+                    workspaceId,
+                    spaceId: this.spaceId,
+                    tabId: null,
+                    windowId,
+                    transient: TransientPresentation.quickWindow,
+                    openerPageId: null,
+                }),
+            );
+        } catch (error) {
+            if (!(error instanceof CoreRejection)) throw error;
+            void this.close({ archives: false, returnsFocus: this.frame.active });
+            return;
+        }
+        if (this.closing) {
+            this.release(pageId);
+            return;
+        }
+        this.pageId = pageId;
+        const input = this.request.input;
+        if (input) {
+            void core.send(Navigate({ pageId, input })).catch(() => undefined);
+            return;
+        }
+        // An empty Quick Window starts in its address, as the Mac's focuses its field.
+        requestAnimationFrame(() => this.palette.toggle());
+    }
+
+    /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
+    public openBeside(spaceId: string | null): void {
+        void this.request.emptied(spaceId ?? this.spaceId).open(this.shell);
+    }
+
+    // #endregion
+
+    // #region Actions - Activity
+
+    /** The person worked the window, which restarts the archive's wait. */
+    public recordActivity(): void {
+        this.clock.recordActivity();
+    }
+
+    // #endregion
+
+    // #region Actions - Commands
+
+    /** The context of a command run in the window now, which names its own window and page. */
+    public current(): CommandContext {
+        const page = this.page;
+        const hasDocument = !!page && page.live.url !== null;
+        return {
+            windowId: this.session.shellWindowId,
+            pageId: this.pageId,
+            layoutDirection: document.documentElement.matches(":dir(rtl)")
+                ? InterfaceLayoutDirection.rightToLeft
+                : InterfaceLayoutDirection.leftToRight,
+            pageFacts: {
+                hasDocument,
+                currentZoom: null,
+                canToggleReaderMode: false,
+                isReaderModeActive: false,
+                canFindAgain: false,
+                canSearchUtility: false,
+                hasDeveloperViewport: false,
+                isDeveloperModeEnabled: false,
+                canCapture: false,
+                canOpenNextExtension: false,
+                canAddToHomeScreen: false,
+                canHideToolbar: false,
+            },
+            selectionRevision: null,
+        };
+    }
+
+    /** Asks the window to close, as its button and Alt+F4 do. */
+    public requestClose(): void {
+        void this.shell.window("requestClose");
+    }
+
+    // #endregion
+
+    // #region Actions - Keeping
+
+    /** Keeps the page as a tab of the Space the window browses, as Open In does. */
+    public keepHere(): void {
+        void this.keep(this.spaceId);
+    }
+
+    /** Opens the core's list of Spaces the page may be kept in, below Open In's chevron. */
+    public chooseDestination(button: HTMLElement): void {
+        this.recordActivity();
+        this.menus.openBelow(button, PeekDestinationMenu({ workspaceId: this.request.workspaceId }), 4);
+    }
+
+    /**
+     * Keeps the page as a tab of `spaceId`, which the browser window then
+     * shows, as the Mac's `promote`: the tab takes the live page where it
+     * can, or loads it afresh. The window closes, keeping nothing more, and
+     * a page kept in another Space remembers that Space for its site.
+     */
+    public async keep(spaceId: string): Promise<void> {
+        const pageId = this.pageId;
+        if (!pageId || this.promoting || this.closing) return;
+        this.promoting = true;
+        const { core, windowId } = this.session;
+        const workspaceId = this.request.workspaceId;
+        const url = this.page?.live.url ?? null;
+        try {
+            await core.send(
+                PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
+            );
+            const outcome = core.state.promotedTransientPages.get(pageId);
+            if (!outcome) return;
+            this.promoted = true;
+            if (spaceId !== this.request.spaceId && url && core.state.links?.remembersSpaceBySite) {
+                void core.send(RememberQuickWindowSpace({ url, spaceId })).catch(() => undefined);
+            }
+            if (outcome.adoptsPage) {
+                await core
+                    .send(MovePage({ pageId, workspaceId, spaceId, tabId: outcome.tabId, windowId }))
+                    .catch(() => undefined);
+                // The tab has the page now; the window lets go of nothing.
+                this.pageId = null;
+            }
+            await this.shell.focusWindow(windowId.toUpperCase());
+            await this.close({ archives: false, returnsFocus: false });
+        } catch (error) {
+            // A refused promotion leaves the window as it was.
+            if (!(error instanceof CoreRejection)) throw error;
+        } finally {
+            this.promoting = false;
+        }
+    }
+
+    // #endregion
+
+    // #region Actions - Closing
+
+    /** A person's close keeps the page in the archive, and hands the focus back while they are still in the window. */
+    private closeByPerson(): void {
+        void this.close({ archives: !this.promoted, returnsFocus: !this.promoted && this.frame.active });
+    }
+
+    /**
+     * Closes the window: its page goes to the archive when `archives`, as the
+     * Mac's `releaseForDismissal` files it, then goes. A window another app's
+     * link opened gives that app the focus back when `returnsFocus`.
+     */
+    private async close(how: QuickWindowClose): Promise<void> {
+        if (this.closing) return;
+        this.closing = true;
+        this.session.closing.current = true;
+        this.clock.stop();
+        const pageId = this.pageId;
+        const { core } = this.session;
+        if (pageId && how.archives) {
+            await core
+                .send(ArchiveTransientPage({ workspaceId: this.request.workspaceId, pageId, spaceId: this.spaceId }))
+                .catch(() => undefined);
+        }
+        if (pageId) this.release(pageId);
+        await this.shell.close({ returnsFocus: how.returnsFocus });
+    }
+
+    private release(pageId: string): void {
+        void this.session.core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
+    }
+
+    // #endregion
+}

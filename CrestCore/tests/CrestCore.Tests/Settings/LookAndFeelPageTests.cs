@@ -99,6 +99,7 @@ public sealed partial class BrowserContractsTests {
         using var device = SettingsDevice(DevicePlatform.Windows);
 
         AssertLayout([
+            (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
             (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
@@ -109,7 +110,12 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,
                 SettingsItem.DimsUnloadedTabs
             ]),
-            (SettingsSection.AddressField, [SettingsItem.CleansCopiedLinks]),
+            (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
+            (SettingsSection.AddressField, [
+                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
+            ]),
+            (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
+            (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
             (SettingsSection.HoverPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
             (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
             (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
@@ -118,9 +124,17 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
             (SettingsSection.Window, [SettingsItem.WindowBorderWidth, SettingsItem.DarkSpaceDimming, SettingsItem.SidebarRevealWidth]),
             (SettingsSection.TabsAndPins, [
-                SettingsItem.PinsFillRow, SettingsItem.SelectedTabStyle, SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins
+                SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
+                SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,
+                SettingsItem.HoverFill
             ]),
-            (SettingsSection.AddressField, [SettingsItem.AnimatesIntoCommandPalette])
+            (SettingsSection.TabStatus, [SettingsItem.ShowsAudioVisualizer]),
+            (SettingsSection.AddressField, [
+                SettingsItem.AddressFill, SettingsItem.AddressBorder, SettingsItem.UsesAccentWhenEditing,
+                SettingsItem.AnimatesIntoCommandPalette
+            ]),
+            (SettingsSection.Folders, [SettingsItem.FoldersTintTitle, SettingsItem.FoldersAlwaysVisible, SettingsItem.FoldersShowBorders]),
+            (SettingsSection.Groups, [SettingsItem.GroupsTintTitle, SettingsItem.GroupsAlwaysVisible, SettingsItem.GroupsShowBorders])
         ], SettingsPage(device, SettingsDestination.MoreCustomization));
     }
 

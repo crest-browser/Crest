@@ -252,11 +252,13 @@ page (`defaultBrowser`, `openDefaultApps`).
 
 Windows hands Crest the links and documents it opens on its command line.
 The engine reads them as Chromium reads its launches, and ProcessSingleton
-forwards a second launch's to the running Crest, which comes forward. The
-window in use opens them where the core places them (`crestOpenExternal`;
+forwards a second launch's to the running Crest. The browser window in use
+opens them where the core places them (`crestOpenExternal`;
 `RouteExternalLink` and `RouteLocalDocument`), as the Mac opens what other
-apps hand it. Windows has no Quick Window yet, so a link the core would open
-in one opens as a tab in its Space.
+apps hand it, and decides what comes forward: the window a link opened in, or
+a Quick Window over the app the person was in, which the shell noted as the
+launch arrived and which gives that app the focus back when it closes while
+the person is still in it.
 
 ## Updates
 
@@ -311,14 +313,42 @@ window takes `-webkit-app-region: initial`, which keeps it out, and marks only
 what can be pressed in it `no-drag`; and the title bar is the window's last
 element, so content scrolled up beneath it cannot take back its drag area.
 
-Every Crest window is a saved window. A launch's first window asks the core
+A window plays a role for the kind the shell opened it as (`hello.kind`,
+`WindowRole`), as the Mac's `BrowserMacWindowKind`: a browser window over the
+person's own Spaces, the one private window, or a Quick Window. Only browser
+windows are the core's saved windows, and only they are in the window stack
+the core sees.
+
+The private window opens a private workspace of its own on a Start Page,
+never saved, and opens the addresses Open Page in Private Window hands it in
+new tabs (`hello.opens`, then `crestOpenAddresses`). Closing it lets its pages
+go, closes its window and workspace in the core, and has the engine let go of
+its Spaces' off-the-record profiles, so the next private window starts afresh.
+
+A Quick Window shows one page of a Space: one the person opened (New Quick
+Window, Alt+Return in the palette, a link another app handed Crest), or the
+page the core adopted for a window a page asked for (`OfferedWindowAdopted`),
+such as a sign-in popup, which keeps its opener and closes the window when it
+closes itself. The window that opens one describes it in JSON
+(`QuickWindowRequest`), which the shell keeps and the Quick Window's interface
+reads back (`hello.quick`). It opens no window of the core's: its page opens
+beside the browser window it came from, and its commands and menus speak for
+its own page under the identity the shell gives it. Open In keeps the page as
+a tab; closing it, or leaving it unused for as long as the Quick Window
+archive policy says, files the page in its Space's archive. Each browsing
+window keeps the shell told which of its Spaces holds each profile
+(`placements`), so a page's popup is placed in a Space, as the core's
+`EngineWindowPlacement` places it on the Mac, and the core adopts it as a
+Quick Window's page.
+
+A launch's first browser window asks the core
 which windows the last launch left open (`LaunchWindows`), becomes the
 frontmost of them and has the shell reopen the rest. However a window is asked
 to close (its button, Alt+F4, the taskbar), the shell asks the interface first
 (`crestCloseRequested`). The interface lets the window's pages go
 (`ReleasePage`), as a closing Mac window does, since a page the engine closed
-by itself would close its tab; then the last window remembers every window for
-the next launch (`RememberWindowsForLaunch`) and any other closes for good
+by itself would close its tab; then the last browser window remembers every
+browser window for the next launch (`RememberWindowsForLaunch`) and any other closes for good
 (`CloseWindow`). A window whose interface does not answer closes after two
 seconds anyway.
 
@@ -537,8 +567,8 @@ what was typed. The interface keeps the field, the selection, the inline
 completion and the provider or scope a person narrowed to, and performs each
 row's activation, remembering the pick (`RecordPaletteChoice`). Ctrl+Return
 opens an address in a tab behind, Ctrl+Shift+Return in a new tab, and
-Shift+Return in Split View beside the shown tab; the Mac's Quick Window opening
-waits for that feature here. Where the core allows search suggestions for
+Shift+Return in Split View beside the shown tab, and Alt+Return in a Quick
+Window, as the Mac's ⌥Return. Where the core allows search suggestions for
 what was typed, it names the engine's suggestion address, and the shell
 fetches it (`fetchText`) as the Mac does: without cookies or caching, giving
 up after five seconds or past 64 KB (`app/src/palette/suggestions.ts`). Its

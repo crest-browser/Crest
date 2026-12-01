@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-page-context-menu-crest-rows",
+      "category": "improved",
+      "message": "Right-clicking a page on Windows shows Crest's menu, with Open Link in Peek, Open Link in Split View and Search with your Space's engine beside the page's own commands, as on the Mac.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-app-menu-from-crest-mark",
+      "category": "improved",
+      "message": "Crest's mark at the top left of a Windows window, or Alt, opens a menu with everything the Mac's menu bar holds, including Settings, About, Check for Updates and Getting Started.",
+      "platforms": ["windows"]
+    }
+  ]
+}

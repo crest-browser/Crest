@@ -1,7 +1,9 @@
 import { untrack } from "svelte";
 
 import {
+    type PaletteNativeOpenMove,
     type PaletteOrigin,
+    PaletteSource,
     type PaletteSpaceMove,
     PaletteSurface,
     type SettingsDestination,
@@ -14,6 +16,7 @@ import type { Session } from "../Session";
 import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
+import { HostWindow } from "../shell/HostWindow";
 import { ShownPage } from "../shell/ShownPage";
 import type { WindowCommands } from "../shell/WindowCommands";
 import type { WindowContents } from "../shell/WindowContents.svelte";
@@ -51,6 +54,7 @@ export class WindowPalette implements PaletteHost {
     private readonly windowCommands: WindowCommands;
     private readonly clipboard: WindowClipboard;
     private readonly modifiers: HeldModifiers;
+    private readonly window: HostWindow;
     private opensNewTab: boolean;
 
     /** The handoff shared by the overlay and its address fields. */
@@ -91,6 +95,7 @@ export class WindowPalette implements PaletteHost {
         this.windowCommands = commands;
         this.clipboard = clipboard;
         this.modifiers = modifiers;
+        this.window = new HostWindow(session);
         this.opensNewTab = false;
         this.morph = new PaletteMorph(session.appearance);
         $effect(() => this.dismissWhenMoved());
@@ -147,6 +152,20 @@ export class WindowPalette implements PaletteHost {
             text,
             true,
         );
+        this.offerPasteboard(this.model);
+    }
+
+    /**
+     * Gives `model` the clipboard's text where the person has Paste and Go on,
+     * as the Mac's palette reads the pasteboard as it opens; with it off, the
+     * clipboard isn't read.
+     */
+    private offerPasteboard(model: PaletteInteraction): void {
+        const { shell, state, workspaceId } = this.session;
+        const sources = state.workspaces.get(workspaceId)?.appPreferences.palette.sources ?? [];
+        const offers = sources.some((entry) => entry.source === PaletteSource.pasteAndGo && entry.isEnabled);
+        if (!shell || !offers) return;
+        void shell.readClipboardText().then((text) => model.offerPasteboard(text));
     }
 
     /** Prepares a card's resting field while the pager keeps the card mounted. */
@@ -241,6 +260,16 @@ export class WindowPalette implements PaletteHost {
         const handoff = new PaletteSpaceHandoff(this.session.core, move);
         if (!SpacePager.shared.lead(move.spaceId, true, handoff)) handoff.commit();
         return handoff.accepted;
+    }
+
+    /**
+     * Opens the address in a Quick Window over this window, in the palette's
+     * Space, the browser palette's one native opening, as the Mac's ⌥Return.
+     */
+    public openNatively(move: PaletteNativeOpenMove): boolean {
+        if (!this.session.shell) return false;
+        this.window.openQuick(move.origin.spaceId, move.address);
+        return true;
     }
 
     /** Another Space or tab puts the overlay away. */

@@ -220,7 +220,8 @@ internal sealed class Page {
     /// Why the page moved to another engine, each reason once.
     private readonly HashSet<RehostReason> movedFor = [];
 
-    /// The document already offered a protected-media fallback, if any.
+    /// The document that already handled a protected-media capability probe,
+    /// either by preparing an engine fallback or by reporting it unplayable.
     private long? protectedMediaAttempt;
 
 
@@ -298,9 +299,10 @@ internal sealed class Page {
         stoppedUnseen = null;
     }
 
-    /// Attempts fallback once per document, so repeated capability probes
-    /// never repeat a canceled before-unload prompt.
-    public bool TryProtectedMediaFallback() {
+    /// Records the current document's protected-media probe once per document,
+    /// so repeated capability probes never repeat a canceled before-unload
+    /// prompt or an unplayable-media notice.
+    public bool TryProtectedMediaAttempt() {
         if (protectedMediaAttempt == Documents) return false;
         protectedMediaAttempt = Documents;
         return true;

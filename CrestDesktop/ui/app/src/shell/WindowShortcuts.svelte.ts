@@ -105,9 +105,11 @@ export class WindowShortcuts {
             this.table = holdsKeys
                 ? []
                 : [
-                      ...(holdsEscape ? [InterfaceShortcut.closePeek.shortcut] : []),
-                      InterfaceShortcut.openSettings.shortcut,
-                      ...bindings.flatMap((binding) => (unavailable.has(binding.command) ? [] : this.bound(binding))),
+                      ...(holdsEscape ? InterfaceShortcut.closePeek.bindings : []),
+                      ...InterfaceShortcut.openSettings.bindings,
+                      ...bindings.flatMap((binding) =>
+                          unavailable.has(binding.command) ? [] : WindowShortcuts.bound(binding),
+                      ),
                   ];
             const shell = this.session.shell;
             if (!shell) return;
@@ -125,7 +127,7 @@ export class WindowShortcuts {
      * shell takes them: Chromium drops the key-ups that follow a key-down the
      * browser takes from a document, and the switcher needs the release.
      */
-    private bound(binding: ShortcutBinding): ShellShortcut[] {
+    public static bound(binding: ShortcutBinding): ShellShortcut[] {
         const keys = binding.keys ? new ShortcutKeys(binding.keys) : null;
         if (!keys || keys.code === null || keys.belongToSystem) return [];
         return [

@@ -1,0 +1,64 @@
+import type { CopiedLink } from "@crest/contracts";
+
+import type { Session } from "../../Session";
+
+// #region Types
+
+/** Site Controls asked to open on a page's QR code. */
+export interface QrCodeRequest {
+    readonly pageId: string;
+    readonly link: CopiedLink;
+}
+
+// #endregion
+
+/**
+ * The page of Site Controls a window was asked to open, as the Mac's
+ * `BrowserChromeState.requestSiteControls(_:for:)` keeps it: only the Site
+ * Controls of the page it names take it, once, whenever they can open.
+ */
+export class SiteControlsRequests {
+    // #region Static Variables
+
+    /** Each window's requests, by the session it is open over. */
+    private static readonly windows = new WeakMap<Session, SiteControlsRequests>();
+
+    // #endregion
+
+    // #region Variables
+
+    /** The QR code asked for, until its page's Site Controls take it. */
+    public qrCode = $state.raw<QrCodeRequest | null>(null);
+
+    // #endregion
+
+    // #region Actions - Lookup
+
+    /** The requests of the window open over `session`. */
+    public static of(session: Session): SiteControlsRequests {
+        const known = SiteControlsRequests.windows.get(session);
+        if (known) return known;
+        const requests = new SiteControlsRequests();
+        SiteControlsRequests.windows.set(session, requests);
+        return requests;
+    }
+
+    // #endregion
+
+    // #region Actions - Requests
+
+    /** Asks the Site Controls of the page `pageId` names to show `link` as a QR code. */
+    public showQrCode(pageId: string, link: CopiedLink): void {
+        this.qrCode = { pageId, link };
+    }
+
+    /** The QR code asked for the page `pageId` names, which this takes, or null. */
+    public takeQrCode(pageId: string): CopiedLink | null {
+        const request = this.qrCode;
+        if (request?.pageId !== pageId) return null;
+        this.qrCode = null;
+        return request.link;
+    }
+
+    // #endregion
+}

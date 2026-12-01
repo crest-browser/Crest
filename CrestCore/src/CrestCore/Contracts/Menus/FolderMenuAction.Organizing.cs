@@ -80,6 +80,17 @@ public sealed partial class FolderMenuAction {
         },
         announces: true);
 
+    /// Puts away every loaded page a saved folder holds, keeping its tabs
+    /// saved, as the Mac's `BrowserFolderGroup.closeAllTabs` unloads them from
+    /// the folder's header. Only the header's button chooses it; the folder's
+    /// menu doesn't list it, as on the Mac.
+    public static readonly FolderMenuAction UnloadAllTabs = new(name: "unloadAllTabs", MenuLabel.UnloadAllTabs, symbol: "minus",
+        offers: subject => !subject.IsOpen,
+        allows: subject => subject.LoadedTabIds is { Count: > 0 } loaded && subject.Scope.Allows(Unloading(subject, loaded)),
+        perform: (subject, turn) => {
+            if (subject.LoadedTabIds is { Count: > 0 } loaded) turn.TryCommit(Unloading(subject, loaded), announces: false);
+        });
+
     /// Asks the person to confirm deleting a folder with what it holds.
     public static readonly FolderMenuAction DeleteFolder = Requesting(name: "deleteFolder", MenuLabel.DeleteFolder,
         symbol: "trash", subject => new ConfirmDeleteFolder(subject.SpaceId, subject.Folder.Id), Of(FolderKind.Folder),
@@ -109,6 +120,10 @@ public sealed partial class FolderMenuAction {
     /// Archives `tabs`, the subject's tabs as picks.
     private static CloseTabs Archiving(FolderMenuSubject subject, TabSelection tabs) =>
         new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, tabs);
+
+    /// Puts away `tabIds`, the saved folder's loaded tabs.
+    private static PutAwayTabs Unloading(FolderMenuSubject subject, IReadOnlyList<Guid> tabIds) =>
+        new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, tabIds);
 
     /// A new folder inside the subject's, in its section, with the core's
     /// first name and look.

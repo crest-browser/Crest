@@ -41,6 +41,15 @@ class CoreLibrary {
   CoreReply RegisterEngine(uint64_t app, const std::vector<uint8_t>& fingerprint,
                            const std::vector<uint8_t>& registration, const crest_engine_binding_t& binding,
                            uint64_t* engine);
+  // Puts the recovery checkpoint the last good launch kept in place of the
+  // session file in `configuration`'s storage directory, which no app may
+  // have open (crest_app_restore). A core that exports no restore answers
+  // CREST_INTERNAL_ERROR.
+  CoreReply Restore(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
+  // Saves any accepted revision still pending and closes the session file
+  // (crest_app_destroy), once the wake callback is cleared. A core that
+  // exports no destroy keeps the app.
+  crest_status_t Destroy(uint64_t app);
 
  private:
   CoreLibrary() = default;
@@ -59,6 +68,9 @@ class CoreLibrary {
   void (CREST_CALL* buffer_free_)(crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* engine_register_)(uint64_t, const uint8_t*, size_t, const uint8_t*, size_t,
                                                 const crest_engine_binding_t*, uint64_t*, crest_buffer_t*) = nullptr;
+  // Exports an older core may lack, which the shell does without.
+  crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
 };
 
 }  // namespace crest

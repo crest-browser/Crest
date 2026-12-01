@@ -46,108 +46,108 @@ views::Widget* WidgetFor(const Browser* browser) {
   return crest::DesktopHost::Get().WidgetForBrowser(browser);
 }
 
-void Unavailable(UnavailableFeature feature) {
-  crest::DesktopHost::Get().ShowUnavailable(feature);
+void Unavailable(UnavailableFeature feature, content::WebContents* contents = nullptr) {
+  crest::DesktopHost::Get().ShowUnavailable(feature, contents);
 }
 
 class CrestAutofillBubbleHandler final : public autofill::AutofillBubbleHandler {
  public:
-  autofill::AutofillBubbleBase* ShowSaveCreditCardBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveCreditCardBubble(content::WebContents* contents,
                                                          autofill::SaveCardBubbleController*,
                                                          bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowIbanBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowIbanBubble(content::WebContents* contents,
                                                autofill::IbanBubbleController*,
                                                bool,
                                                autofill::IbanBubbleType) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowOfferNotificationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowOfferNotificationBubble(content::WebContents* contents,
                                                             autofill::OfferNotificationBubbleController*,
                                                             bool) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveAutofillAiDataBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveAutofillAiDataBubble(content::WebContents* contents,
                                                              autofill::AutofillAiImportDataController*) override {
-    return Refuse(UnavailableFeature::kAutofillAI);
+    return Refuse(UnavailableFeature::kAutofillAI, contents);
   }
   autofill::AutofillBubbleBase* ShowAutofillAiLocalSaveNotification(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::AutofillAiImportDataController*) override {
-    return Refuse(UnavailableFeature::kAutofillAI);
+    return Refuse(UnavailableFeature::kAutofillAI, contents);
   }
   autofill::AutofillBubbleBase* ShowSaveAddressProfileBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       std::unique_ptr<autofill::SaveAddressBubbleController>,
       bool) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  autofill::AutofillBubbleBase* ShowAddressSignInPromo(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowAddressSignInPromo(content::WebContents* contents,
                                                        const autofill::AutofillProfile&) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
 #endif
   autofill::AutofillBubbleBase* ShowUpdateAddressProfileBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       std::unique_ptr<autofill::UpdateAddressBubbleController>,
       bool) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowFilledCardInformationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::FilledCardInformationBubbleController*,
       bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowVirtualCardEnrollBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowVirtualCardEnrollBubble(content::WebContents* contents,
                                                             autofill::VirtualCardEnrollBubbleController*,
                                                             bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowVirtualCardEnrollConfirmationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::VirtualCardEnrollBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowMandatoryReauthBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowMandatoryReauthBubble(content::WebContents* contents,
                                                           autofill::MandatoryReauthBubbleController*,
                                                           bool,
                                                           autofill::MandatoryReauthBubbleType) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveCardConfirmationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveCardConfirmationBubble(content::WebContents* contents,
                                                                autofill::SaveCardBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveIbanConfirmationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveIbanConfirmationBubble(content::WebContents* contents,
                                                                autofill::IbanBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowOmniboxAutofillBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowOmniboxAutofillBubble(content::WebContents* contents,
                                                           autofill::OmniboxAutofillBubbleController*) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersBubble(content::WebContents* contents,
                                                                autofill::PaymentsChurnedUsersBubbleController*,
                                                                bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersConfirmationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::PaymentsChurnedUsersBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowWalletReminderNoticeBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowWalletReminderNoticeBubble(content::WebContents* contents,
                                                                autofill::WalletReminderNoticeBubbleController*,
                                                                bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
 
  private:
-  static autofill::AutofillBubbleBase* Refuse(UnavailableFeature feature) {
-    Unavailable(feature);
+  static autofill::AutofillBubbleBase* Refuse(UnavailableFeature feature, content::WebContents* contents) {
+    Unavailable(feature, contents);
     return nullptr;
   }
 };
@@ -679,7 +679,7 @@ ShowTranslateBubbleResult CrestBrowserWindow::ShowTranslateBubble(content::WebCo
                                                                   const std::string& target_language,
                                                                   translate::TranslateErrors error_type,
                                                                   bool is_user_gesture) {
-  if (contents) Unavailable(UnavailableFeature::kTranslation);
+  if (contents) Unavailable(UnavailableFeature::kTranslation, contents);
   return {};
 }
 

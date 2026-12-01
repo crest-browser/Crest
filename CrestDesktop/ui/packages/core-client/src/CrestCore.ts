@@ -30,6 +30,7 @@ import { CoreState } from "./CoreState";
 import type { CoreReply, CoreTransport } from "./CoreTransport";
 import { RegisteredEngine } from "./RegisteredEngine";
 import { ReplyStatus } from "./ReplyStatus";
+import type { ShellTransport } from "./ShellTransport";
 import { UnreadableReply } from "./UnreadableReply";
 
 // #region Types
@@ -87,6 +88,23 @@ export class CrestCore {
             core.detach();
             throw error;
         }
+    }
+
+    /**
+     * Puts the recovery checkpoint the last good launch kept in place of the
+     * session file in `configuration`'s storage directory, as the Mac's
+     * `restoreRecoveryCheckpoint` does, while no core has it open: only a
+     * launch whose core could not open its session may. Throws the rejection
+     * naming why it cannot, such as `RecoveryCheckpointUnusable`.
+     */
+    public static async restoreRecoveryCheckpoint(
+        shell: ShellTransport,
+        configuration: AppConfiguration,
+    ): Promise<void> {
+        const writer = new WireWriter();
+        writeAppConfiguration(writer, configuration);
+        const reply = await shell.restoreSession(fingerprint, writer.toBytes());
+        ReplyStatus.from(reply.status).verify(reply, "Restoring the recovery checkpoint");
     }
 
     private detach(): void {

@@ -141,6 +141,18 @@ export class WindowPeek implements PeekExit {
         }
     }
 
+    /**
+     * Opens `url`, a link on the page `pageId`, in a Peek over that page's
+     * tab, as the page's context menu's Open Link in Peek does, while the
+     * page's card is one the window shows.
+     */
+    public openLink(pageId: string, url: string): void {
+        const source = this.session.core.state.pages.get(pageId);
+        if (source?.tabId && this.liveCardPages().has(source.id)) {
+            void this.present(source.spaceId, source.tabId, source.id, url, null);
+        }
+    }
+
     /** The engine committed the Peek's first navigation. */
     public committed(pageId: string): void {
         if (pageId === this.shown?.pageId) this.committedPage = pageId;

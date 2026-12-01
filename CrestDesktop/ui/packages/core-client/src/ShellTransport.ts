@@ -3,21 +3,70 @@ import { DefaultBrowserOutcome, type DefaultBrowserState } from "./DefaultBrowse
 import { type OwnerVerification, OwnerVerificationOutcome } from "./OwnerVerificationOutcome";
 import { ReplyStatus } from "./ReplyStatus";
 import { ShellChannel, type ShellHostReceiver } from "./ShellChannel";
+import type { ShellCloseReason } from "./ShellCloseReason";
+import type { ShellEditCommand } from "./ShellEditCommand";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellFetchPurpose } from "./ShellFetchKind";
+import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
     ShellFetched,
+    ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellSavedFile,
+    ShellSessionRecovery,
     ShellShortcut,
     ShellUpdateSettings,
     ShellWheel,
 } from "./ShellModels";
+import type { ShellPageMenu } from "./ShellPageMenu";
 import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
+import { ShellWindowKind } from "./ShellWindowKind";
 
 // #region Types
+
+interface HelloPayload {
+    readonly window: string;
+    readonly userData: string;
+    readonly frame?: ShellFrame;
+    readonly launch?: boolean;
+    readonly wheelPhases?: boolean;
+    readonly kind?: string;
+    readonly opens?: readonly string[];
+    readonly quick?: string;
+}
+
+interface OpenFilesPayload {
+    readonly urls?: readonly string[];
+}
+
+interface SaveFilePayload {
+    readonly saved?: boolean;
+    readonly path?: string | null;
+}
+
+interface PathPayload {
+    readonly path?: string | null;
+}
+
+interface ClipboardTextPayload {
+    readonly text?: string;
+}
+
+interface FullScreenPayload {
+    readonly fullscreen?: boolean;
+}
+
+interface QuickWindowPayload {
+    readonly window?: string;
+}
+
+interface SessionRecoveryPayload {
+    readonly directory?: string;
+    readonly checkpoint?: number | null;
+}
 
 interface LaunchOpensPayload {
     readonly urls?: string[];
@@ -64,12 +113,19 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onPageKept?: (command: string | null) => void;
 
     /**
-     * The window was asked to close. `last` says no other window stays open;
-     * `stack` is every window's identity, front first; `pages` are the pages
-     * the window shows. The interface answers with `window("close")`, or the
-     * window closes on its own after a moment.
+     * The window was asked to close, for `reason`. `last` says no other
+     * browser window stays open; `stack` is every window's identity, front
+     * first; `pages` are the pages the window shows. The interface answers
+     * with `close`, or the window closes on its own after a moment; while it
+     * asks the person first, it holds the close (`holdClose`) and then closes
+     * or keeps the window (`cancelClose`).
      */
-    public onCloseRequested?: (last: boolean, stack: readonly string[], pages: readonly string[]) => void;
+    public onCloseRequested?: (
+        last: boolean,
+        stack: readonly string[],
+        pages: readonly string[],
+        reason: ShellCloseReason,
+    ) => void;
 
     /** A precision touchpad's scroll over the interface, with its phases. */
     public onWheel?: (wheel: ShellWheel) => void;
@@ -84,13 +140,37 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** How much of the update being downloaded has arrived, in bytes. */
     public onUpdateProgress?: (received: number, total: number) => void;
 
+    /**
+     * A page this window shows opened its context menu, which the window
+     * draws and answers with `pageMenu`. Without a listener the menu closes
+     * at once.
+     */
+    public onPageMenu?: (menu: ShellPageMenu) => void;
+
     private readonly channel: ShellChannel;
     private readonly frameListeners = new Set<() => void>();
+    private readonly waitingAddresses: string[] = [];
     private currentFrame: ShellFrame = { maximized: false, fullscreen: false, active: true };
+    private openAddressesListener: ((urls: readonly string[]) => void) | undefined;
 
     /** The window's state now, for drawing its buttons. */
     public get frame(): ShellFrame {
         return this.currentFrame;
+    }
+
+    /**
+     * Addresses this window opens in new tabs, as the private window opens
+     * those Open Page in Private Window asks for while it is open. Any that
+     * arrive before the window listens wait for it.
+     */
+    public get onOpenAddresses(): ((urls: readonly string[]) => void) | undefined {
+        return this.openAddressesListener;
+    }
+
+    public set onOpenAddresses(listener: ((urls: readonly string[]) => void) | undefined) {
+        this.openAddressesListener = listener;
+        const waiting = this.waitingAddresses.splice(0);
+        if (listener && waiting.length > 0) listener(waiting);
     }
 
     // #endregion
@@ -120,9 +200,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async hello(): Promise<ShellHello> {
         const reply = await this.channel.call(ShellRequest.hello);
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
-        const hello = this.channel.decodeJson<ShellHello>(reply.bytes);
-        if (hello.frame) this.setFrame(hello.frame);
-        return hello;
+        const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
+        if (payload.frame) this.setFrame(payload.frame);
+        return {
+            ...payload,
+            kind: ShellWindowKind.named(payload.kind),
+            opens: payload.opens ?? [],
+            quick: payload.quick ?? null,
+        };
     }
 
     /** Hears every change to `frame`; answers the call that stops it. */
@@ -207,8 +292,9 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /**
-     * Where the file of the download `prompt` asks about goes: the Downloads
-     * folder under a name no file has, or the person's choice in the system's
+     * Where the file of the download `prompt` asks about goes: `directory`,
+     * the Space's own download folder, or the Downloads folder without one,
+     * under a name no file there has; or the person's choice in the system's
      * Save dialog when `asks`. Null when they cancel or no folder takes it;
      * `taken` when another window already answers the question.
      */
@@ -216,14 +302,113 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         prompt: string,
         suggestedFilename: string,
         asks: boolean,
+        directory: string | null = null,
     ): Promise<{ readonly path: string | null } | { readonly taken: true }> {
         const reply = await this.channel.callMany(ShellRequest.downloadDestination, [
             prompt,
             suggestedFilename,
             asks ? "1" : "0",
+            directory ?? "",
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return { path: null };
         return this.channel.decodeJson<{ readonly path: string | null } | { readonly taken: true }>(reply.bytes);
+    }
+
+    /**
+     * Asks for documents to open in the system's Open dialog over this window,
+     * titled `title`, offering the files `filters` describe, as the Mac's
+     * Open File panel does. Answers their file addresses, none when the
+     * person cancels or the engine can't ask.
+     */
+    public async openFiles(title: string, filters: readonly ShellFileFilter[]): Promise<readonly string[]> {
+        const reply = await this.channel.callTwo(ShellRequest.openFiles, title, JSON.stringify(filters));
+        if (!ReplyStatus.from(reply.status).isOk) return [];
+        return this.channel.decodeJson<OpenFilesPayload>(reply.bytes).urls ?? [];
+    }
+
+    /**
+     * Asks where to save `bytes` in the system's Save As dialog, suggesting
+     * `suggestedName` in the Downloads folder as a file of `extension` (no
+     * dot), which `description` names, and writes them there whole. A cancel
+     * saves nothing, with no path; a failed write saves nothing at the chosen
+     * path, leaving any file already there as it was.
+     */
+    public async saveFile(
+        suggestedName: string,
+        description: string,
+        extension: string,
+        bytes: Uint8Array,
+    ): Promise<ShellSavedFile> {
+        const reply = await this.channel.callMany(ShellRequest.saveFile, [
+            suggestedName,
+            description,
+            extension,
+            this.channel.encodeBytes(bytes),
+        ]);
+        if (!ReplyStatus.from(reply.status).isOk) return { saved: false, path: null };
+        const answer = this.channel.decodeJson<SaveFilePayload>(reply.bytes);
+        return { saved: answer.saved ?? false, path: answer.path ?? null };
+    }
+
+    /**
+     * Asks for a folder in the system's dialog over this window, titled
+     * `title`, starting in `start` or the Downloads folder. Answers its path,
+     * or null when the person cancels.
+     */
+    public async chooseFolder(title: string, start: string | null = null): Promise<string | null> {
+        const reply = await this.channel.callTwo(ShellRequest.chooseFolder, title, start ?? "");
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<PathPayload>(reply.bytes).path ?? null;
+    }
+
+    /**
+     * The clipboard's text, as Paste and Go reads it when the palette opens;
+     * null where it holds none or the engine can't say.
+     */
+    public async readClipboardText(): Promise<string | null> {
+        const reply = await this.channel.call(ShellRequest.readClipboardText);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { text } = this.channel.decodeJson<ClipboardTextPayload>(reply.bytes);
+        return text ? text : null;
+    }
+
+    /**
+     * Prints a page this window shows, `pageId` or the page that has the
+     * keyboard, through the engine's print preview, which also prints a
+     * document that runs no script, such as a saved archive, and the PDF
+     * viewer. Answers whether it started.
+     */
+    public async printPage(pageId: string | null = null): Promise<boolean> {
+        const reply = await this.channel.callOne(ShellRequest.printPage, pageId ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /**
+     * Runs an Edit menu command in a page this window shows: `pageId`, or the
+     * page that has the keyboard. Answers whether a page took it.
+     */
+    public async editPage(command: ShellEditCommand, pageId: string | null = null): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.editPage, command.name, pageId ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /**
+     * Finishes the page menu `token` (`onPageMenu`): Chromium runs the row
+     * whose token is `choice`, or nothing when it is null, and the page may
+     * open its menu again.
+     */
+    public pageMenu(token: number, choice: string | null): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.pageMenu, String(token), choice ?? "");
+    }
+
+    /**
+     * Tells the shell which of this window's Spaces holds each profile, Space
+     * by profile, which places the windows the engine opens for itself, such
+     * as a page's popup, as the core's `EngineWindowPlacement` places them on
+     * the Mac.
+     */
+    public placements(spaces: ReadonlyMap<string, string>): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.placements, JSON.stringify(Object.fromEntries(spaces)));
     }
 
     /**
@@ -318,6 +503,92 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.showDownload, destination);
     }
 
+    /**
+     * Quits Crest once the core approved it (`PrepareToQuit`, then
+     * `CloseReady` allowed): every window hears it closes, for the reason
+     * `quit`, and none asks again, as the Mac's `BrowserMacQuit` finishes an
+     * allowed quit.
+     */
+    public quit(): Promise<CoreReply> {
+        return this.channel.call(ShellRequest.quit);
+    }
+
+    /**
+     * Closes this window once the interface has told the core. A Quick Window
+     * another app's link opened gives that app the focus back when it
+     * `returnsFocus`; the private window names the profiles of its Spaces,
+     * which the engine lets go of once it has gone.
+     */
+    public close(
+        options: { readonly returnsFocus?: boolean; readonly releasesProfiles?: readonly string[] } = {},
+    ): Promise<CoreReply> {
+        return this.channel.callTwo(
+            ShellRequest.window,
+            ShellWindowCommand.close.name,
+            JSON.stringify({
+                returnFocus: options.returnsFocus ?? false,
+                releasesProfiles: options.releasesProfiles ?? [],
+            }),
+        );
+    }
+
+    /**
+     * Holds the close this window was asked for while it asks the person;
+     * hold it again within a minute while still asking.
+     */
+    public holdClose(): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.window, ShellWindowCommand.holdClose.name);
+    }
+
+    /** Keeps this window open after a held close, and Crest with it; the next close asks again. */
+    public cancelClose(): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.window, ShellWindowCommand.cancelClose.name);
+    }
+
+    /**
+     * Enters or leaves full screen, as the Mac's View > Enter Full Screen,
+     * answering whether the window is now full screen, or null where the
+     * engine can't. `frame` follows too.
+     */
+    public async toggleFullScreen(): Promise<boolean | null> {
+        const reply = await this.channel.callOne(ShellRequest.window, ShellWindowCommand.fullscreen.name);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<FullScreenPayload>(reply.bytes).fullscreen ?? null;
+    }
+
+    /**
+     * Brings every Crest window in front of other apps' windows, keeping their
+     * order, with this one on top, as the Mac's Window > Bring All to Front.
+     */
+    public bringAllToFront(): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.window, ShellWindowCommand.bringAllToFront.name);
+    }
+
+    /**
+     * Brings the one private window forward, or opens it, and has it open
+     * `url` in a new tab when one is given, as the Mac's Open Page in Private
+     * Window does.
+     */
+    public openPrivateWindow(url: string | null = null): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.openPrivate.name, url ?? "");
+    }
+
+    /**
+     * Opens a Quick Window showing `request`, which its own interface reads
+     * back from `hello`, over this window, or for a link another app handed
+     * Crest (`fromApp`), over the window the person was in there. Answers the
+     * new window's identity, or null when it could not open.
+     */
+    public async openQuickWindow(request: string, fromApp: boolean): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.openQuick.name,
+            request,
+            fromApp ? "app" : "",
+        ]);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<QuickWindowPayload>(reply.bytes).window ?? null;
+    }
+
     /** Makes this launch's first window the saved window `window`. */
     public adoptWindow(window: string): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.adopt.name, window);
@@ -401,6 +672,52 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return ShellUpdateOutcome.fromReply(reply, this.channel);
     }
 
+    /** How the last update's install went, as this launch found it; none where Crest isn't installed. */
+    public async updateReport(): Promise<ShellInstallReport> {
+        const reply = await this.channel.call(ShellRequest.updateReport);
+        return ShellInstallResult.fromReply(reply, this.channel);
+    }
+
+    // #endregion
+
+    // #region Actions - Session Recovery
+
+    /**
+     * Where the core keeps the session, and when its recovery checkpoint was
+     * saved, for a launch whose core could not open it, as the Mac's
+     * `BrowserSessionRecovery` reads them. Null where the engine can't say.
+     */
+    public async sessionRecovery(): Promise<ShellSessionRecovery | null> {
+        const reply = await this.channel.call(ShellRequest.sessionRecovery);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const answer = this.channel.decodeJson<SessionRecoveryPayload>(reply.bytes);
+        if (typeof answer.directory !== "string") return null;
+        return {
+            directory: answer.directory,
+            checkpoint: typeof answer.checkpoint === "number" ? new Date(answer.checkpoint) : null,
+        };
+    }
+
+    /**
+     * Puts the recovery checkpoint in place of the session file
+     * (`crest_app_restore`), with the schema's `fingerprint` and an encoded
+     * `AppConfiguration` naming the storage directory. Only a launch whose
+     * core could not open its session may; `CrestCore.restoreRecoveryCheckpoint`
+     * encodes both and reads the rejection.
+     */
+    public restoreSession(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply> {
+        return this.channel.callTwo(
+            ShellRequest.restoreSession,
+            this.channel.encodeBytes(fingerprint),
+            this.channel.encodeBytes(configuration),
+        );
+    }
+
+    /** Opens the folder the core keeps the session in, as the Mac's Show Saved Files does. */
+    public showSavedFiles(): Promise<CoreReply> {
+        return this.channel.call(ShellRequest.showSavedFiles);
+    }
+
     // #endregion
 
     // #region Actions - Receiving
@@ -435,9 +752,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.onPageKept?.(command);
     }
 
-    /** Forwards a window close request from the shell. */
-    public deliverCloseRequested(last: boolean, stack: readonly string[], pages: readonly string[]): void {
-        this.onCloseRequested?.(last, stack, pages);
+    /** Forwards a window close request from the shell, with why it came. */
+    public deliverCloseRequested(
+        last: boolean,
+        stack: readonly string[],
+        pages: readonly string[],
+        reason: ShellCloseReason,
+    ): void {
+        this.onCloseRequested?.(last, stack, pages, reason);
     }
 
     /** Forwards an engine toast notice from the shell. */
@@ -455,9 +777,21 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.onOpenExternal?.(urls, stack);
     }
 
+    /** Forwards addresses this window opens in new tabs, or keeps them until it listens. */
+    public deliverOpenAddresses(urls: readonly string[]): void {
+        if (this.openAddressesListener) this.openAddressesListener(urls);
+        else this.waitingAddresses.push(...urls);
+    }
+
     /** Forwards update download progress from the shell. */
     public deliverUpdateProgress(received: number, total: number): void {
         this.onUpdateProgress?.(received, total);
+    }
+
+    /** Forwards a page's context menu, or closes it at once when no one draws it. */
+    public deliverPageMenu(menu: ShellPageMenu): void {
+        if (this.onPageMenu) this.onPageMenu(menu);
+        else void this.pageMenu(menu.token, null);
     }
 
     private setFrame(frame: ShellFrame): void {

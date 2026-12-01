@@ -5,6 +5,8 @@ export interface TabIconFaceSource {
     readonly icon: string | null;
     readonly symbol: string;
     readonly guide: boolean;
+    /** Whether a status badge shows in the icon's place, so the icon steps aside. */
+    readonly replaced: boolean;
 }
 
 /**
@@ -50,7 +52,19 @@ export class TabIconFaceModel {
 
     /** The CSS class applied to the fallback symbol icon. */
     public get symbolClass(): string {
-        return TabIconFaceModel.defaultGlobeSymbols.has(this.source.symbol) ? "tab-icon default-favicon" : "tab-icon";
+        const symbolClass = TabIconFaceModel.defaultGlobeSymbols.has(this.source.symbol)
+            ? "tab-icon default-favicon"
+            : "tab-icon";
+        return `${symbolClass}${this.replacedClass}`;
+    }
+
+    /** The class the icon's image or emoji wears, which steps aside for a status badge in its place. */
+    public get imageClass(): string {
+        return `tab-icon${this.replacedClass}`;
+    }
+
+    private get replacedClass(): string {
+        return this.source.replaced ? " status-replaced" : "";
     }
 
     // #endregion

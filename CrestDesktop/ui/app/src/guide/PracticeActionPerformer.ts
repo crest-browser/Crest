@@ -150,15 +150,25 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
 
+    public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
+
     public openLocationPalette(_action: Actions.OpenLocationPalette): void {}
+
+    public offerClearUndo(_action: Actions.OfferClearUndo): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {}
 
+    public openPrivateWindow(_action: Actions.OpenPrivateWindow): void {}
+
+    public openQuickWindow(_action: Actions.OpenQuickWindow): void {}
+
     public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}
 
     public openWebLink(_action: Actions.OpenWebLink): void {}
+
+    public performStandardMenuAction(_action: Actions.PerformStandardMenuAction): void {}
 
     public presentFindInPage(_action: Actions.PresentFindInPage): void {}
 
@@ -192,6 +202,18 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
+    public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {}
+
+    public openLocalFile(_action: Actions.OpenLocalFile): void {}
+
+    public printHostPage(_action: Actions.PrintHostPage): void {}
+
+    public savePageAsWebArchive(_action: Actions.SavePageAsWebArchive): void {}
+
+    public showPageQrCode(_action: Actions.ShowPageQrCode): void {}
+
+    public startElementBlocking(_action: Actions.StartElementBlocking): void {}
+
     // #endregion
 
     // #region Actions - Never Offered
@@ -216,10 +238,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
-        this.neverOffered(action);
-    }
-
     public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
         this.neverOffered(action);
     }
@@ -236,31 +254,11 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openLocalFile(action: Actions.OpenLocalFile): void {
-        this.neverOffered(action);
-    }
-
     public openNextExtension(action: Actions.OpenNextExtension): void {
         this.neverOffered(action);
     }
 
-    public openPrivateWindow(action: Actions.OpenPrivateWindow): void {
-        this.neverOffered(action);
-    }
-
-    public openQuickWindow(action: Actions.OpenQuickWindow): void {
-        this.neverOffered(action);
-    }
-
     public openSettings(action: Actions.OpenSettings): void {
-        this.neverOffered(action);
-    }
-
-    public printHostPage(action: Actions.PrintHostPage): void {
-        this.neverOffered(action);
-    }
-
-    public savePageAsWebArchive(action: Actions.SavePageAsWebArchive): void {
         this.neverOffered(action);
     }
 
@@ -276,15 +274,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public showPageQrCode(action: Actions.ShowPageQrCode): void {
-        this.neverOffered(action);
-    }
-
     public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
-    }
-
-    public startElementBlocking(action: Actions.StartElementBlocking): void {
         this.neverOffered(action);
     }
 

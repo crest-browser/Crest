@@ -9,6 +9,7 @@ import {
 
 import { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
+import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 
@@ -61,6 +62,11 @@ export class HostPages {
             if (!page.tabId || !tabIds.includes(page.tabId)) continue;
             void this.session.core.send(ReleasePage({ pageId: page.id, keepsState: true })).catch(() => undefined);
         }
+    }
+
+    /** Stops the tab sharing the tab's pages take part in. */
+    public stopSharing(tabId: string): void {
+        PageTabSharing.shared.stopTab(this.session, tabId);
     }
 
     // #endregion

@@ -1,4 +1,9 @@
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
+import type { ShellMenuSource } from "./ShellMenuSource";
+import type { ShellPageMediaType } from "./ShellPageMediaType";
+import type { ShellPageMenuRole } from "./ShellPageMenuRole";
+import type { ShellPageMenuRowKind } from "./ShellPageMenuRowKind";
+import type { ShellWindowKind } from "./ShellWindowKind";
 
 /**
  * This installed build and where its updates come from, as packaging wrote
@@ -45,6 +50,12 @@ export interface ShellHello {
     readonly launch?: boolean;
     /** Whether a precision touchpad's phases arrive (`onWheel`), as an engine that predates them never says. */
     readonly wheelPhases?: boolean;
+    /** What the window shows; an engine that predates kinds opens only browser windows. */
+    readonly kind: ShellWindowKind;
+    /** Addresses the window opens in new tabs, as the private window opens Open Page in Private Window's. */
+    readonly opens: readonly string[];
+    /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
+    readonly quick: string | null;
 }
 
 /**
@@ -80,6 +91,104 @@ export interface ShellFetched {
     readonly tooLarge: boolean;
 }
 
+/** Files an Open dialog offers: a choice named `description`, of the files with these extensions, without dots. */
+export interface ShellFileFilter {
+    readonly description: string;
+    readonly extensions: readonly string[];
+}
+
+/** What the person chose in a Save As dialog the shell wrote a file for: the path written, or null with nothing saved. */
+export interface ShellSavedFile {
+    readonly saved: boolean;
+    readonly path: string | null;
+}
+
+/**
+ * What a session that could not open has to recover from, as the Mac's
+ * `BrowserSessionRecovery` reads it: the folder the core keeps the session
+ * in, and when its recovery checkpoint was saved, if it has one.
+ */
+export interface ShellSessionRecovery {
+    readonly directory: string;
+    readonly checkpoint: Date | null;
+}
+
+/** The keys Chromium gives a page menu row: a Windows virtual-key code and its modifiers. */
+export interface ShellPageMenuKeys {
+    readonly key: number;
+    readonly control: boolean;
+    readonly shift: boolean;
+    readonly alt: boolean;
+}
+
+/** What a page's context menu was opened on, as the shell sends it (`Describe` in `crest_page_menu.cc`). */
+export interface ShellPageMenuParamsPayload {
+    readonly x: number;
+    readonly y: number;
+    readonly source: string;
+    readonly linkUrl: string;
+    readonly linkText: string;
+    readonly srcUrl: string;
+    readonly mediaType: string;
+    readonly hasImageContents: boolean;
+    readonly selectionText: string;
+    readonly isEditable: boolean;
+    readonly misspelledWord: string;
+    readonly pageUrl: string;
+    readonly frameUrl: string;
+}
+
+/** One of Chromium's rows in a page's context menu, as the shell sends it (`RowsOf` in `crest_page_menu.cc`). */
+export interface ShellPageMenuRowPayload {
+    readonly token: string;
+    readonly commandId: number;
+    readonly kind: string;
+    readonly title?: string;
+    readonly enabled?: boolean;
+    readonly checked?: boolean;
+    readonly keys?: ShellPageMenuKeys;
+    readonly role?: string;
+    readonly submenu?: readonly ShellPageMenuRowPayload[];
+}
+
+/**
+ * What a page's context menu was opened on: where, in the interface's CSS
+ * pixels; how the person asked; and the link, media, selection or field
+ * under it. Addresses are empty when there is none.
+ */
+export interface ShellPageMenuParams {
+    readonly x: number;
+    readonly y: number;
+    readonly source: ShellMenuSource;
+    readonly linkUrl: string;
+    readonly linkText: string;
+    readonly srcUrl: string;
+    readonly mediaType: ShellPageMediaType;
+    readonly hasImageContents: boolean;
+    readonly selectionText: string;
+    readonly isEditable: boolean;
+    readonly misspelledWord: string;
+    readonly pageUrl: string;
+    readonly frameUrl: string;
+}
+
+/**
+ * One of Chromium's rows in a page's context menu, named by its `token` when
+ * the person chooses it. `role` says which row Crest knows it as, such as
+ * Copy Link Address, which Crest runs itself; a separator has no title.
+ */
+export interface ShellPageMenuRow {
+    readonly token: string;
+    readonly commandId: number;
+    readonly kind: ShellPageMenuRowKind;
+    readonly title: string;
+    readonly enabled: boolean;
+    readonly checked: boolean;
+    readonly keys: ShellPageMenuKeys | null;
+    readonly role: ShellPageMenuRole | null;
+    readonly submenu: readonly ShellPageMenuRow[];
+}
+
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */
 export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
@@ -89,7 +198,7 @@ export interface ShellCallbacks {
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;
     crestPageKept?: (command: string) => void;
-    crestCloseRequested?: (last: boolean, stack: readonly string[], pages: readonly string[]) => void;
+    crestCloseRequested?: (last: boolean, stack: readonly string[], pages: readonly string[], reason?: string) => void;
     crestEngineNotice?: (message: string, kind: ShellNoticeKind) => void;
     crestWheel?: (
         phase: number,
@@ -101,5 +210,12 @@ export interface ShellCallbacks {
         time: number,
     ) => void;
     crestOpenExternal?: (urls: readonly string[], stack: readonly string[]) => void;
+    crestOpenAddresses?: (urls: readonly string[]) => void;
     crestUpdateProgress?: (received: number, total: number) => void;
+    crestPageMenu?: (
+        token: number,
+        page: string,
+        params: ShellPageMenuParamsPayload,
+        items: readonly ShellPageMenuRowPayload[],
+    ) => void;
 }

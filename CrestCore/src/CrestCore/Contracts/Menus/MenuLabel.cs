@@ -79,6 +79,7 @@ public sealed class MenuLabel {
         text: "%@ › %@",
         textComment: "A folder in a menu: the section that holds it, then the folders around it and its name.");
     public static readonly MenuLabel ArchiveTabs = new(name: "archiveTabs", text: "Archive Tabs");
+    public static readonly MenuLabel UnloadAllTabs = new(name: "unloadAllTabs", text: "Unload All Tabs");
     public static readonly MenuLabel DeleteFolder = new(name: "deleteFolder", text: "Delete Folder");
     public static readonly MenuLabel Ungroup = new(name: "ungroup", text: "Ungroup");
     public static readonly MenuLabel SelectAllItems = new(name: "selectAllItems", text: "Select All Items");
@@ -186,6 +187,42 @@ public sealed class MenuLabel {
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
     public static readonly MenuLabel Help = new(name: "help", text: "Help");
 
+    // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
+    public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
+    public static readonly MenuLabel OpenLinkInSplitView = new(name: "openLinkInSplitView", text: "Open Link in Split View");
+    public static readonly MenuLabel OpenLinkIn = new(name: "openLinkIn", text: "Open Link in");
+    public static readonly MenuLabel OpenLinkInNewQuickWindow = new(
+        name: "openLinkInNewQuickWindow",
+        text: "Open Link in New Quick Window");
+    public static readonly MenuLabel SearchWith = new(
+        name: "searchWith",
+        text: "Search with %@",
+        textComment: "Searches for the selected text with the search engine the argument names.");
+    public static readonly MenuLabel BlockElement = new(name: "blockElement", text: "Block Element");
+
+    // The platform's standard menus as the Mac's menu bar holds them
+    // (BrowserMacMenuBar), which a platform without a menu bar draws in its
+    // application menu, naming its window's size as that platform does.
+    public static readonly MenuLabel Edit = new(name: "edit", text: "Edit");
+    public static readonly MenuLabel Undo = new(name: "undo", text: "Undo");
+    public static readonly MenuLabel Redo = new(name: "redo", text: "Redo");
+    public static readonly MenuLabel Cut = new(name: "cut", text: "Cut");
+    public static readonly MenuLabel Copy = new(name: "copy", text: "Copy");
+    public static readonly MenuLabel Paste = new(name: "paste", text: "Paste");
+    public static readonly MenuLabel PasteAndMatchStyle = new(name: "pasteAndMatchStyle", text: "Paste and Match Style");
+    public static readonly MenuLabel Delete = new(name: "delete", text: "Delete");
+    public static readonly MenuLabel SelectAll = new(name: "selectAll", text: "Select All");
+    public static readonly MenuLabel Find = new(name: "find", text: "Find");
+    public static readonly MenuLabel FindEllipsis = new(name: "findEllipsis", text: "Find…");
+    public static readonly MenuLabel EnterFullScreen = new(name: "enterFullScreen", text: "Enter Full Screen");
+    public static readonly MenuLabel ExitFullScreen = new(name: "exitFullScreen", text: "Exit Full Screen");
+    public static readonly MenuLabel Window = new(name: "window", text: "Window");
+    public static readonly MenuLabel Minimize = new(name: "minimize", text: "Minimize");
+    public static readonly MenuLabel Maximize = new(name: "maximize", text: "Maximize");
+    public static readonly MenuLabel Restore = new(name: "restore", text: "Restore");
+    public static readonly MenuLabel BringAllToFront = new(name: "bringAllToFront", text: "Bring All to Front");
+    public static readonly MenuLabel QuitCrest = new(name: "quitCrest", text: "Quit Crest");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -208,7 +245,11 @@ public sealed class MenuLabel {
         NoEarlierPages, NoLaterPages, ShowFullHistory,
         OpenSidePanel, ExtensionSettings, PinToToolbar, UnpinFromToolbar, DisableExtension, EnableExtension, ManageExtension,
         ManageExtensions, ViewOnChromeWebStore, RemoveExtension,
-        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn, Help
+        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn, Help,
+        UnloadAllTabs,
+        OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
+        Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
+        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest
     ];
 
     #endregion

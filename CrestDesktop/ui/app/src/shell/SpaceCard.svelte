@@ -7,9 +7,13 @@
 
     import GettingStartedView from "../guide/GettingStartedView.svelte";
     import SettingsView from "../settings/SettingsView.svelte";
+    import ElementPickerBar from "./ElementBlocking/ElementPickerBar.svelte";
     import FindBar from "./FindBar.svelte";
+    import InfoBarStack from "./InfoBars/InfoBarStack.svelte";
+    import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import PageCard from "./PageCard.svelte";
     import type { ColumnCard } from "./PageColumns.svelte";
+    import PageFailureView from "./PageFailure/PageFailureView.svelte";
     import { type CardHost, SpaceCardModel } from "./SpaceCardModel.svelte";
     import StartPage from "./StartPage.svelte";
 
@@ -86,15 +90,28 @@
     />
 {/snippet}
 
+{#snippet failure()}
+    {#if model.failure}
+        <PageFailureView subject={model.failure} {passive} />
+    {/if}
+{/snippet}
+
 <PageCard
     session={host.session}
     pageId={model.pageId}
     {passive}
     focused={card.focused}
     transition={card.transition}
-    startPage={model.showsNative ? nativeContent : model.showsStartPage ? startPage : null}
+    startPage={model.showsNative ? nativeContent : model.showsStartPage ? startPage : model.failure ? failure : null}
 >
+    {#if model.infoBarPageId}
+        <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
+    {/if}
     {#if model.findSession}
         <FindBar session={model.findSession} />
+    {/if}
+    <LinkHoverPreview hover={model.linkHover} />
+    {#if model.elementPicker}
+        <ElementPickerBar picker={model.elementPicker} />
     {/if}
 </PageCard>

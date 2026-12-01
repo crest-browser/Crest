@@ -20,18 +20,32 @@ import type { Session } from "../Session";
 import { SpacePager } from "../spaces/SpacePager";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+import type { ElementPicker } from "./ElementBlocking/ElementPicker.svelte";
+import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import type { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
 import type { ColumnCard } from "./PageColumnsModel.svelte";
+import { NavigationFailureSubject } from "./PageFailure/NavigationFailureSubject";
+import type { PageFailureSubject } from "./PageFailure/PageFailureSubject";
+import { ProcessFailureSubject } from "./PageFailure/ProcessFailureSubject";
+import type { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import type { PageFindSession } from "./PageFindSession.svelte";
 import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { ShownPage } from "./ShownPage";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
+import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
 
 /** What the window lends each card it shows (`BrowserWindow`), read as it stands now. */
 export interface CardHost {
     readonly session: Session;
     /** The window's per-page find sessions. */
     readonly finds: WindowFindPages;
+    /** The window's per-page link hover previews. */
+    readonly linkHover: WindowLinkHover;
+    /** The window's pages whose engine couldn't create their view. */
+    readonly processFailures: WindowProcessFailures;
+    /** The bars the engine raised over the window's pages. */
+    readonly infoBars: WindowInfoBars;
     /** The tabs whose pages are being opened, and the pages whose first load has been asked for. */
     readonly opening: Set<string>;
     readonly loading: Set<string>;
@@ -99,6 +113,32 @@ export class SpaceCardModel {
             return !tab || tab.surface === TabSurface.startPage || (tab.surface === TabSurface.webPage && !this.page);
         }
         return this.presentation.current === PagePresentation.startPage;
+    });
+
+    /**
+     * The failure this card shows in place of its page, as the Mac's
+     * `BrowserWebPageFailureOverlay`: the page's failed navigation, or its
+     * engine's failed view. Another Space's passing card shows what its page
+     * stands at.
+     */
+    public readonly failure = $derived.by<PageFailureSubject | null>(() => {
+        const page = this.page;
+        if (!page) return null;
+        const { core } = this.source.host.session;
+        const failure = page.live.failure;
+        const processFailed = this.source.host.processFailures.has(page.id);
+        if (this.source.passive) {
+            if (this.tab?.surface !== TabSurface.webPage) return null;
+            if (failure) return new NavigationFailureSubject(core, page, failure);
+            return processFailed ? new ProcessFailureSubject(page, this.source.host.processFailures) : null;
+        }
+        const presented = this.presentation.current;
+        if (presented === PagePresentation.navigationFailure && failure) {
+            return new NavigationFailureSubject(core, page, failure);
+        }
+        return presented === PagePresentation.processFailure
+            ? new ProcessFailureSubject(page, this.source.host.processFailures)
+            : null;
     });
 
     /** Whether this card should automatically open a page for its unloaded tab. */
@@ -186,9 +226,9 @@ export class SpaceCardModel {
         return WindowChromeLabel.unsupportedNativeTabDescription.text;
     }
 
-    /** The page id passed to `PageCard`, or null when showing a Start Page, native view, or shared live page. */
+    /** The page id passed to `PageCard`, or null when showing a Start Page, native view, failure, or shared live page. */
     public get pageId(): string | null {
-        if (this.showsNative || this.showsStartPage) return null;
+        if (this.showsNative || this.showsStartPage || this.failure) return null;
         const page = this.page;
         if (!this.source.passive) return page?.id ?? null;
         return this.tab?.surface === TabSurface.webPage && page && !this.source.host.livePageIds.has(page.id)
@@ -211,10 +251,29 @@ export class SpaceCardModel {
         return this.palette ? this.source.space.tabs : [];
     }
 
+    /** The page whose engine bars the card shows over it, when it shows its page or the page's failure. */
+    public get infoBarPageId(): string | null {
+        if (this.source.passive || this.showsNative || this.showsStartPage) return null;
+        return this.page?.id ?? null;
+    }
+
     /** The active find session for this card's shown page, if any. */
     public get findSession(): PageFindSession | null {
-        if (this.source.passive || !this.page || this.showsStartPage) return null;
+        if (this.source.passive || !this.page || this.showsStartPage || this.failure) return null;
         return this.source.host.finds.read(this.page.id) ?? null;
+    }
+
+    /** The visible link hover preview for this card's shown page, if any. */
+    public get linkHover(): LinkHoverSnapshot | null {
+        if (this.source.passive || this.source.host.obscured || !this.page || this.showsStartPage || this.showsNative)
+            return null;
+        return this.source.host.linkHover.stateFor(this.page.id);
+    }
+
+    /** The element picker running in this card's shown page, whose bar floats over it, if any. */
+    public get elementPicker(): ElementPicker | null {
+        if (this.source.passive || !this.page || this.showsStartPage) return null;
+        return PageCosmetics.of(this.source.host.session)?.picker(this.page.id) ?? null;
     }
 
     // #endregion
@@ -239,7 +298,7 @@ export class SpaceCardModel {
                 surface: this.tab?.surface ?? null,
                 hasPage: this.hasPage,
                 hasNavigationFailure: !!this.page?.live.failure,
-                hasProcessFailure: false,
+                hasProcessFailure: !!this.page && this.source.host.processFailures.has(this.page.id),
                 restoresUnloaded: true,
             }),
         );

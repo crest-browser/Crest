@@ -11,6 +11,7 @@
 
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
+#include "base/callback_list.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
@@ -18,6 +19,8 @@
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/native_ui_types.h"
 
 class Browser;
 class Profile;
@@ -61,6 +64,31 @@ enum class UnavailableFeature {
   kChromeLabs,
   kTranslation,
 };
+
+// What a Crest window shows, as the Mac's BrowserMacWindowKind: a browser
+// window over the person's own Spaces, which the core saves for the next
+// launch; the one private browsing window; or a Quick Window, which shows one
+// page of a Space. The core's window stack holds only browser windows.
+enum class WindowKind {
+  kBrowser,
+  kPrivate,
+  kQuick,
+};
+
+// The kind's name, which the interface's address and `hello` carry.
+const char* WindowKindName(WindowKind kind);
+
+// Why a window is asked to close: the person closed it (its button, Alt+F4,
+// the taskbar), Crest quits with the core's approval, or Crest quits for an
+// update the core approved. Only a window closed by the person still asks.
+enum class CloseReason {
+  kWindow,
+  kQuit,
+  kUpdate,
+};
+
+// The reason's name, which crestCloseRequested carries.
+const char* CloseReasonName(CloseReason reason);
 
 // A key a window's interface binds to one of its commands, `command`: the
 // key's virtual-key code, as Chromium's own accelerators match keys, with
@@ -108,18 +136,34 @@ class DesktopHost : public EngineBinding::Shell {
   // which no Space owns and the interface's own pages run in.
   void Start(Browser* bootstrap);
 
-  // A Crest window showing the interface: the saved window `window` names, or
-  // a new one. It comes in front of the others when `activates`. A launch's
-  // first window `launches` until the core names the saved window it is.
+  // A browser window showing the interface: the saved window `window` names,
+  // or a new one. It comes in front of the others when `activates`. A
+  // launch's first window `launches` until the core names the saved window
+  // it is.
   DesktopFrame* OpenWindow(std::optional<std::string> window = std::nullopt,
                            bool activates = true,
                            bool launches = false);
+  // Brings the one private window forward, or opens it, and has it open `url`
+  // in a new tab when one is given, as the Mac's openPrivateWindow and
+  // openInPrivateWindow do.
+  DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
+  // Opens a Quick Window for `request`, the interface's own description of
+  // what it shows, which the window's interface reads back from `hello`. It
+  // opens over `requester`, the window that asked; or, for a link another app
+  // handed Crest (`from_app`), over that app's window that was in front when
+  // the link arrived, which gets the focus back when the Quick Window closes
+  // while the person is still in it.
+  DesktopFrame* OpenQuickWindow(std::string request, DesktopFrame* requester, bool from_app);
   // The window `window` names, or nullptr.
   DesktopFrame* FrameFor(const std::string& window) const;
   // The window whose interface `contents` are, or nullptr.
   DesktopFrame* FrameForContents(const content::WebContents* contents) const;
-  // The window in use: the one most recently active, else the first opened.
+  // The window in use, of any kind: the one most recently active, else the
+  // first opened.
   DesktopFrame* FrameInUse() const;
+  // The browser window in use, which launches, the core's window stack and
+  // the engine's own Browsers go to.
+  DesktopFrame* BrowsingFrameInUse() const;
   // The Crest window `browser`'s pages show in, or nullptr.
   DesktopFrame* FrameForBrowser(const Browser* browser) const;
   // The widget of that window, or nullptr.
@@ -133,16 +177,29 @@ class DesktopHost : public EngineBinding::Shell {
   void FrameStateChanged(DesktopFrame* frame, const base::DictValue& state);
   // Brings `frame` in front of the others, restored, as a launch does.
   void BringForward(DesktopFrame* frame);
-  // Quits Crest as closing its last window does: every window's interface
-  // hears it is closing with the others, so each remembers every window for
-  // the next launch rather than closing its own for good.
-  void Quit();
+  // Brings every Crest window in front of other apps' windows, keeping their
+  // order and leaving minimized ones where they are, with `front` on top, as
+  // the Mac's Window > Bring All to Front arranges them.
+  void BringAllForward(DesktopFrame* front);
+  // Quits Crest, once the core approved it, as the Mac's BrowserMacQuit
+  // finishes an allowed quit: every window's interface hears it is closing
+  // with the others, for `reason`, so each remembers every window for the
+  // next launch rather than closing its own for good, and none asks again.
+  void Quit(CloseReason reason = CloseReason::kQuit);
+  // A window's interface held its close and then kept the window: Crest is no
+  // longer quitting.
+  void CancelQuit() { quitting_.reset(); }
+  // Lets the core save what it accepted and close its session file, as Crest
+  // ends: after the last window has gone, or as Windows ends the session.
+  void CloseCore();
 
   // A launch's links and documents, as Chromium read them from its command
   // line. Before the first window is open they wait for its interface; a
-  // launch handed to the running Crest brings the window in use forward and
-  // hands them to it. Answers whether the launch needs nothing more, which a
-  // launch handed to the running Crest never does.
+  // launch handed to the running Crest goes to the browser window in use,
+  // whose interface decides what comes forward, and the other app's window
+  // that was in front then is kept for a Quick Window to open over. Answers
+  // whether the launch needs nothing more, which a launch handed to the
+  // running Crest never does.
   bool OpenLaunch(std::vector<std::string> urls);
   // Takes the links and documents launches brought before `bridge`'s window
   // could open them, as {"urls", "stack"}, the windows front first. From then
@@ -183,9 +240,14 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
   // A page request, answered by the page's binding at once.
   CoreReply Request(const std::vector<uint8_t>& request);
+  // Restores the session file's recovery checkpoint (crest_app_restore),
+  // which only a launch whose core could not open its session may do: no
+  // app has the storage directory open then.
+  CoreReply RestoreSession(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
   // The surface embed identity of `page`'s contents, which the interface's
-  // <embed> names, or empty when the engine has no contents for it.
-  std::string EmbedPage(const std::string& page);
+  // <embed> names, or empty when the engine has no contents for it. `sender`
+  // embeds it, so what concerns the page reaches the window showing it.
+  std::string EmbedPage(DesktopBridge* sender, const std::string& page);
 
   // Claims the core's question about a download's destination for the window
   // that asks first; false when another window already answers it.
@@ -198,12 +260,22 @@ class DesktopHost : public EngineBinding::Shell {
     std::erase_if(claimed_download_prompts_, [claimant](const auto& claim) { return claim.second == claimant; });
   }
 
-  // Chromium asked for something Crest does not offer here; the window in use
-  // says so.
-  void ShowUnavailable(UnavailableFeature feature);
+  // Chromium asked for something Crest does not offer here; the window showing
+  // `contents`, the page that asked, says so, or else the window in use.
+  void ShowUnavailable(UnavailableFeature feature, content::WebContents* contents = nullptr);
   // A notice in the window in use, of `kind` "link" or "confirmation", as
   // Chromium's toasts are on the Mac.
   void ShowNotice(const std::string& message, const std::string& kind);
+
+  // The interface that embeds `contents`, an engine page, or nullptr.
+  DesktopBridge* BridgeShowing(content::WebContents* contents) const;
+  // The contents of a page `bridge`'s window embeds: `page`, or with no page
+  // named, the one that has the keyboard. Nullptr when the window shows no
+  // such page.
+  content::WebContents* PageShownBy(const DesktopBridge* bridge, const std::string& page) const;
+  // Alt was pressed and let go on its own in `frame`'s window, which opens
+  // its interface's app menu.
+  void ShowAppMenu(DesktopFrame* frame);
 
   // EngineBinding::Shell:
   std::optional<EngineBinding::WindowPlacement> ReserveWindow(const std::string& profile, bool own_window) override;
@@ -227,8 +299,16 @@ class DesktopHost : public EngineBinding::Shell {
   static void CREST_CALL Present(void* ui, const uint8_t* presentation, size_t length);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
+  // Adds `frame` and shows it, in front of the others when `activates`.
+  DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
+  // The private window, while it is open.
+  DesktopFrame* PrivateFrame() const;
   // The interface showing `frame`'s window, or nullptr before it loads.
   DesktopBridge* BridgeFor(const DesktopFrame* frame) const;
+  // Where a Quick Window opens: centred over `requester`, or over `source`,
+  // another app's window, moved along from any Quick Window already there as
+  // the Mac cascades them, and kept on the display it opens on.
+  gfx::Rect QuickWindowBounds(const DesktopFrame* requester, gfx::AcceleratedWidget source) const;
   // The command `bridge`'s window binds `event`'s keys to, or nullptr.
   static const Shortcut* ShortcutFor(const DesktopBridge& bridge, const input::NativeWebKeyboardEvent& event);
 
@@ -255,7 +335,8 @@ class DesktopHost : public EngineBinding::Shell {
   void ShowKeptHint();
   // Forgets the kept press, and puts away the hint it showed.
   void ForgetKeptPress();
-  // The windows' identities, front first.
+  // The browser windows' identities, front first: the windows the core knows,
+  // never the private window or a Quick Window.
   base::ListValue WindowStack() const;
   // Hands the launches' links and documents to the window in use once its
   // interface takes them.
@@ -284,8 +365,15 @@ class DesktopHost : public EngineBinding::Shell {
   std::vector<std::string> launch_opens_;
   // The interfaces that took the launches' opens, which hear the next ones.
   std::set<raw_ptr<DesktopBridge>> open_receivers_;
-  // Every window is closing with the others.
-  bool quitting_ = false;
+  // Another app's window that was in front when the last launch handed to the
+  // running Crest arrived, which a Quick Window for its link opens over.
+  gfx::AcceleratedWidget launch_source_ = gfx::kNullAcceleratedWidget;
+  // The interface that embeds each page, by the page's identity.
+  std::map<std::string, raw_ptr<DesktopBridge>> embedders_;
+  // Why every window is closing with the others, while Crest quits.
+  std::optional<CloseReason> quitting_;
+  // Hears Chromium end as Windows ends the session.
+  base::CallbackListSubscription closing_all_browsers_;
 };
 
 }  // namespace crest

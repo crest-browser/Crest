@@ -21,6 +21,10 @@
 # signed updates, which need the installer's registration and Chromium's
 # signature check.
 #
+# A page's context menu is drawn by the interface of the window showing the
+# page, with Crest's rows around Chromium's, as the Mac's page menu is, so the
+# Views delegate hands the host the menu it built instead of showing it.
+#
 # A surface embed's <embed> that loses focus to another element of the
 # interface, such as a field the interface focused by script, gives the
 # interface the keyboard back (crbug.com/508638062 leaves this open), so the
@@ -34,7 +38,7 @@
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4733,6 +4733,92 @@
+@@ -4733,6 +4733,94 @@
    }
  }
  
@@ -102,6 +106,8 @@
 +      "ui/crest/crest_engine_store.h",
 +      "ui/crest/crest_engine_tab_groups.cc",
 +      "ui/crest/crest_engine_tab_groups.h",
++      "ui/crest/crest_page_menu.cc",
++      "ui/crest/crest_page_menu.h",
 +      "ui/crest/crest_request_filter.cc",
 +      "ui/crest/crest_request_filter.h",
 +    ]
@@ -1021,3 +1027,40 @@
    if (is_chromeos) {
      public_deps += [
        "//ash/constants",
+--- a/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc
++++ b/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc
+@@ -7,6 +7,7 @@
+ #include <memory>
+ #include <utility>
+ 
++#include "build/build_config.h"
+ #include "chrome/browser/defaults.h"
+ #include "chrome/browser/renderer_context_menu/render_view_context_menu.h"
+ #include "chrome/browser/ui/aura/tab_contents/web_drag_bookmark_handler_aura.h"
+@@ -28,6 +29,11 @@
+ #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
+ #include "ui/views/widget/widget.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#include "chrome/browser/ui/crest/crest_page_menu.h"
++#endif
++
+ ChromeWebContentsViewDelegateViews::ChromeWebContentsViewDelegateViews(
+     content::WebContents* web_contents)
+     : ContextMenuDelegate(web_contents), web_contents_(web_contents) {
+@@ -93,6 +99,14 @@
+ 
+ void ChromeWebContentsViewDelegateViews::ShowMenu(
+     std::unique_ptr<RenderViewContextMenuBase> menu) {
++#if BUILDFLAG(IS_WIN)
++  // Crest: the interface of the window showing one of Crest's pages draws
++  // its menu, with Crest's rows around Chromium's.
++  if (menu && crest::IsEnabled() &&
++      crest::PresentPageMenu(web_contents_, std::move(menu))) {
++    return;
++  }
++#endif
+   context_menu_ = std::move(menu);
+   if (!context_menu_) {
+     return;

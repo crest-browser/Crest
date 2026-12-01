@@ -1,22 +1,32 @@
 import type * as Actions from "@crest/contracts";
-import { messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
+import { messageOfRejection, type PlatformActionPerformer, SettingsDestination } from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
 import type { ExtensionStore } from "../ExtensionStore";
+import type { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
+import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
+import type { ClearUndo } from "./ClearUndo";
 import { DocumentFocus } from "./DocumentFocus";
+import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
+import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
+import { StandardMenuWork } from "./StandardMenuWork";
+import type { WindowContents } from "./WindowContents.svelte";
+import type { WindowEditing } from "./WindowEditing";
+import type { WindowGuide } from "./WindowGuide";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
 // #region Types
@@ -24,7 +34,9 @@ import type { WindowPeek } from "./WindowPeek.svelte";
 /** The parts of a window that perform what the core asks of it. */
 export interface WindowParts {
     readonly window: HostWindow;
+    readonly contents: WindowContents;
     readonly pages: HostPages;
+    readonly documents: PageDocuments;
     readonly zoom: PageZoom;
     readonly sidebar: WindowSidebar;
     readonly palette: WindowPalette;
@@ -36,6 +48,12 @@ export interface WindowParts {
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
     readonly clipboard: WindowClipboard;
+    readonly clearUndo: ClearUndo;
+    readonly files: LocalDocuments;
+    readonly siteControls: SiteControlsRequests;
+    readonly cosmetics: PageCosmetics;
+    readonly editing: WindowEditing;
+    readonly guide: WindowGuide;
 }
 
 // #endregion
@@ -81,12 +99,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
+    /** A Quick Window over this window, in the Space the core names or the one the window shows. */
     public openQuickWindow(action: Actions.OpenQuickWindow): void {
-        this.neverOffered(action);
+        const spaceId = action.spaceId ?? this.parts.contents.space?.id;
+        if (spaceId) this.parts.window.openQuick(spaceId, action.initialUrl);
     }
 
     public openPrivateWindow(action: Actions.OpenPrivateWindow): void {
-        this.neverOffered(action);
+        this.parts.window.openPrivate(action.initialUrl);
     }
 
     public closeHostWindow(_action: Actions.CloseHostWindow): void {
@@ -117,16 +137,21 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.utilities.chooseFilter(action.surface, action.filter);
     }
 
-    public openSettings(action: Actions.OpenSettings): void {
-        this.neverOffered(action);
+    public openSettings(_action: Actions.OpenSettings): void {
+        this.parts.settings.open();
     }
 
     public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
         this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
-    public openLocalFile(action: Actions.OpenLocalFile): void {
-        this.neverOffered(action);
+    public openLocalFile(_action: Actions.OpenLocalFile): void {
+        void this.parts.files.choose();
+    }
+
+    /** A row of the standard menus the window's application menu holds, as AppKit performs the Mac's. */
+    public performStandardMenuAction(action: Actions.PerformStandardMenuAction): void {
+        StandardMenuWork.of(action.action)?.perform({ editing: this.parts.editing, window: this.parts.window });
     }
 
     // #endregion
@@ -149,16 +174,19 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.spaces.showCredits();
     }
 
-    public showAbout(action: Actions.ShowAbout): void {
-        this.neverOffered(action);
+    /** Windows shows Crest's version, its updates and where to get help on the About page of Settings. */
+    public showAbout(_action: Actions.ShowAbout): void {
+        this.parts.settings.openPage(SettingsDestination.about);
     }
 
-    public checkForUpdates(action: Actions.CheckForUpdates): void {
-        this.neverOffered(action);
+    /** Checks for an update where About shows how the check goes, as the Mac's updater shows its own. */
+    public checkForUpdates(_action: Actions.CheckForUpdates): void {
+        this.parts.settings.openPage(SettingsDestination.about);
+        void SoftwareUpdates.shared.check();
     }
 
-    public openGettingStarted(action: Actions.OpenGettingStarted): void {
-        this.neverOffered(action);
+    public openGettingStarted(_action: Actions.OpenGettingStarted): void {
+        this.parts.guide.open();
     }
 
     // #endregion
@@ -179,6 +207,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
+    }
+
+    public offerClearUndo(action: Actions.OfferClearUndo): void {
+        this.parts.clearUndo.offer(action.spaceId, action.clearId);
     }
 
     // #endregion
@@ -218,7 +250,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public startElementBlocking(action: Actions.StartElementBlocking): void {
-        this.neverOffered(action);
+        this.parts.cosmetics.pick(action.pageId, action.fromContextMenu);
     }
 
     public showWebInspector(action: Actions.ShowWebInspector): void {
@@ -246,15 +278,15 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
-        this.neverOffered(action);
+        this.parts.documents.exportAsPdf(action.pageId);
     }
 
     public savePageAsWebArchive(action: Actions.SavePageAsWebArchive): void {
-        this.neverOffered(action);
+        this.parts.documents.saveAsWebArchive(action.pageId);
     }
 
     public printHostPage(action: Actions.PrintHostPage): void {
-        this.neverOffered(action);
+        this.parts.documents.print(action.pageId);
     }
 
     public togglePageCapture(action: Actions.TogglePageCapture): void {
@@ -262,7 +294,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
-        this.neverOffered(action);
+        this.parts.siteControls.showQrCode(action.pageId, action.link);
     }
 
     public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
@@ -282,7 +314,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
-        this.neverOffered(action);
+        this.parts.pages.stopSharing(action.tabId);
     }
 
     public unloadHostTabs(action: Actions.UnloadHostTabs): void {
@@ -425,6 +457,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public promotePeekToSpace(action: Actions.PromotePeekToSpace): void {
         void this.parts.peek.promote(action.spaceId);
+    }
+
+    public openLinkInPeek(action: Actions.OpenLinkInPeek): void {
+        this.parts.peek.openLink(action.pageId, action.url);
     }
 
     public confirmRemoveExtension(action: Actions.ConfirmRemoveExtension): void {

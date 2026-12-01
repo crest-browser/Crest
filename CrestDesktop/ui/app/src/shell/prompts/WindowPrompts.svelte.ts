@@ -16,6 +16,7 @@ import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
+import type { SheetQuestion } from "../questions/SheetQuestion";
 import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQuestions.svelte";
 import { ConsentChoice } from "./ConsentChoice.svelte";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
@@ -24,7 +25,7 @@ import { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptAnswering } from "./PromptAnswering";
 import type { PromptForm } from "./PromptForm";
 import { PromptPlaces } from "./PromptPlaces";
-import type { PromptQuestion } from "./PromptQuestion";
+import { QuitQuestions } from "./QuitQuestions.svelte";
 import { SheetFields } from "./SheetFields";
 import type { WaitingPermission } from "./WaitingPermission";
 
@@ -67,17 +68,22 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly places: PromptPlaces;
     private readonly removal: ExtensionRemoval;
 
+    /** The questions quitting asks in this window, which the sheet asks before any other. */
+    public readonly quitting: QuitQuestions;
+
     /** The install review the window shows now, the first in the core's queue, or null. */
     public get review(): ExtensionInstallReview | null {
         return this.places.reviews[0] ?? null;
     }
 
     /**
-     * The question the window's sheet asks now: an extension's removal the
-     * person asked for, or else the oldest listed prompt, either not already
-     * answered here.
+     * The question the window's sheet asks now: one quitting asks, an
+     * extension's removal the person asked for, or else the oldest listed
+     * prompt, either of the last not already answered here.
      */
-    public get sheet(): PromptQuestion | null {
+    public get sheet(): SheetQuestion | null {
+        const quitting = this.quitting.sheet;
+        if (quitting) return quitting;
         const removal = this.removal.sheet;
         if (removal && !this.answering.has(removal.key)) return removal;
         return this.places.sheets.find((question) => !this.answering.has(question.key)) ?? null;
@@ -101,6 +107,7 @@ export class WindowPrompts implements PromptedQuestions {
             new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
         );
         this.removal = new ExtensionRemoval(session, this);
+        this.quitting = new QuitQuestions(session);
         WindowPrompts.windows.set(session, this);
         questions.present(this);
         $effect(() => this.follow(this.places));

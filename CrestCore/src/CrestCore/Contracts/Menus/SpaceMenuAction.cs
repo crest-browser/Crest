@@ -60,7 +60,7 @@ public sealed partial class SpaceMenuAction {
         All = [
             NewSavedFolder, TidyOpenTabs, ShowPasswords, ClosePrivateTabs, OpenSettings, EditSpace, NewSpace, NewSubSpaceHere,
             Rename, EditCrest, MoveUp, MoveDown, MoveLeft, MoveRight, NewSubSpace, SeparateFromPrimary, TurnLockOn, TurnLockOff,
-            Delete, DeleteWithSubSpaces, ResetAppearance, ArtworkCredits
+            Delete, DeleteWithSubSpaces, ResetAppearance, ArtworkCredits, MovePickerLeft, MovePickerRight
         ];
     }
 

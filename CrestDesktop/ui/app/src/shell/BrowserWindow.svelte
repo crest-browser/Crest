@@ -9,6 +9,7 @@
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
+    import AppMenuButton from "./AppMenuButton.svelte";
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import ChromeButton from "./ChromeButton.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
@@ -66,7 +67,7 @@
             onClick={() => layout.toggleDock()}
         />
     {/if}
-    <NavigationButtons {browsing} page={barPage} />
+    <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
     <div class="page-address-host address-area">
         <PageAddress
             {session}
@@ -93,7 +94,7 @@
     {@const host = model}
     <div
         bind:this={layout.windowRoot}
-        class={layout.windowClass(space)}
+        class={[layout.windowClass(space), layout.treatments.classes]}
         class:paper-selection={layout.appearance.tabs.selectedTabStyle.liesOnPaper}
         class:tint-selected-pins={layout.appearance.tabs.tintsSelectedPins}
         class:dim-unloaded={layout.appearance.tabs.dimsUnloadedTabs}
@@ -114,6 +115,11 @@
         style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
         style:--sidebar-width="{layout.sidebarWidth}px"
         style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
+        style:--pin-fill={layout.treatments.pinFill}
+        style:--pin-glow={layout.treatments.pinGlow}
+        style:--hover-fill={layout.treatments.hoverFill}
+        style:--address-fill={layout.treatments.addressFill}
+        style:--address-border={layout.treatments.addressBorder}
     >
         <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
         <SidebarSlot
@@ -245,6 +251,7 @@
                 <PeekLayer
                     {session}
                     menus={windowMenus}
+                    linkHover={model.linkHover}
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
@@ -298,7 +305,13 @@
          the stretch that moves the window. -->
         {#if shell}
             <TitleBar {shell}>
-                {#if !layout.topAddress}<NavigationButtons {browsing} page={projection.page} />{/if}
+                {#snippet leading()}<AppMenuButton menu={model.appMenu} />{/snippet}
+                {#if !layout.topAddress}<NavigationButtons
+                        {browsing}
+                        menus={windowMenus}
+                        windowId={session.windowId}
+                        page={projection.page}
+                    />{/if}
             </TitleBar>
         {/if}
     </div>

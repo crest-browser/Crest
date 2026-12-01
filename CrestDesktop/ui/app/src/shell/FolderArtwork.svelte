@@ -9,7 +9,10 @@
      * colour, the back a shade darker with its tab, the front lit a little and
      * wearing the folder's emoji or symbol; opening the folder swings the faces
      * apart about their foot, as a folder opens. Its glyph reads in `tone`,
-     * the core's tone over the folder's color (`FolderState.inkTone`).
+     * the core's tone over the folder's color (`FolderState.inkTone`). A
+     * folder with an icon of its own also has that icon alone beside the
+     * faces, which the window shows instead where the person chooses Icon
+     * Only Folders, as the Mac's BrowserFolderArtworkContent draws it.
      */
     let {
         symbol,
@@ -35,7 +38,7 @@
 </script>
 
 <span
-    class="folder-artwork"
+    class={["folder-artwork", model.glyph && "has-glyph"]}
     style:width="{FolderArtworkModel.width}px"
     style:height="{FolderArtworkModel.height}px"
     aria-hidden="true"
@@ -96,3 +99,12 @@
         {/if}
     </span>
 </span>
+{#if model.glyph}
+    <span class="folder-plain-glyph" aria-hidden="true">
+        {#if model.emoji}
+            {model.emoji}
+        {:else}
+            <SymbolIcon name={model.glyph} size={15} />
+        {/if}
+    </span>
+{/if}

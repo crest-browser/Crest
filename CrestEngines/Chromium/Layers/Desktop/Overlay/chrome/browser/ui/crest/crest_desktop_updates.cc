@@ -6,9 +6,11 @@
 #include "base/command_line.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/strings/string_util.h"
@@ -79,6 +81,58 @@ base::FilePath InstalledFolder() {
   return base::PathService::CheckedGet(base::DIR_EXE);
 }
 
+// The folder an update downloads into, beside the installed app, and what it
+// holds: the installer, the log Setup writes, and the markers of an install
+// that started, which the build that starts Setup writes, and of one that
+// failed, which the launch after it keeps until the next install.
+base::FilePath UpdateFolder() {
+  return InstalledFolder().DirName().Append(FILE_PATH_LITERAL("Update"));
+}
+constexpr base::FilePath::CharType kInstallerName[] = FILE_PATH_LITERAL("Crest-Setup.exe");
+constexpr base::FilePath::CharType kLogName[] = FILE_PATH_LITERAL("Setup.log");
+constexpr base::FilePath::CharType kStartedName[] = FILE_PATH_LITERAL("installing.json");
+constexpr base::FilePath::CharType kFailedName[] = FILE_PATH_LITERAL("failed.json");
+
+// The build a marker names, and its version, or nothing.
+std::optional<std::pair<int64_t, std::string>> ReadMarker(const base::FilePath& file) {
+  std::string text;
+  if (!base::ReadFileToStringWithMaxSize(file, &text, 4 * 1024)) return std::nullopt;
+  std::optional<base::DictValue> fields = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC);
+  const std::optional<double> build = fields ? fields->FindDouble("build") : std::nullopt;
+  const std::string* version = fields ? fields->FindString("version") : nullptr;
+  if (!build || !version) return std::nullopt;
+  return std::make_pair(static_cast<int64_t>(*build), *version);
+}
+
+// Settles the last install for this build, `build`. Setup's installer goes,
+// and so does everything else of an install that put another build in
+// place. An install that left this build where it was failed: its marker
+// and log stay until the next install empties the folder.
+DesktopUpdates::InstallReport SettleInstallFolder(int64_t build) {
+  using Result = DesktopUpdates::InstallReport::Result;
+  DesktopUpdates::InstallReport report;
+  const base::FilePath folder = UpdateFolder();
+  if (!base::DirectoryExists(folder)) return report;
+  const base::FilePath started = folder.Append(kStartedName);
+  const base::FilePath failed = folder.Append(kFailedName);
+  std::optional<std::pair<int64_t, std::string>> marker = ReadMarker(started);
+  const bool just_ran = marker.has_value();
+  if (!marker) marker = ReadMarker(failed);
+  if (marker && marker->first == build) {
+    report.result = Result::kFailed;
+    report.from_version = marker->second;
+    if (just_ran) base::Move(started, failed);
+    base::DeleteFile(folder.Append(kInstallerName));
+    if (base::PathExists(folder.Append(kLogName))) report.log = folder.Append(kLogName);
+    return report;
+  }
+  if (just_ran) report.result = Result::kInstalled;
+  // Setup may still be finishing as the build it installed opens, holding
+  // its installer; the next launch tries again.
+  base::DeletePathRecursively(folder);
+  return report;
+}
+
 std::optional<DesktopUpdates::Settings> ReadSettingsFile(const base::FilePath& file) {
   std::string text;
   if (!base::ReadFileToStringWithMaxSize(file, &text, 64 * 1024)) return std::nullopt;
@@ -107,10 +161,10 @@ std::optional<DesktopUpdates::Settings> ReadSettingsFile(const base::FilePath& f
 // Empties the folder an update downloads into, beside the installed app,
 // and answers where the installer goes, or nothing.
 base::FilePath PrepareDownload() {
-  const base::FilePath folder = InstalledFolder().DirName().Append(FILE_PATH_LITERAL("Update"));
+  const base::FilePath folder = UpdateFolder();
   base::DeletePathRecursively(folder);
   if (!base::CreateDirectory(folder)) return base::FilePath();
-  return folder.Append(FILE_PATH_LITERAL("Crest-Setup.exe"));
+  return folder.Append(kInstallerName);
 }
 
 // Checks the installer and runs it. The file stays open, and no one may
@@ -118,7 +172,7 @@ base::FilePath PrepareDownload() {
 DesktopUpdates::Outcome CheckAndRun(const base::FilePath& installer,
                                     int64_t length,
                                     const std::vector<uint8_t>& signature,
-                                    const std::array<uint8_t, 32>& public_key) {
+                                    const DesktopUpdates::Settings& settings) {
   using Outcome = DesktopUpdates::Outcome;
   base::File file(installer, base::File::FLAG_OPEN | base::File::FLAG_READ | base::File::FLAG_WIN_EXCLUSIVE_WRITE);
   if (!file.IsValid()) return Outcome::kDownload;
@@ -132,10 +186,20 @@ DesktopUpdates::Outcome CheckAndRun(const base::FilePath& installer,
     if (!mapped.Initialize(std::move(file))) return Outcome::kDownload;
     if (signature.size() == 64 &&
         crypto::sign::Verify(crypto::sign::SignatureKind::ED25519,
-                             crypto::keypair::PublicKey::FromEd25519PublicKey(public_key), mapped.bytes(),
+                             crypto::keypair::PublicKey::FromEd25519PublicKey(settings.public_key), mapped.bytes(),
                              signature)) {
+      // The launch after Setup reads which build started it, and Setup's log
+      // if it failed.
+      const std::string marker = base::WriteJson(base::DictValue()
+                                                     .Set("build", static_cast<double>(settings.build))
+                                                     .Set("version", settings.version))
+                                     .value_or("{}");
+      if (!base::ImportantFileWriter::WriteFileAtomically(installer.DirName().Append(kStartedName), marker)) {
+        return Outcome::kLaunch;
+      }
       base::CommandLine command(installer);
       for (const char* argument : kInstallerArguments) command.AppendArg(argument);
+      command.AppendArgNative(FILE_PATH_LITERAL("/LOG=") + installer.DirName().Append(kLogName).value());
       base::LaunchOptions options;
       options.current_directory = installer.DirName();
       // Setup outlives Crest, which quits for it.
@@ -206,6 +270,34 @@ void DesktopUpdates::SettingsRead(std::optional<Settings> settings) {
   reading_settings_ = false;
   std::vector<SettingsCallback> waiting = std::move(settings_waiting_);
   for (SettingsCallback& callback : waiting) std::move(callback).Run(*settings_);
+}
+
+void DesktopUpdates::LastInstall(InstallReportCallback done) {
+  if (install_report_) {
+    std::move(done).Run(*install_report_);
+    return;
+  }
+  install_report_waiting_.push_back(std::move(done));
+  if (settling_install_) return;
+  settling_install_ = true;
+  ReadSettings(base::BindOnce(&DesktopUpdates::SettleInstall, weak_factory_.GetWeakPtr()));
+}
+
+void DesktopUpdates::SettleInstall(const std::optional<Settings>& settings) {
+  if (!settings) {
+    InstallSettled(InstallReport());
+    return;
+  }
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
+      base::BindOnce(&SettleInstallFolder, settings->build),
+      base::BindOnce(&DesktopUpdates::InstallSettled, weak_factory_.GetWeakPtr()));
+}
+
+void DesktopUpdates::InstallSettled(InstallReport report) {
+  install_report_ = std::move(report);
+  std::vector<InstallReportCallback> waiting = std::move(install_report_waiting_);
+  for (InstallReportCallback& callback : waiting) std::move(callback).Run(*install_report_);
 }
 
 void DesktopUpdates::FetchFeed(const std::string& name, FeedCallback done) {
@@ -329,7 +421,7 @@ void DesktopUpdates::InstallerArrived(int load,
   }
   base::ThreadPool::PostTaskAndReplyWithResult(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(&CheckAndRun, std::move(installer), length, std::move(signature), (*settings_)->public_key),
+      base::BindOnce(&CheckAndRun, std::move(installer), length, std::move(signature), **settings_),
       base::BindOnce(&DesktopUpdates::Finish, weak_factory_.GetWeakPtr(), load));
 }
 
@@ -343,7 +435,7 @@ void DesktopUpdates::Finish(int load, Outcome outcome) {
   // Setup waits for Crest to quit, then installs and opens Crest again.
   if (outcome == Outcome::kInstalling) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce([] { DesktopHost::Get().Quit(); }));
+        FROM_HERE, base::BindOnce([] { DesktopHost::Get().Quit(CloseReason::kUpdate); }));
   }
 }
 

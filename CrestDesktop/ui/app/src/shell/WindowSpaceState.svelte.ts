@@ -10,13 +10,14 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { ExternalOpening } from "../ExternalOpening";
+import { RetentionSweep } from "../RetentionSweep";
 import type { Session } from "../Session";
 import { PageStills } from "../spaces/PageStills";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { SpaceNavigation } from "../spaces/SpaceNavigation";
 import { SpacePager } from "../spaces/SpacePager";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
+import type { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -153,12 +154,14 @@ export class WindowSpaceState {
         opened: Session,
         contents: WindowContents,
         spaceQuestions: SpaceQuestions,
+        processFailures: WindowProcessFailures,
     ) {
         this.source = source;
         this.contents = contents;
         // Links and documents other apps hand Crest open where the core places
-        // them, once the window shows the browser rather than first-run Setup.
-        $effect(() => untrack(() => ExternalOpening.hear(this.session)));
+        // them, once the window shows the browser rather than first-run Setup;
+        // the private window opens only what another window hands it.
+        $effect(() => untrack(() => this.session.role.hearOpens(this.session)));
 
         // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
         const spaceNavigation = new SpaceNavigation(opened, SpacePager.shared, PageStills.shared);
@@ -172,6 +175,8 @@ export class WindowSpaceState {
         $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
         // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
         $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(this.session)));
+        // Each Space's tab cleanup and data retention run while this window is in use, as the Mac's scenes sweep.
+        $effect(() => untrack(() => new RetentionSweep(this.session).start()));
         // What the page card shows is the core's answer for the shown tab. A tab
         // whose surface is a page and that has none restores itself, as the Mac's
         // window restores the tab it shows.
@@ -181,7 +186,7 @@ export class WindowSpaceState {
                 surface: this.tab?.surface ?? null,
                 hasPage: this.page !== null,
                 hasNavigationFailure: !!this.page?.live.failure,
-                hasProcessFailure: false,
+                hasProcessFailure: this.page !== null && processFailures.has(this.page.id),
                 restoresUnloaded: true,
             }),
         );

@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import type {
+    AddressDisplay,
     AddressLines,
     BlockedPopupNotice,
     PageState,
@@ -83,6 +84,20 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     public get displayAddress(): AddressLines | null {
         if (this.shownLocked) return null;
         return this.source.page?.live.displayAddress ?? this.source.tab?.displayAddress ?? null;
+    }
+
+    /** The address's path where the device's address display shows one, else null (`AddressDisplay.showsPath`). */
+    public get displayRoute(): string | null {
+        return this.addressDisplay.showsPath ? (this.displayAddress?.route ?? null) : null;
+    }
+
+    /** Whether the path stands beside the site on one line rather than under it (`AddressDisplay.stacksPath`). */
+    public get inlinesRoute(): boolean {
+        return !this.addressDisplay.stacksPath;
+    }
+
+    private get addressDisplay(): AddressDisplay {
+        return this.session.appearance.current.address.display;
     }
 
     /** The raw address string for accessibility and swap detection. */

@@ -32,6 +32,15 @@ internal sealed class FolderMenuSubject {
         ? new SelectionPreview(WorkspaceId, SpaceId, tabIds, []).Answer(Scope.App).Selection
         : null;
 
+    /// The tabs the folder holds, however deep, that hold a loaded page in
+    /// this window, in the Space's order.
+    internal IReadOnlyList<Guid> LoadedTabIds {
+        get {
+            var loaded = Scope.App.Pages.LoadedTabs(WorkspaceId, WindowId);
+            return [.. Scope.Space.TabIdsInFolder(Folder.Id).Where(loaded.Contains)];
+        }
+    }
+
     #endregion
 
     #region Constructors

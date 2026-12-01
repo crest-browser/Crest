@@ -36,19 +36,19 @@ internal sealed class DownloadRules {
     /// is saved, which the platform's download panel then asks: the Mac does
     /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:33-37). iPhone and
     /// iPad offer no such switch (MobileSpaceDownloadSettingsModel.swift:32
-    /// passes none), and nothing on Windows reads the preference: neither its
-    /// interface nor its shell reads `SpaceDownloadPreferences`, so Chromium
-    /// saves where its own preference says. The core's own rule, which no
-    /// platform reads.
+    /// passes none). Windows does: the window hands the destination prompt's
+    /// `AsksWhereToSave` to its shell, which asks in the system's Save dialog
+    /// (Downloads.svelte.ts). The core's own rule, which no platform reads.
     internal bool AsksWhereToSave { get; }
 
     /// Whether a Space's Browsing settings show where its downloads land,
     /// with a way to choose another folder and to go back: the Mac does
     /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:38-42), and iPhone
     /// and iPad do with the Files picker (MobileSpaceDownloadSettingsModel
-    /// .swift:31-39). Windows has no folder of a Space's own to show: nothing
-    /// on Windows reads `SpaceDownloadPreferences`. The core's own rule,
-    /// which no platform reads.
+    /// .swift:31-39), and Windows does with the system's folder dialog
+    /// (SpaceDownloadFolder.ts), handing the Space's folder to its shell
+    /// for each download (Downloads.svelte.ts). The core's own rule, which no
+    /// platform reads.
     internal bool ChoosesSpaceFolder { get; }
 
     #endregion

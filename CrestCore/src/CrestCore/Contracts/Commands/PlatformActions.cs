@@ -54,6 +54,12 @@ public sealed record OpenSpaceAppearance(Guid SpaceId) : PlatformAction;
 /// Opens the platform's file picker to load a local file in a tab.
 public sealed record OpenLocalFile() : PlatformAction;
 
+/// Does what a row of the platform's own standard menus asks, which only the
+/// platform can: editing text in what has the keyboard, full screen, or
+/// arranging windows, on a platform without a menu bar whose application
+/// menu the core lays out (`AppMenu`).
+public sealed record PerformStandardMenuAction(StandardMenuAction Action) : PlatformAction;
+
 #endregion
 
 #region App and Space Services
@@ -97,6 +103,10 @@ public sealed record CopyPlainText(string Text) : PlatformAction;
 /// Shows a non-modal notice describing `Rejection`.
 public sealed record ShowRejectionNotice(Rejection Rejection) : PlatformAction;
 
+/// Offers to take back the clear `ClearId` of `SpaceId`'s open tabs from the
+/// window's notice, as the Mac's `BrowserRootModel+ClearUndo` does.
+public sealed record OfferClearUndo(Guid SpaceId, Guid ClearId) : PlatformAction;
+
 #endregion
 
 #region Page and Engine
@@ -129,8 +139,10 @@ public sealed record ApplyPageZoom(Guid PageId, double Factor, int Percent) : Pl
 /// Toggles Reader Mode on `PageId`.
 public sealed record ToggleReaderMode(Guid PageId) : PlatformAction;
 
-/// Starts interactive element blocking on `PageId`.
-public sealed record StartElementBlocking(Guid PageId) : PlatformAction;
+/// Starts interactive element blocking on `PageId`, on the element the person
+/// last right-clicked there when `FromContextMenu`, as the Mac's page menu
+/// starts it (`pickElementToBlock(fromContextMenu:)`).
+public sealed record StartElementBlocking(Guid PageId, bool FromContextMenu) : PlatformAction;
 
 /// Shows the web inspector for `PageId` on whichever panel was open last,
 /// matching `BrowserMacCommand.showWebInspector` and `OpenInspector(pageId, null)`.
@@ -338,6 +350,10 @@ public sealed record BeginDownloadSaveToFiles(Guid DownloadId) : PlatformAction;
 
 /// Promotes the active Peek page into a tab in `SpaceId`.
 public sealed record PromotePeekToSpace(Guid SpaceId) : PlatformAction;
+
+/// Opens `Url`, a link on the page `PageId`, in a Peek over that page's tab,
+/// as a page's context menu's Open Link in Peek does.
+public sealed record OpenLinkInPeek(Guid PageId, string Url) : PlatformAction;
 
 /// Prompts the person to confirm removing `ExtensionId` from `SpaceId`.
 public sealed record ConfirmRemoveExtension(Guid SpaceId, string ExtensionId) : PlatformAction;

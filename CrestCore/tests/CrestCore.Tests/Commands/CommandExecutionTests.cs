@@ -331,22 +331,26 @@ public sealed partial class BrowserContractsTests {
         }
 
         IReadOnlyList<ShortcutCommand> windowsUngatedOnMac = [
-            ShortcutCommand.NewPrivateWindow, ShortcutCommand.OpenPageInPrivateWindow, ShortcutCommand.OpenFile,
-            ShortcutCommand.BlockElement, ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.ExportPDF,
-            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.CapturePage,
-            ShortcutCommand.ShowPageQRCode, ShortcutCommand.OpenNextExtension
+            ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
             SiteControlAction.Share, SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
-            SiteControlAction.OpenInPrivateWindow, SiteControlAction.BlockElement, SiteControlAction.ShowDeveloperToolbar,
-            SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive, SiteControlAction.Print,
-            SiteControlAction.CapturePage, SiteControlAction.ShowQRCode
+            SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
+        ];
+        // The page and file commands the Windows window performs, as the Mac does.
+        IReadOnlyList<ShortcutCommand> builtOnWindows = [
+            ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
+            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode
+        ];
+        IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
+            SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
+            SiteControlAction.Print, SiteControlAction.ShowQRCode
         ];
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
         using (windowsApp) {
-            // Windows does not offer Blank Windows, Quick Windows, System Share, or the eleven unbuilt desktop features.
-            foreach (var command in new[] { ShortcutCommand.NewBlankWindow, ShortcutCommand.NewQuickWindow, ShortcutCommand.SharePage }
+            // Windows does not offer Blank Windows, System Share, or the three unbuilt desktop features.
+            foreach (var command in new[] { ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage }
                 .Concat(windowsUngatedOnMac)) {
                 Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
                 Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));
@@ -356,6 +360,15 @@ public sealed partial class BrowserContractsTests {
                 Assert.Empty(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId))));
             }
 
+            foreach (var command in builtOnWindows) {
+                Assert.True(command.SupportsPlatform(DevicePlatform.Windows));
+                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId)))));
+            }
+            foreach (var action in siteActionsBuiltOnWindows) {
+                Assert.True(action.IsOffered(DevicePlatform.Windows));
+                Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId)))));
+            }
+
             // Offered commands still run on Windows: ZoomIn steps from 1.0 to 1.1 and ShowWebInspector opens DevTools.
             var zoomChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ZoomIn, ContextFor(window, pageId)));
             var zoomAction = Assert.IsType<ApplyPageZoom>(Assert.Single(PlatformActionsIn(zoomChanges)));
@@ -363,6 +376,13 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(zoomChanges.OfType<SiteZoomChanged>(), changed => changed.Host == "example.com" && changed.Factor == 1.1);
             var inspectChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ShowWebInspector, ContextFor(window, pageId)));
             Assert.Equal([new ShowWebInspector(pageId)], PlatformActionsIn(inspectChanges));
+
+            // Windows opens Quick and private windows as the Mac does: an empty Quick Window in the
+            // shown Space, and the shown page's address in the private window.
+            var quickChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.NewQuickWindow, ContextFor(window, pageId)));
+            Assert.IsType<OpenQuickWindow>(Assert.Single(PlatformActionsIn(quickChanges)));
+            var privateChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.OpenPageInPrivateWindow, ContextFor(window, pageId)));
+            Assert.Equal([new OpenPrivateWindow("https://example.com/")], PlatformActionsIn(privateChanges));
         }
 
         // The Mac offers every one of the commands and Site Controls actions gated off on Windows.
@@ -445,5 +465,27 @@ public sealed partial class BrowserContractsTests {
         var pinChanges = device.Send(new PerformCommand(ShortcutCommand.ToggleSelectedTabPinned, ContextFor(window)));
         var notice = Assert.IsType<ShowRejectionNotice>(Assert.Single(PlatformActionsIn(pinChanges)));
         Assert.IsType<PinnedTabsFull>(notice.Rejection);
+    }
+
+    /// A clear the commands make offers the window its Undo, carrying the
+    /// clear the core remembers, and a clear that removes nothing offers none.
+    [Fact]
+    public void ClearCommandsOfferUndoOfTheClearTheyMade() {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session);
+        var spaceId = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(spaceId, (spaceId, TabId(session["spaces"]![0]!, 0)));
+        var other = Guid.NewGuid();
+        device.Send(new OpenTab(device.Workspace, window, spaceId, other,
+            new TabContent("https://second.example/", null, "Second"), TabPlacement.Current,
+            AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+
+        var cleared = device.Send(new PerformCommand(ShortcutCommand.ClearOtherTabs, ContextFor(window)));
+        var undo = Assert.IsType<OfferClearUndo>(Assert.Single(PlatformActionsIn(cleared)));
+        Assert.Equal(spaceId, undo.SpaceId);
+        Assert.Empty(PlatformActionsIn(device.Send(new PerformCommand(ShortcutCommand.ClearOtherTabs, ContextFor(window)))));
+
+        device.Send(new RestoreClearedTabs(device.Workspace, window, spaceId, undo.ClearId));
+        Assert.Contains(device.Authority.Current.KnownSpace(spaceId).Tabs, tab => tab.Id == other);
     }
 }

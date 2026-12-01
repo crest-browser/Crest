@@ -28,6 +28,19 @@ export class ShellRequest {
     public static readonly updateSettings = new ShellRequest("updateSettings");
     public static readonly updateFeed = new ShellRequest("updateFeed");
     public static readonly installUpdate = new ShellRequest("installUpdate");
+    public static readonly openFiles = new ShellRequest("openFiles");
+    public static readonly saveFile = new ShellRequest("saveFile");
+    public static readonly chooseFolder = new ShellRequest("chooseFolder");
+    public static readonly readClipboardText = new ShellRequest("readClipboardText");
+    public static readonly printPage = new ShellRequest("printPage");
+    public static readonly editPage = new ShellRequest("editPage");
+    public static readonly pageMenu = new ShellRequest("pageMenu");
+    public static readonly placements = new ShellRequest("placements");
+    public static readonly quit = new ShellRequest("quit");
+    public static readonly updateReport = new ShellRequest("updateReport");
+    public static readonly sessionRecovery = new ShellRequest("sessionRecovery");
+    public static readonly restoreSession = new ShellRequest("restoreSession");
+    public static readonly showSavedFiles = new ShellRequest("showSavedFiles");
 
     /** Every operation the interface can send to Crest's Chromium shell. */
     public static readonly all: readonly ShellRequest[] = [
@@ -54,6 +67,19 @@ export class ShellRequest {
         ShellRequest.updateSettings,
         ShellRequest.updateFeed,
         ShellRequest.installUpdate,
+        ShellRequest.openFiles,
+        ShellRequest.saveFile,
+        ShellRequest.chooseFolder,
+        ShellRequest.readClipboardText,
+        ShellRequest.printPage,
+        ShellRequest.editPage,
+        ShellRequest.pageMenu,
+        ShellRequest.placements,
+        ShellRequest.quit,
+        ShellRequest.updateReport,
+        ShellRequest.sessionRecovery,
+        ShellRequest.restoreSession,
+        ShellRequest.showSavedFiles,
     ];
 
     // #endregion

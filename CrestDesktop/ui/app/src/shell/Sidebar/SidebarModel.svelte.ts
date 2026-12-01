@@ -4,9 +4,11 @@ import {
     type BrandColor,
     ChooseTabIcon,
     ExpandSavedTabs,
+    FolderMenuChoice,
     type FolderState,
     PagePhase,
     type PageState,
+    ReorderSpaces,
     SetFolderColor,
     SetFolderSymbol,
     ShortcutCommand,
@@ -30,6 +32,7 @@ import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte"
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
 import { WindowCommands } from "../WindowCommands";
+import { FolderClosing } from "./FolderClosing";
 import { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { Lift } from "./SidebarLift.svelte";
@@ -446,6 +449,47 @@ export class SidebarModel implements SidebarPageHost {
     /** Opens the context menu for a folder row. */
     public folderContextMenu(folderId: string, event: MouseEvent): void {
         this.menus.folder(event, this.source.space.id, folderId);
+    }
+
+    /** Whether `folder`'s header offers its close-all button: it holds tabs that button would close. */
+    public folderHasTabsToClose(view: SidebarPageView, folder: FolderState): boolean {
+        if (!view.live) return false;
+        const tabIds = view.rows.folderMembers.get(folder.id) ?? [];
+        return FolderClosing.of(folder).hasTabsToClose(tabIds, (tabId) => this.isTabLoaded(tabId));
+    }
+
+    /**
+     * Closes what `folder` holds to close, then closes the folder, as the Mac's
+     * `BrowserFolderGroup.closeAllTabs`: the core's folder action unloads a
+     * saved folder's loaded tabs or archives a group's or open folder's tabs.
+     */
+    public closeFolderTabs(view: SidebarPageView, folder: FolderState): void {
+        if (!this.folderHasTabsToClose(view, folder)) return;
+        if (view.rows.expanded.has(folder.id)) this.input.toggleFolder(folder);
+        this.menus.presenter.choose(
+            FolderMenuChoice({
+                workspaceId: this.session.workspaceId,
+                spaceId: this.source.space.id,
+                folderId: folder.id,
+                action: FolderClosing.of(folder).action,
+            }),
+        );
+    }
+
+    /** Commits a reordered Space list through `ReorderSpaces`, keeping any deleting Spaces at the end. */
+    public reorderSpaces(spaceIds: readonly string[]): void {
+        const workspaceOrder = this.session.state.workspaces.get(this.session.workspaceId)?.order ?? [];
+        const included = new Set(spaceIds);
+        const fullOrder = [...spaceIds, ...workspaceOrder.filter((id) => !included.has(id))];
+        void this.session.core
+            .sendQuietly(ReorderSpaces({ workspaceId: this.session.workspaceId, spaceIds: fullOrder }))
+            .catch(() => undefined);
+    }
+
+    /** Opens the Move Left / Move Right menu for a Space crest in the switcher. */
+    public spaceCrestContextMenu(spaceId: string, event: MouseEvent): void {
+        if (this.source.spaces.length < 2) return;
+        this.menus.spacePickerCrest(event, spaceId);
     }
 
     /** Handles pointer down on a tab row when not currently renaming it. */

@@ -7,9 +7,11 @@ import type { ComparisonGuests } from "./comparison/ComparisonGuests";
 import { CoreVersions } from "./core/CoreVersions";
 import type { HeldAnswer } from "./core/HeldAnswer.svelte";
 import type { DevEngine } from "./dev-engine/DevEngine";
+import type { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
 import type { SettingsDestinations } from "./settings/SettingsDestinations";
 import type { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import type { SpacePaints } from "./spaces/SpacePaints.svelte";
+import type { WindowRole } from "./WindowRole";
 
 // #region Types
 
@@ -36,7 +38,16 @@ interface SessionSource extends CoreConnection {
     /** The paint each Space wears as this window draws it, dimmed or its own. */
     readonly paints: SpacePaints;
     readonly workspaceId: string;
+    /** The core's window: this one, or for a Quick Window the browser window its pages open beside. */
     readonly windowId: string;
+    /** What the window does as the kind of window the shell opened. */
+    readonly role: WindowRole;
+    /** The identity the shell gives this window, which is `windowId` but for a Quick Window. */
+    readonly shellWindowId: string;
+    /** What a Quick Window shows; null for any other window. */
+    readonly quick: QuickWindowRequest | null;
+    /** Addresses the window opened for, which the private window opens in new tabs. */
+    readonly opens: readonly string[];
     /** The development engine's frames, outside Crest's Chromium. */
     readonly engine: DevEngine | null;
     readonly guests: ComparisonGuests | null;
@@ -70,6 +81,10 @@ export class Session implements CoreConnection {
     public readonly paints: SpacePaints;
     public readonly workspaceId: string;
     public readonly windowId: string;
+    public readonly role: WindowRole;
+    public readonly shellWindowId: string;
+    public readonly quick: QuickWindowRequest | null;
+    public readonly opens: readonly string[];
     public readonly engine: DevEngine | null;
     public readonly guests: ComparisonGuests | null;
     public readonly closing: { current: boolean };
@@ -125,6 +140,10 @@ export class Session implements CoreConnection {
         this.paints = source.paints;
         this.workspaceId = source.workspaceId;
         this.windowId = source.windowId;
+        this.role = source.role;
+        this.shellWindowId = source.shellWindowId;
+        this.quick = source.quick;
+        this.opens = source.opens;
         this.engine = source.engine;
         this.guests = source.guests;
         this.closing = source.closing;

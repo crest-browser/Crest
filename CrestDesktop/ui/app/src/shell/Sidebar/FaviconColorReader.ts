@@ -77,6 +77,15 @@ export class FaviconColorReader {
     }
 
     /**
+     * The CSS color a page's declared `siteTheme` gives the bars that show a
+     * tab's sound, or null while it gives none or is being answered.
+     */
+    public themeColorOf(siteTheme: TabIconAccent | null): string | null {
+        const ring = this.paletteFor(null, siteTheme)?.ring;
+        return ring ? FaviconColorReader.cssColor(ring) : null;
+    }
+
+    /**
      * The core's `FaviconPalette` for `source` and `siteTheme` if already
      * cached, or `undefined` while it is being decoded and answered.
      */

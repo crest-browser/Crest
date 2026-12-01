@@ -16,6 +16,7 @@ import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import type { HeldModifiers } from "./HeldModifiers.svelte";
 import { SidebarCommand } from "./Sidebar/SidebarCommand";
+import type { WindowAppMenu } from "./WindowAppMenu.svelte";
 import type { WindowCommandContext } from "./WindowCommandContext";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -45,6 +46,7 @@ export class WindowCommands {
     private readonly peek: WindowPeek;
     private readonly settings: WindowSettings;
     private readonly recentTabs: RecentTabHold;
+    private readonly appMenu: WindowAppMenu;
 
     /** The window's command palette, which lists and runs these commands. */
     public readonly palette: WindowPalette;
@@ -62,8 +64,10 @@ export class WindowCommands {
         recentTabs: RecentTabHold,
         clipboard: WindowClipboard,
         modifiers: HeldModifiers,
+        appMenu: WindowAppMenu,
     ) {
         this.session = session;
+        this.appMenu = appMenu;
         this.context = context;
         this.peek = peek;
         this.settings = settings;
@@ -113,6 +117,12 @@ export class WindowCommands {
     public openSettings(): void {
         this.palette.dismiss();
         this.settings.open();
+    }
+
+    /** Opens the window's application menu, or closes it while it shows, as Alt alone does. */
+    public showAppMenu(): void {
+        this.palette.dismiss();
+        this.appMenu.toggleFromKeyboard();
     }
 
     /** Closes the Peek shown over the tab, as Esc does while one shows. */

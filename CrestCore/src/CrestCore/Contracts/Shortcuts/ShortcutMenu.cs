@@ -10,23 +10,23 @@ namespace CrestCore.Contracts;
 public sealed class ShortcutMenu {
     #region Static Variables
 
-    public static readonly ShortcutMenu File = new(name: "file", title: "File", groups: [
+    public static readonly ShortcutMenu File = new(name: "file", title: "File", symbol: "doc", groups: [
         [ShortcutCommand.NewWindow, ShortcutCommand.NewBlankWindow, ShortcutCommand.NewTab, ShortcutCommand.NewQuickWindow,
             ShortcutCommand.NewPrivateWindow, ShortcutCommand.OpenPageInPrivateWindow],
         [ShortcutCommand.OpenFile],
         [ShortcutCommand.CloseTabOrWindow, ShortcutCommand.CloseWindow],
         [ShortcutCommand.PrintPage]
     ]);
-    public static readonly ShortcutMenu View = new(name: "view", title: "View", groups: [
+    public static readonly ShortcutMenu View = new(name: "view", title: "View", symbol: "eye", groups: [
         [ShortcutCommand.ToggleSidebar, ShortcutCommand.CollapseAllFolders, ShortcutCommand.ToggleTranslationToolbar],
         [ShortcutCommand.ShowHistory, ShortcutCommand.ShowArchive, ShortcutCommand.ShowDownloads]
     ]);
-    public static readonly ShortcutMenu Navigate = new(name: "navigate", title: "Navigate", groups: [
+    public static readonly ShortcutMenu Navigate = new(name: "navigate", title: "Navigate", symbol: "safari", groups: [
         [ShortcutCommand.OpenLocation],
         [ShortcutCommand.Back, ShortcutCommand.Forward, ShortcutCommand.ReloadPage, ShortcutCommand.StopLoading,
             ShortcutCommand.ReloadFromOrigin]
     ]);
-    public static readonly ShortcutMenu Tabs = new(name: "tabs", title: "Tabs", groups: [
+    public static readonly ShortcutMenu Tabs = new(name: "tabs", title: "Tabs", symbol: "square.on.square", groups: [
         [ShortcutCommand.ToggleSelectedTabPinned, ShortcutCommand.ToggleSelectedTabSaved,
             ShortcutCommand.ReturnToSavedAddress, ShortcutCommand.DuplicateTab, ShortcutCommand.ReopenClosedTab,
             ShortcutCommand.ClearOtherTabs, ShortcutCommand.ClearAllTabs, ShortcutCommand.ArchiveTab],
@@ -37,11 +37,11 @@ public sealed class ShortcutMenu {
             ShortcutCommand.SeparateSplitTabs],
         Numbered(NumberedSelectionTarget.Tab)
     ]);
-    public static readonly ShortcutMenu Spaces = new(name: "spaces", title: "Spaces", groups: [
+    public static readonly ShortcutMenu Spaces = new(name: "spaces", title: "Spaces", symbol: "rectangle.3.group", groups: [
         [ShortcutCommand.PreviousSpace, ShortcutCommand.NextSpace],
         Numbered(NumberedSelectionTarget.Space)
     ]);
-    public static readonly ShortcutMenu Page = new(name: "page", title: "Page", groups: [
+    public static readonly ShortcutMenu Page = new(name: "page", title: "Page", symbol: "globe", groups: [
         [ShortcutCommand.ToggleReaderMode, ShortcutCommand.ToggleContentBlocking, ShortcutCommand.BlockElement,
             ShortcutCommand.ShowBlockedElements],
         [ShortcutCommand.OpenNextExtension],
@@ -52,7 +52,7 @@ public sealed class ShortcutMenu {
             ShortcutCommand.CapturePage],
         [ShortcutCommand.ClearSiteCookies, ShortcutCommand.ClearSiteCache]
     ]);
-    public static readonly ShortcutMenu Develop = new(name: "develop", title: "Develop", groups: [
+    public static readonly ShortcutMenu Develop = new(name: "develop", title: "Develop", symbol: "hammer", groups: [
         [ShortcutCommand.ToggleDeveloperToolbar],
         [ShortcutCommand.ShowWebInspector]
     ]);
@@ -69,6 +69,9 @@ public sealed class ShortcutMenu {
     [Localized]
     public string Title { get; }
 
+    /// The SF Symbol beside the menu where a menu holds it as a submenu.
+    public string Symbol { get; }
+
     /// The menu's commands in groups, first to last. A platform separates the
     /// groups and leaves out what the device does not offer.
     public IReadOnlyList<IReadOnlyList<ShortcutCommand>> Groups { get; }
@@ -77,9 +80,10 @@ public sealed class ShortcutMenu {
 
     #region Constructors
 
-    private ShortcutMenu(string name, string title, IReadOnlyList<IReadOnlyList<ShortcutCommand>> groups) {
+    private ShortcutMenu(string name, string title, string symbol, IReadOnlyList<IReadOnlyList<ShortcutCommand>> groups) {
         Name = name;
         Title = title;
+        Symbol = symbol;
         Groups = groups;
     }
 

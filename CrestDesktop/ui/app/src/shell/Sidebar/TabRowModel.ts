@@ -1,4 +1,12 @@
-import { MenuLabel, PagePhase, SidebarChromeLabel } from "@crest/contracts";
+import {
+    LoadAddress,
+    MenuLabel,
+    PagePhase,
+    ReturnToSavedAddress,
+    SidebarChromeLabel,
+    TabPlacement,
+    type TabState,
+} from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
@@ -6,6 +14,7 @@ import { SidebarLayout } from "../SidebarLayout";
 
 /** Reactive state and handlers supplied to a sidebar tab row. */
 export interface TabRowSource {
+    readonly tab: TabState;
     readonly pageId: string | null;
     readonly resident: boolean;
     readonly renaming: boolean;
@@ -19,6 +28,13 @@ export interface TabRowSource {
  * Holds no reactive state or effects so 500-tab lists stay allocation-light.
  */
 export class TabRowModel {
+    // #region Static Variables
+
+    /** The tab's icon in its row. */
+    private static readonly iconSelector = ".tab-icon";
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -66,6 +82,38 @@ export class TabRowModel {
         if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
         event.preventDefault();
         this.source.select(event);
+    }
+
+    /**
+     * A click on the row selects the tab, except a click on the icon of a
+     * saved tab that wandered from its saved address where the person chose
+     * so in Tabs settings, which returns it there, as the Mac's
+     * `BrowserSidebarTabActivationButton.faviconPrimaryClick` does.
+     */
+    public click(event: MouseEvent): void {
+        const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
+        if (onIcon && this.returnsToSavedAddress()) return;
+        this.source.select(event);
+    }
+
+    /** Returns the tab to its saved address when its icon does, answering whether it did. */
+    private returnsToSavedAddress(): boolean {
+        const { core, state, workspaceId } = this.session;
+        const { tab, pageId } = this.source;
+        const workspace = state.workspaces.get(workspaceId);
+        const saved = tab.savedUrl;
+        if (!workspace?.appPreferences.savedTabFaviconReturnsToSavedUrl || !saved) return false;
+        if (tab.placement !== TabPlacement.saved || !tab.isAwayFromSavedAddress) return false;
+        const space = [...workspace.spaces.values()].find((known) => known.tabs.some((other) => other.id === tab.id));
+        if (!space) return false;
+        void core
+            .sendQuietly(ReturnToSavedAddress({ workspaceId, spaceId: space.id, tabId: tab.id }))
+            .then((returned) => {
+                const page = pageId ? state.pages.get(pageId) : undefined;
+                if (returned && page && page.live.pendingUrl !== saved)
+                    void core.sendQuietly(LoadAddress({ pageId: page.id, url: saved }));
+            });
+        return true;
     }
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */

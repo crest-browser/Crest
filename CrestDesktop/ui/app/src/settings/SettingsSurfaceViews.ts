@@ -20,6 +20,7 @@ import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
 import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
+import DownloadLocationSurface from "./DownloadLocationSurface.svelte";
 import EngineFeatureFlagsSurface from "./EngineFeatureFlagsSurface.svelte";
 import ExtensionsTab from "./ExtensionsTab.svelte";
 import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
@@ -27,16 +28,21 @@ import { FilterListsModel } from "./FilterListsModel";
 import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
 import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
+import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
+import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
 import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
 import { SavedSitePermissions } from "./SavedSitePermissions.svelte";
 import SavedSitePermissionsSurface from "./SavedSitePermissionsSurface.svelte";
+import { SearchProviderList } from "./SearchProviderList.svelte";
+import SearchProvidersSurface from "./SearchProvidersSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
 import ShortcutsSurface from "./ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
+import { SpaceDownloadFolder } from "./SpaceDownloadFolder";
 import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
 import SpaceLockSurface from "./SpaceLockSurface.svelte";
 import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
@@ -49,8 +55,8 @@ import WebsiteDataSurface from "./WebsiteDataSurface.svelte";
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
  * browser check, the link routes, the palette's sections, built-in filter
- * lists, Appearance's cards and accent, and a Space's lock and saved site
- * choices.
+ * lists, Appearance's cards and accent, and a Space's lock, saved site
+ * choices and download folder.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
@@ -69,6 +75,9 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly accent: AppearanceAccent;
     private readonly lock: SpaceLockSwitch;
     private readonly permissions: SavedSitePermissions;
+    private readonly downloadFolder: SpaceDownloadFolder;
+    private readonly searchProviderList: SearchProviderList;
+    private readonly lookAndFeel: LookAndFeelPreview;
 
     // #endregion
 
@@ -96,6 +105,9 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.accent = new AppearanceAccent(session, spaceOf);
         this.lock = new SpaceLockSwitch(session, menus, spaceOf);
         this.permissions = new SavedSitePermissions(session, menus, spaceOf);
+        this.downloadFolder = new SpaceDownloadFolder(session, spaceOf);
+        this.searchProviderList = new SearchProviderList(session);
+        this.lookAndFeel = new LookAndFeelPreview(session, spaceOf);
     }
 
     // #endregion
@@ -153,7 +165,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public searchProviders(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.searchProviders);
+        return SettingsControlView.unframed(SearchProvidersSurface, { providers: this.searchProviderList });
     }
 
     public adsAndTrackersFilterLists(): SettingsControlView {
@@ -209,7 +221,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public lookAndFeelPreview(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.lookAndFeelPreview);
+        return SettingsControlView.unframed(LookAndFeelPreviewSurface, { preview: this.lookAndFeel });
     }
 
     public addressBarPlacement(): SettingsControlView {
@@ -229,7 +241,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public downloadLocation(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.downloadLocation);
+        return SettingsControlView.row(DownloadLocationSurface, { location: this.downloadFolder });
     }
 
     public spaceLock(): SettingsControlView {

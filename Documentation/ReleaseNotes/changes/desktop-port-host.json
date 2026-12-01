@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-host-windows-menus-files-and-recovery",
+      "category": "internal",
+      "message": "The Windows host can now open Quick and private windows, show a page's context menu, hold a closing window and reach files, printing and session recovery, ready for the interface to use them.",
+      "platforms": ["windows"]
+    }
+  ]
+}

@@ -7,8 +7,9 @@ export type ShellWindowAction = (typeof ShellWindowCommand.actions)[number]["nam
 
 /**
  * A window operation handled by `DesktopBridge::Answer` (`"window"`): the
- * parameterless actions exposed as `ShellWindowAction` plus the saved-window
- * operations (`adopt`, `open`, `focus`).
+ * parameterless actions exposed as `ShellWindowAction`, the saved-window
+ * operations (`adopt`, `open`, `focus`), the windows of other kinds
+ * (`private`, `quick`), and the ones that hold a close or arrange windows.
  */
 export class ShellWindowCommand<Name extends string = string> {
     // #region Static Variables
@@ -23,6 +24,18 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly adopt = new ShellWindowCommand("adopt");
     public static readonly reopen = new ShellWindowCommand("open");
     public static readonly focus = new ShellWindowCommand("focus");
+    /** Brings the one private window forward, or opens it, with an address to open when given one. */
+    public static readonly openPrivate = new ShellWindowCommand("private");
+    /** Opens a Quick Window for the interface's description of what it shows. */
+    public static readonly openQuick = new ShellWindowCommand("quick");
+    /** Holds a close the interface asks the person about. */
+    public static readonly holdClose = new ShellWindowCommand("holdClose");
+    /** Keeps the window open after a held close, and Crest with it. */
+    public static readonly cancelClose = new ShellWindowCommand("cancelClose");
+    /** Enters or leaves full screen, answering which. */
+    public static readonly fullscreen = new ShellWindowCommand("fullscreen");
+    /** Brings every Crest window in front of other apps' windows, this one on top. */
+    public static readonly bringAllToFront = new ShellWindowCommand("bringAllToFront");
 
     /** The parameterless window actions accepted by `ShellTransport.window`. */
     public static readonly actions = [
@@ -39,6 +52,12 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.adopt,
         ShellWindowCommand.reopen,
         ShellWindowCommand.focus,
+        ShellWindowCommand.openPrivate,
+        ShellWindowCommand.openQuick,
+        ShellWindowCommand.holdClose,
+        ShellWindowCommand.cancelClose,
+        ShellWindowCommand.fullscreen,
+        ShellWindowCommand.bringAllToFront,
     ];
 
     // #endregion

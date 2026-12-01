@@ -11,6 +11,7 @@
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
+    import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
 
     const props: PeekLayerProps = $props();
@@ -119,6 +120,7 @@
                     {/key}
                 {/if}
             {/if}
+            <LinkHoverPreview hover={model.linkHover} />
         </div>
     </div>
 </div>

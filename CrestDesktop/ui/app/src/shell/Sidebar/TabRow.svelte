@@ -45,6 +45,9 @@
     import { untrack } from "svelte";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
+    import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
+    import TabStatusSurfaces from "../TabStatus/TabStatusSurfaces.svelte";
     import RenameField from "./RenameField.svelte";
     import { SidebarItem } from "./SidebarItem";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -76,9 +79,20 @@
         onRenamed,
     }: TabRowProps = $props();
 
+    const status = new TabStatusPresentation({
+        get session() {
+            return session;
+        },
+        get pageId() {
+            return pageId;
+        },
+    });
     const model = new TabRowModel(
         untrack(() => session),
         {
+            get tab() {
+                return tab;
+            },
             get pageId() {
                 return pageId;
             },
@@ -107,13 +121,14 @@
     tabindex="0"
     class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
     style={SidebarRowMotion.placement(depth, inSplit)}
+    style:--status-icon-size="{model.iconSize}px"
     data-row={row?.id}
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
     {@attach elements?.mount(SidebarItem.tab(tab.id))}
     aria-selected={held}
     onpointerdown={onPress}
-    onclick={renaming ? undefined : onSelect}
+    onclick={renaming ? undefined : (event) => model.click(event)}
     onkeydown={(event) => model.keyDown(event)}
     onauxclick={(event) => model.auxClick(event)}
     oncontextmenu={onContextMenu}
@@ -122,7 +137,9 @@
     {#if selected}
         <span class="row-selection"></span>
     {/if}
-    <TabIcon {session} {tab} {pageId} size={model.iconSize} />
+    <TabStatusSurfaces {status} />
+    <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    <TabStatusBadge {status} />
     {#if renaming}
         <RenameField initial={tab.displayTitle} placeholder={model.renamePlaceholder} onDone={onRenamed} />
     {:else}

@@ -23,6 +23,19 @@ type PresentedNotice = WindowNotice & { readonly id: number };
  * leaves through its own dismissal transition.
  */
 export class NoticesModel implements WindowNoticeSink {
+    // #region Static Variables
+
+    /** Shortest time a notice stays on screen, matching BrowserRootMetrics.noticeDuration. */
+    private static readonly minimumDuration = 1400;
+
+    /** Longest time a notice stays on screen, matching BrowserRootMetrics.noticeLongestDuration. */
+    private static readonly longestDuration = 6000;
+
+    /** Milliseconds per character of notice copy, matching BrowserNotice.duration. */
+    private static readonly readingRate = 60;
+
+    // #endregion
+
     // #region Variables
 
     /** The window's core and engine notice connection. */
@@ -94,15 +107,23 @@ export class NoticesModel implements WindowNoticeSink {
         this.shown = { ...notice, id: ++this.next };
     }
 
-    /** Keeps the current notice on screen long enough to read, as the Mac does. */
+    /** Keeps the current notice on screen long enough to read, and longest when it offers an action, as the Mac does. */
     private dismissAfterReading(): (() => void) | undefined {
         const shown = this.shown;
         if (!shown) return;
-        const duration = Math.min(Math.max(1400, shown.message.length * 60), 6000);
+        const duration = this.durationOf(shown);
         const timer = setTimeout(() => {
             if (this.shown?.id === shown.id) this.shown = null;
         }, duration);
         return () => clearTimeout(timer);
+    }
+
+    private durationOf(notice: WindowNotice): number {
+        if (notice.action) return NoticesModel.longestDuration;
+        return Math.min(
+            Math.max(NoticesModel.minimumDuration, notice.message.length * NoticesModel.readingRate),
+            NoticesModel.longestDuration,
+        );
     }
 
     // #endregion

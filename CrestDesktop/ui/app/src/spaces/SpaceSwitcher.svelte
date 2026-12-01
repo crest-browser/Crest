@@ -47,7 +47,7 @@
         {/if}
         <div
             bind:this={model.lane}
-            class="space-picker-lane"
+            class={["space-picker-lane", model.overflows && "overflows", model.reordering.isDragging && "reordering"]}
             style:width="{model.laneWidth}px"
             style:height="{model.style.height}px"
             style:border-radius="{model.style.wellRadius}px"
@@ -73,12 +73,16 @@
                             style:width="{outline.frame.width}px"
                             style:height="{outline.frame.height}px"
                             style:border-radius="{model.style.cornerRadius}px"
-                            style:opacity={outline.opacity}
+                            style:opacity={model.outlineOpacity(outline.opacity)}
                             style:background={outline.background}
                         ></span>
                     {/if}
                     <span
-                        class="space-picker-selection"
+                        class={[
+                            "space-picker-selection",
+                            model.reordering.isDragging && !model.selectionLifted && "reordering-neighbor",
+                            model.selectionLifted && "reordering-lifted",
+                        ]}
                         aria-hidden="true"
                         style:left="{selection.frame.x}px"
                         style:top="{selection.frame.y}px"
@@ -86,22 +90,32 @@
                         style:height="{selection.frame.height}px"
                         style:border-radius="{selection.cornerRadius}px"
                         style:background={selection.background}
+                        style:transform={model.selectionTransform}
                     ></span>
                 {/if}
                 {#each props.spaces as space (space.id)}
                     {@const { name, look, paint, symbol, requiresAuthentication: locked } = space.settings}
                     {@const selected = model.isSelected(space)}
+                    {@const lifted = model.reordering.isLifted(space.id)}
                     <!-- A lifted tab drops on another Space's segment, which names its Space in data-space. The description goes
                by spread, as Svelte's element types don't know aria-description yet. -->
                     <button
-                        class="space-segment"
+                        class={[
+                            "space-segment",
+                            lifted && "lifted-space",
+                            model.reordering.isDragging && !lifted && "reordering-neighbor",
+                        ]}
                         style:width="{model.style.segmentWidth}px"
                         style:height="{model.style.segmentHeight}px"
+                        style:transform={model.reordering.transformOf(space.id)}
                         title={name}
                         aria-label={name}
                         {...{ "aria-description": model.description(locked, selected) }}
                         aria-current={selected ? "true" : undefined}
+                        data-space-id={space.id}
                         data-space={selected ? undefined : space.id}
+                        onpointerdown={(event) => model.reordering.press(space, event)}
+                        oncontextmenu={(event) => model.contextMenu(space, event)}
                         onclick={() => model.select(space)}
                     >
                         {#if model.showsDots}

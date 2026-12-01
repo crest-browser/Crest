@@ -57,6 +57,8 @@
     {focused}
     activate={() => model.activateAddress()}
     displayAddress={model.displayAddress}
+    route={model.displayRoute}
+    oneLine={model.inlinesRoute}
     address={model.address}
     site={model.addressSite}
     secure={model.secure}

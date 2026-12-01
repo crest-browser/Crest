@@ -120,12 +120,48 @@ public sealed class SidebarChromeLabel {
     /// The secondary button that dismisses a sidebar rename dialog without saving.
     public static readonly SidebarChromeLabel Cancel = new(name: "cancel", text: "Cancel");
 
+    /// The tooltip of a saved folder header's unload-all button, as
+    /// `BrowserFolderCloseAllButton` titles it.
+    public static readonly SidebarChromeLabel UnloadAllTabs = new(name: "unloadAllTabs", text: "Unload All Tabs");
+
+    /// The tooltip of a current folder or group header's archive-all button, as
+    /// `BrowserFolderCloseAllButton` titles it.
+    public static readonly SidebarChromeLabel ArchiveAllTabs = new(name: "archiveAllTabs", text: "Archive All Tabs");
+
+    /// What assistive technologies call a saved folder header's unload-all
+    /// button, naming the folder, as `BrowserFolderCloseAllButton` labels it.
+    public static readonly SidebarChromeLabel UnloadAllTabsIn = new(name: "unloadAllTabsIn", text: "Unload All Tabs in %@");
+
+    /// What assistive technologies call a current folder or group header's
+    /// archive-all button, naming it, as `BrowserFolderCloseAllButton` labels it.
+    public static readonly SidebarChromeLabel ArchiveAllTabsIn = new(name: "archiveAllTabsIn", text: "Archive All Tabs in %@");
+
+    /// What a tab's sound badge says while its page plays sound, as
+    /// `BrowserTabStatusMark.playing` titles it.
+    public static readonly SidebarChromeLabel PlayingAudio = new(name: "playingAudio", text: "Playing Audio");
+
+    /// What a tab's sound badge says while its page plays with its sound muted.
+    public static readonly SidebarChromeLabel MutedAudio = new(name: "mutedAudio", text: "Muted");
+
+    /// What pressing a playing tab's badge does, as `BrowserTabStatusAction.mute` names it.
+    public static readonly SidebarChromeLabel MuteTab = new(name: "muteTab", text: "Mute Tab");
+
+    /// What pressing a muted tab's badge does.
+    public static readonly SidebarChromeLabel UnmuteTab = new(name: "unmuteTab", text: "Unmute Tab");
+
+    /// What a shared tab's mark says, and what the tab sharing the window says,
+    /// as `BrowserTabStatusMark` names them.
+    public static readonly SidebarChromeLabel SharedTab = new(name: "sharedTab", text: "Shared");
+    public static readonly SidebarChromeLabel SharingTab = new(name: "sharingTab", text: "Sharing a Tab");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
         GroupColor, FolderColor, FolderIcon, UseFolderIcon, TabIcon, UseWebsiteIcon, TabName, GroupName, FolderName,
         AddToSplitView, SplitViewColumns, ExpandsSplitView, CollapsesSplitView, SplitViewActions, SplitViewColor,
-        UseDefaultColor, SplitViewIcon, UseStackedIcons, SplitViewName, ShowMoreTabs, ResizeSidebar, RenameTab, Cancel
+        UseDefaultColor, SplitViewIcon, UseStackedIcons, SplitViewName, ShowMoreTabs, ResizeSidebar, RenameTab, Cancel,
+        UnloadAllTabs, ArchiveAllTabs, UnloadAllTabsIn, ArchiveAllTabsIn,
+        PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab
     ];
 
     #endregion

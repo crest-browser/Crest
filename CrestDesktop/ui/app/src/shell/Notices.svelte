@@ -12,9 +12,19 @@
 
 <div class="notices" role="status" aria-live="polite">
     {#each model.notices as shown (shown.id)}
-        <div class="notice" in:model.fromTop={tokens.feedbackPresentation} out:model.fromTop={tokens.dismissal}>
+        <div
+            class="notice"
+            class:has-action={!!shown.action}
+            in:model.fromTop={tokens.feedbackPresentation}
+            out:model.fromTop={tokens.dismissal}
+        >
             <SymbolIcon name={shown.symbol} size={15} />
             <span aria-label={shown.accessibilityLabel}>{shown.message}</span>
+            {#if shown.action}
+                <button type="button" class="notice-action" data-testid="notice-action" onclick={shown.action.perform}>
+                    {shown.action.title}
+                </button>
+            {/if}
         </div>
     {/each}
 </div>

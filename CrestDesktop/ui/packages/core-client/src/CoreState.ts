@@ -13,6 +13,7 @@ import {
     type FilterLists,
     type InstalledExtension,
     type LinkPreferences,
+    type OfferedWindowAdopted,
     type PageState,
     type PermissionAsked,
     type ScriptDialogAsked,
@@ -25,6 +26,7 @@ import {
     type SiteContentBlocking,
     type SitePermissionRecordState,
     type SpaceDeletionState,
+    type SpaceDownloadPreferences,
     type SpaceLockChanged,
     type SpaceState,
     type TransientPagePromoted,
@@ -85,6 +87,8 @@ export class CoreState {
     public downloadApprovalPrompts = new Map<string, DownloadApprovalAsked>();
     /** The downloads that wait for a place for their file, by prompt, in the order asked. */
     public downloadDestinationPrompts = new Map<string, DownloadDestinationAsked>();
+    /** Where each Space's downloads go on this device; a Space that keeps the Downloads folder is left out. */
+    public downloadPreferences: readonly SpaceDownloadPreferences[] = [];
     public engines: EngineRoster | null = null;
     /** The keys each command this device offers answers to, in catalog order. */
     public shortcuts: ShortcutsChanged | null = null;
@@ -130,6 +134,12 @@ export class CoreState {
     public promotedTransientPages = new Map<string, TransientPagePromoted>();
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
+    /**
+     * The windows pages asked for that the core adopted as Quick Window pages,
+     * by page, until the window they were asked for in presents them, as the
+     * Mac's `BrowserPopupWindowPresentation` does.
+     */
+    public adoptedWindows = new Map<string, OfferedWindowAdopted>();
     /** What the core asks this document's window to perform, which it hands over once each batch is applied. */
     public readonly platformActions = new PlatformActionDelivery();
     public version = 0;

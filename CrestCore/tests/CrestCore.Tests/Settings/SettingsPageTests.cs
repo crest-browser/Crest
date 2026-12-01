@@ -91,7 +91,8 @@ public sealed partial class BrowserContractsTests {
 
         AssertLayout([
             (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace])
+            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
+            (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
         ], SettingsPage(device, SettingsDestination.General));
 
         AssertLayout([
@@ -170,6 +171,26 @@ public sealed partial class BrowserContractsTests {
             Assert.NotEqual(wasOn, choice.IsOn(after));
             Assert.Equal(before, choice.Setting(after, wasOn));
         }
+    }
+
+    /// A private workspace keeps no app preferences of its own, so it follows
+    /// the persistent session's, as Ask before quitting does when the private
+    /// window quits.
+    [Fact]
+    public void APrivateWorkspaceFollowsThePersistentSessionsAppPreferences() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var persistent = Guid.NewGuid();
+        app.Device.AttachPersistent(TestWorkspaces.Session(TwoSpaceSession()), legacySelection: null, persistent);
+        // A private workspace starts with no app preferences, as its template does.
+        var privateSeed = TwoSpaceSession();
+        privateSeed.AsObject().Remove("appPreferences");
+        var privateWorkspace = TestWorkspaces.Open(app, privateSeed, WorkspaceKind.Private);
+        Assert.False(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
+
+        app.Send(new SetAppPreferenceSwitch(persistent, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+
+        Assert.True(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
+        Assert.True(app.Query(new AppPreferencesOf(persistent)).ConfirmsQuit);
     }
 
     [Fact]

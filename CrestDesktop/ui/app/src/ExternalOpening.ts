@@ -1,13 +1,8 @@
-import {
-    ExternalLocalDocument,
-    ExternalWebLink,
-    OpenTab,
-    RouteExternalLink,
-    RouteLocalDocument,
-    TabPlacement,
-} from "@crest/contracts";
+import { ExternalWebLink, OpenTab, RouteExternalLink, RouteLocalDocument, TabPlacement } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
 
+import { LocalDocuments } from "./LocalDocuments";
+import { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
 import type { Session } from "./Session";
 import { SpaceAccess } from "./spaces/SpaceAccess";
 
@@ -28,10 +23,12 @@ interface ExternalPlacement {
  * handler, or someone runs it with them. The shell hands them to the window
  * in use with how the windows stack, front first, and that window opens
  * them where the core places them: the frontmost window over the person's
- * own Spaces, in the Space the core routes a link to, or for a document the
- * Space that window shows. Windows has no Quick Window yet, so a link the
- * core would open in one opens as a tab in that Space instead. Unlocking a
- * Space that asks for it stays here, since it asks the person.
+ * own Spaces, in the Space the core routes a link to, or in a Quick Window
+ * over the app it came from where the person has links open there, or for a
+ * document the Space that window shows. The engine leaves what comes forward
+ * to the interface: the window a link or document opened in, or the Quick
+ * Window, which opens in front. Unlocking a Space that asks for it stays
+ * here, since it asks the person.
  */
 export class ExternalOpening {
     // #region Static Variables
@@ -109,13 +106,7 @@ export class ExternalOpening {
             const url = URL.parse(address);
             if (!url) continue;
             if (url.protocol === ExternalOpening.fileScheme) {
-                const facts = {
-                    isFile: true,
-                    hasUser: url.username.length > 0,
-                    hasPath: url.pathname.length > 1,
-                    host: url.hostname || null,
-                };
-                if ((await core.query(ExternalLocalDocument({ facts }))).accepted) documents.push(url.href);
+                if (await LocalDocuments.accepts(core, url)) documents.push(url.href);
             } else {
                 const scheme = url.protocol.replace(/:$/, "");
                 if ((await core.query(ExternalWebLink({ scheme, host: url.hostname || null }))).accepted)
@@ -129,13 +120,16 @@ export class ExternalOpening {
     /**
      * Opens a link from another app as a tab in the window and Space the core
      * routes it to, after the tab that window shows there, and brings the window
-     * forward. The core never routes one to a locked Space, so the unlock only
-     * confirms the Space is still open to this process.
+     * forward; or, where the core routes it to a Quick Window, in one over the
+     * app it came from, in that Space, as the Mac's opens it. The core never
+     * routes one to a locked Space, so the unlock only confirms the Space is
+     * still open to this process.
      */
     private async openLink(url: string, stack: readonly string[]): Promise<void> {
         const placement = await this.session.core.query(RouteExternalLink({ windowIds: stack, url }));
         const windowId = this.windowOf(placement);
         if (!placement.spaceId || !(await this.unlocked(placement.spaceId))) return;
+        if (placement.opensQuickWindow && (await this.openQuickWindow(windowId, placement.spaceId, url))) return;
         const opened = await this.openTab(windowId, placement.spaceId, url, this.shownTab(windowId, placement.spaceId));
         if (opened) await this.present(windowId);
     }
@@ -206,6 +200,23 @@ export class ExternalOpening {
         } catch {
             return null;
         }
+    }
+
+    /**
+     * Opens `url` in a Quick Window in `spaceId`, beside the browser window
+     * `windowId`, over the window the person was in in the app it came from.
+     * Answers whether it opened.
+     */
+    private openQuickWindow(windowId: string, spaceId: string, url: string): Promise<boolean> {
+        const request = new QuickWindowRequest({
+            workspaceId: this.session.workspaceId,
+            windowId,
+            spaceId,
+            isPrivate: false,
+            pageId: null,
+            input: url,
+        });
+        return request.open(this.shell, true);
     }
 
     /** Brings the window an open landed in forward, and Crest with it. */

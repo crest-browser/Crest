@@ -1,15 +1,23 @@
 // #region Types
 
+/** The one action a notice may offer, as the Mac's BrowserNoticeAction. */
+export interface NoticeAction {
+    readonly title: string;
+    readonly perform: () => void;
+}
+
 /**
  * A transient message over the window's page, as the Mac's BrowserNotice is:
  * it asks nothing of the person, and reports a copy, a refusal or how to run
- * a command. A notice with a `key` can be put away early by that key once
- * what it reports no longer holds.
+ * a command. It may offer one action that undoes what it reports. A notice
+ * with a `key` can be put away early by that key once what it reports no
+ * longer holds.
  */
 export interface WindowNotice {
     readonly message: string;
     readonly symbol: string;
     readonly key?: string;
+    readonly action?: NoticeAction;
     /** What assistive technology reads where the message alone says too little, such as "Page zoom 125%". */
     readonly accessibilityLabel?: string;
 }

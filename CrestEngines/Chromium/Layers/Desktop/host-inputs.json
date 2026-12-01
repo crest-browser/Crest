@@ -4,7 +4,7 @@
     "before": "4022d0abf658fe582323bb782cd76b4e9d1c3fdedc4167c50cac07e89282300b"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "de457dceb509bca30b0b96491790b9104456ab6a03824a78ef0255b2bb7d89f0",
+    "after": "e3dbbb626d2dfbc2d16e4463d48a2f50484a4bd94169d4feecbf0ec01e7264d8",
     "before": "923e6a3bbfabfe8e47f305770b6aad5c630014a81d48cf5f0c5219bd8a09feb5"
   },
   "chrome/browser/chrome_browser_field_trials.cc": {
@@ -94,6 +94,10 @@
   "chrome/browser/ui/views/profiles/profile_picker_view.cc": {
     "after": "a03a38587e4ec6296f830031c610085dc5704a669843eba5200a446585c69981",
     "before": "eab66c44f04163df9d8e049d1bb4be469ae8485917ad14fc950af9362b61320a"
+  },
+  "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc": {
+    "after": "9b6192b5d64c6f2445aef1311cd6d85045cab23dc9955008848dc048b87a42fb",
+    "before": "f06f306ad2afb374d707829236e04042be9e05f1245860755bfbed3be3465901"
   },
   "chrome/browser/ui/views/translate/translate_bubble_controller.cc": {
     "after": "1d4a34cc3f9e997ce2df4510280397806582428800c178ca87d7a9fe7a617414",

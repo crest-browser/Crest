@@ -56,6 +56,19 @@ export class SidebarLayout {
     }
 
     /**
+     * Places a folder's surface, which stands where a row at its `depth`
+     * does: inset from the sidebar's edges as that row is, and rounded as
+     * its corners are (BrowserFolderHighlightSurface).
+     */
+    public static sectionPlacement(depth: number): Record<string, string> {
+        const level = Math.max(0, depth);
+        return {
+            "--section-inset": `${SidebarLayout.rowSurfaceInsetPerLevel * level}px`,
+            "--section-depth": String(level),
+        };
+    }
+
+    /**
      * Computes balanced pinned-tile columns for the available `width`, matching
      * the Mac's `BrowserPinnedTabReorderLayout`.
      */

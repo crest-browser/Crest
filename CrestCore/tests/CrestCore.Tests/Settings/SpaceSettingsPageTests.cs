@@ -47,7 +47,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceBrowsing, [
                 SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
                 SettingsItem.ArchiveCurrentTabsNow
-            ])
+            ]),
+            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
         ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
         AssertLayout([
             (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),

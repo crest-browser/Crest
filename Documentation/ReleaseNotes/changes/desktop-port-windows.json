@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-quick-windows",
+      "category": "improved",
+      "message": "Quick Windows open on Windows as they do on the Mac: from links in other apps, the command palette with Alt+Return, New Quick Window and sign-in popups, with Open In to keep the page in a Space.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-private-windows",
+      "category": "improved",
+      "message": "Private windows open on Windows, starting fresh each time and keeping no history or session once they close.",
+      "platforms": ["windows"]
+    }
+  ]
+}

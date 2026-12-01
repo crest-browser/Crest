@@ -643,6 +643,7 @@ enum Change: Sendable {
     case permissionAsked(PermissionAsked)
     case platformActionRequested(PlatformActionRequested)
     case promptSettled(PromptSettled)
+    case protectedMediaUnplayable(ProtectedMediaUnplayable)
     case quitWithDownloadsAsked(QuitWithDownloadsAsked)
     case releaseNotesDue(ReleaseNotesDue)
     case saved(Saved)
@@ -878,6 +879,11 @@ enum Change: Sendable {
     /// The `PromptSettled` this change carries, or nil for another member.
     var promptSettled: PromptSettled? {
         if case .promptSettled(let value) = self { value } else { nil }
+    }
+
+    /// The `ProtectedMediaUnplayable` this change carries, or nil for another member.
+    var protectedMediaUnplayable: ProtectedMediaUnplayable? {
+        if case .protectedMediaUnplayable(let value) = self { value } else { nil }
     }
 
     /// The `QuitWithDownloadsAsked` this change carries, or nil for another member.
@@ -2562,6 +2568,8 @@ enum MenuChoice: Equatable, Sendable {
     case joinSpaceGroupChoice(JoinSpaceGroupChoice)
     case menuCommandChoice(MenuCommandChoice)
     case openInEngineChoice(OpenInEngineChoice)
+    case pageContentMenuChoice(PageContentMenuChoice)
+    case pageLinkToSpaceChoice(PageLinkToSpaceChoice)
     case peekDestinationChoice(PeekDestinationChoice)
     case selectionMenuChoice(SelectionMenuChoice)
     case selectionToFolderChoice(SelectionToFolderChoice)
@@ -2573,6 +2581,7 @@ enum MenuChoice: Equatable, Sendable {
     case sitePermissionChoice(SitePermissionChoice)
     case spaceMenuChoice(SpaceMenuChoice)
     case splitGroupMenuChoice(SplitGroupMenuChoice)
+    case standardMenuChoice(StandardMenuChoice)
     case switchSpaceChoice(SwitchSpaceChoice)
     case tabMenuChoice(TabMenuChoice)
     case tabToFolderChoice(TabToFolderChoice)
@@ -2744,10 +2753,12 @@ enum PlatformAction: Sendable {
     case findNextInPage(FindNextInPage)
     case findPreviousInPage(FindPreviousInPage)
     case hideCompactToolbar(HideCompactToolbar)
+    case offerClearUndo(OfferClearUndo)
     case openBlankWindow(OpenBlankWindow)
     case openDownloadFile(OpenDownloadFile)
     case openExtensionSidePanel(OpenExtensionSidePanel)
     case openGettingStarted(OpenGettingStarted)
+    case openLinkInPeek(OpenLinkInPeek)
     case openLocalFile(OpenLocalFile)
     case openLocationPalette(OpenLocationPalette)
     case openNewTabPalette(OpenNewTabPalette)
@@ -2758,6 +2769,7 @@ enum PlatformAction: Sendable {
     case openSettings(OpenSettings)
     case openSpaceAppearance(OpenSpaceAppearance)
     case openWebLink(OpenWebLink)
+    case performStandardMenuAction(PerformStandardMenuAction)
     case pickFolderColor(PickFolderColor)
     case pickFolderIcon(PickFolderIcon)
     case pickSplitGroupColor(PickSplitGroupColor)
@@ -2836,10 +2848,12 @@ protocol PlatformActionPerformer {
     func findNextInPage(_ value: FindNextInPage)
     func findPreviousInPage(_ value: FindPreviousInPage)
     func hideCompactToolbar(_ value: HideCompactToolbar)
+    func offerClearUndo(_ value: OfferClearUndo)
     func openBlankWindow(_ value: OpenBlankWindow)
     func openDownloadFile(_ value: OpenDownloadFile)
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel)
     func openGettingStarted(_ value: OpenGettingStarted)
+    func openLinkInPeek(_ value: OpenLinkInPeek)
     func openLocalFile(_ value: OpenLocalFile)
     func openLocationPalette(_ value: OpenLocationPalette)
     func openNewTabPalette(_ value: OpenNewTabPalette)
@@ -2850,6 +2864,7 @@ protocol PlatformActionPerformer {
     func openSettings(_ value: OpenSettings)
     func openSpaceAppearance(_ value: OpenSpaceAppearance)
     func openWebLink(_ value: OpenWebLink)
+    func performStandardMenuAction(_ value: PerformStandardMenuAction)
     func pickFolderColor(_ value: PickFolderColor)
     func pickFolderIcon(_ value: PickFolderIcon)
     func pickSplitGroupColor(_ value: PickSplitGroupColor)
@@ -2928,10 +2943,12 @@ extension PlatformAction {
         case .findNextInPage(let value): performer.findNextInPage(value)
         case .findPreviousInPage(let value): performer.findPreviousInPage(value)
         case .hideCompactToolbar(let value): performer.hideCompactToolbar(value)
+        case .offerClearUndo(let value): performer.offerClearUndo(value)
         case .openBlankWindow(let value): performer.openBlankWindow(value)
         case .openDownloadFile(let value): performer.openDownloadFile(value)
         case .openExtensionSidePanel(let value): performer.openExtensionSidePanel(value)
         case .openGettingStarted(let value): performer.openGettingStarted(value)
+        case .openLinkInPeek(let value): performer.openLinkInPeek(value)
         case .openLocalFile(let value): performer.openLocalFile(value)
         case .openLocationPalette(let value): performer.openLocationPalette(value)
         case .openNewTabPalette(let value): performer.openNewTabPalette(value)
@@ -2942,6 +2959,7 @@ extension PlatformAction {
         case .openSettings(let value): performer.openSettings(value)
         case .openSpaceAppearance(let value): performer.openSpaceAppearance(value)
         case .openWebLink(let value): performer.openWebLink(value)
+        case .performStandardMenuAction(let value): performer.performStandardMenuAction(value)
         case .pickFolderColor(let value): performer.pickFolderColor(value)
         case .pickFolderIcon(let value): performer.pickFolderIcon(value)
         case .pickSplitGroupColor(let value): performer.pickSplitGroupColor(value)
@@ -3363,6 +3381,7 @@ extension Change {
         case .permissionAsked(let change): change.apply(to: state)
         case .platformActionRequested(let change): change.apply(to: state)
         case .promptSettled(let change): change.apply(to: state)
+        case .protectedMediaUnplayable(let change): change.apply(to: state)
         case .quitWithDownloadsAsked(let change): change.apply(to: state)
         case .releaseNotesDue(let change): change.apply(to: state)
         case .saved(let change): change.apply(to: state)
@@ -3450,6 +3469,7 @@ extension Change {
         case .permissionAsked(let change): change.apply(to: core, in: &batch)
         case .platformActionRequested(let change): change.apply(to: core, in: &batch)
         case .promptSettled(let change): change.apply(to: core, in: &batch)
+        case .protectedMediaUnplayable(let change): change.apply(to: core, in: &batch)
         case .quitWithDownloadsAsked(let change): change.apply(to: core, in: &batch)
         case .releaseNotesDue(let change): change.apply(to: core, in: &batch)
         case .saved(let change): change.apply(to: core, in: &batch)
@@ -3537,6 +3557,7 @@ extension Change {
         case .permissionAsked(let change): change.note(in: &receipts)
         case .platformActionRequested(let change): change.note(in: &receipts)
         case .promptSettled(let change): change.note(in: &receipts)
+        case .protectedMediaUnplayable(let change): change.note(in: &receipts)
         case .quitWithDownloadsAsked(let change): change.note(in: &receipts)
         case .releaseNotesDue(let change): change.note(in: &receipts)
         case .saved(let change): change.note(in: &receipts)
@@ -4003,6 +4024,17 @@ struct AppConfiguration: Equatable, Sendable {
     let filterResourcesURL: String?
 }
 
+struct AppMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID?
+    let pageFacts: CommandPageFacts?
+    let canCheckForUpdates: Bool
+    let isFullScreen: Bool
+    let isMaximized: Bool
+}
+
 struct AppMenuChoice: Equatable, Sendable {
     let action: AppMenuAction
 }
@@ -4084,6 +4116,12 @@ struct AppPreferences: Equatable, Sendable {
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let preferences: AppPreferences?
+}
+
+struct AppPreferencesOf: Query, Equatable, Sendable {
+    typealias Answer = AppPreferences
+
+    let workspaceID: UUID
 }
 
 struct ApplyHouse: Query, Equatable, Sendable {
@@ -8767,6 +8805,11 @@ struct ObservePageActivity: PageRequest, Equatable, Sendable {
     let observing: Bool
 }
 
+struct OfferClearUndo: Equatable, Sendable {
+    let spaceID: UUID
+    let clearID: UUID
+}
+
 struct OfferImportSources: Intent, SetupFlowIntent, Equatable, Sendable {
     let installed: [ImportSource]
 }
@@ -8865,6 +8908,11 @@ struct OpenInspector: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let panel: InspectorPanel?
+}
+
+struct OpenLinkInPeek: Equatable, Sendable {
+    let pageID: UUID
+    let url: String
 }
 
 struct OpenLinkInSplit: Intent, SessionIntent, Equatable, Sendable {
@@ -9040,6 +9088,28 @@ struct PageConsoleMessage: Equatable, Sendable {
     let at: Date
 }
 
+struct PageContentMenu: Query, Equatable, Sendable {
+    typealias Answer = PageContentMenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID
+    let linkURL: String?
+    let selectionText: String?
+}
+
+struct PageContentMenuAnswer: Equatable, Sendable {
+    let leading: [MenuRow]
+    let trailing: [MenuRow]
+    let leadsWithNewTab: Bool
+}
+
+struct PageContentMenuChoice: Equatable, Sendable {
+    let pageID: UUID
+    let linkURL: String?
+    let selectionText: String?
+    let action: PageContentMenuAction
+}
+
 struct PageContentPainted: Equatable, Sendable {
     let pageID: UUID
 }
@@ -9165,6 +9235,12 @@ struct PageKey: Equatable, Sendable {
     var code: String
     var keyCode: Int
     var text: String?
+}
+
+struct PageLinkToSpaceChoice: Equatable, Sendable {
+    let pageID: UUID
+    let linkURL: String
+    let spaceID: UUID
 }
 
 struct PageLiveState: Equatable, Sendable {
@@ -9874,6 +9950,10 @@ struct PerformSiteControlAction: Intent, Equatable, Sendable {
     let context: CommandContext
 }
 
+struct PerformStandardMenuAction: Equatable, Sendable {
+    let action: StandardMenuAction
+}
+
 struct PermissionAsked: CoreChange, Equatable, Sendable {
     let promptID: UUID
     let pageID: UUID
@@ -10236,6 +10316,11 @@ struct PromptWithdrawn: EngineEvent, PromptEvent, Equatable, Sendable {
 }
 
 struct ProtectedMediaUnavailable: EngineEvent, PageEvent, Equatable, Sendable {
+    let pageID: UUID
+    let keySystem: KeySystem
+}
+
+struct ProtectedMediaUnplayable: CoreChange, Equatable, Sendable {
     let pageID: UUID
     let keySystem: KeySystem
 }
@@ -12459,6 +12544,14 @@ struct SpacePaint: Equatable, Sendable {
     let charge: CrestCharge
 }
 
+struct SpacePickerCrestMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
 struct SpaceProfileChanged: Equatable, Sendable {
     let spaceID: UUID
 
@@ -12759,11 +12852,16 @@ struct StaleUnlockRequest: Equatable, Sendable {
     let requestID: UUID
 }
 
+struct StandardMenuChoice: Equatable, Sendable {
+    let action: StandardMenuAction
+}
+
 struct StartCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
 struct StartElementBlocking: Equatable, Sendable {
     let pageID: UUID
+    let fromContextMenu: Bool
 }
 
 struct StartPageNotCopied: Equatable, Sendable {
@@ -23239,9 +23337,9 @@ struct DevicePlatform: Hashable, Sendable {
         downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
         primaryDownloadDestination: DownloadDestination.open,
         supportsBlankWindows: false,
-        supportsQuickWindows: false,
+        supportsQuickWindows: true,
         supportsSystemShare: false,
-        supportsTabSharing: false,
+        supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
         supportsSplitView: true,
@@ -23256,13 +23354,13 @@ struct DevicePlatform: Hashable, Sendable {
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
         supportsCollapsibleToolbar: false,
-        supportsPrivateWindows: false,
-        supportsLocalFiles: false,
-        supportsElementBlocking: false,
-        supportsPdfExport: false,
-        supportsWebArchiveExport: false,
-        supportsPrinting: false,
-        supportsPageQrCode: false,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
         supportsExtensionPopupCycling: false,
         supportsExtensionSidePanels: false,
         supportsShortcutCustomization: true,
@@ -26151,6 +26249,13 @@ struct FolderMenuAction: Hashable, Sendable {
         symbol: "checkmark.circle",
         isDestructive: false
     )
+    static let unloadAllTabs = FolderMenuAction(
+        tag: 17,
+        name: "unloadAllTabs",
+        label: MenuLabel.unloadAllTabs,
+        symbol: "minus",
+        isDestructive: false
+    )
 
     static let all: [FolderMenuAction] = [
         newNestedFolder,
@@ -26169,7 +26274,8 @@ struct FolderMenuAction: Hashable, Sendable {
         deleteFolder,
         ungroup,
         addToSelection,
-        selectAllItems
+        selectAllItems,
+        unloadAllTabs
     ]
 
     static func named(_ name: String?) -> FolderMenuAction? {
@@ -28351,6 +28457,68 @@ struct MenuLabel: Hashable, Sendable {
     )
     static let openPageIn = MenuLabel(tag: 124, name: "openPageIn", text: LocalizedStringResource("Open Page in %@"))
     static let help = MenuLabel(tag: 125, name: "help", text: LocalizedStringResource("Help"))
+    static let unloadAllTabs = MenuLabel(
+        tag: 126,
+        name: "unloadAllTabs",
+        text: LocalizedStringResource("Unload All Tabs")
+    )
+    static let openLinkInPeek = MenuLabel(
+        tag: 127,
+        name: "openLinkInPeek",
+        text: LocalizedStringResource("Open Link in Peek")
+    )
+    static let openLinkInSplitView = MenuLabel(
+        tag: 128,
+        name: "openLinkInSplitView",
+        text: LocalizedStringResource("Open Link in Split View")
+    )
+    static let openLinkIn = MenuLabel(tag: 129, name: "openLinkIn", text: LocalizedStringResource("Open Link in"))
+    static let openLinkInNewQuickWindow = MenuLabel(
+        tag: 130,
+        name: "openLinkInNewQuickWindow",
+        text: LocalizedStringResource("Open Link in New Quick Window")
+    )
+    static let searchWith = MenuLabel(
+        tag: 131,
+        name: "searchWith",
+        text: LocalizedStringResource("Search with %@", comment: "Searches for the selected text with the search engine the argument names.")
+    )
+    static let blockElement = MenuLabel(tag: 132, name: "blockElement", text: LocalizedStringResource("Block Element"))
+    static let edit = MenuLabel(tag: 133, name: "edit", text: LocalizedStringResource("Edit"))
+    static let undo = MenuLabel(tag: 134, name: "undo", text: LocalizedStringResource("Undo"))
+    static let redo = MenuLabel(tag: 135, name: "redo", text: LocalizedStringResource("Redo"))
+    static let cut = MenuLabel(tag: 136, name: "cut", text: LocalizedStringResource("Cut"))
+    static let copy = MenuLabel(tag: 137, name: "copy", text: LocalizedStringResource("Copy"))
+    static let paste = MenuLabel(tag: 138, name: "paste", text: LocalizedStringResource("Paste"))
+    static let pasteAndMatchStyle = MenuLabel(
+        tag: 139,
+        name: "pasteAndMatchStyle",
+        text: LocalizedStringResource("Paste and Match Style")
+    )
+    static let delete = MenuLabel(tag: 140, name: "delete", text: LocalizedStringResource("Delete"))
+    static let selectAll = MenuLabel(tag: 141, name: "selectAll", text: LocalizedStringResource("Select All"))
+    static let find = MenuLabel(tag: 142, name: "find", text: LocalizedStringResource("Find"))
+    static let findEllipsis = MenuLabel(tag: 143, name: "findEllipsis", text: LocalizedStringResource("Find…"))
+    static let enterFullScreen = MenuLabel(
+        tag: 144,
+        name: "enterFullScreen",
+        text: LocalizedStringResource("Enter Full Screen")
+    )
+    static let exitFullScreen = MenuLabel(
+        tag: 145,
+        name: "exitFullScreen",
+        text: LocalizedStringResource("Exit Full Screen")
+    )
+    static let window = MenuLabel(tag: 146, name: "window", text: LocalizedStringResource("Window"))
+    static let minimize = MenuLabel(tag: 147, name: "minimize", text: LocalizedStringResource("Minimize"))
+    static let maximize = MenuLabel(tag: 148, name: "maximize", text: LocalizedStringResource("Maximize"))
+    static let restore = MenuLabel(tag: 149, name: "restore", text: LocalizedStringResource("Restore"))
+    static let bringAllToFront = MenuLabel(
+        tag: 150,
+        name: "bringAllToFront",
+        text: LocalizedStringResource("Bring All to Front")
+    )
+    static let quitCrest = MenuLabel(tag: 151, name: "quitCrest", text: LocalizedStringResource("Quit Crest"))
 
     static let all: [MenuLabel] = [
         stopSharing,
@@ -28478,7 +28646,33 @@ struct MenuLabel: Hashable, Sendable {
         gettingStartedWithCrest,
         translatePage,
         openPageIn,
-        help
+        help,
+        unloadAllTabs,
+        openLinkInPeek,
+        openLinkInSplitView,
+        openLinkIn,
+        openLinkInNewQuickWindow,
+        searchWith,
+        blockElement,
+        edit,
+        undo,
+        redo,
+        cut,
+        copy,
+        paste,
+        pasteAndMatchStyle,
+        delete,
+        selectAll,
+        find,
+        findEllipsis,
+        enterFullScreen,
+        exitFullScreen,
+        window,
+        minimize,
+        maximize,
+        restore,
+        bringAllToFront,
+        quitCrest
     ]
 
     static func named(_ name: String?) -> MenuLabel? {
@@ -29068,6 +29262,68 @@ struct OperatingSystemFeature: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `PageContentMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `title`, `offers`, `perform`.
+struct PageContentMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var isTrailing: Bool { facts.isTrailing }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, isTrailing: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, isTrailing: isTrailing)
+    }
+
+    static let peek = PageContentMenuAction(tag: 0, name: "peek", symbol: "rectangle.on.rectangle", isTrailing: false)
+    static let splitView = PageContentMenuAction(
+        tag: 1,
+        name: "splitView",
+        symbol: "rectangle.split.2x1",
+        isTrailing: false
+    )
+    static let quickWindow = PageContentMenuAction(
+        tag: 2,
+        name: "quickWindow",
+        symbol: "macwindow.badge.plus",
+        isTrailing: false
+    )
+    static let searchSelection = PageContentMenuAction(
+        tag: 3,
+        name: "searchSelection",
+        symbol: "magnifyingglass",
+        isTrailing: false
+    )
+    static let blockElement = PageContentMenuAction(tag: 4, name: "blockElement", symbol: "eye.slash", isTrailing: true)
+
+    static let all: [PageContentMenuAction] = [peek, splitView, quickWindow, searchSelection, blockElement]
+
+    static func named(_ name: String?) -> PageContentMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PageContentMenuAction, rhs: PageContentMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let isTrailing: Bool
+
+        init(name: String, symbol: String, isTrailing: Bool) {
+            self.name = name
+            self.symbol = symbol
+            self.isTrailing = isTrailing
         }
     }
 }
@@ -35692,6 +35948,95 @@ struct SettingsLabel: Hashable, Sendable {
         name: "spaceSettings",
         text: LocalizedStringResource("Space settings")
     )
+    static let downloadsFolder = SettingsLabel(
+        tag: 119,
+        name: "downloadsFolder",
+        text: LocalizedStringResource("Downloads")
+    )
+    static let chooseFolder = SettingsLabel(
+        tag: 120,
+        name: "chooseFolder",
+        text: LocalizedStringResource("Choose Folder…")
+    )
+    static let useDownloads = SettingsLabel(
+        tag: 121,
+        name: "useDownloads",
+        text: LocalizedStringResource("Use Downloads")
+    )
+    static let chooseDownloadFolderFor = SettingsLabel(
+        tag: 122,
+        name: "chooseDownloadFolderFor",
+        text: LocalizedStringResource("Choose Download Folder for %@")
+    )
+    static let addProviderEllipsis = SettingsLabel(
+        tag: 123,
+        name: "addProviderEllipsis",
+        text: LocalizedStringResource("Add Provider…")
+    )
+    static let restoreDefaultsEllipsis = SettingsLabel(
+        tag: 124,
+        name: "restoreDefaultsEllipsis",
+        text: LocalizedStringResource("Restore Defaults…")
+    )
+    static let restoreProvidersQuestion = SettingsLabel(
+        tag: 125,
+        name: "restoreProvidersQuestion",
+        text: LocalizedStringResource("Restore the built-in providers?")
+    )
+    static let restoreProvidersMessage = SettingsLabel(
+        tag: 126,
+        name: "restoreProvidersMessage",
+        text: LocalizedStringResource("Shortcuts and options you changed go back to how they ship. Providers you added stay.")
+    )
+    static let restoreDefaults = SettingsLabel(
+        tag: 127,
+        name: "restoreDefaults",
+        text: LocalizedStringResource("Restore Defaults")
+    )
+    static let editEllipsis = SettingsLabel(tag: 128, name: "editEllipsis", text: LocalizedStringResource("Edit…"))
+    static let editShortcuts = SettingsLabel(
+        tag: 129,
+        name: "editShortcuts",
+        text: LocalizedStringResource("Edit Shortcuts…")
+    )
+    static let automatic = SettingsLabel(tag: 130, name: "automatic", text: LocalizedStringResource("Automatic"))
+    static let addProvider = SettingsLabel(tag: 131, name: "addProvider", text: LocalizedStringResource("Add Provider"))
+    static let editProvider = SettingsLabel(
+        tag: 132,
+        name: "editProvider",
+        text: LocalizedStringResource("Edit Provider")
+    )
+    static let shortcuts = SettingsLabel(tag: 133, name: "shortcuts", text: LocalizedStringResource("Shortcuts"))
+    static let useBuiltInShortcuts = SettingsLabel(
+        tag: 134,
+        name: "useBuiltInShortcuts",
+        text: LocalizedStringResource("Use Built-In Shortcuts")
+    )
+    static let separateShortcutsWithCommas = SettingsLabel(
+        tag: 135,
+        name: "separateShortcutsWithCommas",
+        text: LocalizedStringResource("Separate shortcuts with commas.")
+    )
+    static let providerKind = SettingsLabel(tag: 136, name: "providerKind", text: LocalizedStringResource("Kind"))
+    static let providerName = SettingsLabel(tag: 137, name: "providerName", text: LocalizedStringResource("Name"))
+    static let searchURL = SettingsLabel(tag: 138, name: "searchUrl", text: LocalizedStringResource("Search URL"))
+    static let suggestionsURL = SettingsLabel(
+        tag: 139,
+        name: "suggestionsUrl",
+        text: LocalizedStringResource("Suggestions URL")
+    )
+    static let optional = SettingsLabel(tag: 140, name: "optional", text: LocalizedStringResource("Optional"))
+    static let providerColor = SettingsLabel(tag: 141, name: "providerColor", text: LocalizedStringResource("Color"))
+    static let searchWordsPlaceholder = SettingsLabel(
+        tag: 142,
+        name: "searchWordsPlaceholder",
+        text: LocalizedStringResource("Use %@ where the search words go.")
+    )
+    static let removeProvider = SettingsLabel(
+        tag: 143,
+        name: "removeProvider",
+        text: LocalizedStringResource("Remove Provider")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -35812,7 +36157,32 @@ struct SettingsLabel: Hashable, Sendable {
         unlockSpace,
         spaceName,
         spaceActions,
-        spaceSettings
+        spaceSettings,
+        downloadsFolder,
+        chooseFolder,
+        useDownloads,
+        chooseDownloadFolderFor,
+        addProviderEllipsis,
+        restoreDefaultsEllipsis,
+        restoreProvidersQuestion,
+        restoreProvidersMessage,
+        restoreDefaults,
+        editEllipsis,
+        editShortcuts,
+        automatic,
+        addProvider,
+        editProvider,
+        shortcuts,
+        useBuiltInShortcuts,
+        separateShortcutsWithCommas,
+        providerKind,
+        providerName,
+        searchURL,
+        suggestionsURL,
+        optional,
+        providerColor,
+        searchWordsPlaceholder,
+        removeProvider
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -40311,18 +40681,20 @@ struct ShortcutMenu: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
     var groups: [[ShortcutCommand]] { facts.groups }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: LocalizedStringResource, groups: [[ShortcutCommand]]) {
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String, groups: [[ShortcutCommand]]) {
         self.tag = tag
-        facts = Facts(name: name, title: title, groups: groups)
+        facts = Facts(name: name, title: title, symbol: symbol, groups: groups)
     }
 
     static let file = ShortcutMenu(
         tag: 0,
         name: "file",
         title: LocalizedStringResource("File"),
+        symbol: "doc",
         groups: [
             [
                 ShortcutCommand.newWindow,
@@ -40341,6 +40713,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 1,
         name: "view",
         title: LocalizedStringResource("View"),
+        symbol: "eye",
         groups: [
             [
                 ShortcutCommand.toggleSidebar,
@@ -40354,6 +40727,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 2,
         name: "navigate",
         title: LocalizedStringResource("Navigate"),
+        symbol: "safari",
         groups: [
             [ShortcutCommand.openLocation],
             [
@@ -40369,6 +40743,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 3,
         name: "tabs",
         title: LocalizedStringResource("Tabs"),
+        symbol: "square.on.square",
         groups: [
             [
                 ShortcutCommand.toggleSelectedTabPinned,
@@ -40412,6 +40787,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 4,
         name: "spaces",
         title: LocalizedStringResource("Spaces"),
+        symbol: "rectangle.3.group",
         groups: [
             [ShortcutCommand.previousSpace, ShortcutCommand.nextSpace],
             [
@@ -40431,6 +40807,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 5,
         name: "page",
         title: LocalizedStringResource("Page"),
+        symbol: "globe",
         groups: [
             [
                 ShortcutCommand.toggleReaderMode,
@@ -40458,6 +40835,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 6,
         name: "develop",
         title: LocalizedStringResource("Develop"),
+        symbol: "hammer",
         groups: [[ShortcutCommand.toggleDeveloperToolbar], [ShortcutCommand.showWebInspector]]
     )
 
@@ -40478,11 +40856,13 @@ struct ShortcutMenu: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let symbol: String
         let groups: [[ShortcutCommand]]
 
-        init(name: String, title: LocalizedStringResource, groups: [[ShortcutCommand]]) {
+        init(name: String, title: LocalizedStringResource, symbol: String, groups: [[ShortcutCommand]]) {
             self.name = name
             self.title = title
+            self.symbol = symbol
             self.groups = groups
         }
     }
@@ -41216,6 +41596,40 @@ struct SidebarChromeLabel: Hashable, Sendable {
     )
     static let renameTab = SidebarChromeLabel(tag: 28, name: "renameTab", text: LocalizedStringResource("Rename Tab"))
     static let cancel = SidebarChromeLabel(tag: 29, name: "cancel", text: LocalizedStringResource("Cancel"))
+    static let unloadAllTabs = SidebarChromeLabel(
+        tag: 30,
+        name: "unloadAllTabs",
+        text: LocalizedStringResource("Unload All Tabs")
+    )
+    static let archiveAllTabs = SidebarChromeLabel(
+        tag: 31,
+        name: "archiveAllTabs",
+        text: LocalizedStringResource("Archive All Tabs")
+    )
+    static let unloadAllTabsIn = SidebarChromeLabel(
+        tag: 32,
+        name: "unloadAllTabsIn",
+        text: LocalizedStringResource("Unload All Tabs in %@")
+    )
+    static let archiveAllTabsIn = SidebarChromeLabel(
+        tag: 33,
+        name: "archiveAllTabsIn",
+        text: LocalizedStringResource("Archive All Tabs in %@")
+    )
+    static let playingAudio = SidebarChromeLabel(
+        tag: 34,
+        name: "playingAudio",
+        text: LocalizedStringResource("Playing Audio")
+    )
+    static let mutedAudio = SidebarChromeLabel(tag: 35, name: "mutedAudio", text: LocalizedStringResource("Muted"))
+    static let muteTab = SidebarChromeLabel(tag: 36, name: "muteTab", text: LocalizedStringResource("Mute Tab"))
+    static let unmuteTab = SidebarChromeLabel(tag: 37, name: "unmuteTab", text: LocalizedStringResource("Unmute Tab"))
+    static let sharedTab = SidebarChromeLabel(tag: 38, name: "sharedTab", text: LocalizedStringResource("Shared"))
+    static let sharingTab = SidebarChromeLabel(
+        tag: 39,
+        name: "sharingTab",
+        text: LocalizedStringResource("Sharing a Tab")
+    )
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -41247,7 +41661,17 @@ struct SidebarChromeLabel: Hashable, Sendable {
         showMoreTabs,
         resizeSidebar,
         renameTab,
-        cancel
+        cancel,
+        unloadAllTabs,
+        archiveAllTabs,
+        unloadAllTabsIn,
+        archiveAllTabsIn,
+        playingAudio,
+        mutedAudio,
+        muteTab,
+        unmuteTab,
+        sharedTab,
+        sharingTab
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {
@@ -41569,7 +41993,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showPageQRCode,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -41620,7 +42044,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.printPage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -41637,7 +42061,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.exportPDF,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -41654,7 +42078,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.saveWebArchive,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -41739,7 +42163,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.openPageInPrivateWindow,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -41892,7 +42316,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.blockElement,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -45180,6 +45604,20 @@ struct SpaceMenuAction: Hashable, Sendable {
         symbol: "info.circle",
         isDestructive: false
     )
+    static let movePickerLeft = SpaceMenuAction(
+        tag: 22,
+        name: "movePickerLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let movePickerRight = SpaceMenuAction(
+        tag: 23,
+        name: "movePickerRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
 
     static let all: [SpaceMenuAction] = [
         newSavedFolder,
@@ -45203,7 +45641,9 @@ struct SpaceMenuAction: Hashable, Sendable {
         delete,
         deleteWithSubSpaces,
         resetAppearance,
-        artworkCredits
+        artworkCredits,
+        movePickerLeft,
+        movePickerRight
     ]
 
     static func named(_ name: String?) -> SpaceMenuAction? {
@@ -46282,6 +46722,209 @@ struct SplitGroupMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `StandardMenuAction`. A member's wire tag is its index in `all`.
+struct StandardMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var activeLabel: MenuLabel? { facts.activeLabel }
+    var symbol: String { facts.symbol }
+    var activeSymbol: String? { facts.activeSymbol }
+    var keys: KeyCombination? { facts.keys }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        label: MenuLabel,
+        activeLabel: MenuLabel?,
+        symbol: String,
+        activeSymbol: String?,
+        keys: KeyCombination?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            label: label,
+            activeLabel: activeLabel,
+            symbol: symbol,
+            activeSymbol: activeSymbol,
+            keys: keys
+        )
+    }
+
+    static let undo = StandardMenuAction(
+        tag: 0,
+        name: "undo",
+        label: MenuLabel.undo,
+        activeLabel: nil,
+        symbol: "arrow.uturn.backward",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "z", isSpecialKey: false, modifiers: [.command])
+    )
+    static let redo = StandardMenuAction(
+        tag: 1,
+        name: "redo",
+        label: MenuLabel.redo,
+        activeLabel: nil,
+        symbol: "arrow.uturn.forward",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "y", isSpecialKey: false, modifiers: [.command])
+    )
+    static let cut = StandardMenuAction(
+        tag: 2,
+        name: "cut",
+        label: MenuLabel.cut,
+        activeLabel: nil,
+        symbol: "scissors",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "x", isSpecialKey: false, modifiers: [.command])
+    )
+    static let copy = StandardMenuAction(
+        tag: 3,
+        name: "copy",
+        label: MenuLabel.copy,
+        activeLabel: nil,
+        symbol: "doc.on.doc",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "c", isSpecialKey: false, modifiers: [.command])
+    )
+    static let paste = StandardMenuAction(
+        tag: 4,
+        name: "paste",
+        label: MenuLabel.paste,
+        activeLabel: nil,
+        symbol: "doc.on.clipboard",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "v", isSpecialKey: false, modifiers: [.command])
+    )
+    static let pasteAndMatchStyle = StandardMenuAction(
+        tag: 5,
+        name: "pasteAndMatchStyle",
+        label: MenuLabel.pasteAndMatchStyle,
+        activeLabel: nil,
+        symbol: "clipboard",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "v", isSpecialKey: false, modifiers: [.command, .shift])
+    )
+    static let delete = StandardMenuAction(
+        tag: 6,
+        name: "delete",
+        label: MenuLabel.delete,
+        activeLabel: nil,
+        symbol: "delete.left",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let selectAll = StandardMenuAction(
+        tag: 7,
+        name: "selectAll",
+        label: MenuLabel.selectAll,
+        activeLabel: nil,
+        symbol: "text.cursor",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "a", isSpecialKey: false, modifiers: [.command])
+    )
+    static let toggleFullScreen = StandardMenuAction(
+        tag: 8,
+        name: "toggleFullScreen",
+        label: MenuLabel.enterFullScreen,
+        activeLabel: MenuLabel.exitFullScreen,
+        symbol: "arrow.up.left.and.arrow.down.right",
+        activeSymbol: "arrow.down.right.and.arrow.up.left",
+        keys: nil
+    )
+    static let minimize = StandardMenuAction(
+        tag: 9,
+        name: "minimize",
+        label: MenuLabel.minimize,
+        activeLabel: nil,
+        symbol: "minus.rectangle",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let zoom = StandardMenuAction(
+        tag: 10,
+        name: "zoom",
+        label: MenuLabel.maximize,
+        activeLabel: MenuLabel.restore,
+        symbol: "macwindow",
+        activeSymbol: "rectangle.compress.vertical",
+        keys: nil
+    )
+    static let bringAllToFront = StandardMenuAction(
+        tag: 11,
+        name: "bringAllToFront",
+        label: MenuLabel.bringAllToFront,
+        activeLabel: nil,
+        symbol: "macwindow.on.rectangle",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let quit = StandardMenuAction(
+        tag: 12,
+        name: "quit",
+        label: MenuLabel.quitCrest,
+        activeLabel: nil,
+        symbol: "power",
+        activeSymbol: nil,
+        keys: nil
+    )
+
+    static let all: [StandardMenuAction] = [
+        undo,
+        redo,
+        cut,
+        copy,
+        paste,
+        pasteAndMatchStyle,
+        delete,
+        selectAll,
+        toggleFullScreen,
+        minimize,
+        zoom,
+        bringAllToFront,
+        quit
+    ]
+
+    static func named(_ name: String?) -> StandardMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: StandardMenuAction, rhs: StandardMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let activeLabel: MenuLabel?
+        let symbol: String
+        let activeSymbol: String?
+        let keys: KeyCombination?
+
+        init(
+            name: String,
+            label: MenuLabel,
+            activeLabel: MenuLabel?,
+            symbol: String,
+            activeSymbol: String?,
+            keys: KeyCombination?
+        ) {
+            self.name = name
+            self.label = label
+            self.activeLabel = activeLabel
+            self.symbol = symbol
+            self.activeSymbol = activeSymbol
+            self.keys = keys
         }
     }
 }
@@ -49858,6 +50501,140 @@ struct WindowChromeLabel: Hashable, Sendable {
         name: "splitPageBar",
         text: LocalizedStringResource("Page bar for %@")
     )
+    static let linkDestination = WindowChromeLabel(
+        tag: 10,
+        name: "linkDestination",
+        text: LocalizedStringResource("Link destination")
+    )
+    static let tryAgain = WindowChromeLabel(tag: 11, name: "tryAgain", text: LocalizedStringResource("Try Again"))
+    static let tryAgainHint = WindowChromeLabel(
+        tag: 12,
+        name: "tryAgainHint",
+        text: LocalizedStringResource("Retries the failed address")
+    )
+    static let goBack = WindowChromeLabel(tag: 13, name: "goBack", text: LocalizedStringResource("Go Back"))
+    static let goBackHint = WindowChromeLabel(
+        tag: 14,
+        name: "goBackHint",
+        text: LocalizedStringResource("Returns to the last page")
+    )
+    static let showFailureDetails = WindowChromeLabel(
+        tag: 15,
+        name: "showFailureDetails",
+        text: LocalizedStringResource("Details")
+    )
+    static let hideFailureDetails = WindowChromeLabel(
+        tag: 16,
+        name: "hideFailureDetails",
+        text: LocalizedStringResource("Hide Details")
+    )
+    static let failureSuggestions = WindowChromeLabel(
+        tag: 17,
+        name: "failureSuggestions",
+        text: LocalizedStringResource("Try this")
+    )
+    static let failureErrorCode = WindowChromeLabel(
+        tag: 18,
+        name: "failureErrorCode",
+        text: LocalizedStringResource("Error code")
+    )
+    static let technicalDetails = WindowChromeLabel(
+        tag: 19,
+        name: "technicalDetails",
+        text: LocalizedStringResource("Technical Details")
+    )
+    static let failureAddress = WindowChromeLabel(
+        tag: 20,
+        name: "failureAddress",
+        text: LocalizedStringResource("Address")
+    )
+    static let failureErrorDomain = WindowChromeLabel(
+        tag: 21,
+        name: "failureErrorDomain",
+        text: LocalizedStringResource("Error Domain")
+    )
+    static let failureErrorNumber = WindowChromeLabel(
+        tag: 22,
+        name: "failureErrorNumber",
+        text: LocalizedStringResource("Error Number")
+    )
+    static let failureLoadingStage = WindowChromeLabel(
+        tag: 23,
+        name: "failureLoadingStage",
+        text: LocalizedStringResource("Loading Stage")
+    )
+    static let failedBeforeContent = WindowChromeLabel(
+        tag: 24,
+        name: "failedBeforeContent",
+        text: LocalizedStringResource("Before content loaded")
+    )
+    static let failedAfterContent = WindowChromeLabel(
+        tag: 25,
+        name: "failedAfterContent",
+        text: LocalizedStringResource("After content started loading")
+    )
+    static let hideInfoBarHint = WindowChromeLabel(
+        tag: 26,
+        name: "hideInfoBarHint",
+        text: LocalizedStringResource("Hide until you come back to this tab")
+    )
+    static let dismissInfoBar = WindowChromeLabel(
+        tag: 27,
+        name: "dismissInfoBar",
+        text: LocalizedStringResource("Dismiss")
+    )
+    static let sessionNotOpened = WindowChromeLabel(
+        tag: 28,
+        name: "sessionNotOpened",
+        text: LocalizedStringResource("Crest couldn't open your session")
+    )
+    static let sessionFilesPreserved = WindowChromeLabel(
+        tag: 29,
+        name: "sessionFilesPreserved",
+        text: LocalizedStringResource("Your saved files are preserved. Browsing will stay stopped until your session can be opened.")
+    )
+    static let sessionFromNewerApp = WindowChromeLabel(
+        tag: 30,
+        name: "sessionFromNewerApp",
+        text: LocalizedStringResource("This session was saved by a newer version of Crest. Update Crest before opening it.")
+    )
+    static let recoveryCheckpointAvailable = WindowChromeLabel(
+        tag: 31,
+        name: "recoveryCheckpointAvailable",
+        text: LocalizedStringResource("A recovery checkpoint is available from %@.")
+    )
+    static let noRecoveryCheckpoint = WindowChromeLabel(
+        tag: 32,
+        name: "noRecoveryCheckpoint",
+        text: LocalizedStringResource("No recovery checkpoint is available. Retry after checking that your disk is available and has free space.")
+    )
+    static let restoreCheckpoint = WindowChromeLabel(
+        tag: 33,
+        name: "restoreCheckpoint",
+        text: LocalizedStringResource("Restore Checkpoint")
+    )
+    static let retrySession = WindowChromeLabel(tag: 34, name: "retrySession", text: LocalizedStringResource("Retry"))
+    static let showSavedFiles = WindowChromeLabel(
+        tag: 35,
+        name: "showSavedFiles",
+        text: LocalizedStringResource("Show Saved Files")
+    )
+    static let restoreCheckpointQuestion = WindowChromeLabel(
+        tag: 36,
+        name: "restoreCheckpointQuestion",
+        text: LocalizedStringResource("Restore the last checkpoint?")
+    )
+    static let restoreCheckpointWarning = WindowChromeLabel(
+        tag: 37,
+        name: "restoreCheckpointWarning",
+        text: LocalizedStringResource("Changes made after this checkpoint may be missing. Crest will keep a separate copy of the current files.")
+    )
+    static let checkpointNotRestored = WindowChromeLabel(
+        tag: 38,
+        name: "checkpointNotRestored",
+        text: LocalizedStringResource("Crest couldn’t restore the checkpoint.")
+    )
+    static let failingSite = WindowChromeLabel(tag: 39, name: "failingSite", text: LocalizedStringResource("this site"))
 
     static let all: [WindowChromeLabel] = [
         minimize,
@@ -49869,7 +50646,37 @@ struct WindowChromeLabel: Hashable, Sendable {
         unsupportedNativeTabTitle,
         unsupportedNativeTabDescription,
         workspaceNotOpened,
-        splitPageBar
+        splitPageBar,
+        linkDestination,
+        tryAgain,
+        tryAgainHint,
+        goBack,
+        goBackHint,
+        showFailureDetails,
+        hideFailureDetails,
+        failureSuggestions,
+        failureErrorCode,
+        technicalDetails,
+        failureAddress,
+        failureErrorDomain,
+        failureErrorNumber,
+        failureLoadingStage,
+        failedBeforeContent,
+        failedAfterContent,
+        hideInfoBarHint,
+        dismissInfoBar,
+        sessionNotOpened,
+        sessionFilesPreserved,
+        sessionFromNewerApp,
+        recoveryCheckpointAvailable,
+        noRecoveryCheckpoint,
+        restoreCheckpoint,
+        retrySession,
+        showSavedFiles,
+        restoreCheckpointQuestion,
+        restoreCheckpointWarning,
+        checkpointNotRestored,
+        failingSite
     ]
 
     static func named(_ name: String?) -> WindowChromeLabel? {

@@ -56,6 +56,7 @@ public sealed partial class BrowserContractsTests {
         var links = SettingsPage(device, SettingsDestination.Links);
         AssertLayout([
             (SettingsSection.ExternalLinks, [SettingsItem.ExternalLinkDestination, SettingsItem.ExternalLinkSpace]),
+            (SettingsSection.QuickWindow, [SettingsItem.QuickWindowArchivePolicy, SettingsItem.RemembersSpaceBySite]),
             (SettingsSection.Peek, [
                 SettingsItem.OpensPeekAutomatically, SettingsItem.PeekModifier, SettingsItem.DimsPageBehindPeek,
                 SettingsItem.PeekSize, SettingsItem.PeekOpenLength, SettingsItem.TestPeek
@@ -72,26 +73,20 @@ public sealed partial class BrowserContractsTests {
 
     #region Actions - Quick Windows
 
-    [Fact]
-    public void AQuickWindowDestinationOpensAsTheMostRecentSpaceWhereThePlatformHasNoQuickWindows() {
-        Assert.Same(ExternalLinkDestination.QuickWindow, ExternalLinkDestination.QuickWindow.OpeningOn(DevicePlatform.Desktop));
-        Assert.Same(ExternalLinkDestination.MostRecentSpace, ExternalLinkDestination.QuickWindow.OpeningOn(DevicePlatform.Windows));
-        Assert.Same(ExternalLinkDestination.ChosenSpace, ExternalLinkDestination.ChosenSpace.OpeningOn(DevicePlatform.Windows));
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void APlatformWithQuickWindowsOffersEveryDestinationAndKeepsTheQuickWindowByDefault(string platformName) {
+        var platform = DevicePlatform.Named(platformName)!;
+        Assert.Same(ExternalLinkDestination.QuickWindow, ExternalLinkDestination.QuickWindow.OpeningOn(platform));
 
-        // A device that never chose keeps the Quick Window, which Windows offers
-        // as what it opens there, and the Mac as itself.
-        using var windows = SettingsDevice(DevicePlatform.Windows);
-        var offered = Options(SettingsPage(windows, SettingsDestination.Links), SettingsItem.ExternalLinkDestination);
+        // A device that never chose opens links from other apps in a Quick Window.
+        using var device = SettingsDevice(platform);
+        var offered = Options(SettingsPage(device, SettingsDestination.Links), SettingsItem.ExternalLinkDestination);
         Assert.Equal(
-            [new SettingsExternalLinkDestinationText(ExternalLinkDestination.MostRecentSpace),
-                new SettingsExternalLinkDestinationText(ExternalLinkDestination.ChosenSpace)],
+            [.. ExternalLinkDestination.All.Select(destination => (SettingsText)new SettingsExternalLinkDestinationText(destination))],
             offered.Select(option => option.Title));
         Assert.True(offered[0].IsSelected);
-
-        using var mac = SettingsDevice(DevicePlatform.Desktop);
-        var macOffered = Options(SettingsPage(mac, SettingsDestination.Links), SettingsItem.ExternalLinkDestination);
-        Assert.Equal(ExternalLinkDestination.All.Count, macOffered.Count);
-        Assert.True(macOffered[0].IsSelected);
     }
 
     #endregion

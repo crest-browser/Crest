@@ -15,8 +15,13 @@ import type { Session } from "../Session";
 import { PageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
 import { BlockedPopups } from "./BlockedPopups";
+import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import { PageExports } from "./PageExports";
 import { PeekPaintMessage } from "./PeekPaintMessage";
+import { PageMediaSessions } from "./TabStatus/PageMediaSessions.svelte";
+import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
+import type { WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
 // #region Types
@@ -35,11 +40,17 @@ export class WindowEngineReports extends EnginePresentationResponder {
     /** The window's find bars, which receive each presentation. */
     private readonly pageFinds: WindowFindPages;
 
+    /** The window's per-page link hover preview state. */
+    private readonly linkHover: WindowLinkHover;
+
     /** Owns the window's Peek and its readiness. */
     private readonly windowPeek: WindowPeek;
 
     /** Receives completed stills for the window's tabs. */
     private readonly pictures: TabPictures;
+
+    /** What else follows every report: the window's failed pages and engine bars. */
+    private readonly followers: readonly EnginePresentationResponder[];
 
     // #endregion
 
@@ -49,13 +60,17 @@ export class WindowEngineReports extends EnginePresentationResponder {
     public constructor(
         source: EngineReportSource,
         pageFinds: WindowFindPages,
+        linkHover: WindowLinkHover,
         windowPeek: WindowPeek,
         pictures: TabPictures,
+        followers: readonly EnginePresentationResponder[],
     ) {
         super();
         this.pageFinds = pageFinds;
+        this.linkHover = linkHover;
         this.windowPeek = windowPeek;
         this.pictures = pictures;
+        this.followers = followers;
         $effect(() => {
             const session = source.session;
             return session.engine?.peekSnapshot?.attach(session, this);
@@ -77,6 +92,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
                     (candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage,
                 );
                 BlockedPopups.shared.synchronizePages(session.core, pages, model.sitePermissionRevision);
+                PageMediaSessions.shared.follow(session.core, pages);
             });
         });
     }
@@ -89,7 +105,13 @@ export class WindowEngineReports extends EnginePresentationResponder {
     private present(session: Session, bytes: Uint8Array): void {
         const presentation = readEnginePresentation(new WireReader(bytes));
         this.pageFinds.presented(presentation);
+        this.linkHover.presented(presentation);
         this.respond(presentation);
+        PageExports.shared.respond(presentation);
+        PageCosmetics.of(session)?.respond(presentation);
+        for (const follower of this.followers) follower.respond(presentation);
+        PageMediaSessions.shared.respond(presentation, session.core);
+        PageTabSharing.shared.respond(presentation);
         ExtensionStore.shared.presented(session, presentation);
         void BlockedPopups.shared.respond(presentation, session);
     }

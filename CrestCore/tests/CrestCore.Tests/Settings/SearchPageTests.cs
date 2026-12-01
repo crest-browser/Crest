@@ -76,10 +76,13 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.ResultsLayout, SettingsItem.ShowsTopHit, SettingsItem.PrefersOpenTabs, SettingsItem.ShowsMatchReasons
             ]),
             (SettingsSection.PaletteSections, [SettingsItem.PaletteSections, SettingsItem.ResetPaletteSectionOrder]),
-            (SettingsSection.AlsoShow, [SettingsItem.ShowsSettingsPages, SettingsItem.ShowsScopeFilters, SettingsItem.ShowsCalculator]),
+            (SettingsSection.AlsoShow, [
+                SettingsItem.ShowsSettingsPages, SettingsItem.ShowsScopeFilters, SettingsItem.ShowsCalculator, SettingsItem.ShowsPasteAndGo
+            ]),
             (SettingsSection.Typing, [
                 SettingsItem.PrefersSitesOverSearch, SettingsItem.CompletesInline, SettingsItem.LearnsChoices, SettingsItem.ClearLearnedChoices
-            ])
+            ]),
+            (SettingsSection.SearchProviders, [SettingsItem.SearchProviders])
         ], search);
         Assert.Equal(new SettingsFootnoteText(SettingsFootnote.MovesPaletteSectionsWithArrows),
             Section(search, SettingsSection.PaletteSections).Footer);

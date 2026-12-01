@@ -417,6 +417,91 @@ public sealed class SettingsLabel {
     /// The tabs of a Space’s Settings page.
     public static readonly SettingsLabel SpaceSettings = new(name: "spaceSettings", text: "Space settings");
 
+    // Space downloads
+
+    /// Where a Space's downloads land while it keeps the device's own folder,
+    /// as `BrowserSpaceDownloadSettingsModel` names it.
+    public static readonly SettingsLabel DownloadsFolder = new(name: "downloadsFolder", text: "Downloads");
+
+    /// The button that chooses the folder a Space's downloads land in.
+    public static readonly SettingsLabel ChooseFolder = new(name: "chooseFolder", text: "Choose Folder…");
+
+    /// The button that sends a Space's downloads back to the device's own folder.
+    public static readonly SettingsLabel UseDownloads = new(name: "useDownloads", text: "Use Downloads");
+
+    /// The title of the system's folder chooser, naming the Space it chooses for.
+    public static readonly SettingsLabel ChooseDownloadFolderFor = new(name: "chooseDownloadFolderFor",
+        text: "Choose Download Folder for %@");
+
+    // Search providers
+
+    /// The button that adds a search provider, as `BrowserSearchProvidersSettingsSection` names it.
+    public static readonly SettingsLabel AddProviderEllipsis = new(name: "addProviderEllipsis", text: "Add Provider…");
+
+    /// The button that asks before the built-in providers go back to how they ship.
+    public static readonly SettingsLabel RestoreDefaultsEllipsis = new(name: "restoreDefaultsEllipsis", text: "Restore Defaults…");
+
+    /// The question asked before the built-in providers go back to how they ship.
+    public static readonly SettingsLabel RestoreProvidersQuestion = new(name: "restoreProvidersQuestion",
+        text: "Restore the built-in providers?");
+
+    /// What restoring the built-in providers does, under that question.
+    public static readonly SettingsLabel RestoreProvidersMessage = new(name: "restoreProvidersMessage",
+        text: "Shortcuts and options you changed go back to how they ship. Providers you added stay.");
+
+    /// The button that confirms restoring them.
+    public static readonly SettingsLabel RestoreDefaults = new(name: "restoreDefaults", text: "Restore Defaults");
+
+    /// The button that edits a provider the person added.
+    public static readonly SettingsLabel EditEllipsis = new(name: "editEllipsis", text: "Edit…");
+
+    /// The button that edits a built-in provider's shortcuts.
+    public static readonly SettingsLabel EditShortcuts = new(name: "editShortcuts", text: "Edit Shortcuts…");
+
+    /// A provider option's choice that follows the device's language and region.
+    public static readonly SettingsLabel Automatic = new(name: "automatic", text: "Automatic");
+
+    /// The title of the editor that adds a provider, as `BrowserSearchProviderEditor` names it.
+    public static readonly SettingsLabel AddProvider = new(name: "addProvider", text: "Add Provider");
+
+    /// The title of the editor of a provider the person added.
+    public static readonly SettingsLabel EditProvider = new(name: "editProvider", text: "Edit Provider");
+
+    /// The field of a provider's shortcuts.
+    public static readonly SettingsLabel Shortcuts = new(name: "shortcuts", text: "Shortcuts");
+
+    /// The button that gives a built-in provider back the shortcuts it ships with.
+    public static readonly SettingsLabel UseBuiltInShortcuts = new(name: "useBuiltInShortcuts", text: "Use Built-In Shortcuts");
+
+    /// How the shortcuts field takes several shortcuts.
+    public static readonly SettingsLabel SeparateShortcutsWithCommas = new(name: "separateShortcutsWithCommas",
+        text: "Separate shortcuts with commas.");
+
+    /// The menu of what kind of provider the person adds.
+    public static readonly SettingsLabel ProviderKind = new(name: "providerKind", text: "Kind");
+
+    /// The field of a provider's name.
+    public static readonly SettingsLabel ProviderName = new(name: "providerName", text: "Name");
+
+    /// The field of the address a provider searches.
+    public static readonly SettingsLabel SearchUrl = new(name: "searchUrl", text: "Search URL");
+
+    /// The field of the address a provider suggests searches from.
+    public static readonly SettingsLabel SuggestionsUrl = new(name: "suggestionsUrl", text: "Suggestions URL");
+
+    /// What an empty field the person may leave empty says.
+    public static readonly SettingsLabel Optional = new(name: "optional", text: "Optional");
+
+    /// The well of a provider's color.
+    public static readonly SettingsLabel ProviderColor = new(name: "providerColor", text: "Color");
+
+    /// Where a provider's search address puts the words searched for, naming the placeholder.
+    public static readonly SettingsLabel SearchWordsPlaceholder = new(name: "searchWordsPlaceholder",
+        text: "Use %@ where the search words go.");
+
+    /// The button that removes a provider the person added, in its editor.
+    public static readonly SettingsLabel RemoveProvider = new(name: "removeProvider", text: "Remove Provider");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -437,7 +522,11 @@ public sealed class SettingsLabel {
         TimeRange, ClearEllipsis, ClearBrowsingDataQuestion, ClearBrowsingDataMessage, Clear, SharedBySubSpaces,
         ChromiumVersion, SearchSettings, ArrangeSpaces, DoneArrangingSpaces, AddSpace, MoveSpaceUp, MoveSpaceDown,
         BackToPage, SubSpaces, LockedSpace, UnlockSpaceSettings, Authenticating, UnlockSpaceNamed, UnlockSpace,
-        SpaceName, SpaceActions, SpaceSettings
+        SpaceName, SpaceActions, SpaceSettings, DownloadsFolder, ChooseFolder, UseDownloads, ChooseDownloadFolderFor,
+        AddProviderEllipsis, RestoreDefaultsEllipsis, RestoreProvidersQuestion, RestoreProvidersMessage, RestoreDefaults,
+        EditEllipsis, EditShortcuts, Automatic, AddProvider, EditProvider, Shortcuts, UseBuiltInShortcuts,
+        SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
+        SearchWordsPlaceholder, RemoveProvider
     ];
 
     #endregion

@@ -9,19 +9,26 @@
 #include "base/command_line.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 #include "chrome/browser/ui/crest/crest_desktop_frame.h"
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
+#include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
+#include "chrome/browser/ui/crest/crest_engine_profiles.h"
+#include "chrome/browser/ui/crest/crest_page_menu.h"
 #include "chrome/browser/ui/crest/crest_permission_prompt.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
@@ -32,10 +39,20 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "ui/display/win/screen_win.h"
+#endif
 
 namespace crest {
 
@@ -45,6 +62,46 @@ namespace {
 constexpr char kHostSwitch[] = "crest-control-plane";
 constexpr char kCoreSwitch[] = "crest-core";
 constexpr char kInterfaceSwitch[] = "crest-interface";
+
+// How far a Quick Window opening where another already is moves down and to
+// the right, and how many such steps it takes at most (BrowserQuickWindowLayout).
+constexpr int kQuickCascadeStep = 22;
+constexpr int kQuickCascadeLimit = 8;
+
+// A new window's identity, in the capitals the binding names windows in.
+std::string NewWindowName() {
+  return base::ToUpperASCII(base::Uuid::GenerateRandomV4().AsLowercaseString());
+}
+
+#if BUILDFLAG(IS_WIN)
+// The smallest window in another app a Quick Window opens over, which leaves
+// out palettes and the invisible windows some apps keep on screen.
+constexpr int kMinimumForeignWindowSize = 160;
+
+// Where another app's window `window` is on screen, in DIPs, while it is
+// there and large enough to open a Quick Window over.
+std::optional<gfx::Rect> ForeignWindowBounds(gfx::AcceleratedWidget window) {
+  RECT rect;
+  if (!window || !::IsWindow(window) || !::IsWindowVisible(window) || ::IsIconic(window) ||
+      !::GetWindowRect(window, &rect)) {
+    return std::nullopt;
+  }
+  const gfx::Rect bounds = display::win::GetScreenWin()->ScreenToDIPRect(window, gfx::Rect(rect));
+  if (bounds.width() < kMinimumForeignWindowSize || bounds.height() < kMinimumForeignWindowSize) return std::nullopt;
+  return bounds;
+}
+
+// The window in front, when it is another app's that a Quick Window can open
+// over, rather than one of Crest's own.
+gfx::AcceleratedWidget ForeignForegroundWindow() {
+  HWND window = ::GetForegroundWindow();
+  DWORD process = 0;
+  if (!window || !::GetWindowThreadProcessId(window, &process) || process == ::GetCurrentProcessId()) {
+    return gfx::kNullAcceleratedWidget;
+  }
+  return ForeignWindowBounds(window) ? window : gfx::kNullAcceleratedWidget;
+}
+#endif
 
 base::FilePath BesideExecutable(const base::FilePath::StringType& name) {
   return base::PathService::CheckedGet(base::DIR_EXE).Append(name);
@@ -56,6 +113,28 @@ base::FilePath SwitchOr(const char* name, const base::FilePath& fallback) {
 }
 
 }  // namespace
+
+const char* WindowKindName(WindowKind kind) {
+  switch (kind) {
+    case WindowKind::kBrowser:
+      return "browser";
+    case WindowKind::kPrivate:
+      return "private";
+    case WindowKind::kQuick:
+      return "quick";
+  }
+}
+
+const char* CloseReasonName(CloseReason reason) {
+  switch (reason) {
+    case CloseReason::kWindow:
+      return "window";
+    case CloseReason::kQuit:
+      return "quit";
+    case CloseReason::kUpdate:
+      return "update";
+  }
+}
 
 // static
 DesktopHost& DesktopHost::Get() {
@@ -82,15 +161,92 @@ void DesktopHost::Start(Browser* bootstrap) {
   binding.SetShell(this);
   crest_engine_pages_t pages = binding.Pages();
   pages.present_to(pages.context, &DesktopHost::Present, this);
+  // Windows ending the session asks no one, as on the Mac, and ends the
+  // process soon after; the core saves what it accepted first.
+  closing_all_browsers_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {
+    if (closing && browser_shutdown::GetShutdownType() == browser_shutdown::ShutdownType::kEndSession) {
+      DesktopHost::Get().CloseCore();
+    }
+  }));
+  // The launch after an update clears up after its Setup.
+  DesktopUpdates::Get().LastInstall(base::DoNothing());
   OpenWindow(std::nullopt, /*activates=*/true, /*launches=*/true);
 }
 
 DesktopFrame* DesktopHost::OpenWindow(std::optional<std::string> window, bool activates, bool launches) {
-  std::string name = base::ToUpperASCII(window ? *window : base::Uuid::GenerateRandomV4().AsLowercaseString());
-  frames_.push_back(std::make_unique<DesktopFrame>(std::move(name), interface_profile_.get(), launches));
-  DesktopFrame* frame = frames_.back().get();
-  frame->Show(activates);
+  std::string name = window ? base::ToUpperASCII(*window) : NewWindowName();
+  return AddFrame(
+      std::make_unique<DesktopFrame>(std::move(name), interface_profile_.get(), WindowKind::kBrowser, launches),
+      activates);
+}
+
+DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
+  std::vector<std::string> opens;
+  if (url && GURL(*url).is_valid()) opens.push_back(*url);
+  DesktopFrame* frame = PrivateFrame();
+  if (!frame) {
+    auto opening = std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(), WindowKind::kPrivate,
+                                                  /*launches=*/false);
+    opening->AddOpens(std::move(opens));
+    return AddFrame(std::move(opening), /*activates=*/true);
+  }
+  BringForward(frame);
+  if (opens.empty()) return frame;
+  // An interface that has not asked yet, as one loading again after its
+  // renderer died, takes them when it says hello.
+  DesktopBridge* bridge = BridgeFor(frame);
+  if (bridge && bridge->IsJavascriptAllowed()) {
+    base::ListValue urls;
+    for (std::string& open : opens) urls.Append(std::move(open));
+    bridge->OpenAddresses(std::move(urls));
+  } else {
+    frame->AddOpens(std::move(opens));
+  }
   return frame;
+}
+
+DesktopFrame* DesktopHost::OpenQuickWindow(std::string request, DesktopFrame* requester, bool from_app) {
+  // A link from another app opens over the window the person was in there,
+  // which the launch kept; that window is used once.
+  const gfx::AcceleratedWidget source = from_app ? std::exchange(launch_source_, gfx::kNullAcceleratedWidget)
+                                                 : gfx::kNullAcceleratedWidget;
+  auto opening =
+      std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(), WindowKind::kQuick,
+                                     /*launches=*/false, QuickWindowBounds(requester, source), std::move(request));
+  opening->set_return_window(source);
+  return AddFrame(std::move(opening), /*activates=*/true);
+}
+
+DesktopFrame* DesktopHost::AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates) {
+  frames_.push_back(std::move(frame));
+  DesktopFrame* added = frames_.back().get();
+  added->Show(activates);
+  return added;
+}
+
+gfx::Rect DesktopHost::QuickWindowBounds(const DesktopFrame* requester, gfx::AcceleratedWidget source) const {
+  std::optional<gfx::Rect> over;
+#if BUILDFLAG(IS_WIN)
+  over = ForeignWindowBounds(source);
+#endif
+  if (!over && requester && requester->widget()) over = requester->widget()->GetWindowBoundsInScreen();
+  display::Screen* screen = display::Screen::Get();
+  const gfx::Rect work_area = (over ? screen->GetDisplayMatching(*over) : screen->GetPrimaryDisplay()).work_area();
+  gfx::Size size = DesktopFrame::SizeFor(WindowKind::kQuick);
+  size.SetToMin(work_area.size());
+  const gfx::Point centre = over ? over->CenterPoint() : work_area.CenterPoint();
+  gfx::Rect bounds(centre - gfx::Vector2d(size.width() / 2, size.height() / 2), size);
+  bounds.AdjustToFit(work_area);
+  for (int step = 0; step < kQuickCascadeLimit; ++step) {
+    const bool taken = std::ranges::any_of(frames_, [&bounds](const auto& open) {
+      return open->kind() == WindowKind::kQuick && open->widget() &&
+             open->widget()->GetWindowBoundsInScreen().origin() == bounds.origin();
+    });
+    if (!taken) break;
+    bounds.Offset(kQuickCascadeStep, kQuickCascadeStep);
+  }
+  bounds.AdjustToFit(work_area);
+  return bounds;
 }
 
 DesktopFrame* DesktopHost::FrameForContents(const content::WebContents* contents) const {
@@ -115,6 +271,22 @@ DesktopFrame* DesktopHost::FrameInUse() const {
   return latest;
 }
 
+DesktopFrame* DesktopHost::BrowsingFrameInUse() const {
+  DesktopFrame* latest = nullptr;
+  for (const auto& frame : frames_) {
+    if (frame->kind() != WindowKind::kBrowser) continue;
+    if (!latest || frame->activation() > latest->activation()) latest = frame.get();
+  }
+  return latest;
+}
+
+DesktopFrame* DesktopHost::PrivateFrame() const {
+  for (const auto& frame : frames_) {
+    if (frame->kind() == WindowKind::kPrivate) return frame.get();
+  }
+  return nullptr;
+}
+
 DesktopFrame* DesktopHost::FrameForBrowser(const Browser* browser) const {
   if (!started_) return nullptr;
   const auto& browsers = EngineBinding::Get().Browsers();
@@ -130,13 +302,24 @@ views::Widget* DesktopHost::WidgetForBrowser(const Browser* browser) const {
 }
 
 void DesktopHost::FrameClosed(DesktopFrame* frame) {
-  EngineBinding::Get().Browsers().CloseWindow(frame->window());
+  EngineBinding& binding = EngineBinding::Get();
+  binding.Browsers().CloseWindow(frame->window());
+  // Closing the private window ends private browsing: the engine lets go of
+  // its off-the-record profiles, and only of those.
+  for (const std::string& profile : frame->released_profiles()) {
+    const std::string id = base::ToUpperASCII(profile);
+    if (Profile* engine_profile = binding.Profiles().Find(id); engine_profile && engine_profile->IsOffTheRecord()) {
+      binding.ReleaseProfile(id);
+    }
+  }
   std::erase_if(frames_, [frame](const auto& kept) { return kept.get() == frame; });
 }
 
 base::ListValue DesktopHost::WindowStack() const {
   std::vector<DesktopFrame*> stacked;
-  for (const auto& open : frames_) stacked.push_back(open.get());
+  for (const auto& open : frames_) {
+    if (open->kind() == WindowKind::kBrowser) stacked.push_back(open.get());
+  }
   std::ranges::sort(stacked, std::ranges::greater(), &DesktopFrame::activation);
   base::ListValue stack;
   for (DesktopFrame* open : stacked) stack.Append(open->window());
@@ -157,9 +340,16 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
       pages.Append(page->key());
     }
   }
-  // While Crest quits, every window closes as the last one does, so the next
-  // launch reopens them all.
-  bridge->CloseRequested(frames_.size() == 1 || quitting_, std::move(stack), std::move(pages));
+  // The last browser window remembers the browser windows for the next
+  // launch, and while Crest quits every browser window closes as the last one
+  // does, so the next launch reopens them all. The private window and Quick
+  // Windows are never remembered.
+  const bool browsing = frame->kind() == WindowKind::kBrowser;
+  const bool last = browsing && (quitting_ || std::ranges::none_of(frames_, [frame](const auto& open) {
+                                   return open.get() != frame && open->kind() == WindowKind::kBrowser;
+                                 }));
+  bridge->CloseRequested(last, std::move(stack), std::move(pages),
+                         CloseReasonName(quitting_.value_or(CloseReason::kWindow)));
   return true;
 }
 
@@ -174,13 +364,36 @@ void DesktopHost::BringForward(DesktopFrame* frame) {
   widget->Activate();
 }
 
-void DesktopHost::Quit() {
+void DesktopHost::BringAllForward(DesktopFrame* front) {
+  std::vector<DesktopFrame*> order;
+  for (const auto& frame : frames_) {
+    if (frame.get() != front && !frame->widget()->IsMinimized()) order.push_back(frame.get());
+  }
+  // The window used longest ago goes up first, so each one used since lands
+  // above it.
+  std::ranges::sort(order, std::less<>(), &DesktopFrame::activation);
+  for (DesktopFrame* frame : order) frame->widget()->StackAtTop();
+  if (front) BringForward(front);
+}
+
+void DesktopHost::Quit(CloseReason reason) {
   if (quitting_) return;
-  quitting_ = true;
+  quitting_ = reason;
   std::vector<views::Widget*> widgets;
   for (const auto& frame : frames_) widgets.push_back(frame->widget());
-  // Each window asks its interface first, as its own close button does.
+  // Each window's interface hears it closes, as its own close button does,
+  // and lets its pages go before it confirms. A window already asked, whose
+  // interface holds its close, hears it again for the quit.
+  for (const auto& frame : frames_) frame->CancelClose();
   for (views::Widget* widget : widgets) widget->Close();
+}
+
+void DesktopHost::CloseCore() {
+  if (!app_) return;
+  core_->SetWake(app_, nullptr, nullptr);
+  core_->Destroy(app_);
+  app_ = 0;
+  engine_ = 0;
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
@@ -189,13 +402,27 @@ bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
     launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
     return false;
   }
-  // Launching Crest again while it runs brings it forward, as Windows
-  // browsers come forward. The window Crest is about to close has nothing
-  // to bring.
-  DesktopFrame* frame = FrameInUse();
-  if (!frame || quitting_) return true;
-  BringForward(frame);
+  // Crest closing its windows to quit has nowhere to open them.
+  if (quitting_) return true;
   launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
+  DesktopFrame* frame = BrowsingFrameInUse();
+  if (!frame) {
+    // Only the private window or a Quick Window is open: a browser window
+    // opens, and takes the launch's links once its interface starts.
+    OpenWindow();
+    return true;
+  }
+  if (urls.empty()) {
+    // Launching Crest again while it runs brings it forward, as Windows
+    // browsers come forward.
+    BringForward(frame);
+    return true;
+  }
+  // The interface decides what comes forward: the window a link opens in, or
+  // a Quick Window over the app the person was in, which is kept for it.
+#if BUILDFLAG(IS_WIN)
+  launch_source_ = ForeignForegroundWindow();
+#endif
   DeliverLaunchOpens();
   return true;
 }
@@ -209,7 +436,7 @@ base::DictValue DesktopHost::TakeLaunchOpens(DesktopBridge* bridge) {
 }
 
 void DesktopHost::DeliverLaunchOpens() {
-  DesktopFrame* frame = FrameInUse();
+  DesktopFrame* frame = BrowsingFrameInUse();
   DesktopBridge* bridge = frame ? BridgeFor(frame) : nullptr;
   // A window whose interface hasn't taken a launch's opens yet still boots;
   // it takes these with them.
@@ -333,7 +560,35 @@ void DesktopHost::AddBridge(DesktopBridge* bridge) {
 void DesktopHost::RemoveBridge(DesktopBridge* bridge) {
   bridges_.erase(bridge);
   open_receivers_.erase(bridge);
+  std::erase_if(embedders_, [bridge](const auto& embed) { return embed.second == bridge; });
   ReleaseDownloadPrompts(bridge);
+  ClosePageMenu(bridge);
+}
+
+DesktopBridge* DesktopHost::BridgeShowing(content::WebContents* contents) const {
+  EnginePage* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr;
+  const auto found = page ? embedders_.find(page->key()) : embedders_.end();
+  return found == embedders_.end() ? nullptr : found->second.get();
+}
+
+content::WebContents* DesktopHost::PageShownBy(const DesktopBridge* bridge, const std::string& page) const {
+  auto& binding = EngineBinding::Get();
+  if (!page.empty()) {
+    const auto found = embedders_.find(base::ToUpperASCII(page));
+    EnginePage* engine_page = found != embedders_.end() && found->second == bridge ? binding.Find(found->first) : nullptr;
+    return engine_page ? engine_page->web_contents() : nullptr;
+  }
+  for (const auto& [key, embedder] : embedders_) {
+    EnginePage* engine_page = embedder == bridge ? binding.Find(key) : nullptr;
+    content::WebContents* contents = engine_page ? engine_page->web_contents() : nullptr;
+    content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+    if (view && view->HasFocus()) return contents;
+  }
+  return nullptr;
+}
+
+void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
+  if (DesktopBridge* bridge = BridgeFor(frame)) bridge->RunCommand("showAppMenu");
 }
 
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
@@ -363,6 +618,12 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
   return core_->RegisterEngine(app_, fingerprint, registration, table, &engine_);
 }
 
+CoreReply DesktopHost::RestoreSession(const std::vector<uint8_t>& fingerprint,
+                                      const std::vector<uint8_t>& configuration) {
+  if (app_) return {CREST_INVALID_HANDLE, {}};
+  return core_->Restore(fingerprint, configuration);
+}
+
 CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   crest_engine_pages_t pages = EngineBinding::Get().Pages();
   crest_buffer_t answer{};
@@ -373,10 +634,13 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   return reply;
 }
 
-std::string DesktopHost::EmbedPage(const std::string& page) {
+std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& page) {
   EnginePage* engine_page = EngineBinding::Get().Find(base::ToUpperASCII(page));
   content::WebContents* contents = engine_page ? engine_page->web_contents() : nullptr;
   if (!contents) return {};
+  // The window that embeds a page last shows it: a page moves from its
+  // window's card to a Quick Window and back.
+  embedders_[engine_page->key()] = sender;
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);
@@ -385,9 +649,13 @@ std::string DesktopHost::EmbedPage(const std::string& page) {
   return handle->id().ToString();
 }
 
-void DesktopHost::ShowUnavailable(UnavailableFeature feature) {
-  DesktopFrame* frame = FrameInUse();
-  if (DesktopBridge* bridge = frame ? BridgeFor(frame) : nullptr) bridge->Unavailable(static_cast<int>(feature));
+void DesktopHost::ShowUnavailable(UnavailableFeature feature, content::WebContents* contents) {
+  DesktopBridge* bridge = BridgeShowing(contents);
+  if (!bridge) {
+    DesktopFrame* frame = FrameInUse();
+    bridge = frame ? BridgeFor(frame) : nullptr;
+  }
+  if (bridge) bridge->Unavailable(static_cast<int>(feature));
 }
 
 void DesktopHost::ShowNotice(const std::string& message, const std::string& kind) {
@@ -429,20 +697,45 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
 
 std::optional<EngineBinding::WindowPlacement> DesktopHost::ReserveWindow(const std::string& profile,
                                                                          bool own_window) {
-  // Crest is one window: an engine Browser joins the window in use, in the
-  // Space the core decides when its first tab is offered.
-  DesktopFrame* frame = own_window ? OpenWindow() : FrameInUse();
+  // The Space holding the profile, as `frame`'s interface last said: a Browser
+  // placed in a Space opens its page's popups as Quick Windows there.
+  const auto space_in = [this, &profile](const DesktopFrame* frame) -> std::optional<std::string> {
+    DesktopBridge* bridge = frame ? BridgeFor(frame) : nullptr;
+    return bridge ? bridge->SpaceFor(profile) : std::nullopt;
+  };
+  // An off-the-record profile is private browsing's, whose Browsers belong to
+  // the private window while one of its Spaces holds that profile, and to no
+  // window once it has closed.
+  if (Profile* engine_profile = EngineBinding::Get().Profiles().Find(profile);
+      engine_profile && engine_profile->IsOffTheRecord()) {
+    DesktopFrame* frame = PrivateFrame();
+    const std::optional<std::string> space = space_in(frame);
+    if (!space) return std::nullopt;
+    return EngineBinding::WindowPlacement{frame->window(), *space};
+  }
+  // Crest is one window: an engine Browser joins the browser window in use,
+  // in the Space that holds its profile; every browser window shows the same
+  // Spaces. Before any interface has said, the core decides the Space when
+  // its first tab is offered.
+  DesktopFrame* in_use = BrowsingFrameInUse();
+  const std::string space = space_in(in_use).value_or(std::string());
+  DesktopFrame* frame = own_window ? OpenWindow() : in_use;
   if (!frame) return std::nullopt;
-  return EngineBinding::WindowPlacement{frame->window(), std::string()};
+  return EngineBinding::WindowPlacement{frame->window(), space};
 }
 
+// The window reserved for an engine Browser comes forward for its first tab.
+// Nothing embeds that tab yet, so the reservation alone names the window.
 void DesktopHost::PresentWindow(const EngineBinding::WindowPlacement& placement, bool focused) {
   if (DesktopFrame* frame = FrameFor(placement.window); frame && focused) frame->widget()->Activate();
 }
 
 // The interface embeds each page itself, and its <embed> goes blank when the
-// page's contents go, so the shell keeps nothing beside a page.
-void DesktopHost::ReleasePage(const std::string& page) {}
+// page's contents go, so the shell keeps nothing beside a page but which
+// window embeds it.
+void DesktopHost::ReleasePage(const std::string& page) {
+  embedders_.erase(page);
+}
 
 // TODO(crest): dock the inspector's contents into the page card it inspects.
 void DesktopHost::DockInspector(const std::string& page, content::WebContents* frontend) {}

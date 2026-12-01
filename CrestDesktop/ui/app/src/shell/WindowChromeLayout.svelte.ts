@@ -19,6 +19,7 @@ import { SpacePager } from "../spaces/SpacePager";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
+import { SidebarTreatments } from "./SidebarTreatments";
 import { WindowFrameState } from "./WindowFrameState";
 
 // #region Types
@@ -68,6 +69,9 @@ export class WindowChromeLayout {
 
     /** The current device appearance preferences. */
     public readonly appearance: Session["appearance"]["current"];
+
+    /** The appearance choices that dress the window's tabs, folders and address field. */
+    public readonly treatments: SidebarTreatments;
 
     /** Whether the shell frame has no rounded corners. */
     public readonly cornerless: boolean;
@@ -127,6 +131,7 @@ export class WindowChromeLayout {
     public constructor(opened: Session, source: ChromeLayoutSource, windowSidebar: WindowSidebar) {
         this.source = source;
         this.appearance = $derived(this.source.session.appearance.current);
+        this.treatments = new SidebarTreatments(opened.appearance);
         this.cornerless = $derived(WindowFrameState.isCornerless(this.source.session.shell));
         this.pageSeam = $derived(
             (this.appearance.windowBorderWidth * 1.5) / AppearanceNumber.windowBorderWidth.standard,

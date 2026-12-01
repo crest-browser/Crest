@@ -5,6 +5,12 @@ namespace CrestCore.Contracts;
 /// A menu built by the core: the ordered rows a platform presents.
 public sealed record MenuAnswer(IReadOnlyList<MenuRow> Rows);
 
+/// Crest's rows in a page's context menu, which a platform places around its
+/// engine's own rows: `Leading` ahead of them and `Trailing` after them, each
+/// group set off by a separator. When `LeadsWithNewTab`, the engine's row that
+/// opens the link in a new tab leads the menu, ahead of `Leading`.
+public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IReadOnlyList<MenuRow> Trailing, bool LeadsWithNewTab);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,

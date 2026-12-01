@@ -46,6 +46,13 @@ export class SidebarRowMotion {
             .join("; ");
     }
 
+    /** Describes the surface of a folder at `depth` as a style attribute. */
+    public static sectionPlacement(depth: number): string {
+        return Object.entries(SidebarLayout.sectionPlacement(depth))
+            .map(([name, value]) => `${name}: ${value}`)
+            .join("; ");
+    }
+
     /** Takes the before positions for disclosure, before asking the core. */
     public prepare(): void {
         this.disclosed = this.layout();

@@ -21,6 +21,8 @@
         space,
         address,
         displayAddress,
+        route,
+        oneLine,
         site,
         secure,
         resident,
@@ -33,6 +35,10 @@
         space: string;
         address: string;
         displayAddress: AddressLines | null;
+        /** The address's path as the device's address display shows it, or null. */
+        route: string | null;
+        /** Whether the path stands beside the site rather than under it. */
+        oneLine: boolean;
         site: AddressSiteSummary | null;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
@@ -50,7 +56,7 @@
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
 <div
-    class={`address-field${focused && morph?.handedOff ? " handed-off" : ""}${loading ? " loading" : ""}`}
+    class={`address-field${focused && morph?.handedOff ? " handed-off" : ""}${loading ? " loading" : ""}${oneLine ? " one-line" : ""}`}
     style:--field-accent={accent}
 >
     <span class="address-progress" aria-hidden="true"></span>
@@ -74,8 +80,8 @@
             <span class={`address-domain${address ? "" : " placeholder"}`}>
                 {displayAddress?.domain ?? SidebarLabel.addressPrompt.text}
             </span>
-            {#if displayAddress?.route}
-                <span class="address-route">{displayAddress.route}</span>
+            {#if route}
+                <span class="address-route">{route}</span>
             {/if}
         </AddressSwap>
     </button>

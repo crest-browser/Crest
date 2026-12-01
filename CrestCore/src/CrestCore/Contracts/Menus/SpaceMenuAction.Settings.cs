@@ -33,6 +33,16 @@ public sealed partial class SpaceMenuAction {
     public static readonly SpaceMenuAction MoveRight = Reordering(name: "moveRight", MenuLabel.MoveRight, symbol: "arrow.right",
         step: 1, offers: IsSubSpace);
 
+    /// Moves a Space one place to the left in the sidebar's Space switcher,
+    /// moving a whole group for a primary or within the group for a Sub-Space.
+    public static readonly SpaceMenuAction MovePickerLeft = Reordering(name: "movePickerLeft", MenuLabel.MoveLeft,
+        symbol: "arrow.left", step: -1, offers: _ => true);
+
+    /// Moves a Space one place to the right in the sidebar's Space switcher,
+    /// moving a whole group for a primary or within the group for a Sub-Space.
+    public static readonly SpaceMenuAction MovePickerRight = Reordering(name: "movePickerRight", MenuLabel.MoveRight,
+        symbol: "arrow.right", step: 1, offers: _ => true);
+
     /// Starts a Sub-Space after this Space, sharing its sign-ins, and opens
     /// it on its settings page with its name ready to type, as Settings does.
     public static readonly SpaceMenuAction NewSubSpace = Committing(name: "newSubSpace", MenuLabel.NewSubSpace,

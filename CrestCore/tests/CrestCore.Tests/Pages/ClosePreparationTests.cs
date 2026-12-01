@@ -31,6 +31,36 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([new CloseReady(request, Allowed: false)], app.Drain());
     }
 
+    /// Where questions are answered only through windows, as on Windows,
+    /// whether to quit with downloads in progress is the device's question:
+    /// a bare answer is refused, and any open window answers it.
+    [Fact]
+    public void AWindowAnswersWhetherToQuitWithDownloadsWhereOnlyWindowsAnswer() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Report(engine, new EngineDownloadChanged(Transfer(ProfileOf(app, workspace, fixture.Space), page,
+            EngineDownloadState.Downloading)));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        Assert.Equal(new PromptAnswerNeedsWindow(asked.PromptId),
+            Refusal(app, new AnswerQuitWithDownloads(asked.PromptId, Quits: false)));
+        var answered = app.Send(new AnswerWindowPrompt(window, new AnswerQuitWithDownloads(asked.PromptId, Quits: false)));
+        Assert.Contains(new CloseReady(request, Allowed: false), answered);
+    }
+
     [Fact]
     public void ClosingAWindowAsksOnlyThePagesThatGoWithIt() {
         var session = TwoSpaceSession();

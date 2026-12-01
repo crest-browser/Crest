@@ -10,6 +10,7 @@ import {
     type DeviceAppearanceChanged,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
+    type DownloadPreferencesChanged,
     type DownloadsRemoved,
     type DownloadUpdated,
     type EnginesChanged,
@@ -22,6 +23,7 @@ import {
     type HistoryEntryState,
     type InstalledExtensionsChanged,
     type LinkPreferencesChanged,
+    type OfferedWindowAdopted,
     type PageChanged,
     type PageOpened,
     type PageRemoved,
@@ -297,6 +299,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.closedTransientPages.add(change.pageId);
     }
 
+    /** Records a window a page asked for, which the core adopted as a Quick Window's page, until a window presents it. */
+    public offeredWindowAdopted(change: OfferedWindowAdopted): void {
+        this.state.adoptedWindows.set(change.pageId, change);
+    }
+
     /** Records a transient page promoted to a tab. */
     public transientPagePromoted(change: TransientPagePromoted): void {
         this.state.promotedTransientPages.set(change.pageId, change);
@@ -436,6 +443,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.links = change.preferences;
     }
 
+    /** Replaces where each Space's downloads go. */
+    public downloadPreferencesChanged(change: DownloadPreferencesChanged): void {
+        this.state.downloadPreferences = change.spaces;
+    }
+
     /** Replaces the device's appearance preferences. */
     public deviceAppearanceChanged(change: DeviceAppearanceChanged): void {
         this.state.appearance = change.appearance;
@@ -482,17 +494,16 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public cloudSyncAdvanced(): void {}
     public cloudTransportChanged(): void {}
     public contentRuleListsChanged(): void {}
-    /** The device's download preferences, not yet offered in the desktop window. */
-    public downloadPreferencesChanged(): void {}
     public downloadStarted(): void {}
     public enginePreferencesChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}
-    public offeredWindowAdopted(): void {}
     /** The device's page zoom preferences, not yet offered in the desktop window. */
     public pagePreferencesChanged(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}
+    /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
+    public protectedMediaUnplayable(): void {}
     public quitWithDownloadsAsked(): void {}
     /** The Mac opens What's New on crestbrowser.com; Windows has no release page yet. */
     public releaseNotesDue(): void {}

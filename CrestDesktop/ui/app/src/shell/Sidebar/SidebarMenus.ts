@@ -6,6 +6,7 @@ import {
     SelectionPreview,
     SidebarBackgroundMenu,
     SpaceHeaderMenu,
+    SpacePickerCrestMenu,
     SplitGroupContextMenu,
     SplitGroupMenuAction,
     SplitGroupMenuChoice,
@@ -14,6 +15,7 @@ import {
 
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
+import { PageTabSharing } from "../TabStatus/PageTabSharing.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
@@ -52,11 +54,12 @@ export class SidebarMenus {
     public tab(event: MouseEvent, spaceId: string, tabId: string): void {
         const { workspaceId, windowId } = this.session;
         const layoutDirection = this.presenter.layoutDirection;
+        const isShared = PageTabSharing.shared.tabTakesPart(this.session, tabId);
         this.row(
             event,
             spaceId,
             SidebarItem.tab(tabId),
-            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared: false }),
+            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared }),
         );
     }
 
@@ -94,6 +97,12 @@ export class SidebarMenus {
             anchor,
             SpaceHeaderMenu({ workspaceId, windowId, spaceId, tidyIsReady: false, canTidy: false }),
         );
+    }
+
+    /** The Space switcher crest's menu (Move Left / Move Right), right-clicked. */
+    public spacePickerCrest(event: MouseEvent, spaceId: string): void {
+        const { workspaceId, windowId } = this.session;
+        this.presenter.openAt(event, SpacePickerCrestMenu({ workspaceId, windowId, spaceId }));
     }
 
     /** The menu of the sidebar's empty area, right-clicked on the area itself rather than a row in it. */

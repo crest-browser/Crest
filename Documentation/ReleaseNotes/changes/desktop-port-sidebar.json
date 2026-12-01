@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "windows-back-forward-history-menus",
+      "category": "improved",
+      "message": "Right-click Back or Forward on Windows to pick a page from that tab's history, as on the Mac, or hold it down as in other Windows apps.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-link-hover-preview",
+      "category": "improved",
+      "message": "Resting the pointer on a link on Windows shows where it leads at the bottom of the page, as on the Mac.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-folder-close-all-tabs",
+      "category": "improved",
+      "message": "A folder's header on Windows closes its tabs together: a saved folder unloads its open pages, and a group or open folder archives its tabs, as on the Mac.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-drag-space-crests",
+      "category": "improved",
+      "message": "Drag a Space's crest in the Space switcher on Windows to reorder Spaces, or right-click it to move it left or right, as on the Mac.",
+      "platforms": ["windows"]
+    }
+  ]
+}

@@ -12,7 +12,8 @@
         symbol,
         guide = false,
         size,
-    }: { icon: string | null; symbol: string; guide?: boolean; size: number } = $props();
+        hidden = false,
+    }: { icon: string | null; symbol: string; guide?: boolean; size: number; hidden?: boolean } = $props();
 
     const model = new TabIconFaceModel({
         get icon() {
@@ -24,12 +25,15 @@
         get guide() {
             return guide;
         },
+        get replaced() {
+            return hidden;
+        },
     });
 </script>
 
 {#if model.emoji}
     <span
-        class="tab-icon tab-emoji"
+        class="{model.imageClass} tab-emoji"
         style:width="{size}px"
         style:height="{size}px"
         style:font-size="{size * 0.85}px"
@@ -39,10 +43,17 @@
     </span>
 {/if}
 {#if model.showsGuide}
-    <img class="tab-icon" src={crestIcon} width={size} height={size} alt="" />
+    <img class={model.imageClass} src={crestIcon} width={size} height={size} alt="" />
 {/if}
 {#if model.faviconUrl}
-    <img class="tab-icon" src={model.faviconUrl} width={size} height={size} alt="" onerror={() => model.markFailed()} />
+    <img
+        class={model.imageClass}
+        src={model.faviconUrl}
+        width={size}
+        height={size}
+        alt=""
+        onerror={() => model.markFailed()}
+    />
 {/if}
 {#if model.showsSymbol}
     <SymbolIcon name={symbol} {size} class={model.symbolClass} />

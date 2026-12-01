@@ -39,6 +39,10 @@ namespace crest {
 // installer, which waits for Crest to quit, installs, and opens Crest again.
 // A feed and an update come over https, or from this device for a local
 // build's test.
+//
+// The launch after an install settles it: Setup's leftover installer goes,
+// and a Setup that ran but left this build in place, as one that failed
+// after Crest quit does, is reported until the next install, its log kept.
 class DesktopUpdates {
  public:
   // update.json, as packaging writes it.
@@ -67,6 +71,21 @@ class DesktopUpdates {
   using ProgressCallback = base::RepeatingCallback<void(int64_t received, int64_t total)>;
   using OutcomeCallback = base::OnceCallback<void(Outcome)>;
 
+  // How the last install went, as the launch after it found it: nothing was
+  // installed since, the update installed, or Setup ran and failed, leaving
+  // the build that started it, `from_version`, and its log at `log`, if any.
+  struct InstallReport {
+    enum class Result {
+      kNone,
+      kInstalled,
+      kFailed,
+    };
+    Result result = Result::kNone;
+    std::string from_version;
+    base::FilePath log;
+  };
+  using InstallReportCallback = base::OnceCallback<void(const InstallReport&)>;
+
   static DesktopUpdates& Get();
 
   DesktopUpdates(const DesktopUpdates&) = delete;
@@ -80,6 +99,9 @@ class DesktopUpdates {
   // The feed `name`, such as appcast-windows.xml, from the folder the
   // settings name, as text, or none when it didn't arrive.
   void FetchFeed(const std::string& name, FeedCallback done);
+  // How the last install went, settled once per launch: the first call
+  // clears up after it, and every call hears the same report.
+  void LastInstall(InstallReportCallback done);
   // Downloads the installer at `url`, checks it, and runs it. `progress`
   // hears the download; `done` hears the outcome. One install runs at a time.
   void Install(const GURL& url,
@@ -106,6 +128,8 @@ class DesktopUpdates {
   ~DesktopUpdates();
 
   void SettingsRead(std::optional<Settings> settings);
+  void SettleInstall(const std::optional<Settings>& settings);
+  void InstallSettled(InstallReport report);
   void FetchFeedWith(const std::string& name, FeedCallback done, const std::optional<Settings>& settings);
   void FeedArrived(int load, std::optional<std::string> text);
   void InstallWith(GURL url,
@@ -136,6 +160,10 @@ class DesktopUpdates {
   std::map<int, Load> loads_;
   int next_load_ = 0;
   bool installing_ = false;
+  // The last install's report once settled, and who waits for it.
+  std::optional<InstallReport> install_report_;
+  std::vector<InstallReportCallback> install_report_waiting_;
+  bool settling_install_ = false;
   base::WeakPtrFactory<DesktopUpdates> weak_factory_{this};
 };
 

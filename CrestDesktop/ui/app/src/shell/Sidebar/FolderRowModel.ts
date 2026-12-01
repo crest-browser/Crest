@@ -1,16 +1,24 @@
 import { type FolderState, SidebarChromeLabel } from "@crest/contracts";
 
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { SpecialKey } from "../../core/SpecialKey";
+import { FolderClosing } from "./FolderClosing";
 
-/** Reactive inputs and toggle action supplied to a sidebar folder or group row. */
+// #region Types
+
+/** Reactive inputs and actions supplied to a sidebar folder or group row. */
 export interface FolderRowSource {
     readonly folder: FolderState;
     readonly renaming: boolean;
     toggle(event: MouseEvent | KeyboardEvent): void;
+    closeTabs(): void;
 }
 
+// #endregion
+
 /**
- * Presentation labels and keyboard activation for a sidebar folder or group row.
+ * Presentation labels, the close-all button and keyboard activation for a
+ * sidebar folder or group row, as the Mac's `BrowserFolderHeaderControl`.
  */
 export class FolderRowModel {
     // #region Variables
@@ -22,11 +30,26 @@ export class FolderRowModel {
         return this.source.folder.isGroup ? SidebarChromeLabel.groupName.text : SidebarChromeLabel.folderName.text;
     }
 
+    /** How the header's close-all button closes the folder's tabs. */
+    public get closing(): FolderClosing {
+        return FolderClosing.of(this.source.folder);
+    }
+
+    /** What assistive technologies call the close-all button. */
+    public get closeName(): string {
+        return this.closing.accessibleName(this.source.folder);
+    }
+
+    /** The folder's color, which its surface, tinted title and plain icon wear. */
+    public get tint(): string {
+        return BrandColorStyle.css(this.source.folder.displayColor);
+    }
+
     // #endregion
 
     // #region Constructors
 
-    /** Creates the lightweight presentation helper for one folder or group row. */
+    /** Creates the lightweight presentation model for one folder or group row. */
     public constructor(source: FolderRowSource) {
         this.source = source;
     }
@@ -41,6 +64,17 @@ export class FolderRowModel {
         if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
         event.preventDefault();
         this.source.toggle(event);
+    }
+
+    /** Keeps a press on the close-all button from lifting the row. */
+    public closePressed(event: PointerEvent): void {
+        event.stopPropagation();
+    }
+
+    /** Closes the folder's tabs without toggling the row underneath. */
+    public closeClicked(event: MouseEvent): void {
+        event.stopPropagation();
+        this.source.closeTabs();
     }
 
     // #endregion

@@ -9,7 +9,9 @@ import type { WindowCommands } from "./WindowCommands";
  * The few keys a window answers itself rather than through one of the core's
  * commands: Ctrl+, opens Settings, as Windows' apps open theirs, and a page
  * that uses the keys keeps them; Esc closes a Peek, which the window holds
- * while one shows, before the Peek's page or any other has it.
+ * while one shows, before the Peek's page or any other has it; and Alt
+ * pressed and let go on its own, which the shell hears itself and names
+ * `showAppMenu`, opens the window's application menu, as Windows apps do.
  */
 export class InterfaceShortcut {
     // #region Static Variables
@@ -28,9 +30,14 @@ export class InterfaceShortcut {
         (commands) => commands.closePeek(),
     );
 
+    public static readonly showAppMenu = new InterfaceShortcut("showAppMenu", null, false, (commands) =>
+        commands.showAppMenu(),
+    );
+
     public static readonly all: readonly InterfaceShortcut[] = [
         InterfaceShortcut.openSettings,
         InterfaceShortcut.closePeek,
+        InterfaceShortcut.showAppMenu,
     ];
 
     // #endregion
@@ -40,8 +47,8 @@ export class InterfaceShortcut {
     /** The name the shell reports when the keys are pressed. */
     public readonly name: string;
 
-    /** The keys as the shell binds them. */
-    public readonly shortcut: ShellShortcut;
+    /** The keys as the shell binds them, none or one: the shell hears Alt on its own itself. */
+    public readonly bindings: readonly ShellShortcut[];
 
     private readonly perform: (commands: WindowCommands) => void;
 
@@ -51,21 +58,25 @@ export class InterfaceShortcut {
 
     private constructor(
         name: string,
-        keys: ShortcutKeys,
+        keys: ShortcutKeys | null,
         beforePage: boolean,
         perform: (commands: WindowCommands) => void,
     ) {
         this.name = name;
-        this.shortcut = {
-            command: name,
-            key: keys.code ?? 0,
-            control: keys.control,
-            shift: keys.shift,
-            alt: keys.alt,
-            beforePage,
-            secondPress: false,
-            yieldsToText: false,
-        };
+        this.bindings = keys
+            ? [
+                  {
+                      command: name,
+                      key: keys.code ?? 0,
+                      control: keys.control,
+                      shift: keys.shift,
+                      alt: keys.alt,
+                      beforePage,
+                      secondPress: false,
+                      yieldsToText: false,
+                  },
+              ]
+            : [];
         this.perform = perform;
     }
 

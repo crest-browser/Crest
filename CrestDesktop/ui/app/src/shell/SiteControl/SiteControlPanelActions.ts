@@ -1,6 +1,7 @@
 import {
     ClearPageSiteData,
     ReloadPage,
+    ShortcutCommand,
     type SiteBlockingReading,
     type SiteControlButton,
     type SiteControlDataAction,
@@ -14,6 +15,7 @@ import { WindowSettings } from "../../settings/WindowSettings";
 import { WindowNotices } from "../../WindowNotices";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
+import { WindowCommands } from "../WindowCommands";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
 import { SiteControlQuickAction } from "./SiteControlQuickAction";
@@ -74,6 +76,11 @@ export class SiteControlPanelActions {
     /** Saves the permission for this notice before the blocked-popup handler asks the engine to open it. */
     public allow(notice: PagePopupNotice): void {
         void BlockedPopups.shared.allow(this.session.core, notice);
+    }
+
+    /** Copies the page's link, as the QR code's Copy Link runs the Mac's Copy Link command. */
+    public copyLink(): void {
+        WindowCommands.of(this.session)?.run(ShortcutCommand.copyPageLink);
     }
 
     /** Opens the normal native certificate viewer. */

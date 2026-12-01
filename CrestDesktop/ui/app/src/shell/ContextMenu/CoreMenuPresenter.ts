@@ -5,6 +5,7 @@ import {
     type InterfaceLayoutDirection,
     type MenuAnswer,
     type MenuChoice,
+    type MenuRow,
     type Query,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -12,6 +13,7 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../../Session";
 import { CoreMenuLines } from "./CoreMenuLines";
 import type { MenuLayer, MenuPoint } from "./MenuLayer.svelte";
+import type { MenuLine } from "./MenuLine";
 
 // #region Types
 
@@ -78,13 +80,30 @@ export class CoreMenuPresenter {
 
     // #region Actions - Presenting
 
-    /** Asks the core `question` and shows its rows at `point`; answers once the menu has gone. */
-    public async open(point: MenuPoint, question: MenuQuestion, scope?: MenuChoiceScope): Promise<void> {
+    /**
+     * Asks the core `question` and shows its rows at `point`, with the keys
+     * starting on row `highlighted`, or on none; answers once the menu has gone.
+     */
+    public async open(
+        point: MenuPoint,
+        question: MenuQuestion,
+        scope?: MenuChoiceScope,
+        highlighted = -1,
+    ): Promise<void> {
         if (scope && !scope.isCurrent) return;
         const menu = await this.session.core.query(question);
         if (scope && !scope.isCurrent) return;
         const lines = scope ? new CoreMenuLines(this, scope) : this.lines;
-        await this.layer.present(point, lines.of(menu.rows));
+        await this.layer.present(point, lines.of(menu.rows), highlighted);
+    }
+
+    /**
+     * The lines that show `rows`, which the core answered as part of a menu
+     * the window puts together with rows of another's, as a page's context
+     * menu holds its engine's; choosing one sends its choice as `open`'s do.
+     */
+    public linesOf(rows: readonly MenuRow[]): MenuLine[] {
+        return this.lines.of(rows);
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
@@ -98,6 +117,21 @@ export class CoreMenuPresenter {
     public openBelow(anchor: Element, question: MenuQuestion, gap = 0, scope?: MenuChoiceScope): void {
         const bounds = anchor.getBoundingClientRect();
         void this.open({ clientX: bounds.left, clientY: bounds.bottom + gap }, question, scope);
+    }
+
+    /**
+     * Shows the menu `question` answers below `anchor`, `gap` pixels under its
+     * edge, with the keys starting on its first row when `highlightsFirst`, as
+     * a menu opened from the keyboard does; answers once the menu has gone.
+     */
+    public showBelow(anchor: Element, question: MenuQuestion, gap = 0, highlightsFirst = false): Promise<void> {
+        const bounds = anchor.getBoundingClientRect();
+        return this.open(
+            { clientX: bounds.left, clientY: bounds.bottom + gap },
+            question,
+            undefined,
+            highlightsFirst ? 0 : -1,
+        );
     }
 
     // #endregion

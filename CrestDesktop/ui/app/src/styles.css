@@ -176,8 +176,10 @@ button {
 /* A Space's look: the window's, and each sidebar page's and card's own, which
    slide in their own Space's look as the pager moves between two. */
 .browser-window.reads-light,
+.quick-window.reads-light,
 .space-page.reads-light,
-.space-content-page.reads-light {
+.space-content-page.reads-light,
+.look-preview-window.reads-light {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
@@ -191,11 +193,17 @@ button {
     /* The Mac's regular glass over a dark look, as B15's Show more tabs. */
     --sidebar-glass: rgb(58 58 60 / 0.5);
     --sidebar-glass-hover: rgb(74 74 76 / 0.56);
+    /* A tinted folder title over a dark look: its face lifted toward white
+     (BrandColor.folderTitleColor(onDarkBackground: true)). */
+    --folder-title-mix: 73%;
+    --folder-title-lift: white;
 }
 
 .browser-window.reads-dark,
+.quick-window.reads-dark,
 .space-page.reads-dark,
-.space-content-page.reads-dark {
+.space-content-page.reads-dark,
+.look-preview-window.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
     --fg-secondary: rgb(23 34 56 / 0.6);
@@ -205,6 +213,9 @@ button {
     --field: rgb(226 233 224 / 0.5);
     --sidebar-glass: rgb(255 255 255 / 0.55);
     --sidebar-glass-hover: rgb(255 255 255 / 0.7);
+    /* Over a light look, the face darkened toward black. */
+    --folder-title-mix: 68%;
+    --folder-title-lift: black;
 }
 
 /* The sidebar's place, as the Mac's: a column beside the page while docked;
@@ -1333,6 +1344,20 @@ button {
     padding-inline-end: var(--crest-space-medium);
 }
 
+.navigation-history-control {
+    display: inline-flex;
+    -webkit-app-region: no-drag;
+}
+
+/* What opens the window's application menu, at the title bar's leading
+   end, where the Mac's menu bar begins. */
+.title-bar-leading {
+    display: flex;
+    align-items: center;
+    margin-inline-end: auto;
+    padding-inline-start: var(--crest-space-small);
+}
+
 .chrome-button.navigation-button {
     width: 30px;
     height: 30px;
@@ -2028,6 +2053,34 @@ button {
     text-align: center;
     font-size: calc(10px * var(--tab-content-scale, 1));
     color: var(--fg-secondary);
+    transition: opacity 100ms ease-in-out;
+}
+
+/* A folder or group header's close-all button, as the Mac's
+   BrowserFolderCloseAllButton: shown on hover at the header's end, 6px in as
+   a tab's control is, over the tab count, and leaving a group's title room. */
+.folder-close-all {
+    position: absolute;
+    inset-inline-end: 6px;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+.folder-row:hover > .folder-close-all,
+.folder-row:focus-within > .folder-close-all {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.folder-row.has-close-all:hover > .folder-count,
+.folder-row.has-close-all:focus-within > .folder-count {
+    opacity: 0;
+}
+
+.group-row.has-close-all:hover > .row-title,
+.group-row.has-close-all:focus-within > .row-title {
+    padding-inline-end: 28px;
 }
 
 .sidebar-row:hover {
@@ -2366,6 +2419,11 @@ button {
     border-radius: 4px;
 }
 
+/* A tab's status badge shows in the icon's place, as the person chose. */
+.tab-icon.status-replaced {
+    visibility: hidden;
+}
+
 /* A site without an icon of its own wears the engine's default globe, grey
    in the device's appearance, as the Mac's tabs show it. */
 :root {
@@ -2544,8 +2602,8 @@ button {
     pointer-events: none;
 }
 
-/* A menu, on the flyout Site Controls wear, in the scheme of what it opens
-   over: each row has its icon, as every menu row on the Mac does, then its
+/* A menu, and an engine's bar over a page, on the flyout Site Controls wear,
+   in the scheme of what it opens over: each row has its icon, as every menu row on the Mac does, then its
    title and, at the trailing edge, its keys or the chevron of its submenu.
    The layer under it takes the press that closes it. */
 .context-menu-layer {
@@ -2554,7 +2612,8 @@ button {
     z-index: 80;
 }
 
-:root[data-appearance="dark"] .context-menu {
+:root[data-appearance="dark"] .context-menu,
+:root[data-appearance="dark"] .engine-info-bar {
     --prompt-surface: rgb(43 42 41);
     --prompt-ink: rgb(255 255 255 / 0.9);
     --prompt-ink-secondary: rgb(255 255 255 / 0.55);
@@ -2563,7 +2622,8 @@ button {
     --site-tile-hover: rgb(255 255 255 / 0.09);
 }
 
-:root[data-appearance="light"] .context-menu {
+:root[data-appearance="light"] .context-menu,
+:root[data-appearance="light"] .engine-info-bar {
     --prompt-surface: rgb(246 245 243);
     --prompt-ink: rgb(0 0 0 / 0.85);
     --prompt-ink-secondary: rgb(0 0 0 / 0.5);
@@ -2876,6 +2936,11 @@ button {
     overflow: hidden;
 }
 
+/* When every Space fits, let a lifted crest scale and float above the track without clipping. */
+.space-picker-lane:not(.overflows) {
+    overflow: visible;
+}
+
 /* The track: a well recessed into the sidebar, its black's strength set from
    the picker's tone over each Space's sidebar (SpaceSwitcher.svelte). */
 .space-picker-track {
@@ -2896,6 +2961,30 @@ button {
     padding: 0;
     border: 0;
     background: none;
+    user-select: none;
+}
+
+.space-segment.reordering-neighbor,
+.space-picker-selection.reordering-neighbor {
+    transition: transform var(--crest-drag-source-duration) var(--crest-drag-source-easing);
+}
+
+.space-segment.lifted-space {
+    z-index: 2;
+    transition: none;
+    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.28));
+}
+
+.space-picker-selection.reordering-lifted {
+    z-index: 1;
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .space-segment.reordering-neighbor,
+    .space-picker-selection.reordering-neighbor {
+        transition: none;
+    }
 }
 
 .space-segment > * {
@@ -3316,6 +3405,7 @@ button {
 .browser-window.reads-light .site-control-panel,
 .browser-window.reads-light .permission-prompt,
 .browser-window.reads-light .notice,
+.browser-window.reads-light .link-hover-preview,
 .browser-window.reads-light .context-menu {
     --prompt-surface: rgb(43 42 41);
     --prompt-ink: rgb(255 255 255 / 0.9);
@@ -3325,6 +3415,8 @@ button {
     --site-tile-hover: rgb(255 255 255 / 0.075);
     --site-tile: rgb(255 255 255 / 0.165);
     --site-accent: rgb(var(--crest-accent-dark));
+    --site-qr-surface: rgb(255 255 255);
+    --site-qr-ink: rgb(0 0 0);
     --site-success: rgb(134 196 142);
     --site-warning: rgb(236 190 92);
     --site-danger: rgb(238 106 92);
@@ -3333,6 +3425,7 @@ button {
 .browser-window.reads-dark .site-control-panel,
 .browser-window.reads-dark .permission-prompt,
 .browser-window.reads-dark .notice,
+.browser-window.reads-dark .link-hover-preview,
 .browser-window.reads-dark .context-menu {
     --prompt-surface: rgb(246 245 243);
     --prompt-ink: rgb(0 0 0 / 0.85);
@@ -3342,6 +3435,8 @@ button {
     --site-tile: rgb(0 0 0 / 0.06);
     --site-tile-hover: rgb(0 0 0 / 0.04);
     --site-accent: rgb(var(--crest-accent-light));
+    --site-qr-surface: rgb(255 255 255);
+    --site-qr-ink: rgb(0 0 0);
     --site-success: rgb(47 112 66);
     --site-warning: rgb(138 90 8);
     --site-danger: rgb(178 50 37);
@@ -3704,11 +3799,43 @@ button {
         0 8px 32px rgb(0 0 0 / 0.16);
 }
 
-.notice span {
+.notice.has-action {
+    pointer-events: auto;
+}
+
+.notice > span {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
+}
+
+/* The one borderless action a notice may offer, in Crest's accent, as
+   BrowserNoticeView draws it. */
+.notice-action {
+    flex: none;
+    margin-inline-start: var(--crest-space-extraSmall);
+    margin-inline-end: -6px;
+    padding: 2px 6px;
+    border-radius: var(--crest-radius-compact);
+    color: var(--site-accent);
+    white-space: nowrap;
+    transition:
+        background 100ms ease-in-out,
+        opacity 100ms ease-in-out;
+}
+
+.notice-action:hover {
+    background: var(--site-tile-hover);
+}
+
+.notice-action:active {
+    opacity: 0.6;
+}
+
+.notice-action:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: 2px;
 }
 
 /* A download in the Downloads list: what it is doing and what can be done with it. */
@@ -3882,6 +4009,53 @@ button {
 /* An embedded page draws its own surface over the card's white. */
 embed.page-frame {
     background: none;
+}
+
+/* BrowserLinkHoverPreview: destination of a hovered link at the bottom-left
+   corner of the page card on Crest's floating flyout surface. */
+.link-hover-preview {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 2;
+    max-width: min(560px, calc(100% - 24px));
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--prompt-surface);
+    color: var(--prompt-ink);
+    box-shadow:
+        0 0 0 0.5px var(--flyout-edge),
+        0 8px 32px rgb(0 0 0 / 0.16);
+    font: 400 11px/1.35 var(--crest-font-system);
+    direction: ltr;
+    text-align: left;
+    pointer-events: none;
+    user-select: none;
+}
+
+.link-hover-text.collapsed {
+    display: flex;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.link-hover-head {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.link-hover-tail {
+    flex: 0 0 auto;
+}
+
+.link-hover-text.expanded {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+    overflow-wrap: anywhere;
 }
 
 /* Find in page, as the Mac floats it over the page's top trailing corner: a
@@ -5433,4 +5607,189 @@ embed.page-frame {
     display: block;
     padding: 8px;
     opacity: 0.65;
+}
+
+/* The tab and pin treatments the person chooses in Appearance, as the Mac's
+   BrowserTabAppearanceSurface lays them (SidebarTreatments.ts): an accent
+   edge on every pin or every tab, an accent outline on the selected tab, a
+   pin's resting fill, a glow round the selection, and a hover that takes
+   some of the accent. */
+.borders-every-tab .tab-row:not(.selected) {
+    box-shadow: inset 0 0 0 1px var(--chrome-accent);
+}
+
+.outlines-selected-tabs .row-selection,
+.borders-every-tab.paper-selection .row-selection {
+    box-shadow:
+        inset 0 0 0 1px var(--chrome-accent),
+        0 1px 2px rgb(23 34 56 / 0.16);
+}
+
+.borders-pins .pin-ring {
+    opacity: 1;
+}
+
+.pin-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(
+        in srgb,
+        var(--pin-accent, var(--default-favicon)) calc(var(--pin-fill, 0) * 20%),
+        transparent
+    );
+    pointer-events: none;
+}
+
+.glows-selection .row-selection::after,
+.glows-selection .pinned-tile.selected .pin-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    box-shadow: 0 0 10px 2px
+        color-mix(in srgb, var(--pin-accent, var(--chrome-accent)) calc(var(--pin-glow, 0) * 60%), transparent);
+    pointer-events: none;
+}
+
+.tints-hover .sidebar-row:not(.selected):hover {
+    background: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--chrome-accent) calc(var(--hover-fill, 0) * 100%), rgb(var(--primary-rgb)))
+            calc(var(--crest-opacity-hover) * 100%),
+        transparent
+    );
+}
+
+/* A folder's or group's surface round its header and everything it shows,
+   as the Mac's BrowserFolderSectionSurface: its color washed in on hover, or
+   always where the person keeps highlights, with an edge in its color where
+   they keep borders, inset and rounded as a row at its depth. */
+.folder-section {
+    position: relative;
+    isolation: isolate;
+}
+
+.folder-section::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--section-inset, 0px);
+    z-index: -1;
+    border-radius: max(9px, calc(13px - 4px * var(--section-depth, 0)));
+    background: color-mix(in srgb, var(--folder-tint) 12%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-in-out;
+}
+
+.folder-section:hover::before,
+.folders-always-visible .folder-section:not(.group)::before,
+.groups-always-visible .folder-section.group::before {
+    opacity: 1;
+}
+
+.folders-show-borders .folder-section:not(.group)::before,
+.groups-show-borders .folder-section.group::before {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--folder-tint) 50%, transparent);
+}
+
+/* Where highlights always show, a hover washes the surface a little more. */
+.folders-always-visible .folder-section:not(.group):hover::before,
+.groups-always-visible .folder-section.group:hover::before {
+    background:
+        linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0),
+        color-mix(in srgb, var(--folder-tint) 12%, transparent);
+}
+
+/* A folder's or group's count, its tinted title and its plain icon, each as
+   the person chooses for its kind (BrowserFolderKind). */
+.folder-row:not(.group-row) .folder-count,
+.group-row .folder-count {
+    display: none;
+}
+
+.folders-show-counts .folder-row:not(.group-row) .folder-count,
+.groups-show-counts .group-row .folder-count {
+    display: block;
+}
+
+.folders-tint-title .folder-row:not(.group-row) :is(.row-title, .folder-plain-glyph),
+.groups-tint-title .group-row .row-title {
+    color: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--folder-tint) 88%, white) var(--folder-title-mix),
+        var(--folder-title-lift)
+    );
+}
+
+.folder-plain-glyph {
+    display: none;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--fg);
+}
+
+.folders-icon-only .folder-artwork.has-glyph {
+    display: none;
+}
+
+.folders-icon-only .folder-plain-glyph {
+    display: grid;
+}
+
+/* The address field's fill and edge in its accent, as the Mac's
+   BrowserSidebarAddressFieldSurface, and the address on one line or the site
+   alone. */
+.address-field {
+    background:
+        linear-gradient(color-mix(in srgb, var(--field-accent) calc(var(--address-fill, 0) * 40%), transparent) 0 0),
+        var(--field);
+    box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
+}
+
+.address-field.one-line .address-summary > .address-swap {
+    flex-direction: row;
+    gap: 0;
+}
+
+.address-field.one-line .address-domain:not(:last-child) {
+    flex: none;
+    max-width: 70%;
+}
+
+.address-field.one-line .address-route {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-top: 0;
+    font: 400 12px/15px var(--crest-font-system);
+}
+
+/* The palette, the address field's editor, rings itself in the accent where
+   the person chooses, and tints its selected row in the Space's accent
+   (BrowserCommandPaletteRowSurface). */
+.address-accent-editing .palette-card {
+    outline: 1px solid var(--chrome-accent);
+    outline-offset: -1px;
+}
+
+.palette-space-accent .palette-row.selected {
+    background: linear-gradient(color-mix(in srgb, var(--chrome-accent) 22%, transparent) 0 0), var(--crest-paper);
+    box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--chrome-accent) 45%, transparent),
+        0 1px 1.5px rgb(23 34 56 / 0.16);
+}
+
+/* The icon of a tab in the Appearance preview, in a box the size of a row's
+   icon. */
+.tab-status-host {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: var(--badge-icon, 18px);
 }
