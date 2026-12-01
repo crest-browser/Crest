@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "windows-space-lock-verifies-first",
+    "development": "mac-jobs-on-the-mac-runner-again",
     "nightly": "windows-camera-microphone-allow"
   }
 }
