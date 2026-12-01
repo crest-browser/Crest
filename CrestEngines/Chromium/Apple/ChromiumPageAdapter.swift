@@ -147,8 +147,11 @@
 
         // MARK: - Actions - Picture in Picture
 
-        func requestAutomaticEntry(for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger) {
-            coordinator.request(from: self, for: trigger)
+        func requestAutomaticEntry(
+            for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger,
+            authorize: @escaping @MainActor () -> Bool
+        ) {
+            coordinator.request(from: self, for: trigger, authorize: authorize)
         }
         func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void) {
             coordinator.returnToSource(self)

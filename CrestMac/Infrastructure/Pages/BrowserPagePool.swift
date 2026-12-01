@@ -1098,13 +1098,8 @@ final class BrowserPagePool:
         let departures = ([activeTabID].compactMap { $0 } + presentedTabIDs)
             .filter { departed.contains($0) }
         var requested: Set<UUID> = []
-        for tabID in departures
-        where requested.insert(tabID).inserted
-            && !runtimeStore.isPresented(tabID, outside: windowID)
-        {
-            guard let page = tabRuntimes[tabID]?.page, let pictureInPicture = page.pictureInPicture,
-                allowsAutomaticPictureInPicture(page)
-            else { continue }
+        for tabID in departures where requested.insert(tabID).inserted {
+            guard let page = tabRuntimes[tabID]?.page, let pictureInPicture = page.pictureInPicture else { continue }
             // Floating the video ends its full screen. With the sidebar
             // reveal on, a full-screen page keeps it while the window shows a
             // Space the page does not serve, and takes over again when the
@@ -1118,7 +1113,10 @@ final class BrowserPagePool:
             }
             DiagnosticLog.pages.notice(
                 "Tab \(tabID) leaves window \(windowID); its video may float in Picture in Picture")
-            pictureInPicture.requestAutomaticEntry(for: .tabSwitch)
+            pictureInPicture.requestAutomaticEntry(for: .tabSwitch) { [weak self, weak page] in
+                guard let self, let page, !runtimeStore.isPresented(tabID, outside: windowID) else { return false }
+                return allowsAutomaticPictureInPicture(page, tabID: tabID)
+            }
         }
     }
 
@@ -1128,18 +1126,19 @@ final class BrowserPagePool:
         for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger,
         access: BrowserSpaceAccessController
     ) {
-        guard isWindowOpen, let focused = activeTabID, browser.shownTab?.id == focused,
-            let shown = browser.shownSpace, !access.isLocked(shown)
-        else { return }
+        guard let focused = activeTabID else { return }
         let cards = [focused] + presentedTabIDs.filter { $0 != focused }
         for tabID in cards {
-            guard let page = presentedPage(for: tabID),
-                let source = browser.spaceModel(page.spaceID), !access.isLocked(source),
-                !browser.family.activeSpaceDeletions.contains(source.id),
-                host.serves(page, tabID: tabID, spaceID: shown.id, profileID: shown.profileID),
-                allowsAutomaticPictureInPicture(page)
-            else { continue }
-            page.pictureInPicture?.requestAutomaticEntry(for: trigger)
+            guard let page = presentedPage(for: tabID) else { continue }
+            page.pictureInPicture?.requestAutomaticEntry(for: trigger) { [weak self, weak page, weak access] in
+                guard let self, let page, let access,
+                    activeTabID == focused, browser.shownTab?.id == focused, presentedPage(for: tabID) === page,
+                    let shown = browser.shownSpace, !access.isLocked(shown),
+                    let source = browser.spaceModel(page.spaceID), !access.isLocked(source),
+                    host.serves(page, tabID: tabID, spaceID: shown.id, profileID: shown.profileID)
+                else { return false }
+                return allowsAutomaticPictureInPicture(page, tabID: tabID)
+            }
         }
     }
 
@@ -1163,7 +1162,12 @@ final class BrowserPagePool:
         }
     }
 
-    private func allowsAutomaticPictureInPicture(_ page: BrowserPage) -> Bool {
+    /// The coordinator asks the page pool again when an earlier PiP session
+    /// ends and a queued departure can run.
+    private func allowsAutomaticPictureInPicture(_ page: BrowserPage, tabID: UUID) -> Bool {
+        guard isWindowOpen, host.residentTabIDs.contains(tabID), tabRuntimes[tabID]?.page === page,
+            !browser.family.activeSpaceDeletions.contains(page.spaceID)
+        else { return false }
         guard let origin = page.live.displayURL.flatMap(SiteOrigin.init(url:)) else { return true }
         return page.permissionCenter.decision(
             for: .automaticPictureInPicture, origin: origin, in: page.spaceID

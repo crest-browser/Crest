@@ -32,6 +32,7 @@ final class BrowserAutomaticPictureInPictureCoordinator {
         weak var client: (any BrowserAutomaticPictureInPictureClient)?
         let trigger: Trigger
         let awaitsEntry: Bool
+        let authorize: @MainActor () -> Bool
     }
 
     // MARK: - Variables
@@ -65,13 +66,17 @@ final class BrowserAutomaticPictureInPictureCoordinator {
         clients.add(client)
     }
 
-    func request(from client: any BrowserAutomaticPictureInPictureClient, for trigger: Trigger) {
-        guard isEnabled(trigger) else { return }
+    func request(
+        from client: any BrowserAutomaticPictureInPictureClient,
+        for trigger: Trigger,
+        authorize: @escaping @MainActor () -> Bool
+    ) {
+        guard isEnabled(trigger), authorize() else { return }
         let isActive = client.isPictureInPictureActive
         if returningClient === client, pendingClient === client || isActive {
             // A new departure can arrive before the previous entry or return
             // settles. Keep only the latest request from that source.
-            departure = Departure(client: client, trigger: trigger, awaitsEntry: !isActive)
+            departure = Departure(client: client, trigger: trigger, awaitsEntry: !isActive, authorize: authorize)
             return
         }
 
@@ -114,7 +119,7 @@ final class BrowserAutomaticPictureInPictureCoordinator {
         returningClient = nil
         guard let departure, departure.client === client else { return }
         self.departure = nil
-        request(from: client, for: departure.trigger)
+        request(from: client, for: departure.trigger, authorize: departure.authorize)
     }
 
     func cancel(_ client: any BrowserAutomaticPictureInPictureClient) {
