@@ -5,13 +5,18 @@ import {
     messageOfRejection,
     PortabilityAction,
     PromptLabel,
+    ProtectedSpaceExportUnavailable,
     ReadArchive,
     SettingsLabel,
+    SetupLabel,
     type SpaceState,
     TextFormat,
+    TextJoinStyle,
+    WorkspaceAllowsProtectedExport,
 } from "@crest/contracts";
 import { CoreRejection, type ShellTransport } from "@crest/core-client";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { WindowNotices } from "../WindowNotices";
@@ -31,6 +36,7 @@ export class DataPortabilityModel {
     // #region Variables
 
     private readonly session: Session;
+    private readonly exportAnswer: CoreAnswer<WorkspaceAllowsProtectedExport>;
     private readonly access = SpaceAccess.shared;
     private pending = $state(false);
     private progress = $state("");
@@ -48,15 +54,20 @@ export class DataPortabilityModel {
         return spaces.filter((space) => space.settings.requiresAuthentication);
     });
 
-    public readonly lockedSpaces = $derived.by(
-        () => (
-            this.session.coreVersion,
-            this.protectedSpaces.filter((space) => this.access.isLocked(this.session.core, space))
-        ),
+    public readonly exportUnavailable = $derived.by(() =>
+        this.exportAnswer.current === false ? messageOfRejection(ProtectedSpaceExportUnavailable()) : null,
     );
 
+    public readonly lockedSpaces = $derived.by(() => {
+        if (this.exportAnswer.current !== true) return [];
+        this.session.coreVersion;
+        return this.protectedSpaces.filter((space) => this.access.isLocked(this.session.core, space));
+    });
+
     /** Keep room for the instructions and up to three Space rows across lock changes. */
-    public readonly reservedRows = $derived(Math.min(this.protectedSpaces.length, 3) + 1);
+    public readonly reservedRows = $derived.by(() =>
+        this.exportAnswer.current === true ? Math.min(this.protectedSpaces.length, 3) + 1 : 1,
+    );
 
     public readonly isVerifying = $derived.by(() => this.access.useIsVerifying(this.session));
     public readonly unlockInProgress = $derived.by(
@@ -73,6 +84,9 @@ export class DataPortabilityModel {
 
     public constructor(session: Session) {
         this.session = session;
+        this.exportAnswer = new CoreAnswer(session, () =>
+            WorkspaceAllowsProtectedExport({ workspaceId: session.workspaceId }),
+        );
     }
 
     // #endregion
@@ -80,7 +94,7 @@ export class DataPortabilityModel {
     // #region Actions - Space access
 
     public hides(action: PortabilityAction): boolean {
-        return action.exportFormat !== null && this.lockedSpaces.length > 0;
+        return action.exportFormat !== null && (this.exportAnswer.current !== true || this.lockedSpaces.length > 0);
     }
 
     public unlockLabel(space: SpaceState): string {
@@ -155,7 +169,19 @@ export class DataPortabilityModel {
         await core.send(ImportSpaces({ workspaceId, windowId, spaces }));
         const tabs = spaces.reduce((count, space) => count + space.tabs.length, 0);
         const history = spaces.reduce((count, space) => count + space.history.length, 0);
-        const message = `Imported ${spaces.length} Spaces, ${tabs} tabs, and ${history} history entries.`;
+        const format = TextFormat.shared;
+        const counts = format.join(TextJoinStyle.conjunction, [
+            format.plural({ one: SetupLabel.importOneSpace.text, other: SetupLabel.importSpaces.text }, spaces.length, [
+                spaces.length,
+            ]),
+            format.plural({ one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text }, tabs, [tabs]),
+            format.plural(
+                { one: SettingsLabel.importedOneHistoryEntry.text, other: SettingsLabel.importedHistoryEntries.text },
+                history,
+                [history],
+            ),
+        ]);
+        const message = format.format(SettingsLabel.importedBrowserData.text, [counts]);
         // Import switches to the first new Space, so the notice follows the window out of Settings.
         WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
     }

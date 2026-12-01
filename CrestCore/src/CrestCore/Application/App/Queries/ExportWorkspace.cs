@@ -27,12 +27,15 @@ public sealed record ExportWorkspace(Guid WorkspaceId, ExportFormat Format) : Qu
         SessionState session;
         lock (app.Gate) {
             session = app.Device.Workspace(WorkspaceId).Exported();
-            if (!app.Device.Platform.CanRevokePreparedExportOnSpaceLock
-                && session.Spaces.Any(space => space.Settings.RequiresAuthentication))
+            if (!AllowsProtectedExport(app.Device.Platform, session))
                 throw new Rejected(new ProtectedSpaceExportUnavailable());
         }
         return app.Portability.Export(session, Format);
     }
+
+    /// Whether this device can use its save flow for the workspace's protected Spaces.
+    internal static bool AllowsProtectedExport(DevicePlatform platform, SessionState session) =>
+        platform.CanRevokePreparedExportOnSpaceLock || !session.Spaces.Any(space => space.Settings.RequiresAuthentication);
 
     #endregion
 }

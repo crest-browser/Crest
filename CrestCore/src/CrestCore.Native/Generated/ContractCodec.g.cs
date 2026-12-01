@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xba, 0x5f, 0x4b, 0x29, 0xc1, 0x70, 0x19, 0x8a, 0x24, 0x9e, 0xca, 0xa6, 0xd2, 0x3d, 0xfe, 0x20, 0x0c, 0x85, 0x4a, 0x29, 0x31, 0xcf, 0xf3, 0x1a, 0x15, 0xd5, 0xfc, 0x61, 0xa3, 0x90, 0xcf, 0x90
+        0xcb, 0x67, 0x36, 0x0e, 0x61, 0xaa, 0x22, 0xd6, 0x47, 0x3c, 0xe3, 0x1c, 0x02, 0x38, 0x1b, 0x53, 0xf1, 0x77, 0xe7, 0x44, 0xa5, 0xe5, 0x8a, 0xe5, 0x8b, 0xd6, 0x49, 0x32, 0xb1, 0xf1, 0x3f, 0x28
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -3492,7 +3492,8 @@ public static class ContractCodec {
             case 191: return ReadWindowCloseQuits(reader);
             case 192: return ReadWindowPromptQueue(reader);
             case 193: return ReadWindowToReopen(reader);
-            case 194: return ReadWriteCodeSetup(reader);
+            case 194: return ReadWorkspaceAllowsProtectedExport(reader);
+            case 195: return ReadWriteCodeSetup(reader);
             default: throw new WireFormatException($"Unknown Query tag {tag}.");
         }
     }
@@ -4277,8 +4278,12 @@ public static class ContractCodec {
                 writer.WriteTag(193);
                 WriteWindowToReopen(writer, member);
                 break;
-            case WriteCodeSetup member:
+            case WorkspaceAllowsProtectedExport member:
                 writer.WriteTag(194);
+                WriteWorkspaceAllowsProtectedExport(writer, member);
+                break;
+            case WriteCodeSetup member:
+                writer.WriteTag(195);
                 WriteWriteCodeSetup(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract Query.");
@@ -7627,9 +7632,13 @@ public static class ContractCodec {
                 var answer193 = answers.Query(question);
                 WriteReopenedWindow(writer, answer193);
                 break;
-            case WriteCodeSetup question:
+            case WorkspaceAllowsProtectedExport question:
                 var answer194 = answers.Query(question);
-                WriteCodeSetupLink(writer, answer194);
+                writer.WriteBool(answer194);
+                break;
+            case WriteCodeSetup question:
+                var answer195 = answers.Query(question);
+                WriteCodeSetupLink(writer, answer195);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(query), query.GetType().Name, "Not a contract Query.");
         }
@@ -36359,6 +36368,18 @@ public static class ContractCodec {
         foreach (var itemWindowIds in value.WindowIds) {
             writer.WriteGuid(itemWindowIds);
         }
+    }
+
+    public static WorkspaceAllowsProtectedExport ReadWorkspaceAllowsProtectedExport(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new WorkspaceAllowsProtectedExport(
+            reader.ReadGuid());
+    }
+
+    public static void WriteWorkspaceAllowsProtectedExport(WireWriter writer, WorkspaceAllowsProtectedExport value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.WorkspaceId);
     }
 
     public static WorkspaceBusy ReadWorkspaceBusy(WireReader reader) {

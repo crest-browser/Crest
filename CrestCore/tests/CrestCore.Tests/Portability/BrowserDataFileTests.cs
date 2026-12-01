@@ -119,6 +119,7 @@ public sealed partial class BrowserContractsTests {
                 spaces[index].SplitGroups.Select(split => (split.CustomTitle, split.CustomIconSymbol)));
             Assert.Equal(current[index].Settings.Look, spaces[index].Settings.Look);
         }
+        Assert.True(windows.Query(new WorkspaceAllowsProtectedExport(windows.Workspace)));
         var windowsDocument = windows.Query(new ExportWorkspace(windows.Workspace, ExportFormat.BrowserData));
         var reopened = ReadBrowserData(folder.Write("Windows Browser Data.json", Encoding.UTF8.GetString(windowsDocument.Contents)));
         Assert.Equal(windows.Authority.Current.Spaces.Select(space => space.Settings.Name), reopened.Select(space => space.Settings.Name));
@@ -142,7 +143,11 @@ public sealed partial class BrowserContractsTests {
     public void WindowsDoesNotHandProtectedSpaceDataToASavePanelThatCannotRevokeIt() {
         var session = GuardedSession();
         using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        var availability = new WorkspaceAllowsProtectedExport(device.Workspace);
+        Assert.False(device.Query(availability));
+
         Unlock(device.Send, device.Workspace, Identity(session).Space);
+        Assert.False(device.Query(availability));
 
         Assert.All(ExportFormat.All, format =>
             Assert.IsType<ProtectedSpaceExportUnavailable>(Assert.Throws<Rejected>(() =>

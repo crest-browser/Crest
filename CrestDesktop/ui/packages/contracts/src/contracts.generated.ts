@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xba, 0x5f, 0x4b, 0x29, 0xc1, 0x70, 0x19, 0x8a, 0x24, 0x9e, 0xca, 0xa6, 0xd2, 0x3d, 0xfe, 0x20, 0x0c, 0x85, 0x4a, 0x29, 0x31, 0xcf, 0xf3, 0x1a, 0x15, 0xd5, 0xfc, 0x61, 0xa3, 0x90, 0xcf, 0x90);
+export const fingerprint = Uint8Array.of(0xcb, 0x67, 0x36, 0x0e, 0x61, 0xaa, 0x22, 0xd6, 0x47, 0x3c, 0xe3, 0x1c, 0x02, 0x38, 0x1b, 0x53, 0xf1, 0x77, 0xe7, 0x44, 0xa5, 0xe5, 0x8a, 0xe5, 0x8b, 0xd6, 0x49, 0x32, 0xb1, 0xf1, 0x3f, 0x28);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8261,6 +8261,9 @@ const SettingsLabel_ProviderColor: SettingsLabel = Object.freeze({ tag: 141, nam
 const SettingsLabel_SearchWordsPlaceholder: SettingsLabel = Object.freeze({ tag: 142, name: "searchWordsPlaceholder", text: "Use %@ where the search words go." });
 const SettingsLabel_RemoveProvider: SettingsLabel = Object.freeze({ tag: 143, name: "removeProvider", text: "Remove Provider" });
 const SettingsLabel_UnlockSpacesToExport: SettingsLabel = Object.freeze({ tag: 144, name: "unlockSpacesToExport", text: "Unlock these Spaces to export their tabs and history." });
+const SettingsLabel_ImportedBrowserData: SettingsLabel = Object.freeze({ tag: 145, name: "importedBrowserData", text: "Imported %@." });
+const SettingsLabel_ImportedOneHistoryEntry: SettingsLabel = Object.freeze({ tag: 146, name: "importedOneHistoryEntry", text: "%lld history entry" });
+const SettingsLabel_ImportedHistoryEntries: SettingsLabel = Object.freeze({ tag: 147, name: "importedHistoryEntries", text: "%lld history entries" });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -8407,7 +8410,10 @@ export const SettingsLabel = Object.freeze({
     searchWordsPlaceholder: SettingsLabel_SearchWordsPlaceholder,
     removeProvider: SettingsLabel_RemoveProvider,
     unlockSpacesToExport: SettingsLabel_UnlockSpacesToExport,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider, SettingsLabel_UnlockSpacesToExport] as readonly SettingsLabel[],
+    importedBrowserData: SettingsLabel_ImportedBrowserData,
+    importedOneHistoryEntry: SettingsLabel_ImportedOneHistoryEntry,
+    importedHistoryEntries: SettingsLabel_ImportedHistoryEntries,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider, SettingsLabel_UnlockSpacesToExport, SettingsLabel_ImportedBrowserData, SettingsLabel_ImportedOneHistoryEntry, SettingsLabel_ImportedHistoryEntries] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -9211,6 +9217,9 @@ const SidebarChromeLabel_Loaded: SidebarChromeLabel = Object.freeze({ tag: 43, n
 const SidebarChromeLabel_NotLoaded: SidebarChromeLabel = Object.freeze({ tag: 44, name: "notLoaded", text: "Not loaded" });
 const SidebarChromeLabel_AddressAndSearch: SidebarChromeLabel = Object.freeze({ tag: 45, name: "addressAndSearch", text: "Address and search" });
 const SidebarChromeLabel_Navigation: SidebarChromeLabel = Object.freeze({ tag: 46, name: "navigation", text: "Navigation" });
+const SidebarChromeLabel_SidebarWidgets: SidebarChromeLabel = Object.freeze({ tag: 47, name: "sidebarWidgets", text: "Sidebar Widgets" });
+const SidebarChromeLabel_ChooseSidebarWidget: SidebarChromeLabel = Object.freeze({ tag: 48, name: "chooseSidebarWidget", text: "Choose sidebar widget" });
+const SidebarChromeLabel_SidebarWidgetChoice: SidebarChromeLabel = Object.freeze({ tag: 49, name: "sidebarWidgetChoice", text: "Widget %lld, %@" });
 export const SidebarChromeLabel = Object.freeze({
     savedTabsLabel: SidebarChromeLabel_SavedTabsLabel,
     collapsesSavedTabs: SidebarChromeLabel_CollapsesSavedTabs,
@@ -9259,7 +9268,10 @@ export const SidebarChromeLabel = Object.freeze({
     notLoaded: SidebarChromeLabel_NotLoaded,
     addressAndSearch: SidebarChromeLabel_AddressAndSearch,
     navigation: SidebarChromeLabel_Navigation,
-    all: [SidebarChromeLabel_SavedTabsLabel, SidebarChromeLabel_CollapsesSavedTabs, SidebarChromeLabel_ExpandsSavedTabs, SidebarChromeLabel_PrivateSpace, SidebarChromeLabel_SpaceActions, SidebarChromeLabel_HideSidebar, SidebarChromeLabel_DockSidebar, SidebarChromeLabel_GroupColor, SidebarChromeLabel_FolderColor, SidebarChromeLabel_FolderIcon, SidebarChromeLabel_UseFolderIcon, SidebarChromeLabel_TabIcon, SidebarChromeLabel_UseWebsiteIcon, SidebarChromeLabel_TabName, SidebarChromeLabel_GroupName, SidebarChromeLabel_FolderName, SidebarChromeLabel_AddToSplitView, SidebarChromeLabel_SplitViewColumns, SidebarChromeLabel_ExpandsSplitView, SidebarChromeLabel_CollapsesSplitView, SidebarChromeLabel_SplitViewActions, SidebarChromeLabel_SplitViewColor, SidebarChromeLabel_UseDefaultColor, SidebarChromeLabel_SplitViewIcon, SidebarChromeLabel_UseStackedIcons, SidebarChromeLabel_SplitViewName, SidebarChromeLabel_ShowMoreTabs, SidebarChromeLabel_ResizeSidebar, SidebarChromeLabel_RenameTab, SidebarChromeLabel_Cancel, SidebarChromeLabel_UnloadAllTabs, SidebarChromeLabel_ArchiveAllTabs, SidebarChromeLabel_UnloadAllTabsIn, SidebarChromeLabel_ArchiveAllTabsIn, SidebarChromeLabel_PlayingAudio, SidebarChromeLabel_MutedAudio, SidebarChromeLabel_MuteTab, SidebarChromeLabel_UnmuteTab, SidebarChromeLabel_SharedTab, SidebarChromeLabel_SharingTab, SidebarChromeLabel_Tabs, SidebarChromeLabel_PinnedTabs, SidebarChromeLabel_Pinned, SidebarChromeLabel_Loaded, SidebarChromeLabel_NotLoaded, SidebarChromeLabel_AddressAndSearch, SidebarChromeLabel_Navigation] as readonly SidebarChromeLabel[],
+    sidebarWidgets: SidebarChromeLabel_SidebarWidgets,
+    chooseSidebarWidget: SidebarChromeLabel_ChooseSidebarWidget,
+    sidebarWidgetChoice: SidebarChromeLabel_SidebarWidgetChoice,
+    all: [SidebarChromeLabel_SavedTabsLabel, SidebarChromeLabel_CollapsesSavedTabs, SidebarChromeLabel_ExpandsSavedTabs, SidebarChromeLabel_PrivateSpace, SidebarChromeLabel_SpaceActions, SidebarChromeLabel_HideSidebar, SidebarChromeLabel_DockSidebar, SidebarChromeLabel_GroupColor, SidebarChromeLabel_FolderColor, SidebarChromeLabel_FolderIcon, SidebarChromeLabel_UseFolderIcon, SidebarChromeLabel_TabIcon, SidebarChromeLabel_UseWebsiteIcon, SidebarChromeLabel_TabName, SidebarChromeLabel_GroupName, SidebarChromeLabel_FolderName, SidebarChromeLabel_AddToSplitView, SidebarChromeLabel_SplitViewColumns, SidebarChromeLabel_ExpandsSplitView, SidebarChromeLabel_CollapsesSplitView, SidebarChromeLabel_SplitViewActions, SidebarChromeLabel_SplitViewColor, SidebarChromeLabel_UseDefaultColor, SidebarChromeLabel_SplitViewIcon, SidebarChromeLabel_UseStackedIcons, SidebarChromeLabel_SplitViewName, SidebarChromeLabel_ShowMoreTabs, SidebarChromeLabel_ResizeSidebar, SidebarChromeLabel_RenameTab, SidebarChromeLabel_Cancel, SidebarChromeLabel_UnloadAllTabs, SidebarChromeLabel_ArchiveAllTabs, SidebarChromeLabel_UnloadAllTabsIn, SidebarChromeLabel_ArchiveAllTabsIn, SidebarChromeLabel_PlayingAudio, SidebarChromeLabel_MutedAudio, SidebarChromeLabel_MuteTab, SidebarChromeLabel_UnmuteTab, SidebarChromeLabel_SharedTab, SidebarChromeLabel_SharingTab, SidebarChromeLabel_Tabs, SidebarChromeLabel_PinnedTabs, SidebarChromeLabel_Pinned, SidebarChromeLabel_Loaded, SidebarChromeLabel_NotLoaded, SidebarChromeLabel_AddressAndSearch, SidebarChromeLabel_Navigation, SidebarChromeLabel_SidebarWidgets, SidebarChromeLabel_ChooseSidebarWidget, SidebarChromeLabel_SidebarWidgetChoice] as readonly SidebarChromeLabel[],
     named(name: string | null | undefined): SidebarChromeLabel | undefined {
         return SidebarChromeLabel.all.find(member => member.name === name);
     },
@@ -26176,6 +26188,14 @@ export function WindowToReopen(fields: Omit<WindowToReopen, "$kind">): WindowToR
     return { $kind: "WindowToReopen", ...fields };
 }
 
+export interface WorkspaceAllowsProtectedExport {
+    readonly $kind: "WorkspaceAllowsProtectedExport";
+    readonly workspaceId: string;
+}
+export function WorkspaceAllowsProtectedExport(fields: Omit<WorkspaceAllowsProtectedExport, "$kind">): WorkspaceAllowsProtectedExport {
+    return { $kind: "WorkspaceAllowsProtectedExport", ...fields };
+}
+
 export interface WorkspaceBusy {
     readonly $kind: "WorkspaceBusy";
     readonly workspaceId: string;
@@ -27927,6 +27947,7 @@ export type Query =
     | WindowCloseQuits
     | WindowPromptQueue
     | WindowToReopen
+    | WorkspaceAllowsProtectedExport
     | WriteCodeSetup;
 /** What each `Query` answers with. */
 export interface QueryAnswers {
@@ -28124,6 +28145,7 @@ export interface QueryAnswers {
     WindowCloseQuits: boolean;
     WindowPromptQueue: WindowPromptAnswer;
     WindowToReopen: ReopenedWindow;
+    WorkspaceAllowsProtectedExport: boolean;
     WriteCodeSetup: CodeSetupLink;
 }
 export type AnswerOfQuery<Q extends Query> = QueryAnswers[Q["$kind"]];
@@ -28325,6 +28347,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     WindowCloseQuits: null,
     WindowPromptQueue: Object.freeze({ AuthenticationAsked: true, ClosePageAsked: true, CloseReady: true, DownloadApprovalAsked: true, DownloadDestinationAsked: true, DownloadPreferencesChanged: true, ExtensionInstallChanged: true, InstalledExtensionsChanged: true, PageChanged: true, PermissionAsked: true, PromptSettled: true, ScriptDialogAsked: true, SpaceLockChanged: true, SpaceSettingsChanged: true, SpacesChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
     WindowToReopen: null,
+    WorkspaceAllowsProtectedExport: Object.freeze({ SpaceSettingsChanged: true, SpacesChanged: true, WorkspaceClosed: true, WorkspaceOpened: true }),
     WriteCodeSetup: null,
 });
 /** Whether `change` can alter the answer to `query`; false for standalone queries and true for undeclared app queries. */
@@ -30182,6 +30205,8 @@ const settingsLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms
     1: Object.freeze({ other: "%lld ms" }),
     14: Object.freeze({ other: "You can add up to %lld lists." }),
     48: Object.freeze({ other: "%lld pt" }),
+    146: Object.freeze({ other: "%lld history entry" }),
+    147: Object.freeze({ other: "%lld history entries" }),
 });
 
 const spaceQuestionLabelTextTextAndCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
@@ -31642,7 +31667,8 @@ export function readQuery(reader: WireReader): Query {
         case 191: return readWindowCloseQuits(reader);
         case 192: return readWindowPromptQueue(reader);
         case 193: return readWindowToReopen(reader);
-        case 194: return readWriteCodeSetup(reader);
+        case 194: return readWorkspaceAllowsProtectedExport(reader);
+        case 195: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -31843,7 +31869,8 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "WindowCloseQuits": writer.writeTag(191); writeWindowCloseQuits(writer, value); break;
         case "WindowPromptQueue": writer.writeTag(192); writeWindowPromptQueue(writer, value); break;
         case "WindowToReopen": writer.writeTag(193); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(194); writeWriteCodeSetup(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(194); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(195); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32045,6 +32072,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "WindowCloseQuits": return (reader.readBool()) as unknown as AnswerOfQuery<Q>;
         case "WindowPromptQueue": return (readWindowPromptAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowToReopen": return (readReopenedWindow(reader)) as unknown as AnswerOfQuery<Q>;
+        case "WorkspaceAllowsProtectedExport": return (reader.readBool()) as unknown as AnswerOfQuery<Q>;
         case "WriteCodeSetup": return (readCodeSetupLink(reader)) as unknown as AnswerOfQuery<Q>;
         default: throw new Error(`Not a contract Query: ${(question as { $kind: string }).$kind}.`);
     }
@@ -32946,6 +32974,11 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "WindowToReopen": {
             const answer = value as QueryAnswers["WindowToReopen"];
             writeReopenedWindow(writer, answer);
+            break;
+        }
+        case "WorkspaceAllowsProtectedExport": {
+            const answer = value as QueryAnswers["WorkspaceAllowsProtectedExport"];
+            writer.writeBool(answer);
             break;
         }
         case "WriteCodeSetup": {
@@ -56801,6 +56834,14 @@ export function writeWindowToReopen(writer: WireWriter, value: WindowToReopen): 
     for (const windowIdsItem of value.windowIds) {
         writer.writeGuid(windowIdsItem);
     }
+}
+
+export function readWorkspaceAllowsProtectedExport(reader: WireReader): WorkspaceAllowsProtectedExport {
+    const workspaceId = reader.readGuid();
+    return { $kind: "WorkspaceAllowsProtectedExport", workspaceId };
+}
+export function writeWorkspaceAllowsProtectedExport(writer: WireWriter, value: WorkspaceAllowsProtectedExport): void {
+    writer.writeGuid(value.workspaceId);
 }
 
 export function readWorkspaceBusy(reader: WireReader): WorkspaceBusy {

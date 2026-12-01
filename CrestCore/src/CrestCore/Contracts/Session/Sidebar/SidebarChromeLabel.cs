@@ -167,6 +167,12 @@ public sealed class SidebarChromeLabel {
     public static readonly SidebarChromeLabel AddressAndSearch = new(name: "addressAndSearch", text: "Address and search");
     public static readonly SidebarChromeLabel Navigation = new(name: "navigation", text: "Navigation");
 
+    /// The widget deck, its stepper, and the stepper's individual card choices.
+    public static readonly SidebarChromeLabel SidebarWidgets = new(name: "sidebarWidgets", text: "Sidebar Widgets");
+    public static readonly SidebarChromeLabel ChooseSidebarWidget = new(name: "chooseSidebarWidget",
+        text: "Choose sidebar widget");
+    public static readonly SidebarChromeLabel SidebarWidgetChoice = new(name: "sidebarWidgetChoice", text: "Widget %lld, %@");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -175,7 +181,8 @@ public sealed class SidebarChromeLabel {
         UseDefaultColor, SplitViewIcon, UseStackedIcons, SplitViewName, ShowMoreTabs, ResizeSidebar, RenameTab, Cancel,
         UnloadAllTabs, ArchiveAllTabs, UnloadAllTabsIn, ArchiveAllTabsIn,
         PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
-        Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation
+        Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
+        SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice
     ];
 
     #endregion

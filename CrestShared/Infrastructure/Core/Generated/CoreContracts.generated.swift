@@ -530,6 +530,15 @@ extension WindowPromptQueue {
     }
 }
 
+extension WorkspaceAllowsProtectedExport {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
 /// The members of `Intent` that derive from the core's `AgentIntent`.
 protocol AgentIntent: Intent {}
 
@@ -14123,6 +14132,12 @@ struct WindowToReopen: Query, Equatable, Sendable {
     typealias Answer = ReopenedWindow
 
     let windowIDs: [UUID]
+}
+
+struct WorkspaceAllowsProtectedExport: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let workspaceID: UUID
 }
 
 struct WorkspaceBusy: Equatable, Sendable {
@@ -37589,6 +37604,21 @@ struct SettingsLabel: Hashable, Sendable {
         name: "unlockSpacesToExport",
         text: LocalizedStringResource("Unlock these Spaces to export their tabs and history.")
     )
+    static let importedBrowserData = SettingsLabel(
+        tag: 145,
+        name: "importedBrowserData",
+        text: LocalizedStringResource("Imported %@.")
+    )
+    static let importedOneHistoryEntry = SettingsLabel(
+        tag: 146,
+        name: "importedOneHistoryEntry",
+        text: LocalizedStringResource("%lld history entry")
+    )
+    static let importedHistoryEntries = SettingsLabel(
+        tag: 147,
+        name: "importedHistoryEntries",
+        text: LocalizedStringResource("%lld history entries")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -37735,7 +37765,10 @@ struct SettingsLabel: Hashable, Sendable {
         providerColor,
         searchWordsPlaceholder,
         removeProvider,
-        unlockSpacesToExport
+        unlockSpacesToExport,
+        importedBrowserData,
+        importedOneHistoryEntry,
+        importedHistoryEntries
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -43358,6 +43391,21 @@ struct SidebarChromeLabel: Hashable, Sendable {
         text: LocalizedStringResource("Address and search")
     )
     static let navigation = SidebarChromeLabel(tag: 46, name: "navigation", text: LocalizedStringResource("Navigation"))
+    static let sidebarWidgets = SidebarChromeLabel(
+        tag: 47,
+        name: "sidebarWidgets",
+        text: LocalizedStringResource("Sidebar Widgets")
+    )
+    static let chooseSidebarWidget = SidebarChromeLabel(
+        tag: 48,
+        name: "chooseSidebarWidget",
+        text: LocalizedStringResource("Choose sidebar widget")
+    )
+    static let sidebarWidgetChoice = SidebarChromeLabel(
+        tag: 49,
+        name: "sidebarWidgetChoice",
+        text: LocalizedStringResource("Widget %lld, %@")
+    )
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -43406,7 +43454,10 @@ struct SidebarChromeLabel: Hashable, Sendable {
         loaded,
         notLoaded,
         addressAndSearch,
-        navigation
+        navigation,
+        sidebarWidgets,
+        chooseSidebarWidget,
+        sidebarWidgetChoice
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {

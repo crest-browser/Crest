@@ -17,7 +17,11 @@
             </Button>
         </div>
     {/each}
-    {#if files.lockedSpaces.length}
+    {#if files.exportUnavailable}
+        <div class="locked-spaces">
+            <div class="settings-row settings-secondary-text">{files.exportUnavailable}</div>
+        </div>
+    {:else if files.lockedSpaces.length}
         <div class="locked-spaces">
             <div class="settings-row settings-secondary-text">
                 {files.unlockInstructions}

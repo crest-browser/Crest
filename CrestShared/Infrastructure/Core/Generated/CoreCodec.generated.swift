@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xba, 0x5f, 0x4b, 0x29, 0xc1, 0x70, 0x19, 0x8a, 0x24, 0x9e, 0xca, 0xa6, 0xd2, 0x3d, 0xfe, 0x20, 0x0c, 0x85, 0x4a, 0x29, 0x31, 0xcf, 0xf3, 0x1a, 0x15, 0xd5, 0xfc, 0x61, 0xa3, 0x90, 0xcf, 0x90
+        0xcb, 0x67, 0x36, 0x0e, 0x61, 0xaa, 0x22, 0xd6, 0x47, 0x3c, 0xe3, 0x1c, 0x02, 0x38, 0x1b, 0x53, 0xf1, 0x77, 0xe7, 0x44, 0xa5, 0xe5, 0x8a, 0xe5, 0x8b, 0xd6, 0x49, 0x32, 0xb1, 0xf1, 0x3f, 0x28
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -582,7 +582,8 @@ enum CoreCodec {
         case 191: return try WindowCloseQuits(from: &reader)
         case 192: return try WindowPromptQueue(from: &reader)
         case 193: return try WindowToReopen(from: &reader)
-        case 194: return try WriteCodeSetup(from: &reader)
+        case 194: return try WorkspaceAllowsProtectedExport(from: &reader)
+        case 195: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -40491,6 +40492,27 @@ extension WindowToReopen {
     }
 }
 
+extension WorkspaceAllowsProtectedExport {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(194)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Bool {
+        let answer = try reader.readBool()
+        return answer
+    }
+}
+
 extension WorkspaceBusy {
     init(from reader: inout WireReader) throws(WireError) {
         let workspaceID = try reader.readUUID()
@@ -40576,7 +40598,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(194)
+        writer.writeTag(195)
         encode(into: &writer)
     }
 
@@ -45837,6 +45859,10 @@ extension SettingsLabel {
             return String(localized: "You can add up to \(count) lists.")
         case Self.points.tag:
             return String(localized: "\(count) pt")
+        case Self.importedOneHistoryEntry.tag:
+            return String(localized: "\(count) history entry")
+        case Self.importedHistoryEntries.tag:
+            return String(localized: "\(count) history entries")
         default:
             throw WireError.malformed("SettingsLabel \(name) does not take a count")
         }
@@ -45886,6 +45912,8 @@ extension SettingsLabel {
             return String(localized: "Choose Download Folder for \(argument)")
         case Self.searchWordsPlaceholder.tag:
             return String(localized: "Use \(argument) where the search words go.")
+        case Self.importedBrowserData.tag:
+            return String(localized: "Imported \(argument).")
         default:
             throw WireError.malformed("SettingsLabel \(name) does not take a text argument")
         }

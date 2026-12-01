@@ -20,7 +20,7 @@
     <div
         class="sidebar-widget-deck"
         role="group"
-        aria-label="Sidebar Widgets"
+        aria-label={model.deckLabel}
         transition:SidebarWidgetsModel.presence
         {@attach input}
         style:--widget-artwork="{DesignLayout.sidebarWidgetArtwork.points}px"
@@ -173,7 +173,7 @@
             </div>
         {/key}
         {#if model.hasChoices}
-            <div class="widget-stepper" role="group" aria-label="Choose sidebar widget">
+            <div class="widget-stepper" role="group" aria-label={model.stepperLabel}>
                 {#each model.cards as card, index (card.id)}
                     <button
                         type="button"

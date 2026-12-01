@@ -5,11 +5,13 @@ import {
     AppPreferencesStatics,
     DesignLayout,
     type NowPlayingWidgetCard,
+    SidebarChromeLabel,
     type SidebarWidgetAction,
     type SidebarWidgetCard,
     type SidebarWidgetDeck,
     type SidebarWidgetMedia,
     SidebarWidgets,
+    TextFormat,
 } from "@crest/contracts";
 import { entranceScale, motion, spacing } from "@crest/design";
 
@@ -40,6 +42,8 @@ export class SidebarWidgetsModel {
     private wheelTravel = 0;
     private wheelStepped = false;
 
+    public readonly deckLabel = SidebarChromeLabel.sidebarWidgets.text;
+    public readonly stepperLabel = SidebarChromeLabel.chooseSidebarWidget.text;
     public readonly selected = $derived(this.deck?.cards.find((card) => card.id === this.deck?.selectedId));
     public readonly cards = $derived(this.deck?.cards ?? []);
     public readonly undercards = $derived(this.rearCards());
@@ -126,7 +130,10 @@ export class SidebarWidgetsModel {
     }
 
     public stepLabel(card: SidebarWidgetCard, index: number): string {
-        return `Widget ${index + 1}, ${card.media?.title ?? card.update?.title ?? card.label}`;
+        return TextFormat.shared.format(SidebarChromeLabel.sidebarWidgetChoice.text, [
+            index + 1,
+            card.media?.title ?? card.update?.title ?? card.label,
+        ]);
     }
 
     /** The Mac's transport falls back to the centered playback button when the skip controls cannot fit. */
