@@ -170,7 +170,7 @@ export class SiteControlPanelModel {
         $effect(() => this.listen());
         $effect(() => () => this.strip.cancel());
         $effect(() => {
-            if (this.showsQr) void this.focus("[data-site-back]");
+            if (this.showsQr) void this.focus(".subpage [data-site-back]");
         });
         $effect(() => {
             if (popover.waiting?.promptId) untrack(() => this.showWaitingRequest());
@@ -305,7 +305,9 @@ export class SiteControlPanelModel {
         await tick();
         const element = this.element;
         if (!element) return;
-        const target = selector ? element.querySelector<HTMLElement>(selector) : null;
+        const target = selector
+            ? [...element.querySelectorAll<HTMLElement>(selector)].find((candidate) => !candidate.closest("[inert]"))
+            : null;
         (target ?? element).focus({ preventScroll: true });
     }
 
