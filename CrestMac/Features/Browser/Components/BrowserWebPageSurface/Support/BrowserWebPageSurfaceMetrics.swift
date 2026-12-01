@@ -7,7 +7,6 @@ enum BrowserWebPageSurfaceMetrics {
     static let infoBarVerticalPadding: CGFloat = 10
     static let infoBarMaximumWidth: CGFloat = 640
     static let infoBarCornerRadius = CrestRadius.card
-    static let initialLoadingSpacing = CrestSpacing.small
     static let regionCaptureZIndex: Double = 20
     static let sharePickerZIndex: Double = 25
     /// The share picker uses the page prompts' panel: the permission prompt's

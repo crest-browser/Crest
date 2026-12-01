@@ -16,6 +16,9 @@ public sealed class DesignLayout {
     public const int SidebarLiftCardWidth = 240;
     public const int SidebarLiftCardHeight = 160;
 
+    /// Height of the determinate progress line across a page waiting for paint.
+    public const int PageLoadingProgressHeight = 2;
+
     /// Standard one-point divider or hairline stroke width.
     public static readonly DesignLayout Hairline = new(name: "hairline", points: 1);
 

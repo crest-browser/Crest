@@ -71,11 +71,10 @@ export class PeekLayerModel {
     private readonly framed: string | null | undefined;
     private readonly tint: SpaceState["settings"]["paint"]["wells"][number] | null;
     private readonly live: boolean;
-    private readonly canReveal: boolean;
+    public readonly canReveal: boolean;
     private loadedFrame: HTMLIFrameElement | undefined;
     private framesElapsed: boolean;
     private paintWaitEnded: boolean;
-    private showStatus: boolean;
     private receiveStill: ((url: string) => void) | undefined;
     private stillBeforeCapture: string | null = null;
     private requestStill = $state.raw<(() => void) | undefined>();
@@ -163,14 +162,6 @@ export class PeekLayerModel {
         return PeekLayerModel.text.format(PeekLabel.openInSpace.text, [this.destination]);
     }
 
-    /** A status message once the document has been loading long enough to show it. */
-    public get loadingStatus(): string | null {
-        if (this.canReveal || !this.showStatus || this.page?.live.failure) return null;
-        const address = this.layer.peek.url;
-        const host = URL.canParse(address) ? new URL(address).hostname : "";
-        return host ? PeekLayerModel.text.format(PeekLabel.openingHost.text, [host]) : PeekLabel.openingPage.text;
-    }
-
     /** The visible link hover preview for the Peek's page, if any. */
     public get linkHover(): LinkHoverSnapshot | null {
         return this.layer.hidden ? null : this.layer.linkHover.stateFor(this.pageId);
@@ -205,7 +196,6 @@ export class PeekLayerModel {
                 : !!this.page?.live.url,
         );
         this.loadedFrame = $state<HTMLIFrameElement>();
-        this.showStatus = $state(false);
         this.content = $state<string | null>(null);
         this.element = $state<HTMLEmbedElement | HTMLIFrameElement>();
         this.frame = $derived(!this.layer.session.shell ? this.framed : undefined);
@@ -241,7 +231,6 @@ export class PeekLayerModel {
             focus?.focus({ preventScroll: true });
         });
         $effect(() => this.waitForPaint());
-        $effect(() => this.waitForStatus());
         $effect(() => this.reveal());
         $effect(() => this.captureForReturn());
         $effect(() => this.readStill());
@@ -413,21 +402,13 @@ export class PeekLayerModel {
         };
     }
 
-    private waitForStatus(): (() => void) | undefined {
-        if (!this.guest || this.canReveal || this.page?.live.failure) return;
-        const timer = setTimeout(() => {
-            this.showStatus = true;
-        }, 400);
-        return () => clearTimeout(timer);
-    }
-
     private reveal(): (() => void) | undefined {
         const embed = this.element;
-        if (!embed || !this.canReveal || (embed instanceof HTMLIFrameElement && this.loadedFrame !== embed)) return;
+        if (!(embed instanceof HTMLIFrameElement) || this.loadedFrame !== embed || !this.canReveal) return;
         const { duration, css: easing } = Timed.of(motion.contentReveal);
         const reveal = embed.animate([{ opacity: 0 }, { opacity: 1 }], {
             duration: Timed.reducesMotion() ? 0 : duration,
-            delay: this.guest || Timed.reducesMotion() ? 0 : 34,
+            delay: Timed.reducesMotion() ? 0 : 34,
             easing,
             fill: "both",
         });

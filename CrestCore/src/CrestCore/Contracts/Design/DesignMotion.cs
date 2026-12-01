@@ -283,6 +283,21 @@ public sealed class DesignMotion {
     /// A load must be visible this long before the reload glyph changes to stop.
     public const int StopSymbolDelayMilliseconds = 200;
 
+    /// How long an initial page load runs before its progress line and shimmer appear.
+    public const int PageLoadingCueMilliseconds = 180;
+
+    /// Duration of the single shimmer pass across an initial page's backdrop.
+    public const int PageLoadingShimmerMilliseconds = 1320;
+
+    /// How long a first committed document can draw without a contentful paint report.
+    public const int PageFirstPaintWaitMilliseconds = 800;
+
+    /// The control points of the sidebar preview's drop landing curve.
+    public const double SidebarLandingFirstControlX = 0.16;
+    public const double SidebarLandingFirstControlY = 0.72;
+    public const double SidebarLandingSecondControlX = 0.28;
+    public const double SidebarLandingSecondControlY = 1;
+
     /// The pause before each sweep across the inline address completion.
     public const int CompletionHoldMilliseconds = 2400;
 
