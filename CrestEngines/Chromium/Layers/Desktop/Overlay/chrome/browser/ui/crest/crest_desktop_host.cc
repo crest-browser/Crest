@@ -1612,6 +1612,28 @@ uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   return login.handle;
 }
 
+std::optional<std::string> DesktopHost::LoginUnlockName(const std::string& window,
+                                                       const std::string& space,
+                                                       const std::string& request) {
+  const auto space_id = ParseGuid(space);
+  const auto request_id = ParseGuid(request);
+  auto* frame = FrameFor(window);
+  const auto login = LoginManagementSession(window);
+  if (!login || !space_id || !request_id || !frame || !frame->widget()->IsActive()) {
+    return std::nullopt;
+  }
+  return core_->LoginUnlockName(login, *space_id, *request_id);
+}
+
+bool DesktopHost::AttestLoginUnlock(const std::string& window,
+                                    const std::string& space,
+                                    const std::string& request) {
+  const auto space_id = ParseGuid(space);
+  const auto request_id = ParseGuid(request);
+  const auto login = LoginManagementSession(window);
+  return login && space_id && request_id && core_->AttestLoginUnlock(login, *space_id, *request_id);
+}
+
 CoreReply DesktopHost::ListLogins(DesktopBridge* sender,
                                    const std::string& space,
                                    std::string_view filter) {

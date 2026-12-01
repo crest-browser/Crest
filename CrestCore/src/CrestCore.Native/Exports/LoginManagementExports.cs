@@ -56,9 +56,9 @@ public static unsafe partial class Exports {
     }
 
     /// Supplies one password directly to an authorized, synchronous native recipient.
-    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_read_v1", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_read_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginRead(ulong handle, byte* selection, nuint length, nint target,
-        delegate* unmanaged[Cdecl]<nint, byte*, nuint, byte*, nuint, byte*, nuint, int> sink) {
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, int> sink) {
         if (sink == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
         try {
             if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
@@ -66,9 +66,16 @@ public static unsafe partial class Exports {
             return ManagementReply(entry.Window.Management.Read(request.Space, record.ToRevision(), (descriptor, password) => {
                 var site = StrictLoginText.GetBytes(descriptor.Origin.Spelling);
                 var user = StrictLoginText.GetBytes(descriptor.Username);
-                fixed (byte* website = site, username = user, secret = password) {
-                    return sink(target, website, (nuint)site.Length, username, (nuint)user.Length, secret, (nuint)password.Length) == CoreStatus.Ok
-                        ? LoginVaultStatus.Success : LoginVaultStatus.Cancelled;
+                var notes = StrictLoginText.GetBytes(descriptor.Notes ?? "");
+                var sites = StrictLoginText.GetBytes(string.Join('\n', descriptor.Sites.Select(origin => origin.Spelling)));
+                try {
+                    fixed (byte* website = site, username = user, secret = password, annotations = notes, additional = sites) {
+                        return sink(target, website, (nuint)site.Length, username, (nuint)user.Length, secret, (nuint)password.Length,
+                            annotations, (nuint)notes.Length, additional, (nuint)sites.Length) == CoreStatus.Ok
+                            ? LoginVaultStatus.Success : LoginVaultStatus.Cancelled;
+                    }
+                } finally {
+                    CryptographicOperations.ZeroMemory(notes);
                 }
             }));
         } catch (Exception error) when (error is FormatException or OverflowException or JsonException) {
@@ -98,11 +105,13 @@ public static unsafe partial class Exports {
     }
 
     /// Receives a password from a native editor while its buffers are live.
-    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_save_v1", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_save_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginSave(ulong handle, byte* selection, nuint length, byte* site, nuint siteLength, byte* user,
-        nuint userLength, byte* secret, nuint secretLength) {
+        nuint userLength, byte* secret, nuint secretLength, byte* notes, nuint notesLength, byte* sites, nuint sitesLength) {
         if (site == null || siteLength is 0 or > 4096 || user == null && userLength != 0 || userLength > 4096
             || secret == null || secretLength is 0 or > LoginVaultCipher.MaximumPasswordBytes
+            || notes == null && notesLength != 0 || notesLength > LoginVaultDescriptor.MaximumNotesLength * 3
+            || sites == null && sitesLength != 0 || sitesLength > LoginVaultDescriptor.MaximumSites * 1024
             || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
         try {
             if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
@@ -112,9 +121,10 @@ public static unsafe partial class Exports {
             byte[] password = new ReadOnlySpan<byte>(secret, (int)secretLength).ToArray();
             try {
                 return ManagementReply(entry.Window.Management.Save(request.Space, request.Records.SingleOrDefault()?.ToRevision(),
-                    website, username, password));
+                    website, username, password, new(StrictLoginText.GetString(new ReadOnlySpan<byte>(notes, (int)notesLength)),
+                        StrictLoginText.GetString(new ReadOnlySpan<byte>(sites, (int)sitesLength)))));
             } finally {
-                System.Security.Cryptography.CryptographicOperations.ZeroMemory(password);
+                CryptographicOperations.ZeroMemory(password);
             }
         } catch (Exception error) when (error is FormatException or OverflowException or JsonException or DecoderFallbackException) {
             return CoreStatus.InvalidMessage;

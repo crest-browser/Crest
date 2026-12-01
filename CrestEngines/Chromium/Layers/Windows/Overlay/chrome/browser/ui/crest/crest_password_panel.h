@@ -13,7 +13,7 @@ class Widget;
 
 namespace crest {
 
-enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kRemove, kRemoveUnreadable, kMove };
+enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kNotes, kRemove, kRemoveUnreadable, kMove };
 using LoginSessionLookup = base::RepeatingCallback<uint64_t()>;
 using LoginActionDone = base::OnceCallback<void(crest_status_t)>;
 

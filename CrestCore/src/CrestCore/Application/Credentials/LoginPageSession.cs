@@ -52,7 +52,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
             var status = vault.Visit(scope.Owners, entry => {
                 if (accounts.Count == CredentialRecord.MaximumRecords && accounts.Max is { } last
                     && ownerOrder[entry.Version.Owner] > ownerOrder[last.Version.Owner]) return false;
-                if (entry.Descriptor is { } descriptor && descriptor.Origin.Fills(scope.Origin)) {
+                if (entry.Descriptor is { } descriptor && descriptor.Fills(scope.Origin)) {
                     accounts.Add(entry);
                     if (accounts.Count > CredentialRecord.MaximumRecords && accounts.Max is { } excess) accounts.Remove(excess);
                 }
@@ -98,7 +98,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 return LoginVaultStatus.StaleRevision;
             var delivered = vault.Read(version, (descriptor, password) => {
                 cancellation.ThrowIfCancellationRequested();
-                if (!descriptor.Origin.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
+                if (!descriptor.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
                 bool usernameStep = request.Fields.Password < 0;
                 var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password);
                 if (status == LoginVaultStatus.Success && usernameStep)
@@ -306,7 +306,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 return true;
             }, cancellation)
             : vault.VisitLogins(scope.Owners, (version, descriptor, stored) => {
-                if (descriptor?.Origin.Fills(scope.Origin) == true && CryptographicOperations.FixedTimeEquals(stored, password))
+                if (descriptor?.Fills(scope.Origin) == true && CryptographicOperations.FixedTimeEquals(stored, password))
                     Consider(new(version, descriptor));
             }, cancellation);
         match = best;

@@ -17,6 +17,10 @@ internal sealed class SpaceAccess(Device device, SpaceAccessAuthority authority)
 
     #region Actions - Intents
 
+    internal void RequireNativeVerification() {
+        lock (authority) authority.RequireNativeVerification();
+    }
+
     /// Runs one access intent, publishing the access of every Space profile it
     /// changed.
     public void Handle(SpaceAccessIntent intent, ChangeFeed changes) => intent.Apply(this, changes);

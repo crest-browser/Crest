@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -30,7 +31,8 @@ using LoginFillSink = crest_status_t(CREST_CALL*)(
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
 
 using LoginRecordSink = crest_status_t(CREST_CALL*)(
-    void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t);
+    void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
+    const uint8_t*, size_t, const uint8_t*, size_t);
 
 enum class LoginLifecycle : int32_t { kClear, kNavigation, kDispose };
 
@@ -69,11 +71,15 @@ class CoreLibrary {
                             LoginFillSink sink);
   void UpdateLogin(uint64_t login, LoginLifecycle change);
   bool HasLoginManagement() const;
+  std::optional<std::string> LoginUnlockName(uint64_t login, const engine::Guid& space,
+                                            const engine::Guid& request);
+  bool AttestLoginUnlock(uint64_t login, const engine::Guid& space, const engine::Guid& request);
   CoreReply ListLogins(uint64_t login, const engine::Guid& space, std::string_view filter);
   crest_status_t GeneratePassword(uint64_t login, void* target, GeneratedPasswordSink sink);
   crest_status_t ReadLogin(uint64_t login, std::string_view selection, void* target, LoginRecordSink sink);
   crest_status_t SaveLogin(uint64_t login, std::string_view selection,
-                           std::string_view site, std::string_view username, std::string_view password);
+                           std::string_view site, std::string_view username, std::string_view password,
+                           std::string_view notes, std::string_view additional_sites);
   crest_status_t RemoveLogins(uint64_t login, std::string_view selection);
   crest_status_t MoveLogins(uint64_t login, std::string_view selection);
   CoreReply Drain(uint64_t app);
@@ -123,6 +129,9 @@ class CoreLibrary {
                                            const uint8_t*, void*,
                                            LoginFillSink) = nullptr;
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
+  crest_status_t(CREST_CALL* login_unlock_name_)(
+      uint64_t, const uint8_t*, const uint8_t*, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_unlock_attest_)(uint64_t, const uint8_t*, const uint8_t*) = nullptr;
   crest_status_t(CREST_CALL* login_list_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_generate_)(uint64_t, void*, GeneratedPasswordSink) = nullptr;
@@ -130,7 +139,7 @@ class CoreLibrary {
       uint64_t, const uint8_t*, size_t, void*, LoginRecordSink) = nullptr;
   crest_status_t(CREST_CALL* login_save_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
-      size_t, const uint8_t*, size_t) = nullptr;
+      size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_remove_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_move_)(uint64_t, const uint8_t*, size_t) = nullptr;
 };

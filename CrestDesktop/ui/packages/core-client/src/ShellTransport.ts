@@ -611,8 +611,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * Hello is missing, not set up or not allowed, or the engine can't ask.
      * Aborting drops Crest’s wait and any eventual reply.
      */
-    public async verifyOwner(reason: string, signal?: AbortSignal): Promise<OwnerVerification> {
-        const reply = await this.channel.callOne(ShellRequest.verifyOwner, reason, signal);
+    public async verifyOwner(
+        reason: string,
+        signal?: AbortSignal,
+        unlock?: { readonly spaceId: string; readonly requestId: string },
+    ): Promise<OwnerVerification> {
+        const args = this.supportsPasswordManagement && unlock ? [reason, unlock.spaceId, unlock.requestId] : [reason];
+        const reply = await this.channel.callMany(ShellRequest.verifyOwner, args, signal);
         return OwnerVerificationOutcome.fromReply(reply, this.channel);
     }
 

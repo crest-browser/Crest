@@ -16,6 +16,7 @@ public sealed partial class CrestApp {
         lock (Gate) {
             var vault = new LoginVault(profileRoot, OperatingSystem.IsWindows()
                 ? new WindowsLoginVaultProtection() : new UnavailableLoginVaultProtection());
+            access.RequireNativeVerification();
             HasNativeLoginTestSession = true;
             return (new(this, vault, windowId), new(this, vault, windowId));
         }

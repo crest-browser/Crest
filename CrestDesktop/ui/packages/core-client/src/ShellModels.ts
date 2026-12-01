@@ -236,6 +236,8 @@ export interface ShellSavedLogin {
     readonly username: string;
     readonly name: string | null;
     readonly concerns: readonly string[];
+    readonly additionalSites: readonly string[];
+    readonly hasNotes: boolean;
 }
 
 export interface ShellPasswordSpace {

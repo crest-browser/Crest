@@ -45,14 +45,18 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
   core->bridge_source_ = reinterpret_cast<decltype(core->bridge_source_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_bridge_source_v1"));
+  core->login_unlock_name_ = reinterpret_cast<decltype(core->login_unlock_name_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_unlock_name_v1"));
+  core->login_unlock_attest_ = reinterpret_cast<decltype(core->login_unlock_attest_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_unlock_attest_v1"));
   core->login_list_ = reinterpret_cast<decltype(core->login_list_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_list_v1"));
   core->login_generate_ = reinterpret_cast<decltype(core->login_generate_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_generate_v1"));
   core->login_read_ = reinterpret_cast<decltype(core->login_read_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v1"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v2"));
   core->login_save_ = reinterpret_cast<decltype(core->login_save_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_save_v1"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_save_v2"));
   core->login_remove_ = reinterpret_cast<decltype(core->login_remove_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_remove_v1"));
   core->login_move_ = reinterpret_cast<decltype(core->login_move_)>(
@@ -168,6 +172,22 @@ bool CoreLibrary::HasLoginManagement() const {
   return login_list_ && login_read_ && login_save_ && login_remove_ && login_move_;
 }
 
+std::optional<std::string> CoreLibrary::LoginUnlockName(uint64_t login,
+                                                       const engine::Guid& space,
+                                                       const engine::Guid& request) {
+  if (!login_unlock_name_) return std::nullopt;
+  crest_buffer_t reply{};
+  auto status = login_unlock_name_(login, space.data(), request.data(), &reply);
+  auto name = Take(reply);
+  if (status != CREST_OK) return std::nullopt;
+  return std::string(name.begin(), name.end());
+}
+
+bool CoreLibrary::AttestLoginUnlock(uint64_t login, const engine::Guid& space,
+                                    const engine::Guid& request) {
+  return login_unlock_attest_ && login_unlock_attest_(login, space.data(), request.data()) == CREST_OK;
+}
+
 CoreReply CoreLibrary::ListLogins(uint64_t login, const engine::Guid& space,
                                  std::string_view filter) {
   crest_buffer_t reply{};
@@ -189,12 +209,14 @@ crest_status_t CoreLibrary::ReadLogin(uint64_t login, std::string_view selection
 
 crest_status_t CoreLibrary::SaveLogin(uint64_t login, std::string_view selection,
                                      std::string_view site, std::string_view username,
-                                     std::string_view password) {
+                                     std::string_view password, std::string_view notes,
+                                     std::string_view additional_sites) {
   return login_save_(login, reinterpret_cast<const uint8_t*>(selection.data()),
                      selection.size(), reinterpret_cast<const uint8_t*>(site.data()),
                      site.size(), reinterpret_cast<const uint8_t*>(username.data()),
                      username.size(), reinterpret_cast<const uint8_t*>(password.data()),
-                     password.size());
+                     password.size(), reinterpret_cast<const uint8_t*>(notes.data()), notes.size(),
+                     reinterpret_cast<const uint8_t*>(additional_sites.data()), additional_sites.size());
 }
 
 crest_status_t CoreLibrary::RemoveLogins(uint64_t login, std::string_view selection) {

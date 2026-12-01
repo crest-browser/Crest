@@ -123,7 +123,7 @@ internal sealed class LoginVault {
     }
 
     internal static bool Matches(LoginVaultEntry entry, LoginVaultDescriptor candidate) =>
-        candidate.Username.Length > 0 && entry.Descriptor is { } saved && saved.Origin.Fills(candidate.Origin)
+        candidate.Username.Length > 0 && entry.Descriptor is { } saved && (saved.Fills(candidate.Origin) || candidate.Sites.Any(saved.Fills))
         && CredentialRecord.Matching(candidate.Username, [saved.Account(entry.Version.Id)]) is not null;
 
     internal LoginVaultWrite Update(LoginVaultRevision expected, LoginVaultDescriptor descriptor, ReadOnlyMemory<byte> password,

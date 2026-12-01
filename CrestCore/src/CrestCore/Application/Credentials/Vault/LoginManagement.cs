@@ -8,7 +8,16 @@ namespace CrestCore.Application;
 #region Types
 
 internal sealed record ManagedLogin(Guid Id, Guid Owner, string Revision, string Website, string Username,
-    string? Name, IReadOnlyList<string> Concerns);
+    string? Name, IReadOnlyList<string> Concerns, IReadOnlyList<string> AdditionalSites, bool HasNotes);
+
+[HoldsSecrets]
+internal sealed record LoginEditorDetails(string Notes, string Websites) {
+    #region Actions - Presentation
+
+    public override string ToString() => nameof(LoginEditorDetails);
+
+    #endregion
+}
 
 internal sealed record LoginManagementSpace(Guid Id, string Name, bool IsLocked);
 
@@ -80,8 +89,11 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
     }
 
     internal LoginVaultStatus Save(Guid space, LoginVaultRevision? revision, string website, string username,
-        ReadOnlyMemory<byte> password) {
+        ReadOnlyMemory<byte> password, LoginEditorDetails? details = null) {
         if (Origin(website) is not { } origin) return LoginVaultStatus.BadRecord;
+        var additionalSites = details is null ? null : Sites(origin, details.Websites);
+        if (details is not null && (additionalSites is null || details.Notes.Length > LoginVaultDescriptor.MaximumNotesLength))
+            return LoginVaultStatus.BadRecord;
         lock (app.Gate) {
             var workspace = Workspace();
             if (Scope(workspace, space) is not { } owners) return LoginVaultStatus.StaleRevision;
@@ -89,11 +101,14 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
                 return LoginVaultStatus.NoOffer;
             double now = app.Clock.Now.ToUnixTimeMilliseconds() / 1000d;
             if (revision is null)
-                return vault.Create(owners[0], new(origin, username.Trim(), null, now, now, null, now), password, owners, default).Status;
+                return vault.Create(owners[0], new(origin, username.Trim(), null, now, now, null, now, additionalSites, details?.Notes),
+                    password, owners, default).Status;
             if (!owners.Contains(revision.Owner)) return LoginVaultStatus.StaleRevision;
             return vault.Edit(revision, owners, (descriptor, previous) => descriptor with {
                 Origin = origin,
                 Username = username.Trim(),
+                AdditionalSites = additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray(),
+                Notes = details?.Notes ?? descriptor.Notes,
                 UpdatedAt = now,
                 PasswordChangedAt = previous.SequenceEqual(password.Span) ? descriptor.PasswordChangedAt ?? descriptor.UpdatedAt : now,
             }, password);
@@ -143,14 +158,46 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
         return workspace.Kind.KeepsFile && !workspace.IsPrivateBrowsing ? workspace : null;
     }
 
-    private static bool CanOpen(NativeSessionAuthority workspace, SpaceState space) =>
-        !space.Settings.RequiresAuthentication && !workspace.IsDeleting(space.Id) && !workspace.IsLocked(space);
+    private static bool CanOpen(NativeSessionAuthority workspace, SpaceState space) {
+        if (workspace.IsDeleting(space.Id) || workspace.IsLocked(space)) return false;
+        if (!space.Settings.RequiresAuthentication) return true;
+        if (workspace.Access is not { } access) return false;
+        lock (access) return access.IsNativelyUnlocked(new(space.Id, space.OwnProfileId));
+    }
+
+    internal string? PendingUnlockName(Guid spaceId, Guid request) {
+        lock (app.Gate) {
+            var workspace = Workspace();
+            if (workspace?.Current.ViewedSpace(spaceId) is not { } space || !space.Settings.RequiresAuthentication
+                || workspace.IsDeleting(spaceId) || workspace.Access is not { } access) return null;
+            lock (access) return access.AwaitsNativeVerification(new(spaceId, space.OwnProfileId), request) ? space.Settings.Name : null;
+        }
+    }
+
+    internal bool AttestUnlock(Guid spaceId, Guid request) {
+        lock (app.Gate) {
+            var workspace = Workspace();
+            if (workspace?.Current.ViewedSpace(spaceId) is not { } space || !space.Settings.RequiresAuthentication
+                || workspace.IsDeleting(spaceId) || workspace.Access is not { } access) return false;
+            lock (access) return access.AttestNativeVerification(new(spaceId, space.OwnProfileId), request);
+        }
+    }
 
     private IReadOnlyList<Guid>? Scope(NativeSessionAuthority? workspace, Guid space) {
         if (workspace?.Current.ViewedSpace(space) is not { } selected || !CanOpen(workspace, selected)) return null;
         var access = new CredentialAccess(workspace.WorkspaceId, space, CredentialUse.Read).Answer(app);
         return access.Refusal is null && access.Vaults.All(id => workspace.Current.ViewedSpace(id) is { } member && CanOpen(workspace, member))
             ? access.Vaults : null;
+    }
+
+    private static IReadOnlyList<CredentialOrigin>? Sites(CredentialOrigin primary, string websites) {
+        var sites = new List<CredentialOrigin>();
+        foreach (string website in websites.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
+            if (Origin(website) is not { } site) return null;
+            if (site != primary && !sites.Contains(site)) sites.Add(site);
+            if (sites.Count > LoginVaultDescriptor.MaximumSites) return null;
+        }
+        return sites.AsReadOnly();
     }
 
     private static CredentialOrigin? Origin(string website) {
@@ -178,11 +225,13 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
         internal bool Matches(string query) => query.Length == 0
             || Descriptor.Username.Contains(query, StringComparison.CurrentCultureIgnoreCase)
             || Descriptor.Origin.Spelling.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || Descriptor.Sites.Any(site => site.Spelling.Contains(query, StringComparison.CurrentCultureIgnoreCase))
             || Descriptor.DisplayName?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
         internal ManagedLogin Summary(IReadOnlyList<string> concerns) => new(Revision.Id, Revision.Owner,
             Revision.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), Descriptor.Origin.Spelling,
-            Descriptor.Username, Descriptor.DisplayName, concerns);
+            Descriptor.Username, Descriptor.DisplayName, concerns, Descriptor.Sites.Select(site => site.Spelling).ToArray(),
+            !string.IsNullOrEmpty(Descriptor.Notes));
 
         #endregion
     }

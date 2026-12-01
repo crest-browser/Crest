@@ -1,7 +1,8 @@
-import { PasswordConcern, SetCredentialPreferences } from "@crest/contracts";
+import { PasswordConcern, SetCredentialPreferences, SettingsLabel } from "@crest/contracts";
 import { ShellPasswordAction, type ShellPasswordList, type ShellSavedLogin } from "@crest/core-client";
 
 import type { Session } from "../Session";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { WindowNotices } from "../WindowNotices";
 import { PasswordSort } from "./PasswordSort";
 
@@ -19,6 +20,7 @@ export class PasswordSettingsModel {
 
     private readonly session: Session;
     private readonly source: PasswordSettingsSource;
+    private readonly access = SpaceAccess.shared;
     private pickedSpace = $state<string | null>(null);
     private revision = $state(0);
     private selectedIds = $state.raw<ReadonlySet<string>>(new Set());
@@ -33,15 +35,25 @@ export class PasswordSettingsModel {
     public readonly concerns = PasswordConcern.all;
     public readonly actions = ShellPasswordAction;
 
-    public readonly records = $derived(this.list?.records ?? []);
-    public readonly selected = $derived(this.records.filter((record) => this.selectedIds.has(record.id)));
-    public readonly single = $derived(this.selected.length === 1);
     public readonly destinations = $derived(
         this.list?.spaces.filter((space) => space.id !== this.space && !space.isLocked) ?? [],
     );
+    private readonly accessLocked = $derived.by(() => {
+        this.session.coreVersion;
+        const space = this.currentSpace;
+        return space ? this.access.isLocked(this.session.core, space) : false;
+    });
     public readonly locked = $derived(
-        this.list?.spaces.some((space) => space.id === this.space && space.isLocked) ?? false,
+        this.accessLocked || (this.list?.spaces.some((space) => space.id === this.space && space.isLocked) ?? false),
     );
+    public readonly available = $derived(this.list?.space === this.space && this.list.available && !this.locked);
+    public readonly records = $derived(this.available ? (this.list?.records ?? []) : []);
+    public readonly selected = $derived(this.records.filter((record) => this.selectedIds.has(record.id)));
+    public readonly single = $derived(this.selected.length === 1);
+    public readonly canShowNotes = $derived(this.single && this.selected[0]?.hasNotes === true);
+    public readonly unlockLabel = SettingsLabel.unlockSpace.text;
+    public readonly unlockFailure = $derived.by(() => this.access.useAccessFailure(this.session, this.space));
+    public readonly verifying = $derived.by(() => this.access.useIsVerifying(this.session, this.space));
 
     private readonly currentSpace = $derived.by(() =>
         this.session.core.state.space(this.session.workspaceId, this.space),
@@ -64,6 +76,7 @@ export class PasswordSettingsModel {
 
     private load(): () => void {
         const { session, space, search, sort, concern, revision, currentSpace } = this;
+        session.coreVersion;
         const shell = session.shell;
         const filter = { search, sort: PasswordSort.named(sort).id, concern };
         let current = true;
@@ -131,6 +144,11 @@ export class PasswordSettingsModel {
 
     // #region Actions - Changes
 
+    public unlock(): void {
+        if (!this.currentSpace || this.verifying) return;
+        void this.access.unlockSpace(this.session, this.currentSpace);
+    }
+
     public setEnabled(enabled: boolean): void {
         const space = this.currentSpace;
         if (!space || this.locked) return;
@@ -146,8 +164,7 @@ export class PasswordSettingsModel {
     public perform(action: ShellPasswordAction, destination?: string): void {
         const empty = action === ShellPasswordAction.add || action === ShellPasswordAction.removeUnreadable;
         const records = empty ? [] : this.selected;
-        if (this.busy || !this.list?.available || this.list.space !== this.space || (!empty && records.length === 0))
-            return;
+        if (this.busy || !this.available || (!empty && records.length === 0)) return;
         const shell = this.session.shell;
         if (!shell) return;
         this.busy = true;

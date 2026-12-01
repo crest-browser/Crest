@@ -670,7 +670,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     using enum PasswordAction;
     static constexpr std::pair<std::string_view, PasswordAction> kActions[] = {
         {"add", kAdd}, {"edit", kEdit}, {"reveal", kReveal}, {"copy", kCopy},
-        {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
+        {"notes", kNotes}, {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
     };
     const auto action = StringAt(arguments, 2);
     const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {
@@ -746,7 +746,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     return;
   }
   if (op == "verifyOwner") {
-    VerifyOwner(arguments[0].Clone(), StringAt(arguments, 2));
+    VerifyOwner(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4));
     return;
   }
   if (op == "defaultBrowser") {
@@ -854,12 +854,23 @@ void DesktopBridge::UpdateProgress(int64_t received, int64_t total) {
                          base::Value(static_cast<double>(total)));
 }
 
-void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
+void DesktopBridge::VerifyOwner(base::Value id, std::string reason,
+                                std::string space, std::string request) {
+  auto& host = DesktopHost::Get();
+  const bool unlocks_vault = !space.empty() || !request.empty();
+  if (unlocks_vault) {
+    const auto name = host.LoginUnlockName(Window(), space, request);
+    if (!name) {
+      AnswerOwner(std::move(id), "unavailable");
+      return;
+    }
+    reason = "Unlock " + *name + " to use its passwords in Crest.";
+  }
   using ABI::Windows::Foundation::IAsyncOperation;
   using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
   // The prompt belongs to the window that asks, so it stands over it and the
   // window waits for it, as the Mac's sheet does.
-  DesktopFrame* frame = DesktopHost::Get().FrameFor(Window());
+  DesktopFrame* frame = host.FrameFor(Window());
   HWND window = frame && frame->widget() ? views::HWNDForWidget(frame->widget()) : nullptr;
   Microsoft::WRL::ComPtr<IUserConsentVerifierInterop> verifier;
   HRESULT result = window ? base::win::GetActivationFactory<
@@ -877,12 +888,15 @@ void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
     result = base::win::PostAsyncHandlers(
         verification.Get(),
         base::BindOnce(
-            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, UserConsentVerificationResult answer) {
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, bool unlocks_vault,
+               std::string space, std::string request, UserConsentVerificationResult answer) {
               if (!bridge) return;
               using enum ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
               switch (answer) {
                 case UserConsentVerificationResult_Verified:
-                  bridge->AnswerOwner(std::move(id), "verified");
+                  bridge->AnswerOwner(std::move(id),
+                      !unlocks_vault || DesktopHost::Get().AttestLoginUnlock(bridge->Window(), space, request)
+                          ? "verified" : "canceled");
                   return;
                 case UserConsentVerificationResult_Canceled:
                 case UserConsentVerificationResult_RetriesExhausted:
@@ -895,7 +909,7 @@ void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
                   bridge->AnswerOwner(std::move(id), "unavailable");
               }
             },
-            bridge, id.Clone()),
+            bridge, id.Clone(), unlocks_vault, std::move(space), std::move(request)),
         base::BindOnce(
             [](base::WeakPtr<DesktopBridge> bridge, base::Value id, HRESULT) {
               if (bridge) bridge->AnswerOwner(std::move(id), "unavailable");

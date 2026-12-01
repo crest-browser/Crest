@@ -31,6 +31,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/widget/widget.h"
@@ -233,6 +234,7 @@ PanelLabels Labels(PasswordAction action) {
     case PasswordAction::kAdd: return {u"Add Password", u"Continue", true, true};
     case PasswordAction::kEdit: return {u"Edit Password", u"Continue", true, true};
     case PasswordAction::kReveal: return {u"Reveal Password", u"Reveal", false, true};
+    case PasswordAction::kNotes: return {u"Notes", u"Show Notes", false, true};
     case PasswordAction::kCopy: return {u"Copy Password", u"Copy", false, true};
     case PasswordAction::kRemove: return {u"Delete Selected Passwords?", u"Delete", false, false};
     case PasswordAction::kRemoveUnreadable:
@@ -274,7 +276,14 @@ class PasswordPanel final : public views::DialogDelegate,
       editor_->AddChildView(std::make_unique<views::MdTextButton>(
           base::BindRepeating(&PasswordPanel::Generate, base::Unretained(this)),
           u"Use Strong Password"));
+      additional_sites_ = Multiline(editor_, u"Additional Websites (one per line)");
+      notes_ = Multiline(editor_, u"Notes");
       editor_->SetVisible(false);
+    }
+    if (action_ == PasswordAction::kNotes) {
+      notes_ = Multiline(contents.get(), u"Notes");
+      notes_->SetReadOnly(true);
+      notes_->SetVisible(false);
     }
     if (action_ == PasswordAction::kRemove || action_ == PasswordAction::kRemoveUnreadable) {
       status_->SetText(u"This cannot be undone.");
@@ -349,6 +358,15 @@ class PasswordPanel final : public views::DialogDelegate,
     return field;
   }
 
+  views::Textarea* Multiline(views::View* parent, const std::u16string& name) {
+    auto* label = parent->AddChildView(std::make_unique<views::Label>(name));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    auto* field = parent->AddChildView(std::make_unique<views::Textarea>());
+    field->GetViewAccessibility().SetName(name);
+    field->SetPreferredSize(gfx::Size(320, 72));
+    return field;
+  }
+
   void Generate() {
     const uint64_t login = session_.Run();
     if (!login || !authorized_ || !password_) {
@@ -371,11 +389,14 @@ class PasswordPanel final : public views::DialogDelegate,
 
   bool Save(uint64_t login) {
     std::string secret = base::UTF16ToUTF8(password_->GetText());
+    std::string annotation = base::UTF16ToUTF8(notes_->GetText());
     const auto status = core_->SaveLogin(login, selection_, base::UTF16ToUTF8(site_->GetText()),
-                                        base::UTF16ToUTF8(username_->GetText()), secret);
+                                        base::UTF16ToUTF8(username_->GetText()), secret, annotation,
+                                        base::UTF16ToUTF8(additional_sites_->GetText()));
     ::SecureZeroMemory(secret.data(), secret.size());
+    ::SecureZeroMemory(annotation.data(), annotation.size());
     if (status != CREST_OK) {
-      status_->SetText(u"Check the website and password. This account may already be saved.");
+      status_->SetText(u"Check the websites, password and notes. This account may already be saved.");
       return false;
     }
     ClearFields();
@@ -407,9 +428,12 @@ class PasswordPanel final : public views::DialogDelegate,
         login, selection_, this,
         [](void* target, const uint8_t* website, size_t website_size,
            const uint8_t* username, size_t username_size,
-           const uint8_t* password, size_t password_size) -> crest_status_t {
+           const uint8_t* password, size_t password_size,
+           const uint8_t* notes, size_t notes_size,
+           const uint8_t* additional_sites, size_t sites_size) -> crest_status_t {
           return static_cast<PasswordPanel*>(target)->Receive(
-              Bytes(website, website_size), Bytes(username, username_size), Bytes(password, password_size));
+              Bytes(website, website_size), Bytes(username, username_size), Bytes(password, password_size),
+              Bytes(notes, notes_size), Bytes(additional_sites, sites_size));
         });
     if (action_ == PasswordAction::kCopy || result != CREST_OK) {
       Finish(result);
@@ -417,13 +441,24 @@ class PasswordPanel final : public views::DialogDelegate,
     }
   }
 
-  crest_status_t Receive(std::string_view website, std::string_view username, std::string_view password) {
+  crest_status_t Receive(std::string_view website, std::string_view username, std::string_view password,
+                          std::string_view notes, std::string_view additional_sites) {
+    if (action_ == PasswordAction::kNotes) {
+      SetNotes(notes);
+      notes_->SetVisible(true);
+      SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+      Resize();
+      timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
+      return CREST_OK;
+    }
     std::u16string secret = base::UTF8ToUTF16(password);
     bool delivered = true;
     if (action_ == PasswordAction::kEdit) {
       site_->SetText(base::UTF8ToUTF16(website));
       username_->SetText(base::UTF8ToUTF16(username));
       password_->SetText(secret);
+      additional_sites_->SetText(base::UTF8ToUTF16(additional_sites));
+      SetNotes(notes);
       OpenEditor();
     } else if (action_ == PasswordAction::kReveal) {
       status_->SetText(secret);
@@ -435,6 +470,12 @@ class PasswordPanel final : public views::DialogDelegate,
     }
     ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
     return delivered ? CREST_OK : CREST_INTERNAL_ERROR;
+  }
+
+  void SetNotes(std::string_view notes) {
+    auto text = base::UTF8ToUTF16(notes);
+    notes_->SetText(text);
+    ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
   }
 
   void OpenEditor() {
@@ -457,6 +498,7 @@ class PasswordPanel final : public views::DialogDelegate,
   void ClearFields() {
     status_->SetText({});
     if (password_) password_->SetText({});
+    if (notes_) notes_->SetText({});
   }
 
   void Finish(crest_status_t status) {
@@ -473,6 +515,8 @@ class PasswordPanel final : public views::DialogDelegate,
   raw_ptr<views::Textfield> site_ = nullptr;
   raw_ptr<views::Textfield> username_ = nullptr;
   raw_ptr<views::Textfield> password_ = nullptr;
+  raw_ptr<views::Textarea> notes_ = nullptr;
+  raw_ptr<views::Textarea> additional_sites_ = nullptr;
   bool pending_ = false;
   bool authorized_ = false;
   base::OneShotTimer timeout_;

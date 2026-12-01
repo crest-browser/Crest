@@ -32,7 +32,7 @@
                 {/each}
             </select>
         </div>
-        {#if model.list?.available}
+        {#if model.available}
             <label class="settings-row">
                 Use Crest Passwords
                 <input
@@ -53,10 +53,13 @@
             <p role="status">Crest couldn’t read this Space’s saved passwords.</p>
         {:else if !model.list}
             <p role="status">Loading saved passwords…</p>
-        {:else if !model.list.available}
-            <p role="status">
-                {model.locked ? "This Space is locked." : "Crest couldn’t read this Space’s saved passwords."}
-            </p>
+        {:else if model.locked}
+            <p role="status">{model.unlockFailure ?? "This Space is locked."}</p>
+            <button type="button" class="sheet-button" disabled={model.verifying} onclick={() => model.unlock()}>
+                <SymbolIcon name="lock.open.fill" size={13} />{model.unlockLabel}
+            </button>
+        {:else if !model.available}
+            <p role="status">Crest couldn’t read this Space’s saved passwords.</p>
         {:else}
             <div class="password-controls">
                 <label class="settings-search">
@@ -94,6 +97,9 @@
                                 <span class="settings-row-text">
                                     <span class="settings-row-title">{record.name || record.website}</span>
                                     <span class="settings-row-subtitle">{record.username}</span>
+                                    {#each record.additionalSites as website (website)}
+                                        <span class="settings-row-subtitle">{website}</span>
+                                    {/each}
                                 </span>
                                 {#if model.ownerName(record)}
                                     <small>{model.ownerName(record)}</small>
@@ -131,6 +137,16 @@
                     >
                         Copy Password
                     </button>
+                    {#if model.canShowNotes}
+                        <button
+                            type="button"
+                            class="sheet-button"
+                            disabled={model.busy}
+                            onclick={() => model.perform(model.actions.notes)}
+                        >
+                            Show Notes
+                        </button>
+                    {/if}
                     <button
                         type="button"
                         class="sheet-button"

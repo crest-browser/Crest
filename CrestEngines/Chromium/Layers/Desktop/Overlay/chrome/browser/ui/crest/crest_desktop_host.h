@@ -279,6 +279,11 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
   uint64_t LoginManagementSession(const std::string& window);
+  std::optional<std::string> LoginUnlockName(const std::string& window,
+                                            const std::string& space,
+                                            const std::string& request);
+  bool AttestLoginUnlock(const std::string& window, const std::string& space,
+                         const std::string& request);
   void ObserveLoginInput(DesktopBridge* sender,
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);

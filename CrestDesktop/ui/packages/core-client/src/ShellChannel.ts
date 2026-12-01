@@ -138,9 +138,9 @@ export class ShellChannel {
     }
 
     /** Sends a shell `request` with `args` and awaits its reply. */
-    public callMany(request: ShellRequest, args: readonly string[]): Promise<CoreReply> {
+    public callMany(request: ShellRequest, args: readonly string[], signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
-        return this.dispatchMessage(id, [id, request.name, ...args], request);
+        return this.dispatchMessage(id, [id, request.name, ...args], request, signal);
     }
 
     private dispatchMessage(

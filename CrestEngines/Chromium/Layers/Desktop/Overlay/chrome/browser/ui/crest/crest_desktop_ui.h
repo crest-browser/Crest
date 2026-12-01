@@ -268,7 +268,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `reason`, answered later as {"result"}: "verified", "canceled" (the person
   // dismissed it or ran out of tries), "busy" (another verification is up),
   // or "unavailable" (no Windows Hello, or it is not set up or allowed).
-  void VerifyOwner(base::Value id, const std::string& reason);
+  void VerifyOwner(base::Value id, std::string reason, std::string space, std::string request);
   void AnswerOwner(base::Value id, std::string_view result);
   // Answers {"state"}: whether Windows opens links in Crest (see
   // DefaultBrowserState).
