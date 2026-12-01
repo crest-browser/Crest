@@ -9,6 +9,7 @@ import {
     SearchProviderPreview,
     SetSearchShortcuts,
     SettingsLabel,
+    SetupLabel,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -75,6 +76,7 @@ export class SearchProviderDraft {
 
     /** What the core refused the last save for, or null. */
     public errorMessage = $state<string | null>(null);
+    public isSaving = $state(false);
 
     /** The provider the person adds or added as the device would search with it, as the core answers it. */
     public preview = $state.raw<SearchProvider | null>(null);
@@ -245,15 +247,26 @@ export class SearchProviderDraft {
 
     /** Sends the provider to the core, answering whether it kept it; a refusal shows in the editor. */
     public async save(): Promise<boolean> {
+        if (this.isSaving) return false;
+        this.isSaving = true;
         try {
             await this.session.core.send(this.saving());
             this.errorMessage = null;
             return true;
         } catch (error: unknown) {
-            if (!(error instanceof CoreRejection)) throw error;
-            this.errorMessage = SearchProviderRefusal.shared.message(error.rejection);
+            this.errorMessage =
+                error instanceof CoreRejection
+                    ? SearchProviderRefusal.shared.message(error.rejection)
+                    : SetupLabel.unexplained.text;
             return false;
+        } finally {
+            this.isSaving = false;
         }
+    }
+
+    /** Keeps the editor open if Escape arrives while the core is saving it. */
+    public cancel(event: Event): void {
+        if (this.isSaving) event.preventDefault();
     }
 
     private saving(): Intent {

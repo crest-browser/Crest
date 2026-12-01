@@ -15,6 +15,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-search-provider-pending-save",
+      "category": "fixed",
+      "message": "Search provider settings stay in place while a save is pending, so later edits cannot be lost.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

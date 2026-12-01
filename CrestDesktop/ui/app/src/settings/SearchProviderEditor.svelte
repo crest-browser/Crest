@@ -18,9 +18,10 @@
     class="sheet settings-provider-editor"
     aria-label={draft.title}
     onclose={() => providers.dismiss()}
+    oncancel={(event) => draft.cancel(event)}
     {@attach providers.present()}
 >
-    <div class="sheet-body">
+    <div class="sheet-body" inert={draft.isSaving}>
         <h2 class="sheet-title">{draft.title}</h2>
         {#if draft.builtIn}
             <label class="settings-provider-field">
@@ -127,8 +128,12 @@
         {/if}
     </div>
     <div class="sheet-actions">
-        <Button classes="sheet-button" onClick={() => providers.dismiss()}>{PromptLabel.cancel.text}</Button>
-        <Button classes="sheet-button primary" onClick={() => void providers.save()}>{SettingsLabel.save.text}</Button>
+        <Button classes="sheet-button" disabled={draft.isSaving} onClick={() => providers.dismiss()}>
+            {PromptLabel.cancel.text}
+        </Button>
+        <Button classes="sheet-button primary" disabled={draft.isSaving} onClick={() => void providers.save()}>
+            {SettingsLabel.save.text}
+        </Button>
     </div>
 </dialog>
 
