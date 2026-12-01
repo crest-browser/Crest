@@ -1234,6 +1234,7 @@ enum Rejection: Equatable, Error, Sendable {
     case promptAnswerMismatch(PromptAnswerMismatch)
     case promptAnswerNeedsWindow(PromptAnswerNeedsWindow)
     case promptNotInWindow(PromptNotInWindow)
+    case protectedSpaceExportUnavailable(ProtectedSpaceExportUnavailable)
     case recoveryCheckpointUnusable(RecoveryCheckpointUnusable)
     case saveFailed(SaveFailed)
     case searchEngineLimitReached(SearchEngineLimitReached)
@@ -1970,6 +1971,11 @@ enum Rejection: Equatable, Error, Sendable {
         if case .promptNotInWindow(let value) = self { value } else { nil }
     }
 
+    /// The `ProtectedSpaceExportUnavailable` this rejection carries, or nil for another member.
+    var protectedSpaceExportUnavailable: ProtectedSpaceExportUnavailable? {
+        if case .protectedSpaceExportUnavailable(let value) = self { value } else { nil }
+    }
+
     /// The `RecoveryCheckpointUnusable` this rejection carries, or nil for another member.
     var recoveryCheckpointUnusable: RecoveryCheckpointUnusable? {
         if case .recoveryCheckpointUnusable(let value) = self { value } else { nil }
@@ -2341,6 +2347,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .privateSpaceCannotLock(let value): value.message
         case .privateSpaceCannotShare(let value): value.message
         case .profileInUse(let value): value.message
+        case .protectedSpaceExportUnavailable(let value): value.message
         case .saveFailed(let value): value.message
         case .searchEngineLimitReached(let value): value.message
         case .selectionChanged(let value): value.message
@@ -10367,6 +10374,12 @@ struct ProtectedMediaUnavailable: EngineEvent, PageEvent, Equatable, Sendable {
 struct ProtectedMediaUnplayable: CoreChange, Equatable, Sendable {
     let pageID: UUID
     let keySystem: KeySystem
+}
+
+struct ProtectedSpaceExportUnavailable: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Crest can’t export browser data or bookmarks while a Space is protected.")
+    }
 }
 
 struct PutAwayTabs: Intent, SessionIntent, Equatable, Sendable {
@@ -32005,6 +32018,114 @@ struct PinLayout: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PortabilityAction`. A member's wire tag is its index in `all`.
+struct PortabilityAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var fileDescription: LocalizedStringResource { facts.fileDescription }
+    var fileExtension: String { facts.fileExtension }
+    var exportFormat: ExportFormat? { facts.exportFormat }
+    var failureMessage: LocalizedStringResource { facts.failureMessage }
+    var progressMessage: LocalizedStringResource { facts.progressMessage }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        fileDescription: LocalizedStringResource,
+        fileExtension: String,
+        exportFormat: ExportFormat?,
+        failureMessage: LocalizedStringResource,
+        progressMessage: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            fileDescription: fileDescription,
+            fileExtension: fileExtension,
+            exportFormat: exportFormat,
+            failureMessage: failureMessage,
+            progressMessage: progressMessage
+        )
+    }
+
+    static let exportBrowserData = PortabilityAction(
+        tag: 0,
+        name: "exportBrowserData",
+        title: LocalizedStringResource("Export Browser Data…"),
+        fileDescription: LocalizedStringResource("Crest Browser Data"),
+        fileExtension: "json",
+        exportFormat: ExportFormat.browserData,
+        failureMessage: LocalizedStringResource("The browser-data file couldn’t be written."),
+        progressMessage: LocalizedStringResource("Preparing browser data…")
+    )
+    static let importBrowserData = PortabilityAction(
+        tag: 1,
+        name: "importBrowserData",
+        title: LocalizedStringResource("Import Browser Data…"),
+        fileDescription: LocalizedStringResource("Crest Browser Data"),
+        fileExtension: "json",
+        exportFormat: nil,
+        failureMessage: LocalizedStringResource("Crest could not import this browser-data file."),
+        progressMessage: LocalizedStringResource("Reading browser data…")
+    )
+    static let exportBookmarks = PortabilityAction(
+        tag: 2,
+        name: "exportBookmarks",
+        title: LocalizedStringResource("Export Bookmarks as HTML…"),
+        fileDescription: LocalizedStringResource("HTML Bookmarks"),
+        fileExtension: "html",
+        exportFormat: ExportFormat.bookmarks,
+        failureMessage: LocalizedStringResource("The bookmarks file couldn’t be written."),
+        progressMessage: LocalizedStringResource("Preparing bookmarks…")
+    )
+
+    static let all: [PortabilityAction] = [exportBrowserData, importBrowserData, exportBookmarks]
+
+    static func named(_ name: String?) -> PortabilityAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PortabilityAction, rhs: PortabilityAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let fileDescription: LocalizedStringResource
+        let fileExtension: String
+        let exportFormat: ExportFormat?
+        let failureMessage: LocalizedStringResource
+        let progressMessage: LocalizedStringResource
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            fileDescription: LocalizedStringResource,
+            fileExtension: String,
+            exportFormat: ExportFormat?,
+            failureMessage: LocalizedStringResource,
+            progressMessage: LocalizedStringResource
+        ) {
+            self.name = name
+            self.title = title
+            self.fileDescription = fileDescription
+            self.fileExtension = fileExtension
+            self.exportFormat = exportFormat
+            self.failureMessage = failureMessage
+            self.progressMessage = progressMessage
+        }
+    }
+}
+
 /// The members of the core's `PracticeAction`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `perform`.
 struct PracticeAction: Hashable, Sendable {
@@ -36763,6 +36884,11 @@ struct SettingsLabel: Hashable, Sendable {
         name: "removeProvider",
         text: LocalizedStringResource("Remove Provider")
     )
+    static let unlockSpacesToExport = SettingsLabel(
+        tag: 144,
+        name: "unlockSpacesToExport",
+        text: LocalizedStringResource("Unlock these Spaces to export their tabs and history.")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -36908,7 +37034,8 @@ struct SettingsLabel: Hashable, Sendable {
         optional,
         providerColor,
         searchWordsPlaceholder,
-        removeProvider
+        removeProvider,
+        unlockSpacesToExport
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {

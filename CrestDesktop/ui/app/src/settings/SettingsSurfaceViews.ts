@@ -17,6 +17,8 @@ import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import ClearBrowsingDataSurface from "./ClearBrowsingDataSurface.svelte";
 import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
 import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
+import { DataPortabilityModel } from "./DataPortabilityModel.svelte";
+import DataPortabilitySurface from "./DataPortabilitySurface.svelte";
 import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
@@ -78,6 +80,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly downloadFolder: SpaceDownloadFolder;
     private readonly searchProviderList: SearchProviderList;
     private readonly lookAndFeel: LookAndFeelPreview;
+    private readonly files: DataPortabilityModel;
 
     // #endregion
 
@@ -108,6 +111,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.downloadFolder = new SpaceDownloadFolder(session, spaceOf);
         this.searchProviderList = new SearchProviderList(session);
         this.lookAndFeel = new LookAndFeelPreview(session, spaceOf);
+        this.files = new DataPortabilityModel(session);
     }
 
     // #endregion
@@ -157,7 +161,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public dataPortability(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.dataPortability);
+        return SettingsControlView.row(DataPortabilitySurface, { files: this.files });
     }
 
     public paletteSections(): SettingsControlView {

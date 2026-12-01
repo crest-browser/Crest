@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x0a, 0xae, 0x8b, 0xd7, 0xa3, 0x03, 0x3b, 0xa8, 0x74, 0xa3, 0x54, 0xb3, 0x31, 0x65, 0x4e, 0x42, 0x34, 0xc1, 0x86, 0xaf, 0x06, 0x1a, 0xb9, 0x6e, 0xa7, 0xb8, 0x58, 0x92, 0x72, 0xff, 0xf6, 0x69
+        0x5c, 0xe1, 0xeb, 0xeb, 0x63, 0xc9, 0x1a, 0x70, 0xf0, 0x5f, 0x81, 0xbb, 0x99, 0x63, 0x33, 0xed, 0xc5, 0xf8, 0xb3, 0x9d, 0xaf, 0x8e, 0xe2, 0xc5, 0x12, 0x0c, 0x0f, 0xfb, 0x35, 0x72, 0x87, 0x3e
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -1413,71 +1413,72 @@ extension Rejection {
         case 131: self = .promptAnswerMismatch(try PromptAnswerMismatch(from: &reader))
         case 132: self = .promptAnswerNeedsWindow(try PromptAnswerNeedsWindow(from: &reader))
         case 133: self = .promptNotInWindow(try PromptNotInWindow(from: &reader))
-        case 134: self = .recoveryCheckpointUnusable(try RecoveryCheckpointUnusable(from: &reader))
-        case 135: self = .saveFailed(try SaveFailed(from: &reader))
-        case 136: self = .searchEngineLimitReached(try SearchEngineLimitReached(from: &reader))
-        case 137: self = .selectionChanged(try SelectionChanged(from: &reader))
-        case 138: self = .selectionHoldsFolders(try SelectionHoldsFolders(from: &reader))
-        case 139: self = .sessionEncrypted(try SessionEncrypted(from: &reader))
-        case 140: self = .sessionHasNoTabs(try SessionHasNoTabs(from: &reader))
-        case 141: self = .sessionOverLimits(try SessionOverLimits(from: &reader))
-        case 142: self = .sessionTooLarge(try SessionTooLarge(from: &reader))
-        case 143: self = .sessionUnrecognized(try SessionUnrecognized(from: &reader))
-        case 144: self = .setupBusy(try SetupBusy(from: &reader))
-        case 145: self = .shortcutInUse(try ShortcutInUse(from: &reader))
-        case 146: self = .sitePermissionLimitReached(try SitePermissionLimitReached(from: &reader))
-        case 147: self = .spaceAlreadyExists(try SpaceAlreadyExists(from: &reader))
-        case 148: self = .spaceBeingDeleted(try SpaceBeingDeleted(from: &reader))
-        case 149: self = .spaceDataNotErased(try SpaceDataNotErased(from: &reader))
-        case 150: self = .spaceDeletionUnderway(try SpaceDeletionUnderway(from: &reader))
-        case 151: self = .spaceIsPrivate(try SpaceIsPrivate(from: &reader))
-        case 152: self = .spaceLimitReached(try SpaceLimitReached(from: &reader))
-        case 153: self = .spaceLocked(try SpaceLocked(from: &reader))
-        case 154: self = .spaceProfileChanged(try SpaceProfileChanged(from: &reader))
-        case 155: self = .splitBoundary(try SplitBoundary(from: &reader))
-        case 156: self = .splitLimitReached(try SplitLimitReached(from: &reader))
-        case 157: self = .splitNeedsTwoTabs(try SplitNeedsTwoTabs(from: &reader))
-        case 158: self = .stagedLinkElsewhere(try StagedLinkElsewhere(from: &reader))
-        case 159: self = .staleCredentialComparison(try StaleCredentialComparison(from: &reader))
-        case 160: self = .staleUnlockRequest(try StaleUnlockRequest(from: &reader))
-        case 161: self = .startPageNotCopied(try StartPageNotCopied(from: &reader))
-        case 162: self = .storageFromNewerApp(try StorageFromNewerApp(from: &reader))
-        case 163: self = .storageRestoreInterrupted(try StorageRestoreInterrupted(from: &reader))
-        case 164: self = .storageUnreadable(try StorageUnreadable(from: &reader))
-        case 165: self = .storedSessionClosed(try StoredSessionClosed(from: &reader))
-        case 166: self = .syncStagingRefused(try SyncStagingRefused(from: &reader))
-        case 167: self = .tabAlreadyExists(try TabAlreadyExists(from: &reader))
-        case 168: self = .tabAlreadyHasPage(try TabAlreadyHasPage(from: &reader))
-        case 169: self = .tabCannotBeTidied(try TabCannotBeTidied(from: &reader))
-        case 170: self = .tabLimitReached(try TabLimitReached(from: &reader))
-        case 171: self = .tidyTopicNeedsTwoTabs(try TidyTopicNeedsTwoTabs(from: &reader))
-        case 172: self = .transientAlreadyCompleted(try TransientAlreadyCompleted(from: &reader))
-        case 173: self = .translationRuleLimitReached(try TranslationRuleLimitReached(from: &reader))
-        case 174: self = .unknownAgentSession(try UnknownAgentSession(from: &reader))
-        case 175: self = .unknownArchivedTab(try UnknownArchivedTab(from: &reader))
-        case 176: self = .unknownCloudMerge(try UnknownCloudMerge(from: &reader))
-        case 177: self = .unknownExtension(try UnknownExtension(from: &reader))
-        case 178: self = .unknownFolder(try UnknownFolder(from: &reader))
-        case 179: self = .unknownLinkRoute(try UnknownLinkRoute(from: &reader))
-        case 180: self = .unknownPage(try UnknownPage(from: &reader))
-        case 181: self = .unknownPrompt(try UnknownPrompt(from: &reader))
-        case 182: self = .unknownSearchEngine(try UnknownSearchEngine(from: &reader))
-        case 183: self = .unknownSearchOption(try UnknownSearchOption(from: &reader))
-        case 184: self = .unknownSpace(try UnknownSpace(from: &reader))
-        case 185: self = .unknownSplitGroup(try UnknownSplitGroup(from: &reader))
-        case 186: self = .unknownTab(try UnknownTab(from: &reader))
-        case 187: self = .unknownWorkspace(try UnknownWorkspace(from: &reader))
-        case 188: self = .unpreparedImport(try UnpreparedImport(from: &reader))
-        case 189: self = .unregisteredEngine(try UnregisteredEngine(from: &reader))
-        case 190: self = .unrelatedWorkspaces(try UnrelatedWorkspaces(from: &reader))
-        case 191: self = .unsavedWorkspace(try UnsavedWorkspace(from: &reader))
-        case 192: self = .unsuitableDefaultSearch(try UnsuitableDefaultSearch(from: &reader))
-        case 193: self = .unsupportedAddress(try UnsupportedAddress(from: &reader))
-        case 194: self = .unsupportedArchiveVersion(try UnsupportedArchiveVersion(from: &reader))
-        case 195: self = .webPagesOnly(try WebPagesOnly(from: &reader))
-        case 196: self = .windowNotOpen(try WindowNotOpen(from: &reader))
-        case 197: self = .workspaceBusy(try WorkspaceBusy(from: &reader))
-        case 198: self = .wrongDeletionOperation(try WrongDeletionOperation(from: &reader))
+        case 134: self = .protectedSpaceExportUnavailable(try ProtectedSpaceExportUnavailable(from: &reader))
+        case 135: self = .recoveryCheckpointUnusable(try RecoveryCheckpointUnusable(from: &reader))
+        case 136: self = .saveFailed(try SaveFailed(from: &reader))
+        case 137: self = .searchEngineLimitReached(try SearchEngineLimitReached(from: &reader))
+        case 138: self = .selectionChanged(try SelectionChanged(from: &reader))
+        case 139: self = .selectionHoldsFolders(try SelectionHoldsFolders(from: &reader))
+        case 140: self = .sessionEncrypted(try SessionEncrypted(from: &reader))
+        case 141: self = .sessionHasNoTabs(try SessionHasNoTabs(from: &reader))
+        case 142: self = .sessionOverLimits(try SessionOverLimits(from: &reader))
+        case 143: self = .sessionTooLarge(try SessionTooLarge(from: &reader))
+        case 144: self = .sessionUnrecognized(try SessionUnrecognized(from: &reader))
+        case 145: self = .setupBusy(try SetupBusy(from: &reader))
+        case 146: self = .shortcutInUse(try ShortcutInUse(from: &reader))
+        case 147: self = .sitePermissionLimitReached(try SitePermissionLimitReached(from: &reader))
+        case 148: self = .spaceAlreadyExists(try SpaceAlreadyExists(from: &reader))
+        case 149: self = .spaceBeingDeleted(try SpaceBeingDeleted(from: &reader))
+        case 150: self = .spaceDataNotErased(try SpaceDataNotErased(from: &reader))
+        case 151: self = .spaceDeletionUnderway(try SpaceDeletionUnderway(from: &reader))
+        case 152: self = .spaceIsPrivate(try SpaceIsPrivate(from: &reader))
+        case 153: self = .spaceLimitReached(try SpaceLimitReached(from: &reader))
+        case 154: self = .spaceLocked(try SpaceLocked(from: &reader))
+        case 155: self = .spaceProfileChanged(try SpaceProfileChanged(from: &reader))
+        case 156: self = .splitBoundary(try SplitBoundary(from: &reader))
+        case 157: self = .splitLimitReached(try SplitLimitReached(from: &reader))
+        case 158: self = .splitNeedsTwoTabs(try SplitNeedsTwoTabs(from: &reader))
+        case 159: self = .stagedLinkElsewhere(try StagedLinkElsewhere(from: &reader))
+        case 160: self = .staleCredentialComparison(try StaleCredentialComparison(from: &reader))
+        case 161: self = .staleUnlockRequest(try StaleUnlockRequest(from: &reader))
+        case 162: self = .startPageNotCopied(try StartPageNotCopied(from: &reader))
+        case 163: self = .storageFromNewerApp(try StorageFromNewerApp(from: &reader))
+        case 164: self = .storageRestoreInterrupted(try StorageRestoreInterrupted(from: &reader))
+        case 165: self = .storageUnreadable(try StorageUnreadable(from: &reader))
+        case 166: self = .storedSessionClosed(try StoredSessionClosed(from: &reader))
+        case 167: self = .syncStagingRefused(try SyncStagingRefused(from: &reader))
+        case 168: self = .tabAlreadyExists(try TabAlreadyExists(from: &reader))
+        case 169: self = .tabAlreadyHasPage(try TabAlreadyHasPage(from: &reader))
+        case 170: self = .tabCannotBeTidied(try TabCannotBeTidied(from: &reader))
+        case 171: self = .tabLimitReached(try TabLimitReached(from: &reader))
+        case 172: self = .tidyTopicNeedsTwoTabs(try TidyTopicNeedsTwoTabs(from: &reader))
+        case 173: self = .transientAlreadyCompleted(try TransientAlreadyCompleted(from: &reader))
+        case 174: self = .translationRuleLimitReached(try TranslationRuleLimitReached(from: &reader))
+        case 175: self = .unknownAgentSession(try UnknownAgentSession(from: &reader))
+        case 176: self = .unknownArchivedTab(try UnknownArchivedTab(from: &reader))
+        case 177: self = .unknownCloudMerge(try UnknownCloudMerge(from: &reader))
+        case 178: self = .unknownExtension(try UnknownExtension(from: &reader))
+        case 179: self = .unknownFolder(try UnknownFolder(from: &reader))
+        case 180: self = .unknownLinkRoute(try UnknownLinkRoute(from: &reader))
+        case 181: self = .unknownPage(try UnknownPage(from: &reader))
+        case 182: self = .unknownPrompt(try UnknownPrompt(from: &reader))
+        case 183: self = .unknownSearchEngine(try UnknownSearchEngine(from: &reader))
+        case 184: self = .unknownSearchOption(try UnknownSearchOption(from: &reader))
+        case 185: self = .unknownSpace(try UnknownSpace(from: &reader))
+        case 186: self = .unknownSplitGroup(try UnknownSplitGroup(from: &reader))
+        case 187: self = .unknownTab(try UnknownTab(from: &reader))
+        case 188: self = .unknownWorkspace(try UnknownWorkspace(from: &reader))
+        case 189: self = .unpreparedImport(try UnpreparedImport(from: &reader))
+        case 190: self = .unregisteredEngine(try UnregisteredEngine(from: &reader))
+        case 191: self = .unrelatedWorkspaces(try UnrelatedWorkspaces(from: &reader))
+        case 192: self = .unsavedWorkspace(try UnsavedWorkspace(from: &reader))
+        case 193: self = .unsuitableDefaultSearch(try UnsuitableDefaultSearch(from: &reader))
+        case 194: self = .unsupportedAddress(try UnsupportedAddress(from: &reader))
+        case 195: self = .unsupportedArchiveVersion(try UnsupportedArchiveVersion(from: &reader))
+        case 196: self = .webPagesOnly(try WebPagesOnly(from: &reader))
+        case 197: self = .windowNotOpen(try WindowNotOpen(from: &reader))
+        case 198: self = .workspaceBusy(try WorkspaceBusy(from: &reader))
+        case 199: self = .wrongDeletionOperation(try WrongDeletionOperation(from: &reader))
         default: throw WireError.malformed("Unknown Rejection tag \(tag)")
         }
     }
@@ -1886,200 +1887,203 @@ extension Rejection {
         case .promptNotInWindow(let value):
             writer.writeTag(133)
             value.encode(into: &writer)
-        case .recoveryCheckpointUnusable(let value):
+        case .protectedSpaceExportUnavailable(let value):
             writer.writeTag(134)
             value.encode(into: &writer)
-        case .saveFailed(let value):
+        case .recoveryCheckpointUnusable(let value):
             writer.writeTag(135)
             value.encode(into: &writer)
-        case .searchEngineLimitReached(let value):
+        case .saveFailed(let value):
             writer.writeTag(136)
             value.encode(into: &writer)
-        case .selectionChanged(let value):
+        case .searchEngineLimitReached(let value):
             writer.writeTag(137)
             value.encode(into: &writer)
-        case .selectionHoldsFolders(let value):
+        case .selectionChanged(let value):
             writer.writeTag(138)
             value.encode(into: &writer)
-        case .sessionEncrypted(let value):
+        case .selectionHoldsFolders(let value):
             writer.writeTag(139)
             value.encode(into: &writer)
-        case .sessionHasNoTabs(let value):
+        case .sessionEncrypted(let value):
             writer.writeTag(140)
             value.encode(into: &writer)
-        case .sessionOverLimits(let value):
+        case .sessionHasNoTabs(let value):
             writer.writeTag(141)
             value.encode(into: &writer)
-        case .sessionTooLarge(let value):
+        case .sessionOverLimits(let value):
             writer.writeTag(142)
             value.encode(into: &writer)
-        case .sessionUnrecognized(let value):
+        case .sessionTooLarge(let value):
             writer.writeTag(143)
             value.encode(into: &writer)
-        case .setupBusy(let value):
+        case .sessionUnrecognized(let value):
             writer.writeTag(144)
             value.encode(into: &writer)
-        case .shortcutInUse(let value):
+        case .setupBusy(let value):
             writer.writeTag(145)
             value.encode(into: &writer)
-        case .sitePermissionLimitReached(let value):
+        case .shortcutInUse(let value):
             writer.writeTag(146)
             value.encode(into: &writer)
-        case .spaceAlreadyExists(let value):
+        case .sitePermissionLimitReached(let value):
             writer.writeTag(147)
             value.encode(into: &writer)
-        case .spaceBeingDeleted(let value):
+        case .spaceAlreadyExists(let value):
             writer.writeTag(148)
             value.encode(into: &writer)
-        case .spaceDataNotErased(let value):
+        case .spaceBeingDeleted(let value):
             writer.writeTag(149)
             value.encode(into: &writer)
-        case .spaceDeletionUnderway(let value):
+        case .spaceDataNotErased(let value):
             writer.writeTag(150)
             value.encode(into: &writer)
-        case .spaceIsPrivate(let value):
+        case .spaceDeletionUnderway(let value):
             writer.writeTag(151)
             value.encode(into: &writer)
-        case .spaceLimitReached(let value):
+        case .spaceIsPrivate(let value):
             writer.writeTag(152)
             value.encode(into: &writer)
-        case .spaceLocked(let value):
+        case .spaceLimitReached(let value):
             writer.writeTag(153)
             value.encode(into: &writer)
-        case .spaceProfileChanged(let value):
+        case .spaceLocked(let value):
             writer.writeTag(154)
             value.encode(into: &writer)
-        case .splitBoundary(let value):
+        case .spaceProfileChanged(let value):
             writer.writeTag(155)
             value.encode(into: &writer)
-        case .splitLimitReached(let value):
+        case .splitBoundary(let value):
             writer.writeTag(156)
             value.encode(into: &writer)
-        case .splitNeedsTwoTabs(let value):
+        case .splitLimitReached(let value):
             writer.writeTag(157)
             value.encode(into: &writer)
-        case .stagedLinkElsewhere(let value):
+        case .splitNeedsTwoTabs(let value):
             writer.writeTag(158)
             value.encode(into: &writer)
-        case .staleCredentialComparison(let value):
+        case .stagedLinkElsewhere(let value):
             writer.writeTag(159)
             value.encode(into: &writer)
-        case .staleUnlockRequest(let value):
+        case .staleCredentialComparison(let value):
             writer.writeTag(160)
             value.encode(into: &writer)
-        case .startPageNotCopied(let value):
+        case .staleUnlockRequest(let value):
             writer.writeTag(161)
             value.encode(into: &writer)
-        case .storageFromNewerApp(let value):
+        case .startPageNotCopied(let value):
             writer.writeTag(162)
             value.encode(into: &writer)
-        case .storageRestoreInterrupted(let value):
+        case .storageFromNewerApp(let value):
             writer.writeTag(163)
             value.encode(into: &writer)
-        case .storageUnreadable(let value):
+        case .storageRestoreInterrupted(let value):
             writer.writeTag(164)
             value.encode(into: &writer)
-        case .storedSessionClosed(let value):
+        case .storageUnreadable(let value):
             writer.writeTag(165)
             value.encode(into: &writer)
-        case .syncStagingRefused(let value):
+        case .storedSessionClosed(let value):
             writer.writeTag(166)
             value.encode(into: &writer)
-        case .tabAlreadyExists(let value):
+        case .syncStagingRefused(let value):
             writer.writeTag(167)
             value.encode(into: &writer)
-        case .tabAlreadyHasPage(let value):
+        case .tabAlreadyExists(let value):
             writer.writeTag(168)
             value.encode(into: &writer)
-        case .tabCannotBeTidied(let value):
+        case .tabAlreadyHasPage(let value):
             writer.writeTag(169)
             value.encode(into: &writer)
-        case .tabLimitReached(let value):
+        case .tabCannotBeTidied(let value):
             writer.writeTag(170)
             value.encode(into: &writer)
-        case .tidyTopicNeedsTwoTabs(let value):
+        case .tabLimitReached(let value):
             writer.writeTag(171)
             value.encode(into: &writer)
-        case .transientAlreadyCompleted(let value):
+        case .tidyTopicNeedsTwoTabs(let value):
             writer.writeTag(172)
             value.encode(into: &writer)
-        case .translationRuleLimitReached(let value):
+        case .transientAlreadyCompleted(let value):
             writer.writeTag(173)
             value.encode(into: &writer)
-        case .unknownAgentSession(let value):
+        case .translationRuleLimitReached(let value):
             writer.writeTag(174)
             value.encode(into: &writer)
-        case .unknownArchivedTab(let value):
+        case .unknownAgentSession(let value):
             writer.writeTag(175)
             value.encode(into: &writer)
-        case .unknownCloudMerge(let value):
+        case .unknownArchivedTab(let value):
             writer.writeTag(176)
             value.encode(into: &writer)
-        case .unknownExtension(let value):
+        case .unknownCloudMerge(let value):
             writer.writeTag(177)
             value.encode(into: &writer)
-        case .unknownFolder(let value):
+        case .unknownExtension(let value):
             writer.writeTag(178)
             value.encode(into: &writer)
-        case .unknownLinkRoute(let value):
+        case .unknownFolder(let value):
             writer.writeTag(179)
             value.encode(into: &writer)
-        case .unknownPage(let value):
+        case .unknownLinkRoute(let value):
             writer.writeTag(180)
             value.encode(into: &writer)
-        case .unknownPrompt(let value):
+        case .unknownPage(let value):
             writer.writeTag(181)
             value.encode(into: &writer)
-        case .unknownSearchEngine(let value):
+        case .unknownPrompt(let value):
             writer.writeTag(182)
             value.encode(into: &writer)
-        case .unknownSearchOption(let value):
+        case .unknownSearchEngine(let value):
             writer.writeTag(183)
             value.encode(into: &writer)
-        case .unknownSpace(let value):
+        case .unknownSearchOption(let value):
             writer.writeTag(184)
             value.encode(into: &writer)
-        case .unknownSplitGroup(let value):
+        case .unknownSpace(let value):
             writer.writeTag(185)
             value.encode(into: &writer)
-        case .unknownTab(let value):
+        case .unknownSplitGroup(let value):
             writer.writeTag(186)
             value.encode(into: &writer)
-        case .unknownWorkspace(let value):
+        case .unknownTab(let value):
             writer.writeTag(187)
             value.encode(into: &writer)
-        case .unpreparedImport(let value):
+        case .unknownWorkspace(let value):
             writer.writeTag(188)
             value.encode(into: &writer)
-        case .unregisteredEngine(let value):
+        case .unpreparedImport(let value):
             writer.writeTag(189)
             value.encode(into: &writer)
-        case .unrelatedWorkspaces(let value):
+        case .unregisteredEngine(let value):
             writer.writeTag(190)
             value.encode(into: &writer)
-        case .unsavedWorkspace(let value):
+        case .unrelatedWorkspaces(let value):
             writer.writeTag(191)
             value.encode(into: &writer)
-        case .unsuitableDefaultSearch(let value):
+        case .unsavedWorkspace(let value):
             writer.writeTag(192)
             value.encode(into: &writer)
-        case .unsupportedAddress(let value):
+        case .unsuitableDefaultSearch(let value):
             writer.writeTag(193)
             value.encode(into: &writer)
-        case .unsupportedArchiveVersion(let value):
+        case .unsupportedAddress(let value):
             writer.writeTag(194)
             value.encode(into: &writer)
-        case .webPagesOnly(let value):
+        case .unsupportedArchiveVersion(let value):
             writer.writeTag(195)
             value.encode(into: &writer)
-        case .windowNotOpen(let value):
+        case .webPagesOnly(let value):
             writer.writeTag(196)
             value.encode(into: &writer)
-        case .workspaceBusy(let value):
+        case .windowNotOpen(let value):
             writer.writeTag(197)
             value.encode(into: &writer)
-        case .wrongDeletionOperation(let value):
+        case .workspaceBusy(let value):
             writer.writeTag(198)
+            value.encode(into: &writer)
+        case .wrongDeletionOperation(let value):
+            writer.writeTag(199)
             value.encode(into: &writer)
         }
     }
@@ -26576,6 +26580,15 @@ extension ProtectedMediaUnplayable {
     }
 }
 
+extension ProtectedSpaceExportUnavailable {
+    init(from reader: inout WireReader) throws(WireError) {
+        self.init()
+    }
+
+    func encode(into writer: inout WireWriter) {
+    }
+}
+
 extension PutAwayTabs {
     init(from reader: inout WireReader) throws(WireError) {
         let workspaceID = try reader.readUUID()
@@ -42204,6 +42217,20 @@ extension PinLayout {
     }
 }
 
+extension PortabilityAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown PortabilityAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension PracticeAction {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -44516,6 +44543,8 @@ extension SettingsLabel {
             return String(localized: "Color")
         case Self.removeProvider.tag:
             return String(localized: "Remove Provider")
+        case Self.unlockSpacesToExport.tag:
+            return String(localized: "Unlock these Spaces to export their tabs and history.")
         default:
             throw WireError.malformed("SettingsLabel \(name) has no plain text")
         }

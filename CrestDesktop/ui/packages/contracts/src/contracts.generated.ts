@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x0a, 0xae, 0x8b, 0xd7, 0xa3, 0x03, 0x3b, 0xa8, 0x74, 0xa3, 0x54, 0xb3, 0x31, 0x65, 0x4e, 0x42, 0x34, 0xc1, 0x86, 0xaf, 0x06, 0x1a, 0xb9, 0x6e, 0xa7, 0xb8, 0x58, 0x92, 0x72, 0xff, 0xf6, 0x69);
+export const fingerprint = Uint8Array.of(0x5c, 0xe1, 0xeb, 0xeb, 0x63, 0xc9, 0x1a, 0x70, 0xf0, 0x5f, 0x81, 0xbb, 0x99, 0x63, 0x33, 0xed, 0xc5, 0xf8, 0xb3, 0x9d, 0xaf, 0x8e, 0xe2, 0xc5, 0x12, 0x0c, 0x0f, 0xfb, 0x35, 0x72, 0x87, 0x3e);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -6883,6 +6883,31 @@ export const PinLayout = Object.freeze({
     },
 });
 
+/** A member of the core's `PortabilityAction`. Its wire tag is its index in `all`. */
+export interface PortabilityAction {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+    readonly fileDescription: string;
+    readonly fileExtension: string;
+    readonly exportFormat: ExportFormat | null;
+    readonly failureMessage: string;
+    readonly progressMessage: string;
+}
+
+const PortabilityAction_ExportBrowserData: PortabilityAction = Object.freeze({ tag: 0, name: "exportBrowserData", title: "Export Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", exportFormat: ExportFormat_BrowserData, failureMessage: "The browser-data file couldn’t be written.", progressMessage: "Preparing browser data…" });
+const PortabilityAction_ImportBrowserData: PortabilityAction = Object.freeze({ tag: 1, name: "importBrowserData", title: "Import Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", exportFormat: null, failureMessage: "Crest could not import this browser-data file.", progressMessage: "Reading browser data…" });
+const PortabilityAction_ExportBookmarks: PortabilityAction = Object.freeze({ tag: 2, name: "exportBookmarks", title: "Export Bookmarks as HTML…", fileDescription: "HTML Bookmarks", fileExtension: "html", exportFormat: ExportFormat_Bookmarks, failureMessage: "The bookmarks file couldn’t be written.", progressMessage: "Preparing bookmarks…" });
+export const PortabilityAction = Object.freeze({
+    exportBrowserData: PortabilityAction_ExportBrowserData,
+    importBrowserData: PortabilityAction_ImportBrowserData,
+    exportBookmarks: PortabilityAction_ExportBookmarks,
+    all: [PortabilityAction_ExportBrowserData, PortabilityAction_ImportBrowserData, PortabilityAction_ExportBookmarks] as readonly PortabilityAction[],
+    named(name: string | null | undefined): PortabilityAction | undefined {
+        return PortabilityAction.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `PracticeDocument`. Its wire tag is its index in `all`. */
 export interface PracticeDocument {
     readonly tag: number;
@@ -7931,6 +7956,7 @@ const SettingsLabel_Optional: SettingsLabel = Object.freeze({ tag: 140, name: "o
 const SettingsLabel_ProviderColor: SettingsLabel = Object.freeze({ tag: 141, name: "providerColor", text: "Color" });
 const SettingsLabel_SearchWordsPlaceholder: SettingsLabel = Object.freeze({ tag: 142, name: "searchWordsPlaceholder", text: "Use %@ where the search words go." });
 const SettingsLabel_RemoveProvider: SettingsLabel = Object.freeze({ tag: 143, name: "removeProvider", text: "Remove Provider" });
+const SettingsLabel_UnlockSpacesToExport: SettingsLabel = Object.freeze({ tag: 144, name: "unlockSpacesToExport", text: "Unlock these Spaces to export their tabs and history." });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -8076,7 +8102,8 @@ export const SettingsLabel = Object.freeze({
     providerColor: SettingsLabel_ProviderColor,
     searchWordsPlaceholder: SettingsLabel_SearchWordsPlaceholder,
     removeProvider: SettingsLabel_RemoveProvider,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider] as readonly SettingsLabel[],
+    unlockSpacesToExport: SettingsLabel_UnlockSpacesToExport,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider, SettingsLabel_UnlockSpacesToExport] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -20363,6 +20390,17 @@ export function ProtectedMediaUnplayable(fields: Omit<ProtectedMediaUnplayable, 
     return { $kind: "ProtectedMediaUnplayable", ...fields };
 }
 
+export interface ProtectedSpaceExportUnavailable {
+    readonly $kind: "ProtectedSpaceExportUnavailable";
+}
+export function ProtectedSpaceExportUnavailable(): ProtectedSpaceExportUnavailable {
+    return { $kind: "ProtectedSpaceExportUnavailable" };
+}
+/** The English texts of a `ProtectedSpaceExportUnavailable`; `%lld` stands for the field each names. */
+export const ProtectedSpaceExportUnavailableTexts = Object.freeze({
+    message: Object.freeze({ text: "Crest can’t export browser data or bookmarks while a Space is protected." }),
+});
+
 export interface PutAwayTabs {
     readonly $kind: "PutAwayTabs";
     readonly workspaceId: string;
@@ -26320,6 +26358,7 @@ export type Rejection =
     | PromptAnswerMismatch
     | PromptAnswerNeedsWindow
     | PromptNotInWindow
+    | ProtectedSpaceExportUnavailable
     | RecoveryCheckpointUnusable
     | SaveFailed
     | SearchEngineLimitReached
@@ -26432,6 +26471,7 @@ export function messageOfRejection(value: Rejection): string | null {
         case "PrivateSpaceCannotLock": return "Private windows can't be locked.";
         case "PrivateSpaceCannotShare": return "Private windows can't have Sub-Spaces.";
         case "ProfileInUse": return "Another Space already uses this Space’s browsing data.";
+        case "ProtectedSpaceExportUnavailable": return "Crest can’t export browser data or bookmarks while a Space is protected.";
         case "SaveFailed": return "Crest couldn’t save this change. Try again.";
         case "SearchEngineLimitReached": return "You can add up to %lld search providers.".replace("%lld", value.limit.toLocaleString());
         case "SelectionChanged": return "The selected items changed. Select them again before continuing.";
@@ -26599,6 +26639,7 @@ export interface RejectionResponder<TContext = void, TResult = void> {
     promptAnswerMismatch?(value: PromptAnswerMismatch, context: TContext): TResult | undefined;
     promptAnswerNeedsWindow?(value: PromptAnswerNeedsWindow, context: TContext): TResult | undefined;
     promptNotInWindow?(value: PromptNotInWindow, context: TContext): TResult | undefined;
+    protectedSpaceExportUnavailable?(value: ProtectedSpaceExportUnavailable, context: TContext): TResult | undefined;
     recoveryCheckpointUnusable?(value: RecoveryCheckpointUnusable, context: TContext): TResult | undefined;
     saveFailed?(value: SaveFailed, context: TContext): TResult | undefined;
     searchEngineLimitReached?(value: SearchEngineLimitReached, context: TContext): TResult | undefined;
@@ -26803,6 +26844,7 @@ export abstract class RejectionResponder<TContext = void, TResult = void> {
             case "PromptAnswerMismatch": return this.promptAnswerMismatch?.(value, context);
             case "PromptAnswerNeedsWindow": return this.promptAnswerNeedsWindow?.(value, context);
             case "PromptNotInWindow": return this.promptNotInWindow?.(value, context);
+            case "ProtectedSpaceExportUnavailable": return this.protectedSpaceExportUnavailable?.(value, context);
             case "RecoveryCheckpointUnusable": return this.recoveryCheckpointUnusable?.(value, context);
             case "SaveFailed": return this.saveFailed?.(value, context);
             case "SearchEngineLimitReached": return this.searchEngineLimitReached?.(value, context);
@@ -30294,71 +30336,72 @@ export function readRejection(reader: WireReader): Rejection {
         case 131: return readPromptAnswerMismatch(reader);
         case 132: return readPromptAnswerNeedsWindow(reader);
         case 133: return readPromptNotInWindow(reader);
-        case 134: return readRecoveryCheckpointUnusable(reader);
-        case 135: return readSaveFailed(reader);
-        case 136: return readSearchEngineLimitReached(reader);
-        case 137: return readSelectionChanged(reader);
-        case 138: return readSelectionHoldsFolders(reader);
-        case 139: return readSessionEncrypted(reader);
-        case 140: return readSessionHasNoTabs(reader);
-        case 141: return readSessionOverLimits(reader);
-        case 142: return readSessionTooLarge(reader);
-        case 143: return readSessionUnrecognized(reader);
-        case 144: return readSetupBusy(reader);
-        case 145: return readShortcutInUse(reader);
-        case 146: return readSitePermissionLimitReached(reader);
-        case 147: return readSpaceAlreadyExists(reader);
-        case 148: return readSpaceBeingDeleted(reader);
-        case 149: return readSpaceDataNotErased(reader);
-        case 150: return readSpaceDeletionUnderway(reader);
-        case 151: return readSpaceIsPrivate(reader);
-        case 152: return readSpaceLimitReached(reader);
-        case 153: return readSpaceLocked(reader);
-        case 154: return readSpaceProfileChanged(reader);
-        case 155: return readSplitBoundary(reader);
-        case 156: return readSplitLimitReached(reader);
-        case 157: return readSplitNeedsTwoTabs(reader);
-        case 158: return readStagedLinkElsewhere(reader);
-        case 159: return readStaleCredentialComparison(reader);
-        case 160: return readStaleUnlockRequest(reader);
-        case 161: return readStartPageNotCopied(reader);
-        case 162: return readStorageFromNewerApp(reader);
-        case 163: return readStorageRestoreInterrupted(reader);
-        case 164: return readStorageUnreadable(reader);
-        case 165: return readStoredSessionClosed(reader);
-        case 166: return readSyncStagingRefused(reader);
-        case 167: return readTabAlreadyExists(reader);
-        case 168: return readTabAlreadyHasPage(reader);
-        case 169: return readTabCannotBeTidied(reader);
-        case 170: return readTabLimitReached(reader);
-        case 171: return readTidyTopicNeedsTwoTabs(reader);
-        case 172: return readTransientAlreadyCompleted(reader);
-        case 173: return readTranslationRuleLimitReached(reader);
-        case 174: return readUnknownAgentSession(reader);
-        case 175: return readUnknownArchivedTab(reader);
-        case 176: return readUnknownCloudMerge(reader);
-        case 177: return readUnknownExtension(reader);
-        case 178: return readUnknownFolder(reader);
-        case 179: return readUnknownLinkRoute(reader);
-        case 180: return readUnknownPage(reader);
-        case 181: return readUnknownPrompt(reader);
-        case 182: return readUnknownSearchEngine(reader);
-        case 183: return readUnknownSearchOption(reader);
-        case 184: return readUnknownSpace(reader);
-        case 185: return readUnknownSplitGroup(reader);
-        case 186: return readUnknownTab(reader);
-        case 187: return readUnknownWorkspace(reader);
-        case 188: return readUnpreparedImport(reader);
-        case 189: return readUnregisteredEngine(reader);
-        case 190: return readUnrelatedWorkspaces(reader);
-        case 191: return readUnsavedWorkspace(reader);
-        case 192: return readUnsuitableDefaultSearch(reader);
-        case 193: return readUnsupportedAddress(reader);
-        case 194: return readUnsupportedArchiveVersion(reader);
-        case 195: return readWebPagesOnly(reader);
-        case 196: return readWindowNotOpen(reader);
-        case 197: return readWorkspaceBusy(reader);
-        case 198: return readWrongDeletionOperation(reader);
+        case 134: return readProtectedSpaceExportUnavailable(reader);
+        case 135: return readRecoveryCheckpointUnusable(reader);
+        case 136: return readSaveFailed(reader);
+        case 137: return readSearchEngineLimitReached(reader);
+        case 138: return readSelectionChanged(reader);
+        case 139: return readSelectionHoldsFolders(reader);
+        case 140: return readSessionEncrypted(reader);
+        case 141: return readSessionHasNoTabs(reader);
+        case 142: return readSessionOverLimits(reader);
+        case 143: return readSessionTooLarge(reader);
+        case 144: return readSessionUnrecognized(reader);
+        case 145: return readSetupBusy(reader);
+        case 146: return readShortcutInUse(reader);
+        case 147: return readSitePermissionLimitReached(reader);
+        case 148: return readSpaceAlreadyExists(reader);
+        case 149: return readSpaceBeingDeleted(reader);
+        case 150: return readSpaceDataNotErased(reader);
+        case 151: return readSpaceDeletionUnderway(reader);
+        case 152: return readSpaceIsPrivate(reader);
+        case 153: return readSpaceLimitReached(reader);
+        case 154: return readSpaceLocked(reader);
+        case 155: return readSpaceProfileChanged(reader);
+        case 156: return readSplitBoundary(reader);
+        case 157: return readSplitLimitReached(reader);
+        case 158: return readSplitNeedsTwoTabs(reader);
+        case 159: return readStagedLinkElsewhere(reader);
+        case 160: return readStaleCredentialComparison(reader);
+        case 161: return readStaleUnlockRequest(reader);
+        case 162: return readStartPageNotCopied(reader);
+        case 163: return readStorageFromNewerApp(reader);
+        case 164: return readStorageRestoreInterrupted(reader);
+        case 165: return readStorageUnreadable(reader);
+        case 166: return readStoredSessionClosed(reader);
+        case 167: return readSyncStagingRefused(reader);
+        case 168: return readTabAlreadyExists(reader);
+        case 169: return readTabAlreadyHasPage(reader);
+        case 170: return readTabCannotBeTidied(reader);
+        case 171: return readTabLimitReached(reader);
+        case 172: return readTidyTopicNeedsTwoTabs(reader);
+        case 173: return readTransientAlreadyCompleted(reader);
+        case 174: return readTranslationRuleLimitReached(reader);
+        case 175: return readUnknownAgentSession(reader);
+        case 176: return readUnknownArchivedTab(reader);
+        case 177: return readUnknownCloudMerge(reader);
+        case 178: return readUnknownExtension(reader);
+        case 179: return readUnknownFolder(reader);
+        case 180: return readUnknownLinkRoute(reader);
+        case 181: return readUnknownPage(reader);
+        case 182: return readUnknownPrompt(reader);
+        case 183: return readUnknownSearchEngine(reader);
+        case 184: return readUnknownSearchOption(reader);
+        case 185: return readUnknownSpace(reader);
+        case 186: return readUnknownSplitGroup(reader);
+        case 187: return readUnknownTab(reader);
+        case 188: return readUnknownWorkspace(reader);
+        case 189: return readUnpreparedImport(reader);
+        case 190: return readUnregisteredEngine(reader);
+        case 191: return readUnrelatedWorkspaces(reader);
+        case 192: return readUnsavedWorkspace(reader);
+        case 193: return readUnsuitableDefaultSearch(reader);
+        case 194: return readUnsupportedAddress(reader);
+        case 195: return readUnsupportedArchiveVersion(reader);
+        case 196: return readWebPagesOnly(reader);
+        case 197: return readWindowNotOpen(reader);
+        case 198: return readWorkspaceBusy(reader);
+        case 199: return readWrongDeletionOperation(reader);
         default: throw new Error(`Unknown Rejection tag ${tag}.`);
     }
 }
@@ -30499,71 +30542,72 @@ export function writeRejection(writer: WireWriter, value: Rejection): void {
         case "PromptAnswerMismatch": writer.writeTag(131); writePromptAnswerMismatch(writer, value); break;
         case "PromptAnswerNeedsWindow": writer.writeTag(132); writePromptAnswerNeedsWindow(writer, value); break;
         case "PromptNotInWindow": writer.writeTag(133); writePromptNotInWindow(writer, value); break;
-        case "RecoveryCheckpointUnusable": writer.writeTag(134); writeRecoveryCheckpointUnusable(writer, value); break;
-        case "SaveFailed": writer.writeTag(135); writeSaveFailed(writer, value); break;
-        case "SearchEngineLimitReached": writer.writeTag(136); writeSearchEngineLimitReached(writer, value); break;
-        case "SelectionChanged": writer.writeTag(137); writeSelectionChanged(writer, value); break;
-        case "SelectionHoldsFolders": writer.writeTag(138); writeSelectionHoldsFolders(writer, value); break;
-        case "SessionEncrypted": writer.writeTag(139); writeSessionEncrypted(writer, value); break;
-        case "SessionHasNoTabs": writer.writeTag(140); writeSessionHasNoTabs(writer, value); break;
-        case "SessionOverLimits": writer.writeTag(141); writeSessionOverLimits(writer, value); break;
-        case "SessionTooLarge": writer.writeTag(142); writeSessionTooLarge(writer, value); break;
-        case "SessionUnrecognized": writer.writeTag(143); writeSessionUnrecognized(writer, value); break;
-        case "SetupBusy": writer.writeTag(144); writeSetupBusy(writer, value); break;
-        case "ShortcutInUse": writer.writeTag(145); writeShortcutInUse(writer, value); break;
-        case "SitePermissionLimitReached": writer.writeTag(146); writeSitePermissionLimitReached(writer, value); break;
-        case "SpaceAlreadyExists": writer.writeTag(147); writeSpaceAlreadyExists(writer, value); break;
-        case "SpaceBeingDeleted": writer.writeTag(148); writeSpaceBeingDeleted(writer, value); break;
-        case "SpaceDataNotErased": writer.writeTag(149); writeSpaceDataNotErased(writer, value); break;
-        case "SpaceDeletionUnderway": writer.writeTag(150); writeSpaceDeletionUnderway(writer, value); break;
-        case "SpaceIsPrivate": writer.writeTag(151); writeSpaceIsPrivate(writer, value); break;
-        case "SpaceLimitReached": writer.writeTag(152); writeSpaceLimitReached(writer, value); break;
-        case "SpaceLocked": writer.writeTag(153); writeSpaceLocked(writer, value); break;
-        case "SpaceProfileChanged": writer.writeTag(154); writeSpaceProfileChanged(writer, value); break;
-        case "SplitBoundary": writer.writeTag(155); writeSplitBoundary(writer, value); break;
-        case "SplitLimitReached": writer.writeTag(156); writeSplitLimitReached(writer, value); break;
-        case "SplitNeedsTwoTabs": writer.writeTag(157); writeSplitNeedsTwoTabs(writer, value); break;
-        case "StagedLinkElsewhere": writer.writeTag(158); writeStagedLinkElsewhere(writer, value); break;
-        case "StaleCredentialComparison": writer.writeTag(159); writeStaleCredentialComparison(writer, value); break;
-        case "StaleUnlockRequest": writer.writeTag(160); writeStaleUnlockRequest(writer, value); break;
-        case "StartPageNotCopied": writer.writeTag(161); writeStartPageNotCopied(writer, value); break;
-        case "StorageFromNewerApp": writer.writeTag(162); writeStorageFromNewerApp(writer, value); break;
-        case "StorageRestoreInterrupted": writer.writeTag(163); writeStorageRestoreInterrupted(writer, value); break;
-        case "StorageUnreadable": writer.writeTag(164); writeStorageUnreadable(writer, value); break;
-        case "StoredSessionClosed": writer.writeTag(165); writeStoredSessionClosed(writer, value); break;
-        case "SyncStagingRefused": writer.writeTag(166); writeSyncStagingRefused(writer, value); break;
-        case "TabAlreadyExists": writer.writeTag(167); writeTabAlreadyExists(writer, value); break;
-        case "TabAlreadyHasPage": writer.writeTag(168); writeTabAlreadyHasPage(writer, value); break;
-        case "TabCannotBeTidied": writer.writeTag(169); writeTabCannotBeTidied(writer, value); break;
-        case "TabLimitReached": writer.writeTag(170); writeTabLimitReached(writer, value); break;
-        case "TidyTopicNeedsTwoTabs": writer.writeTag(171); writeTidyTopicNeedsTwoTabs(writer, value); break;
-        case "TransientAlreadyCompleted": writer.writeTag(172); writeTransientAlreadyCompleted(writer, value); break;
-        case "TranslationRuleLimitReached": writer.writeTag(173); writeTranslationRuleLimitReached(writer, value); break;
-        case "UnknownAgentSession": writer.writeTag(174); writeUnknownAgentSession(writer, value); break;
-        case "UnknownArchivedTab": writer.writeTag(175); writeUnknownArchivedTab(writer, value); break;
-        case "UnknownCloudMerge": writer.writeTag(176); writeUnknownCloudMerge(writer, value); break;
-        case "UnknownExtension": writer.writeTag(177); writeUnknownExtension(writer, value); break;
-        case "UnknownFolder": writer.writeTag(178); writeUnknownFolder(writer, value); break;
-        case "UnknownLinkRoute": writer.writeTag(179); writeUnknownLinkRoute(writer, value); break;
-        case "UnknownPage": writer.writeTag(180); writeUnknownPage(writer, value); break;
-        case "UnknownPrompt": writer.writeTag(181); writeUnknownPrompt(writer, value); break;
-        case "UnknownSearchEngine": writer.writeTag(182); writeUnknownSearchEngine(writer, value); break;
-        case "UnknownSearchOption": writer.writeTag(183); writeUnknownSearchOption(writer, value); break;
-        case "UnknownSpace": writer.writeTag(184); writeUnknownSpace(writer, value); break;
-        case "UnknownSplitGroup": writer.writeTag(185); writeUnknownSplitGroup(writer, value); break;
-        case "UnknownTab": writer.writeTag(186); writeUnknownTab(writer, value); break;
-        case "UnknownWorkspace": writer.writeTag(187); writeUnknownWorkspace(writer, value); break;
-        case "UnpreparedImport": writer.writeTag(188); writeUnpreparedImport(writer, value); break;
-        case "UnregisteredEngine": writer.writeTag(189); writeUnregisteredEngine(writer, value); break;
-        case "UnrelatedWorkspaces": writer.writeTag(190); writeUnrelatedWorkspaces(writer, value); break;
-        case "UnsavedWorkspace": writer.writeTag(191); writeUnsavedWorkspace(writer, value); break;
-        case "UnsuitableDefaultSearch": writer.writeTag(192); writeUnsuitableDefaultSearch(writer, value); break;
-        case "UnsupportedAddress": writer.writeTag(193); writeUnsupportedAddress(writer, value); break;
-        case "UnsupportedArchiveVersion": writer.writeTag(194); writeUnsupportedArchiveVersion(writer, value); break;
-        case "WebPagesOnly": writer.writeTag(195); writeWebPagesOnly(writer, value); break;
-        case "WindowNotOpen": writer.writeTag(196); writeWindowNotOpen(writer, value); break;
-        case "WorkspaceBusy": writer.writeTag(197); writeWorkspaceBusy(writer, value); break;
-        case "WrongDeletionOperation": writer.writeTag(198); writeWrongDeletionOperation(writer, value); break;
+        case "ProtectedSpaceExportUnavailable": writer.writeTag(134); writeProtectedSpaceExportUnavailable(writer, value); break;
+        case "RecoveryCheckpointUnusable": writer.writeTag(135); writeRecoveryCheckpointUnusable(writer, value); break;
+        case "SaveFailed": writer.writeTag(136); writeSaveFailed(writer, value); break;
+        case "SearchEngineLimitReached": writer.writeTag(137); writeSearchEngineLimitReached(writer, value); break;
+        case "SelectionChanged": writer.writeTag(138); writeSelectionChanged(writer, value); break;
+        case "SelectionHoldsFolders": writer.writeTag(139); writeSelectionHoldsFolders(writer, value); break;
+        case "SessionEncrypted": writer.writeTag(140); writeSessionEncrypted(writer, value); break;
+        case "SessionHasNoTabs": writer.writeTag(141); writeSessionHasNoTabs(writer, value); break;
+        case "SessionOverLimits": writer.writeTag(142); writeSessionOverLimits(writer, value); break;
+        case "SessionTooLarge": writer.writeTag(143); writeSessionTooLarge(writer, value); break;
+        case "SessionUnrecognized": writer.writeTag(144); writeSessionUnrecognized(writer, value); break;
+        case "SetupBusy": writer.writeTag(145); writeSetupBusy(writer, value); break;
+        case "ShortcutInUse": writer.writeTag(146); writeShortcutInUse(writer, value); break;
+        case "SitePermissionLimitReached": writer.writeTag(147); writeSitePermissionLimitReached(writer, value); break;
+        case "SpaceAlreadyExists": writer.writeTag(148); writeSpaceAlreadyExists(writer, value); break;
+        case "SpaceBeingDeleted": writer.writeTag(149); writeSpaceBeingDeleted(writer, value); break;
+        case "SpaceDataNotErased": writer.writeTag(150); writeSpaceDataNotErased(writer, value); break;
+        case "SpaceDeletionUnderway": writer.writeTag(151); writeSpaceDeletionUnderway(writer, value); break;
+        case "SpaceIsPrivate": writer.writeTag(152); writeSpaceIsPrivate(writer, value); break;
+        case "SpaceLimitReached": writer.writeTag(153); writeSpaceLimitReached(writer, value); break;
+        case "SpaceLocked": writer.writeTag(154); writeSpaceLocked(writer, value); break;
+        case "SpaceProfileChanged": writer.writeTag(155); writeSpaceProfileChanged(writer, value); break;
+        case "SplitBoundary": writer.writeTag(156); writeSplitBoundary(writer, value); break;
+        case "SplitLimitReached": writer.writeTag(157); writeSplitLimitReached(writer, value); break;
+        case "SplitNeedsTwoTabs": writer.writeTag(158); writeSplitNeedsTwoTabs(writer, value); break;
+        case "StagedLinkElsewhere": writer.writeTag(159); writeStagedLinkElsewhere(writer, value); break;
+        case "StaleCredentialComparison": writer.writeTag(160); writeStaleCredentialComparison(writer, value); break;
+        case "StaleUnlockRequest": writer.writeTag(161); writeStaleUnlockRequest(writer, value); break;
+        case "StartPageNotCopied": writer.writeTag(162); writeStartPageNotCopied(writer, value); break;
+        case "StorageFromNewerApp": writer.writeTag(163); writeStorageFromNewerApp(writer, value); break;
+        case "StorageRestoreInterrupted": writer.writeTag(164); writeStorageRestoreInterrupted(writer, value); break;
+        case "StorageUnreadable": writer.writeTag(165); writeStorageUnreadable(writer, value); break;
+        case "StoredSessionClosed": writer.writeTag(166); writeStoredSessionClosed(writer, value); break;
+        case "SyncStagingRefused": writer.writeTag(167); writeSyncStagingRefused(writer, value); break;
+        case "TabAlreadyExists": writer.writeTag(168); writeTabAlreadyExists(writer, value); break;
+        case "TabAlreadyHasPage": writer.writeTag(169); writeTabAlreadyHasPage(writer, value); break;
+        case "TabCannotBeTidied": writer.writeTag(170); writeTabCannotBeTidied(writer, value); break;
+        case "TabLimitReached": writer.writeTag(171); writeTabLimitReached(writer, value); break;
+        case "TidyTopicNeedsTwoTabs": writer.writeTag(172); writeTidyTopicNeedsTwoTabs(writer, value); break;
+        case "TransientAlreadyCompleted": writer.writeTag(173); writeTransientAlreadyCompleted(writer, value); break;
+        case "TranslationRuleLimitReached": writer.writeTag(174); writeTranslationRuleLimitReached(writer, value); break;
+        case "UnknownAgentSession": writer.writeTag(175); writeUnknownAgentSession(writer, value); break;
+        case "UnknownArchivedTab": writer.writeTag(176); writeUnknownArchivedTab(writer, value); break;
+        case "UnknownCloudMerge": writer.writeTag(177); writeUnknownCloudMerge(writer, value); break;
+        case "UnknownExtension": writer.writeTag(178); writeUnknownExtension(writer, value); break;
+        case "UnknownFolder": writer.writeTag(179); writeUnknownFolder(writer, value); break;
+        case "UnknownLinkRoute": writer.writeTag(180); writeUnknownLinkRoute(writer, value); break;
+        case "UnknownPage": writer.writeTag(181); writeUnknownPage(writer, value); break;
+        case "UnknownPrompt": writer.writeTag(182); writeUnknownPrompt(writer, value); break;
+        case "UnknownSearchEngine": writer.writeTag(183); writeUnknownSearchEngine(writer, value); break;
+        case "UnknownSearchOption": writer.writeTag(184); writeUnknownSearchOption(writer, value); break;
+        case "UnknownSpace": writer.writeTag(185); writeUnknownSpace(writer, value); break;
+        case "UnknownSplitGroup": writer.writeTag(186); writeUnknownSplitGroup(writer, value); break;
+        case "UnknownTab": writer.writeTag(187); writeUnknownTab(writer, value); break;
+        case "UnknownWorkspace": writer.writeTag(188); writeUnknownWorkspace(writer, value); break;
+        case "UnpreparedImport": writer.writeTag(189); writeUnpreparedImport(writer, value); break;
+        case "UnregisteredEngine": writer.writeTag(190); writeUnregisteredEngine(writer, value); break;
+        case "UnrelatedWorkspaces": writer.writeTag(191); writeUnrelatedWorkspaces(writer, value); break;
+        case "UnsavedWorkspace": writer.writeTag(192); writeUnsavedWorkspace(writer, value); break;
+        case "UnsuitableDefaultSearch": writer.writeTag(193); writeUnsuitableDefaultSearch(writer, value); break;
+        case "UnsupportedAddress": writer.writeTag(194); writeUnsupportedAddress(writer, value); break;
+        case "UnsupportedArchiveVersion": writer.writeTag(195); writeUnsupportedArchiveVersion(writer, value); break;
+        case "WebPagesOnly": writer.writeTag(196); writeWebPagesOnly(writer, value); break;
+        case "WindowNotOpen": writer.writeTag(197); writeWindowNotOpen(writer, value); break;
+        case "WorkspaceBusy": writer.writeTag(198); writeWorkspaceBusy(writer, value); break;
+        case "WrongDeletionOperation": writer.writeTag(199); writeWrongDeletionOperation(writer, value); break;
         default: throw new Error(`Not a contract Rejection: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -47762,6 +47806,12 @@ export function writeProtectedMediaUnplayable(writer: WireWriter, value: Protect
     writeKeySystem(writer, value.keySystem);
 }
 
+export function readProtectedSpaceExportUnavailable(reader: WireReader): ProtectedSpaceExportUnavailable {
+    return { $kind: "ProtectedSpaceExportUnavailable" };
+}
+export function writeProtectedSpaceExportUnavailable(writer: WireWriter, _value: ProtectedSpaceExportUnavailable): void {
+}
+
 export function readPutAwayTabs(reader: WireReader): PutAwayTabs {
     const workspaceId = reader.readGuid();
     const windowId = reader.readGuid();
@@ -56660,6 +56710,13 @@ export function readPinLayout(reader: WireReader): PinLayout {
     return PinLayout.all[reader.readEnum(PinLayout.all.length)]!;
 }
 export function writePinLayout(writer: WireWriter, value: PinLayout): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readPortabilityAction(reader: WireReader): PortabilityAction {
+    return PortabilityAction.all[reader.readEnum(PortabilityAction.all.length)]!;
+}
+export function writePortabilityAction(writer: WireWriter, value: PortabilityAction): void {
     writer.writeEnum(value.tag);
 }
 

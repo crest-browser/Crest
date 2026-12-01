@@ -58,6 +58,7 @@ public sealed class DevicePlatform {
         supportsQuitConfirmation: true,
         hasCommandKey: true,
         supportsDataPortability: true,
+        canRevokePreparedExportOnSpaceLock: true,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
@@ -188,6 +189,7 @@ public sealed class DevicePlatform {
         supportsQuitConfirmation: false,
         hasCommandKey: true,
         supportsDataPortability: true,
+        canRevokePreparedExportOnSpaceLock: true,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
@@ -315,7 +317,8 @@ public sealed class DevicePlatform {
         supportsStartingOnNewTab: false,
         supportsQuitConfirmation: true,
         hasCommandKey: false,
-        supportsDataPortability: false,
+        supportsDataPortability: true,
+        canRevokePreparedExportOnSpaceLock: false,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
@@ -559,8 +562,11 @@ public sealed class DevicePlatform {
     internal bool HasCommandKey { get; }
 
     /// Whether Advanced Settings offers importing and exporting browser data
-    /// and bookmarks files. The core's own rule, which no platform reads.
+    /// and exporting bookmarks. The core's own rule, which no platform reads.
     internal bool SupportsDataPortability { get; }
+
+    /// Whether the save flow can revoke a prepared export if a Space locks before the file is saved.
+    internal bool CanRevokePreparedExportOnSpaceLock { get; }
 
     /// Whether Settings lists every search provider, each opened to its
     /// shortcuts and options and edited, with the ways to add one and to
@@ -686,7 +692,7 @@ public sealed class DevicePlatform {
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
         bool hasCommandKey,
-        bool supportsDataPortability, bool supportsEditingSearchProviders,
+        bool supportsDataPortability, bool canRevokePreparedExportOnSpaceLock, bool supportsEditingSearchProviders,
         bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
@@ -750,6 +756,7 @@ public sealed class DevicePlatform {
         SupportsQuitConfirmation = supportsQuitConfirmation;
         HasCommandKey = hasCommandKey;
         SupportsDataPortability = supportsDataPortability;
+        CanRevokePreparedExportOnSpaceLock = canRevokePreparedExportOnSpaceLock;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
