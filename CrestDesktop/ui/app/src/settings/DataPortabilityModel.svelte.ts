@@ -116,9 +116,8 @@ export class DataPortabilityModel {
             const message = await this.save(shell, action, format);
             if (message) this.status = { text: message, symbol: "checkmark.circle", failed: false };
         } catch (error) {
-            const reason = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
             this.status = {
-                text: reason ?? action.failureMessage,
+                text: DataPortabilityModel.failureText(error, action),
                 symbol: "exclamationmark.triangle.fill",
                 failed: true,
             };
@@ -154,6 +153,7 @@ export class DataPortabilityModel {
         this.progress = action.progressMessage;
         const { core, workspaceId, windowId } = this.session;
         const imported = { spaces: 0, tabs: 0, history: 0 };
+        let failure: string | null = null;
         try {
             for (const path of paths) {
                 const { spaces } = await core.query(ReadArchive({ path }));
@@ -162,14 +162,21 @@ export class DataPortabilityModel {
                 imported.tabs += spaces.reduce((count, space) => count + space.tabs.length, 0);
                 imported.history += spaces.reduce((count, space) => count + space.history.length, 0);
             }
-        } finally {
-            // A backup that fails after others were imported still leaves those in place, so say what came in.
-            if (imported.spaces > 0) {
-                const message = `Imported ${imported.spaces} Spaces, ${imported.tabs} tabs, and ${imported.history} history entries.`;
-                // Import switches to the first new Space, so the message follows the window out of Settings.
-                WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
-            }
+        } catch (error) {
+            // With nothing imported the window is still in Settings, whose status row reports the failure.
+            if (imported.spaces === 0) throw error;
+            failure = DataPortabilityModel.failureText(error, action);
         }
+        const message = `Imported ${imported.spaces} Spaces, ${imported.tabs} tabs, and ${imported.history} history entries.`;
+        // Import switches to the first new Space, so the message follows the window out of Settings,
+        // and a backup that failed after others came in is reported there with what did.
+        if (failure) WindowNotices.shared.postFailure(`${message} ${failure}`);
+        else WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
+    }
+
+    private static failureText(error: unknown, action: PortabilityAction): string {
+        const reason = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
+        return reason ?? action.failureMessage;
     }
 
     // #endregion
