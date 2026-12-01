@@ -220,10 +220,16 @@ never a public post. [SUPPORT.md](SUPPORT.md) explains each route in detail.
 Crest is one of several open source projects built by Paul Davis. You can
 support the work through [Ko-fi](https://ko-fi.com/pauljoda/tiers),
 [Patreon](https://www.patreon.com/CrestBrowser) or
-[GitHub Sponsors](https://github.com/sponsors/pauljoda). Sponsorship does not
-buy roadmap priority or private access.
+[GitHub Sponsors](https://github.com/sponsors/pauljoda). Sponsorship, including
+in-kind support, does not buy roadmap priority or private access.
 
 ## Sponsors
+
+<p>
+  <a href="https://blacksmith.sh"><img src="Documentation/Images/blacksmith-ci-powered-by.png" width="360" alt="CI powered by Blacksmith"></a>
+</p>
+
+Blacksmith sponsors the CI minutes that build and check changes to Crest.
 
 Monthly support helps pay for hosting, signing, testing, and development across
 Paul's open source projects. Monthly supporters are listed on the
