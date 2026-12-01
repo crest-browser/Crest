@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <set>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -13,6 +14,7 @@
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
@@ -27,6 +29,7 @@
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
+#include "chrome/browser/ui/crest/crest_engine_content.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/crest/crest_engine_profiles.h"
 #include "chrome/browser/ui/crest/crest_page_menu.h"
@@ -40,8 +43,10 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -113,6 +118,73 @@ base::FilePath SwitchOr(const char* name, const base::FilePath& fallback) {
   const auto* command_line = base::CommandLine::ForCurrentProcess();
   return command_line->HasSwitch(name) ? command_line->GetSwitchValuePath(name) : fallback;
 }
+
+// The desktop interface may attach its bridge after the page has loaded or
+// from a succession of windows. Keep the registration with the WebContents.
+class DesktopPageContent final
+    : public content::WebContentsObserver,
+      public content::WebContentsUserData<DesktopPageContent> {
+ public:
+  bool Add(const engine::AddContentScript& request) {
+    if (request.source.empty()) return false;
+    if (!registered_scripts_.emplace(request.source, request.main_frame_only).second) return true;
+    const std::string script =
+        "(() => {\n"
+        "  if (!globalThis.__crestBridge) return;\n"
+        "  const installed = (globalThis.__crestDesktopScripts ??= new Set());\n"
+        "  const id = " + base::NumberToString(registered_scripts_.size()) + ";\n"
+        "  if (installed.has(id)) return;\n"
+        "  installed.add(id);\n"
+        "  try {\n" + request.source + "\n  } catch (_) {}\n})();";
+    content_.Add(script, request.main_frame_only);
+    // A document with a bridge already running only needs the new source.
+    const std::u16string late_script =
+        registered_scripts_.size() > 1 ? base::UTF8ToUTF16(script) : std::u16string();
+    InstallInLoadedFrames(late_script, request.main_frame_only);
+    return true;
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPageContent>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  DesktopPageContent(content::WebContents* contents,
+                     const engine::Guid& page,
+                     PageContent::Present present)
+      : content::WebContentsObserver(contents),
+        content::WebContentsUserData<DesktopPageContent>(*contents),
+        content_(contents, page, std::move(present)) {}
+
+  void InstallInLoadedFrames(const std::u16string& late_script = {},
+                             bool main_frame_only = false) {
+    auto* main = web_contents()->GetPrimaryMainFrame();
+    main->ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
+      if (frame->GetMainFrame() != main || !frame->IsActive() ||
+          !frame->IsRenderFrameLive() || !frame->IsDOMContentLoaded()) {
+        return;
+      }
+      content_.DocumentAvailable(frame);
+      if (!late_script.empty() && (!main_frame_only || frame == main)) {
+        frame->ExecuteJavaScriptInIsolatedWorld(late_script, base::NullCallback(), kContentWorldID);
+      }
+    });
+  }
+
+  void PrimaryPageChanged(content::Page&) override { InstallInLoadedFrames(); }
+
+  void PrimaryMainDocumentElementAvailable() override {
+    content_.DocumentAvailable(web_contents()->GetPrimaryMainFrame());
+  }
+
+  void DOMContentLoaded(content::RenderFrameHost* frame) override {
+    if (frame->IsActive()) content_.DocumentAvailable(frame);
+  }
+
+  PageContent content_;
+  std::set<std::pair<std::string, bool>> registered_scripts_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
 
 }  // namespace
 
@@ -656,6 +728,19 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   }
   const auto handled = std::visit(
       absl::Overload{
+          [this](const engine::AddContentScript& request) -> std::optional<bool> {
+            EnginePage* page = EngineBinding::Get().Find(GuidText(request.page_id));
+            if (!page || !page->web_contents()) return false;
+            auto* content = DesktopPageContent::GetOrCreateForWebContents(
+                page->web_contents(), page->id(),
+                base::BindRepeating(
+                    [](DesktopHost* host, engine::EnginePresentation presentation) {
+                      const auto bytes = engine::Encode(presentation);
+                      Present(host, bytes.data(), bytes.size());
+                    },
+                    base::Unretained(this)));
+            return content->Add(request);
+          },
           [](const engine::ChooseShareSource& choice) {
             return AnswerDesktopShareChoice(choice);
           },

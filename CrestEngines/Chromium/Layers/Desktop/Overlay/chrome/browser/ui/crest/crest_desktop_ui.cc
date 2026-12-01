@@ -184,14 +184,19 @@ CoreReply Text(const std::string& text) {
   return {CREST_OK, std::vector<uint8_t>(text.begin(), text.end())};
 }
 
-// A download's name as a file may take it: its last component, with the
-// characters Windows refuses in a name replaced.
+// A suggested name as a file may take it: its last component, with illegal
+// characters replaced and reserved Windows names prefixed with an underscore.
 base::FilePath SafeFilename(const std::string& suggested) {
   base::FilePath::StringType name = base::FilePath::FromUTF8Unsafe(suggested).BaseName().value();
   base::i18n::ReplaceIllegalCharactersInPath(&name, '_');
   if (name.empty() || name == FILE_PATH_LITERAL(".") || name == FILE_PATH_LITERAL("..")) {
     name = FILE_PATH_LITERAL("download");
   }
+#if BUILDFLAG(IS_WIN)
+  if (base::IsReservedNameOnWindows(name)) {
+    name.insert(name.begin(), L'_');
+  }
+#endif
   return base::FilePath(name);
 }
 

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-apply-content-blocking-to-loaded-pages",
+      "category": "improved",
+      "message": "On Windows, cosmetic blocking and the element picker work on pages that have already loaded when Crest shows them.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-usable-suggested-file-names",
+      "category": "improved",
+      "message": "Windows downloads and exports get usable suggested file names when the original name is reserved by Windows.",
+      "platforms": ["windows"]
+    }
+  ]
+}
