@@ -1,9 +1,19 @@
 import AppKit
+import Darwin
 import WebKit
 
 @MainActor
 final class BrowserDesktopWebView: WKWebView {
     // MARK: - Types
+
+    private typealias WebKitPageReference = @convention(c) (WKWebView, Selector) -> OpaquePointer?
+    private typealias ReadRubberBanding = @convention(c) (OpaquePointer) -> Bool
+    private typealias SetRubberBanding = @convention(c) (OpaquePointer, Bool) -> Void
+
+    private struct RubberBandEdge {
+        let read: ReadRubberBanding
+        let set: SetRubberBanding
+    }
 
     private final class BackSwipeIndicator: NSImageView {
         init() {
@@ -29,6 +39,14 @@ final class BrowserDesktopWebView: WKWebView {
         }
     }
 
+    // MARK: - Static Variables
+
+    private static let pageReferenceSelector = NSSelectorFromString("_pageRefForTransitionToWKWebView")
+    private static let leftRubberBandEdge = rubberBandEdge(
+        getter: "WKPageRubberBandsAtLeft", setter: "WKPageSetRubberBandsAtLeft")
+    private static let rightRubberBandEdge = rubberBandEdge(
+        getter: "WKPageRubberBandsAtRight", setter: "WKPageSetRubberBandsAtRight")
+
     // MARK: - Variables
 
     /// The page that owns this view. Weak because the page owns it.
@@ -39,6 +57,14 @@ final class BrowserDesktopWebView: WKWebView {
     weak var linkDrag: BrowserLinkDragController?
     private var wheelGestureStart: TimeInterval?
     private var backSwipeIndicator: BackSwipeIndicator?
+    private var restoreBackSwipeEdge: (() -> Void)?
+
+    private var webKitPageReference: OpaquePointer? {
+        let selector = Self.pageReferenceSelector
+        guard responds(to: selector) else { return nil }
+        let getter = unsafeBitCast(method(for: selector), to: WebKitPageReference.self)
+        return getter(self, selector)
+    }
 
     // MARK: - Actions - Presentation and input
 
@@ -108,21 +134,21 @@ final class BrowserDesktopWebView: WKWebView {
     override func scrollWheel(with event: NSEvent) {
         if event.phase == .began {
             cancelBackSwipe()
-            wheelGestureStart = event.timestamp
-        } else if event.phase == .ended || event.phase == .cancelled {
-            wheelGestureStart = nil
+            if let direction = backSwipeDirection(for: event) {
+                wheelGestureStart = event.timestamp
+                reserveBackSwipeEdge(direction: direction)
+            }
         }
         super.scrollWheel(with: event)
+        if event.phase == .ended || event.phase == .cancelled {
+            wheelGestureStart = nil
+            releaseBackSwipeEdge()
+        }
     }
 
     func trackBackSwipe(_ event: NSEvent) {
-        let direction: CGFloat = userInterfaceLayoutDirection == .rightToLeft ? -1 : 1
-        guard event.phase == .began, event.timestamp == wheelGestureStart,
-            event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty,
-            direction * event.scrollingDeltaX > abs(event.scrollingDeltaY),
-            NSEvent.isSwipeTrackingFromScrollEventsEnabled,
-            allowsBackForwardNavigationGestures, !canGoBack, backSwipeIndicator == nil,
-            menuHost?.canUseBackSwipeFallback == true, let host = superview as? BrowserWebHostView
+        guard event.timestamp == wheelGestureStart, let direction = backSwipeDirection(for: event),
+            backSwipeIndicator == nil, let host = superview as? BrowserWebHostView
         else { return }
 
         let indicator = BackSwipeIndicator()
@@ -144,8 +170,47 @@ final class BrowserDesktopWebView: WKWebView {
         }
     }
 
+    private func backSwipeDirection(for event: NSEvent) -> CGFloat? {
+        let direction: CGFloat = userInterfaceLayoutDirection == .rightToLeft ? -1 : 1
+        guard event.phase == .began, event.hasPreciseScrollingDeltas, event.momentumPhase.isEmpty,
+            direction * event.scrollingDeltaX > abs(event.scrollingDeltaY),
+            NSEvent.isSwipeTrackingFromScrollEventsEnabled, allowsBackForwardNavigationGestures,
+            !canGoBack, menuHost?.canUseBackSwipeFallback == true
+        else { return nil }
+        return direction
+    }
+
+    /// WebKit reserves an edge for its own history swipes by disabling its
+    /// rubber band there. At the first page it would otherwise consume this
+    /// gesture for rubber banding. Briefly reserve the back edge so WebKit
+    /// can report the wheel event unused when the page has no scroll to take.
+    private func reserveBackSwipeEdge(direction: CGFloat) {
+        let edge = direction > 0 ? Self.leftRubberBandEdge : Self.rightRubberBandEdge
+        guard let edge, let page = webKitPageReference, edge.read(page) else { return }
+        edge.set(page, false)
+        restoreBackSwipeEdge = { [weak self] in
+            guard self?.webKitPageReference == page else { return }
+            edge.set(page, true)
+        }
+    }
+
+    private func releaseBackSwipeEdge() {
+        restoreBackSwipeEdge?()
+        restoreBackSwipeEdge = nil
+    }
+
+    private static func rubberBandEdge(getter: String, setter: String) -> RubberBandEdge? {
+        guard let symbols = dlopen(nil, RTLD_LAZY) else { return nil }
+        defer { dlclose(symbols) }
+        guard let getter = dlsym(symbols, getter), let setter = dlsym(symbols, setter) else { return nil }
+        return RubberBandEdge(
+            read: unsafeBitCast(getter, to: ReadRubberBanding.self),
+            set: unsafeBitCast(setter, to: SetRubberBanding.self))
+    }
+
     private func cancelBackSwipe() {
         wheelGestureStart = nil
+        releaseBackSwipeEdge()
         backSwipeIndicator?.removeFromSuperview()
         backSwipeIndicator = nil
     }
