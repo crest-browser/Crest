@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x14, 0x3e, 0xab, 0xe8, 0x4e, 0x06, 0xf1, 0xc4, 0xdb, 0xff, 0xb8, 0x39, 0x1d, 0x29, 0x1f, 0x77, 0xfa, 0x0a, 0xfc, 0x7f, 0x65, 0x06, 0xa2, 0x93, 0xc4, 0x98, 0x04, 0x81, 0x5b, 0x83, 0x06, 0x96
+        0xdd, 0x51, 0x43, 0x7d, 0x27, 0x9d, 0xfd, 0x2d, 0x6d, 0xb3, 0x97, 0x4d, 0xd0, 0x68, 0x2b, 0x87, 0xb8, 0x7a, 0xd4, 0x9a, 0xa4, 0xa2, 0x52, 0x46, 0xe0, 0x91, 0x74, 0x9b, 0x2f, 0x3c, 0xab, 0x9e
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -40871,6 +40871,34 @@ extension DesignBrandTheme {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown DesignBrandTheme \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignElevation {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignElevation \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignGlyph {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignGlyph \(tag)")
         }
         self = Self.all[tag]
     }
