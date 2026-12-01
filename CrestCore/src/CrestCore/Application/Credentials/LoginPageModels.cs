@@ -14,6 +14,7 @@ public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion
     #region Variables
 
     internal string SpaceLabel { get; init; } = "";
+    internal bool GeneratesPassword { get; init; }
 
     #endregion
 }
@@ -31,7 +32,9 @@ internal sealed record LoginPageContext(Guid WindowId, Guid PageId, ContentFrame
 
 internal sealed record LoginFormTarget(string FormId, int ReadingId);
 
-internal sealed record LoginFillFields(int? Username, int Password);
+internal sealed record LoginFillFields(int? Username, int Password, IReadOnlyList<int>? GeneratedFields = null);
+
+internal sealed record LoginGenerationFields(PasswordRequirements Requirements, IReadOnlyList<int> Fields);
 
 /// Supplies a value from the authenticated native submission's current reading.
 internal delegate ReadOnlySpan<byte> SubmittedLoginValue(int field);

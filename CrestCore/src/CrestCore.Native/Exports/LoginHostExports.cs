@@ -48,9 +48,9 @@ public static unsafe partial class Exports {
     }
 
     /// Reads a private report. An OK reply contains the offer revision, then
-    /// three wire strings: held form, key action and redacted offer JSON.
+    /// held form, key action, whether it is deferred and redacted offer JSON.
     /// A zero-length report rechecks the current Space and page assignment.
-    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_report_v1", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_report_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginReport(ulong handle, byte* context, nuint contextLength, byte* report, nuint reportLength, CrestBuffer* offer) {
         if (offer == null) return CoreStatus.InvalidArgument;
         *offer = default;
@@ -69,6 +69,7 @@ public static unsafe partial class Exports {
             answer.WriteUInt64(entry.Window.OfferRevision);
             answer.WriteString(entry.Window.HeldFormId);
             answer.WriteString(entry.Window.Key);
+            answer.WriteBool(entry.Window.Offer?.Reoffer is not null);
             answer.WriteString(JsonSerializer.Serialize(entry.Window.Offer, HostedLoginJson.Default.HostedLoginOffer));
             *offer = Allocate(answer.WrittenSpan);
             return CoreStatus.Ok;
@@ -82,9 +83,9 @@ public static unsafe partial class Exports {
     }
 
     /// Receives only the opaque choice. Any fill values go directly to the synchronous native sink.
-    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v1", CallConvs = [typeof(CallConvCdecl)])]
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginChoose(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
-        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int> sink) {
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, int> sink) {
         if (choice == null || sink == null) return CoreStatus.InvalidArgument;
         if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
         try {
@@ -94,9 +95,11 @@ public static unsafe partial class Exports {
                 byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
                 byte[] account = Encoding.UTF8.GetBytes(username);
                 try {
-                    fixed (byte* form = formId, user = account, password = secret) {
+                    var generated = fields.GeneratedFields?.ToArray() ?? [];
+                    fixed (byte* form = formId, user = account, password = secret)
+                    fixed (int* newPasswords = generated) {
                         int delivered = sink(sinkContext, form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
-                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length);
+                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length);
                         return delivered == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
                     }
                 } finally {

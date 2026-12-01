@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using CrestCore.Application;
+using CrestCore.Contracts;
 
 namespace CrestCore.Native;
 
@@ -71,6 +73,25 @@ public static unsafe partial class Exports {
             }));
         } catch (Exception error) when (error is FormatException or OverflowException or JsonException) {
             return CoreStatus.InvalidMessage;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// Generates a password directly into a native editor.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_generate_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginGenerate(ulong handle, nint target, delegate* unmanaged[Cdecl]<nint, byte*, nuint, int> sink) {
+        if (sink == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
+        try {
+            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+            var recipe = PasswordRequirements.None.Recipe(PasswordStyle.Grouped);
+            Span<byte> password = stackalloc byte[recipe.Length];
+            try {
+                if (!StrongPasswordGenerator.Draw(recipe, password)) return CoreStatus.Empty;
+                fixed (byte* secret = password) return sink(target, secret, (nuint)password.Length);
+            } finally {
+                CryptographicOperations.ZeroMemory(password);
+            }
         } catch {
             return CoreStatus.InternalError;
         }

@@ -47,6 +47,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_bridge_source_v1"));
   core->login_list_ = reinterpret_cast<decltype(core->login_list_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_list_v1"));
+  core->login_generate_ = reinterpret_cast<decltype(core->login_generate_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_generate_v1"));
   core->login_read_ = reinterpret_cast<decltype(core->login_read_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v1"));
   core->login_save_ = reinterpret_cast<decltype(core->login_save_)>(
@@ -58,9 +60,9 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
   core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v1"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v2"));
   core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v1"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v2"));
   core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
   if (core->abi_version_() != CREST_ABI_VERSION) {
@@ -173,6 +175,10 @@ CoreReply CoreLibrary::ListLogins(uint64_t login, const engine::Guid& space,
                            reinterpret_cast<const uint8_t*>(filter.data()),
                            filter.size(), &reply);
   return {status, Take(reply)};
+}
+
+crest_status_t CoreLibrary::GeneratePassword(uint64_t login, void* target, GeneratedPasswordSink sink) {
+  return login_generate_ ? login_generate_(login, target, sink) : CREST_INVALID_STATE;
 }
 
 crest_status_t CoreLibrary::ReadLogin(uint64_t login, std::string_view selection,

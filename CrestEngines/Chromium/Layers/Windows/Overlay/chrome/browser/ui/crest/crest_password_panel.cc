@@ -29,6 +29,7 @@
 #include "crypto/hmac.h"
 #include "ui/base/ime/text_input_type.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/layout/box_layout.h"
@@ -270,6 +271,9 @@ class PasswordPanel final : public views::DialogDelegate,
       username_ = Field(u"Username");
       password_ = Field(u"Password");
       password_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
+      editor_->AddChildView(std::make_unique<views::MdTextButton>(
+          base::BindRepeating(&PasswordPanel::Generate, base::Unretained(this)),
+          u"Use Strong Password"));
       editor_->SetVisible(false);
     }
     if (action_ == PasswordAction::kRemove || action_ == PasswordAction::kRemoveUnreadable) {
@@ -343,6 +347,26 @@ class PasswordPanel final : public views::DialogDelegate,
     auto* field = editor_->AddChildView(std::make_unique<views::Textfield>());
     field->GetViewAccessibility().SetName(name);
     return field;
+  }
+
+  void Generate() {
+    const uint64_t login = session_.Run();
+    if (!login || !authorized_ || !password_) {
+      return;
+    }
+    const auto result = core_->GeneratePassword(
+        login, password_.get(),
+        [](void* target, const uint8_t* password, size_t size) -> crest_status_t {
+          auto text = base::UTF8ToUTF16(Bytes(password, size));
+          auto* field = static_cast<views::Textfield*>(target);
+          field->SetText(text);
+          ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+          field->RequestFocus();
+          return CREST_OK;
+        });
+    if (result != CREST_OK) {
+      status_->SetText(u"Crest couldn’t generate a password.");
+    }
   }
 
   bool Save(uint64_t login) {

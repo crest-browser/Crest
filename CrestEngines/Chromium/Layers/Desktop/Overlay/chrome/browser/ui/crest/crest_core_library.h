@@ -25,7 +25,9 @@ struct CoreReply {
 // The byte spans belong to the core and are valid only during the call.
 using LoginFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
-    int32_t, const uint8_t*, size_t);
+    int32_t, const uint8_t*, size_t, const int32_t*, size_t);
+
+using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
 
 using LoginRecordSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t);
@@ -68,6 +70,7 @@ class CoreLibrary {
   void UpdateLogin(uint64_t login, LoginLifecycle change);
   bool HasLoginManagement() const;
   CoreReply ListLogins(uint64_t login, const engine::Guid& space, std::string_view filter);
+  crest_status_t GeneratePassword(uint64_t login, void* target, GeneratedPasswordSink sink);
   crest_status_t ReadLogin(uint64_t login, std::string_view selection, void* target, LoginRecordSink sink);
   crest_status_t SaveLogin(uint64_t login, std::string_view selection,
                            std::string_view site, std::string_view username, std::string_view password);
@@ -122,6 +125,7 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
   crest_status_t(CREST_CALL* login_list_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_generate_)(uint64_t, void*, GeneratedPasswordSink) = nullptr;
   crest_status_t(CREST_CALL* login_read_)(
       uint64_t, const uint8_t*, size_t, void*, LoginRecordSink) = nullptr;
   crest_status_t(CREST_CALL* login_save_)(

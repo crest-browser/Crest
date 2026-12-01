@@ -158,6 +158,62 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void DeferredNativeSaveNeedsTheOriginalPageAndNeverSaveBlocksFurtherCaptures() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var submit = LoginFacts(CredentialCaptureEvent.Submit);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var first));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.HoldSave(context, first!.Handle));
+        Assert.True(host.Session.HoldsSave(context));
+        Assert.False(host.Session.HoldsSave(context with { IsForeground = false }));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Save(context, completed, first.Handle));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.ReofferSave(context with { HasTrustedInput = false }, completed, out _));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.ReofferSave(context, completed, out var second));
+        Assert.NotEqual(first.Handle, second!.Handle);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.NeverSave(context, second.Handle));
+        Assert.False(host.Session.HoldsSave(context));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
+    }
+
+    [Fact]
+    public void GeneratedPasswordUsesTheFocusedReadingAndOnlyGoesToItsNativeSink() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var field = VaultPassword with {
+            Autocomplete = "new-password",
+            MinLength = 12,
+            MaxLength = 12,
+            PasswordRules = "required: upper; required: lower; required: digit; allowed: [!]; max-consecutive: 1;"
+        };
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with { Fields = [VaultUsername, field, field with { Index = 2 }] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        var choice = Assert.Single(shown!.Suggestions);
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget with { ReadingId = 2 }, focus,
+            choice.Handle, MustNotDeliver));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var current));
+        var handle = Assert.Single(current!.Suggestions).Handle;
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, focus, handle, (_, _, target, user, password) => {
+            Assert.Equal(new[] { 1, 2 }, target.GeneratedFields);
+            Assert.Empty(user);
+            string generated = System.Text.Encoding.ASCII.GetString(password);
+            Assert.Equal(12, generated.Length);
+            Assert.All(generated, value => Assert.True(char.IsAsciiLetterOrDigit(value) || value == '!'));
+            Assert.Contains(generated, char.IsAsciiLetterLower);
+            Assert.Contains(generated, char.IsAsciiLetterUpper);
+            Assert.Contains(generated, char.IsAsciiDigit);
+            Assert.DoesNotContain(generated.Zip(generated.Skip(1)), pair => pair.First == pair.Second);
+            return LoginVaultStatus.Success;
+        }));
+        Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
+    }
+
+    [Fact]
     public void PrivateInactiveAndLockedSpacesCannotUseThePageVault() {
         using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
         using var privateHost = new LoginPageTestHost(WorkspaceKind.Private);

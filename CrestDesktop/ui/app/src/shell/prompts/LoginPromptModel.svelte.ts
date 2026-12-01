@@ -116,6 +116,14 @@ export class LoginPromptModel {
         this.prompts.choose(handle);
     }
 
+    public chooseNotNow(): void {
+        if (this.offer.notNow) this.choose(this.offer.notNow.handle);
+    }
+
+    public chooseNever(): void {
+        if (this.offer.never) this.choose(this.offer.never.handle);
+    }
+
     public highlights(handle: string): boolean {
         return this.anchored && this.prompts.selectedHandle === handle;
     }

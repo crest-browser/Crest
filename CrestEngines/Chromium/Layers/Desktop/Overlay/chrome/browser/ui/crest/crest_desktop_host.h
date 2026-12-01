@@ -349,6 +349,8 @@ class DesktopHost : public EngineBinding::Shell {
   EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
   void InstallLogin(EnginePage& page, DesktopFrame* frame);
   void ReceiveLoginReport(const engine::ContentMessagePosted& report);
+  void PresentLogin(DesktopBridge* sender, EnginePage& page,
+                    const engine::ContentFrame& frame, const CoreReply& reply);
   void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
   void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
   void ClearLogin(const std::string& window, DesktopBridge* sender, LoginLifecycle change);

@@ -16,15 +16,28 @@ internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin 
     #region Actions - Reading
 
     internal LoginFillFields? FillFields() {
-        if (!Describes(CredentialCaptureEvent.Focus) || !facts.HasFormId || !facts.HasFillTarget || !HasValidFields()
-            || SignInForm.FieldAt(facts.Fields, facts.FocusedField)?.IsVisible != true) return null;
+        if (!HasFocusedField()) return null;
         var decision = Decide();
         if (decision.Action != CredentialCaptureAction.OfferFill || decision.PasswordKind is not { } kind
-            || !CredentialFillSource.Saved.Offers(kind)
-            || decision.Form.CurrentPassword is not { } password) return null;
+            || !CredentialFillSource.Saved.Offers(kind)) return null;
         int? username = SignInForm.FieldAt(facts.Fields, decision.Form.Username)?.IsVisible == true ? decision.Form.Username : null;
-        return new(username, password);
+        if (username is null && decision.Form.CurrentPassword is null) return null;
+        return new(username, decision.Form.CurrentPassword ?? -1);
     }
+
+    internal LoginGenerationFields? GenerationFields() {
+        var focused = facts.FocusedField;
+        if (!HasFocusedField()) return null;
+        var decision = Decide();
+        if (decision.Action != CredentialCaptureAction.OfferFill || decision.PasswordKind != CredentialPasswordKind.New
+            || focused is not { } index || !decision.Form.NewPasswords.Contains(index)
+            || SignInForm.FieldAt(facts.Fields, decision.Form.NewPassword) is not { } field) return null;
+        return new(new(field.MinLength, field.MaxLength, field.PasswordRules), decision.Form.NewPasswords);
+    }
+
+    private bool HasFocusedField() =>
+        Describes(CredentialCaptureEvent.Focus) && facts.HasFormId && facts.HasFillTarget && HasValidFields()
+        && SignInForm.FieldAt(facts.Fields, facts.FocusedField)?.IsVisible == true;
 
     internal CredentialCaptureDecision Submitted(CredentialUsernameHint? hint) =>
         HasValidFields() && facts.HasFormId

@@ -271,6 +271,9 @@ export interface ShellLoginOffer {
     readonly field: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
     readonly choices: readonly ShellLoginChoice[];
     readonly dismissLabel: string | null;
+    readonly notNow: ShellLoginChoice | null;
+    readonly never: ShellLoginChoice | null;
+    readonly reoffer: ShellLoginChoice | null;
 }
 
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */

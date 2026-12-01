@@ -8,7 +8,7 @@ namespace CrestCore.Application;
 /// for presentation. Call Clear on loss of visibility, Space access, extension
 /// takeover, inspection or agent input. Navigation dismisses fills and may
 /// retain a submission while the same page and origin finish signing in.
-internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid windowId) : IDisposable {
+internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, Guid windowId) : IDisposable {
     #region Static Variables
 
     private static readonly TimeSpan FillLifetime = TimeSpan.FromSeconds(45);
@@ -18,6 +18,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     #region Variables
 
     private FillRequest? fill;
+    private GenerationRequest? generation;
     private Submission? submission;
     private RememberedUsername? rememberedUsername;
     private Timer? expiry;
@@ -37,11 +38,14 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
         out LoginFillOffer? offer, CancellationToken cancellation = default) {
         offer = null;
         lock (app.Gate) {
-            fill = null;
+            DismissFill();
             if (!context.HasTrustedInput || !ValidForm(form) || Scope(context, CredentialUse.Fill) is not { } scope)
                 return LoginVaultStatus.NoOffer;
             var now = app.Clock.Now;
-            if (new LoginPageForm(facts, scope.Origin, Seconds(now)).FillFields() is not { } fields) return LoginVaultStatus.NoOffer;
+            var reading = new LoginPageForm(facts, scope.Origin, Seconds(now));
+            if (reading.GenerationFields() is { } targets)
+                return OfferGeneration(context, form, scope, targets, now, out offer);
+            if (reading.FillFields() is not { } fields) return LoginVaultStatus.NoOffer;
             var ownerOrder = scope.Owners.Select((owner, index) => (owner, index)).ToDictionary(item => item.owner, item => item.index);
             var accounts = new SortedSet<LoginVaultEntry>(
                 Comparer<LoginVaultEntry>.Create((first, second) => CompareAccounts(first, second, ownerOrder)));
@@ -82,6 +86,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     internal LoginVaultStatus Fill(LoginPageContext context, LoginFormTarget form, CredentialFormFacts facts, Guid handle,
         LoginFillSink deliver, CancellationToken cancellation = default) {
         lock (app.Gate) {
+            if (generation is not null) return Generate(context, form, facts, handle, deliver);
             var request = fill;
             fill = null;
             var now = app.Clock.Now;
@@ -93,8 +98,12 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                 return LoginVaultStatus.StaleRevision;
             var delivered = vault.Read(version, (descriptor, password) => {
                 cancellation.ThrowIfCancellationRequested();
-                return descriptor.Origin.Fills(scope.Origin)
-                    ? deliver(context, form, request.Fields, descriptor.Username, password) : LoginVaultStatus.NoOffer;
+                if (!descriptor.Origin.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
+                bool usernameStep = request.Fields.Password < 0;
+                var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password);
+                if (status == LoginVaultStatus.Success && usernameStep)
+                    rememberedUsername = new(scope, context.PageId, descriptor.Username, new(scope.Origin, scope.Origin, Seconds(now)));
+                return status;
             }, cancellation);
             if (delivered == LoginVaultStatus.Success) _ = vault.NoteUse(version, Seconds(now));
             return delivered;
@@ -156,9 +165,9 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
             }
             ClearSubmission();
             rememberedUsername = null;
-            fill = null;
+            DismissFill();
             submission = captured;
-            expiry = new Timer(_ => Expire(captured), null, TimeSpan.FromSeconds(CredentialPendingCandidate.Lifetime), Timeout.InfiniteTimeSpan);
+            ScheduleExpiry(captured);
             return LoginVaultStatus.Success;
         }
     }
@@ -177,7 +186,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                 current.Offer = null;
                 return LoginVaultStatus.NoOffer;
             }
-            if (current.Offer is { } shown && shown.DocumentId == context.Frame.Id) return LoginVaultStatus.NoOffer;
+            if (current.IsHeld || current.Offer is { } shown && shown.DocumentId == context.Frame.Id) return LoginVaultStatus.NoOffer;
             var status = PlanSave(current, cancellation, out var update);
             if (status != LoginVaultStatus.Success) {
                 ClearSubmission();
@@ -211,6 +220,53 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
             }
         }
     }
+
+    internal bool HoldsSave(LoginPageContext context) {
+        lock (app.Gate) return submission is { IsHeld: true } current && CurrentSubmission(context, current);
+    }
+
+    internal LoginVaultStatus HoldSave(LoginPageContext context, Guid handle) {
+        lock (app.Gate) {
+            if (ConfirmedSave(context, handle) is not { } current) return LoginVaultStatus.StaleRevision;
+            current.IsHeld = true;
+            current.Offer = null;
+            expiry?.Dispose();
+            expiry = null;
+            return LoginVaultStatus.Success;
+        }
+    }
+
+    internal LoginVaultStatus ReofferSave(LoginPageContext context, CredentialFormFacts facts, out LoginSaveOffer? offer) {
+        offer = null;
+        lock (app.Gate) {
+            if (!context.HasTrustedInput || submission is not { IsHeld: true } current || !CurrentSubmission(context, current))
+                return LoginVaultStatus.StaleRevision;
+            double now = Seconds(app.Clock.Now);
+            var pending = new CredentialPendingCandidate(current.Scope.Origin, now);
+            if (!new LoginPageForm(facts, current.Scope.Origin, now).ShowsSignIn(pending)) return LoginVaultStatus.NoOffer;
+            current.IsHeld = false;
+            current.Pending = pending;
+            ScheduleExpiry(current);
+            return OfferSave(context, facts, out offer);
+        }
+    }
+
+    internal LoginVaultStatus NeverSave(LoginPageContext context, Guid handle) {
+        lock (app.Gate) {
+            if (ConfirmedSave(context, handle) is not { } current) return LoginVaultStatus.StaleRevision;
+            var scope = current.Scope;
+            var preferences = app.Workspace(scope.WorkspaceId).Current.KnownSpace(scope.SpaceId).Settings.CredentialPreferences;
+            app.Send(new SetCredentialPreferences(scope.WorkspaceId, scope.SpaceId, preferences with {
+                NeverSavedSites = [.. preferences.NeverSavedSites, scope.Origin]
+            }));
+            ClearSubmission();
+            return LoginVaultStatus.Success;
+        }
+    }
+
+    private Submission? ConfirmedSave(LoginPageContext context, Guid handle) =>
+        context.HasTrustedInput && submission is { Offer: { } offer } current && offer.Handle == handle
+        && offer.DocumentId == context.Frame.Id && CurrentSubmission(context, current) ? current : null;
 
     private LoginVaultStatus PlanSave(Submission current, CancellationToken cancellation, out LoginVaultEntry? update) {
         update = null;
@@ -267,7 +323,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
 
     private bool CurrentSubmission(LoginPageContext context, Submission current) =>
         context.PageId == current.PageId && Scope(context, CredentialUse.OfferSave) is { } scope && current.Scope.SameAssignment(scope)
-        && current.Pending.SaveValidity(scope.Origin, Seconds(app.Clock.Now)) == CredentialSaveValidity.Accepted;
+        && (current.IsHeld || current.Pending.SaveValidity(scope.Origin, Seconds(app.Clock.Now)) == CredentialSaveValidity.Accepted);
 
     #endregion
 
@@ -283,11 +339,15 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                     || UsernameHint(context, hintScope, Seconds(app.Clock.Now)) is null))
                 rememberedUsername = null;
             if (submission is { } candidate) return CurrentSubmission(context, candidate);
+            if (generation is { } generated) return IsCurrentTarget(context, generated.Scope, generated.PageId, generated.DocumentId);
             if (fill is not { } request) return !disposed;
-            return context.PageId == request.PageId && context.Frame.Id == request.DocumentId
-                && Scope(context, CredentialUse.Fill) is { } scope && request.Scope.SameAssignment(scope);
+            return IsCurrentTarget(context, request.Scope, request.PageId, request.DocumentId);
         }
     }
+
+    private bool IsCurrentTarget(LoginPageContext context, LoginPageScope expected, Guid pageId, string documentId) =>
+        context.PageId == pageId && context.Frame.Id == documentId
+        && Scope(context, CredentialUse.Fill) is { } scope && expected.SameAssignment(scope);
 
     private static bool ValidForm(LoginFormTarget target) =>
         !string.IsNullOrWhiteSpace(target.FormId) && target.ReadingId > 0;
@@ -303,18 +363,21 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
 
     internal void NavigationStarted() {
         lock (app.Gate) {
-            fill = null;
+            DismissFill();
             if (submission is not null) submission.Offer = null;
         }
     }
 
     internal void DismissFill() {
-        lock (app.Gate) fill = null;
+        lock (app.Gate) {
+            fill = null;
+            generation = null;
+        }
     }
 
     internal void Clear() {
         lock (app.Gate) {
-            fill = null;
+            DismissFill();
             rememberedUsername = null;
             ClearSubmission();
         }
@@ -323,15 +386,23 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     public void Dispose() {
         lock (app.Gate) {
             disposed = true;
-            fill = null;
+            DismissFill();
             rememberedUsername = null;
             ClearSubmission();
         }
     }
 
-    private void Expire(Submission captured) {
+    private void ScheduleExpiry(Submission captured) {
+        var pending = captured.Pending;
+        expiry?.Dispose();
+        expiry = new Timer(_ => Expire(captured, pending), null, TimeSpan.FromSeconds(CredentialPendingCandidate.Lifetime),
+            Timeout.InfiniteTimeSpan);
+    }
+
+    private void Expire(Submission captured, CredentialPendingCandidate pending) {
         lock (app.Gate) {
-            if (ReferenceEquals(captured, submission)) ClearSubmission();
+            if (ReferenceEquals(captured, submission) && !captured.IsHeld && ReferenceEquals(captured.Pending, pending))
+                ClearSubmission();
         }
     }
 
@@ -360,7 +431,8 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
         internal Guid PageId { get; } = pageId;
         internal LoginVaultDescriptor Descriptor { get; } = descriptor;
         internal byte[] Password { get; } = password;
-        internal CredentialPendingCandidate Pending { get; } = new(scope.Origin, descriptor.CreatedAt);
+        internal CredentialPendingCandidate Pending { get; set; } = new(scope.Origin, descriptor.CreatedAt);
+        internal bool IsHeld { get; set; }
         internal LoginVaultRevision? MatchedByPassword { get; } = matchedByPassword;
         internal SaveRequest? Offer { get; set; }
 

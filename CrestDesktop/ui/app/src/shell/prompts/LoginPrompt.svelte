@@ -53,6 +53,16 @@
                 <SymbolIcon name="key" />Passwords…
             </button>
         {/if}
+        {#if model.offer.notNow}
+            <button type="button" class="sheet-button" onclick={() => model.chooseNotNow()}>
+                {model.offer.notNow.label}
+            </button>
+        {/if}
+        {#if model.offer.never}
+            <button type="button" class="sheet-button" onclick={() => model.chooseNever()}>
+                {model.offer.never.label}
+            </button>
+        {/if}
         {#if model.offer.dismissLabel}
             <button type="button" class="sheet-button" onclick={() => model.dismiss()}>
                 {model.offer.dismissLabel}

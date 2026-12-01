@@ -285,6 +285,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "shield.lefthalf.filled": ShieldHalf,
     "switch.2": ToggleLeft,
     key: KeyRound,
+    "key.fill": KeyRound,
     "arrow.counterclockwise": RotateCcw,
     "arrow.up.right": ArrowUpRight,
     "arrow.up.left.and.arrow.down.right": Maximize2,

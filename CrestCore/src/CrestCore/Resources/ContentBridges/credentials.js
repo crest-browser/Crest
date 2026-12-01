@@ -256,9 +256,10 @@
       .slice(0, maximumFields);
     const formID = idFor(root);
     const readingID = nextReadingID++;
-    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)) });
+    const fields = inputs.map(describe);
+    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)), fields });
     if (readings.size > maximumReadings) readings.delete(readings.keys().next().value);
-    return { formID, readingID, inputs, fields: inputs.map(describe) };
+    return { formID, readingID, inputs, fields };
   };
 
   // The values a reading holds, by index. `withPasswords` false leaves
@@ -434,7 +435,7 @@
     // A desktop login offer names the exact reading of the visible sign-in
     // form. The native host addresses this document, and only the bridge can
     // still resolve these fields after the person chooses an account.
-    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password) {
+    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password, generatedFields = []) {
       if (window !== window.top || location.protocol !== "https:" || agentInputs.size || offeredForm !== formID) return false;
       const visibleInput = (index) => {
         const input = inputAt(formID, readingID, index);
@@ -445,10 +446,31 @@
         const input = visibleInput(passwordIndex);
         return input?.type === "password" && !/\bnew-password\b/.test(autocompleteOf(input)) ? input : null;
       };
-      const target = secretField();
-      if (!target) return false;
       const focused = trackedField?.input.deref();
-      if (!focused || !isVisible(focused)) return false;
+      if (!focused || !isVisible(focused) || trackedField.readingID !== readingID) return false;
+      if (generatedFields.length) {
+        const original = readings.get(readingID)?.fields;
+        const generatedField = (index) => {
+          const input = visibleInput(index);
+          if (input?.type !== "password") return null;
+          const current = describe(input, index);
+          return ["type", "autocomplete", "name", "id", "label", "placeholder", "minLength", "maxLength", "passwordRules"]
+            .every((property) => current[property] === original?.[index]?.[property]) ? input : null;
+        };
+        const targets = generatedFields.map(generatedField);
+        if (targets.some((target) => !target) || !targets.includes(focused)) return false;
+        for (let position = 0; position < targets.length; position++) {
+          const target = targets[position];
+          if (generatedField(generatedFields[position]) !== target) return false;
+          setInputValue(target, password);
+          enteredValues.set(target, password);
+        }
+        heldForm = null;
+        offeredForm = null;
+        return true;
+      }
+      const target = passwordIndex >= 0 ? secretField() : null;
+      if (passwordIndex >= 0 && !target || !target && usernameIndex === null) return false;
       if (usernameIndex !== null) {
         const account = visibleInput(usernameIndex);
         if (!account || isPassword(account) || !["text", "email", "tel"].includes(account.type)) return false;
@@ -456,9 +478,11 @@
         enteredValues.delete(account);
       }
       // The account's input and change listeners may have changed the form.
-      if (secretField() !== target) return false;
-      setInputValue(target, password);
-      enteredValues.delete(target);
+      if (target) {
+        if (secretField() !== target) return false;
+        setInputValue(target, password);
+        enteredValues.delete(target);
+      }
       heldForm = null;
       offeredForm = null;
       return true;

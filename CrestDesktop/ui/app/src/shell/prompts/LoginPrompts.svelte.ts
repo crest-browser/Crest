@@ -47,7 +47,15 @@ export class LoginPrompts {
 
     public forPage(pageId: string | null): PageLoginPrompt | null {
         const current = this.current;
-        return current && pageId?.toUpperCase() === current.pageId ? current : null;
+        return current && !current.offer.reoffer && this.matchesPage(pageId) ? current : null;
+    }
+
+    public reofferForPage(pageId: string | null): ShellLoginOffer["reoffer"] {
+        return this.matchesPage(pageId) ? (this.current?.offer.reoffer ?? null) : null;
+    }
+
+    private matchesPage(pageId: string | null): boolean {
+        return pageId !== null && this.current?.pageId === pageId.toUpperCase();
     }
 
     public openSettings(): void {

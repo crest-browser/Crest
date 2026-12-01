@@ -1439,8 +1439,14 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
   auto* focused = page->web_contents()->GetFocusedFrame();
   const bool fresh_page_input = view && view->HasFocus() && focused &&
                                 focused->IsInPrimaryMainFrame() && observed->second->HasInput();
-  auto reply = core_->ReportLogin(
-      login.handle, LoginContext(page->id(), report.frame, fresh_page_input), report.body);
+  PresentLogin(sender, *page, report.frame, core_->ReportLogin(
+      login.handle, LoginContext(page->id(), report.frame, fresh_page_input), report.body));
+}
+
+void DesktopHost::PresentLogin(DesktopBridge* sender,
+                               EnginePage& page,
+                               const engine::ContentFrame& frame,
+                               const CoreReply& reply) {
   if (reply.status == CREST_EMPTY) {
     return;
   }
@@ -1448,20 +1454,23 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     ClearLogin(sender, LoginLifecycle::kClear);
     return;
   }
+  auto& login = login_windows_.at(sender->Window());
   engine::WireReader reader(reply.bytes.data(), reply.bytes.size());
   uint64_t revision = 0;
+  bool deferred = false;
   std::string held_form;
   std::string key;
   std::string redacted;
   if (!engine::Read(reader, revision) || !engine::Read(reader, held_form) ||
-      !engine::Read(reader, key) ||
+      !engine::Read(reader, key) || !engine::Read(reader, deferred) ||
       !engine::Read(reader, redacted) || !reader.AtEnd()) {
     ClearLogin(sender, LoginLifecycle::kClear);
     return;
   }
   if (!key.empty()) {
     if (key == "choose") {
-      if (!observed->second->TakeKeyboardChoice()) {
+      const auto observed = login_pages_.find(page.key());
+      if (observed == login_pages_.end() || !observed->second->TakeKeyboardChoice()) {
         return;
       }
       login.choice_input = base::TimeTicks::Now();
@@ -1469,30 +1478,30 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     sender->LoginKey(key);
     return;
   }
-  if (login.held_form != held_form || login.frame.id != report.frame.id) {
+  if (login.held_form != held_form || login.frame.id != frame.id) {
     HoldLoginKeys(login.page, login.frame, login.held_form, false);
-    HoldLoginKeys(page->id(), report.frame, held_form, true);
+    HoldLoginKeys(page.id(), frame, held_form, true);
     login.held_form = std::move(held_form);
   }
-  login.frame = report.frame;
-  login.navigation = page->navigation_generation();
+  login.frame = frame;
+  login.navigation = page.navigation_generation();
   const bool keeps_offer = login.has_offer && login.offer_revision == revision;
   login.offer_revision = revision;
   login.has_offer = redacted != "null";
   if (!keeps_offer) {
     login.choice_input = base::TimeTicks();
   }
-  if (!login.has_offer) {
+  if (!login.has_offer || deferred) {
     login.expiry.Stop();
   } else if (!keeps_offer) {
     login.expiry.Start(
         FROM_HERE, kLoginOfferLifetime,
         base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
-                       page->id(), LoginLifecycle::kClear));
+                       page.id(), LoginLifecycle::kClear));
   }
   const double zoom = blink::ZoomLevelToZoomFactor(
-      content::HostZoomMap::GetZoomLevel(page->web_contents()));
-  sender->LoginOffer(page->key(), zoom, redacted);
+      content::HostZoomMap::GetZoomLevel(page.web_contents()));
+  sender->LoginOffer(page.key(), zoom, redacted);
 }
 
 void DesktopHost::ObserveLoginInput(DesktopBridge* sender,
@@ -1698,22 +1707,38 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
       login.handle, LoginContext(page->id(), login.frame, true), choice, &delivery,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
          int32_t user_index, const uint8_t* user, size_t user_size,
-         int32_t secret_index, const uint8_t* secret, size_t secret_size) -> crest_status_t {
+         int32_t secret_index, const uint8_t* secret, size_t secret_size,
+         const int32_t* generated_fields, size_t generated_count) -> crest_status_t {
         auto& target = *static_cast<Delivery*>(context);
         base::ListValue arguments;
         arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
         arguments.Append(reading);
         arguments.Append(user_index < 0 ? base::Value() : base::Value(user_index));
-        arguments.Append(std::string_view(reinterpret_cast<const char*>(user), user_size));
+        arguments.Append(user_size ? std::string_view(reinterpret_cast<const char*>(user), user_size)
+                                   : std::string_view());
         arguments.Append(secret_index);
-        arguments.Append(std::string_view(reinterpret_cast<const char*>(secret), secret_size));
+        arguments.Append(secret_size ? std::string_view(reinterpret_cast<const char*>(secret), secret_size)
+                                     : std::string_view());
+        base::ListValue generated;
+        if (generated_count) {
+          for (int32_t index : UNSAFE_BUFFERS(base::span(generated_fields, generated_count))) {
+            generated.Append(index);
+          }
+        }
+        arguments.Append(std::move(generated));
         const bool accepted = target.host->EvaluateLogin(
             *target.page, target.frame,
             "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
                 JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
         return accepted ? CREST_OK : CREST_INVALID_STATE;
       });
-  ClearLogin(sender, LoginLifecycle::kClear);
+  login.validating_save = false;
+  if (status != CREST_OK) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return status;
+  }
+  PresentLogin(sender, *page, login.frame, core_->ReportLogin(
+      login.handle, LoginContext(page->id(), login.frame, false), {}));
   return status;
 }
 
@@ -1979,11 +2004,9 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
     auto* page = EngineBinding::Get().Find(GuidText(login.page));
     if (!page || !LoginFrame(*page, bridge)) {
       ClearLogin(window, bridge, LoginLifecycle::kClear);
-    } else if (page->navigation_generation() == login.navigation &&
-               core_->ReportLogin(login.handle,
-                                  LoginContext(login.page, login.frame, false),
-                                  {}).status != CREST_EMPTY) {
-      ClearLogin(window, bridge, LoginLifecycle::kClear);
+    } else if (page->navigation_generation() == login.navigation) {
+      PresentLogin(bridge, *page, login.frame, core_->ReportLogin(
+          login.handle, LoginContext(login.page, login.frame, false), {}));
     }
   }
 }

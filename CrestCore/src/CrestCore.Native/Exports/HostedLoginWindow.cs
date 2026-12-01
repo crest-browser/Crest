@@ -10,7 +10,8 @@ namespace CrestCore.Native;
 
 internal sealed record HostedLoginChoice(Guid Handle, string Label, string? Detail);
 internal sealed record HostedLoginOffer(string Title, string Origin, LoginFieldRect? Field,
-    IReadOnlyList<HostedLoginChoice> Choices, string? DismissLabel);
+    IReadOnlyList<HostedLoginChoice> Choices, string? DismissLabel, HostedLoginChoice? NotNow = null,
+    HostedLoginChoice? Never = null, HostedLoginChoice? Reoffer = null);
 
 #endregion
 
@@ -21,6 +22,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     private Observation? fill;
     private Observation? save;
+    private bool answerChangedOffer;
 
     internal LoginManagement Management { get; } = management;
     internal Guid WindowId { get; } = windowId;
@@ -34,10 +36,16 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     #region Actions - Observations
 
     internal bool Recheck(LoginPageContext context) {
-        if (session.IsCurrent(context)) return false;
-        Clear();
         Key = "";
+        if (session.IsCurrent(context)) return TakeAnswerChange();
+        Clear();
         return true;
+    }
+
+    private bool TakeAnswerChange() {
+        bool changed = answerChangedOffer;
+        answerChangedOffer = false;
+        return changed;
     }
 
     internal bool Observe(LoginPageContext context, JsonElement body, ReadOnlyMemory<byte> json) {
@@ -84,25 +92,42 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if (report.FieldRect is not { } rect || session.OfferFill(context, target, facts, out var accounts) != LoginVaultStatus.Success
             || accounts is null) return hadFill;
         fill = new(context.PageId, context.Frame.Id, facts, target);
-        Offer = new($"Passwords in {accounts.SpaceLabel}", accounts.Origin, rect,
-            accounts.Suggestions.Select(account => new HostedLoginChoice(account.Handle, account.Label, account.AccountHint)).ToArray(), null);
+        string title = accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
+        Offer = new(title, accounts.Origin, rect, accounts.Suggestions.Select(account =>
+            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), null);
         OfferRevision++;
         return true;
     }
 
     private bool OfferSave(LoginPageContext context, CredentialFormFacts facts) {
+        if (session.HoldsSave(context)) {
+            if (Offer?.Reoffer is not null && save?.Matches(context) == true) return false;
+            PresentHeldSave(context, facts);
+            return true;
+        }
         if (session.OfferSave(context, facts, out var account) != LoginVaultStatus.Success || account is null) {
             if (save is null || session.HasSaveOffer) return false;
             ForgetOffers();
             return true;
         }
+        PresentSave(context, facts, account);
+        return true;
+    }
+
+    private void PresentSave(LoginPageContext context, CredentialFormFacts facts, LoginSaveOffer account) {
         fill = null;
         save = new(context.PageId, context.Frame.Id, facts, null);
         string action = account.Updates ? "Update" : "Save";
         Offer = new($"{action} password?", account.Origin, null, [new(account.Handle, $"{action} in {account.SpaceLabel}", account.AccountHint)],
-            "Not Now");
+            DismissLabel: null, NotNow: new(Guid.NewGuid(), "Not Now", null), Never: new(Guid.NewGuid(), "Never for This Site", null));
         OfferRevision++;
-        return true;
+    }
+
+    private void PresentHeldSave(LoginPageContext context, CredentialFormFacts facts) {
+        fill = null;
+        save = new(context.PageId, context.Frame.Id, facts, null);
+        Offer = new("", "", null, [], null, Reoffer: new(Guid.NewGuid(), "Save Password", null));
+        OfferRevision++;
     }
 
     #endregion
@@ -110,17 +135,26 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     #region Actions - Answering
 
     internal LoginVaultStatus Choose(LoginPageContext context, Guid handle, LoginFillSink sink) {
-        if (Offer?.Choices.Any(choice => choice.Handle == handle) != true || !context.HasTrustedInput) return LoginVaultStatus.StaleRevision;
-        try {
-            if (fill is { Target: { } target } currentFill && currentFill.Matches(context))
-                return session.Fill(context, target, currentFill.Facts, handle, sink);
-            if (save is { } currentSave && currentSave.Matches(context))
-                return session.Save(context, currentSave.Facts, handle);
-            session.Clear();
-            return LoginVaultStatus.StaleRevision;
-        } finally {
-            ForgetOffers();
+        if (Offer is not { } shown || !context.HasTrustedInput) return LoginVaultStatus.StaleRevision;
+        answerChangedOffer = true;
+        var currentFill = fill;
+        var currentSave = save;
+        ForgetOffers();
+        if (currentFill is { Target: { } target } && currentFill.Matches(context))
+            return session.Fill(context, target, currentFill.Facts, handle, sink);
+        if (currentSave is null || !currentSave.Matches(context)) return LoginVaultStatus.StaleRevision;
+        if (shown.Reoffer?.Handle == handle) {
+            var status = session.ReofferSave(context, currentSave.Facts, out var account);
+            if (account is not null) PresentSave(context, currentSave.Facts, account);
+            return status;
         }
+        if (shown.Choices.FirstOrDefault() is not { } primary) return LoginVaultStatus.StaleRevision;
+        if (shown.NotNow?.Handle == handle) {
+            var status = session.HoldSave(context, primary.Handle);
+            if (status == LoginVaultStatus.Success) PresentHeldSave(context, currentSave.Facts);
+            return status;
+        }
+        return shown.Never?.Handle == handle ? session.NeverSave(context, primary.Handle) : session.Save(context, currentSave.Facts, handle);
     }
 
     #endregion
@@ -128,11 +162,13 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     #region Mutators
 
     internal void NavigationStarted() {
+        answerChangedOffer = false;
         session.NavigationStarted();
         ForgetOffers();
     }
 
     internal void Clear() {
+        answerChangedOffer = false;
         session.Clear();
         ForgetOffers();
     }
