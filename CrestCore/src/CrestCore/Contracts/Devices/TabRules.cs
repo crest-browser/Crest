@@ -24,6 +24,9 @@ internal sealed class TabRules {
     /// column joins, leaves or moves. The core's own rule, which no platform reads.
     internal bool KeepsSplitProportions { get; }
 
+    /// Whether the core prepares dismissals for a shell that sends them directly.
+    internal bool PreparesTabDismissal { get; }
+
     #endregion
 
     #region Constructors
@@ -34,12 +37,14 @@ internal sealed class TabRules {
         bool supportsFaviconReturnToSavedUrl,
         bool supportsSplitFocusFollowingPointer,
         bool supportsRecentTabSwitcher,
-        bool keepsSplitProportions) {
+        bool keepsSplitProportions,
+        bool preparesTabDismissal) {
         SupportsSeparatePinnedTabClose = supportsSeparatePinnedTabClose;
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         KeepsSplitProportions = keepsSplitProportions;
+        PreparesTabDismissal = preparesTabDismissal;
     }
 
     #endregion

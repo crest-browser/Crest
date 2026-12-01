@@ -13,7 +13,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
-import type { ClearUndo } from "../ClearUndo";
 import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
 import { HistoryClearing } from "../HistoryClearing";
@@ -81,7 +80,6 @@ export class WindowSidebar {
     private readonly session: Session;
     private readonly questions: WindowQuestions;
     private readonly contents: WindowContents;
-    private readonly clearUndo: ClearUndo | null;
 
     /** The modifier keys held in the window now, which Clear beside the open tabs reads. */
     public readonly modifiers: HeldModifiers;
@@ -157,12 +155,10 @@ export class WindowSidebar {
         contents: WindowContents,
         modifiers: HeldModifiers,
         questions: WindowQuestions,
-        clearUndo: ClearUndo | null = null,
     ) {
         this.session = session;
         this.questions = questions;
         this.contents = contents;
-        this.clearUndo = clearUndo;
         this.modifiers = modifiers;
         this.visibility = new VisibleSidebar();
         this.selection = new SidebarMultiSelection();
@@ -356,7 +352,7 @@ export class WindowSidebar {
 
     private async performClearCurrentTabs(spaceId: string, all: boolean): Promise<void> {
         const clearId = crypto.randomUUID();
-        const cleared = await this.session.core.sendQuietly(
+        await this.session.core.sendQuietly(
             ClearCurrentTabs({
                 workspaceId: this.session.workspaceId,
                 windowId: this.session.windowId,
@@ -365,7 +361,6 @@ export class WindowSidebar {
                 keepsShownTab: !all,
             }),
         );
-        if (cleared) this.clearUndo?.offer(spaceId, clearId);
     }
 
     /** Selects this folder quietly before the disclosure starts. */

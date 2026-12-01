@@ -187,7 +187,9 @@ public sealed partial class BrowserContractsTests {
         var privateWorkspace = TestWorkspaces.Open(app, privateSeed, WorkspaceKind.Private);
         Assert.False(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
 
-        app.Send(new SetAppPreferenceSwitch(persistent, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
+        var owner = app.Query(new AppPreferenceOwnerOf(privateWorkspace));
+        Assert.Equal(persistent, owner);
+        app.Send(new SetAppPreferenceSwitch(owner, AppPreferenceSwitch.ConfirmsQuit, IsOn: true));
 
         Assert.True(app.Query(new AppPreferencesOf(privateWorkspace)).ConfirmsQuit);
         Assert.True(app.Query(new AppPreferencesOf(persistent)).ConfirmsQuit);

@@ -80,12 +80,14 @@ export class QuickWindowRequest {
     /** The request `text` describes, or null for anything else. */
     public static read(text: string | null): QuickWindowRequest | null {
         if (!text) return null;
-        let payload: QuickWindowRequestPayload;
+        let parsed: unknown;
         try {
-            payload = JSON.parse(text) as QuickWindowRequestPayload;
+            parsed = JSON.parse(text);
         } catch {
             return null;
         }
+        if (parsed === null || typeof parsed !== "object") return null;
+        const payload = parsed as QuickWindowRequestPayload;
         const { workspaceId, windowId, spaceId } = payload;
         if (typeof workspaceId !== "string" || typeof windowId !== "string" || typeof spaceId !== "string") return null;
         return new QuickWindowRequest({

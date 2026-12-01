@@ -1,4 +1,9 @@
-import { SetSpaceDownloads, SettingsLabel, type SpaceDownloadPreferences, type SpaceState } from "@crest/contracts";
+import {
+    SetSpaceDownloadFolder,
+    SettingsLabel,
+    type SpaceDownloadPreferences,
+    type SpaceState,
+} from "@crest/contracts";
 
 import { DownloadFolderPath } from "../DownloadFolderPath";
 import type { Session } from "../Session";
@@ -68,16 +73,16 @@ export class SpaceDownloadFolder {
         const preferences = this.preferences;
         const title = SettingsLabel.chooseDownloadFolderFor.text.replace("%@", () => this.spaceOf().settings.name);
         const path = await shell.chooseFolder(title, DownloadFolderPath.of(preferences.folder)?.path ?? null);
-        if (path) this.intents.send(this.setting({ ...preferences, folder: new DownloadFolderPath(path).folder }));
+        if (path) {
+            this.intents.send(
+                SetSpaceDownloadFolder({ spaceId: preferences.spaceId, folder: new DownloadFolderPath(path).folder }),
+            );
+        }
     }
 
     /** Sends the Space's downloads back to the Downloads folder. */
     public useDownloads(): void {
-        this.intents.send(this.setting({ ...this.preferences, folder: null }));
-    }
-
-    private setting(preferences: SpaceDownloadPreferences): SetSpaceDownloads {
-        return SetSpaceDownloads({ preferences });
+        this.intents.send(SetSpaceDownloadFolder({ spaceId: this.spaceOf().id, folder: null }));
     }
 
     // #endregion

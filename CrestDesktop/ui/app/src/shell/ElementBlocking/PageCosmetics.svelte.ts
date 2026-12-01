@@ -62,6 +62,9 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** Each window's bridge, by the session it is open over. */
     private static readonly windows = new WeakMap<Session, PageCosmetics>();
 
+    /** Gives a failed source request one retry after the current page turn. */
+    private static readonly sourceRetryDelay = 250;
+
     /** The scheme a page's site has where filters apply. */
     private static readonly webAddress = /^https?:/i;
 
@@ -79,7 +82,7 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** The bridge's script, once the core has given it. */
     private script: Promise<string | null> | null = null;
     /** The pages whose documents run the bridge. */
-    private readonly attached = new Set<string>();
+    private readonly attached = new Map<string, symbol>();
     /** Each page's top document, where its picker runs. */
     private readonly mainFrames = new Map<string, string>();
     /** Each page's element picker, once its top document has reported. */
@@ -122,7 +125,7 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** Runs the bridge in each page the window shows, and forgets the pages it no longer shows. */
     private follow(pageIds: ReadonlySet<string>): void {
         if (!this.session.shell) return;
-        for (const pageId of this.attached) {
+        for (const pageId of this.attached.keys()) {
             if (pageIds.has(pageId)) continue;
             this.attached.delete(pageId);
             this.mainFrames.delete(pageId);
@@ -130,30 +133,41 @@ export class PageCosmetics extends EnginePresentationResponder {
         }
         for (const pageId of pageIds) {
             if (this.attached.has(pageId)) continue;
-            this.attached.add(pageId);
-            void this.attach(pageId);
+            const attachment = Symbol();
+            this.attached.set(pageId, attachment);
+            void this.attach(pageId, attachment);
         }
     }
 
-    private async attach(pageId: string): Promise<void> {
+    private async attach(pageId: string, attachment: symbol): Promise<void> {
         const { core } = this.session;
         const source = await this.source();
-        if (!source || !this.attached.has(pageId)) return;
-        const added = await core.request(AddContentScript({ pageId, source, mainFrameOnly: false })).catch(() => false);
-        if (!added) this.attached.delete(pageId);
+        if (this.attached.get(pageId) !== attachment) return;
+        const added = source
+            ? await core.request(AddContentScript({ pageId, source, mainFrameOnly: false })).catch(() => false)
+            : false;
+        if (!added && this.attached.get(pageId) === attachment) this.attached.delete(pageId);
     }
 
     private source(): Promise<string | null> {
-        this.script ??= this.session.core
+        return (this.script ??= this.loadSource());
+    }
+
+    private async loadSource(): Promise<string | null> {
+        let source = await this.requestSource();
+        if (!source) {
+            await new Promise<void>((resolve) => setTimeout(resolve, PageCosmetics.sourceRetryDelay));
+            if (this.attached.size > 0) source = await this.requestSource();
+        }
+        if (!source) this.script = null;
+        return source;
+    }
+
+    private async requestSource(): Promise<string | null> {
+        const script = await this.session.core
             .query(ContentBridgeSource({ bridge: ContentBridge.cosmeticFilter, includeTestingHooks: false }))
-            .then(
-                (script) => script.source || null,
-                () => {
-                    this.script = null;
-                    return null;
-                },
-            );
-        return this.script;
+            .catch(() => null);
+        return script?.source || null;
     }
 
     // #endregion
