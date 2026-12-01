@@ -422,13 +422,10 @@ internal sealed class SqliteConnection : IDisposable {
     private AgentPreferences ReadAgents() {
         bool isOn = false;
         bool scriptsEverywhere = false;
-        bool fillsPasswords = false;
         Rows("SELECT is_on, runs_scripts FROM device_agents", statement => {
             isOn = Sqlite.sqlite3_column_int(statement, 0) != 0;
             scriptsEverywhere = Sqlite.sqlite3_column_int(statement, 1) != 0;
         });
-        Rows("SELECT fills_passwords FROM device_agent_password_fill",
-            statement => fillsPasswords = Sqlite.sqlite3_column_int(statement, 0) != 0);
         List<Guid> Spaces(string table) {
             var spaces = new List<Guid>();
             Rows($"SELECT space FROM {table} ORDER BY position", statement => {
@@ -445,8 +442,8 @@ internal sealed class SqliteConnection : IDisposable {
             if (identity.IsValid && AgentPreferences.CleanName(Sqlite.ColumnText(statement, 4)) is { } name)
                 approved.Add(new ApprovedAgent(identity, name));
         });
-        return new AgentPreferences(isOn, fillsPasswords, Spaces("device_agent_space"), Spaces("device_agent_script_space"),
-            approved).Restored(scriptsEverywhere);
+        return new AgentPreferences(isOn, Spaces("device_agent_space"), Spaces("device_agent_script_space"),
+            Spaces("device_agent_sign_in_space"), approved).Restored(scriptsEverywhere);
     }
 
     /// The unfinished manual setup, or null when the store keeps none or it
@@ -553,22 +550,20 @@ internal sealed class SqliteConnection : IDisposable {
         }
     }
 
-    /// The agent preferences: whether they are on and have Crest fill saved
-    /// passwords, the allowed Spaces and those where agents run scripts, and
-    /// the approved agents, in order. The choice of scripts an older build
-    /// kept for every page is written off, which narrows what such a build
-    /// allows.
+    /// The agent preferences: whether they are on, the allowed Spaces, those
+    /// where agents run scripts and those where they sign in, and the
+    /// approved agents, in order. The choice of scripts an older build kept
+    /// for every page is written off, which narrows what such a build allows.
     internal void WriteAgents(AgentPreferences preferences) {
         foreach (var table in new[] {
-            "device_agents", "device_agent_password_fill", "device_agent_space", "device_agent_script_space", "device_agent"
+            "device_agents", "device_agent_space", "device_agent_script_space", "device_agent_sign_in_space", "device_agent"
         })
             Execute($"DELETE FROM {table}");
         Insert("INSERT INTO device_agents(id, is_on, runs_scripts) VALUES(0,?,0)",
             statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.IsOn ? 1 : 0)));
-        Insert("INSERT INTO device_agent_password_fill(id, fills_passwords) VALUES(0,?)",
-            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.FillsPasswords ? 1 : 0)));
         foreach (var (table, spaces) in new[] {
-            ("device_agent_space", preferences.SpaceIds), ("device_agent_script_space", preferences.ScriptSpaceIds)
+            ("device_agent_space", preferences.SpaceIds), ("device_agent_script_space", preferences.ScriptSpaceIds),
+            ("device_agent_sign_in_space", preferences.SignInSpaceIds)
         })
             InsertInOrder($"INSERT INTO {table}(space, position) VALUES(?,?)", spaces, (statement, space, index) => {
                 Bind(statement, 1, Spelling(space));

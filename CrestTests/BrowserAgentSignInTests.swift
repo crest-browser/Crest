@@ -62,13 +62,17 @@ final class BrowserAgentSignInTests: XCTestCase {
 
         // Every refusal before the person is asked is the same answer, which
         // tells the agent nothing, such as whether a login is saved.
-        // Off until the person turns it on.
+        // Off until the person turns it on for the tab's Space: turning it on
+        // for another Space doesn't.
         await assertRefused(fixture, arguments, .signInUnavailable)
-        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
-
-        // A login another Space keeps is never offered.
         try browser.addSpace()
         let other = try XCTUnwrap(browser.shownSpace)
+        try fixture.core.send(AllowAgentSpace(spaceID: other.id, allowed: true))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: other.id, fillsPasswords: true))
+        await assertRefused(fixture, arguments, .signInUnavailable)
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
+
+        // A login another Space keeps is never offered.
         let url = try XCTUnwrap(URL(string: Self.address))
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: other.id)
@@ -151,7 +155,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: Self.address))
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: fixture.space.id)
-        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
         let (tab, page, fields) = try await openSignInPage(fixture)
         let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
 
@@ -205,7 +209,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         let origin = try XCTUnwrap(CredentialOrigin(url: url))
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: fixture.space.id)
-        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
         let (tab, page) = try await openPage(fixture, showing: Self.usernameStepDocument)
 
         // The person focuses the username field and chooses the saved login.
@@ -252,7 +256,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: Self.address))
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: fixture.space.id)
-        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
         let keepsCopy = Self.signInDocument + Self.passwordCopyScript
         let (tab, page) = try await openPage(fixture, showing: keepsCopy)
         let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
@@ -273,7 +277,7 @@ final class BrowserAgentSignInTests: XCTestCase {
             }
         }
 
-        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: false))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: false))
         try fixture.core.send(SetAgentScripts(spaceID: fixture.space.id, runsScripts: true))
         let readsEverything = reference.merging([
             "function": .string(

@@ -241,6 +241,13 @@ extension BrowserMacAgents {
         choosingSpace(ofTab: tabID).map(core.state.agentPreferences.scriptSpaceIDs.contains) ?? false
     }
 
+    /// Whether agents may have Crest fill saved passwords in the pages of tab
+    /// `tabID` now: never for a tab no Space of the person's own session
+    /// holds.
+    func signsIn(inTab tabID: UUID) -> Bool {
+        choosingSpace(ofTab: tabID).map(core.state.agentPreferences.signInSpaceIDs.contains) ?? false
+    }
+
     /// The Space whose choice of what agents may do holds for tab `tabID`'s
     /// pages: the primary of its Space's group, which agents reach the whole
     /// group through, or nil for a tab no Space of the person's own session

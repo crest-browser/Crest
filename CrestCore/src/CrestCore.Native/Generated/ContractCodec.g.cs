@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x5e, 0x8f, 0x2c, 0xac, 0x8d, 0xaf, 0x7a, 0xc7, 0xd0, 0x92, 0xed, 0xbd, 0x13, 0xc5, 0xcc, 0x78, 0xb9, 0x8e, 0x14, 0xf1, 0xee, 0xd1, 0x9d, 0x29, 0x40, 0x80, 0x40, 0x20, 0xb8, 0x08, 0x04, 0x8e
+        0xcf, 0x60, 0xfc, 0x82, 0x36, 0x80, 0xad, 0x49, 0xff, 0xa5, 0x74, 0xd9, 0x56, 0x98, 0xd4, 0x3a, 0x3a, 0xb8, 0x5f, 0x93, 0x4c, 0x03, 0x5b, 0xec, 0x2f, 0xf9, 0x1b, 0x63, 0xde, 0x54, 0x9f, 0x53
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -4989,7 +4989,7 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(reader);
         return new AgentPreferences(
             reader.ReadBool(),
-            reader.ReadBool(),
+            reader.ReadList(() => reader.ReadGuid()),
             reader.ReadList(() => reader.ReadGuid()),
             reader.ReadList(() => reader.ReadGuid()),
             reader.ReadList(() => ReadApprovedAgent(reader)));
@@ -4999,7 +4999,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteBool(value.IsOn);
-        writer.WriteBool(value.FillsPasswords);
         writer.WriteCount(value.SpaceIds.Count);
         foreach (var itemSpaceIds in value.SpaceIds) {
             writer.WriteGuid(itemSpaceIds);
@@ -5007,6 +5006,10 @@ public static class ContractCodec {
         writer.WriteCount(value.ScriptSpaceIds.Count);
         foreach (var itemScriptSpaceIds in value.ScriptSpaceIds) {
             writer.WriteGuid(itemScriptSpaceIds);
+        }
+        writer.WriteCount(value.SignInSpaceIds.Count);
+        foreach (var itemSignInSpaceIds in value.SignInSpaceIds) {
+            writer.WriteGuid(itemSignInSpaceIds);
         }
         writer.WriteCount(value.Agents.Count);
         foreach (var itemAgents in value.Agents) {
@@ -18925,12 +18928,14 @@ public static class ContractCodec {
     public static SetAgentPasswordFill ReadSetAgentPasswordFill(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new SetAgentPasswordFill(
+            reader.ReadGuid(),
             reader.ReadBool());
     }
 
     public static void WriteSetAgentPasswordFill(WireWriter writer, SetAgentPasswordFill value) {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.SpaceId);
         writer.WriteBool(value.FillsPasswords);
     }
 

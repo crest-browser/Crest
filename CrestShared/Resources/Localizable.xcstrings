@@ -2331,7 +2331,7 @@
     "Agents can open a private window but never reach into one, and see only the name of a locked Space." : {
 
     },
-    "Agents can’t both run scripts in pages and sign in with saved passwords." : {
+    "Agents can’t both run scripts and sign in with saved passwords in the same Space." : {
 
     },
     "Agents can’t reach this copy of Crest." : {

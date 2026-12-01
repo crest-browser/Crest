@@ -47,7 +47,7 @@ public sealed partial class BrowserContractsTests {
                 app.Send(new BeginAgentSession(Guid.NewGuid(), Claude, "claude"))).Rejection);
             session = ConnectClaude(app, space);
             chosen = AgentPreferencesIn(app.Send(new SetAgentScripts(space, true)));
-            Assert.Equal(new AgentPreferences(true, false, [space], [space], [new ApprovedAgent(Claude, "claude")]), chosen);
+            Assert.Equal(new AgentPreferences(true, [space], [space], [], [new ApprovedAgent(Claude, "claude")]), chosen);
             Assert.Equal([space], app.Query(new AgentReach(session)).Spaces.Select(reached => reached.SpaceId));
 
             // An identity must name a program, by its signature or its path.
@@ -80,8 +80,9 @@ public sealed partial class BrowserContractsTests {
 
     /// An older build kept one choice of scripts for every page, which this
     /// one reads as the choice of every Space agents reach, and writes back
-    /// off, so it never widens what such a build allows. Once such a build
-    /// rewrites its agent preferences, where agents run scripts starts over
+    /// off, so it never widens what such a build allows. A Space kept with
+    /// both scripts and sign-in keeps scripts. Once such a build rewrites its
+    /// agent preferences, where agents run scripts and sign in starts over
     /// from its choice, even one that changed nothing.
     [Fact]
     public void AnOlderBuildsChoiceOfScriptsCoversEverySpaceAgentsReach() {
@@ -97,8 +98,10 @@ public sealed partial class BrowserContractsTests {
         }
         // The store as an older build leaves it, with scripts on in every page.
         using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
-            connection.Execute("DROP TRIGGER device_agent_script_space_clear");
-            connection.Execute("DROP TABLE device_agent_script_space");
+            foreach (var table in new[] { "device_agent_script_space", "device_agent_sign_in_space" }) {
+                connection.Execute($"DROP TRIGGER {table}_clear");
+                connection.Execute($"DROP TABLE {table}");
+            }
             connection.Execute("UPDATE device_agents SET runs_scripts = 1");
         }
         {
@@ -106,11 +109,21 @@ public sealed partial class BrowserContractsTests {
             using var disposal = upgraded;
             Assert.Equal([first, second], upgraded.Query(new GetAgentPreferences()).ScriptSpaceIds);
             upgraded.Send(new SetAgentScripts(second, false));
+            upgraded.Send(new SetAgentPasswordFill(second, true));
         }
         {
             var (relaunched, _, _) = DeviceApp(directory);
             using var disposal = relaunched;
-            Assert.Equal([first], relaunched.Query(new GetAgentPreferences()).ScriptSpaceIds);
+            Assert.Equal(new AgentPreferences(true, [first, second], [first], [second], []),
+                relaunched.Query(new GetAgentPreferences()));
+        }
+        using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+            connection.Execute("INSERT INTO device_agent_script_space(space, position) SELECT space, 1 FROM device_agent_sign_in_space");
+        {
+            var (relaunched, _, _) = DeviceApp(directory);
+            using var disposal = relaunched;
+            Assert.Equal(new AgentPreferences(true, [first, second], [first, second], [], []),
+                relaunched.Query(new GetAgentPreferences()));
         }
 
         // An older build rewrites its preferences, as it read them.
@@ -120,70 +133,70 @@ public sealed partial class BrowserContractsTests {
         }
         var (third, _, _) = DeviceApp(directory);
         using var thirdDisposal = third;
-        Assert.Equal(new AgentPreferences(true, false, [first, second], [], []), third.Query(new GetAgentPreferences()));
+        Assert.Equal(new AgentPreferences(true, [first, second], [], [], []), third.Query(new GetAgentPreferences()));
     }
 
     /// What agents may do in a Space holds for its whole group, which browses
     /// with one session, and for no other group: a Space that joins a group
-    /// takes its choice, and agents run no scripts in a Space they no longer
-    /// reach.
+    /// takes its choices, and agents neither run scripts nor sign in in a
+    /// Space they no longer reach.
     [Fact]
-    public void AgentsRunScriptsInAWholeGroupAndInNoOther() {
+    public void WhatAgentsMayDoInASpaceHoldsForItsWholeGroupAndNoOther() {
         var (primary, member, alone, joining) = (Fixed(3_420), Fixed(3_421), Fixed(3_422), Fixed(3_423));
         using var device = new TestDevice(SessionOf(SpaceOf(primary, Fixed(3_480), "Work"), SpaceOf(member, Fixed(3_481), "Client"),
             SpaceOf(alone, Fixed(3_482), "Personal"), SpaceOf(joining, Fixed(3_483), "Research")));
         device.Send(new JoinSpace(device.Workspace, member, primary));
         device.Send(new SetAgents(true));
         IReadOnlyList<Guid> Scripts() => device.Query(new GetAgentPreferences()).ScriptSpaceIds;
+        IReadOnlyList<Guid> SignIns() => device.Query(new GetAgentPreferences()).SignInSpaceIds;
 
-        Assert.Equal(new AgentSpaceUnavailable(member),
-            Assert.Throws<Rejected>(() => device.Send(new SetAgentScripts(member, true))).Rejection);
+        foreach (var choice in new AgentIntent[] { new SetAgentScripts(member, true), new SetAgentPasswordFill(member, true) })
+            Assert.Equal(new AgentSpaceUnavailable(member), Assert.Throws<Rejected>(() => device.Send(choice)).Rejection);
         foreach (var space in new[] { primary, alone, joining }) device.Send(new AllowAgentSpace(space, true));
         device.Send(new SetAgentScripts(member, true));
+        device.Send(new SetAgentPasswordFill(alone, true));
         Assert.Equal([primary, member], Scripts());
+        Assert.Equal([alone], SignIns());
         device.Send(new JoinSpace(device.Workspace, joining, primary));
         Assert.Equal([primary, member, joining], Scripts());
-        device.Send(new SetAgentScripts(alone, true));
         device.Send(new SetAgentScripts(primary, false));
-        Assert.Equal([alone], Scripts());
-
-        device.Send(new SetAgentScripts(joining, true));
-        device.Send(new AllowAgentSpace(member, false));
-        Assert.Equal([alone], Scripts());
-        device.Send(new AllowAgentSpace(alone, false));
+        device.Send(new SetAgentPasswordFill(joining, true));
         Assert.Empty(Scripts());
+        Assert.Equal([alone, primary, member, joining], SignIns());
+
+        device.Send(new AllowAgentSpace(member, false));
+        Assert.Equal([alone], SignIns());
+        device.Send(new AllowAgentSpace(alone, false));
+        Assert.Empty(SignIns());
     }
 
-    /// A page's own scripts could read a password Crest filled, so agents run
-    /// scripts in pages or sign in with saved passwords, never both: turning
-    /// either on while the other is on is refused, and a device that kept
-    /// both, as an earlier build let it, no longer signs agents in.
+    /// A page's own scripts could read a password Crest filled, and a group
+    /// browses with one session, so in each group agents run scripts or sign
+    /// in with saved passwords, never both, while another group chooses for
+    /// itself.
     [Fact]
-    public void AgentsRunScriptsOrSignInWithSavedPasswordsButNeverBoth() {
-        using var directory = new StorageDirectory();
-        Guid space;
-        {
-            var (app, _, spaces) = DeviceApp(directory);
-            using var disposal = app;
-            space = SpaceId(spaces[0]!);
-            app.Send(new SetAgents(true));
-            app.Send(new AllowAgentSpace(space, true));
-            app.Send(new SetAgentPasswordFill(true));
-            Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => app.Send(new SetAgentScripts(space, true))).Rejection);
-            Assert.Empty(app.Query(new GetAgentPreferences()).ScriptSpaceIds);
-            app.Send(new SetAgentPasswordFill(false));
-            app.Send(new SetAgentScripts(space, true));
-            Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => app.Send(new SetAgentPasswordFill(true))).Rejection);
-            Assert.False(app.Query(new GetAgentPreferences()).FillsPasswords);
-        }
+    public void AgentsRunScriptsOrSignInWithSavedPasswordsInAGroupButNeverBoth() {
+        var (primary, member, alone) = (Fixed(3_430), Fixed(3_431), Fixed(3_432));
+        using var device = new TestDevice(SessionOf(SpaceOf(primary, Fixed(3_490), "Work"), SpaceOf(member, Fixed(3_491), "Client"),
+            SpaceOf(alone, Fixed(3_492), "Personal")));
+        device.Send(new JoinSpace(device.Workspace, member, primary));
+        device.Send(new SetAgents(true));
+        device.Send(new AllowAgentSpace(primary, true));
+        device.Send(new AllowAgentSpace(alone, true));
+        AgentPreferences Preferences() => device.Query(new GetAgentPreferences());
 
-        using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
-            connection.Execute("UPDATE device_agent_password_fill SET fills_passwords = 1");
-        var (relaunched, _, _) = DeviceApp(directory);
-        using var relaunchedDisposal = relaunched;
-        var restored = relaunched.Query(new GetAgentPreferences());
-        Assert.True(restored.RunsScripts(space));
-        Assert.False(restored.FillsPasswords);
+        device.Send(new SetAgentPasswordFill(primary, true));
+        foreach (var space in new[] { primary, member })
+            Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => device.Send(new SetAgentScripts(space, true))).Rejection);
+        device.Send(new SetAgentScripts(alone, true));
+        Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => device.Send(new SetAgentPasswordFill(alone, true))).Rejection);
+        Assert.Equal([alone], Preferences().ScriptSpaceIds);
+        Assert.Equal([primary, member], Preferences().SignInSpaceIds);
+
+        device.Send(new SetAgentPasswordFill(member, false));
+        device.Send(new SetAgentScripts(member, true));
+        Assert.Equal([alone, primary, member], Preferences().ScriptSpaceIds);
+        Assert.Empty(Preferences().SignInSpaceIds);
     }
 
     [Fact]

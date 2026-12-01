@@ -2364,9 +2364,9 @@ struct AgentPreferences: Equatable, Sendable {
     static let maximumName: Int = 64
 
     let isOn: Bool
-    let fillsPasswords: Bool
     let spaceIDs: [UUID]
     let scriptSpaceIDs: [UUID]
+    let signInSpaceIDs: [UUID]
     let agents: [ApprovedAgent]
 }
 
@@ -2387,7 +2387,7 @@ struct AgentReachList: Equatable, Sendable {
 
 struct AgentScriptsOrSignIn: Equatable, Sendable {
     var message: LocalizedStringResource {
-        LocalizedStringResource("Agents can’t both run scripts in pages and sign in with saved passwords.")
+        LocalizedStringResource("Agents can’t both run scripts and sign in with saved passwords in the same Space.")
     }
 }
 
@@ -8019,6 +8019,7 @@ struct SessionUnrecognized: Equatable, Sendable {
 }
 
 struct SetAgentPasswordFill: Intent, AgentIntent, Equatable, Sendable {
+    let spaceID: UUID
     let fillsPasswords: Bool
 }
 

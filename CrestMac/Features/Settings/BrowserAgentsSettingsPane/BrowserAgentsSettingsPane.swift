@@ -87,7 +87,7 @@ struct BrowserAgentsSettingsPane: View {
             .disabled(!preferences.isOn)
             Section {
                 Toggle("Let agents run scripts in pages", isOn: runsScripts)
-                    .disabled(preferences.fillsPasswords)
+                    .disabled(!preferences.signInSpaceIDs.isEmpty)
             } footer: {
                 CrestFormFootnote(
                     "Scripts run with the page’s own access to the site. Not available while agents can sign in with saved passwords."
@@ -194,11 +194,13 @@ struct BrowserAgentsSettingsPane: View {
         }
     }
 
+    /// Whether agents may sign in with saved passwords in every Space they
+    /// reach.
     private var fillsPasswords: Binding<Bool> {
         Binding {
-            preferences.fillsPasswords
-        } set: {
-            send(SetAgentPasswordFill(fillsPasswords: $0))
+            !preferences.spaceIDs.isEmpty && preferences.spaceIDs.allSatisfy(preferences.signInSpaceIDs.contains)
+        } set: { fills in
+            for spaceID in preferences.spaceIDs { send(SetAgentPasswordFill(spaceID: spaceID, fillsPasswords: fills)) }
         }
     }
 

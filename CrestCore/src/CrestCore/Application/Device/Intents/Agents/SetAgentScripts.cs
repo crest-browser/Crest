@@ -6,7 +6,8 @@ namespace CrestCore.Contracts;
 /// of its group, which browse with one session, or stops them. Agents always
 /// read and act on pages from a world of their own. Refused with
 /// `AgentSpaceUnavailable` for a Space agents don't reach, and with
-/// `AgentScriptsOrSignIn` while agents may sign in with saved passwords.
+/// `AgentScriptsOrSignIn` while agents may sign in with saved passwords in
+/// the group.
 public sealed record SetAgentScripts(Guid SpaceId, bool RunsScripts) : AgentIntent {
     #region Actions - Device
 

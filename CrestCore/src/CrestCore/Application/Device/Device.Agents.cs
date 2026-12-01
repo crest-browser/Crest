@@ -122,7 +122,7 @@ internal sealed partial class Device {
 
     /// `spaceId` takes the agent choices of the group whose primary
     /// `primaryId` names, which its whole group shares: whether agents reach
-    /// it and run scripts in its pages.
+    /// it, run scripts in its pages and sign in there.
     internal void ShareAgents(Guid spaceId, Guid primaryId, ChangeFeed changes) =>
         ReviseAgents(changes, preferences => preferences.Sharing(spaceId, primaryId));
 

@@ -5,7 +5,7 @@
 import { WireReader, WireWriter } from "./wire";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x5e, 0x8f, 0x2c, 0xac, 0x8d, 0xaf, 0x7a, 0xc7, 0xd0, 0x92, 0xed, 0xbd, 0x13, 0xc5, 0xcc, 0x78, 0xb9, 0x8e, 0x14, 0xf1, 0xee, 0xd1, 0x9d, 0x29, 0x40, 0x80, 0x40, 0x20, 0xb8, 0x08, 0x04, 0x8e);
+export const fingerprint = Uint8Array.of(0xcf, 0x60, 0xfc, 0x82, 0x36, 0x80, 0xad, 0x49, 0xff, 0xa5, 0x74, 0xd9, 0x56, 0x98, 0xd4, 0x3a, 0x3a, 0xb8, 0x5f, 0x93, 0x4c, 0x03, 0x5b, 0xec, 0x2f, 0xf9, 0x1b, 0x63, 0xde, 0x54, 0x9f, 0x53);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -5677,9 +5677,9 @@ export const AgentNotApprovedTexts = Object.freeze({
 
 export interface AgentPreferences {
     readonly isOn: boolean;
-    readonly fillsPasswords: boolean;
     readonly spaceIds: readonly string[];
     readonly scriptSpaceIds: readonly string[];
+    readonly signInSpaceIds: readonly string[];
     readonly agents: readonly ApprovedAgent[];
 }
 export const AgentPreferencesStatics = Object.freeze({
@@ -5716,7 +5716,7 @@ export function AgentScriptsOrSignIn(): AgentScriptsOrSignIn {
 }
 /** The English texts of a `AgentScriptsOrSignIn`; `%lld` stands for the field each names. */
 export const AgentScriptsOrSignInTexts = Object.freeze({
-    message: Object.freeze({ text: "Agents can’t both run scripts in pages and sign in with saved passwords." }),
+    message: Object.freeze({ text: "Agents can’t both run scripts and sign in with saved passwords in the same Space." }),
 });
 
 export interface AgentSessionState {
@@ -13391,6 +13391,7 @@ export const SessionUnrecognizedTexts = Object.freeze({
 
 export interface SetAgentPasswordFill {
     readonly $kind: "SetAgentPasswordFill";
+    readonly spaceId: string;
     readonly fillsPasswords: boolean;
 }
 export function SetAgentPasswordFill(fields: Omit<SetAgentPasswordFill, "$kind">): SetAgentPasswordFill {
@@ -16342,7 +16343,7 @@ export type Rejection =
 export function messageOfRejection(value: Rejection): string | null {
     switch (value.$kind) {
         case "AgentNotApproved": return "The person hasn’t allowed this agent to use Crest.";
-        case "AgentScriptsOrSignIn": return "Agents can’t both run scripts in pages and sign in with saved passwords.";
+        case "AgentScriptsOrSignIn": return "Agents can’t both run scripts and sign in with saved passwords in the same Space.";
         case "AgentSessionsFull": return "Too many agents are using Crest right now.";
         case "AgentSpaceUnavailable": return "That Space isn’t one agents may use.";
         case "AgentTabStopped": return "The person stopped agents from using this tab.";
@@ -20681,15 +20682,14 @@ export function writeAgentNotApproved(writer: WireWriter, _value: AgentNotApprov
 
 export function readAgentPreferences(reader: WireReader): AgentPreferences {
     const isOn = reader.readBool();
-    const fillsPasswords = reader.readBool();
     const spaceIds = reader.readList(() => reader.readGuid());
     const scriptSpaceIds = reader.readList(() => reader.readGuid());
+    const signInSpaceIds = reader.readList(() => reader.readGuid());
     const agents = reader.readList(() => readApprovedAgent(reader));
-    return { isOn, fillsPasswords, spaceIds, scriptSpaceIds, agents };
+    return { isOn, spaceIds, scriptSpaceIds, signInSpaceIds, agents };
 }
 export function writeAgentPreferences(writer: WireWriter, value: AgentPreferences): void {
     writer.writeBool(value.isOn);
-    writer.writeBool(value.fillsPasswords);
     writer.writeCount(value.spaceIds.length);
     for (const spaceIdsItem of value.spaceIds) {
         writer.writeGuid(spaceIdsItem);
@@ -20697,6 +20697,10 @@ export function writeAgentPreferences(writer: WireWriter, value: AgentPreference
     writer.writeCount(value.scriptSpaceIds.length);
     for (const scriptSpaceIdsItem of value.scriptSpaceIds) {
         writer.writeGuid(scriptSpaceIdsItem);
+    }
+    writer.writeCount(value.signInSpaceIds.length);
+    for (const signInSpaceIdsItem of value.signInSpaceIds) {
+        writer.writeGuid(signInSpaceIdsItem);
     }
     writer.writeCount(value.agents.length);
     for (const agentsItem of value.agents) {
@@ -32505,10 +32509,12 @@ export function writeSessionUnrecognized(writer: WireWriter, _value: SessionUnre
 }
 
 export function readSetAgentPasswordFill(reader: WireReader): SetAgentPasswordFill {
+    const spaceId = reader.readGuid();
     const fillsPasswords = reader.readBool();
-    return { $kind: "SetAgentPasswordFill", fillsPasswords };
+    return { $kind: "SetAgentPasswordFill", spaceId, fillsPasswords };
 }
 export function writeSetAgentPasswordFill(writer: WireWriter, value: SetAgentPasswordFill): void {
+    writer.writeGuid(value.spaceId);
     writer.writeBool(value.fillsPasswords);
 }
 
