@@ -399,6 +399,38 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-end-interrupted-private-sessions",
+      "category": "fixed",
+      "message": "Reopening a private window cleans up the previous private session even if its close was interrupted.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-archive-opening-quick-windows",
+      "category": "fixed",
+      "message": "Closing a sign-in popup can send its page to the archive even while the Quick Window is still loading.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-quick-window-on-reload",
+      "category": "fixed",
+      "message": "Quick Windows keep their pages if the window interface reloads while you browse.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-update-with-quick-window-open",
+      "category": "fixed",
+      "message": "Crest can finish updating while a Quick Window is being kept as a tab.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

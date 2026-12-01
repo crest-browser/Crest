@@ -18,6 +18,7 @@ import {
     LookTiles,
     NativeView,
     NoteLaunchRelease,
+    OpenPrivateWindowWorkspace,
     OpenWindow,
     OpenWorkspace,
     RestoreSearchCatalog,
@@ -54,6 +55,7 @@ import { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import { type CoreConnection, type HeldLaunch, Session } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
+import { QuitPreparation } from "./shell/QuitPreparation";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { SpacePaints } from "./spaces/SpacePaints.svelte";
 import { TouchpadPhases } from "./spaces/TouchpadPhases";
@@ -115,6 +117,8 @@ export class BrowserBoot {
 
     /** The development bridge named by the page. */
     private readonly bridgeUrl: string;
+    private readonly closing = { current: false };
+    private startupPrivateCore: CrestCore | null = null;
 
     /** The interface runs on Windows, whose keys and rules the core keeps apart from the Mac's. */
     private readonly configuration: AppConfiguration = {
@@ -154,17 +158,21 @@ export class BrowserBoot {
         const shell = !guests && ShellTransport.available() ? new ShellTransport() : null;
         const hello = (await shell?.hello()) ?? null;
         const quick = QuickWindowRequest.read(hello?.quick ?? null);
-        if (shell && quick?.pageId) {
-            // Once the frame has the page, the shell can close it before the
-            // mounted Quick Window takes over the close handler.
-            shell.onCloseRequested = () => void shell.close();
-        }
+        if (shell && hello && !hello.kind.isInWindowStack)
+            shell.onCloseRequested = () => void this.closeTransientFrame(shell, hello);
         try {
             return await this.startSession(guests, shell, hello, quick);
         } catch (error) {
-            if (quick?.pageId) await shell?.close().catch(() => undefined);
+            if (shell && hello && !hello.kind.isInWindowStack) await this.closeTransientFrame(shell, hello);
+            if (shell && error instanceof SessionStartupFailure) shell.onCloseRequested = () => void shell.close();
             throw error;
         }
+    }
+
+    private async closeTransientFrame(shell: ShellTransport, hello: ShellHello): Promise<void> {
+        if (this.closing.current) return;
+        this.closing.current = true;
+        await WindowClosing.endPrivateBrowsing(shell, this.startupPrivateCore, hello.window.toLowerCase());
     }
 
     private async startSession(
@@ -214,7 +222,9 @@ export class BrowserBoot {
                 capabilities: BrowserBoot.chromiumCapabilities,
                 isDefault: true,
             });
+            this.requireOpenFrame();
             workspaceKind = role.workspaceKind;
+            if (workspaceKind.isPrivate) this.startupPrivateCore = core;
         } else {
             windowId = crypto.randomUUID();
             shellWindowId = windowId;
@@ -285,7 +295,9 @@ export class BrowserBoot {
                 binding,
             );
         }
-        const { changes: opened, created } = await (development?.open(core) ?? this.openWorkspace(core, workspaceKind));
+        const { changes: opened, created } = await (this.startupPrivateCore
+            ? core.send(OpenPrivateWindowWorkspace({ windowId })).then((changes) => ({ changes, created: false }))
+            : (development?.open(core) ?? this.openWorkspace(core, workspaceKind)));
         const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
         // A Quick Window browses the workspace of the page it came from.
@@ -343,6 +355,9 @@ export class BrowserBoot {
             windowId = held.plan.startupWindowId;
             setup.current = held;
         }
+        if (shell && role.opensCoreWindow)
+            await QuitPreparation.cancelInterrupted(core, shell, windowId).catch(() => undefined);
+        this.requireOpenFrame();
         if (!setup.current && role.opensCoreWindow) {
             // Crest's own browser windows are saved windows, which the next launch
             // reopens as they were; the private window and a development window
@@ -365,7 +380,12 @@ export class BrowserBoot {
                 new URLSearchParams(location.search).has("compare");
             if (shell && launches) await this.presentLaunchChoice(core, workspaceId, windowId);
             // Private browsing opens on a Start Page, as the Mac's private window does.
-            if (shell && role.startsOnStartPage) await this.showStartPage(core, workspaceId, windowId);
+            if (
+                shell &&
+                role.startsOnStartPage &&
+                !core.state.windows.get(windowId)?.shownTabs.some((tab) => tab.tabId)
+            )
+                await this.showStartPage(core, workspaceId, windowId);
             if (comparison) {
                 const practice = core.state.workspaces.get(workspaceId);
                 const first = practice?.order[0];
@@ -373,7 +393,7 @@ export class BrowserBoot {
                 await this.showStartPage(core, workspaceId, windowId);
             }
         }
-        const closing = { current: false };
+        this.requireOpenFrame();
         if (shell && role.isInWindowStack) {
             // Crest's Chromium downloads the filter lists, as the Mac app does.
             FilterListUpdater.start(core, shell);
@@ -412,7 +432,7 @@ export class BrowserBoot {
             shellWindowId,
             quick,
             opens,
-            closing,
+            closing: this.closing,
             setup,
             catalogs,
         });
@@ -431,6 +451,10 @@ export class BrowserBoot {
             engine.pageLifecycleSnapshot = PageLifecycleSnapshotFixture.install(session, registeredEngine);
         }
         return session;
+    }
+
+    private requireOpenFrame(): void {
+        if (this.closing.current) throw new Error("The window closed during startup.");
     }
 
     private restoresSettings(session: Session): boolean {

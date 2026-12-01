@@ -124,9 +124,9 @@ export class ShellChannel {
     }
 
     /** Sends a shell `request` with two string arguments and awaits its reply. */
-    public callTwo(request: ShellRequest, first: string, second: string): Promise<CoreReply> {
+    public callTwo(request: ShellRequest, first: string, second: string, signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
-        return this.dispatchMessage(id, [id, request.name, first, second], request);
+        return this.dispatchMessage(id, [id, request.name, first, second], request, signal);
     }
 
     /** Sends a shell `request` with `args` and awaits its reply. */

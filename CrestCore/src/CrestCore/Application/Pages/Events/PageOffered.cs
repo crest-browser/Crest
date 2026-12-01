@@ -105,7 +105,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         turn.Changes.Publish(new PageOpened(page.State));
         var adopted = new OfferedWindowAdopted(page.Id, source.Id, source.WorkspaceId, source.WindowId, space.Id, Url,
             SourceIsQuickWindow: source.TabId is null && source.Transient?.PresentsOwnPopups == true);
-        if (pages.Device.Platform.Pages.TracksOfferedWindowHandoffs) page.WindowHandoff = new(adopted);
+        if (pages.Device.Platform.Pages.TracksOfferedWindowHandoffs) page.WindowHandoff = new(adopted, pages.QuickWindowHandoffDeadline);
         turn.Changes.Publish(adopted);
         turn.Issue(engine, new AdoptOfferedPage(page.Id, OfferId, page.ProfileId, workspace.IsPrivateBrowsing, source.WindowId));
         return true;
