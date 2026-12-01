@@ -27,7 +27,7 @@ concurrency:
 jobs:
   preflight:
     name: Resolve experimental publication
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       asset_base: ${{ steps.release.outputs.asset_base }}
       branch_name: ${{ steps.release.outputs.branch_name }}
@@ -38,7 +38,7 @@ jobs:
       release_title: ${{ steps.release.outputs.release_title }}
       source_sha: ${{ steps.release.outputs.source_sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           # Dispatch with --ref chromium-control-plane to use its Chromium pipeline.
           ref: ${{ inputs.source_ref }}
@@ -251,14 +251,14 @@ jobs:
   release:
     name: Sign, notarize, and publish
     needs: [preflight, engine]
-    runs-on: xcode-27
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # Two apps and two disk images are notarized.
     timeout-minutes: 180
     # Separate from `production`, which only admits main and release tags, so
     # experimental builds can come from any branch.
     environment: experimental
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0

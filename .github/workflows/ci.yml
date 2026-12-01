@@ -28,10 +28,10 @@ concurrency:
 jobs:
   source:
     name: Public-source compliance
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -48,10 +48,10 @@ jobs:
   release-notes:
     name: Version and release notes
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           # GitHub's merge commit and its first parent, the base it merges into.
           fetch-depth: 2
@@ -64,10 +64,10 @@ jobs:
   # runs the whole suite again on its runner.
   script-tests:
     name: Release and repository contracts
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -81,10 +81,10 @@ jobs:
 
   core:
     name: .NET core contracts and lint
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -118,7 +118,7 @@ jobs:
     name: .NET core on Windows
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: windows-2025
+    runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
@@ -149,10 +149,10 @@ jobs:
     name: Desktop interface
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
@@ -186,7 +186,7 @@ jobs:
   # and manual runs build every one.
   changes:
     name: Changed areas
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     permissions:
       contents: read
@@ -196,7 +196,7 @@ jobs:
       ios: ${{ steps.apple.outputs.build == 'true' && steps.areas.outputs.ios || 'false' }}
       desktop: ${{ steps.areas.outputs.desktop }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 2
@@ -239,10 +239,10 @@ jobs:
     name: Build Chromium product host
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -280,10 +280,10 @@ jobs:
     name: Build macOS
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -313,10 +313,10 @@ jobs:
     name: Build iOS
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -348,10 +348,10 @@ jobs:
 
   help-center:
     name: Help Center
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 

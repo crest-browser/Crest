@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   resolve:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       base_sha: ${{ steps.plan.outputs.base_sha }}
       operation: ${{ steps.plan.outputs.operation }}
@@ -41,7 +41,7 @@ jobs:
       preflight: ${{ steps.plan.outputs.preflight }}
       exploited: ${{ steps.plan.outputs.exploited }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           ref: main
           persist-credentials: false

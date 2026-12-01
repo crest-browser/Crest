@@ -22,7 +22,7 @@ permissions:
 jobs:
   preflight:
     name: Resolve publication
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       asset_base: ${{ steps.release.outputs.asset_base }}
       build_number: ${{ steps.release.outputs.build_number }}
@@ -36,7 +36,7 @@ jobs:
       source_sha: ${{ steps.release.outputs.source_sha }}
       windows_changed: ${{ steps.release.outputs.windows_changed }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -261,11 +261,11 @@ jobs:
     name: Sign, notarize, and publish
     needs: [preflight, validate, engine]
     if: needs.preflight.outputs.should_publish == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 180
     environment: production
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           fetch-depth: 0
 
