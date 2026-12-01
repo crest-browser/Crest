@@ -33,6 +33,7 @@ import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 import { ProtectedMediaNotices } from "./ProtectedMediaNotices.svelte";
 import { PutAwayPages } from "./PutAwayPages.svelte";
 import { WindowQuestions } from "./questions/WindowQuestions.svelte";
+import { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
@@ -230,6 +231,7 @@ export class BrowserWindowModel implements CardHost {
         const opened = untrack(() => source.session);
         const downloads = new Downloads(opened);
         const contents = new WindowContents(opened);
+        const reader = new WindowReaderMode(opened, contents);
         const clipboard = new WindowClipboard(opened.shell);
         const clearUndo = new ClearUndo(opened);
         const modifiers = new HeldModifiers();
@@ -252,6 +254,7 @@ export class BrowserWindowModel implements CardHost {
             utilities,
             pageFinds,
             pageZoom,
+            reader,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -313,6 +316,7 @@ export class BrowserWindowModel implements CardHost {
             files: new LocalDocuments(opened),
             siteControls: SiteControlsRequests.of(opened),
             cosmetics,
+            reader,
             editing,
             guide: new WindowGuide(opened, contents),
         });
@@ -337,7 +341,11 @@ export class BrowserWindowModel implements CardHost {
                 );
             },
         });
-        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [processFailures, infoBars]);
+        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
+            processFailures,
+            infoBars,
+            reader,
+        ]);
         new ProtectedMediaNotices(opened, projection, windowPeek);
 
         this.downloads = downloads;

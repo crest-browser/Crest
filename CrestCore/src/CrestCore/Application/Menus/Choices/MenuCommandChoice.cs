@@ -20,6 +20,11 @@ public sealed record MenuCommandChoice(ShortcutCommand Command) : MenuChoice {
         if (!command.IsOffered(app.Device.Platform, engines.Offered.Contains)) return null;
         var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines, app.Device.Platform))?.Keys;
         var run = CommandExecution.Create(app, context, new ChangeFeed());
+        if (command == ShortcutCommand.ToggleReaderMode && app.Device.Platform.Pages.RequiresReaderFacts) {
+            var reader = ReaderModeState.Of(context.PageFacts);
+            return new MenuToggleRow(new MenuLiteralTitle(reader.ActionTitle), new SymbolMenuIcon(reader.Symbol),
+                new MenuCommandChoice(command), reader.IsActive, reader.CanToggle && run.Allows(command), keys);
+        }
         return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), new MenuCommandChoice(command), run.Allows(command),
             IsDestructive: false, keys, command.IsOptionAlternate);
     }

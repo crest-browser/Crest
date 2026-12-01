@@ -12,6 +12,7 @@ import {
     PeekDestinationMenu,
     PeekLabel,
     PromoteTransientPage,
+    readEnginePresentation,
     ReleasePage,
     RememberQuickWindowSpace,
     type SpaceState,
@@ -19,6 +20,7 @@ import {
     TabPlacement,
     TextFormat,
     TransientPresentation,
+    WireReader,
 } from "@crest/contracts";
 import { CoreRejection, type ShellFrame, type ShellTransport } from "@crest/core-client";
 
@@ -28,7 +30,10 @@ import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
+import { PageExports } from "../shell/PageExports";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
+import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -79,6 +84,12 @@ export class QuickWindowModel {
 
     /** The palette its address edits in. */
     public readonly palette: QuickWindowPalette;
+
+    public readonly reader: WindowReaderMode;
+
+    public readonly readerControl = $derived.by(() =>
+        this.pageId ? new ReaderModeControl(this.session, this.pageId) : null,
+    );
 
     private readonly clock: TransientActivityClock;
     private closing = false;
@@ -193,6 +204,7 @@ export class QuickWindowModel {
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
+        this.reader = new WindowReaderMode(session, this);
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
@@ -220,9 +232,15 @@ export class QuickWindowModel {
     private start(): () => void {
         const closedByPerson = (): void => this.closeByPerson();
         this.shell.onCloseRequested = closedByPerson;
+        this.shell.onPresentation = (bytes) => {
+            const presentation = readEnginePresentation(new WireReader(bytes));
+            this.reader.respond(presentation);
+            PageExports.shared.respond(presentation);
+        };
         if (!this.request.pageId) void this.openOwnPage();
         return (): void => {
             if (this.shell.onCloseRequested === closedByPerson) this.shell.onCloseRequested = undefined;
+            this.shell.onPresentation = undefined;
         };
     }
 
@@ -283,6 +301,7 @@ export class QuickWindowModel {
     public current(): CommandContext {
         const page = this.page;
         const hasDocument = !!page && page.live.url !== null;
+        const reader = this.reader.state(this.pageId);
         return {
             windowId: this.session.shellWindowId,
             pageId: this.pageId,
@@ -292,8 +311,8 @@ export class QuickWindowModel {
             pageFacts: {
                 hasDocument,
                 currentZoom: null,
-                canToggleReaderMode: false,
-                isReaderModeActive: false,
+                canToggleReaderMode: reader.canToggle,
+                isReaderModeActive: reader.isActive,
                 canFindAgain: false,
                 canSearchUtility: false,
                 hasDeveloperViewport: false,

@@ -33,6 +33,9 @@ internal sealed class PageRules {
     /// platform reads.
     internal bool StartsAtDefaultZoom { get; }
 
+    /// Whether Reader commands require affirmative document facts from the host.
+    internal bool RequiresReaderFacts { get; }
+
     #endregion
 
     #region Constructors
@@ -43,12 +46,14 @@ internal sealed class PageRules {
         bool supportsSpellChecking,
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
-        bool startsAtDefaultZoom) {
+        bool startsAtDefaultZoom,
+        bool requiresReaderFacts = false) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
+        RequiresReaderFacts = requiresReaderFacts;
     }
 
     #endregion

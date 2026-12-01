@@ -105,6 +105,7 @@ export class BrowserBoot {
         EngineCapability.featureFlags,
         EngineCapability.audioSpectrum,
         EngineCapability.contentBlocking,
+        EngineCapability.reader,
     ];
 
     // #endregion

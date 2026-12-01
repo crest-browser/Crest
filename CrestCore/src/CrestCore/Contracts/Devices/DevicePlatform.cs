@@ -385,7 +385,8 @@ public sealed class DevicePlatform {
             supportsSpellChecking: false,
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: false),
+            startsAtDefaultZoom: false,
+            requiresReaderFacts: true),
         verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];

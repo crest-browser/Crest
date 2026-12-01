@@ -400,6 +400,39 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
+    /// Reader's menu and shortcut act on the live article the window reports.
+    [Fact]
+    public void WindowsReaderRequiresAnOfferFromTheLiveDocument() {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, EngineCapability.Reader);
+        var space = SpaceId(session["spaces"]![0]!);
+        var tab = TabId(session["spaces"]![0]!, 0);
+        var window = device.Open(space, (space, tab));
+        var page = device.ShowPage(window, space, tab, PageSnapshot.Blank with { Url = "https://example.com/" });
+        var command = ShortcutCommand.ToggleReaderMode;
+        var choice = new MenuCommandChoice(command);
+        var nonArticle = new CommandPageFacts(HasDocument: true);
+
+        Assert.Empty(PlatformActionsIn(device.Send(new PerformCommand(command, ContextFor(window, page)))));
+        Assert.Empty(PlatformActionsIn(device.Send(new ChooseMenuEntry(choice, ContextFor(window, page, pageFacts: nonArticle)))));
+
+        var article = nonArticle with { CanToggleReaderMode = true };
+        Assert.Equal([new ToggleReaderMode(page)], PlatformActionsIn(device.Send(
+            new PerformCommand(command, ContextFor(window, page, pageFacts: article)))));
+
+        var active = article with { IsReaderModeActive = true };
+        var menus = device.Query(new AppMenu(window, page, active)).Rows.OfType<MenuSubmenuRow>();
+        foreach (var menu in new[] { ShortcutMenu.View, ShortcutMenu.Page }) {
+            var items = menus.Single(row => row.Title == new MenuShortcutMenuTitle(menu)).Items;
+            var toggle = Assert.Single(items.OfType<MenuToggleRow>(), row => row.Choice == choice);
+            Assert.True(toggle.IsEnabled);
+            Assert.True(toggle.IsChecked);
+        }
+        Assert.Equal([new ToggleReaderMode(page)], PlatformActionsIn(device.Send(
+            new ChooseMenuEntry(choice, ContextFor(window, page, pageFacts: active)))));
+    }
+
     /// Published shortcut bindings include only commands the device's platform
     /// supports: Mobile keeps all seven Split View commands while dropping the
     /// four desktop-only commands, and Windows omits every unsupported command;

@@ -40,11 +40,16 @@ internal sealed partial class Device {
     }
 
     /// Applies the command catalog's window availability rules to the current question.
-    internal IReadOnlyList<PaletteCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog) {
+    internal IReadOnlyList<PaletteCommand> PaletteCommands(Window window, NativeSessionAuthority workspace, PaletteCatalog catalog,
+        CommandPageFacts? pageFacts = null) {
         var session = workspace.Current;
         WindowCommandFacts facts;
         lock (gate) facts = window.CommandFacts(session, workspace.IsPrivateBrowsing);
-        return [.. catalog.Commands.Where(entry => !entry.Command.WaitsInPaletteUntilAvailable || entry.Command.IsAvailable(facts))];
+        var commands = catalog.Commands.Where(entry => !entry.Command.WaitsInPaletteUntilAvailable || entry.Command.IsAvailable(facts));
+        if (!Platform.Pages.RequiresReaderFacts) return [.. commands];
+        var reader = ReaderModeState.Of(pageFacts);
+        return [.. commands.Where(entry => entry.Command != ShortcutCommand.ToggleReaderMode || pageFacts?.CanToggleReaderMode == true)
+            .Select(entry => entry.Command == ShortcutCommand.ToggleReaderMode ? entry with { Title = reader.ActionTitle } : entry)];
     }
 
     #endregion

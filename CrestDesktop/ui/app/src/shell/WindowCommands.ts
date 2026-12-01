@@ -1,4 +1,5 @@
 import {
+    type CommandPageFacts,
     type Intent,
     PerformCommand,
     PerformSiteControlAction,
@@ -50,6 +51,11 @@ export class WindowCommands {
 
     /** The window's command palette, which lists and runs these commands. */
     public readonly palette: WindowPalette;
+
+    /** What the current page offers the core's command palette. */
+    public get pageFacts(): CommandPageFacts | null {
+        return this.context.current().pageFacts;
+    }
 
     // #endregion
 

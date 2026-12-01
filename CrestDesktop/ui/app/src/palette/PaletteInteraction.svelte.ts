@@ -1,5 +1,6 @@
 import {
     type AddressCompletion,
+    type CommandPageFacts,
     type CommitPalettePick,
     type Intent,
     isQueryRefreshedBy,
@@ -51,6 +52,8 @@ export interface PaletteHost {
     readonly session: Session;
     /** The exact projected mask for the modifiers held at this instant. */
     readonly held: ShortcutModifiers;
+    /** The live command state of the page this palette speaks for. */
+    readonly pageFacts?: CommandPageFacts | null;
     /** Whether the model still has the source its answer speaks for. */
     hasOrigin(model: PaletteInteraction): boolean;
     /** Whether the given model may act now. */
@@ -389,6 +392,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             allowsCompletion: this.editor.canPropose(this.text),
             pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
+            pageFacts: this.host.pageFacts ?? null,
         });
     }
 

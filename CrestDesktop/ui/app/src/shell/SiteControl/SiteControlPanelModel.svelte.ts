@@ -11,6 +11,7 @@ import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
+import { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlPanelActions } from "./SiteControlPanelActions";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
@@ -48,6 +49,8 @@ export class SiteControlPanelModel {
 
     /** The actions performed when someone uses the prepared controls. */
     public readonly actions: SiteControlPanelActions;
+
+    public readonly reader = $derived.by(() => new ReaderModeControl(this.source.session, this.source.page.id));
 
     /** The panel used to align its arrow and receive focus. */
     public element = $state<HTMLDivElement>();

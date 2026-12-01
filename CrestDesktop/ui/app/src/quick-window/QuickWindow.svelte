@@ -56,6 +56,7 @@
                 route={model.displayAddress?.route ?? null}
                 oneLine={false}
                 site={null}
+                reader={model.readerControl}
                 secure={model.secure}
                 resident={!!model.page}
                 loading={model.loading}

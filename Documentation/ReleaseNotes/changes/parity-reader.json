@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-reader-mode",
+      "category": "new",
+      "message": "Windows can show articles in Reader and return to the original page without reloading.",
+      "platforms": ["windows"]
+    }
+  ]
+}

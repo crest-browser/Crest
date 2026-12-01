@@ -330,7 +330,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
-        this.neverOffered(action);
+        this.window.reader.toggle(action.pageId);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {

@@ -327,6 +327,7 @@ export const symbols: Readonly<Record<string, LucideIcon>> = {
     "arrow.left.arrow.right": ArrowLeftRight,
     "rectangle.3.group": LayoutGrid,
     "doc.plaintext": FileText,
+    "doc.plaintext.fill": FileText,
     shield: Shield,
     eye: Eye,
     camera: Camera,

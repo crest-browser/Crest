@@ -11,7 +11,8 @@ public sealed partial class ShortcutCommand {
         availableWhen: (_, page) => page?.CanToggleReaderMode ?? true,
         perform: run => {
             if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Reader)
-                && run.PageAllows(facts => facts.CanToggleReaderMode)) {
+                && run.PageAllows(facts => facts.CanToggleReaderMode,
+                    defaultWhenAbsent: !run.App.Device.Platform.Pages.RequiresReaderFacts)) {
                 run.Request(new ToggleReaderMode(page.Id));
             }
         });
