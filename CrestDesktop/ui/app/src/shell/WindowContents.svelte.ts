@@ -11,6 +11,16 @@ import {
 
 import type { Session } from "../Session";
 
+// #region Types
+
+interface SharedPinProjection {
+    readonly space: SpaceState;
+    readonly owner: SpaceState;
+    readonly sidebar: SharedPinSidebar;
+}
+
+// #endregion
+
 /**
  * What a window shows now, as the core's window state says: the Space, the
  * tab it shows there, and that tab's live page. The window's commands, its
@@ -27,15 +37,21 @@ export class WindowContents {
             .map((id) => this.workspace?.spaces.get(id))
             .filter((space): space is SpaceState => !!space),
     );
-    private sharedPins = $state.raw<
-        ReadonlyMap<string, { readonly ownerId: string; readonly sidebar: SharedPinSidebar }>
-    >(new Map());
+    private sharedPins = $state.raw<ReadonlyMap<string, SharedPinProjection>>(new Map());
 
     /** The window's Spaces in sidebar order, with the core's shared pin outlines applied. */
     public readonly spaces = $derived(
         this.listedSpaces.map((space) => {
             const pins = this.sharedPins.get(space.id);
-            return pins && pins.ownerId === space.pinOwnerId ? { ...space, ...pins.sidebar } : space;
+            const owner = space.pinOwnerId ? this.workspace?.spaces.get(space.pinOwnerId) : undefined;
+            return pins &&
+                space.tabs === pins.space.tabs &&
+                space.sidebar === pins.space.sidebar &&
+                owner?.id === pins.owner.id &&
+                owner.tabs === pins.owner.tabs &&
+                owner.sidebar === pins.owner.sidebar
+                ? { ...space, tabs: pins.sidebar.tabs, sidebar: pins.sidebar.sidebar }
+                : space;
         }),
     );
 
@@ -78,8 +94,8 @@ export class WindowContents {
     public constructor(session: Session) {
         this.session = session;
         $effect(() => {
-            const spaces = this.listedSpaces;
-            return untrack(() => this.readSharedPins(spaces));
+            const spaces = this.workspace?.spaces;
+            if (spaces) return untrack(() => this.readSharedPins(spaces));
         });
     }
 
@@ -87,11 +103,8 @@ export class WindowContents {
 
     // #region Actions - Spaces
 
-    private readSharedPins(spaces: readonly SpaceState[]): (() => void) | undefined {
-        const owners = new Map(
-            spaces.flatMap((space) => (space.pinOwnerId ? [[space.id, space.pinOwnerId] as const] : [])),
-        );
-        if (owners.size === 0) {
+    private readSharedPins(spaces: ReadonlyMap<string, SpaceState>): (() => void) | undefined {
+        if (![...spaces.values()].some((space) => space.pinOwnerId !== null)) {
             this.sharedPins = new Map();
             return;
         }
@@ -102,8 +115,9 @@ export class WindowContents {
                 if (!current) return;
                 this.sharedPins = new Map(
                     sidebars.flatMap((sidebar) => {
-                        const ownerId = owners.get(sidebar.id);
-                        return ownerId ? [[sidebar.id, { ownerId, sidebar }]] : [];
+                        const space = spaces.get(sidebar.id);
+                        const owner = space?.pinOwnerId ? spaces.get(space.pinOwnerId) : undefined;
+                        return space && owner ? [[sidebar.id, { space, owner, sidebar }]] : [];
                     }),
                 );
             },
