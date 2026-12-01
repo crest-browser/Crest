@@ -20,7 +20,7 @@ import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
-import type { PageZoom } from "./PageZoom";
+import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";

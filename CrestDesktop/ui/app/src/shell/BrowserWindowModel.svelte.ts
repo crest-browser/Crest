@@ -27,7 +27,7 @@ import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
 import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
-import { PageZoom } from "./PageZoom";
+import { PageZoom } from "./PageZoom.svelte";
 import { PopupWindowPresentation } from "./PopupWindowPresentation.svelte";
 import { ProfilePlacements } from "./ProfilePlacements.svelte";
 import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
@@ -256,10 +256,10 @@ export class BrowserWindowModel implements CardHost {
         const windowPeek = new WindowPeek(opened, contents);
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);
-        const pageZoom = new PageZoom(opened.core);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
+        const pageZoom = new PageZoom(opened, projection);
         const reader = new WindowReaderMode(opened, projection);
         new WindowPrompts(opened, windowQuestions, downloads);
         const commandContext = new WindowCommandContext(

@@ -414,7 +414,7 @@ public sealed class DevicePlatform {
             supportsSpellChecking: false,
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: false,
+            startsAtDefaultZoom: true,
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             renewsCrashBudgetOnLoadFinish: false,

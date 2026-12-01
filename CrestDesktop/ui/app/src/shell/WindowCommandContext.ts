@@ -2,7 +2,7 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
-import type { PageZoom } from "./PageZoom";
+import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowContents } from "./WindowContents.svelte";

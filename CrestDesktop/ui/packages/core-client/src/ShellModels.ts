@@ -211,6 +211,7 @@ export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
     crestEnginePresentation?: (bytes: string) => void;
+    crestPageZoomChanged?: (pageId: string, factor: number) => void;
     crestUnavailable?: (feature: number) => void;
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;

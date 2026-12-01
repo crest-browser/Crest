@@ -21,6 +21,7 @@ public sealed partial class BrowserContractsTests {
         var profile = ProfileOf(app, workspace, space);
         var folder = new SpaceDownloadPreferences(space, AsksWhereToSave: true, new DownloadFolder("Reports", [1, 2, 3]));
         app.Send(new SetSpaceDownloads(folder));
+        app.Send(new SetDefaultPageZoom(1.25));
 
         // An engine report asks whether to keep a download it warned about.
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.AwaitingApproval,
@@ -34,14 +35,15 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(Assert.IsType<ShortcutsChanged>(caught[1]).Bindings,
             binding => binding.Command == ShortcutCommand.NewTab && binding.Keys is not null);
         Assert.NotEmpty(Assert.IsType<SearchCatalogChanged>(caught[2]).Providers);
-        Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[3]).Spaces));
-        Assert.Equal(page, Assert.IsType<PageOpened>(caught[4]).Page.Id);
-        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(5));
+        Assert.Equal(1.25, Assert.IsType<PagePreferencesChanged>(caught[3]).Preferences.DefaultZoom);
+        Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[4]).Spaces));
+        Assert.Equal(page, Assert.IsType<PageOpened>(caught[5]).Page.Id);
+        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(6));
 
         // Once the person answers, the question no longer waits; the download stays.
         app.Send(new AnswerDownloadApproval(approval.PromptId, Approved: false));
         caught = app.Query(new CatchUp()).Changes;
         Assert.DoesNotContain(caught, change => change is DownloadApprovalAsked);
-        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(5))).Download.Id);
+        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(6))).Download.Id);
     }
 }

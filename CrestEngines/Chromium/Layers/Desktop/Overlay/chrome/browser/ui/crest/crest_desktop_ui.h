@@ -105,6 +105,8 @@ class CrestDesktopUI : public content::WebUIController {
 // keyboard. The window op "fullscreen" toggles the window's full screen,
 // answering {"fullscreen"}, and "bringAllToFront" brings every Crest window
 // forward, this one on top.
+// The op "pageZoom" reads the page's zoom factor and subsequent changes are
+// heard as crestPageZoomChanged(page, factor).
 //
 // Links and documents other apps hand Crest arrive at the browser window in
 // use as crestOpenExternal(urls, stack) once its interface has taken the ones
@@ -167,6 +169,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   void Changes(const CoreReply& batch);
   void Presentation(const std::vector<uint8_t>& presentation);
+  void PageZoomChanged(const std::string& page, double factor);
   void Unavailable(int feature);
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);

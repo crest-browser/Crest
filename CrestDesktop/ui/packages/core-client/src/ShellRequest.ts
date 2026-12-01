@@ -13,6 +13,7 @@ export class ShellRequest {
     public static readonly registerEngine = new ShellRequest("registerEngine");
     public static readonly request = new ShellRequest("request");
     public static readonly embed = new ShellRequest("embed");
+    public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
     public static readonly fetchText = new ShellRequest("fetchText");
@@ -55,6 +56,7 @@ export class ShellRequest {
         ShellRequest.registerEngine,
         ShellRequest.request,
         ShellRequest.embed,
+        ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.downloadDestination,
         ShellRequest.fetchText,

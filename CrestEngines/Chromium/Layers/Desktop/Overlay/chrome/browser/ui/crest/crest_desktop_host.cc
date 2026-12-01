@@ -40,6 +40,7 @@
 #include "chrome/install_static/install_modes.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
+#include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -50,6 +51,7 @@
 #include "content/public/browser/webui_config_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
@@ -185,6 +187,49 @@ class DesktopPageContent final
 };
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
+
+// Connects the page's live engine zoom to the desktop interfaces that may
+// show it. The observation stays with the WebContents when windows change.
+class DesktopPageZoom final : public zoom::ZoomObserver,
+                              public content::WebContentsUserData<DesktopPageZoom> {
+ public:
+  using Report = base::RepeatingCallback<void(double)>;
+
+  ~DesktopPageZoom() override {
+    if (controller_) controller_->RemoveObserver(this);
+  }
+
+  double Factor() const { return blink::ZoomLevelToZoomFactor(controller_->GetZoomLevel()); }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPageZoom>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  DesktopPageZoom(content::WebContents* contents, zoom::ZoomController* controller, Report report)
+      : content::WebContentsUserData<DesktopPageZoom>(*contents),
+        controller_(controller),
+        report_(std::move(report)),
+        reported_level_(controller->GetZoomLevel()) {
+    controller_->AddObserver(this);
+  }
+
+  void OnZoomControllerDestroyed(zoom::ZoomController* controller) override {
+    controller->RemoveObserver(this);
+    controller_ = nullptr;
+  }
+
+  void OnZoomChanged(const zoom::ZoomController::ZoomChangedEventData& data) override {
+    if (blink::ZoomValuesEqual(reported_level_, data.new_zoom_level)) return;
+    reported_level_ = data.new_zoom_level;
+    report_.Run(blink::ZoomLevelToZoomFactor(reported_level_));
+  }
+
+  raw_ptr<zoom::ZoomController> controller_;
+  const Report report_;
+  double reported_level_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageZoom);
 
 }  // namespace
 
@@ -765,6 +810,22 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   if (answer.bytes && answer.length) reply.bytes.assign(answer.bytes, answer.bytes + answer.length);
   if (answer.bytes) pages.release(pages.context, &answer);
   return reply;
+}
+
+std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
+  EnginePage* page = EngineBinding::Get().Find(base::ToUpperASCII(page_id));
+  content::WebContents* contents = page ? page->web_contents() : nullptr;
+  auto* controller = contents ? zoom::ZoomController::FromWebContents(contents) : nullptr;
+  if (!controller) return std::nullopt;
+  auto* observation = DesktopPageZoom::GetOrCreateForWebContents(
+      contents, controller,
+      base::BindRepeating(&DesktopHost::ReportPageZoom, base::Unretained(this),
+                          base::ToLowerASCII(page->key())));
+  return observation->Factor();
+}
+
+void DesktopHost::ReportPageZoom(const std::string& page_id, double factor) {
+  for (DesktopBridge* bridge : bridges_) bridge->PageZoomChanged(page_id, factor);
 }
 
 std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& page) {

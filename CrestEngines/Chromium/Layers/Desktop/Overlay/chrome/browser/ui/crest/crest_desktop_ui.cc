@@ -1132,6 +1132,10 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "request") return host.Request(BytesAt(arguments, 2));
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
+  if (op == "pageZoom") {
+    const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
+    return Text(factor ? base::NumberToString(*factor) : "null");
+  }
   if (op == "launchOpens") return Text(base::WriteJson(host.TakeLaunchOpens(this)).value_or("{}"));
   if (op == "pageMenu") {
     int token = 0;
@@ -1391,6 +1395,11 @@ void DesktopBridge::Changes(const CoreReply& batch) {
 void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)));
+}
+
+void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestPageZoomChanged", base::Value(page), base::Value(factor));
 }
 
 void DesktopBridge::Unavailable(int feature) {

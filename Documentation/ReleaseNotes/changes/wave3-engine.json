@@ -11,6 +11,12 @@
       "category": "improved",
       "message": "Windows downloads and exports get usable suggested file names when the original name is reserved by Windows.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-remember-page-zoom",
+      "category": "improved",
+      "message": "Crest for Windows remembers zoom for each site in its profile and follows your default zoom on other pages.",
+      "platforms": ["windows"]
     }
   ]
 }

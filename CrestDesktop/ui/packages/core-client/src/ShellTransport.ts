@@ -99,6 +99,9 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Presentation bytes pushed by Chromium's engine binding. */
     public onPresentation?: (presentation: Uint8Array) => void;
 
+    /** A page's engine reports the factor it shows. */
+    public onPageZoom?: (pageId: string, factor: number) => void;
+
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
     public onUnavailable?: (feature: number) => void;
 
@@ -285,6 +288,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async embed(page: string, signal?: AbortSignal): Promise<string> {
         const reply = await this.channel.callOne(ShellRequest.embed, page, signal);
         return this.channel.decodeText(reply.bytes);
+    }
+
+    /** Reads a live page's factor and starts receiving its future engine zoom changes. */
+    public async pageZoom(pageId: string): Promise<number | null> {
+        const reply = await this.channel.callOne(ShellRequest.pageZoom, pageId);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<number | null>(reply.bytes);
     }
 
     /** Acts on this window, or opens a new one. */
@@ -777,6 +787,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Forwards engine presentation bytes from the shell. */
     public deliverPresentation(bytes: Uint8Array): void {
         this.onPresentation?.(bytes);
+    }
+
+    /** Forwards the page's reported engine zoom. */
+    public deliverPageZoom(pageId: string, factor: number): void {
+        this.onPageZoom?.(pageId, factor);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */

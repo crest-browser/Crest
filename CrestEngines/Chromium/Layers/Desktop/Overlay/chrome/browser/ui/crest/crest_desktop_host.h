@@ -242,6 +242,9 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
   // A page request, answered by the page's binding at once.
   CoreReply Request(const std::vector<uint8_t>& request);
+  // Answers the page's zoom and starts reporting changes while it lives.
+  std::optional<double> ObservePageZoom(const std::string& page);
+  void ReportPageZoom(const std::string& page, double factor);
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
   // app has the storage directory open then.

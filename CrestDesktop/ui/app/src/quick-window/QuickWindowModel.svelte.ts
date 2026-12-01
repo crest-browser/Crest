@@ -44,6 +44,7 @@ import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
 import { PageExports } from "../shell/PageExports";
 import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
+import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
@@ -92,6 +93,8 @@ export class QuickWindowModel {
     // #endregion
 
     // #region Variables
+
+    public readonly zoom: PageZoom;
 
     public readonly session: Session;
     public readonly request: QuickWindowRequest;
@@ -266,6 +269,7 @@ export class QuickWindowModel {
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
         this.reader = new WindowReaderMode(session, this);
+        this.zoom = new PageZoom(session, this);
         this.still = new QuickWindowStill(session.core);
         this.addressLoads = new PageAddressLoads();
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
@@ -417,7 +421,7 @@ export class QuickWindowModel {
                 : InterfaceLayoutDirection.leftToRight,
             pageFacts: {
                 hasDocument,
-                currentZoom: null,
+                currentZoom: pageId ? this.zoom.factor(pageId) : null,
                 canToggleReaderMode: reader.canToggle,
                 isReaderModeActive: reader.isActive,
                 canFindAgain: false,

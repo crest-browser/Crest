@@ -14,6 +14,8 @@ import {
     type InstalledExtension,
     type LinkPreferences,
     type OfferedWindowAdopted,
+    type PagePreferences,
+    PagePreferencesStatics,
     type PageState,
     type PermissionAsked,
     type ScriptDialogAsked,
@@ -72,6 +74,10 @@ export class CoreState {
     public workspaces = new Map<string, WorkspaceModel>();
     public windows = new Map<string, WindowState>();
     public pages = new Map<string, PageState>();
+    /** The device's page preferences, as last published by the core. */
+    public pagePreferences: PagePreferences = PagePreferencesStatics.default;
+    /** Advances when the core changes a site's saved zoom. */
+    public siteZoomRevision = 0;
     /**
      * Each Space's access as the core last published it, by Space: whether
      * this process holds the grant that shows it, and whether a request to

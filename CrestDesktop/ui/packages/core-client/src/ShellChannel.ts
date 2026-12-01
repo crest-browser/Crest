@@ -18,6 +18,7 @@ export type ShellWindow = Window & ShellCallbacks & { chrome?: ChromeWebUiBridge
 export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
     deliverPresentation(bytes: Uint8Array): void;
+    deliverPageZoom(pageId: string, factor: number): void;
     deliverUnavailable(feature: number): void;
     deliverWindowState(state: ShellFrame): void;
     deliverShortcut(command: string): void;
@@ -91,6 +92,7 @@ export class ShellChannel {
         this.host.crestCoreChanges = (status, bytes) =>
             receiver.deliverChanges({ status, bytes: this.decodeBytes(bytes) });
         this.host.crestEnginePresentation = (bytes) => receiver.deliverPresentation(this.decodeBytes(bytes));
+        this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
         this.host.crestUnavailable = (feature) => receiver.deliverUnavailable(feature);
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);

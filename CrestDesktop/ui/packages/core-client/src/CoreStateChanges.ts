@@ -26,6 +26,7 @@ import {
     type OfferedWindowAdopted,
     type PageChanged,
     type PageOpened,
+    type PagePreferencesChanged,
     type PageRemoved,
     performChange,
     type PermissionAsked,
@@ -42,6 +43,7 @@ import {
     type SidebarList,
     type SiteContentBlockingChanged,
     type SitePermissionsChanged,
+    type SiteZoomChanged,
     type SpaceLockChanged,
     type SpacesChanged,
     type SpaceSettingsChanged,
@@ -284,6 +286,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.set(change.page.id, change.page);
     }
 
+    public pagePreferencesChanged(change: PagePreferencesChanged): void {
+        this.state.pagePreferences = change.preferences;
+    }
+
+    public siteZoomChanged(_change: SiteZoomChanged): void {
+        this.state.siteZoomRevision++;
+    }
+
     /** Replaces a page's state snapshot. */
     public pageChanged(change: PageChanged): void {
         this.state.pages.set(change.page.id, change.page);
@@ -503,8 +513,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public enginePreferencesChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}
-    /** The device's page zoom preferences, not yet offered in the desktop window. */
-    public pagePreferencesChanged(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */
@@ -516,8 +524,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public sessionAdopted(): void {}
     /** The Windows interface does not offer Site Control top actions yet. */
     public siteControlTopActionsChanged(): void {}
-    /** Per-site zoom changes hold no read-model state on Windows yet. */
-    public siteZoomChanged(): void {}
     public storageFailed(): void {}
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}
