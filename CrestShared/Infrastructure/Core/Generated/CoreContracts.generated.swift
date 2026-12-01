@@ -4238,6 +4238,11 @@ struct AssessDownloadRisk: Intent, DownloadIntent, Equatable, Sendable {
     let assessment: DownloadRiskAssessment
 }
 
+struct AssignOfferedWindow: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
+}
+
 struct AssignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
     let command: ShortcutCommand
     let keys: KeyCombination
@@ -8843,6 +8848,8 @@ struct OfferedWindowAdopted: CoreChange, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let url: String
+    let sourceIsQuickWindow: Bool
+    let shellWindowID: UUID?
 }
 
 struct OneTimeCode: Query, Equatable, Sendable {
