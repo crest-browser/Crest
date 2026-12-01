@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-picture-in-picture",
+      "category": "improved",
+      "message": "Videos can keep playing in Picture in Picture when you switch tabs on Windows.",
+      "platforms": ["windows"]
+    }
+  ]
+}

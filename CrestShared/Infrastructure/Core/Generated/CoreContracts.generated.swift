@@ -10198,6 +10198,18 @@ struct PickTabIcon: Equatable, Sendable {
     let tabID: UUID
 }
 
+struct PictureInPictureCandidates: Equatable, Sendable {
+    let pageIDs: [UUID]
+    let includesMuted: Bool
+}
+
+struct PictureInPictureOnTabDeparture: Query, Equatable, Sendable {
+    typealias Answer = PictureInPictureCandidates
+
+    let windowID: UUID
+    let pageIDs: [UUID]
+}
+
 struct PictureInPictureReturned: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
 }
@@ -45508,7 +45520,7 @@ struct SitePermission: Hashable, Sendable {
         isAskedBySystem: false,
         followsAppSettings: true,
         components: [],
-        platforms: [DevicePlatform.desktop]
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows]
     )
 
     static let all: [SitePermission] = [

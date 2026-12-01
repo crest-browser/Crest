@@ -136,7 +136,8 @@ public sealed class DevicePlatform {
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: true,
-            supportsPictureInPictureWindow: true,
+            supportsAutomaticPictureInPicture: true,
+            usesCustomPictureInPictureWindow: true,
             supportsPerformanceSettings: true,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
@@ -275,7 +276,8 @@ public sealed class DevicePlatform {
         pages: new PageRules(
             supportsTranslation: true,
             supportsSpellChecking: false,
-            supportsPictureInPictureWindow: false,
+            supportsAutomaticPictureInPicture: false,
+            usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
@@ -414,7 +416,8 @@ public sealed class DevicePlatform {
         pages: new PageRules(
             supportsTranslation: false,
             supportsSpellChecking: false,
-            supportsPictureInPictureWindow: false,
+            supportsAutomaticPictureInPicture: true,
+            usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: true,
             requiresReaderFacts: true,

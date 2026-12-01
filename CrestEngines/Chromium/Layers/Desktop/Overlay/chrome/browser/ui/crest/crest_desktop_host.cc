@@ -10,6 +10,7 @@
 #include "base/auto_reset.h"
 #include "base/base_paths.h"
 #include "base/command_line.h"
+#include "base/containers/adapters.h"
 #include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
@@ -59,11 +61,13 @@
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/media_player_id.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -315,6 +319,88 @@ class DesktopPageContent final
 };
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
+
+// An embedded page can pause its muted players as its surface hides, before
+// the interface's departure request arrives. Keep the players that were
+// running at that transition. The renderer still decides if they may float.
+class DesktopPictureInPicture final
+    : public content::WebContentsObserver,
+      public content::WebContentsUserData<DesktopPictureInPicture> {
+ public:
+  bool Enter(EnginePage& page, const engine::EnterPictureInPicture& request) {
+    auto* player = PictureInPictureWindowManager::GetInstance();
+    const auto now = base::TimeTicks::Now();
+    if (player->IsInPictureInPicture() || now < reserved_until_) {
+      return false;
+    }
+    reserved_until_ = now + base::Seconds(2);
+    if (page.Answer(request) || (request.includes_muted && FloatFromHiddenPage(now))) {
+      return true;
+    }
+    reserved_until_ = {};
+    return false;
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPictureInPicture>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  explicit DesktopPictureInPicture(content::WebContents* contents)
+      : content::WebContentsObserver(contents),
+        content::WebContentsUserData<DesktopPictureInPicture>(*contents) {}
+
+  bool FloatFromHiddenPage(base::TimeTicks now) {
+    if (now - hidden_at_ >= base::Seconds(1)) {
+      return false;
+    }
+    for (const auto& player : base::Reversed(players_at_hide_)) {
+      if (content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(
+              web_contents(), player)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void MediaStartedPlaying(const MediaPlayerInfo& info, const content::MediaPlayerId& player) override {
+    if (info.has_video) playing_.push_back(player);
+  }
+
+  void MediaStoppedPlaying(const MediaPlayerInfo& info, const content::MediaPlayerId& player,
+                           MediaStoppedReason reason) override {
+    std::erase(playing_, player);
+  }
+
+  void MediaDestroyed(const content::MediaPlayerId& player) override {
+    std::erase(playing_, player);
+    std::erase(players_at_hide_, player);
+  }
+
+  void PrimaryPageChanged(content::Page&) override {
+    playing_.clear();
+    players_at_hide_.clear();
+  }
+
+  void OnVisibilityWillChange(content::Visibility visibility) override {
+    if (visibility == content::Visibility::VISIBLE) {
+      players_at_hide_.clear();
+    } else if (web_contents()->GetVisibility() == content::Visibility::VISIBLE) {
+      players_at_hide_ = playing_;
+      hidden_at_ = base::TimeTicks::Now();
+    }
+  }
+
+  void MediaPictureInPictureChanged(bool active) override {
+    if (active) reserved_until_ = {};
+  }
+
+  inline static base::TimeTicks reserved_until_;
+  base::TimeTicks hidden_at_;
+  std::vector<content::MediaPlayerId> playing_;
+  std::vector<content::MediaPlayerId> players_at_hide_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPictureInPicture);
 
 // Keeps the trusted click's link bounds in the document that received it.
 class DesktopPeekSource final : public content::WebContentsObserver,
@@ -1199,6 +1285,11 @@ CoreReply DesktopHost::Request(DesktopBridge* sender,
   }
   auto checked = std::visit(
       absl::Overload{
+          [&](const engine::EnterPictureInPicture& action) -> std::optional<CoreReply> {
+            auto* page = PageOwnedBy(sender, GuidText(action.page_id));
+            auto* player = page ? DesktopPictureInPicture::FromWebContents(page->web_contents()) : nullptr;
+            return CoreReply{CREST_OK, engine::Encode(player && player->Enter(*page, action))};
+          },
           [&](const engine::OpenInspector& action) -> std::optional<CoreReply> {
             auto* page = PageOwnedBy(sender, GuidText(action.page_id));
             if (!page || !CanOpenInspector(sender, *page->web_contents())) {
@@ -1978,6 +2069,7 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
     InstallLogin(*engine_page, FrameFor(sender->Window()));
   }
   DesktopPeekSource::CreateForWebContents(contents);
+  DesktopPictureInPicture::CreateForWebContents(contents);
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);

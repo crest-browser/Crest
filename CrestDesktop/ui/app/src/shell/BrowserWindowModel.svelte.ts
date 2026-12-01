@@ -58,6 +58,7 @@ import { WindowLinkHover } from "./WindowLinkHover.svelte";
 import { WindowPagePictures } from "./WindowPagePictures.svelte";
 import { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 import { WindowPeek } from "./WindowPeek.svelte";
+import { WindowPictureInPicture } from "./WindowPictureInPicture.svelte";
 import { WindowShortcuts } from "./WindowShortcuts.svelte";
 import { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -264,6 +265,7 @@ export class BrowserWindowModel implements CardHost {
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
+        new WindowPictureInPicture(projection);
         const pageZoom = new PageZoom(opened, {
             get livePageIds() {
                 const pageId = windowPeek.commandPageId;
