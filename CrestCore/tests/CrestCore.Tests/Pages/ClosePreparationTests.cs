@@ -62,6 +62,37 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void TabCloseAndClearWaitForPermissionAndOfferUndoOnlyAfterClearing() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        app.Send(new CloseTab(workspace, window, fixture.Space, tab));
+        Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: false));
+        app.Drain();
+        Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
+
+        var clear = Guid.NewGuid();
+        Assert.Empty(PlatformActionsIn(app.Send(new ClearCurrentTabs(workspace, window, fixture.Space, clear))));
+        Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(app.Drain()));
+        Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
+    }
+
+    [Fact]
     public void ClosingAWindowAsksOnlyThePagesThatGoWithIt() {
         var session = TwoSpaceSession();
         var (app, engine, binding, workspace, window) = PageHost(session);

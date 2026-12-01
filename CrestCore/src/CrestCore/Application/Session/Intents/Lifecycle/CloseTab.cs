@@ -21,6 +21,13 @@ namespace CrestCore.Contracts;
 /// Space's only tab, which leaves only the window to close.
 public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid? ReturnTabId = null)
     : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) =>
+        CommitDismissing(app, changes, WindowId, _ => [TabId]);
+
+    #endregion
+
     #region Actions - Session
 
     /// Closes the tab the way its section closes one: a saved or pinned tab

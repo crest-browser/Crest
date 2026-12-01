@@ -76,6 +76,34 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
 
     #endregion
 
+    #region Actions - Tabs
+
+    /// Asks about the exact tabs an intent would dismiss. An answer applies
+    /// only while the issuing window and the dismissal's targets still match.
+    internal void DismissTabs(CrestApp app, SessionIntent intent, Guid windowId,
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed> commit) {
+        var workspace = device.Workspace(intent.WorkspaceId);
+        var tabs = targets(workspace).ToHashSet();
+        var live = pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs);
+        if (live.Count == 0) {
+            commit(changes);
+            return;
+        }
+        if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
+        Start(ids.Next(), quits: false, live, changes, app.Issue, (allowed, answer) => {
+            if (!allowed || workspace.IssuingWindow(windowId) is null) return;
+            try {
+                if (!tabs.SetEquals(targets(workspace)) || !live.IsSupersetOf(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
+                    return;
+                commit(answer);
+            } catch (Rejected) {
+                // The Space or selection no longer permits the dismissal.
+            }
+        });
+    }
+
+    #endregion
+
     #region Actions - Engines
 
     /// Moving engines discards the old document. Its normal before-unload

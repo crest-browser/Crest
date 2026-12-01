@@ -247,6 +247,38 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-respect-page-dismissal",
+      "category": "fixed",
+      "message": "Closing a tab, clearing open tabs, or unloading a saved folder now lets pages with unsaved work ask before they close.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-wait-for-quit-confirmation",
+      "category": "fixed",
+      "message": "The last window stays open while you answer the quit confirmation.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-save-private-quit-preference",
+      "category": "fixed",
+      "message": "Don’t ask again also takes effect when you quit from a private window.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-download-prompt-setting",
+      "category": "fixed",
+      "message": "Choosing a downloads folder preserves changes you make to Ask where to save while the folder picker is open.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }
