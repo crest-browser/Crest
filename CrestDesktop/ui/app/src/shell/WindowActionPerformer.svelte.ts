@@ -274,7 +274,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public shareHostPage(action: Actions.ShareHostPage): void {
-        this.neverOffered(action);
+        this.parts.documents.share(action.pageId, action.link);
     }
 
     public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
@@ -448,7 +448,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public beginDownloadShare(action: Actions.BeginDownloadShare): void {
-        this.neverOffered(action);
+        this.parts.downloads.shareFile(action.downloadId);
     }
 
     public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {

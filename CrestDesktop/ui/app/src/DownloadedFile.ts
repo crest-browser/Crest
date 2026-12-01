@@ -29,6 +29,11 @@ export class DownloadedFile {
         void this.shell.openDownload(this.path);
     }
 
+    /** Shares the saved file via the system sheet. */
+    public share(title: string): void {
+        void this.shell.share({ title, files: [this.path] });
+    }
+
     /** Shows the file in its folder. */
     public reveal(): void {
         void this.shell.showDownload(this.path);

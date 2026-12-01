@@ -23334,11 +23334,11 @@ struct DevicePlatform: Hashable, Sendable {
         name: "windows",
         keepsSetupDraft: false,
         importsBrowsers: false,
-        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer, DownloadDestination.share],
         primaryDownloadDestination: DownloadDestination.open,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
-        supportsSystemShare: false,
+        supportsSystemShare: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -42010,7 +42010,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.sharePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )

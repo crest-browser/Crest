@@ -7,6 +7,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-system-sharing",
+      "category": "new",
+      "message": "Share pages and finished downloads through the Windows share sheet.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

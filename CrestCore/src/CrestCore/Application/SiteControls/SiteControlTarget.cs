@@ -6,6 +6,10 @@ namespace CrestCore.Contracts;
 public sealed record SiteControlTarget(Guid WindowId, Guid PageId, Guid SpaceId, long Documents, SiteOrigin? Origin) {
     #region Actions - Access
 
+    /// Identifies this panel's window and page for a command.
+    internal CommandContext CommandContext() => new(WindowId: WindowId, PageId: PageId,
+        LayoutDirection: InterfaceLayoutDirection.LeftToRight);
+
     /// The hosted page if this window may act for it and it still shows this document.
     internal Page Require(CrestApp app) {
         return Current(app) ?? throw new Rejected(new UnknownPage(PageId));

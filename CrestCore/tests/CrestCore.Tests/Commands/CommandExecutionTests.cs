@@ -308,6 +308,7 @@ public sealed partial class BrowserContractsTests {
     /// capability performs it.
     [Fact]
     public void CommandsAndSiteActionsNotOfferedOnAPlatformDoNothing() {
+        const string trackedAddress = "https://example.com/?utm_source=fixture";
         var session = SavedSession().Document["session"]!;
         (CrestApp App, Guid Window, Guid Page) OpenPageOn(DevicePlatform platform) {
             var app = new CrestApp(new AppConfiguration(null, platform));
@@ -325,7 +326,7 @@ public sealed partial class BrowserContractsTests {
             app.Send(new OpenPage(pageId, workspace, spaceId, tabId, windowId));
             app.Report(engine, new PageCreated(pageId));
             app.Report(engine, new PageStateChanged(pageId, new PageSnapshot(
-                "https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
+                trackedAddress, null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
             app.Drain();
             return (app, windowId, pageId);
         }
@@ -334,25 +335,23 @@ public sealed partial class BrowserContractsTests {
             ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
-            SiteControlAction.Share, SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
+            SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
             SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
         ];
         // The page and file commands the Windows window performs, as the Mac does.
         IReadOnlyList<ShortcutCommand> builtOnWindows = [
             ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
             ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
-            ShortcutCommand.NewBlankWindow
+            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
-            SiteControlAction.Print, SiteControlAction.ShowQRCode
+            SiteControlAction.Print, SiteControlAction.ShowQRCode, SiteControlAction.Share
         ];
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
         using (windowsApp) {
-            // Windows still gates System Share and three desktop features.
-            foreach (var command in new[] { ShortcutCommand.SharePage }
-                .Concat(windowsUngatedOnMac)) {
+            foreach (var command in windowsUngatedOnMac) {
                 Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
                 Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));
             }
@@ -370,6 +369,10 @@ public sealed partial class BrowserContractsTests {
                 Assert.NotEmpty(PlatformActionsIn(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId)))));
             }
 
+            var share = Assert.IsType<ShareHostPage>(Assert.Single(PlatformActionsIn(
+                windowsApp.Send(new PerformCommand(ShortcutCommand.SharePage, ContextFor(window, pageId))))));
+            Assert.Equal("https://example.com/", share.Link.CleanedUrl);
+
             // Offered commands still run on Windows: ZoomIn steps from 1.0 to 1.1 and ShowWebInspector opens DevTools.
             var zoomChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ZoomIn, ContextFor(window, pageId)));
             var zoomAction = Assert.IsType<ApplyPageZoom>(Assert.Single(PlatformActionsIn(zoomChanges)));
@@ -383,7 +386,7 @@ public sealed partial class BrowserContractsTests {
             var quickChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.NewQuickWindow, ContextFor(window, pageId)));
             Assert.IsType<OpenQuickWindow>(Assert.Single(PlatformActionsIn(quickChanges)));
             var privateChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.OpenPageInPrivateWindow, ContextFor(window, pageId)));
-            Assert.Equal([new OpenPrivateWindow("https://example.com/")], PlatformActionsIn(privateChanges));
+            Assert.Equal([new OpenPrivateWindow(trackedAddress)], PlatformActionsIn(privateChanges));
         }
 
         // The Mac offers every one of the commands and Site Controls actions gated off on Windows.

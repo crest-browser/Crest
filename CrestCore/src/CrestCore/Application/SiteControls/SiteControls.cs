@@ -30,7 +30,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             Connection: page.SiteConnection(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
             Blocking: Blocking(app, page, target),
             Permissions: Permissions(app, target),
-            Actions: page.SiteControlShowsError ? [] : QuickActions(page, target),
+            Actions: page.SiteControlShowsError ? [] : QuickActions(app.Device.Platform, page, target),
             DataActions: DataActions(target),
             Install: showsExtensions ? Listing(app, page, target) : null,
             ShowsExtensions: showsExtensions);
@@ -70,11 +70,15 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
     }
 
     /// Supplies the window's quick actions in the order they are shown.
-    private static IReadOnlyList<SiteControlButton> QuickActions(Page page, SiteControlTarget target) {
+    private static IReadOnlyList<SiteControlButton> QuickActions(DevicePlatform platform, Page page, SiteControlTarget target) {
         var actions = new List<SiteControlButton> {
-            new SiteControlCommitButton(Control: Action(SiteControlAction.CopyLink, new CopySiteControlLink(Target: target), compact: true)),
-            new SiteControlReloadButton(Control: Action(SiteControlAction.ReloadPage, new AcceptSiteControl(Target: target), compact: true))
+            new SiteControlCommitButton(Control: Action(SiteControlAction.CopyLink, new CopySiteControlLink(Target: target), compact: true))
         };
+        if (platform.OffersShareInSiteControlQuickActions && SiteControlAction.Share.IsOffered(platform, page.Engine.Supports))
+            actions.Add(new SiteControlCommitButton(Control: Action(SiteControlAction.Share,
+                new PerformSiteControlAction(Action: SiteControlAction.Share, Context: target.CommandContext()), compact: true)));
+        actions.Add(new SiteControlReloadButton(Control: Action(SiteControlAction.ReloadPage,
+            new AcceptSiteControl(Target: target), compact: true)));
         if (page.Engine.Supports(EngineCapability.Inspector))
             actions.Add(new SiteControlInspectButton(Control: Action(SiteControlAction.InspectElement,
                 new AcceptSiteControl(Target: target), compact: false)));

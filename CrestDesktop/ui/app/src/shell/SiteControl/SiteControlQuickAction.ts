@@ -36,9 +36,9 @@ export class SiteControlQuickAction implements SiteControlButtonVisitor<Promise<
 
     // #region Actions - Quick actions
 
-    /** Lets the core perform the entire action. */
+    /** Lets the core perform the entire action for the document whose panel was pressed. */
     public async siteControlCommitButton(button: SiteControlCommitButton): Promise<void> {
-        await this.commit.send(button.control.action);
+        if (this.accepted.isCurrent) await this.commit.send(button.control.action);
     }
 
     /** Reloads the document when the core accepted the click and it is still current. */

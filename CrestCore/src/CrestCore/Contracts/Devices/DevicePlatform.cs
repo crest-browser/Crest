@@ -60,6 +60,7 @@ public sealed class DevicePlatform {
         supportsDataPortability: true,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
+        offersShareInSiteControlQuickActions: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
         defaultBrowserRequest: DefaultBrowserRequest.Direct,
@@ -187,6 +188,7 @@ public sealed class DevicePlatform {
         supportsDataPortability: true,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: false,
+        offersShareInSiteControlQuickActions: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
@@ -272,11 +274,11 @@ public sealed class DevicePlatform {
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
         offersAgents: false, filterConditions: [],
         engineConditions: ["env_chromium", "ext_ublock"],
-        downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
+        downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer, DownloadDestination.Share],
         primaryDownloadDestination: DownloadDestination.Open,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
-        supportsSystemShare: false,
+        supportsSystemShare: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -312,6 +314,7 @@ public sealed class DevicePlatform {
         supportsDataPortability: false,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: true,
+        offersShareInSiteControlQuickActions: true,
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
@@ -412,6 +415,9 @@ public sealed class DevicePlatform {
 
     /// Whether the UI rechecks a Site Controls action against the published document.
     internal bool PublishesSiteControlDocuments { get; }
+
+    /// Whether the window's Site Controls panel offers Share alongside Copy Link.
+    internal bool OffersShareInSiteControlQuickActions { get; }
 
     /// Whether agents the person runs on the device, such as coding agents,
     /// may use Crest. The core's own rule, which no platform reads.
@@ -679,6 +685,7 @@ public sealed class DevicePlatform {
         bool hasCommandKey,
         bool supportsDataPortability, bool supportsEditingSearchProviders,
         bool publishesSiteControlDocuments,
+        bool offersShareInSiteControlQuickActions,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -697,6 +704,7 @@ public sealed class DevicePlatform {
         Name = name;
         VerifiesSpaceProtection = verifiesSpaceProtection;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
+        OffersShareInSiteControlQuickActions = offersShareInSiteControlQuickActions;
         KeepsSetupDraft = keepsSetupDraft;
         ImportsBrowsers = importsBrowsers;
         SharesPagesAcrossWindows = sharesPagesAcrossWindows;

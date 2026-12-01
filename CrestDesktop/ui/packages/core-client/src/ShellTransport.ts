@@ -16,6 +16,7 @@ import type {
     ShellHello,
     ShellSavedFile,
     ShellSessionRecovery,
+    ShellShare,
     ShellShortcut,
     ShellUpdateSettings,
     ShellWheel,
@@ -497,6 +498,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Opens a finished download's file in its app. */
+    public share(content: ShellShare): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.share, [
+            content.title,
+            content.text ?? "",
+            content.address?.cleanedUrl ?? "",
+            JSON.stringify(content.files ?? []),
+        ]);
+    }
+
     public openDownload(destination: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.openDownload, destination);
     }

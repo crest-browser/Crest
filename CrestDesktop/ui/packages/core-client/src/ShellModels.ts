@@ -1,3 +1,5 @@
+import type { CopiedLink } from "@crest/contracts";
+
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellMenuSource } from "./ShellMenuSource";
 import type { ShellPageMediaType } from "./ShellPageMediaType";
@@ -45,6 +47,14 @@ export interface ShellFrame {
 export interface ShellBlankWindow {
     readonly spaceId: string;
     readonly profileId: string;
+}
+
+/** Content the calling window hands to the system share sheet. */
+export interface ShellShare {
+    readonly title: string;
+    readonly text?: string;
+    readonly address?: CopiedLink;
+    readonly files?: readonly string[];
 }
 
 /** Who the shell says this interface is. */

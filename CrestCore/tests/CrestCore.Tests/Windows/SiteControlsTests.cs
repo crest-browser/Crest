@@ -79,8 +79,7 @@ public sealed partial class BrowserContractsTests {
             Permission: SitePermission.ScreenSharing, Detail: null)).Decision.Grants);
     }
 
-    /// Windows lists what its engine can ask for: screen sharing, which the shared engine asks through
-    /// the system's picker, but not automatic Picture in Picture, which it has no window for.
+    /// Windows lists screen sharing and omits automatic Picture in Picture, which has no Windows surface.
     [Fact]
     public void WindowsListsScreenSharingAndNotAutomaticPictureInPicture() {
         using var host = new SiteControlsHost();
@@ -88,6 +87,22 @@ public sealed partial class BrowserContractsTests {
 
         Assert.Contains(SitePermission.ScreenSharing, listed);
         Assert.DoesNotContain(SitePermission.AutomaticPictureInPicture, listed);
+    }
+
+    /// Shares the cleaned address of the page identified by the panel in its owning window.
+    [Fact]
+    public void WindowsSiteControlsShareTheCurrentCleanedLink() {
+        using var host = new SiteControlsHost();
+        host.Navigate("https://news.example/?utm_source=fixture");
+        var share = Assert.Single(host.Read().Actions.OfType<SiteControlCommitButton>()
+            .Select(button => button.Control.Action).OfType<SettingsImmediateCommit>()
+            .Select(commit => commit.Intent).OfType<PerformSiteControlAction>());
+
+        var requested = Assert.Single(host.App.Send(share).OfType<PlatformActionRequested>());
+        Assert.Equal(host.Window, requested.WindowId);
+        var page = Assert.IsType<ShareHostPage>(requested.Action);
+        Assert.Equal(host.Page, page.PageId);
+        Assert.Equal("https://news.example/", page.Link.CleanedUrl);
     }
 
     /// The current panel clears only its page's host and profile.
