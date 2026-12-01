@@ -55,6 +55,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-sidebar-undock-reservation",
+      "category": "fixed",
+      "message": "The page regains its full width if the sidebar disappears while it is undocking.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

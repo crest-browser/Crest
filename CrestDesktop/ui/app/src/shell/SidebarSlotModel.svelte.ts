@@ -189,6 +189,7 @@ export class SidebarSlotModel {
             this.stop();
             clearTimeout(this.reveal);
             clearTimeout(this.spaceHold);
+            if (this.props.presentation.isFloating && this.props.reservesPage) this.props.onReservation(false);
         });
 
         $effect(() => {
