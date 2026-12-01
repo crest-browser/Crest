@@ -232,6 +232,39 @@ public sealed class DesignMotion {
         name: "sidebarRevealZonePreview", durationMilliseconds: 2500, ease: DesignMotionEase.EaseOut,
         delayMilliseconds: 500);
 
+    /// Updating the determinate loading fill in the address field.
+    public static readonly DesignMotion LoadingProgress = new(
+        name: "loadingProgress", durationMilliseconds: 180, bounce: SmoothBounce);
+
+    /// Replacing a glyph as the content it represents changes.
+    public static readonly DesignMotion ContentState = new(
+        name: "contentState", durationMilliseconds: 160, bounce: SnappyBounce);
+
+    /// Fading a control between its states.
+    public static readonly DesignMotion ControlState = new(
+        name: "controlState", durationMilliseconds: 180, ease: DesignMotionEase.EaseInOut);
+
+    /// Turning the reload glyph away from its resting angle.
+    public static readonly DesignMotion ReloadTurnOut = new(
+        name: "reloadTurnOut", durationMilliseconds: 120, ease: DesignMotionEase.EaseOut);
+
+    /// Bringing the reload glyph back to rest.
+    public static readonly DesignMotion ReloadTurnIn = new(
+        name: "reloadTurnIn", durationMilliseconds: 120, ease: DesignMotionEase.EaseIn);
+
+    /// Changing how the selected palette result opens.
+    public static readonly DesignMotion PaletteOpening = new(
+        name: "paletteOpening", durationMilliseconds: 100, bounce: SnappyBounce);
+
+    /// A load must be visible this long before the reload glyph changes to stop.
+    public const int StopSymbolDelayMilliseconds = 200;
+
+    /// The pause before each sweep across the inline address completion.
+    public const int CompletionHoldMilliseconds = 2400;
+
+    /// The time the highlight spends crossing the inline address completion.
+    public const int CompletionSweepMilliseconds = 1600;
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -239,7 +272,8 @@ public sealed class DesignMotion {
         SidebarRetreat, TabPreview, Toolbar, FeedbackPresentation, Dismissal, Disclosure, SpaceSwipe, ScrollAlignment,
         StyleChange, PeekEntrance, DesktopPeekEntrance, PeekDismissal, Palette, ContentReveal, AddressSwapOut,
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
-        OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview
+        OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
+        LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening
     ];
 
     #endregion

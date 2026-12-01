@@ -5,6 +5,7 @@ import { PagePhase } from "@crest/contracts";
 import type { Session } from "../Session";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { ShownPage } from "./ShownPage";
+import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 
 /** Reactive inputs supplied to an embedded page surface. */
 export interface EmbeddedPageSource {
@@ -27,6 +28,7 @@ export class EmbeddedPageModel {
 
     private readonly session: Session;
     private readonly source: EmbeddedPageSource;
+    private readonly loads: PageAddressLoads | undefined;
 
     /** The mounted `<embed>` element for the current page surface. */
     public element = $state<HTMLEmbedElement | undefined>(undefined);
@@ -48,10 +50,17 @@ export class EmbeddedPageModel {
         return surface && surface.page === this.source.pageId ? surface : null;
     }
 
+    /** Fade a new page in after the engine can draw it, without hiding its embed. */
+    public get revealed(): boolean {
+        const id = this.source.pageId;
+        const page = id ? this.session.state.pages.get(id) : undefined;
+        return !page || !this.loads || this.loads.reveals(page);
+    }
+
     /** The page id currently shown and interactive, or null when passive or unloaded. */
     private readonly shownPageId = $derived.by(() => {
         const surface = this.currentSurface;
-        return surface && !this.source.passive ? surface.page : null;
+        return surface && this.revealed && !this.source.passive ? surface.page : null;
     });
 
     // #endregion
@@ -62,6 +71,7 @@ export class EmbeddedPageModel {
     public constructor(session: Session, source: EmbeddedPageSource) {
         this.session = session;
         this.source = source;
+        this.loads = PageAddressLoads.withinWindow();
 
         const initial = untrack(() => {
             const id = this.source.pageId;

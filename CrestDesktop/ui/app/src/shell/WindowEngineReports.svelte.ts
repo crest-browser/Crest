@@ -18,6 +18,7 @@ import { BlockedPopups } from "./BlockedPopups";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { PageExports } from "./PageExports";
 import { PeekPaintMessage } from "./PeekPaintMessage";
+import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import { PageMediaSessions } from "./TabStatus/PageMediaSessions.svelte";
 import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
@@ -49,6 +50,9 @@ export class WindowEngineReports extends EnginePresentationResponder {
     /** Receives completed stills for the window's tabs. */
     private readonly pictures: TabPictures;
 
+    /** Receives page load and first-paint reports for chrome. */
+    private readonly addressLoads: PageAddressLoads;
+
     /** What else follows every report: the window's failed pages and engine bars. */
     private readonly followers: readonly EnginePresentationResponder[];
 
@@ -71,6 +75,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.windowPeek = windowPeek;
         this.pictures = pictures;
         this.followers = followers;
+        this.addressLoads = new PageAddressLoads();
         $effect(() => {
             const session = source.session;
             return session.engine?.peekSnapshot?.attach(session, this);
@@ -106,6 +111,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.pageFinds.presented(presentation);
         this.linkHover.presented(presentation);
         this.respond(presentation);
+        this.addressLoads.respond(presentation);
         PageExports.shared.respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);
         for (const follower of this.followers) follower.respond(presentation);

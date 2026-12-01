@@ -166,11 +166,6 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return this.shownRevision === this.editRevision;
     }
 
-    /** Keeps the drawn frame's chip strip in the layout until its replacement arrives. */
-    public get reservesChipStrip(): boolean {
-        return (this.frame?.providerChips.length ?? 0) > 0;
-    }
-
     /** The offered chips in their core order. */
     public get chips(): readonly PaletteProviderChip[] {
         if (this.enteredProvider || this.enteredScope) return [];

@@ -2,6 +2,7 @@
     import { untrack } from "svelte";
 
     import { PaletteLabel, type PaletteScope, type SearchProvider, SidebarChromeLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
@@ -27,7 +28,7 @@
 
 {#snippet tabHint()}
     <span class="palette-tab-hint">
-        <SymbolIcon name="arrow.right.to.line" size={11} />{PaletteLabel.tabKey.text}
+        <SymbolIcon name="arrow.right.to.line" size={glyphs.badge.size} />{PaletteLabel.tabKey.text}
     </span>
 {/snippet}
 
@@ -39,7 +40,7 @@
         title={model.fieldText.leaveSearchTitle ?? undefined}
         aria-label={model.fieldText.leaveSearchLabel ?? undefined}
     >
-        <SymbolIcon name="xmark" size={10} />
+        <SymbolIcon name="xmark" size={glyphs.badge.size} />
     </button>
 {/snippet}
 
@@ -53,7 +54,7 @@
 
 {#snippet scopeChip(scope: PaletteScope, active: boolean)}
     <span class="palette-chip accent">
-        <SymbolIcon name={scope.symbol} size={11} />
+        <SymbolIcon name={scope.symbol} size={glyphs.badge.size} />
         <span class="palette-chip-title">{scope.title}</span>
         {#if active}{@render leave()}{/if}
     </span>
@@ -91,7 +92,7 @@
 {/snippet}
 
 <div class="palette-field">
-    {#if !props.inline}<SymbolIcon name="magnifyingglass" size={19} class="palette-glyph" />{/if}
+    {#if !props.inline}<SymbolIcon name="magnifyingglass" size={glyphs.paletteSearch.size} class="palette-glyph" />{/if}
     {#if model.provider}{@render providerPill(model.provider, true)}{/if}
     {#if model.scope}{@render scopeChip(model.scope, true)}{/if}
     <div class="palette-input">
@@ -132,7 +133,7 @@
             aria-label={PaletteLabel.close.text}
             onclick={() => model.dismiss()}
         >
-            <SymbolIcon name="xmark" size={14} />
+            <SymbolIcon name="xmark" size={glyphs.menu.size} />
         </button>
     {/if}
 </div>

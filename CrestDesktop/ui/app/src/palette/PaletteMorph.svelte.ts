@@ -1,8 +1,8 @@
-import { getContext, setContext } from "svelte";
+import { getContext, setContext, tick } from "svelte";
 
-import { motion as tokens, SpringMotion } from "@crest/design";
+import { motion as tokens, spacing, SpringMotion } from "@crest/design";
 
-import { PresentationPickup } from "../animation/PresentationPickup";
+import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { PaletteListView } from "./CommandPalette/PaletteListView";
 
@@ -19,18 +19,11 @@ export interface PaletteParts {
     readonly contents: HTMLElement;
 }
 
-interface PaletteMorphTiming {
-    readonly frame: ReturnType<typeof SpringMotion.easing>;
-    readonly scrim: ReturnType<typeof SpringMotion.easing>;
-    readonly reveal: number;
-    readonly trailing: number;
-}
-
-interface PaletteMorphAppearance {
-    readonly scrim: string;
-    readonly glass: { readonly opacity: string; readonly transform: string };
-    readonly reveal: { readonly transform: string; readonly clipPath: string; readonly hasClip: boolean };
-    readonly contents: { readonly opacity: string; readonly transform: string };
+interface PaletteFlight {
+    readonly start: number;
+    readonly end: number;
+    readonly curve: ReturnType<typeof SpringMotion.travel>;
+    readonly clock: Animation;
 }
 
 // #endregion
@@ -54,18 +47,22 @@ export class PaletteMorph {
 
     private static readonly context = Symbol();
     private static readonly contentScale = 0.97;
+    private static readonly frameSamples = 40;
 
     // #endregion
 
     // #region Variables
 
     private readonly appearance: WindowAppearance;
+    private readonly startPages = new Map<string, Element>();
 
     /** Whether the window's overlay is taking over Start Page blur. */
     public overlayPresent = $state(false);
 
-    /** Whether the address field has handed its drawing off to the overlay. */
-    public handedOff = $state(false);
+    private source: HTMLElement | null = null;
+    private sourceSpace: string | undefined;
+    private flight: PaletteFlight | null = null;
+    private readonly tracks: Animation[] = [];
 
     /** The size of the overlay's containing area. */
     public size = $state.raw({ width: 0, height: 0 });
@@ -101,8 +98,8 @@ export class PaletteMorph {
             if (field) {
                 const box = field.getBoundingClientRect();
                 const areaBox = area.getBoundingClientRect();
-                const margin = 8;
-                const wanted = Math.max(box.width, 440);
+                const margin = spacing.small;
+                const wanted = Math.max(box.width, PaletteListView.metrics.minimumInlineWidth);
                 const rtl = field.matches(":dir(rtl)");
                 const leading =
                     wanted >= innerWidth - margin * 2
@@ -116,7 +113,10 @@ export class PaletteMorph {
                     radius: getComputedStyle(field).borderTopLeftRadius,
                     results: Math.max(
                         0,
-                        Math.min(PaletteListView.metrics.maximumResultAreaHeight, innerHeight - box.top - margin - 37),
+                        Math.min(
+                            PaletteListView.metrics.maximumResultAreaHeight,
+                            innerHeight - box.bottom - margin - PaletteListView.metrics.dividerHeight,
+                        ),
                     ),
                 };
             }
@@ -131,6 +131,42 @@ export class PaletteMorph {
             this.drop = null;
             this.size = { width: 0, height: 0 };
         };
+    }
+
+    // #endregion
+
+    // #region Actions - Start Page
+
+    /** Keeps the frame the tab grows from when its Start Page is replaced. */
+    public rememberStartPage(tabId: string | null, element: Element): (() => void) | undefined {
+        if (!tabId) return;
+        this.startPages.set(tabId, element);
+        return () => {
+            if (this.startPages.get(tabId) === element) this.startPages.delete(tabId);
+        };
+    }
+
+    /** Matches the Start Page's palette to that tab's new sidebar row. */
+    public async promoteStartPage(tabId: string): Promise<void> {
+        if (this.reducesMotion()) return;
+        const from = this.startPages.get(tabId)?.getBoundingClientRect();
+        if (!from?.width || !from.height) return;
+        await tick();
+        const identity = `[data-before-tab="${CSS.escape(tabId)}"]`;
+        const row = this.visibleField(`.sidebar-slot:not(.collapsed) :is(.tab-row, .pinned-tile)${identity}`);
+        if (!row) return;
+        const to = row.getBoundingClientRect();
+        const pace = Timed.of(tokens.contentNavigation);
+        row.animate(
+            [
+                {
+                    transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+                    transformOrigin: "0 0",
+                },
+                { transform: "translate(0px, 0px) scale(1)", transformOrigin: "0 0" },
+            ],
+            { duration: pace.duration, easing: pace.css, composite: "add" },
+        );
     }
 
     // #endregion
@@ -166,222 +202,173 @@ export class PaletteMorph {
     }
 
     private addressField(): HTMLElement | null {
-        return this.pageAddressField() ?? this.visibleField(".sidebar-slot:not(.collapsed) .address-field");
+        return (
+            this.pageAddressField() ??
+            this.visibleField(".sidebar-slot:not(.collapsed):not([inert]) .address-field") ??
+            this.visibleField(".quick-address .address-field")
+        );
     }
 
-    /** The pace of each part, as BrowserCommandSurfaceMorph's. */
-    private paces(): PaletteMorphTiming {
-        const frame = SpringMotion.easing(tokens.sidebarMorph);
-        // The scrim stops once within a hundredth of its own fade, which no one
-        // sees, rather than redrawing the whole window for the spring's last tail.
-        const scrim = SpringMotion.easing(tokens.sidebarMorph, 0.01);
-        const reveal = tokens.contentReveal.duration * 1000;
-        // The trailing fade finishes as the frame visually settles.
-        const trailing = tokens.sidebarMorph.visualDuration * 1000 - reveal;
-        return { frame, scrim, reveal, trailing };
-    }
-
-    /** The transform that puts the card's glass on `field`, from its place at rest. */
-    private glassOn(field: DOMRect, card: DOMRect): string {
-        return `translate(${field.left - card.left}px, ${field.top - card.top}px) scale(${field.width / card.width}, ${field.height / card.height})`;
-    }
-
-    /**
-     * Where the contents stand while the frame is `field`'s, as the Mac's sit in
-     * the morphing frame: from its top edge, centred across it.
-     */
-    private contentsOn(field: DOMRect, card: DOMRect): string {
-        return `translate(${field.left + field.width / 2 - (card.left + card.width / 2)}px, ${field.top - card.top}px)`;
-    }
-
-    /** The clip that shows the contents, standing there, only within `field`'s frame and corners. */
-    private clipTo(field: DOMRect, card: DOMRect, radius: number): string {
-        const side = (card.width - field.width) / 2;
-        return `inset(0px ${side}px ${card.height - field.height}px ${side}px round ${radius}px)`;
-    }
-
-    private fullClip(card: HTMLElement): string {
-        return `inset(0px round ${getComputedStyle(card).borderTopLeftRadius})`;
-    }
-
-    private appearanceSnapshot(parts: PaletteParts): PaletteMorphAppearance {
-        const style = (element: HTMLElement): CSSStyleDeclaration => getComputedStyle(element);
-        const clip = parts.reveal.computedStyleMap().get("clip-path");
-        return {
-            scrim: style(parts.scrim).opacity,
-            glass: { opacity: style(parts.glass).opacity, transform: style(parts.glass).transform },
-            reveal: {
-                transform: style(parts.reveal).transform,
-                clipPath: style(parts.reveal).clipPath,
-                hasClip: !(clip instanceof CSSKeywordValue),
-            },
-            contents: { opacity: style(parts.contents).opacity, transform: style(parts.contents).transform },
-        };
-    }
-
-    private cancelMorph(parts: PaletteParts): void {
-        for (const layer of [parts.glass, parts.reveal, parts.contents, parts.scrim]) {
-            for (const animation of layer.getAnimations()) animation.cancel();
+    /** Brings the overlay from its address field, or shows it in place when motion is off. */
+    public openPalette(parts: PaletteParts, reversing: boolean): void {
+        if (!reversing) {
+            this.source = this.addressField();
+            this.sourceSpace = this.source?.dataset.addressSpace;
         }
+        this.move(parts, true, reversing);
     }
 
-    /**
-     * Brings a palette in, its card laid out where it rests. Answers when its
-     * glass has settled; the field it grew out of stays handed off until the
-     * palette leaves.
-     */
-    public openPalette(parts: PaletteParts, reversing: boolean): Promise<void> {
-        // The scrim waits unseen until its card is laid out, and comes in with it.
-        const now = reversing ? this.appearanceSnapshot(parts) : null;
-        if (reversing) this.cancelMorph(parts);
-        parts.card.style.removeProperty("visibility");
-        parts.contents.style.removeProperty("visibility");
+    /** Returns the overlay to the same field, keeping its current position and speed. */
+    public closePalette(parts: PaletteParts): number {
+        return this.move(parts, false, true);
+    }
+
+    /** Releases both the overlay and the address field when the layer unmounts. */
+    public release(): void {
+        this.cancel();
+        this.source = null;
+        this.sourceSpace = undefined;
+    }
+
+    private move(parts: PaletteParts, opening: boolean, reversing: boolean): number {
+        const previous = reversing ? this.flight : null;
+        const seconds = Number(previous?.clock.currentTime ?? 0) / 1000;
+        const end = opening ? 1 : 0;
+        const moving = previous ? seconds * 1000 < previous.curve.duration : opening;
+        const start = previous ? (moving ? previous.start + previous.curve.position(seconds) : previous.end) : 1 - end;
+        const velocity = previous && moving ? previous.curve.velocity(seconds) : 0;
+        const field =
+            this.source?.isConnected && this.source.dataset.addressSpace === this.sourceSpace ? this.source : null;
+        const glassTransform = !field && previous ? getComputedStyle(parts.glass).transform : undefined;
+        const revealTransform = glassTransform ? getComputedStyle(parts.reveal).transform : undefined;
+        const revealClip = glassTransform ? getComputedStyle(parts.reveal).clipPath : undefined;
+        const animations = !this.reducesMotion() && this.appearance.current.address.animatesIntoCommandPalette;
+        const glassOpacity = reversing ? Number(getComputedStyle(parts.glass).opacity) : 0;
+        const contentOpacity = reversing ? Number(getComputedStyle(parts.contents).opacity) : 0;
+        const scrimOpacity = reversing ? Number(getComputedStyle(parts.scrim).opacity) : 0;
+        const fieldOpacity = field ? Number(getComputedStyle(field).opacity) : 1;
+        const contentTransform = reversing
+            ? getComputedStyle(parts.contents).transform
+            : `scale(${PaletteMorph.contentScale})`;
+        this.cancel();
         parts.scrim.style.removeProperty("opacity");
-        const field = this.addressField();
-        const animates = !this.reducesMotion() && this.appearance.current.address.animatesIntoCommandPalette;
-        const handoff = parts.card.classList.contains("dropping")
-            ? PresentationPickup.dropdown
-            : PresentationPickup.palette;
-        const pickup = reversing ? 0 : handoff;
-        const { frame, scrim, reveal, trailing } = this.paces();
-        if (field) {
-            field.style.setProperty("--palette-handoff-fade", animates ? `${reveal}ms` : "0ms");
-            field.style.setProperty("--palette-field-leave", animates ? `${pickup}ms` : "0ms");
-            field.style.setProperty("--palette-field-return", animates ? `${handoff + trailing}ms` : "0ms");
-            this.handedOff = true;
+
+        if (!animations || (!field && !previous)) {
+            if (field && opening) this.track(field, [{ opacity: 0 }, { opacity: 0 }], 0, 0, "linear");
+            return 0;
         }
-        if (!animates) return Promise.resolve();
-        const card = parts.card.getBoundingClientRect();
-        const runs: Animation[] = [];
-        const run = (element: HTMLElement, keyframes: Keyframe[], timing: KeyframeAnimationOptions): Animation => {
-            const animation = element.animate(keyframes, {
-                fill: "backwards",
-                ...timing,
-                delay: pickup + Number(timing.delay ?? 0),
-            });
-            runs.push(animation);
-            return animation;
-        };
-        run(parts.scrim, [{ opacity: now?.scrim ?? 0 }, { opacity: 1 }], {
-            duration: scrim.duration,
-            easing: scrim.easing,
-        });
-        if (field) {
-            const from = field.getBoundingClientRect();
-            const radius = parseFloat(getComputedStyle(field).borderTopLeftRadius) || 0;
-            run(parts.glass, [{ transform: now?.glass.transform ?? this.glassOn(from, card) }, { transform: "none" }], {
-                duration: frame.duration,
-                easing: frame.easing,
-            });
-            run(
-                parts.reveal,
-                [
-                    {
-                        transform: now?.reveal.transform ?? this.contentsOn(from, card),
-                        clipPath: now?.reveal.clipPath ?? this.clipTo(from, card, radius),
-                    },
-                    { transform: "none", clipPath: this.fullClip(parts.card) },
-                ],
-                { duration: frame.duration, easing: frame.easing },
+
+        const fade = Timed.of(tokens.contentReveal);
+        const trailing = tokens.sidebarMorph.visualDuration * 1000 - fade.duration;
+        // An interrupted handoff starts its fades at their current opacities.
+        const delayed = !reversing || !moving ? trailing : 0;
+        const show = opening ? 1 : 0;
+        const glassDelay = opening ? 0 : delayed;
+        const contentDelay = opening ? delayed : 0;
+        const curve = SpringMotion.travel(tokens.sidebarMorph, end - start, moving ? velocity : 0);
+        const at = (fraction: number): number =>
+            fraction === 1 ? end : start + curve.position((fraction * curve.duration) / 1000);
+
+        const scrim = this.samples((fraction) => ({
+            opacity: opening
+                ? Math.max(scrimOpacity, Math.min(1, at(fraction)))
+                : Math.min(scrimOpacity, Math.max(0, at(fraction))),
+        }));
+        const clock = this.track(parts.scrim, scrim, curve.duration, 0, "linear");
+        this.flight = { start, end, curve, clock };
+
+        if (field) this.frame(parts, field, at, curve.duration);
+        if (glassTransform) {
+            this.track(
+                parts.glass,
+                [{ transform: glassTransform }, { transform: glassTransform }],
+                curve.duration,
+                0,
+                "linear",
             );
+            const reveal = { transform: revealTransform, clipPath: revealClip };
+            this.track(parts.reveal, [reveal, reveal], curve.duration, 0, "linear");
         }
-        // The glass takes over from the field as the frame leaves it.
-        run(parts.glass, [{ opacity: now?.glass.opacity ?? 0 }, { opacity: 1 }], {
-            duration: reveal,
-            easing: "ease-out",
-        });
-        run(
+        this.track(parts.glass, [{ opacity: glassOpacity }, { opacity: show }], fade.duration, glassDelay, fade.css);
+        this.track(
             parts.contents,
             [
-                now?.contents ?? { opacity: 0, transform: `scale(${PaletteMorph.contentScale})` },
-                { opacity: 1, transform: "none" },
+                { opacity: contentOpacity, transform: contentTransform },
+                { opacity: show, transform: opening ? "scale(1)" : `scale(${PaletteMorph.contentScale})` },
             ],
-            { duration: reveal, delay: now ? 0 : trailing, easing: "ease-out" },
+            fade.duration,
+            contentDelay,
+            fade.css,
         );
-        return Promise.all(runs.map((animation) => animation.finished)).then(
-            () => undefined,
-            () => undefined,
+        if (field) {
+            this.track(field, [{ opacity: fieldOpacity }, { opacity: 1 - show }], fade.duration, glassDelay, fade.css);
+        }
+        return Math.max(curve.duration, glassDelay + fade.duration, contentDelay + fade.duration);
+    }
+
+    private frame(parts: PaletteParts, field: HTMLElement, at: (fraction: number) => number, duration: number): void {
+        const card = parts.card.getBoundingClientRect();
+        const gap = field.getBoundingClientRect();
+        const fieldRadius = parseFloat(getComputedStyle(field).borderTopLeftRadius);
+        const cardRadius = parseFloat(getComputedStyle(parts.card).borderTopLeftRadius);
+        const glass: Keyframe[] = [];
+        const reveal: Keyframe[] = [];
+        for (let index = 0; index <= PaletteMorph.frameSamples; index++) {
+            const progress = at(index / PaletteMorph.frameSamples);
+            const remaining = 1 - progress;
+            const width = Math.max(1, card.width + (gap.width - card.width) * remaining);
+            const fieldHeight = gap.height * remaining;
+            const dx = (gap.left - card.left) * remaining;
+            const dy = (gap.top - card.top) * remaining;
+            const xScale = width / card.width;
+            const radius = Math.max(0, cardRadius + (fieldRadius - cardRadius) * remaining);
+            const side = (card.width - width) / 2;
+            glass.push({
+                transform: `translate(${dx}px, ${dy}px) scaleX(${xScale})`,
+                height: `calc(${progress * 100}% + ${fieldHeight}px)`,
+                borderRadius: `${radius / xScale}px / ${radius}px`,
+            });
+            reveal.push({
+                transform: `translate(${dx - side}px, ${dy}px)`,
+                clipPath: `inset(0px ${side}px calc(${remaining * 100}% - ${fieldHeight}px) ${side}px round ${radius}px)`,
+            });
+        }
+        const geometry = [
+            this.track(parts.glass, glass, duration, 0, "linear"),
+            this.track(parts.reveal, reveal, duration, 0, "linear"),
+        ];
+        if (at(1) === 1) {
+            for (const track of geometry) {
+                void track.finished.then(
+                    () => track.cancel(),
+                    () => undefined,
+                );
+            }
+        }
+    }
+
+    private samples(draw: (fraction: number) => Keyframe): Keyframe[] {
+        return Array.from({ length: PaletteMorph.frameSamples + 1 }, (_, index) =>
+            draw(index / PaletteMorph.frameSamples),
         );
     }
 
-    /** Takes a palette away, shrinking it back into the field where one is on screen. Answers once it has gone. */
-    public closePalette(parts: PaletteParts): Promise<void> {
-        // The field comes back as the frame lands on it: its own transition waits out the frame's travel.
-        this.handedOff = false;
-        if (this.reducesMotion() || !this.appearance.current.address.animatesIntoCommandPalette) {
-            this.cancelMorph(parts);
-            return Promise.resolve();
-        }
-        const { frame, scrim, reveal, trailing } = this.paces();
-        const field = this.addressField();
-        const card = parts.card.getBoundingClientRect();
-        // A palette closing as it opens carries on from where each part stands.
-        const now = this.appearanceSnapshot(parts);
-        this.cancelMorph(parts);
-        // A reversal during pickup goes straight back to the field.
-        if (Number(now.glass.opacity) === 0 && Number(now.contents.opacity) === 0) {
-            parts.card.style.visibility = "hidden";
-            parts.scrim.style.opacity = "0";
-            return Promise.resolve();
-        }
-        const atRest = Number(now.glass.opacity) === 1;
-        const handoff = parts.card.classList.contains("dropping")
-            ? PresentationPickup.dropdown
-            : PresentationPickup.palette;
-        const pickup = atRest ? handoff : 0;
-        const runs: Animation[] = [];
-        const run = (element: HTMLElement, keyframes: Keyframe[], timing: KeyframeAnimationOptions): Animation => {
-            const animation = element.animate(keyframes, {
-                fill: "both",
-                ...timing,
-                delay: pickup + Number(timing.delay ?? 0),
-            });
-            runs.push(animation);
-            return animation;
-        };
-        run(parts.scrim, [{ opacity: now.scrim }, { opacity: 0 }], { duration: scrim.duration, easing: scrim.easing });
-        // The contents clear before the frame starts to shrink, and are drawn no more once they have.
-        const cleared = run(
-            parts.contents,
-            [
-                { opacity: now.contents.opacity, transform: now.contents.transform },
-                { opacity: 0, transform: `scale(${PaletteMorph.contentScale})` },
-            ],
-            { duration: reveal, easing: "ease-out" },
-        );
-        void cleared.finished.then(
-            () => parts.contents.style.setProperty("visibility", "hidden"),
-            () => undefined,
-        );
-        if (field) {
-            const to = field.getBoundingClientRect();
-            const radius = parseFloat(getComputedStyle(field).borderTopLeftRadius) || 0;
-            run(parts.glass, [{ transform: now.glass.transform }, { transform: this.glassOn(to, card) }], {
-                duration: frame.duration,
-                easing: frame.easing,
-            });
-            run(
-                parts.reveal,
-                [
-                    {
-                        transform: now.reveal.transform,
-                        clipPath: now.reveal.hasClip ? now.reveal.clipPath : this.fullClip(parts.card),
-                    },
-                    { transform: this.contentsOn(to, card), clipPath: this.clipTo(to, card, radius) },
-                ],
-                { duration: frame.duration, easing: frame.easing },
-            );
-        }
-        // The glass hands back to the field as the frame lands on it.
-        run(parts.glass, [{ opacity: now.glass.opacity }, { opacity: 0 }], {
-            duration: reveal,
-            delay: trailing,
-            easing: "ease-out",
-        });
-        return Promise.all(runs.map((animation) => animation.finished)).then(
-            () => undefined,
-            () => undefined,
-        );
+    private track(
+        element: HTMLElement,
+        frames: Keyframe[],
+        duration: number,
+        delay: number,
+        easing: string,
+    ): Animation {
+        const animation = element.animate(frames, { duration, delay, easing, fill: "both" });
+        animation.startTime = document.timeline.currentTime;
+        this.tracks.push(animation);
+        return animation;
+    }
+
+    private cancel(): void {
+        this.flight = null;
+        for (const animation of this.tracks.splice(0)) animation.cancel();
     }
 
     // #endregion

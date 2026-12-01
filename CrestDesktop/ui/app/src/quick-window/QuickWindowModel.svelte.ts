@@ -47,6 +47,7 @@ import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
+import { PageAddressLoads } from "../shell/Sidebar/PageAddressLoads.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
@@ -109,6 +110,7 @@ export class QuickWindowModel {
     );
 
     private readonly clock: TransientActivityClock;
+    private readonly addressLoads: PageAddressLoads;
     public pageHost: HTMLElement | undefined;
     private closing = false;
     private promoted = false;
@@ -179,6 +181,11 @@ export class QuickWindowModel {
         return this.page?.live.isLoading ?? false;
     }
 
+    public get progress(): number {
+        const page = this.page;
+        return page ? this.addressLoads.fill(page) : 0;
+    }
+
     /** Whether the window's text reads light over its Space's colours, or over the window's own without one. */
     public get readsLight(): boolean {
         const space = this.space;
@@ -241,6 +248,7 @@ export class QuickWindowModel {
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
         this.reader = new WindowReaderMode(session, this);
+        this.addressLoads = new PageAddressLoads();
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
@@ -275,6 +283,7 @@ export class QuickWindowModel {
             const presentation = readEnginePresentation(new WireReader(bytes));
             this.reader.respond(presentation);
             this.shareSources.respond(presentation);
+            this.addressLoads.respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();

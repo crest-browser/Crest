@@ -54,7 +54,6 @@
 
 <AddressField
     space={space.id}
-    {focused}
     activate={() => model.activateAddress()}
     displayAddress={model.displayAddress}
     route={model.displayRoute}
@@ -65,6 +64,7 @@
     secure={model.secure}
     resident={!!page}
     loading={model.loading}
+    progress={model.progress}
     accent="var(--chrome-accent)"
 />
 {#if model.showsSiteControlPanel && model.siteControlPage}

@@ -1,7 +1,8 @@
 <script lang="ts">
     import { type AddressLines, SidebarChromeLabel, SidebarLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
-    import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
+    import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
@@ -30,7 +31,7 @@
         resident,
         loading,
         accent,
-        focused = true,
+        progress,
         activate,
     }: {
         /** The Space the field shows, whose change swaps its parts. */
@@ -48,28 +49,28 @@
         resident: boolean;
         loading: boolean;
         accent: string;
-        focused?: boolean;
+        progress: number;
         activate?: () => void;
     } = $props();
 
-    const morph = PaletteMorph.withinWindow();
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
     const readerState = $derived(reader?.state);
 </script>
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
-<div
-    class={`address-field${focused && morph?.handedOff ? " handed-off" : ""}${loading ? " loading" : ""}${oneLine ? " one-line" : ""}`}
-    style:--field-accent={accent}
->
-    <span class="address-progress" aria-hidden="true"></span>
+<div class={`address-field${oneLine ? " one-line" : ""}`} data-address-space={space} style:--field-accent={accent}>
+    <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
         {#if site?.connection}
             <AddressSecurityButton connection={site.connection} onReview={site.reviewCertificate} />
         {:else}
             <span class="address-glyph" aria-hidden="true">
-                <SymbolIcon name={secure ? "lock.fill" : "magnifyingglass"} size={10} strokeWidth={2.5} />
+                {#key secure}
+                    <span transition:GlyphReplacement.show>
+                        <SymbolIcon name={secure ? "lock.fill" : "magnifyingglass"} size={glyphs.badge.size} />
+                    </span>
+                {/key}
             </span>
         {/if}
     </AddressSwap>
@@ -101,7 +102,7 @@
                 title={readerState.actionTitle}
                 onclick={() => reader.toggle()}
             >
-                <SymbolIcon name={readerState.symbol} size={14} />
+                <SymbolIcon name={readerState.symbol} size={glyphs.menu.size} />
             </button>
         {/if}
     </AddressSwap>

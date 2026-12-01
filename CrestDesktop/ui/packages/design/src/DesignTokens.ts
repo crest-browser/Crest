@@ -189,6 +189,15 @@ export interface MotionTokens {
     readonly setupChips: Spring;
     readonly guideChapter: EasedMotion;
     readonly guideStage: Spring;
+    readonly loadingProgress: Spring;
+    readonly contentState: Spring;
+    readonly controlState: EasedMotion;
+    readonly reloadTurnOut: EasedMotion;
+    readonly reloadTurnIn: EasedMotion;
+    readonly paletteOpening: Spring;
+    readonly stopSymbolDelay: number;
+    readonly completionHold: number;
+    readonly completionSweep: number;
 }
 
 // #endregion
@@ -240,6 +249,11 @@ export class DesignTokens {
         compactControl: DesignTokens.glyph(DesignGlyph.compactControl),
         rowClose: DesignTokens.glyph(DesignGlyph.rowClose),
         tabStatusMark: DesignTokens.glyph(DesignGlyph.tabStatusMark),
+        paletteSearch: DesignTokens.glyph(DesignGlyph.paletteSearch),
+        paletteResult: DesignTokens.glyph(DesignGlyph.paletteResult),
+        paletteIntent: DesignTokens.glyph(DesignGlyph.paletteIntent),
+        paletteFavicon: DesignTokens.glyph(DesignGlyph.paletteFavicon),
+        addressSecurity: DesignTokens.glyph(DesignGlyph.addressSecurity),
     });
 
     /** `CrestMotion`'s starting scale for a surface that grows into view. */
@@ -399,6 +413,15 @@ export class DesignTokens {
             addressSwapOut: this.eased(DesignMotion.addressSwapOut),
             addressSwapIn: this.delayedSpring(DesignMotion.addressSwapIn),
             contentNavigation: this.spring(DesignMotion.contentNavigation),
+            loadingProgress: this.spring(DesignMotion.loadingProgress),
+            contentState: this.spring(DesignMotion.contentState),
+            controlState: this.eased(DesignMotion.controlState),
+            reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
+            reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
+            paletteOpening: this.spring(DesignMotion.paletteOpening),
+            stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
+            completionHold: DesignMotion.completionHoldMilliseconds,
+            completionSweep: DesignMotion.completionSweepMilliseconds,
             utilityFanReveal: this.spring(DesignMotion.utilityFanReveal),
             onboardingStep: this.spring(DesignMotion.onboardingStep),
             onboardingSheet: this.spring(DesignMotion.onboardingSheet),

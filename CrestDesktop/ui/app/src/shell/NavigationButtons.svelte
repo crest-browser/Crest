@@ -1,12 +1,16 @@
 <script lang="ts">
     import type { PageState } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import type { Browsing } from "../core/Browsing";
+    import { GlyphReplacement } from "../palette/CommandPalette/GlyphReplacement";
+    import SymbolIcon from "../SymbolIcon.svelte";
     import ChromeButton from "./ChromeButton.svelte";
     import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import { NavigationButtonsModel } from "./NavigationButtonsModel.svelte";
     import { NavigationHistoryControl } from "./NavigationHistoryControl";
     import { RovingFocus } from "./RovingFocus";
+    import { PageReloadModel } from "./Sidebar/PageReloadModel.svelte";
 
     /**
      * Back, forward, and reload or stop, for the page the window shows, as the
@@ -36,6 +40,7 @@
             return page;
         },
     });
+    const reload = new PageReloadModel(model);
 </script>
 
 <!-- The span hears the right click and the held press, which a disabled button would swallow. -->
@@ -61,11 +66,29 @@
         </span>
     {/each}
     <ChromeButton
-        symbol={model.reloadSymbol}
         label={model.reloadLabel}
         disabled={!model.hasPage}
         className="navigation-button"
-        size={model.reloadSize}
-        onClick={() => model.reloadOrStop()}
-    />
+        onClick={() => reload.activate()}
+    >
+        <span class="reload-glyph" bind:this={reload.icon} aria-hidden="true">
+            {#key reload.symbol}
+                <span transition:GlyphReplacement.control>
+                    <SymbolIcon name={reload.symbol} size={glyphs.toolbar.size} />
+                </span>
+            {/key}
+        </span>
+    </ChromeButton>
 </div>
+
+<style>
+    .reload-glyph {
+        display: grid;
+        place-items: center;
+    }
+
+    .reload-glyph > span {
+        grid-area: 1 / 1;
+        display: grid;
+    }
+</style>

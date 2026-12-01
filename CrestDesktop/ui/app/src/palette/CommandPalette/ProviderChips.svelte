@@ -1,14 +1,17 @@
 <script lang="ts">
     import { PaletteLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import { PaletteOfferViews } from "./PaletteOfferViews";
+    import { PaletteResultListModel } from "./PaletteResultListModel.svelte";
     import ProviderIcon from "./ProviderIcon.svelte";
 
     /** The provider chips and actions supplied by the core. */
     let { model }: { model: PaletteInteraction } = $props();
     const offers = new PaletteOfferViews(null);
+    const { move, enter, leave } = PaletteResultListModel;
     const offered = $derived(offers.present(model.tabWithoutCompletion)?.provider?.provider.name);
 </script>
 
@@ -20,6 +23,9 @@
 >
     {#each model.chips as chip (chip.provider.name)}
         <button
+            animate:move
+            in:enter
+            out:leave
             type="button"
             class="palette-chip interactive"
             style:--chip-tint={PaletteOfferViews.tint(chip.provider.color)}
@@ -36,7 +42,7 @@
                 <span class="palette-chip-title">{chip.provider.title}</span>
             {/if}
             {#if offered === chip.provider.name}
-                <SymbolIcon name="arrow.right.to.line" size={10} />
+                <SymbolIcon name="arrow.right.to.line" size={glyphs.badge.size} />
             {/if}
         </button>
     {/each}

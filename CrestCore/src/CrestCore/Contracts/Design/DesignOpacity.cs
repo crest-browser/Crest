@@ -72,12 +72,32 @@ public sealed class DesignOpacity {
     /// A status drawn across a pinned tile's own surface.
     public static readonly DesignOpacity ProminentStatusSurface = new(name: "prominentStatusSurface", alpha: 0.6);
 
+    /// The loading fill behind the address.
+    public static readonly DesignOpacity AddressLoading = new(name: "addressLoading", alpha: 0.55);
+
+    /// The fill for the selected palette result.
+    public static readonly DesignOpacity PaletteAccent = new(name: "paletteAccent", alpha: 0.22);
+
+    /// The outline for the selected palette result.
+    public static readonly DesignOpacity PaletteAccentBorder = new(name: "paletteAccentBorder", alpha: 0.45);
+
+    /// The neutral fill behind a palette result.
+    public static readonly DesignOpacity PaletteRow = new(name: "paletteRow", alpha: 0.045);
+
+    /// The inline completion's opacity between highlight sweeps.
+    public static readonly DesignOpacity CompletionRest = new(name: "completionRest", alpha: 0.65);
+
+    /// The inline completion's opacity at the highlight's peak.
+    public static readonly DesignOpacity CompletionPeak = new(name: "completionPeak", alpha: 0.95);
+
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
         DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
         DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
-        StatusSurface, ProminentStatusSurface
+        StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
+        CompletionRest, CompletionPeak
     ];
 
     #endregion

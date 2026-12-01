@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { PaletteRankedRow, ShortcutBinding, TabState } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
+    import { glyphs } from "@crest/design";
 
-    import { Presence } from "../../animation/Presence";
     import { ShortcutKeys } from "../../core/ShortcutKeys";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { TabIconImages } from "../../TabIconImages";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
+    import { GlyphReplacement } from "./GlyphReplacement";
     import type { PaletteListView } from "./PaletteListView";
     import ProviderIcon from "./ProviderIcon.svelte";
 
@@ -40,7 +40,7 @@
      * does.
      */
     const keys = $derived(row.command ? bindings.find((binding) => binding.command === row.command)?.keys : null);
-    const blurred = { opacity: 0, blur: 4 };
+    const endSymbol = $derived(opening?.symbol ?? (intent ? ranked.primary.opening.symbol : "arrow.right"));
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
@@ -57,12 +57,18 @@
 >
     <span class={["palette-row-icon", intent && "intent"]}>
         {#if icon}
-            <img src={icon} width={20} height={20} alt="" />
+            <img src={icon} width={glyphs.paletteFavicon.size} height={glyphs.paletteFavicon.size} alt="" />
         {:else}
             {#if row.provider}
-                <ProviderIcon provider={row.provider} size={intent ? 18 : 20} />
+                <ProviderIcon
+                    provider={row.provider}
+                    size={intent ? glyphs.paletteIntent.size : glyphs.paletteFavicon.size}
+                />
             {:else}
-                <SymbolIcon name={tab?.symbol ?? row.symbol} size={intent ? 18 : 16} />
+                <SymbolIcon
+                    name={tab?.symbol ?? row.symbol}
+                    size={intent ? glyphs.paletteIntent.size : glyphs.paletteResult.size}
+                />
             {/if}
         {/if}
     </span>
@@ -73,31 +79,29 @@
         {/if}
     </div>
     <span class="palette-row-spacer"></span>
-    <!-- Where it opens keeps a block of its own, ahead of what replaces it, so it lifts out of the row where it stood
-       before the replacement comes in, as Motion's popLayout measured it. -->
-    {#if opening?.title}
-        <span
-            class="palette-row-opening"
-            in:Presence.transition={{ pose: blurred, timing: tokens.hover, reduced: blurred }}
-            out:Presence.transition={{ pose: blurred, timing: tokens.hover, reduced: blurred, pop: true }}
-        >
-            {opening.title}
-        </span>
-    {/if}
-    {#if !opening?.title}
-        {#if keys}
-            <span class="palette-shortcut">{new ShortcutKeys(keys).text}</span>
-        {:else}
-            {#if ranked.showsCategory}
-                <span class="palette-row-kind">{row.kind.label}</span>
+    <span class="palette-row-trailing">
+        {#if opening?.title}
+            {#key opening.title}
+                <span class="palette-row-opening" transition:GlyphReplacement.label>{opening.title}</span>
+            {/key}
+        {/if}
+        {#if !opening?.title}
+            {#if keys}
+                <span class="palette-shortcut">{new ShortcutKeys(keys).text}</span>
             {:else}
-                {#if row.kind.action}<span class="palette-row-kind">{row.kind.action}</span>{/if}
+                {#if ranked.showsCategory}
+                    <span class="palette-row-kind">{row.kind.label}</span>
+                {:else}
+                    {#if row.kind.action}<span class="palette-row-kind">{row.kind.action}</span>{/if}
+                {/if}
             {/if}
         {/if}
-    {/if}
-    <SymbolIcon
-        name={opening?.symbol ?? (intent ? ranked.primary.opening.symbol : "arrow.right")}
-        size={intent ? 12 : 14}
-        class="palette-row-end"
-    />
+    </span>
+    <span class="palette-row-end">
+        {#key endSymbol}
+            <span transition:GlyphReplacement.show>
+                <SymbolIcon name={endSymbol} size={intent ? glyphs.addressSecurity.size : glyphs.menu.size} />
+            </span>
+        {/key}
+    </span>
 </div>

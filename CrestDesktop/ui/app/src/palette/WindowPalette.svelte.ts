@@ -57,6 +57,7 @@ export class WindowPalette implements PaletteHost {
     private readonly modifiers: HeldModifiers;
     private readonly window: HostWindow;
     private opensNewTab: boolean;
+    private startPageTabId: string | null = null;
 
     /** The handoff shared by the overlay and its address fields. */
     public readonly morph: PaletteMorph;
@@ -106,6 +107,7 @@ export class WindowPalette implements PaletteHost {
         this.opensNewTab = false;
         this.morph = new PaletteMorph(session.appearance);
         $effect(() => this.dismissWhenMoved());
+        $effect.pre(() => this.promoteStartPage());
     }
 
     // #endregion
@@ -187,6 +189,13 @@ export class WindowPalette implements PaletteHost {
             surface: standIn ? PaletteSurface.preview : PaletteSurface.embedded,
         };
         return new PaletteInteraction(this, origin, "", !standIn);
+    }
+
+    private promoteStartPage(): void {
+        const tab = this.contents.tab;
+        if (tab?.surface === TabSurface.webPage && tab.id === this.startPageTabId)
+            void this.morph.promoteStartPage(tab.id);
+        this.startPageTabId = tab?.surface === TabSurface.startPage ? tab.id : null;
     }
 
     /** On a Start Page, New Tab puts the overlay away and gives the page's own palette the keyboard, starting over. */

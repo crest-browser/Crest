@@ -1,5 +1,6 @@
 <script lang="ts">
     import { type BlockedPopupNotice, SiteControlLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
@@ -40,6 +41,6 @@
     onkeydown={(event) => controls.toggleFromKey(event)}
     onclick={(event) => controls.toggleFromActivation(event)}
 >
-    <SymbolIcon name="slider.horizontal.3" size={12} />
+    <SymbolIcon name="slider.horizontal.3" size={glyphs.addressSecurity.size} />
     {#if waits}<span class="site-control-dot" aria-hidden="true"></span>{/if}
 </button>

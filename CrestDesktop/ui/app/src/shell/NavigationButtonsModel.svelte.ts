@@ -53,16 +53,8 @@ export class NavigationButtonsModel {
         return this.source.page !== null;
     }
 
-    public get reloadSymbol(): string {
-        return this.isLoading ? "xmark" : "arrow.clockwise";
-    }
-
     public get reloadLabel(): string {
         return this.isLoading ? "Stop" : "Reload";
-    }
-
-    public get reloadSize(): number {
-        return this.isLoading ? 16 : 18;
     }
 
     // #endregion

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
 
     import { glyphs } from "@crest/design";
@@ -9,6 +10,7 @@
     /** One of the window's small symbol buttons. */
     let {
         symbol,
+        children,
         label,
         onClick,
         disabled = false,
@@ -16,7 +18,8 @@
         className,
         size = glyphs.toolbar.size,
     }: {
-        symbol: string;
+        symbol?: string;
+        children?: Snippet;
         label: string;
         /** Hears the click with the button, for a menu that opens below it. */
         onClick?: (button: HTMLButtonElement) => void;
@@ -42,5 +45,9 @@
     onkeyup={(event) => press.keyUp(event)}
     onfocusout={(event) => press.focusOut(event)}
 >
-    <SymbolIcon name={symbol} {size} />
+    {#if children}
+        {@render children()}
+    {:else if symbol}
+        <SymbolIcon name={symbol} {size} />
+    {/if}
 </button>

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x52, 0x28, 0x43, 0xd8, 0x73, 0x6c, 0x5a, 0x68, 0x0d, 0x55, 0xe0, 0x34, 0x32, 0x3e, 0xf9, 0xb9, 0x66, 0xe6, 0x4b, 0x26, 0x03, 0xa2, 0x50, 0x8b, 0xfd, 0x20, 0x38, 0x93, 0x1d, 0xd3, 0xe5, 0x28);
+export const fingerprint = Uint8Array.of(0x67, 0x98, 0xfb, 0x12, 0xf7, 0x05, 0x6e, 0x05, 0x41, 0x2f, 0x91, 0x58, 0x7d, 0xb9, 0x79, 0x16, 0x77, 0x7e, 0x2c, 0x42, 0x80, 0xff, 0xee, 0xaf, 0x5c, 0x9b, 0xf4, 0xec, 0xa9, 0xbc, 0xb8, 0xfc);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3621,6 +3621,11 @@ const DesignGlyph_CompactControl: DesignGlyph = Object.freeze({ tag: 4, name: "c
 const DesignGlyph_MenuAccessory: DesignGlyph = Object.freeze({ tag: 5, name: "menuAccessory", size: 12, weight: 600 });
 const DesignGlyph_RowClose: DesignGlyph = Object.freeze({ tag: 6, name: "rowClose", size: 12, weight: 400 });
 const DesignGlyph_TabStatusMark: DesignGlyph = Object.freeze({ tag: 7, name: "tabStatusMark", size: 7, weight: 800 });
+const DesignGlyph_PaletteSearch: DesignGlyph = Object.freeze({ tag: 8, name: "paletteSearch", size: 19, weight: 500 });
+const DesignGlyph_PaletteResult: DesignGlyph = Object.freeze({ tag: 9, name: "paletteResult", size: 16, weight: 500 });
+const DesignGlyph_PaletteIntent: DesignGlyph = Object.freeze({ tag: 10, name: "paletteIntent", size: 18, weight: 500 });
+const DesignGlyph_PaletteFavicon: DesignGlyph = Object.freeze({ tag: 11, name: "paletteFavicon", size: 20, weight: 400 });
+const DesignGlyph_AddressSecurity: DesignGlyph = Object.freeze({ tag: 12, name: "addressSecurity", size: 12, weight: 500 });
 export const DesignGlyph = Object.freeze({
     toolbar: DesignGlyph_Toolbar,
     row: DesignGlyph_Row,
@@ -3630,7 +3635,12 @@ export const DesignGlyph = Object.freeze({
     menuAccessory: DesignGlyph_MenuAccessory,
     rowClose: DesignGlyph_RowClose,
     tabStatusMark: DesignGlyph_TabStatusMark,
-    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory, DesignGlyph_RowClose, DesignGlyph_TabStatusMark] as readonly DesignGlyph[],
+    paletteSearch: DesignGlyph_PaletteSearch,
+    paletteResult: DesignGlyph_PaletteResult,
+    paletteIntent: DesignGlyph_PaletteIntent,
+    paletteFavicon: DesignGlyph_PaletteFavicon,
+    addressSecurity: DesignGlyph_AddressSecurity,
+    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory, DesignGlyph_RowClose, DesignGlyph_TabStatusMark, DesignGlyph_PaletteSearch, DesignGlyph_PaletteResult, DesignGlyph_PaletteIntent, DesignGlyph_PaletteFavicon, DesignGlyph_AddressSecurity] as readonly DesignGlyph[],
     named(name: string | null | undefined): DesignGlyph | undefined {
         return DesignGlyph.all.find(member => member.name === name);
     },
@@ -3650,6 +3660,20 @@ const DesignLayout_SidebarRowHeight: DesignLayout = Object.freeze({ tag: 3, name
 const DesignLayout_TabPreviewWidth: DesignLayout = Object.freeze({ tag: 4, name: "tabPreviewWidth", points: 280 });
 const DesignLayout_SiteControlsWidth: DesignLayout = Object.freeze({ tag: 5, name: "siteControlsWidth", points: 320 });
 const DesignLayout_MenuRowHeight: DesignLayout = Object.freeze({ tag: 6, name: "menuRowHeight", points: 28 });
+const DesignLayout_AddressFieldHeight: DesignLayout = Object.freeze({ tag: 7, name: "addressFieldHeight", points: 36 });
+const DesignLayout_AddressFieldInset: DesignLayout = Object.freeze({ tag: 8, name: "addressFieldInset", points: 9 });
+const DesignLayout_AddressFieldGap: DesignLayout = Object.freeze({ tag: 9, name: "addressFieldGap", points: 7 });
+const DesignLayout_AddressEditingStroke: DesignLayout = Object.freeze({ tag: 10, name: "addressEditingStroke", points: 0.5 });
+const DesignLayout_PaletteRadius: DesignLayout = Object.freeze({ tag: 11, name: "paletteRadius", points: 26 });
+const DesignLayout_PaletteWidth: DesignLayout = Object.freeze({ tag: 12, name: "paletteWidth", points: 720 });
+const DesignLayout_PaletteResultHeight: DesignLayout = Object.freeze({ tag: 13, name: "paletteResultHeight", points: 390 });
+const DesignLayout_PaletteFieldHeight: DesignLayout = Object.freeze({ tag: 14, name: "paletteFieldHeight", points: 68 });
+const DesignLayout_PaletteRowHeight: DesignLayout = Object.freeze({ tag: 15, name: "paletteRowHeight", points: 54 });
+const DesignLayout_PaletteRowGap: DesignLayout = Object.freeze({ tag: 16, name: "paletteRowGap", points: 6 });
+const DesignLayout_PaletteIconPlate: DesignLayout = Object.freeze({ tag: 17, name: "paletteIconPlate", points: 34 });
+const DesignLayout_PaletteResultInset: DesignLayout = Object.freeze({ tag: 18, name: "paletteResultInset", points: 14 });
+const DesignLayout_PaletteChipStrip: DesignLayout = Object.freeze({ tag: 19, name: "paletteChipStrip", points: 44 });
+const DesignLayout_PaletteInlineWidth: DesignLayout = Object.freeze({ tag: 20, name: "paletteInlineWidth", points: 440 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3668,7 +3692,21 @@ export const DesignLayout = Object.freeze({
     tabPreviewWidth: DesignLayout_TabPreviewWidth,
     siteControlsWidth: DesignLayout_SiteControlsWidth,
     menuRowHeight: DesignLayout_MenuRowHeight,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight] as readonly DesignLayout[],
+    addressFieldHeight: DesignLayout_AddressFieldHeight,
+    addressFieldInset: DesignLayout_AddressFieldInset,
+    addressFieldGap: DesignLayout_AddressFieldGap,
+    addressEditingStroke: DesignLayout_AddressEditingStroke,
+    paletteRadius: DesignLayout_PaletteRadius,
+    paletteWidth: DesignLayout_PaletteWidth,
+    paletteResultHeight: DesignLayout_PaletteResultHeight,
+    paletteFieldHeight: DesignLayout_PaletteFieldHeight,
+    paletteRowHeight: DesignLayout_PaletteRowHeight,
+    paletteRowGap: DesignLayout_PaletteRowGap,
+    paletteIconPlate: DesignLayout_PaletteIconPlate,
+    paletteResultInset: DesignLayout_PaletteResultInset,
+    paletteChipStrip: DesignLayout_PaletteChipStrip,
+    paletteInlineWidth: DesignLayout_PaletteInlineWidth,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -3766,6 +3804,12 @@ const DesignMotion_SetupChips: DesignMotion = Object.freeze({ tag: 39, name: "se
 const DesignMotion_GuideChapter: DesignMotion = Object.freeze({ tag: 40, name: "guideChapter", durationMilliseconds: 200, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_GuideStage: DesignMotion = Object.freeze({ tag: 41, name: "guideStage", durationMilliseconds: 550, bounce: 0.1, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_SidebarRevealZonePreview: DesignMotion = Object.freeze({ tag: 42, name: "sidebarRevealZonePreview", durationMilliseconds: 2500, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: 500, scalesWithSidebarSlide: false });
+const DesignMotion_LoadingProgress: DesignMotion = Object.freeze({ tag: 43, name: "loadingProgress", durationMilliseconds: 180, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ContentState: DesignMotion = Object.freeze({ tag: 44, name: "contentState", durationMilliseconds: 160, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ControlState: DesignMotion = Object.freeze({ tag: 45, name: "controlState", durationMilliseconds: 180, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ReloadTurnOut: DesignMotion = Object.freeze({ tag: 46, name: "reloadTurnOut", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ReloadTurnIn: DesignMotion = Object.freeze({ tag: 47, name: "reloadTurnIn", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseIn, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_PaletteOpening: DesignMotion = Object.freeze({ tag: 48, name: "paletteOpening", durationMilliseconds: 100, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 export const DesignMotion = Object.freeze({
     entranceScale: 0.8,
     sidebarLiftScale: 1.04,
@@ -3786,6 +3830,9 @@ export const DesignMotion = Object.freeze({
     spacePagerSecondControlY: 1,
     snappyBounce: 0.15,
     smoothBounce: 0,
+    stopSymbolDelayMilliseconds: 200,
+    completionHoldMilliseconds: 2400,
+    completionSweepMilliseconds: 1600,
     press: DesignMotion_Press,
     surface: DesignMotion_Surface,
     hover: DesignMotion_Hover,
@@ -3829,7 +3876,13 @@ export const DesignMotion = Object.freeze({
     guideChapter: DesignMotion_GuideChapter,
     guideStage: DesignMotion_GuideStage,
     sidebarRevealZonePreview: DesignMotion_SidebarRevealZonePreview,
-    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview] as readonly DesignMotion[],
+    loadingProgress: DesignMotion_LoadingProgress,
+    contentState: DesignMotion_ContentState,
+    controlState: DesignMotion_ControlState,
+    reloadTurnOut: DesignMotion_ReloadTurnOut,
+    reloadTurnIn: DesignMotion_ReloadTurnIn,
+    paletteOpening: DesignMotion_PaletteOpening,
+    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening] as readonly DesignMotion[],
     named(name: string | null | undefined): DesignMotion | undefined {
         return DesignMotion.all.find(member => member.name === name);
     },
@@ -3866,6 +3919,12 @@ const DesignOpacity_FolderWash: DesignOpacity = Object.freeze({ tag: 20, name: "
 const DesignOpacity_FolderBorder: DesignOpacity = Object.freeze({ tag: 21, name: "folderBorder", alpha: 0.5 });
 const DesignOpacity_StatusSurface: DesignOpacity = Object.freeze({ tag: 22, name: "statusSurface", alpha: 0.35 });
 const DesignOpacity_ProminentStatusSurface: DesignOpacity = Object.freeze({ tag: 23, name: "prominentStatusSurface", alpha: 0.6 });
+const DesignOpacity_AddressLoading: DesignOpacity = Object.freeze({ tag: 24, name: "addressLoading", alpha: 0.55 });
+const DesignOpacity_PaletteAccent: DesignOpacity = Object.freeze({ tag: 25, name: "paletteAccent", alpha: 0.22 });
+const DesignOpacity_PaletteAccentBorder: DesignOpacity = Object.freeze({ tag: 26, name: "paletteAccentBorder", alpha: 0.45 });
+const DesignOpacity_PaletteRow: DesignOpacity = Object.freeze({ tag: 27, name: "paletteRow", alpha: 0.045 });
+const DesignOpacity_CompletionRest: DesignOpacity = Object.freeze({ tag: 28, name: "completionRest", alpha: 0.65 });
+const DesignOpacity_CompletionPeak: DesignOpacity = Object.freeze({ tag: 29, name: "completionPeak", alpha: 0.95 });
 export const DesignOpacity = Object.freeze({
     brandHairline: DesignOpacity_BrandHairline,
     dropIndicator: DesignOpacity_DropIndicator,
@@ -3891,7 +3950,13 @@ export const DesignOpacity = Object.freeze({
     folderBorder: DesignOpacity_FolderBorder,
     statusSurface: DesignOpacity_StatusSurface,
     prominentStatusSurface: DesignOpacity_ProminentStatusSurface,
-    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill, DesignOpacity_DisabledControl, DesignOpacity_SelectedTabPaper, DesignOpacity_SelectedPinTint, DesignOpacity_SheetScrim, DesignOpacity_DropSlot, DesignOpacity_UnloadedTab, DesignOpacity_FolderWash, DesignOpacity_FolderBorder, DesignOpacity_StatusSurface, DesignOpacity_ProminentStatusSurface] as readonly DesignOpacity[],
+    addressLoading: DesignOpacity_AddressLoading,
+    paletteAccent: DesignOpacity_PaletteAccent,
+    paletteAccentBorder: DesignOpacity_PaletteAccentBorder,
+    paletteRow: DesignOpacity_PaletteRow,
+    completionRest: DesignOpacity_CompletionRest,
+    completionPeak: DesignOpacity_CompletionPeak,
+    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill, DesignOpacity_DisabledControl, DesignOpacity_SelectedTabPaper, DesignOpacity_SelectedPinTint, DesignOpacity_SheetScrim, DesignOpacity_DropSlot, DesignOpacity_UnloadedTab, DesignOpacity_FolderWash, DesignOpacity_FolderBorder, DesignOpacity_StatusSurface, DesignOpacity_ProminentStatusSurface, DesignOpacity_AddressLoading, DesignOpacity_PaletteAccent, DesignOpacity_PaletteAccentBorder, DesignOpacity_PaletteRow, DesignOpacity_CompletionRest, DesignOpacity_CompletionPeak] as readonly DesignOpacity[],
     named(name: string | null | undefined): DesignOpacity | undefined {
         return DesignOpacity.all.find(member => member.name === name);
     },

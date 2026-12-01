@@ -1482,27 +1482,14 @@ button {
     isolation: isolate;
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--crest-layout-address-field-gap);
     width: 100%;
-    height: 36px;
-    padding: 0 9px;
+    height: var(--crest-layout-address-field-height);
+    padding-inline: var(--crest-layout-address-field-inset);
     border: 0;
-    border-radius: 13px;
+    border-radius: calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall));
     background: var(--field);
-    color: rgb(var(--primary-rgb) / 0.85);
-    /* Back as the palette that grew out of it lands on it, as the Mac's
-     hand-off's trailing fade: the frame's travel less the fade. */
-    transition:
-        box-shadow 100ms ease-in-out,
-        opacity var(--palette-handoff-fade, 120ms) ease-out var(--palette-field-return, 90ms);
-}
-
-/* Handed off to the palette growing out of it, as the frame leaves it. */
-.address-field.handed-off {
-    opacity: 0;
-    transition:
-        box-shadow 100ms ease-in-out,
-        opacity var(--palette-handoff-fade, 120ms) ease-out var(--palette-field-leave, 0ms);
+    color: var(--fg);
 }
 
 .address-field:has(.address-summary:focus-visible) {
@@ -1511,13 +1498,7 @@ button {
         0 0 0 3px rgb(255 255 255 / 0.12);
 }
 
-/* The page loading: the Space's accent fills the field from its leading
-   edge, as the Mac's field does. The engine gives the interface no estimate
-   of how far a load has come, so the fill comes in quickly and then slows,
-   never reaching the end before the load does; a load ending draws it back
-   as it fades, as the Mac's does as its progress returns to nothing. The
-   field's shape clips the fill, which scales on the compositor, so the fill
-   keeps the field's corners at every width. */
+/* The engine's progress fills from the leading edge, clipped by the address field. */
 .address-progress {
     position: absolute;
     inset: 0;
@@ -1526,7 +1507,7 @@ button {
     border-radius: inherit;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 180ms cubic-bezier(0.25, 1, 0.5, 1);
+    transition: opacity var(--crest-loading-progress);
 }
 
 .address-progress::before {
@@ -1534,36 +1515,23 @@ button {
     position: absolute;
     inset: 0;
     background: var(--field-accent);
-    transform: scaleX(0);
+    transform: scaleX(var(--load-fill));
     transform-origin: left;
-    transition: transform 180ms cubic-bezier(0.25, 1, 0.5, 1);
+    transition: transform var(--crest-loading-progress);
 }
 
-.address-field.loading .address-progress {
-    opacity: 0.55;
+.address-progress:dir(rtl)::before {
+    transform-origin: right;
 }
 
-.address-field.loading .address-progress::before {
-    animation: address-loading 15s cubic-bezier(0.2, 0.5, 0.35, 1) forwards;
-}
-
-@keyframes address-loading {
-    from {
-        transform: scaleX(0.1);
-    }
-    to {
-        transform: scaleX(0.9);
-    }
+.address-progress.filling {
+    opacity: var(--crest-opacity-address-loading);
 }
 
 @media (prefers-reduced-motion: reduce) {
     .address-progress,
     .address-progress::before {
         transition: none;
-    }
-    .address-field.loading .address-progress::before {
-        animation: none;
-        transform: scaleX(0.5);
     }
 }
 
@@ -1608,17 +1576,17 @@ button {
 }
 
 .address-domain {
-    font: 600 12px/15px var(--crest-font-system);
+    font: var(--crest-type-label);
 }
 
 .address-domain.placeholder {
-    color: rgb(var(--primary-rgb) / 0.55);
+    color: var(--fg-secondary);
 }
 
 .address-route {
     margin-top: -1px;
-    font: 400 10px/12px var(--crest-font-system);
-    color: rgb(var(--primary-rgb) / 0.55);
+    font: var(--crest-type-compact-metadata);
+    color: var(--fg-secondary);
 }
 
 /* The lock or search glyph a page without a live site's controls shows,
@@ -1629,12 +1597,17 @@ button {
     place-items: center;
     width: 28px;
     height: 28px;
-    color: rgb(var(--primary-rgb) / 0.55);
+    color: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
 }
 
 /* The lock and Site Controls: the Mac's chrome controls, 28 square, their
    glyphs in the primary colour, a surface under the pointer. */
 .address-security,
+.address-glyph > span {
+    display: grid;
+    grid-area: 1 / 1;
+}
+
 .address-reader,
 .site-control-trigger {
     flex: none;
@@ -4372,11 +4345,11 @@ embed.page-frame {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-radius: 26px;
+    border-radius: var(--crest-layout-palette-radius);
     background: var(--pal-surface);
     color: var(--pal-ink);
     box-shadow:
-        inset 0 0 0 0.5px var(--pal-edge),
+        inset 0 0 0 var(--crest-layout-hairline) var(--pal-edge),
         var(--crest-material-glass-shadow);
     backdrop-filter: var(--crest-material-glass-filter);
     pointer-events: auto;
@@ -4401,7 +4374,7 @@ embed.page-frame {
     border-radius: inherit;
     background: var(--overlay-material);
     box-shadow:
-        inset 0 0 0 0.5px var(--pal-edge),
+        inset 0 0 0 var(--crest-layout-hairline) var(--pal-edge),
         var(--crest-material-glass-shadow);
     backdrop-filter: var(--crest-material-glass-filter);
     transform-origin: 0 0;
@@ -4417,7 +4390,7 @@ embed.page-frame {
 }
 
 .dropping .palette-field {
-    min-height: 36px;
+    min-height: var(--crest-layout-address-field-height);
     padding: 0 12px;
 }
 
@@ -4426,7 +4399,7 @@ embed.page-frame {
 }
 
 .dropping .palette-input :is(input, .palette-mirror, .palette-suffix) {
-    font-size: 13px;
+    font-size: var(--crest-type-body-size);
 }
 
 .palette-reveal,
@@ -4450,7 +4423,8 @@ embed.page-frame {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 68px;
+    flex: none;
+    min-height: var(--crest-layout-palette-field-height);
     padding: 0 20px;
 }
 
@@ -4477,7 +4451,7 @@ embed.page-frame {
     background: transparent;
     color: var(--pal-ink);
     font: inherit;
-    font-size: 17px;
+    font-size: var(--crest-type-display-section-size);
 }
 
 .palette-input input::placeholder {
@@ -4489,7 +4463,7 @@ embed.page-frame {
     position: absolute;
     visibility: hidden;
     white-space: pre;
-    font-size: 17px;
+    font-size: var(--crest-type-display-section-size);
 }
 
 .palette-suffix {
@@ -4501,30 +4475,28 @@ embed.page-frame {
     align-items: center;
     white-space: pre;
     overflow: hidden;
-    font-size: 17px;
+    font-size: var(--crest-type-display-section-size);
     pointer-events: none;
     color: transparent;
     background-image: linear-gradient(
         90deg,
-        rgb(var(--pal-primary) / 0.36) 0%,
-        rgb(var(--pal-primary) / 0.36) 37.5%,
-        rgb(var(--pal-primary) / 0.52) 50%,
-        rgb(var(--pal-primary) / 0.36) 62.5%,
-        rgb(var(--pal-primary) / 0.36) 100%
+        color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-rest) * 100%), transparent) 0%,
+        color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-rest) * 100%), transparent) 37.5%,
+        color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-peak) * 100%), transparent) 50%,
+        color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-rest) * 100%), transparent) 62.5%,
+        color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-rest) * 100%), transparent) 100%
     );
     background-size: 200% 100%;
     background-clip: text;
     -webkit-background-clip: text;
-    animation: palette-shimmer 4s linear infinite;
+    animation: palette-shimmer var(--crest-completion-cycle) var(--crest-completion-hold) infinite;
 }
 
-/* One sweep every four seconds: still for 2.4s, then 1.6s across. */
 @keyframes palette-shimmer {
-    0%,
-    60% {
+    from {
         background-position: 135% 0;
     }
-    100% {
+    to {
         background-position: -35% 0;
     }
 }
@@ -4532,6 +4504,8 @@ embed.page-frame {
 @media (prefers-reduced-motion: reduce), (prefers-contrast: more) {
     .palette-suffix {
         animation: none;
+        background-image: none;
+        color: color-mix(in srgb, var(--pal-secondary) calc(var(--crest-opacity-completion-rest) * 100%), transparent);
     }
 }
 
@@ -4558,7 +4532,7 @@ embed.page-frame {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-size: 11px;
+    font: var(--crest-type-note);
     color: var(--pal-secondary);
 }
 
@@ -4630,39 +4604,63 @@ embed.page-frame {
 }
 
 .palette-provider-chips {
+    position: relative;
     display: flex;
     gap: 8px;
-    min-height: 44px;
-    padding: 8px 14px;
+    flex: none;
+    min-height: var(--crest-layout-palette-chip-strip);
+    padding: var(--crest-space-small) var(--crest-layout-palette-result-inset);
     overflow-x: auto;
     scrollbar-width: none;
 }
 
 .palette-divider {
     flex: none;
-    height: 1px;
+    height: var(--crest-layout-hairline);
     background: var(--pal-edge);
 }
 
 .palette-results {
+    position: relative;
+    flex: none;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--pal-primary) / var(--crest-opacity-drop-indicator)) transparent;
+    transition: height var(--crest-collection-motion);
+}
+
+.palette-layer:not(.dropping) .palette-results {
+    flex: 1;
+    min-height: 0;
+    transition: none;
+}
+
+.palette-results-content {
+    position: relative;
+}
+
+.palette-results-content:not(:empty) {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 14px;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(var(--pal-primary) / 0.28) transparent;
+    gap: var(--crest-space-large);
+    padding: var(--crest-layout-palette-result-inset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .palette-results {
+        transition: none;
+    }
 }
 
 .palette-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--crest-layout-palette-row-gap);
 }
 
 .palette-group-title {
     padding: 0 4px;
-    font-size: 11px;
+    font: var(--crest-type-note);
     font-weight: 600;
     color: var(--pal-secondary);
 }
@@ -4672,10 +4670,10 @@ embed.page-frame {
     align-items: center;
     gap: 12px;
     flex: none;
-    min-height: 54px;
+    min-height: var(--crest-layout-palette-row-height);
     padding: 0 12px;
     border-radius: 12px;
-    background: rgb(var(--pal-primary) / 0.045);
+    background: rgb(var(--pal-primary) / var(--crest-opacity-palette-row));
     cursor: default;
 }
 
@@ -4687,7 +4685,7 @@ embed.page-frame {
     --pal-accent-text: rgb(var(--crest-accent-text-light));
     color: var(--pal-ink);
     background: var(--crest-paper);
-    box-shadow: 0 1px 1.5px rgb(23 34 56 / 0.16);
+    box-shadow: var(--crest-elevation-control);
 }
 
 @media (prefers-contrast: more) {
@@ -4701,10 +4699,10 @@ embed.page-frame {
     display: grid;
     place-items: center;
     flex: none;
-    width: 34px;
-    height: 34px;
+    width: var(--crest-layout-palette-icon-plate);
+    height: var(--crest-layout-palette-icon-plate);
     border-radius: 8px;
-    background: rgb(var(--pal-primary) / 0.08);
+    background: rgb(var(--pal-primary) / var(--crest-opacity-hover));
     color: var(--pal-secondary);
 }
 
@@ -4725,15 +4723,14 @@ embed.page-frame {
 
 .palette-row-title {
     overflow: hidden;
-    font-size: 13px;
-    font-weight: 600;
+    font: var(--crest-type-label);
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
 .palette-row-detail {
     overflow: hidden;
-    font-size: 11px;
+    font: var(--crest-type-note);
     color: var(--pal-secondary);
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -4746,13 +4743,13 @@ embed.page-frame {
 
 .palette-row-kind {
     flex: none;
-    font-size: 11px;
+    font: var(--crest-type-note);
     color: var(--pal-secondary);
 }
 
 .palette-row-opening {
     flex: none;
-    font-size: 11px;
+    font: var(--crest-type-note);
     font-weight: 600;
     color: var(--pal-accent-text);
 }
@@ -4768,13 +4765,26 @@ embed.page-frame {
     color: var(--pal-secondary);
     /* The system's font, as the Mac sets its key glyphs, not a typewriter's. */
     font-family: var(--crest-font-system);
-    font-size: 11px;
+    font: var(--crest-type-note);
     font-weight: 500;
 }
 
-.palette-row-end {
+.palette-row-end,
+.palette-row-trailing {
+    display: grid;
     flex: none;
+    justify-items: end;
     color: var(--pal-secondary);
+}
+
+.palette-row-trailing:empty {
+    display: none;
+}
+
+.palette-row-end > span,
+.palette-row-trailing > span {
+    display: grid;
+    grid-area: 1 / 1;
 }
 
 /* The Common Lists button, as the Mac's: the list it opens, badged while
@@ -5797,7 +5807,11 @@ embed.page-frame {
     background:
         linear-gradient(color-mix(in srgb, var(--field-accent) calc(var(--address-fill, 0) * 40%), transparent) 0 0),
         var(--field);
-    box-shadow: inset 0 0 0 1px
+    box-shadow: inset 0 0 0
+        max(
+            var(--crest-layout-address-editing-stroke),
+            calc(sign(var(--address-border, 0)) * var(--crest-layout-hairline))
+        )
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
 }
 
@@ -5815,22 +5829,31 @@ embed.page-frame {
     flex: 0 1 auto;
     min-width: 0;
     margin-top: 0;
-    font: 400 12px/15px var(--crest-font-system);
+    font: var(--crest-type-note);
 }
 
 /* The palette, the address field's editor, rings itself in the accent where
    the person chooses, and tints its selected row in the Space's accent
    (BrowserCommandPaletteRowSurface). */
 .address-accent-editing .palette-card {
-    outline: 1px solid var(--chrome-accent);
-    outline-offset: -1px;
+    outline: var(--crest-layout-hairline) solid var(--chrome-accent);
+    outline-offset: calc(-1 * var(--crest-layout-hairline));
 }
 
 .palette-space-accent .palette-row.selected {
-    background: linear-gradient(color-mix(in srgb, var(--chrome-accent) 22%, transparent) 0 0), var(--crest-paper);
+    background:
+        linear-gradient(
+            color-mix(in srgb, var(--chrome-accent) calc(var(--crest-opacity-palette-accent) * 100%), transparent) 0 0
+        ),
+        var(--crest-paper);
     box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--chrome-accent) 45%, transparent),
-        0 1px 1.5px rgb(23 34 56 / 0.16);
+        inset 0 0 0 var(--crest-layout-hairline)
+            color-mix(
+                in srgb,
+                var(--chrome-accent) calc(var(--crest-opacity-palette-accent-border) * 100%),
+                transparent
+            ),
+        var(--crest-elevation-control);
 }
 
 /* The icon of a tab in the Appearance preview, in a box the size of a row's

@@ -1,4 +1,11 @@
-import { PaletteLabel, type PaletteRankedRow, type ShortcutBinding, type TabState, TextFormat } from "@crest/contracts";
+import {
+    DesignLayout,
+    PaletteLabel,
+    type PaletteRankedRow,
+    type ShortcutBinding,
+    type TabState,
+    TextFormat,
+} from "@crest/contracts";
 
 import type { PaletteInteraction } from "../PaletteInteraction.svelte";
 
@@ -19,12 +26,14 @@ export class PaletteListView {
 
     /** The Mac's command palette dimensions in CSS pixels. */
     public static readonly metrics = {
-        maximumResultAreaHeight: 390,
+        maximumResultAreaHeight: DesignLayout.paletteResultHeight.points,
         minimumResultAreaHeight: 82,
         reservedHeight: 117,
-        fieldHeight: 68,
+        fieldHeight: DesignLayout.paletteFieldHeight.points,
         cardPadding: 24,
-        maximumCardWidth: 720,
+        maximumCardWidth: DesignLayout.paletteWidth.points,
+        minimumInlineWidth: DesignLayout.paletteInlineWidth.points,
+        dividerHeight: DesignLayout.hairline.points,
     };
 
     // #endregion

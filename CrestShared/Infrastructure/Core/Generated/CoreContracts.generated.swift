@@ -22740,8 +22740,27 @@ struct DesignGlyph: Hashable, Sendable {
     static let menuAccessory = DesignGlyph(tag: 5, name: "menuAccessory", size: 12, weight: 600)
     static let rowClose = DesignGlyph(tag: 6, name: "rowClose", size: 12, weight: 400)
     static let tabStatusMark = DesignGlyph(tag: 7, name: "tabStatusMark", size: 7, weight: 800)
+    static let paletteSearch = DesignGlyph(tag: 8, name: "paletteSearch", size: 19, weight: 500)
+    static let paletteResult = DesignGlyph(tag: 9, name: "paletteResult", size: 16, weight: 500)
+    static let paletteIntent = DesignGlyph(tag: 10, name: "paletteIntent", size: 18, weight: 500)
+    static let paletteFavicon = DesignGlyph(tag: 11, name: "paletteFavicon", size: 20, weight: 400)
+    static let addressSecurity = DesignGlyph(tag: 12, name: "addressSecurity", size: 12, weight: 500)
 
-    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl, menuAccessory, rowClose, tabStatusMark]
+    static let all: [DesignGlyph] = [
+        toolbar,
+        row,
+        menu,
+        badge,
+        compactControl,
+        menuAccessory,
+        rowClose,
+        tabStatusMark,
+        paletteSearch,
+        paletteResult,
+        paletteIntent,
+        paletteFavicon,
+        addressSecurity
+    ]
 
     static func named(_ name: String?) -> DesignGlyph? {
         all.first { $0.name == name }
@@ -22798,6 +22817,20 @@ struct DesignLayout: Hashable, Sendable {
     static let tabPreviewWidth = DesignLayout(tag: 4, name: "tabPreviewWidth", points: 280)
     static let siteControlsWidth = DesignLayout(tag: 5, name: "siteControlsWidth", points: 320)
     static let menuRowHeight = DesignLayout(tag: 6, name: "menuRowHeight", points: 28)
+    static let addressFieldHeight = DesignLayout(tag: 7, name: "addressFieldHeight", points: 36)
+    static let addressFieldInset = DesignLayout(tag: 8, name: "addressFieldInset", points: 9)
+    static let addressFieldGap = DesignLayout(tag: 9, name: "addressFieldGap", points: 7)
+    static let addressEditingStroke = DesignLayout(tag: 10, name: "addressEditingStroke", points: 0.5)
+    static let paletteRadius = DesignLayout(tag: 11, name: "paletteRadius", points: 26)
+    static let paletteWidth = DesignLayout(tag: 12, name: "paletteWidth", points: 720)
+    static let paletteResultHeight = DesignLayout(tag: 13, name: "paletteResultHeight", points: 390)
+    static let paletteFieldHeight = DesignLayout(tag: 14, name: "paletteFieldHeight", points: 68)
+    static let paletteRowHeight = DesignLayout(tag: 15, name: "paletteRowHeight", points: 54)
+    static let paletteRowGap = DesignLayout(tag: 16, name: "paletteRowGap", points: 6)
+    static let paletteIconPlate = DesignLayout(tag: 17, name: "paletteIconPlate", points: 34)
+    static let paletteResultInset = DesignLayout(tag: 18, name: "paletteResultInset", points: 14)
+    static let paletteChipStrip = DesignLayout(tag: 19, name: "paletteChipStrip", points: 44)
+    static let paletteInlineWidth = DesignLayout(tag: 20, name: "paletteInlineWidth", points: 440)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22806,7 +22839,21 @@ struct DesignLayout: Hashable, Sendable {
         sidebarRowHeight,
         tabPreviewWidth,
         siteControlsWidth,
-        menuRowHeight
+        menuRowHeight,
+        addressFieldHeight,
+        addressFieldInset,
+        addressFieldGap,
+        addressEditingStroke,
+        paletteRadius,
+        paletteWidth,
+        paletteResultHeight,
+        paletteFieldHeight,
+        paletteRowHeight,
+        paletteRowGap,
+        paletteIconPlate,
+        paletteResultInset,
+        paletteChipStrip,
+        paletteInlineWidth
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -22853,6 +22900,9 @@ struct DesignMotion: Hashable, Sendable {
     static let spacePagerSecondControlY = 1
     static let snappyBounce = 0.15
     static let smoothBounce = 0
+    static let stopSymbolDelayMilliseconds = 200
+    static let completionHoldMilliseconds = 2400
+    static let completionSweepMilliseconds = 1600
 
     let tag: Int
     var name: String { facts.name }
@@ -23270,6 +23320,60 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: 500,
         scalesWithSidebarSlide: false
     )
+    static let loadingProgress = DesignMotion(
+        tag: 43,
+        name: "loadingProgress",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let contentState = DesignMotion(
+        tag: 44,
+        name: "contentState",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let controlState = DesignMotion(
+        tag: 45,
+        name: "controlState",
+        durationMilliseconds: 180,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let reloadTurnOut = DesignMotion(
+        tag: 46,
+        name: "reloadTurnOut",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let reloadTurnIn = DesignMotion(
+        tag: 47,
+        name: "reloadTurnIn",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeIn,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let paletteOpening = DesignMotion(
+        tag: 48,
+        name: "paletteOpening",
+        durationMilliseconds: 100,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23314,7 +23418,13 @@ struct DesignMotion: Hashable, Sendable {
         setupChips,
         guideChapter,
         guideStage,
-        sidebarRevealZonePreview
+        sidebarRevealZonePreview,
+        loadingProgress,
+        contentState,
+        controlState,
+        reloadTurnOut,
+        reloadTurnIn,
+        paletteOpening
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -23451,6 +23561,12 @@ struct DesignOpacity: Hashable, Sendable {
     static let folderBorder = DesignOpacity(tag: 21, name: "folderBorder", alpha: 0.5)
     static let statusSurface = DesignOpacity(tag: 22, name: "statusSurface", alpha: 0.35)
     static let prominentStatusSurface = DesignOpacity(tag: 23, name: "prominentStatusSurface", alpha: 0.6)
+    static let addressLoading = DesignOpacity(tag: 24, name: "addressLoading", alpha: 0.55)
+    static let paletteAccent = DesignOpacity(tag: 25, name: "paletteAccent", alpha: 0.22)
+    static let paletteAccentBorder = DesignOpacity(tag: 26, name: "paletteAccentBorder", alpha: 0.45)
+    static let paletteRow = DesignOpacity(tag: 27, name: "paletteRow", alpha: 0.045)
+    static let completionRest = DesignOpacity(tag: 28, name: "completionRest", alpha: 0.65)
+    static let completionPeak = DesignOpacity(tag: 29, name: "completionPeak", alpha: 0.95)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23476,7 +23592,13 @@ struct DesignOpacity: Hashable, Sendable {
         folderWash,
         folderBorder,
         statusSurface,
-        prominentStatusSurface
+        prominentStatusSurface,
+        addressLoading,
+        paletteAccent,
+        paletteAccentBorder,
+        paletteRow,
+        completionRest,
+        completionPeak
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {

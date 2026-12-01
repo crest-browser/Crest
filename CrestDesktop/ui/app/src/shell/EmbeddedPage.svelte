@@ -1,6 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { motion } from "@crest/design";
+
+    import { Timed } from "../animation/Timed";
     import type { Session } from "../Session";
     import { EmbeddedPageModel } from "./EmbeddedPageModel.svelte";
 
@@ -44,6 +47,8 @@
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
             tabindex={-1}
+            style:opacity={model.revealed ? 1 : 0}
+            style:transition={Timed.transitionStyle("opacity", motion.contentReveal)}
             style:visibility={asleep ? "hidden" : undefined}
         />
     {/key}

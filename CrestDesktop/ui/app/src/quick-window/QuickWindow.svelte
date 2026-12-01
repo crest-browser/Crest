@@ -66,6 +66,7 @@
                 secure={model.secure}
                 resident={!!model.page}
                 loading={model.loading}
+                progress={model.progress}
                 accent="var(--chrome-accent)"
                 activate={() => model.palette.toggle()}
             />

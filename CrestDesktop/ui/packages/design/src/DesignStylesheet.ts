@@ -57,6 +57,17 @@ export class DesignStylesheet {
             result[`${prefix}-digits`] = role.tabular ? "tabular-nums" : "normal";
         }
         this.surfaceVariables(result);
+        for (const role of DesignLayout.all) {
+            result[`--crest-layout-${DesignStylesheet.kebab(role.name)}`] = `${role.points}px`;
+        }
+        const progress = SpringMotion.easing(this.tokens.motion.loadingProgress);
+        result["--crest-loading-progress"] = `${progress.duration}ms ${progress.easing}`;
+        const collection = SpringMotion.easing(this.tokens.motion.collection);
+        result["--crest-collection-motion"] = `${collection.duration}ms ${collection.easing}`;
+        const { completionHold, completionSweep } = this.tokens.motion;
+        const cycle = completionHold + completionSweep;
+        result["--crest-completion-cycle"] = `${cycle}ms`;
+        result["--crest-completion-hold"] = `linear(0 ${(completionHold / cycle) * 100}%, 1)`;
         // Rows making room for a lift, which the stylesheet runs as transitions.
         const dragSource = SpringMotion.easing(this.tokens.motion.dragSource);
         result["--crest-drag-source-duration"] = `${dragSource.duration}ms`;
