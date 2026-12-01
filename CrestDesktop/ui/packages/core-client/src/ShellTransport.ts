@@ -236,8 +236,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Dispatches an encoded intent to the browser-process core. */
-    public dispatch(intent: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.dispatch, this.channel.encodeBytes(intent));
+    public dispatch(intent: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.dispatch, this.channel.encodeBytes(intent), signal);
     }
 
     /** Sends an encoded query to the browser-process core. */
@@ -275,8 +275,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** A page request, answered by the page's binding at once. */
-    public request(request: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.request, this.channel.encodeBytes(request));
+    public request(request: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.request, this.channel.encodeBytes(request), signal);
     }
 
     // #endregion
@@ -284,8 +284,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     // #region Actions - Window and Platform
 
     /** The surface embed identity of a page's contents, or empty without one. */
-    public async embed(page: string): Promise<string> {
-        const reply = await this.channel.callOne(ShellRequest.embed, page);
+    public async embed(page: string, signal?: AbortSignal): Promise<string> {
+        const reply = await this.channel.callOne(ShellRequest.embed, page, signal);
         return this.channel.decodeText(reply.bytes);
     }
 
@@ -722,11 +722,16 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * core could not open its session may; `CrestCore.restoreRecoveryCheckpoint`
      * encodes both and reads the rejection.
      */
-    public restoreSession(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply> {
+    public restoreSession(
+        fingerprint: Uint8Array,
+        configuration: Uint8Array,
+        signal?: AbortSignal,
+    ): Promise<CoreReply> {
         return this.channel.callTwo(
             ShellRequest.restoreSession,
             this.channel.encodeBytes(fingerprint),
             this.channel.encodeBytes(configuration),
+            signal,
         );
     }
 

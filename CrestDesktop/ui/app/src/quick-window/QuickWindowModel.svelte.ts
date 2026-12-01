@@ -3,25 +3,27 @@ import { untrack } from "svelte";
 import {
     type AddressLines,
     ArchiveTransientPage,
+    AssignOfferedWindow,
     type CommandContext,
+    CompleteOfferedWindow,
     InterfaceLayoutDirection,
     MovePage,
     MovePageToWindow,
     Navigate,
-    OpenPage,
+    OpenQuickWindowPage,
+    PagePhase,
     type PageState,
     PeekDestinationMenu,
     PeekLabel,
     PromoteTransientPage,
-    ReleasePage,
+    ReleaseQuickWindowPage,
     RememberQuickWindowSpace,
     type SpaceState,
     SpaceWell,
     TabPlacement,
     TextFormat,
-    TransientPresentation,
 } from "@crest/contracts";
-import { CoreRejection, type ShellFrame, type ShellTransport } from "@crest/core-client";
+import { CoreRejection, type ShellCloseReason, type ShellFrame, type ShellTransport } from "@crest/core-client";
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { Browsing } from "../core/Browsing";
@@ -67,6 +69,7 @@ export class QuickWindowModel {
     public static readonly privateBrowsing = "Private Browsing";
 
     private static readonly text = TextFormat.shared;
+    private static readonly handoffTimeout = 10_000;
 
     // #endregion
 
@@ -88,8 +91,9 @@ export class QuickWindowModel {
     public pageHost: HTMLElement | undefined;
     private closing = false;
     private promoted = false;
-    private promoting = false;
+    private promoting = $state(false);
     private attachingAdoptedPage = false;
+    private ownedPageId: string | null = null;
 
     /** The window's page: the one the core adopted for a popup, or one of its own once it has opened. */
     public pageId = $state<string | null>(null);
@@ -178,7 +182,7 @@ export class QuickWindowModel {
 
     /** Whether Open In may keep the page: it has one, and it isn't being kept already. */
     public get canKeep(): boolean {
-        return this.page !== null;
+        return this.page !== null && !this.promoting;
     }
 
     // #endregion
@@ -211,7 +215,8 @@ export class QuickWindowModel {
         $effect(() => untrack(() => this.start()));
         $effect(() => this.followAdoption());
         $effect(() => {
-            if (this.pageGone) untrack(() => void this.close({ archives: false, returnsFocus: this.frame.active }));
+            if (this.pageGone)
+                untrack(() => void this.finishClose({ archives: false, returnsFocus: this.frame.active }));
         });
         // A window this window's page asks for opens as another Quick Window, over this one.
         new PopupWindowPresentation(session, (sourcePageId) => sourcePageId === this.pageId);
@@ -226,70 +231,77 @@ export class QuickWindowModel {
 
     /** Hears the window's close, and opens its page unless the core adopted one for it. */
     private start(): () => void {
-        const closedByPerson = (): void => this.closeByPerson();
-        this.shell.onCloseRequested = closedByPerson;
+        const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
+            this.closeRequested(reason);
+        this.shell.onCloseRequested = closeRequested;
         if (!this.request.pageId) void this.openOwnPage();
         return (): void => {
-            if (this.shell.onCloseRequested === closedByPerson) this.shell.onCloseRequested = undefined;
+            if (this.shell.onCloseRequested === closeRequested) this.shell.onCloseRequested = undefined;
         };
     }
 
     private followAdoption(): void {
         const pageId = this.request.pageId;
         if (!pageId || this.attachingAdoptedPage) return;
-        const frame = this.session.state.adoptedWindows.get(pageId)?.shellWindowId;
-        if (!frame) return;
+        const state = this.session.state;
+        if (!state.adoptedWindows.has(pageId) || state.pages.get(pageId)?.phase !== PagePhase.live) return;
         this.attachingAdoptedPage = true;
-        untrack(() => {
-            if (frame !== this.session.shellWindowId) {
-                // The opener reloaded during the handoff and another frame took the page.
-                void this.close({ archives: false, returnsFocus: false });
-                return;
-            }
-            void this.showAdoptedPage(pageId);
-        });
+        untrack(() => void this.takeAdoptedPage(pageId));
     }
 
-    private async showAdoptedPage(pageId: string): Promise<void> {
-        const surface = await EmbeddedPageSurfaces.shared.pageContentId(this.session, pageId).catch(() => null);
-        if (this.closing) return;
-        if (surface) {
-            this.pageId = pageId;
-            return;
+    private async takeAdoptedPage(pageId: string): Promise<void> {
+        const { core, shellWindowId } = this.session;
+        const signal = AbortSignal.timeout(QuickWindowModel.handoffTimeout);
+        try {
+            if (!core.state.adoptedWindows.get(pageId)?.shellWindowId)
+                await core.send(AssignOfferedWindow({ pageId, shellWindowId }), signal);
+            if (core.state.adoptedWindows.get(pageId)?.shellWindowId === shellWindowId) {
+                this.ownedPageId = pageId;
+                if (this.closing) {
+                    await this.release(pageId);
+                    return;
+                }
+                if (await core.request(MovePageToWindow({ pageId, windowId: shellWindowId }), signal)) {
+                    if (this.closing) return;
+                    await core.send(CompleteOfferedWindow({ pageId, shellWindowId }), signal);
+                    const surface = await EmbeddedPageSurfaces.shared.pageContentId(this.session, pageId, signal);
+                    if (this.closing) return;
+                    if (surface) {
+                        this.pageId = pageId;
+                        return;
+                    }
+                }
+            }
+        } catch {
+            // The claim may have succeeded even if its reply was lost.
+            if (!this.ownedPageId) void this.release(pageId);
         }
-        this.release(pageId);
         await this.close({ archives: false, returnsFocus: false });
     }
 
     /** Opens the window's own page, which loads what the person asked for, or starts in its address when empty. */
     private async openOwnPage(): Promise<void> {
-        const { core, workspaceId, windowId } = this.session;
-        const pageId = crypto.randomUUID();
+        const { core, workspaceId, windowId, shellWindowId } = this.session;
+        const restoresPage = core.state.pages.has(shellWindowId);
+        this.ownedPageId = shellWindowId;
         try {
             await core.send(
-                OpenPage({
-                    pageId,
-                    workspaceId,
-                    spaceId: this.spaceId,
-                    tabId: null,
-                    windowId,
-                    transient: TransientPresentation.quickWindow,
-                    openerPageId: null,
-                }),
+                OpenQuickWindowPage({ shellWindowId, workspaceId, spaceId: this.spaceId, windowId }),
+                AbortSignal.timeout(QuickWindowModel.handoffTimeout),
             );
-        } catch (error) {
-            if (!(error instanceof CoreRejection)) throw error;
-            void this.close({ archives: false, returnsFocus: this.frame.active });
+        } catch {
+            await this.close({ archives: false, returnsFocus: this.frame.active });
             return;
         }
         if (this.closing) {
-            this.release(pageId);
+            await this.release(shellWindowId);
             return;
         }
-        this.pageId = pageId;
+        this.pageId = shellWindowId;
+        if (restoresPage) return;
         const input = this.request.input;
         if (input) {
-            void core.send(Navigate({ pageId, input })).catch(() => undefined);
+            void core.send(Navigate({ pageId: shellWindowId, input })).catch(() => undefined);
             return;
         }
         // An empty Quick Window starts in its address, as the Mac's focuses its field.
@@ -392,9 +404,12 @@ export class QuickWindowModel {
             }
             if (outcome.adoptsPage) {
                 const moved = await this.moveToTab(pageId, workspaceId, spaceId, outcome.tabId, windowId);
-                if (moved) this.pageId = null;
+                if (moved) {
+                    this.ownedPageId = null;
+                    this.pageId = null;
+                }
             }
-            await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
+            void this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
             await this.finishClose({ archives: false, returnsFocus: false });
         } catch (error) {
             // A refused promotion leaves the window as it was.
@@ -416,9 +431,10 @@ export class QuickWindowModel {
         windowId: string,
     ): Promise<boolean> {
         const { core } = this.session;
+        const signal = AbortSignal.timeout(QuickWindowModel.handoffTimeout);
         try {
-            if (this.request.pageId && !(await core.request(MovePageToWindow({ pageId, windowId })))) return false;
-            await core.send(MovePage({ pageId, workspaceId, spaceId, tabId, windowId }));
+            if (!(await core.request(MovePageToWindow({ pageId, windowId }), signal))) return false;
+            await core.send(MovePage({ pageId, workspaceId, spaceId, tabId, windowId }), signal);
             return true;
         } catch {
             return false;
@@ -429,13 +445,17 @@ export class QuickWindowModel {
 
     // #region Actions - Closing
 
-    /** A person's close keeps the page in the archive, and hands the focus back while they are still in the window. */
-    private closeByPerson(): void {
-        if (this.promoting) {
+    /** A person's close keeps the page in the archive and returns focus to the source app. */
+    private closeRequested(reason: ShellCloseReason): void {
+        if (this.promoting && reason.asksPerson) {
             void this.shell.cancelClose().catch(() => undefined);
             return;
         }
-        void this.close({ archives: !this.promoted, returnsFocus: !this.promoted && this.frame.active });
+        const keepsInArchive = !this.promoted && !this.promoting;
+        void this.finishClose({
+            archives: keepsInArchive,
+            returnsFocus: reason.asksPerson && keepsInArchive && this.frame.active,
+        });
     }
 
     /**
@@ -453,19 +473,26 @@ export class QuickWindowModel {
         this.closing = true;
         this.session.closing.current = true;
         this.clock.stop();
-        const pageId = this.pageId;
-        const { core } = this.session;
-        if (pageId && how.archives) {
-            await core
-                .send(ArchiveTransientPage({ workspaceId: this.request.workspaceId, pageId, spaceId: this.spaceId }))
-                .catch(() => undefined);
+        const { core, shellWindowId } = this.session;
+        const offered = this.request.pageId;
+        const claimed = offered && core.state.adoptedWindows.get(offered)?.shellWindowId === shellWindowId;
+        const pageId = this.ownedPageId ?? (claimed ? offered : null);
+        if (pageId) {
+            // Native dispatches run in order, even if an intent's reply never returns.
+            if (how.archives)
+                void core
+                    .send(
+                        ArchiveTransientPage({ workspaceId: this.request.workspaceId, pageId, spaceId: this.spaceId }),
+                    )
+                    .catch(() => undefined);
+            void this.release(pageId);
         }
-        if (pageId) this.release(pageId);
-        await this.shell.close({ returnsFocus: how.returnsFocus });
+        await this.shell.close({ returnsFocus: how.returnsFocus }).catch(() => undefined);
     }
 
-    private release(pageId: string): void {
-        void this.session.core.send(ReleasePage({ pageId, keepsState: false })).catch(() => undefined);
+    private async release(pageId: string): Promise<void> {
+        const { core, shellWindowId } = this.session;
+        await core.send(ReleaseQuickWindowPage({ pageId, shellWindowId })).catch(() => undefined);
     }
 
     // #endregion

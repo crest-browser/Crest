@@ -1,4 +1,5 @@
 import {
+    CancelQuitPreparation,
     ChangeResponder,
     type CloseReady,
     messageOfRejection,
@@ -6,7 +7,7 @@ import {
     type PromptSettled,
     type QuitWithDownloadsAsked,
 } from "@crest/contracts";
-import { CoreRejection } from "@crest/core-client";
+import { CoreRejection, type CrestCore, type ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { WindowNotices } from "../WindowNotices";
@@ -22,8 +23,8 @@ import type { QuitQuestions } from "./prompts/QuitQuestions.svelte";
 export class QuitPreparation extends ChangeResponder {
     // #region Variables
 
-    private readonly requestId = crypto.randomUUID();
-    private readonly questions: QuitQuestions;
+    private readonly requestId: string;
+    private readonly questions: QuitQuestions | null;
 
     /** Whether the core allows Crest to quit, once it has answered; null until then. */
     private allowed: boolean | null = null;
@@ -32,8 +33,9 @@ export class QuitPreparation extends ChangeResponder {
 
     // #region Constructors
 
-    private constructor(questions: QuitQuestions) {
+    private constructor(requestId: string, questions: QuitQuestions | null) {
         super();
+        this.requestId = requestId;
         this.questions = questions;
     }
 
@@ -44,7 +46,8 @@ export class QuitPreparation extends ChangeResponder {
     /** Asks the core of `session` whether Crest may quit, asking the person through `questions`. */
     public static async prepare(session: Session, questions: QuitQuestions): Promise<boolean> {
         const { core } = session;
-        const preparation = new QuitPreparation(questions);
+        // Using the window's identity lets a reloaded interface cancel its interrupted quit.
+        const preparation = new QuitPreparation(session.windowId, questions);
         // The answer can come with the intent's own changes, or later as pages
         // and the person answer, so the window listens before it asks.
         let stop = (): void => undefined;
@@ -64,7 +67,16 @@ export class QuitPreparation extends ChangeResponder {
             return false;
         } finally {
             stop();
+            if (preparation.allowed === null)
+                void core.send(CancelQuitPreparation({ requestId: preparation.requestId })).catch(() => undefined);
         }
+    }
+
+    /** A reloaded interface no longer has the decision that held its own native close. */
+    public static async cancelInterrupted(core: CrestCore, shell: ShellTransport, windowId: string): Promise<void> {
+        const previous = new QuitPreparation(windowId, null);
+        for (const change of await core.send(CancelQuitPreparation({ requestId: windowId }))) previous.respond(change);
+        if (previous.allowed === false) await shell.cancelClose();
     }
 
     // #endregion
@@ -72,11 +84,11 @@ export class QuitPreparation extends ChangeResponder {
     // #region Actions - Answers
 
     public override quitWithDownloadsAsked(change: QuitWithDownloadsAsked): void {
-        if (change.requestId === this.requestId) this.questions.askDownloads(change);
+        if (change.requestId === this.requestId) this.questions?.askDownloads(change);
     }
 
     public override promptSettled(change: PromptSettled): void {
-        this.questions.settle(change.promptId);
+        this.questions?.settle(change.promptId);
     }
 
     public override closeReady(change: CloseReady): void {
