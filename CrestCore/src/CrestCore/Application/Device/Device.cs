@@ -181,7 +181,10 @@ internal sealed partial class Device {
         lock (gate) {
             if (!workspaces.Remove(workspaceId)) return;
             closed = [.. open.Values.Where(window => window.WorkspaceId == workspaceId)];
-            foreach (var window in closed) open.Remove(window.Id);
+            foreach (var window in closed) {
+                open.Remove(window.Id);
+                published.Remove(window.Id);
+            }
         }
         foreach (var window in closed) announce(new WindowClosed(window.Id));
         ForgetPassingSiteZoom();

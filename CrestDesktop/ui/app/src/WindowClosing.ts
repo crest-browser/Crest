@@ -1,5 +1,5 @@
-import { CloseWindow, CloseWorkspace, ReleasePage, RememberWindowsForLaunch } from "@crest/contracts";
-import type { ShellCloseReason, ShellTransport } from "@crest/core-client";
+import { ClosePrivateWindowWorkspace, CloseWindow, ReleasePage, RememberWindowsForLaunch } from "@crest/contracts";
+import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./Session";
 import { Quitting } from "./shell/Quitting";
@@ -41,6 +41,7 @@ export class WindowClosing {
      */
     public throughCore(): void {
         this.shell.onCloseRequested = (last, stack, pages, reason): void => {
+            if (this.session.closing.current) return;
             // A window still showing Setup has opened nothing for the core to close;
             // the unfinished draft starts over at the next launch, as on the Mac.
             if (this.session.setup.current) {
@@ -57,7 +58,9 @@ export class WindowClosing {
     }
 
     private async releaseWindow(last: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
-        await this.releasePages(pages);
+        // Dispatch every step even if one page's reply is lost. The host
+        // processes these requests in the order the interface sends them.
+        void this.releasePages(pages);
         await this.session.core.send(
             last
                 ? RememberWindowsForLaunch({ windowIds: stack.map((id) => id.toLowerCase()) })
@@ -79,23 +82,28 @@ export class WindowClosing {
      * stays open, and only then does closing it quit Crest.
      */
     public endingPrivateBrowsing(): void {
-        this.shell.onCloseRequested = (_last, stack, pages, reason): void => {
-            if (this.asksToQuit(stack.length === 0, reason)) return;
+        this.shell.onCloseRequested = (_last, stack, _pages, reason): void => {
+            if (this.session.closing.current || this.asksToQuit(stack.length === 0, reason)) return;
             this.session.closing.current = true;
-            const { core, workspaceId } = this.session;
-            const spaces = core.state.workspaces.get(workspaceId)?.spaces.values() ?? [];
-            const profiles = [...spaces].map((space) => space.profileId);
-            void this.endPrivateBrowsing(pages)
-                .catch(() => undefined)
-                .finally(() => void this.shell.close({ releasesProfiles: profiles }));
+            void WindowClosing.endPrivateBrowsing(this.shell, this.session.core, this.session.shellWindowId);
         };
     }
 
-    private async endPrivateBrowsing(pages: readonly string[]): Promise<void> {
-        const { core, windowId, workspaceId } = this.session;
-        await this.releasePages(pages);
-        await core.send(CloseWindow({ windowId }));
-        await core.send(CloseWorkspace({ workspaceId }));
+    /** Ends the core's private session even during a boot that did not finish. */
+    public static async endPrivateBrowsing(
+        shell: ShellTransport,
+        core: CrestCore | null,
+        windowId: string,
+    ): Promise<void> {
+        if (core) {
+            const close = ClosePrivateWindowWorkspace({ windowId });
+            // The core operation is idempotent, including after a lost response.
+            await core
+                .send(close)
+                .catch(() => core.send(close))
+                .catch(() => undefined);
+        }
+        await shell.close().catch(() => undefined);
     }
 
     // #endregion
@@ -120,8 +128,11 @@ export class WindowClosing {
     // #region Actions - Pages
 
     private async releasePages(pages: readonly string[]): Promise<void> {
-        for (const pageId of pages)
-            await this.session.core.send(ReleasePage({ pageId: pageId.toLowerCase(), keepsState: false }));
+        await Promise.allSettled(
+            pages.map((pageId) =>
+                this.session.core.send(ReleasePage({ pageId: pageId.toLowerCase(), keepsState: false })),
+            ),
+        );
     }
 
     // #endregion

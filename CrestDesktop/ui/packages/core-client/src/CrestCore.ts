@@ -100,10 +100,11 @@ export class CrestCore {
     public static async restoreRecoveryCheckpoint(
         shell: ShellTransport,
         configuration: AppConfiguration,
+        signal?: AbortSignal,
     ): Promise<void> {
         const writer = new WireWriter();
         writeAppConfiguration(writer, configuration);
-        const reply = await shell.restoreSession(fingerprint, writer.toBytes());
+        const reply = await shell.restoreSession(fingerprint, writer.toBytes(), signal);
         ReplyStatus.from(reply.status).verify(reply, "Restoring the recovery checkpoint");
     }
 
@@ -117,10 +118,10 @@ export class CrestCore {
     // #region Actions - Messages
 
     /** Sends an intent and answers the changes it published, which the read model already holds. */
-    public async send(intent: Intent): Promise<readonly Change[]> {
+    public async send(intent: Intent, signal?: AbortSignal): Promise<readonly Change[]> {
         const writer = new WireWriter();
         writeIntent(writer, intent);
-        return this.applyBatch(await this.transport.dispatch(writer.toBytes()), intent.$kind);
+        return this.applyBatch(await this.transport.dispatch(writer.toBytes(), signal), intent.$kind);
     }
 
     /**
@@ -156,12 +157,12 @@ export class CrestCore {
      * Asks a page's engine for view work directly, as `EnginePage` does on the
      * Mac: reload, find, zoom, the page's icon. The core never sees it.
      */
-    public async request<R extends PageRequest>(request: R): Promise<AnswerOfPageRequest<R>> {
+    public async request<R extends PageRequest>(request: R, signal?: AbortSignal): Promise<AnswerOfPageRequest<R>> {
         if (!this.transport.request)
             throw new CoreFailure(-1, `${request.$kind}: this host has no direct path to pages`);
         const writer = new WireWriter();
         writePageRequest(writer, request);
-        const reply = await this.transport.request(writer.toBytes());
+        const reply = await this.transport.request(writer.toBytes(), signal);
         ReplyStatus.from(reply.status).verifyOk(reply, request.$kind);
         return UnreadableReply.read(request.$kind, reply.bytes, (reader) => readPageRequestAnswer(request, reader));
     }
