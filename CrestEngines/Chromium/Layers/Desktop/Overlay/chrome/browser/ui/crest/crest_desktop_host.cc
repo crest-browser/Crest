@@ -420,6 +420,11 @@ void DesktopHost::CloseCore() {
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
+#if BUILDFLAG(IS_WIN)
+  // Each launch carrying links has its own source or clears the previous one.
+  // Record it before showing a Crest frame can change the foreground window.
+  if (!urls.empty() && !quitting_) launch_source_ = ForeignForegroundWindow();
+#endif
   if (!started_) {
     // The first launch: the window it is about to open takes them.
     launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
@@ -443,9 +448,6 @@ bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
   }
   // The interface decides what comes forward: the window a link opens in, or
   // a Quick Window over the app the person was in, which is kept for it.
-#if BUILDFLAG(IS_WIN)
-  launch_source_ = ForeignForegroundWindow();
-#endif
   DeliverLaunchOpens();
   return true;
 }
