@@ -179,6 +179,13 @@ internal sealed partial class Device {
                 .ToHashSet();
     }
 
+    /// The windows whose on-screen cards include the tab, including a shared pinned tab.
+    internal Guid[] WindowsShowingTab(Guid workspaceId, Guid tabId) {
+        if (Attached(workspaceId)?.Current is not { } session) return [];
+        lock (gate) return [.. open.Values.Where(window => window.WorkspaceId == workspaceId
+            && window.OnScreen(session).Contains(tabId)).Select(window => window.Id)];
+    }
+
     /// Whether a window over the workspace shows `tabId` of `spaceId` on
     /// screen: the Space is the one it shows, and it shows the tab or another
     /// member of the tab's split.

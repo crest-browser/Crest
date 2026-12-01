@@ -171,12 +171,13 @@ public sealed partial class BrowserContractsTests {
         var request = Guid.NewGuid();
         var alert = Guid.NewGuid();
         var leave = Guid.NewGuid();
-        desk.App.Send(new PrepareToClosePages(request, [desk.Hidden]));
-        Assert.Equal(new CheckBeforeUnload(desk.Hidden), desk.Binding.Commands[^1]);
         desk.App.Report(desk.Engine, new ScriptDialogOpened(alert, desk.Hidden, Dialog(JavaScriptDialogKind.Alert)));
         desk.App.Report(desk.Engine, new ScriptDialogOpened(leave, desk.Hidden, Dialog(JavaScriptDialogKind.BeforeUnload)));
         desk.App.Drain();
 
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Contains(new ClosePageAsked(desk.Hidden), desk.App.Send(new PrepareToClosePages(request, [desk.Hidden])));
+        Assert.Equal(new CheckBeforeUnload(desk.Hidden), desk.Binding.Commands[^1]);
         Assert.Equal([leave], desk.Waiting(desk.Window));
         Assert.Empty(desk.Waiting(desk.Other));
         var answer = new AnswerScriptDialog(leave, Accepted: false, Text: null);
@@ -756,10 +757,11 @@ public sealed partial class BrowserContractsTests {
         Step(typeof(SpaceLockChanged), () => desk.App.Send(new LockSpace(desk.First)));
 
         // The review's own changes are proven with an extension host below,
-        // and a window closing with a download's question that moves.
+        // and a window closing with a download's question that moves. The
+        // Windows-only prepared close is exercised with a hidden question.
         Assert.Equal(names.Where(name => !proven.Contains(name)).Select(name => name.Name).Order(),
-            new[] { nameof(ExtensionInstallChanged), nameof(InstalledExtensionsChanged), nameof(SpacesChanged), nameof(WorkspaceChanged),
-                nameof(WindowClosed) }.Order());
+            new[] { nameof(ClosePageAsked), nameof(CloseReady), nameof(ExtensionInstallChanged), nameof(InstalledExtensionsChanged),
+                nameof(SpacesChanged), nameof(WorkspaceChanged), nameof(WindowClosed) }.Order());
 
         // Something the query does not name leaves the answer as it was.
         var unchanged = Printed(desk.Queue(desk.Window));

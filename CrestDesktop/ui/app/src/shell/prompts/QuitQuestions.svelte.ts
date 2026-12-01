@@ -3,14 +3,18 @@ import {
     AnswerWindowPrompt,
     AppPreferenceOwnerOf,
     AppPreferenceSwitch,
+    messageOfRejection,
     type QuitWithDownloadsAsked,
     SetAppPreferenceSwitch,
 } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
 import { QuitConfirmation } from "./QuitConfirmation.svelte";
 import type { QuitQuestion } from "./QuitQuestion";
 import { QuitWithDownloads } from "./QuitWithDownloads";
+import { SettledQuitQuestion } from "./SettledQuitQuestion";
 
 /**
  * The questions quitting asks in the window that quits, which the window's
@@ -23,6 +27,7 @@ export class QuitQuestions {
 
     private readonly session: Session;
     private asked = $state.raw<QuitQuestion | null>(null);
+    private answering: QuitWithDownloads | null = null;
     /** Settles the confirmation that shows, with whether Crest quits. */
     private confirming: ((quits: boolean) => void) | null = null;
 
@@ -83,12 +88,25 @@ export class QuitQuestions {
     }
 
     /** The person answered `question`, which the core hears from this window. */
-    public answerDownloads(question: QuitWithDownloads, quits: boolean): void {
-        if (this.asked !== question) return;
-        this.asked = null;
+    public async answerDownloads(question: QuitWithDownloads, quits: boolean): Promise<void> {
+        if (this.asked !== question || this.answering === question) return;
+        this.answering = question;
         const { core, windowId } = this.session;
         const answer = AnswerQuitWithDownloads({ promptId: question.asked.promptId, quits });
-        void core.sendQuietly(AnswerWindowPrompt({ windowId, answer }));
+        try {
+            await core.send(AnswerWindowPrompt({ windowId, answer }));
+            this.settle(answer.promptId);
+        } catch (error) {
+            if (error instanceof CoreRejection) {
+                if (new SettledQuitQuestion().respond(error.rejection)) this.settle(answer.promptId);
+                else {
+                    const message = messageOfRejection(error.rejection);
+                    if (message) WindowNotices.shared.postFailure(message);
+                }
+            }
+        } finally {
+            if (this.answering === question) this.answering = null;
+        }
     }
 
     /** The core settled the prompt `promptId` names, which puts its question away. */

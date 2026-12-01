@@ -14,6 +14,7 @@ public sealed record PageCrashed(Guid PageId, string Domain, long Code) : PageEv
     /// shows it.
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
         if (page.Phase != PagePhase.Live) return;
+        turn.Closing.PageStopped(page.Id, turn.Changes);
         var recovers = false;
         pages.Update(page, turn.Changes, () => recovers = page.Crash(pages.IsShown(page), Domain, Code));
         if (recovers) turn.Issue(page.Engine, new RecoverPage(page.Id));

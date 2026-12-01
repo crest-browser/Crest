@@ -1,5 +1,7 @@
 import { untrack } from "svelte";
 
+import { CoreStatus } from "@crest/core-client";
+
 import type { Session } from "../Session";
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -11,6 +13,12 @@ import type { WindowSpaceState } from "./WindowSpaceState.svelte";
  * open to the person. The core then adopts it as a Quick Window's page.
  */
 export class ProfilePlacements {
+    // #region Static Variables
+
+    private static readonly retryDelay = 1000;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -26,6 +34,9 @@ export class ProfilePlacements {
         this.session = session;
         this.projection = projection;
         $effect(() => this.tell());
+        $effect(() => () => {
+            this.sent = null;
+        });
     }
 
     // #endregion
@@ -46,10 +57,15 @@ export class ProfilePlacements {
             if (text === this.sent?.text) return;
             const sending = { text };
             this.sent = sending;
-            void shell.placements(spaces).catch(() => {
-                if (this.sent === sending) this.sent = null;
-            });
+            void this.send(spaces, sending);
         });
+    }
+
+    private async send(spaces: ReadonlyMap<string, string>, sending: { readonly text: string }): Promise<void> {
+        if (this.sent !== sending) return;
+        const reply = await this.session.shell?.placements(spaces).catch(() => null);
+        if (reply?.status === CoreStatus.ok || this.sent !== sending) return;
+        setTimeout(() => void this.send(spaces, sending), ProfilePlacements.retryDelay);
     }
 
     // #endregion

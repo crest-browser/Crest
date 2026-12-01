@@ -309,6 +309,17 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return elsewhere;
     }
 
+    /// Releases the page the issuing window put away unless another window
+    /// still shows that same engine page through the workspace.
+    internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
+        var page = PageShowing(putAway.WorkspaceId, putAway.WindowId, putAway.TabId);
+        if (page is null) return;
+        var otherWindows = device.WindowsShowingTab(putAway.WorkspaceId, putAway.TabId)
+            .Where(window => window != putAway.WindowId).ToArray();
+        if (otherWindows.Any(window => ReferenceEquals(PageShowing(putAway.WorkspaceId, window, putAway.TabId), page))) return;
+        new ReleasePage(page.Id, putAway.KeepsState).Apply(this, turn);
+    }
+
     #endregion
 
     #region Actions - Reports
@@ -339,8 +350,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.State != before) changes.Publish(new PageChanged(page.State));
     }
 
-    internal void Enter(Page page, PagePhase next, ChangeFeed changes) {
-        if (page.Enter(next)) changes.Publish(new PageChanged(page.State));
+    internal bool Enter(Page page, PagePhase next, ChangeFeed changes) {
+        if (!page.Enter(next)) return false;
+        changes.Publish(new PageChanged(page.State));
+        return true;
     }
 
     /// Applies a page's edit to the session of the workspace it lives in; a
@@ -582,6 +595,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The core hosts `page` from now on.
     internal void Add(Page page) {
         page.PublishesSiteControlDocument = device.Platform.PublishesSiteControlDocuments;
+        page.RenewsCrashBudgetOnLoadFinish = device.Platform.Pages.RenewsCrashBudgetOnLoadFinish;
         open[page.Id] = page;
     }
 

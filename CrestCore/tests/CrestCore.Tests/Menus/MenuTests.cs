@@ -579,6 +579,7 @@ public sealed partial class BrowserContractsTests {
         static IReadOnlyList<MenuChoice> Leading(PageContentMenuAnswer answer) => [.. Choosable(answer.Leading).Select(row => row.Choice)];
 
         using (var mac = MenuFixture.Build()) {
+            mac.Device.Send(new ShowTab(mac.Window, mac.Space, mac.Shown));
             var answer = mac.Device.Query(new PageContentMenu(mac.Window, mac.Page, link, "crest"));
             Assert.True(answer.LeadsWithNewTab);
             Assert.Equal([
@@ -600,6 +601,7 @@ public sealed partial class BrowserContractsTests {
             Assert.Empty(mac.Choose(new PageContentMenuChoice(mac.Page, "javascript:alert(1)", null, PageContentMenuAction.Peek)));
         }
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
+            windows.Device.Send(new ShowTab(windows.Window, windows.Space, windows.Shown));
             var answer = windows.Device.Query(new PageContentMenu(windows.Window, windows.Page, link, SelectionText: null));
             Assert.Equal([
                 new PageContentMenuChoice(windows.Page, link, null, PageContentMenuAction.Peek),
@@ -609,6 +611,9 @@ public sealed partial class BrowserContractsTests {
             var quick = Assert.IsType<PlatformActionRequested>(Assert.Single(
                 windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace))));
             Assert.Equal(new OpenQuickWindow(windows.OtherSpace, link), quick.Action);
+            windows.Device.Send(new ShowTab(windows.Window, windows.Space, windows.Filed));
+            Assert.Empty(windows.Choose(Leading(answer)[0]));
+            Assert.Empty(windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace)));
         }
     }
 

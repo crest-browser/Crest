@@ -8,6 +8,14 @@ namespace CrestCore.Contracts;
 /// on its own, and by the rules every selection answers to: see
 /// `SelectionChanged`, `IncompleteSplit` and `SelectionHoldsFolders`.
 public sealed record CloseTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection) : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) =>
+        CommitDismissing(app, changes, WindowId,
+            workspace => workspace.Selecting(workspace.Current, WindowId, SpaceId, Selection).Selected.MemberIds);
+
+    #endregion
+
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {

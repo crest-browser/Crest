@@ -10,14 +10,17 @@ namespace CrestCore.Application;
 /// after it agreed voids the answer. Quitting with downloads in progress then
 /// asks the person, and a quit allowed tells the device, whose windows then
 /// stay the ones the next launch reopens.
-internal sealed class ClosePreparations(Device device, Pages pages, Downloads downloads, DataDeletions deletions, IIdSource ids) {
+internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads, DataDeletions deletions,
+    IIdSource ids) {
     #region Types
 
-    internal sealed class Preparation(Guid requestId, bool quits, IEnumerable<Guid> pageIds, Action<bool, ChangeFeed>? completion) {
+    internal sealed class Preparation(Guid requestId, bool quits, IReadOnlyList<Guid> pageIds, Action<bool, ChangeFeed>? completion) {
         public Action<bool, ChangeFeed>? Completion { get; } = completion;
         public Guid RequestId { get; } = requestId;
         public bool Quits { get; } = quits;
         public bool Canceled { get; set; }
+        /// All pages covered by the close, even when they could not be asked at first.
+        public IReadOnlyList<Guid> Pages { get; } = pageIds;
         /// The pages still to ask, in order.
         public Queue<Guid> Pending { get; } = new(pageIds);
         /// Each page asked, with how many documents it had shown when asked.
@@ -111,6 +114,8 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
                 if (!tabIds.SetEquals(targets(workspace)) || !pageIds.SetEquals(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
                     return;
                 commit(answer);
+            } catch (Rejected error) when (error.Rejection is SaveFailed) {
+                answer.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
             } catch (Rejected) {
                 // The Space or selection no longer permits the dismissal.
             }
@@ -190,7 +195,14 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
         ArgumentNullException.ThrowIfNull(issue);
         if (underway?.Awaiting is not { } pageId || Asking(pageId) is not null) return;
         underway.Awaiting = null;
+        underway.Asked.Remove(pageId);
         Advance(changes, issue);
+    }
+
+    /// A renderer that stopped cannot answer for its old document. Abort the
+    /// close so an automatic recovery cannot make that document's choice.
+    internal void PageStopped(Guid pageId, ChangeFeed changes) {
+        if (underway?.Awaiting == pageId) Finish(allowed: false, changes);
     }
 
     #endregion
@@ -210,10 +222,12 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
             if (Asking(pageId) is not { } page) continue;
             preparation.Awaiting = page.Id;
             preparation.Asked[page.Id] = page.Documents;
+            if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id))
+                changes.Publish(new ClosePageAsked(page.Id));
             issue(page.Engine, new CheckBeforeUnload(page.Id));
             return;
         }
-        if (preparation.Asked.Any(asked => pages.Hosted(asked.Key) is { } page && page.Documents != asked.Value)) {
+        if (!StillAgreed(preparation)) {
             Finish(allowed: false, changes);
             return;
         }
@@ -229,11 +243,16 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
     internal void Finish(bool allowed, ChangeFeed changes) {
         var preparation = underway!;
         underway = null;
+        allowed = allowed && StillAgreed(preparation);
         if (preparation.Quits && allowed) device.AcceptQuit();
         if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
         if (preparation.Completion is { } completion) completion(allowed, changes);
         else if (!preparation.Canceled) changes.Publish(new CloseReady(preparation.RequestId, allowed));
     }
+
+    private bool StillAgreed(Preparation preparation) => preparation.Pages.All(pageId =>
+        Asking(pageId) is not { } page
+            || preparation.Asked.TryGetValue(pageId, out long document) && document == page.Documents);
 
     /// A live page, which its engine can ask.
     private Page? Asking(Guid pageId) => pages.Hosted(pageId) is { } page && page.Phase == PagePhase.Live ? page : null;

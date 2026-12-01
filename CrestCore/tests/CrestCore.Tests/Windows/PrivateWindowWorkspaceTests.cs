@@ -16,6 +16,8 @@ public sealed partial class BrowserContractsTests {
         var first = Assert.Single(app.Send(new OpenPrivateWindowWorkspace(frame)).OfType<WorkspaceOpened>());
         var space = Assert.Single(first.Session.Spaces);
         app.Send(new OpenWindow(frame, first.WorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.Empty(app.Query(new CatchUp()).Changes.OfType<WorkspaceOpened>());
+        Assert.Equal(first, Assert.Single(app.Query(new CatchUp(first.WorkspaceId)).Changes.OfType<WorkspaceOpened>()));
         app.Send(new CreateSpace(first.WorkspaceId, frame, Guid.NewGuid()));
         var untouched = app.Workspace(first.WorkspaceId).Current.Spaces[1].ProfileId;
         var quick = Guid.NewGuid();
@@ -34,6 +36,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new WindowClosed(frame), changes);
         Assert.False(app.Device.PublishedWindows.ContainsKey(frame));
         Assert.Contains(new WorkspaceClosed(first.WorkspaceId), changes);
+        Assert.Empty(app.Query(new CatchUp(first.WorkspaceId)).Changes.OfType<WorkspaceOpened>());
         var nextSpace = Assert.Single(next.Session.Spaces);
         Assert.NotEqual(space.ProfileId, nextSpace.ProfileId);
         var erasures = binding.Commands.OfType<EraseProfileData>().ToArray();

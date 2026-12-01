@@ -32,7 +32,6 @@ import { PopupWindowPresentation } from "./PopupWindowPresentation.svelte";
 import { ProfilePlacements } from "./ProfilePlacements.svelte";
 import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 import { ProtectedMediaNotices } from "./ProtectedMediaNotices.svelte";
-import { PutAwayPages } from "./PutAwayPages.svelte";
 import { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
@@ -247,7 +246,6 @@ export class BrowserWindowModel implements CardHost {
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         const reader = new WindowReaderMode(opened, projection);
-        new PutAwayPages(opened);
         new WindowPrompts(opened, windowQuestions, downloads);
         const commandContext = new WindowCommandContext(
             opened,

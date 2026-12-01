@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    PagePhase,
     PagePresentation,
     type PageState,
     ShowStartPage,
@@ -90,17 +91,31 @@ export class WindowSpaceState {
     /** The order the pager follows, compared by value. */
     private readonly spaceIds = $derived(this.spaces.map((candidate) => candidate.id).join());
 
-    /** The pages that still hold engine surfaces. */
-    public readonly pages = $derived(
-        [...this.session.state.pages.values()].filter((candidate) => candidate.phase.holdsEnginePage),
-    );
+    /** The pages this workspace's cards can show, including failed creations. */
+    public readonly pages = $derived.by(() => {
+        const { workspaceId, windowId, state } = this.session;
+        const pages = [...state.pages.values()].filter(
+            (candidate) =>
+                candidate.workspaceId === workspaceId &&
+                (candidate.phase.holdsEnginePage || candidate.phase === PagePhase.failed),
+        );
+        return pages.sort((left, right) => Number(right.windowId === windowId) - Number(left.windowId === windowId));
+    });
 
     /** The live page identity for each tab. */
     public readonly pagesByTab = $derived(
-        new Map(this.pages.flatMap((candidate) => (candidate.tabId ? [[candidate.tabId, candidate.id] as const] : []))),
+        new Map(
+            [...this.pages]
+                .reverse()
+                .flatMap((candidate) =>
+                    candidate.tabId && candidate.phase.holdsEnginePage
+                        ? [[candidate.tabId, candidate.id] as const]
+                        : [],
+                ),
+        ),
     );
 
-    /** The current tab’s live page. */
+    /** The current tab’s page. */
     public readonly page = $derived(this.pages.find((candidate) => candidate.tabId === this.shownTabId) ?? null);
 
     /** The tabs whose cards are asking for a live page. */

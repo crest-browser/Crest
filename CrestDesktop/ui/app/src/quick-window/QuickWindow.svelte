@@ -9,6 +9,7 @@
     import EmbeddedPage from "../shell/EmbeddedPage.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
+    import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import { SurfaceFocus } from "../shell/SurfaceFocus";
@@ -111,7 +112,12 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {#if !model.failureReplacesPage}
+            <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {/if}
+        {#if model.failure}
+            <PageFailureView subject={model.failure} passive={false} />
+        {/if}
     </div>
     <div class="quick-overlay">
         <Notices shell={model.shell} core={session.core} />

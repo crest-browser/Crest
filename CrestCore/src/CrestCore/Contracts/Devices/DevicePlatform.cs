@@ -138,7 +138,8 @@ public sealed class DevicePlatform {
             supportsPerformanceSettings: true,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
-            tracksOfferedWindowHandoffs: false));
+            tracksOfferedWindowHandoffs: false,
+            renewsCrashBudgetOnLoadFinish: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -272,7 +273,8 @@ public sealed class DevicePlatform {
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
-            tracksOfferedWindowHandoffs: false));
+            tracksOfferedWindowHandoffs: false,
+            renewsCrashBudgetOnLoadFinish: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -406,7 +408,8 @@ public sealed class DevicePlatform {
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: false,
             requiresReaderFacts: true,
-            tracksOfferedWindowHandoffs: true),
+            tracksOfferedWindowHandoffs: true,
+            renewsCrashBudgetOnLoadFinish: false),
         verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];

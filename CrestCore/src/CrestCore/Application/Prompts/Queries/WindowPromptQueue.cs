@@ -23,6 +23,8 @@ namespace CrestCore.Contracts;
     typeof(DownloadApprovalAsked),
     typeof(DownloadDestinationAsked),
     typeof(PromptSettled),
+    typeof(ClosePageAsked),
+    typeof(CloseReady),
     typeof(DownloadPreferencesChanged),
     typeof(ExtensionInstallChanged),
     typeof(InstalledExtensionsChanged),

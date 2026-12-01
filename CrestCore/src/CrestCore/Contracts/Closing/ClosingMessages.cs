@@ -7,6 +7,9 @@ namespace CrestCore.Contracts;
 /// agreed to stop the downloads in progress.
 public sealed record CloseReady(Guid RequestId, bool Allowed) : Change;
 
+/// A close preparation is now waiting on a page with a pending question.
+public sealed record ClosePageAsked(Guid PageId) : Change;
+
 #endregion
 
 #region Rejections

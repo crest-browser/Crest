@@ -3,9 +3,11 @@ import { SvelteMap } from "svelte/reactivity";
 import {
     EnginePresentationResponder,
     type PageNavigationCommitted,
+    PagePhase,
     type PageViewClosed,
     type PageViewReady,
     type PageViewUnavailable,
+    RetryPageCreation,
 } from "@crest/contracts";
 
 import { Browsing } from "../../core/Browsing";
@@ -22,6 +24,7 @@ export class WindowProcessFailures extends EnginePresentationResponder {
     // #region Variables
 
     private readonly browsing: Browsing;
+    private readonly session: Session;
     private readonly failed = new SvelteMap<string, PageViewUnavailable>();
 
     // #endregion
@@ -31,6 +34,7 @@ export class WindowProcessFailures extends EnginePresentationResponder {
     /** Starts with no failed pages, for the window `session` opens. */
     public constructor(session: Session) {
         super();
+        this.session = session;
         this.browsing = new Browsing(session);
     }
 
@@ -40,7 +44,7 @@ export class WindowProcessFailures extends EnginePresentationResponder {
 
     /** Whether the page `pageId` shows its process failure. */
     public has(pageId: string): boolean {
-        return this.failed.has(pageId);
+        return this.session.state.pages.get(pageId)?.phase === PagePhase.failed || this.failed.has(pageId);
     }
 
     // #endregion
@@ -49,6 +53,10 @@ export class WindowProcessFailures extends EnginePresentationResponder {
 
     /** Tries again to show the page, as the Mac's `BrowserPage.retryAfterProcessFailure` does. */
     public async retry(pageId: string): Promise<void> {
+        if (this.session.state.pages.get(pageId)?.phase === PagePhase.failed) {
+            await this.session.core.sendQuietly(RetryPageCreation({ pageId })).catch(() => undefined);
+            return;
+        }
         const failure = this.failed.get(pageId);
         if (!failure) return;
         const reloaded = await this.browsing.reload(pageId).catch(() => false);
