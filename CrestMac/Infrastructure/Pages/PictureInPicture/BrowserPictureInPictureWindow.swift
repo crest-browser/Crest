@@ -208,7 +208,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
         hidesOnDeactivate = false
         acceptsMouseMovedEvents = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .participatesInCycle, .canJoinAllApplications]
+        // Mission Control can hide the hosted video while animating ordinary
+        // windows. Keep the floating panel visible through desktop switches.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .participatesInCycle, .canJoinAllApplications]
         isMovable = false
         isOpaque = false
         backgroundColor = .clear

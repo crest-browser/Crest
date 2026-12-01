@@ -65,7 +65,10 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 protocol BrowserPagePictureInPictureController: AnyObject {
     var canRestoreSource: Bool { get }
     var protectsPageResidency: Bool { get }
-    func requestAutomaticEntry(for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger)
+    func requestAutomaticEntry(
+        for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger,
+        authorize: @escaping @MainActor () -> Bool
+    )
     func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void)
     func navigationDidCommit()
     func nativePresentationDidChange(isActive: Bool)

@@ -54,12 +54,9 @@ struct BrowserWebPageSurface: View {
             }
             .accessibilityLabel(page.live.title.isEmpty ? "Web page" : page.live.title)
             .opacity(revealsWebContent ? 1 : 0)
-            // The page fades in over its loading screen; one already showing,
-            // as a tab switched back to is, stays put.
-            .animation(
-                revealsWebContent ? CrestMotion.contentReveal.unlessReducingMotion(reduceMotion) : nil,
-                value: revealsWebContent
-            )
+            // Make the painted page available in the same update that
+            // retires the cover. Only the cover animates the reveal.
+            .animation(nil, value: revealsWebContent)
 
             BrowserPageLoadingPresentation(page: page, revealsWebContent: revealsWebContent)
 
@@ -194,117 +191,5 @@ struct BrowserWebPageSurface: View {
     /// aimed at with a finger.
     private var capabilities: BrowserInteractionCapabilities {
         BrowserInteractionCapabilities()
-    }
-}
-
-private struct BrowserPageLoadingPresentation: View {
-    /// How long a page's first load runs before the surface says it is
-    /// opening. A load that finishes sooner shows only the subtle top hairline,
-    /// going straight to the painted page without flashing centered status text.
-    private static let initialLoadingStatusDelay: Duration = .milliseconds(400)
-    private static let topProgressHeight: CGFloat = 2
-
-    let page: BrowserPage
-    /// Whether the page shows in front of this presentation yet.
-    let revealsWebContent: Bool
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.spaceChromeAccent) private var spaceAccent
-
-    /// Whether the first load has run long enough to say the page is opening.
-    @State private var initialStatusIsDue = false
-
-    private var showsDelayedStatus: Bool {
-        showsInitialStatus && initialStatusIsDue
-    }
-
-    private var loadingProgress: CGFloat {
-        BrowserPageSurfacePresentation.loadingProgress(
-            estimatedProgress: page.estimatedProgress,
-            isNavigating: showsInitialStatus
-        )
-    }
-
-    var body: some View {
-        ZStack(alignment: .top) {
-            GeometryReader { geometry in
-                Rectangle()
-                    .fill(spaceAccent ?? CrestBrandTheme.accent)
-                    .frame(width: geometry.size.width * loadingProgress, height: Self.topProgressHeight)
-                    .animation(
-                        CrestMotion.loadingProgress.unlessReducingMotion(reduceMotion),
-                        value: loadingProgress
-                    )
-            }
-            .frame(height: Self.topProgressHeight)
-            .opacity(showsInitialStatus ? 1 : 0)
-            .animation(
-                CrestMotion.contentReveal.unlessReducingMotion(reduceMotion),
-                value: showsInitialStatus
-            )
-
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay {
-                    initialStatus
-                        .opacity(showsDelayedStatus ? 1 : 0)
-                        .scaleEffect(showsDelayedStatus || reduceMotion ? 1 : CrestMotion.entranceScale)
-                        .animation(
-                            CrestMotion.surface.unlessReducingMotion(reduceMotion),
-                            value: showsDelayedStatus
-                        )
-                        .accessibilityHidden(!showsDelayedStatus)
-                }
-        }
-        .task(id: showsInitialStatus) {
-            initialStatusIsDue = false
-            guard showsInitialStatus else { return }
-            try? await Task.sleep(for: Self.initialLoadingStatusDelay)
-            guard !Task.isCancelled else { return }
-            initialStatusIsDue = true
-        }
-        .allowsHitTesting(false)
-    }
-
-    private var initialStatus: some View {
-        VStack(spacing: BrowserWebPageSurfaceMetrics.initialLoadingSpacing) {
-            ProgressView()
-                .controlSize(.small)
-                .accessibilityHidden(true)
-            openingLabel
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("browser-initial-loading-status")
-    }
-
-    private var openingLabel: Text {
-        guard let host = page.live.displayURL?.host(), !host.isEmpty else {
-            return Text(
-                "Opening page…",
-                comment: "Initial status while a web page begins navigating."
-            )
-        }
-        return Text(
-            "Opening \(host)…",
-            comment: "Initial page loading status; the value is the destination host."
-        )
-    }
-
-    private var isNavigating: Bool {
-        // Same-document destinations can remain pending without a WebKit load.
-        // Only use the destination to bridge a fresh page's initial loading gap.
-        page.live.isLoading || (page.live.pendingNavigationURL != nil && page.committedNavigationCount == 0)
-    }
-
-    private var hasFailure: Bool {
-        page.live.failure != nil || page.webContentFailureMessage != nil
-    }
-
-    /// Whether the page is still opening: its first load runs, or its first
-    /// document committed but has not painted yet.
-    private var showsInitialStatus: Bool {
-        !revealsWebContent && (isNavigating || page.committedNavigationCount > 0) && !hasFailure
     }
 }

@@ -5,18 +5,20 @@ extension BrowserPagePool {
 
     /// Entering a Space restores resident cards, but does not open its
     /// remembered unloaded tabs on the person's behalf.
-    func selectSpace(in browser: BrowserStore) {
-        guard let space = browser.shownSpace else {
+    func selectSpace(accessController: BrowserSpaceAccessController) {
+        guard let space = browser.shownSpace, !accessController.isLocked(space) else {
             deactivatePagePresentation()
+            return
+        }
+        if browser.consumeMovedTabActivation() || restoreAutomaticallyFloatedVideo(in: space) {
+            select()
             return
         }
         guard let tab = browser.shownTab else {
             leavePagePresentation()
             return
         }
-        if browser.consumeMovedTabActivation() {
-            select()
-        } else if requiresStartPageOnEntry(to: space) {
+        if requiresStartPageOnEntry(to: space) {
             browser.presentStartPageForSpaceEntry()
             leavePagePresentation()
         } else if tab.surface == .startPage && browser.cards(in: space).count < 2 {
@@ -24,6 +26,20 @@ extension BrowserPagePool {
         } else {
             select()
         }
+    }
+
+    /// An automatic player follows its tab back into the window when its
+    /// Space returns, even if the Space remembered a different tab.
+    private func restoreAutomaticallyFloatedVideo(in space: SpaceModel) -> Bool {
+        guard BrowserAppPreferenceStore.shared.redocksVideoOnFocus,
+            let page = BrowserPictureInPicturePresenter.automaticallyFloatedPage,
+            let source = page.corePage.state, source.windowID == windowID, source.spaceID == space.id,
+            let tabID = source.tabID, !runtimeStore.isPresented(tabID, outside: windowID),
+            residentPage(
+                matching: BrowserTabRuntimeAssignment(
+                    tabID: tabID, spaceID: space.id, profileID: space.profileID)) === page
+        else { return false }
+        return browser.activateSessionTab(tabID, in: space.id)
     }
 
     /// The retained content strip asks the same question as selection, without
