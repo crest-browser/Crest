@@ -102,6 +102,10 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
+#if BUILDFLAG(IS_WIN)
+#include "chrome/browser/webshare/win/share_operation.h"
+#endif
+
 namespace crest {
 
 namespace {
@@ -1189,6 +1193,42 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     ShowCertificateViewerForClientAuth(contents, contents->GetTopLevelNativeWindow(), certificate.get());
     return {CREST_OK, {}};
   }
+#if BUILDFLAG(IS_WIN)
+  if (op == "share") {
+    content::WebContents* contents = web_ui()->GetWebContents();
+    const std::string title = StringAt(arguments, 2);
+    const std::string text = StringAt(arguments, 3);
+    const std::string address = StringAt(arguments, 4);
+    const GURL url(address);
+    const auto files = base::JSONReader::ReadList(StringAt(arguments, 5),
+                                                 base::JSON_PARSE_RFC);
+    if (!host.FrameForContents(contents) || !files ||
+        (!address.empty() && !url.is_valid()) ||
+        (text.empty() && address.empty() && files->empty())) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    std::vector<base::FilePath> paths;
+    for (const base::Value& file : *files) {
+      const std::string* destination = file.GetIfString();
+      base::FilePath path = destination ? DownloadPath(*destination)
+                                        : base::FilePath();
+      if (path.empty()) return {CREST_INVALID_ARGUMENT, {}};
+      paths.push_back(std::move(path));
+    }
+    auto sharing =
+        std::make_unique<webshare::ShareOperation>(title, text, url, contents);
+    auto* operation = sharing.get();
+    operation->RunWithPaths(
+        std::move(paths),
+        base::BindOnce(
+            [](std::unique_ptr<webshare::ShareOperation> ownership,
+               blink::mojom::ShareError result) {
+              VLOG(1) << "Windows share result: " << static_cast<int>(result);
+            },
+            std::move(sharing)));
+    return {CREST_OK, {}};
+  }
+#endif
   if (op == "openDownload" || op == "showDownload") {
     const base::FilePath path = DownloadPath(StringAt(arguments, 2));
     if (path.empty()) return {CREST_INVALID_ARGUMENT, {}};
