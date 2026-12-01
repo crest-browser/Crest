@@ -261,7 +261,7 @@ class DesktopHost : public EngineBinding::Shell {
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
   // A page request, answered by the page's binding at once.
-  CoreReply Request(const std::vector<uint8_t>& request);
+  CoreReply Request(DesktopBridge* sender, const std::vector<uint8_t>& request);
   // Answers the page's zoom and starts reporting changes while it lives.
   std::optional<double> ObservePageZoom(const std::string& page);
   void ReportPageZoom(const std::string& page, double factor);
@@ -360,6 +360,15 @@ class DesktopHost : public EngineBinding::Shell {
   void PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes);
   void PresentWebNotification(const engine::WebNotificationPosted& posted, const std::vector<uint8_t>& bytes);
   CoreReply RequestFromHost(const std::vector<uint8_t>& request);
+  CoreReply StartPageOutput(DesktopBridge* sender,
+                            const engine::Guid& page,
+                            const engine::Guid& output,
+                            const std::vector<uint8_t>& request);
+  void PresentPageOutput(const engine::Guid& page,
+                         const engine::Guid& output,
+                         const std::vector<uint8_t>& bytes,
+                         engine::EnginePresentation refused);
+  bool CanReadPageOutput(EnginePage& page) const;
   bool InstallContentScript(EnginePage& page, const engine::AddContentScript& request);
   EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
   void InstallLogin(EnginePage& page, DesktopFrame* frame);
@@ -431,6 +440,12 @@ class DesktopHost : public EngineBinding::Shell {
   std::unique_ptr<CoreLibrary> core_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
+  struct PendingPageOutput {
+    raw_ptr<DesktopBridge> sender;
+    engine::Guid page;
+    uint64_t navigation;
+  };
+  std::map<engine::Guid, PendingPageOutput> pending_page_outputs_;
   std::map<std::string, std::string> picker_documents_;
   std::map<std::string, std::unique_ptr<DesktopLoginPage>> login_pages_;
   struct LoginWindow {

@@ -891,6 +891,7 @@ void DesktopHost::Quit(CloseReason reason) {
 void DesktopHost::CloseCore() {
   if (LoginDevelopmentEnabled()) ClearProtectedPasswordClipboard();
   if (!app_) return;
+  pending_page_outputs_.clear();
   login_windows_.clear();
   login_replies_.clear();
   login_pages_.clear();
@@ -1092,6 +1093,9 @@ void DesktopHost::AddBridge(DesktopBridge* bridge) {
 
 void DesktopHost::RemoveBridge(DesktopBridge* bridge) {
   ClearLogin(bridge->Window(), nullptr, LoginLifecycle::kDispose);
+  std::erase_if(pending_page_outputs_, [bridge](const auto& entry) {
+    return entry.second.sender == bridge;
+  });
   bridges_.erase(bridge);
   open_receivers_.erase(bridge);
   std::erase_if(embedders_, [bridge](const auto& embed) { return embed.second == bridge; });
@@ -1171,7 +1175,8 @@ CoreReply DesktopHost::RestoreSession(const std::vector<uint8_t>& fingerprint,
   return core_->Restore(fingerprint, configuration);
 }
 
-CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
+CoreReply DesktopHost::Request(DesktopBridge* sender,
+                               const std::vector<uint8_t>& request) {
   const auto decoded =
       engine::Decode<engine::PageRequest>(request.data(), request.size());
   if (!decoded) {
@@ -1190,11 +1195,21 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
        std::holds_alternative<engine::HoverPage>(*decoded) ||
        std::holds_alternative<engine::PressKeyInPage>(*decoded) ||
        std::holds_alternative<engine::TypeInPage>(*decoded) ||
-       std::holds_alternative<engine::OpenInspector>(*decoded) ||
-       std::holds_alternative<engine::ExportPage>(*decoded) ||
-       std::holds_alternative<engine::CapturePage>(*decoded))) {
+       std::holds_alternative<engine::OpenInspector>(*decoded))) {
     return {CREST_INVALID_ARGUMENT, {}};
   }
+  const auto output = std::visit(
+      absl::Overload{
+          [&](const engine::ExportPage& action) -> std::optional<CoreReply> {
+            return StartPageOutput(sender, action.page_id, action.export_id, request);
+          },
+          [&](const engine::CapturePage& action) -> std::optional<CoreReply> {
+            return StartPageOutput(sender, action.page_id, action.capture_id, request);
+          },
+          [](const auto&) -> std::optional<CoreReply> { return std::nullopt; },
+      },
+      *decoded);
+  if (output) return std::move(*output);
   if (const auto* hidden = std::get_if<engine::HidePage>(&*decoded)) {
     UpdateLoginPage(hidden->page_id, LoginLifecycle::kClear);
   }
@@ -1235,6 +1250,48 @@ CoreReply DesktopHost::RequestFromHost(const std::vector<uint8_t>& request) {
   if (answer.bytes && answer.length) reply.bytes.assign(answer.bytes, answer.bytes + answer.length);
   if (answer.bytes) pages.release(pages.context, &answer);
   return reply;
+}
+
+bool DesktopHost::CanReadPageOutput(EnginePage& page) const {
+  auto* contents = page.web_contents();
+  return contents && (!LoginDevelopmentEnabled() ||
+      (!HasFilledLogin(*contents) &&
+       !content::DevToolsAgentHost::IsDebuggerAttached(contents) &&
+       !DevToolsWindow::GetInstanceForInspectedWebContents(contents)));
+}
+
+CoreReply DesktopHost::StartPageOutput(DesktopBridge* sender,
+                                       const engine::Guid& page_id,
+                                       const engine::Guid& output,
+                                       const std::vector<uint8_t>& request) {
+  auto* page = PageOwnedBy(sender, GuidText(page_id));
+  if (!page || !CanReadPageOutput(*page) || output == engine::Guid{} ||
+      !pending_page_outputs_.try_emplace(output, sender, page_id, page->navigation_generation()).second) {
+    return {CREST_OK, engine::Encode(false)};
+  }
+  auto reply = RequestFromHost(request);
+  if (reply.status != CREST_OK ||
+      !engine::Decode<bool>(reply.bytes.data(), reply.bytes.size()).value_or(false)) {
+    pending_page_outputs_.erase(output);
+  }
+  return reply;
+}
+
+void DesktopHost::PresentPageOutput(const engine::Guid& page_id,
+                                    const engine::Guid& output,
+                                    const std::vector<uint8_t>& bytes,
+                                    engine::EnginePresentation refused) {
+  const auto pending = pending_page_outputs_.find(output);
+  if (pending == pending_page_outputs_.end() || pending->second.page != page_id) return;
+  const auto request = pending->second;
+  pending_page_outputs_.erase(pending);
+  auto* sender = request.sender.get();
+  auto* page = PageOwnedBy(sender, GuidText(page_id));
+  // The renderer can navigate, receive a login, or acquire a debugger while
+  // export or capture is in flight. Never forward the output in those cases.
+  const bool current = page && page->navigation_generation() == request.navigation &&
+      CanReadPageOutput(*page);
+  sender->Presentation(current ? bytes : engine::Encode(refused));
 }
 
 std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
@@ -1982,7 +2039,8 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   const bool login_lifecycle = login_enabled &&
       IsPresentation<engine::PageViewReady, engine::PageNavigationStarted,
                      engine::PageRendererGone, engine::PagePasswordControlChanged>(tag);
-  if (!content_event && !login_lifecycle) {
+  const bool page_output = IsPresentation<engine::PageCaptured, engine::PageExported>(tag);
+  if (!content_event && !login_lifecycle && !page_output) {
     const std::vector<uint8_t> bytes(presentation, presentation + length);
     for (DesktopBridge* bridge : host->bridges_) {
       bridge->Presentation(bytes);
@@ -1991,6 +2049,24 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   }
   auto message = engine::Decode<engine::EnginePresentation>(presentation, length);
   if (!message || (login_enabled && std::holds_alternative<engine::PageScriptEvaluated>(*message))) {
+    return;
+  }
+  if (page_output) {
+    const std::vector<uint8_t> bytes(presentation, presentation + length);
+    std::visit(absl::Overload{
+        [&](const engine::PageCaptured& result) {
+          host->PresentPageOutput(result.page_id, result.capture_id, bytes,
+                                  engine::PageCaptured{.page_id = result.page_id,
+                                                        .capture_id = result.capture_id});
+        },
+        [&](const engine::PageExported& result) {
+          host->PresentPageOutput(result.page_id, result.export_id, bytes,
+                                  engine::PageExported{.page_id = result.page_id,
+                                                        .export_id = result.export_id,
+                                                        .failure = engine::PageExportFailure::kFailed});
+        },
+        [](const auto&) {},
+    }, *message);
     return;
   }
   if (const auto* result = std::get_if<engine::ContentScriptEvaluated>(&*message);
@@ -2147,6 +2223,9 @@ void DesktopHost::PresentWindow(const EngineBinding::WindowPlacement& placement,
 void DesktopHost::ReleasePage(const std::string& page) {
   if (auto id = ParseGuid(page)) {
     UpdateLoginPage(*id, LoginLifecycle::kClear);
+    std::erase_if(pending_page_outputs_, [&id](const auto& entry) {
+      return entry.second.page == *id;
+    });
   }
   login_pages_.erase(page);
   embedders_.erase(page);

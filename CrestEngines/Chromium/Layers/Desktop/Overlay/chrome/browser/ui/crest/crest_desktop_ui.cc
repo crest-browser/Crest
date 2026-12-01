@@ -1424,7 +1424,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "dispatch") return host.Dispatch(this, BytesAt(arguments, 2));
   if (op == "query") return host.Query(BytesAt(arguments, 2));
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
-  if (op == "request") return host.Request(BytesAt(arguments, 2));
+  if (op == "request") return host.Request(this, BytesAt(arguments, 2));
   if (op == "installPageBridge") {
     return host.InstallPageBridge(this, StringAt(arguments, 2), StringAt(arguments, 3));
   }
