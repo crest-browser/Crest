@@ -36,6 +36,7 @@
 #include "chrome/browser/ui/crest/crest_permission_prompt.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/native_web_keyboard_event.h"
@@ -614,6 +615,17 @@ bool DesktopHost::OfferKey(const Browser* browser, const input::NativeWebKeyboar
   // A key comes from the window in use, which may show a page another
   // window opened, as windows over one Space share its pages.
   return OfferKey(started_ ? FrameInUse() : nullptr, event, stage, browser);
+}
+
+void DesktopHost::FocusLocation(const Browser* browser) {
+  DesktopFrame* frame = FrameInUse();
+  if (!frame || frame->finishing() || !frame->widget()->IsActive()) return;
+  DesktopBridge* bridge = BridgeFor(frame);
+  if (!bridge) return;
+  // A page can move to another window without moving its engine Browser.
+  DesktopBridge* showing = BridgeShowing(browser->tab_strip_model()->GetActiveWebContents());
+  if (showing ? showing != bridge : FrameForBrowser(browser) != frame) return;
+  bridge->RunCommand("openLocation");
 }
 
 bool DesktopHost::RunsBeforePage(DesktopBridge& bridge,

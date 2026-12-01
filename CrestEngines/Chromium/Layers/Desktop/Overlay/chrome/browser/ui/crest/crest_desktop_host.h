@@ -222,6 +222,8 @@ class DesktopHost : public EngineBinding::Shell {
                 const void* receiver);
   // The same for a key pressed on one of `browser`'s pages.
   bool OfferKey(const Browser* browser, const input::NativeWebKeyboardEvent& event, KeyStage stage);
+  // Runs Open Location in the active Crest window a native focus request concerns.
+  void FocusLocation(const Browser* browser);
 
   // Where the interface's files are and the profile its pages run in.
   const base::FilePath& interface_directory() const { return interface_directory_; }

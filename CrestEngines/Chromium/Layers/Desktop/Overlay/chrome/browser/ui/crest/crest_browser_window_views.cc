@@ -630,8 +630,9 @@ PinnedToolbarActions* CrestBrowserWindow::GetPinnedToolbarActions() {
   return nullptr;
 }
 
-// TODO(crest): the interface focuses its address field.
-void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {}
+void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {
+  crest::DesktopHost::Get().FocusLocation(browser_);
+}
 
 void CrestBrowserWindow::UpdateReloadStopState(bool is_loading, bool force) {}
 void CrestBrowserWindow::UpdateToolbar(content::WebContents* contents) {}

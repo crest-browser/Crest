@@ -17,6 +17,12 @@
       "category": "improved",
       "message": "Crest for Windows remembers zoom for each site in its profile and follows your default zoom on other pages.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-native-address-focus",
+      "category": "improved",
+      "message": "Windows focuses the address field when a page's initial focus or a native command asks for it.",
+      "platforms": ["windows"]
     }
   ]
 }
