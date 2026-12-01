@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xf3, 0x37, 0xa7, 0x1e, 0x11, 0x97, 0xfd, 0x9c, 0xbd, 0xe2, 0xb9, 0x03, 0xd6, 0xdb, 0x7c, 0xaf, 0x26, 0x53, 0x46, 0xda, 0x1d, 0x3a, 0xd3, 0x0c, 0x9c, 0xde, 0x98, 0x42, 0xaa, 0x80, 0xfa, 0x4e
+        0x5e, 0x8f, 0x2c, 0xac, 0x8d, 0xaf, 0x7a, 0xc7, 0xd0, 0x92, 0xed, 0xbd, 0x13, 0xc5, 0xcc, 0x78, 0xb9, 0x8e, 0x14, 0xf1, 0xee, 0xd1, 0x9d, 0x29, 0x40, 0x80, 0x40, 0x20, 0xb8, 0x08, 0x04, 0x8e
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2768,7 +2768,6 @@ extension AgentNotApproved {
 extension AgentPreferences {
     init(from reader: inout WireReader) throws(WireError) {
         let isOn = try reader.readBool()
-        let runsScripts = try reader.readBool()
         let fillsPasswords = try reader.readBool()
         let spaceIDsCount = try reader.readCount()
         var spaceIDs: [UUID] = []
@@ -2777,6 +2776,13 @@ extension AgentPreferences {
             let spaceIDsElement = try reader.readUUID()
             spaceIDs.append(spaceIDsElement)
         }
+        let scriptSpaceIDsCount = try reader.readCount()
+        var scriptSpaceIDs: [UUID] = []
+        scriptSpaceIDs.reserveCapacity(scriptSpaceIDsCount)
+        for _ in 0..<scriptSpaceIDsCount {
+            let scriptSpaceIDsElement = try reader.readUUID()
+            scriptSpaceIDs.append(scriptSpaceIDsElement)
+        }
         let agentsCount = try reader.readCount()
         var agents: [ApprovedAgent] = []
         agents.reserveCapacity(agentsCount)
@@ -2784,15 +2790,18 @@ extension AgentPreferences {
             let agentsElement = try ApprovedAgent(from: &reader)
             agents.append(agentsElement)
         }
-        self.init(isOn: isOn, runsScripts: runsScripts, fillsPasswords: fillsPasswords, spaceIDs: spaceIDs, agents: agents)
+        self.init(isOn: isOn, fillsPasswords: fillsPasswords, spaceIDs: spaceIDs, scriptSpaceIDs: scriptSpaceIDs, agents: agents)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeBool(isOn)
-        writer.writeBool(runsScripts)
         writer.writeBool(fillsPasswords)
         writer.writeCount(spaceIDs.count)
         for element0 in spaceIDs {
+            writer.writeUUID(element0)
+        }
+        writer.writeCount(scriptSpaceIDs.count)
+        for element0 in scriptSpaceIDs {
             writer.writeUUID(element0)
         }
         writer.writeCount(agents.count)
@@ -23484,11 +23493,13 @@ extension SetAgentPasswordFill {
 
 extension SetAgentScripts {
     init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
         let runsScripts = try reader.readBool()
-        self.init(runsScripts: runsScripts)
+        self.init(spaceID: spaceID, runsScripts: runsScripts)
     }
 
     func encode(into writer: inout WireWriter) {
+        writer.writeUUID(spaceID)
         writer.writeBool(runsScripts)
     }
 

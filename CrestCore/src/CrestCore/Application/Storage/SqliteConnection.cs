@@ -417,21 +417,25 @@ internal sealed class SqliteConnection : IDisposable {
 
     /// The agent preferences: off, reaching nothing and trusting no agent for a
     /// device that never chose any. A Space or agent that does not read is
-    /// left out.
+    /// left out. An older build's choice of scripts for every page holds in
+    /// every Space agents reach.
     private AgentPreferences ReadAgents() {
         bool isOn = false;
-        bool runsScripts = false;
+        bool scriptsEverywhere = false;
         bool fillsPasswords = false;
         Rows("SELECT is_on, runs_scripts FROM device_agents", statement => {
             isOn = Sqlite.sqlite3_column_int(statement, 0) != 0;
-            runsScripts = Sqlite.sqlite3_column_int(statement, 1) != 0;
+            scriptsEverywhere = Sqlite.sqlite3_column_int(statement, 1) != 0;
         });
         Rows("SELECT fills_passwords FROM device_agent_password_fill",
             statement => fillsPasswords = Sqlite.sqlite3_column_int(statement, 0) != 0);
-        var spaces = new List<Guid>();
-        Rows("SELECT space FROM device_agent_space ORDER BY position", statement => {
-            if (Identity(statement, 0) is { } space) spaces.Add(space);
-        });
+        List<Guid> Spaces(string table) {
+            var spaces = new List<Guid>();
+            Rows($"SELECT space FROM {table} ORDER BY position", statement => {
+                if (Identity(statement, 0) is { } space) spaces.Add(space);
+            });
+            return spaces;
+        }
         var approved = new List<ApprovedAgent>();
         static string? Optional(nint statement, int column) =>
             Sqlite.ColumnIsNull(statement, column) ? null : Sqlite.ColumnText(statement, column);
@@ -441,7 +445,8 @@ internal sealed class SqliteConnection : IDisposable {
             if (identity.IsValid && AgentPreferences.CleanName(Sqlite.ColumnText(statement, 4)) is { } name)
                 approved.Add(new ApprovedAgent(identity, name));
         });
-        return new(isOn, runsScripts, fillsPasswords, spaces, approved);
+        return new AgentPreferences(isOn, fillsPasswords, Spaces("device_agent_space"), Spaces("device_agent_script_space"),
+            approved).Restored(scriptsEverywhere);
     }
 
     /// The unfinished manual setup, or null when the store keeps none or it
@@ -548,22 +553,27 @@ internal sealed class SqliteConnection : IDisposable {
         }
     }
 
-    /// The agent preferences: whether they are on, run scripts in pages and
-    /// have Crest fill saved passwords, and the allowed Spaces and approved
-    /// agents in order.
+    /// The agent preferences: whether they are on and have Crest fill saved
+    /// passwords, the allowed Spaces and those where agents run scripts, and
+    /// the approved agents, in order. The choice of scripts an older build
+    /// kept for every page is written off, which narrows what such a build
+    /// allows.
     internal void WriteAgents(AgentPreferences preferences) {
-        foreach (var table in new[] { "device_agents", "device_agent_password_fill", "device_agent_space", "device_agent" })
+        foreach (var table in new[] {
+            "device_agents", "device_agent_password_fill", "device_agent_space", "device_agent_script_space", "device_agent"
+        })
             Execute($"DELETE FROM {table}");
-        Insert("INSERT INTO device_agents(id, is_on, runs_scripts) VALUES(0,?,?)", statement => {
-            Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.IsOn ? 1 : 0));
-            Checked(Sqlite.sqlite3_bind_int64(statement, 2, preferences.RunsScripts ? 1 : 0));
-        });
+        Insert("INSERT INTO device_agents(id, is_on, runs_scripts) VALUES(0,?,0)",
+            statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.IsOn ? 1 : 0)));
         Insert("INSERT INTO device_agent_password_fill(id, fills_passwords) VALUES(0,?)",
             statement => Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.FillsPasswords ? 1 : 0)));
-        InsertInOrder("INSERT INTO device_agent_space(space, position) VALUES(?,?)", preferences.SpaceIds, (statement, space, index) => {
-            Bind(statement, 1, Spelling(space));
-            Checked(Sqlite.sqlite3_bind_int64(statement, 2, index));
-        });
+        foreach (var (table, spaces) in new[] {
+            ("device_agent_space", preferences.SpaceIds), ("device_agent_script_space", preferences.ScriptSpaceIds)
+        })
+            InsertInOrder($"INSERT INTO {table}(space, position) VALUES(?,?)", spaces, (statement, space, index) => {
+                Bind(statement, 1, Spelling(space));
+                Checked(Sqlite.sqlite3_bind_int64(statement, 2, index));
+            });
         InsertInOrder("INSERT INTO device_agent(position, team, signing, path, client, name) VALUES(?,?,?,?,?,?)",
             preferences.Agents, (statement, agent, index) => {
                 Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));

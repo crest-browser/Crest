@@ -235,6 +235,25 @@ extension BrowserMacAgents {
         throw .rejected(.agentTabUnavailable(AgentTabUnavailable(tabID: tabID)))
     }
 
+    /// Whether agents may run scripts in the pages of tab `tabID` now: never
+    /// for a tab no Space of the person's own session holds.
+    func runsScripts(inTab tabID: UUID) -> Bool {
+        choosingSpace(ofTab: tabID).map(core.state.agentPreferences.scriptSpaceIDs.contains) ?? false
+    }
+
+    /// The Space whose choice of what agents may do holds for tab `tabID`'s
+    /// pages: the primary of its Space's group, which agents reach the whole
+    /// group through, or nil for a tab no Space of the person's own session
+    /// holds.
+    func choosingSpace(ofTab tabID: UUID) -> UUID? {
+        for workspace in core.state.workspaces.values where workspace.kind.keepsAppPreferences {
+            for space in workspace.spaces.models where space.tabs.model(tabID) != nil {
+                return space.membership?.primaryID ?? space.id
+            }
+        }
+        return nil
+    }
+
     /// `text` as an address an agent may open: http or https, with a host.
     static func address(_ text: String) throws(BrowserAgentFailure) -> URL {
         guard let url = URL(address: text), ExternalWebLink.accepts(url) else { throw .unsupportedAddress }

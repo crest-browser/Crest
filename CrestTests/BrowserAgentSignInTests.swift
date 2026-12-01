@@ -274,7 +274,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         }
 
         try fixture.core.send(SetAgentPasswordFill(fillsPasswords: false))
-        try fixture.core.send(SetAgentScripts(runsScripts: true))
+        try fixture.core.send(SetAgentScripts(spaceID: fixture.space.id, runsScripts: true))
         let readsEverything = reference.merging([
             "function": .string(
                 "return [String(window.copied), ...[...document.querySelectorAll('input')].map((input) => input.value)];"

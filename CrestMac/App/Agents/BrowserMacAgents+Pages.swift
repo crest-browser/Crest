@@ -466,15 +466,18 @@ extension BrowserMacAgents {
 
     func evaluateScript(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         let script = try call.arguments(Script.self)
-        guard core.state.agentPreferences.runsScripts else { throw .scriptsOff }
+        guard runsScripts(inTab: script.tab) else { throw .scriptsOff }
         return try await serially(on: script.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             // No script runs while a page Crest filled a password into for an
-            // agent is left, in any tab, even before Settings' change reaches
-            // the agents: a script could reach it through a window it holds.
-            // A page let go of closes on the main actor's next turn, so the
-            // script waits for that turn.
+            // agent is left where agents may run scripts, even before
+            // Settings' change reaches the agents: a script could reach it
+            // through a window it holds. A page let go of closes on the main
+            // actor's next turn, so the script waits for that turn.
             if self.letGoOfPagesFilledForAgents() { await Task.yield() }
             let page = try await self.settledPage(for: script.tab, call)
+            // The person may have stopped scripts in the tab's Space, or the
+            // tab moved, while its page settled.
+            guard self.runsScripts(inTab: script.tab) else { throw .scriptsOff }
             guard !page.isFilledForAgent else { throw .noPage }
             guard
                 let evaluated = await page.enginePage.evaluate(script.function, in: .page, timeout: Self.scriptTimeout)

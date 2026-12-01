@@ -112,8 +112,14 @@ internal sealed class DevicePart {
         (records, other) => Equals(records.SearchCatalog, other.SearchCatalog),
         (store, records, _) => store.WriteSearchCatalog(records.SearchCatalog));
 
-    /// Whether agents may have Crest fill saved passwords lives in a table of
-    /// its own, which a build that predates it neither reads nor clears.
+    /// Whether agents may have Crest fill saved passwords, and the Spaces
+    /// where they run scripts, live in tables of their own, which a build that
+    /// predates them never reads. Such a build keeps one choice of scripts for
+    /// every page in `runs_scripts`, which this one always writes as 0, off,
+    /// and reads as that choice in every Space agents reach. Each time such a
+    /// build rewrites its agent preferences, the trigger empties the Spaces
+    /// where scripts run, so this one takes up that build's choice instead of
+    /// its own from before.
     public static readonly DevicePart Agents = new(
         [
             "CREATE TABLE IF NOT EXISTS device_agents (id INTEGER PRIMARY KEY CHECK (id = 0), is_on INTEGER NOT NULL, "
@@ -121,6 +127,9 @@ internal sealed class DevicePart {
             "CREATE TABLE IF NOT EXISTS device_agent_password_fill (id INTEGER PRIMARY KEY CHECK (id = 0), "
                 + "fills_passwords INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_agent_script_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
+            "CREATE TRIGGER IF NOT EXISTS device_agent_script_space_clear AFTER DELETE ON device_agents "
+                + "BEGIN DELETE FROM device_agent_script_space; END",
             "CREATE TABLE IF NOT EXISTS device_agent (position INTEGER PRIMARY KEY, team TEXT, signing TEXT, path TEXT, "
                 + "client TEXT, name TEXT NOT NULL)"
         ],

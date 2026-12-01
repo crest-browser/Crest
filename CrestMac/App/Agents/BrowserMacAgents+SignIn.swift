@@ -6,11 +6,12 @@ import Foundation
 /// only this sign-in fills and that opens no popup for the person, and fills
 /// the login the person chooses, asking every time, though not again for a
 /// site they declined until the agent disconnects. It works only while the
-/// person lets agents sign in and doesn't let them run scripts in pages,
-/// which could read what was filled, and only on a page Crest shows as
-/// secure, in its own form that sends the password back to it by POST, in a
-/// Space whose Crest Passwords fills. Once the person lets agents run scripts,
-/// Crest lets go of every page it filled for an agent.
+/// person lets agents sign in and doesn't let them run scripts in the pages
+/// of the tab's Space, which could read what was filled, and only on a page
+/// Crest shows as secure, in its own form that sends the password back to it
+/// by POST, in a Space whose Crest Passwords fills. Once the person lets
+/// agents run scripts in a Space, Crest lets go of every page there it filled
+/// for an agent.
 extension BrowserMacAgents {
     // MARK: - Types
 
@@ -62,7 +63,7 @@ extension BrowserMacAgents {
             guard try await self.run(BrowserAgentPageScript.locate(signIn.uid), on: page)["error"] == nil else {
                 throw .unknownElement(signIn.uid)
             }
-            try self.allowsSignIn()
+            try self.allowsSignIn(inTab: signIn.tab)
             try self.fillsPasswords(on: page)
             // Who asks and in which Space is settled before anything about
             // the site, so no answer after it tells a saved login apart.
@@ -94,7 +95,7 @@ extension BrowserMacAgents {
             }
             // The person may stop allowing it, lock the Space or use the form
             // themselves while asked.
-            try self.allowsSignIn()
+            try self.allowsSignIn(inTab: signIn.tab)
             guard try self.page(for: signIn.tab, call) === page, page.credentialFillRequest?.id == request.id else {
                 throw .signInChanged
             }
@@ -108,7 +109,7 @@ extension BrowserMacAgents {
             else { throw .signInChanged }
             // The page is marked before the password reaches it, in the same
             // turn as the last check, so scripts allowed from now on find it.
-            try self.allowsSignIn()
+            try self.allowsSignIn(inTab: signIn.tab)
             page.isFilledForAgent = true
             do {
                 try await page.fillCredential(credential, for: request.id)
@@ -121,12 +122,12 @@ extension BrowserMacAgents {
     }
 
     /// Refuses unless the person lets agents sign in with saved passwords and
-    /// doesn't let them run scripts in pages, which could read a filled
-    /// password. The core never keeps both on; this checks again.
-    private func allowsSignIn() throws(BrowserAgentFailure) {
-        let preferences = core.state.agentPreferences
-        guard preferences.fillsPasswords else { throw .signInUnavailable }
-        guard !preferences.runsScripts else { throw .signInUnavailable }
+    /// doesn't let them run scripts in the pages of tab `tabID`'s Space now,
+    /// which could read a filled password. The core never keeps both on; this
+    /// checks again.
+    private func allowsSignIn(inTab tabID: UUID) throws(BrowserAgentFailure) {
+        guard core.state.agentPreferences.fillsPasswords else { throw .signInUnavailable }
+        guard !runsScripts(inTab: tabID) else { throw .signInUnavailable }
     }
 
     /// Refuses unless Crest Passwords fills on `page`: on in its Space, not
@@ -208,18 +209,25 @@ extension BrowserMacAgents {
 
     // MARK: - Actions - Filled pages
 
-    /// Lets go of every tab's page Crest filled a saved login into for an
-    /// agent, keeping the tab's history, once agents may run scripts: a script
-    /// could read what was filled, in the page or in the copy the back-forward
-    /// cache keeps, which Back restores, once the page went on. Reloading the
-    /// page would leave that copy. A tab a window shows opens again from its
-    /// history at once; any other opens when it is next shown or used. True
-    /// when it let go of any, whose engine closes it on the main actor's next
-    /// turn.
+    /// Lets go of each tab's page Crest filled a saved login into for an
+    /// agent, keeping the tab's history, once agents may run scripts in the
+    /// tab's Space: a script could read what was filled, in the page or in the
+    /// copy the back-forward cache keeps, which Back restores, once the page
+    /// went on. Reloading the page would leave that copy. A page whose tab no
+    /// Space of the person's own session holds goes too, and one in another
+    /// Space stays. A tab a window shows opens again from its history at once;
+    /// any other opens when it is next shown or used. True when it let go of
+    /// any, whose engine closes it on the main actor's next turn.
     @discardableResult
     func letGoOfPagesFilledForAgents() -> Bool {
         let store = application.pages.runtimeStore
-        let filled = Set(store.runtimes.compactMap { $0.value.page.isFilledForAgent ? $0.key : nil })
+        let scriptSpaces = core.state.agentPreferences.scriptSpaceIDs
+        let filled = Set(
+            store.runtimes.compactMap { tabID, runtime -> UUID? in
+                guard runtime.page.isFilledForAgent else { return nil }
+                let runsScripts = choosingSpace(ofTab: tabID).map(scriptSpaces.contains) ?? true
+                return runsScripts ? tabID : nil
+            })
         guard !filled.isEmpty else { return false }
         var seen = Set<ObjectIdentifier>()
         let showing = ([application.pages] + store.registeredPools).filter { pool in

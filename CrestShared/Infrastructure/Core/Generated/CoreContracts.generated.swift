@@ -2364,9 +2364,9 @@ struct AgentPreferences: Equatable, Sendable {
     static let maximumName: Int = 64
 
     let isOn: Bool
-    let runsScripts: Bool
     let fillsPasswords: Bool
     let spaceIDs: [UUID]
+    let scriptSpaceIDs: [UUID]
     let agents: [ApprovedAgent]
 }
 
@@ -8023,6 +8023,7 @@ struct SetAgentPasswordFill: Intent, AgentIntent, Equatable, Sendable {
 }
 
 struct SetAgentScripts: Intent, AgentIntent, Equatable, Sendable {
+    let spaceID: UUID
     let runsScripts: Bool
 }
 

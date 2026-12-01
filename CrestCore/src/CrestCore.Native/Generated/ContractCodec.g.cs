@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xf3, 0x37, 0xa7, 0x1e, 0x11, 0x97, 0xfd, 0x9c, 0xbd, 0xe2, 0xb9, 0x03, 0xd6, 0xdb, 0x7c, 0xaf, 0x26, 0x53, 0x46, 0xda, 0x1d, 0x3a, 0xd3, 0x0c, 0x9c, 0xde, 0x98, 0x42, 0xaa, 0x80, 0xfa, 0x4e
+        0x5e, 0x8f, 0x2c, 0xac, 0x8d, 0xaf, 0x7a, 0xc7, 0xd0, 0x92, 0xed, 0xbd, 0x13, 0xc5, 0xcc, 0x78, 0xb9, 0x8e, 0x14, 0xf1, 0xee, 0xd1, 0x9d, 0x29, 0x40, 0x80, 0x40, 0x20, 0xb8, 0x08, 0x04, 0x8e
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -4990,7 +4990,7 @@ public static class ContractCodec {
         return new AgentPreferences(
             reader.ReadBool(),
             reader.ReadBool(),
-            reader.ReadBool(),
+            reader.ReadList(() => reader.ReadGuid()),
             reader.ReadList(() => reader.ReadGuid()),
             reader.ReadList(() => ReadApprovedAgent(reader)));
     }
@@ -4999,11 +4999,14 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteBool(value.IsOn);
-        writer.WriteBool(value.RunsScripts);
         writer.WriteBool(value.FillsPasswords);
         writer.WriteCount(value.SpaceIds.Count);
         foreach (var itemSpaceIds in value.SpaceIds) {
             writer.WriteGuid(itemSpaceIds);
+        }
+        writer.WriteCount(value.ScriptSpaceIds.Count);
+        foreach (var itemScriptSpaceIds in value.ScriptSpaceIds) {
+            writer.WriteGuid(itemScriptSpaceIds);
         }
         writer.WriteCount(value.Agents.Count);
         foreach (var itemAgents in value.Agents) {
@@ -18934,12 +18937,14 @@ public static class ContractCodec {
     public static SetAgentScripts ReadSetAgentScripts(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new SetAgentScripts(
+            reader.ReadGuid(),
             reader.ReadBool());
     }
 
     public static void WriteSetAgentScripts(WireWriter writer, SetAgentScripts value) {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.SpaceId);
         writer.WriteBool(value.RunsScripts);
     }
 

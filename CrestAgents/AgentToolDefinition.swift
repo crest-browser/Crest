@@ -185,7 +185,7 @@ struct AgentToolDefinition: Sendable {
     static let evaluateScript = Self(
         name: "evaluate_script", title: "Run a script",
         description:
-            "Runs JavaScript in the page's own world of a tab and answers what it returns as JSON. The body may use await and must return a JSON value. Available only when the person lets agents run scripts in Crest's settings.",
+            "Runs JavaScript in the page's own world of a tab and answers what it returns as JSON. The body may use await and must return a JSON value. Available only in Spaces where the person lets agents run scripts, in Crest's settings.",
         arguments: [tab, .string("function", "The body of an async function, such as: return document.title;")],
         readOnly: false, destructive: true, idempotent: false, openWorld: true)
 

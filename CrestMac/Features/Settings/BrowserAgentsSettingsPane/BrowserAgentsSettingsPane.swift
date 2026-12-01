@@ -96,7 +96,7 @@ struct BrowserAgentsSettingsPane: View {
             .disabled(!preferences.isOn)
             Section {
                 Toggle("Let agents sign in with saved passwords", isOn: fillsPasswords)
-                    .disabled(preferences.runsScripts)
+                    .disabled(!preferences.scriptSpaceIDs.isEmpty)
             } footer: {
                 CrestFormFootnote(
                     "Crest asks you each time and fills the password itself, without giving it to agents. Not available while agents can run scripts in pages."
@@ -185,11 +185,12 @@ struct BrowserAgentsSettingsPane: View {
         }
     }
 
+    /// Whether agents may run scripts in the pages of every Space they reach.
     private var runsScripts: Binding<Bool> {
         Binding {
-            preferences.runsScripts
-        } set: {
-            send(SetAgentScripts(runsScripts: $0))
+            !preferences.spaceIDs.isEmpty && preferences.spaceIDs.allSatisfy(preferences.scriptSpaceIDs.contains)
+        } set: { runs in
+            for spaceID in preferences.spaceIDs { send(SetAgentScripts(spaceID: spaceID, runsScripts: runs)) }
         }
     }
 
