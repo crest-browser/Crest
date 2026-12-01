@@ -1,4 +1,5 @@
 <script lang="ts" generics="T">
+    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import type { Choice } from "./index";
     import { RadioNavigation } from "./RadioNavigation";
 
@@ -34,6 +35,7 @@
             {disabled}
             onclick={() => onChange(choice.value)}
             onkeydown={RadioNavigation.handler(choices, index, onChange)}
+            {@attach ChromeButtonPress.surface}
         >
             {choice.label}
         </button>

@@ -1393,14 +1393,8 @@ button {
 }
 
 .chrome-button.navigation-button {
-    width: 30px;
-    height: 30px;
-    color: rgb(var(--primary-rgb) / 0.85);
-}
-
-.chrome-button.navigation-button:disabled {
-    opacity: 1;
-    color: rgb(var(--primary-rgb) / 0.275);
+    width: var(--crest-layout-sidebar-navigation-target);
+    height: var(--crest-layout-sidebar-navigation-target);
 }
 
 .title-bar-drag {
@@ -1459,24 +1453,141 @@ button {
 }
 
 .chrome-button {
-    width: 28px;
-    height: 28px;
+    width: var(--crest-sidebar-pointer-target);
+    height: var(--crest-sidebar-pointer-target);
     display: grid;
     place-items: center;
     border-radius: var(--crest-radius-compact);
-    color: var(--fg-secondary);
+    color: var(--fg, var(--crest-display-ink));
     transition:
-        background 100ms ease-in-out,
-        color 100ms ease-in-out;
+        opacity var(--crest-control-state-motion),
+        color var(--crest-control-state-motion);
 }
 
-.chrome-button:hover:not(:disabled) {
-    background: var(--surface);
-    color: var(--fg);
-}
-
-.chrome-button:disabled {
+:is(.chrome-button, .address-security, .find-control):disabled {
+    color: var(--fg-secondary, var(--crest-secondary-ink));
     opacity: var(--crest-opacity-disabled-glyph);
+}
+
+/* CrestInteractiveSurface: the opacity layer follows the control's own
+   radius, including the sidebar rows' hover and selection wash. */
+:where(
+    .chrome-button,
+    .address-security,
+    .address-reader,
+    .site-control-trigger,
+    .space-header,
+    .sidebar-more-tabs-bubble,
+    .settings-row-reset,
+    .settings-icon-button,
+    .settings-button,
+    .settings-select-trigger,
+    .settings-select:has(> select),
+    .settings-segmented button,
+    .settings-switch,
+    .site-blocking-switch,
+    .sheet-button,
+    .permission-button,
+    .permission-dismiss,
+    .utility-filter,
+    .row-close,
+    .pinned-tile,
+    .sidebar-row
+) {
+    &:where(:not(.pinned-tile, .sidebar-row)) {
+        position: relative;
+        isolation: isolate;
+
+        &::after {
+            z-index: -1;
+        }
+    }
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        corner-shape: inherit;
+        background: var(--crest-control-fill, currentColor);
+        opacity: var(--crest-control-rest, 0);
+        transition: opacity var(--crest-interaction-duration, var(--crest-row-surface-duration))
+            var(--crest-row-surface-easing);
+        pointer-events: none;
+    }
+
+    &:where(:not(:disabled, [aria-disabled="true"], :has(> select:disabled))) {
+        &:hover::after {
+            opacity: var(--crest-control-hover, var(--crest-opacity-hover));
+        }
+
+        &:where(:not(.pinned-tile, .sidebar-row)):is(
+                :active:where(:not(.space-header)),
+                [data-crest-pressed],
+                [aria-expanded="true"]:is(.app-menu-button, .settings-select-trigger),
+                :has(> .space-header-title:is(:active, [data-crest-pressed])),
+                :has(> select:is(:active, :open, [data-crest-pressed]))
+            )::after {
+            opacity: var(--crest-control-press, var(--crest-opacity-selection));
+        }
+    }
+}
+
+:where(.sidebar-row, .pinned-tile) {
+    --crest-control-fill: var(--row-hover-tint, rgb(var(--primary-rgb)));
+}
+
+@media (forced-colors: active) {
+    :is(.chrome-button, .address-security, .find-control, .settings-button, .settings-switch, .sheet-button):disabled {
+        color: GrayText;
+        opacity: 1;
+    }
+}
+
+.settings-select:has(> select) {
+    border-radius: var(--crest-radius-compact);
+}
+
+span.settings-select > select {
+    border-radius: inherit;
+}
+
+button.settings-icon-button:hover {
+    background: transparent;
+}
+
+@media (forced-colors: none) {
+    :where(.settings-select:has(> :disabled), .settings-segmented button:disabled, .site-blocking-switch:disabled) {
+        opacity: var(--crest-opacity-disabled-control);
+    }
+
+    button.settings-button,
+    button.settings-button:hover:not(:disabled),
+    button.sheet-button:not(.primary) {
+        --crest-control-fill: var(--alert-ink, rgb(var(--settings-primary, var(--primary-rgb))));
+        --crest-control-rest: var(--crest-opacity-quiet-button-rest);
+        --crest-control-hover: var(--crest-opacity-quiet-button-hover);
+        --crest-control-press: var(--crest-opacity-quiet-button-press);
+        background: transparent;
+    }
+
+    .sheet-button.primary:not(.destructive) {
+        --crest-control-fill: rgb(var(--crest-action-light));
+        --crest-control-rest: var(--crest-opacity-prominent-button-rest);
+        --crest-control-hover: 1;
+        --crest-control-press: var(--crest-opacity-prominent-button-press);
+        background: transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --crest-interaction-duration: 0ms;
+    }
+
+    .chrome-button {
+        transition: none;
+    }
 }
 
 /* The shown tab's address, which opens the command palette to edit it, as
@@ -1613,35 +1724,24 @@ button {
     grid-area: 1 / 1;
 }
 
+.address-security,
 .address-reader,
 .site-control-trigger {
     flex: none;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 7.5px;
-    color: rgb(var(--primary-rgb) / 0.85);
-    transition: background 100ms ease-in-out;
+    width: var(--crest-sidebar-pointer-target);
+    height: var(--crest-sidebar-pointer-target);
+    border-radius: var(--crest-radius-compact);
+    color: var(--fg);
 }
 
-/* A lock with no certificate to show is quiet, as a disabled control is. */
-.address-security:disabled {
-    opacity: 1;
-    color: rgb(var(--primary-rgb) / 0.275);
+.address-security {
+    color: var(--fg-secondary);
 }
 
-.address-security:not(:disabled):hover,
-.address-reader:hover,
-.site-control-trigger:hover,
-.site-control-trigger.open {
-    background: rgb(var(--primary-rgb) / 0.07);
-}
-
-.address-security:not(:disabled):active,
-.address-reader:active,
-.site-control-trigger:active {
-    background: rgb(var(--primary-rgb) / 0.12);
+.site-control-trigger.open::after {
+    opacity: var(--crest-opacity-selection);
 }
 
 .address-reader {
@@ -1705,23 +1805,6 @@ button {
     pointer-events: none;
 }
 
-.pinned-tile::after,
-.sidebar-row::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    corner-shape: inherit;
-    background: var(--row-hover-tint, rgb(var(--primary-rgb)));
-    opacity: 0;
-    transition: opacity var(--crest-row-surface-duration) ease-in-out;
-    pointer-events: none;
-}
-
-:is(.pinned-tile, .sidebar-row):hover::after {
-    opacity: var(--crest-opacity-hover);
-}
-
 :is(.pinned-tile, .sidebar-row).unit-selected::after {
     opacity: var(--crest-opacity-selection);
 }
@@ -1765,8 +1848,7 @@ button {
     /* The Mac's 8 before the crest; its borderless menu button ends its
      ellipsis 2 from the edge, where a 24-point control would end 4 in. */
     padding: 0 2px 0 8px;
-    border-radius: 8px;
-    transition: background 100ms ease-in-out;
+    border-radius: var(--crest-radius-compact);
 }
 
 /* With no pinned tabs, the Mac keeps their 12-point band, where a tab
@@ -1774,10 +1856,6 @@ button {
    the page's gap. */
 .space-header.without-pins {
     margin-top: 4px;
-}
-
-.space-header:hover {
-    background: rgb(var(--primary-rgb) / 0.08);
 }
 
 .space-header-title {
@@ -1789,6 +1867,7 @@ button {
     gap: 8px;
     padding: 0;
     border: 0;
+    border-radius: inherit;
     background: none;
     color: rgb(var(--primary-rgb));
     text-align: start;
@@ -1879,7 +1958,23 @@ button {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    scrollbar-width: none;
+}
+
+/* Leave thumb painting, drag and auto-hide to the engine's overlay
+   scrollbar so the system's always-show setting can take precedence. */
+:is(
+    .tab-list,
+    .settings-scroll,
+    .settings-nav,
+    .symbol-grid,
+    .context-menu,
+    .palette-results,
+    .utility-sections,
+    .site-control-scroll,
+    .folder-preview-list
+) {
+    scrollbar-width: thin;
+    overscroll-behavior-y: none;
 }
 
 /* SidebarScrollAffordance: over the list and clipped by it, taking no
@@ -1891,42 +1986,26 @@ button {
     pointer-events: none;
 }
 
-/* A 3-wide capsule 3 in from the trailing edge, in the primary colour at
-   45%, shown only while the list scrolls. */
-.sidebar-scroll-indicator {
-    position: absolute;
-    top: 0;
-    right: 3px;
-    width: 3px;
-    border-radius: 1.5px;
-    background: rgb(var(--primary-rgb) / 0.45);
-    opacity: 0;
-    transition: opacity 0.2s ease-in-out;
-}
-
-.sidebar-scroll-indicator.shows {
-    opacity: 1;
-}
-
 /* Show more tabs: a 22 glass circle 6 above the list's bottom edge, centred,
    in a 28 hit circle around it. At rest out of sight it waits below the
    edge at half size, and rises as it shows. */
 .sidebar-more-tabs {
     position: absolute;
     left: 50%;
-    bottom: 3px;
-    width: 28px;
-    height: 28px;
-    margin-left: -14px;
+    bottom: var(--crest-space-extraExtraSmall);
+    width: var(--crest-sidebar-pointer-target);
+    height: var(--crest-sidebar-pointer-target);
+    margin-left: calc(var(--crest-sidebar-pointer-target) / -2);
     display: grid;
     place-items: center;
     border-radius: 50%;
     opacity: 0;
-    transform: translateY(58px) scale(0.5);
+    transform: translateY(calc(var(--crest-sidebar-pointer-target) + var(--crest-space-small)))
+        scale(var(--crest-sidebar-scroll-bubble-hidden-scale));
     transform-origin: 50% 100%;
     transition:
-        opacity 0.2s ease-in-out,
-        transform 0.2s ease-in-out;
+        opacity var(--crest-sidebar-scroll-bubble-motion),
+        transform var(--crest-sidebar-scroll-bubble-motion);
     -webkit-app-region: no-drag;
 }
 
@@ -1939,27 +2018,29 @@ button {
 .sidebar-more-tabs-bubble {
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
+    width: var(--crest-layout-sidebar-scroll-bubble);
+    height: var(--crest-layout-sidebar-scroll-bubble);
     border-radius: 50%;
     background: var(--sidebar-glass);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    backdrop-filter: var(--crest-material-thin-filter);
     box-shadow:
         0 0 0 0.5px rgb(0 0 0 / 0.28),
         inset 0 0.5px 0 rgb(255 255 255 / 0.14);
     color: rgb(var(--primary-rgb) / 0.9);
-    transition: background 0.1s ease-in-out;
 }
 
-.sidebar-more-tabs:hover .sidebar-more-tabs-bubble {
-    background: var(--sidebar-glass-hover);
+.sidebar-more-tabs:hover:not(:active, [data-crest-pressed]) .sidebar-more-tabs-bubble::after {
+    opacity: var(--crest-opacity-hover);
+}
+
+.sidebar-more-tabs:is(:active, [data-crest-pressed]) .sidebar-more-tabs-bubble::after {
+    opacity: var(--crest-opacity-selection);
 }
 
 @media (prefers-reduced-motion: reduce) {
     .sidebar-more-tabs {
         transform: none;
-        transition: opacity 0s;
+        transition: none;
     }
 }
 
@@ -2248,13 +2329,11 @@ button {
     height: min(var(--crest-sidebar-pointer-target), var(--sidebar-row-height));
     display: grid;
     place-items: center;
-    border-radius: 6px;
+    border-radius: var(--crest-radius-compact);
     color: var(--fg-secondary);
     opacity: 0;
     pointer-events: none;
-    transition:
-        opacity var(--crest-row-surface-duration) ease-in-out,
-        background var(--crest-row-surface-duration) ease-in-out;
+    transition: opacity var(--crest-row-surface-duration) var(--crest-row-surface-easing);
 }
 
 .tab-row:hover .row-close,
@@ -2272,7 +2351,6 @@ button {
 }
 
 .row-close:hover {
-    background: var(--surface);
     color: var(--fg);
 }
 
@@ -3301,10 +3379,6 @@ button {
     flex: 0 0 110px;
 }
 
-.sheet-button:hover {
-    filter: brightness(1.12);
-}
-
 .sheet-button.primary {
     background: rgb(var(--crest-action-light));
     color: var(--crest-paper);
@@ -3317,12 +3391,6 @@ button {
     color: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
-/* The default button, which Return presses, wears no ring, as the Mac's. */
-.sheet-button:not(.primary):focus-visible {
-    outline: 2px solid light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
-    outline-offset: 2px;
-}
-
 /* Deny and Allow, as the Mac's prompt draws them (I01): 28-tall capsules in
    regular weight, Deny quiet and Allow in Crest blue. */
 .permission-button {
@@ -3333,23 +3401,12 @@ button {
     color: var(--prompt-ink);
     font-size: 13px;
     font-weight: 400;
-    transition: filter 100ms ease-in-out;
-}
-
-.permission-button:hover {
-    filter: brightness(0.96);
 }
 
 .permission-button.primary {
     background: var(--prompt-accent);
     box-shadow: none;
     color: var(--prompt-on-accent);
-}
-
-.permission-button:focus-visible,
-.permission-dismiss:focus-visible {
-    outline: 2px solid var(--prompt-ink);
-    outline-offset: 2px;
 }
 
 /* A permission request, below the address field. */
@@ -3754,10 +3811,6 @@ button {
     place-items: center;
     border-radius: 6px;
     color: var(--prompt-ink-secondary);
-}
-
-.permission-dismiss:hover {
-    background: var(--prompt-border);
 }
 
 .permission-remember {
@@ -4178,10 +4231,6 @@ embed.page-frame {
 
 .find-control:active:not(:disabled) {
     opacity: 0.6;
-}
-
-.find-control:disabled {
-    opacity: 0.35;
 }
 
 /* Over the page while a drag of the interface's holds the pointer, so the
@@ -4629,8 +4678,6 @@ embed.page-frame {
     position: relative;
     flex: none;
     overflow: hidden auto;
-    scrollbar-width: thin;
-    scrollbar-color: rgb(var(--pal-primary) / var(--crest-opacity-drop-indicator)) transparent;
     transition: height var(--crest-collection-motion);
 }
 
@@ -4955,15 +5002,10 @@ embed.page-frame {
     color: var(--fg);
 }
 
-.utility-filter:hover {
-    background: rgb(var(--primary-rgb) / 0.08);
-}
-
 .utility-sections {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    scrollbar-width: none;
     margin: 0 -8px;
 }
 
@@ -5326,7 +5368,7 @@ embed.page-frame {
 }
 
 .sheet-button:disabled {
-    opacity: 0.5;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 /* The Mac's BrowserPinnedExtensionStrip: the Space's pinned extensions above

@@ -94,13 +94,29 @@ public sealed class DesignOpacity {
     /// The wash behind the status symbol on a page failure.
     public static readonly DesignOpacity FailurePlate = new(name: "failurePlate", alpha: 0.12);
 
+    /// The quiet button's fill at rest.
+    public static readonly DesignOpacity QuietButtonRest = new(name: "quietButtonRest", alpha: 0.07);
+
+    /// The quiet button's fill under the pointer.
+    public static readonly DesignOpacity QuietButtonHover = new(name: "quietButtonHover", alpha: 0.11);
+
+    /// The quiet button's fill while pressed.
+    public static readonly DesignOpacity QuietButtonPress = new(name: "quietButtonPress", alpha: 0.16);
+
+    /// The prominent button's fill at rest.
+    public static readonly DesignOpacity ProminentButtonRest = new(name: "prominentButtonRest", alpha: 0.92);
+
+    /// The prominent button's fill while pressed.
+    public static readonly DesignOpacity ProminentButtonPress = new(name: "prominentButtonPress", alpha: 0.78);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
         DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
         DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
-        CompletionRest, CompletionPeak, FailurePlate
+        CompletionRest, CompletionPeak, FailurePlate, QuietButtonRest, QuietButtonHover, QuietButtonPress,
+        ProminentButtonRest, ProminentButtonPress
     ];
 
     #endregion

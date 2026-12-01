@@ -1,5 +1,6 @@
 <script lang="ts">
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { ChromeButtonPress } from "./ChromeButtonPress";
     import CrestMark from "./CrestMark.svelte";
     import type { WindowAppMenu } from "./WindowAppMenu.svelte";
 
@@ -14,16 +15,15 @@
 <button
     bind:this={menu.button}
     type="button"
-    class={["chrome-button", "app-menu-button", menu.isOpen && "open"]}
+    class="chrome-button app-menu-button"
     aria-label={menu.label}
     aria-haspopup="menu"
     aria-expanded={menu.isOpen}
     title={menu.label}
-    onpointerdown={(event) => menu.pointerDown(event)}
+    onpointerdown={() => menu.pointerDown()}
     onclick={(event) => menu.click(event)}
     onkeydown={(event) => menu.keyDown(event)}
-    onkeyup={(event) => menu.press.keyUp(event)}
-    onfocusout={(event) => menu.press.focusOut(event)}
+    {@attach ChromeButtonPress.surface}
 >
     <CrestMark size={18} />
     <span class="app-menu-chevron" aria-hidden="true">
@@ -38,11 +38,6 @@
         gap: 5px;
         width: auto;
         padding: 0 7px 0 6px;
-    }
-
-    .app-menu-button.open {
-        background: var(--surface);
-        color: var(--fg);
     }
 
     .app-menu-chevron {

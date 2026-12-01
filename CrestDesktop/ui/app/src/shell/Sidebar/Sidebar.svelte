@@ -56,12 +56,14 @@
     import UtilityList from "../../utilities/UtilityList.svelte";
     import { ChromeBarTransition } from "../ChromeBarTransition";
     import ChromeButton from "../ChromeButton.svelte";
+    import { ChromeButtonPress } from "../ChromeButtonPress";
     import { PinnedExtensionStrip } from "../ExtensionActions";
     import NavigationButtons from "../NavigationButtons.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import { PreviewState } from "../PreviewState.svelte";
     import { RovingFocus } from "../RovingFocus";
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
+    import { SidebarScrollAffordanceModel } from "../SidebarScrollAffordanceModel.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
     import CurrentTabsDivider from "./CurrentTabsDivider.svelte";
@@ -103,6 +105,7 @@
     }: SidebarProps = $props();
 
     const outlineId = $props.id();
+    const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
         untrack(() => browsing),
@@ -143,6 +146,7 @@
 
 <!-- One Space's page of the sidebar, as the Mac's BrowserSidebarSpacePage: its pins, its header and its tabs. -->
 {#snippet renderPage(pageSpace: SpaceState, isLive: boolean)}
+    {@const pageSpaceId = pageSpace.id}
     {@const view = model.pageView(pageSpace, isLive)}
     {#snippet newTabRow()}
         <button class="sidebar-row new-tab-row" onclick={() => model.openNewTab()}>
@@ -366,6 +370,7 @@
                     aria-label={view.savedTabsAriaLabel}
                     aria-expanded={view.savedTabsExpanded}
                     {...{ "aria-description": view.savedTabsDescription }}
+                    {@attach ChromeButtonPress.surface}
                 >
                     <!-- The crest and the chevron share one slot, so the title never shifts as the saved tabs open. -->
                     <span
@@ -401,12 +406,13 @@
             </div>
         {/if}
 
-        <!-- The list scrolls under its own affordance: an indicator while it moves, and Show more tabs at rest. -->
+        <!-- The list scrolls natively and offers Show more tabs when it comes to rest. -->
         <div class="tab-list-scroll">
             <!-- The empty area offers the Space's own actions, and a double click opens a new tab, as on the Mac. -->
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div
                 class="tab-list"
+                {@attach SidebarScrollAffordanceModel.remember(scrollPositions, pageSpaceId)}
                 oncontextmenu={(event) => model.backgroundContextMenu(event)}
                 ondblclick={(event) => model.doubleClickBackground(event)}
             >

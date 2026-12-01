@@ -4,6 +4,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { Timed } from "../../animation/Timed";
+    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { SettingsRowTitle } from "./SettingsRowTitle";
 
@@ -64,6 +65,7 @@
                     aria-label="Reset to Default"
                     title="Reset to Default"
                     onclick={onReset}
+                    {@attach ChromeButtonPress.surface}
                 >
                     <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
                 </button>

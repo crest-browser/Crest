@@ -161,6 +161,12 @@ public sealed class DesignLayout {
     /// Padding before the Quick Window's destination identity.
     public static readonly DesignLayout QuickDestinationInset = new(name: "quickDestinationInset", points: 10);
 
+    /// The sidebar's back, forward and reload hit target in the pointer shell.
+    public static readonly DesignLayout SidebarNavigationTarget = new(name: "sidebarNavigationTarget", points: 30);
+
+    /// The diameter of the material disc on the sidebar's jump button.
+    public static readonly DesignLayout SidebarScrollBubble = new(name: "sidebarScrollBubble", points: 22);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -171,7 +177,8 @@ public sealed class DesignLayout {
         SetupRoomMinimumWidth, SetupPanelMinimumWidth, SetupPanelMaximumWidth, SetupPreviewInset, SetupWelcomeMark,
         RecentTabThumbnailHeight, RecentTabSingleWidth, RecentTabSplitWidth, RecentTabTitleHeight, RecentTabRing,
         FailurePlate, FailureGap, FailureWidth, FailureInset, FailureCardInset, SessionRecoveryWidth,
-        QuickDestinationTitleWidth, QuickDestinationMenuWidth, QuickDestinationInset
+        QuickDestinationTitleWidth, QuickDestinationMenuWidth, QuickDestinationInset, SidebarNavigationTarget,
+        SidebarScrollBubble
     ];
 
     #endregion

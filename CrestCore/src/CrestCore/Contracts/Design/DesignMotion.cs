@@ -10,6 +10,18 @@ public sealed class DesignMotion {
     /// Starting scale for a card, preview or control that grows into view in place.
     public const double EntranceScale = 0.8;
 
+    /// The scale a filled Crest button draws while pressed.
+    public const double ButtonPressedScale = 0.975;
+
+    /// The scale of the sidebar's jump button when it is out of view.
+    public const double SidebarScrollBubbleHiddenScale = 0.5;
+
+    /// How much of the visible list the sidebar's jump button advances.
+    public const double SidebarScrollPageShare = 0.85;
+
+    /// How long the sidebar scroll affordance stays hidden when scrolling ends.
+    public const int SidebarScrollIdleMilliseconds = 600;
+
     /// Scale of a sidebar row when it lifts away from its list.
     public const double SidebarLiftScale = 1.04;
 
@@ -273,6 +285,10 @@ public sealed class DesignMotion {
     public static readonly DesignMotion SetupChipFeedback = new(
         name: "setupChipFeedback", durationMilliseconds: 150, bounce: SmoothBounce);
 
+    /// The sidebar's jump button fades and moves into or out of view.
+    public static readonly DesignMotion SidebarScrollBubble = new(
+        name: "sidebarScrollBubble", durationMilliseconds: 200, ease: DesignMotionEase.EaseInOut);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -282,7 +298,7 @@ public sealed class DesignMotion {
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
-        Recovery
+        Recovery, SidebarScrollBubble
     ];
 
     #endregion

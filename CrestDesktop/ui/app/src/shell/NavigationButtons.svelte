@@ -60,6 +60,7 @@
                 label={control.label}
                 disabled={!model.isAvailable(control)}
                 className="navigation-button"
+                role={glyphs.toolbar}
                 size={23}
                 onClick={() => model.navigate(control)}
             />

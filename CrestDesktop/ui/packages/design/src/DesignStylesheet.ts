@@ -1,4 +1,11 @@
-import { AppearanceNumber, DesignBrandTheme, DesignElevation, DesignLayout, DesignOpacity } from "@crest/contracts";
+import {
+    AppearanceNumber,
+    DesignBrandTheme,
+    DesignElevation,
+    DesignLayout,
+    DesignMotion,
+    DesignOpacity,
+} from "@crest/contracts";
 
 import { DesignTokens } from "./DesignTokens";
 import { DesktopMaterial } from "./DesktopMaterial";
@@ -73,6 +80,13 @@ export class DesignStylesheet {
         result["--crest-drag-source-duration"] = `${dragSource.duration}ms`;
         result["--crest-drag-source-easing"] = dragSource.easing;
         result["--crest-row-surface-duration"] = `${this.tokens.motion.surface.duration * 1000}ms`;
+        result["--crest-row-surface-easing"] = DesignStylesheet.kebab(this.tokens.motion.surface.ease);
+        const { controlState, sidebarScrollBubble } = this.tokens.motion;
+        result["--crest-control-state-motion"] =
+            `${controlState.duration * 1000}ms ${DesignStylesheet.kebab(controlState.ease)}`;
+        result["--crest-sidebar-scroll-bubble-motion"] =
+            `${sidebarScrollBubble.duration * 1000}ms ${DesignStylesheet.kebab(sidebarScrollBubble.ease)}`;
+        result["--crest-sidebar-scroll-bubble-hidden-scale"] = String(DesignMotion.sidebarScrollBubbleHiddenScale);
         result["--crest-sidebar-row-height"] = `${this.tokens.layout.sidebarRowHeight}px`;
         result["--crest-sidebar-row-minimum"] = `${DesignLayout.sidebarMinimumRowHeight}px`;
         result["--crest-sidebar-pin-height"] = `${DesignLayout.sidebarPinHeight}px`;

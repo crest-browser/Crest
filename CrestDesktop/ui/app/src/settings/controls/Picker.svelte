@@ -1,6 +1,7 @@
 <script lang="ts" generics="T">
     import { untrack } from "svelte";
 
+    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PickerModel, type PickerProps } from "./PickerModel.svelte";
     import Row from "./Row.svelte";
@@ -12,7 +13,13 @@
 
 <Row title={props.title} subtitle={props.subtitle} htmlFor={id} onReset={picker.canReset ? () => picker.reset() : null}>
     <span class="settings-select">
-        <select {id} value={picker.index} disabled={props.disabled} onchange={(event) => picker.choose(event)}>
+        <select
+            {id}
+            value={picker.index}
+            disabled={props.disabled}
+            onchange={(event) => picker.choose(event)}
+            {@attach ChromeButtonPress.surface}
+        >
             {#each props.choices as choice, at (at)}
                 <option value={at}>{choice.label}</option>
             {/each}

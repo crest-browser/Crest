@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
+
     /** A bordered push button in a row or beneath a group. */
     let {
         children,
@@ -28,6 +30,7 @@
     aria-label={label}
     {title}
     onclick={onClick}
+    {@attach ChromeButtonPress.filled}
 >
     {@render children?.()}
 </button>

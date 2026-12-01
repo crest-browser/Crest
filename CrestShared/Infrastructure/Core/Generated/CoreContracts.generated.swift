@@ -22866,6 +22866,8 @@ struct DesignLayout: Hashable, Sendable {
     static let quickDestinationTitleWidth = DesignLayout(tag: 45, name: "quickDestinationTitleWidth", points: 118)
     static let quickDestinationMenuWidth = DesignLayout(tag: 46, name: "quickDestinationMenuWidth", points: 30)
     static let quickDestinationInset = DesignLayout(tag: 47, name: "quickDestinationInset", points: 10)
+    static let sidebarNavigationTarget = DesignLayout(tag: 48, name: "sidebarNavigationTarget", points: 30)
+    static let sidebarScrollBubble = DesignLayout(tag: 49, name: "sidebarScrollBubble", points: 22)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22915,7 +22917,9 @@ struct DesignLayout: Hashable, Sendable {
         sessionRecoveryWidth,
         quickDestinationTitleWidth,
         quickDestinationMenuWidth,
-        quickDestinationInset
+        quickDestinationInset,
+        sidebarNavigationTarget,
+        sidebarScrollBubble
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -22944,6 +22948,10 @@ struct DesignLayout: Hashable, Sendable {
 /// The members of the core's `DesignMotion`. A member's wire tag is its index in `all`.
 struct DesignMotion: Hashable, Sendable {
     static let entranceScale = 0.8
+    static let buttonPressedScale = 0.975
+    static let sidebarScrollBubbleHiddenScale = 0.5
+    static let sidebarScrollPageShare = 0.85
+    static let sidebarScrollIdleMilliseconds = 600
     static let sidebarLiftScale = 1.04
     static let equalizerMeasureSeconds = 0.06666666666666667
     static let equalizerCycleSeconds = 2.4
@@ -23454,6 +23462,15 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let sidebarScrollBubble = DesignMotion(
+        tag: 51,
+        name: "sidebarScrollBubble",
+        durationMilliseconds: 200,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23506,7 +23523,8 @@ struct DesignMotion: Hashable, Sendable {
         reloadTurnIn,
         paletteOpening,
         setupChipFeedback,
-        recovery
+        recovery,
+        sidebarScrollBubble
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -23650,6 +23668,11 @@ struct DesignOpacity: Hashable, Sendable {
     static let completionRest = DesignOpacity(tag: 28, name: "completionRest", alpha: 0.65)
     static let completionPeak = DesignOpacity(tag: 29, name: "completionPeak", alpha: 0.95)
     static let failurePlate = DesignOpacity(tag: 30, name: "failurePlate", alpha: 0.12)
+    static let quietButtonRest = DesignOpacity(tag: 31, name: "quietButtonRest", alpha: 0.07)
+    static let quietButtonHover = DesignOpacity(tag: 32, name: "quietButtonHover", alpha: 0.11)
+    static let quietButtonPress = DesignOpacity(tag: 33, name: "quietButtonPress", alpha: 0.16)
+    static let prominentButtonRest = DesignOpacity(tag: 34, name: "prominentButtonRest", alpha: 0.92)
+    static let prominentButtonPress = DesignOpacity(tag: 35, name: "prominentButtonPress", alpha: 0.78)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23682,7 +23705,12 @@ struct DesignOpacity: Hashable, Sendable {
         paletteRow,
         completionRest,
         completionPeak,
-        failurePlate
+        failurePlate,
+        quietButtonRest,
+        quietButtonHover,
+        quietButtonPress,
+        prominentButtonRest,
+        prominentButtonPress
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {

@@ -2,6 +2,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { LayoutMotion } from "../../animation/LayoutMotion.svelte";
+    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import { SettingsRowTitle } from "./SettingsRowTitle";
 
     let {
@@ -40,6 +41,7 @@
     {title}
     class={[classes, checked && "on"]}
     onclick={() => onChange(!checked)}
+    {@attach ChromeButtonPress.surface}
 >
     <span bind:this={knob} class={knobClass}></span>
 </button>

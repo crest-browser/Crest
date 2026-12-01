@@ -16,7 +16,8 @@
         disabled = false,
         hasPopup,
         className,
-        size = glyphs.toolbar.size,
+        role = glyphs.compactControl,
+        size = role.size,
     }: {
         symbol?: string;
         children?: Snippet;
@@ -26,28 +27,25 @@
         disabled?: boolean;
         hasPopup?: HTMLButtonAttributes["aria-haspopup"];
         className?: string;
+        role?: typeof glyphs.toolbar;
         /** The symbol's box. */
         size?: number;
     } = $props();
-
-    const press = new ChromeButtonPress();
 </script>
 
 <button
+    type="button"
     class={className ? `chrome-button ${className}` : "chrome-button"}
     aria-label={label}
     aria-haspopup={hasPopup}
     title={label}
     {disabled}
     onclick={(event) => onClick?.(event.currentTarget)}
-    onpointerdown={(event) => press.pointerDown(event, disabled)}
-    onkeydown={(event) => press.keyDown(event, disabled)}
-    onkeyup={(event) => press.keyUp(event)}
-    onfocusout={(event) => press.focusOut(event)}
+    {@attach ChromeButtonPress.surface}
 >
     {#if children}
         {@render children()}
     {:else if symbol}
-        <SymbolIcon name={symbol} {size} />
+        <SymbolIcon name={symbol} {role} {size} />
     {/if}
 </button>

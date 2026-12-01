@@ -2,6 +2,7 @@
     import type { Snippet } from "svelte";
 
     import { Presence } from "../../../animation/Presence";
+    import { ChromeButtonPress } from "../../ChromeButtonPress";
     import { SheetModel } from "./SheetModel.svelte";
 
     /**
@@ -69,10 +70,21 @@
             {@render children?.()}
         </div>
         <div class="sheet-actions">
-            {#if secondary}<button type="button" class="sheet-button" onclick={() => sheet.second()}>
+            {#if secondary}<button
+                    type="button"
+                    class="sheet-button"
+                    onclick={() => sheet.second()}
+                    {@attach ChromeButtonPress.filled}
+                >
                     {secondary}
                 </button>{/if}
-            <button type="submit" class={["sheet-button primary", destructive && "destructive"]}>{primary}</button>
+            <button
+                type="submit"
+                class={["sheet-button primary", destructive && "destructive"]}
+                {@attach ChromeButtonPress.filled}
+            >
+                {primary}
+            </button>
         </div>
     </form>
 </div>

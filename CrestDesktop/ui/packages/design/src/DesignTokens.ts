@@ -141,6 +141,7 @@ export interface TypographyTokens {
 export interface MotionTokens {
     readonly press: EasedMotion;
     readonly surface: EasedMotion;
+    readonly sidebarScrollBubble: EasedMotion;
     readonly hover: EasedMotion;
     readonly selection: EasedMotion;
     readonly colorPop: Spring;
@@ -372,6 +373,7 @@ export class DesignTokens {
         this.motion = Object.freeze({
             press: this.eased(DesignMotion.press),
             surface: this.eased(DesignMotion.surface),
+            sidebarScrollBubble: this.eased(DesignMotion.sidebarScrollBubble),
             hover: this.eased(DesignMotion.hover),
             selection: this.eased(DesignMotion.selection),
             colorPop: this.spring(DesignMotion.colorPop),

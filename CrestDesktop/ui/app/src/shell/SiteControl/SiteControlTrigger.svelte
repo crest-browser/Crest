@@ -3,6 +3,7 @@
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { ChromeButtonPress } from "../ChromeButtonPress";
     import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
     /**
@@ -40,6 +41,7 @@
     onpointerup={(event) => controls.finishToggle(event)}
     onkeydown={(event) => controls.toggleFromKey(event)}
     onclick={(event) => controls.toggleFromActivation(event)}
+    {@attach ChromeButtonPress.surface}
 >
     <SymbolIcon name="slider.horizontal.3" size={glyphs.addressSecurity.size} />
     {#if waits}<span class="site-control-dot" aria-hidden="true"></span>{/if}
