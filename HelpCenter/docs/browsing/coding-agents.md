@@ -16,7 +16,8 @@ Agents are off until you turn them on.
 1. Open **Settings > Agents**.
 2. Turn on **Allow agents to use Crest**.
 3. Under **Spaces**, turn on each Space agents may use. Turning on a Space of a [Sub-Space](../spaces/sub-spaces.md) group turns on the whole group.
-4. Under **Connect an Agent**, choose **Copy Setup** for your agent, and paste it in your agent's terminal or settings.
+4. Under **Scripts and Sign-In**, choose whether agents may also **Run scripts in pages** or **Sign in with saved passwords** in each Space they use. A Space allows one or the other, never both, and its choice covers its whole Sub-Space group.
+5. Under **Connect an Agent**, choose **Copy Setup** for your agent, and paste it in your agent's terminal or settings.
 
 Crest must be open while an agent works. Before an agent opens a window, Crest asks you; you can let it open windows without asking until it disconnects, except private windows, which Crest always asks about.
 
@@ -46,8 +47,8 @@ When the program is a general interpreter, such as node or python, allowing it c
 - History only in the Spaces you turned on, never private history.
 - Only `http` and `https` pages, and blank ones.
 - Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of the outlines and page text agents read, even after the page shows it as text, cookies and sign-in headers are hidden in the requests they read, and request and response bodies are never shown.
-- Signing in with a saved password only when you turn on **Let agents sign in with saved passwords**. An agent then asks Crest to fill the login saved in the Space's Crest Passwords for the page it is on, and Crest fills it once you agree, without giving the password to the agent. Crest fills only the page's own sign-in form, on a page it shows as secure, when the form sends the password back to the same site, in a Space whose Crest Passwords is on. Whenever Crest won't fill, the agent hears the same answer, so it can't tell why, or whether a login is saved for the site.
-- Scripts in a page's own world only when you turn on **Let agents run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it. Agents can either run scripts or sign in with saved passwords, never both: turn one off before you turn the other on. Turning scripts on reloads every tab where Crest filled a saved password for an agent, so no script finds the password there, even by going back.
+- Signing in with a saved password only in the Spaces where you choose **Sign in with saved passwords**. An agent then asks Crest to fill the login saved in the Space's Crest Passwords for the page it is on, and Crest fills it once you agree, without giving the password to the agent. Crest fills only the page's own sign-in form, on a page it shows as secure, when the form sends the password back to the same site, in a Space whose Crest Passwords is on. Whenever Crest won't fill, the agent hears the same answer, so it can't tell why, or whether a login is saved for the site.
+- Scripts in a page's own world only in the Spaces where you choose **Run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it. In a Space and its Sub-Space group, agents can either run scripts or sign in with saved passwords, never both. Choosing scripts for a Space reloads every tab there where Crest filled a saved password for an agent, so no script finds the password there, even by going back.
 
 Any program that runs as you on your Mac can run an agent you allowed. Crest's question tells agents apart so you can see and control them; it is not a defense against harmful software already on your Mac. Allow only agents you trust, and turn agents off when you don't need them.
 

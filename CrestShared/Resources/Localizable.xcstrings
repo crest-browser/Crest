@@ -4680,9 +4680,6 @@
     "Crest addresses" : {
 
     },
-    "Crest asks you each time and fills the password itself, without giving it to agents. Not available while agents can run scripts in pages." : {
-
-    },
     "Crest Browser" : {
 
     },
@@ -8218,9 +8215,6 @@
       }
     },
     "Let agents run scripts in pages" : {
-
-    },
-    "Let agents sign in with saved passwords" : {
 
     },
     "Letter style" : {
@@ -12163,6 +12157,9 @@
     "Row %lld" : {
 
     },
+    "Run scripts in pages" : {
+
+    },
     "Runs in Chromium" : {
       "comment" : "Said of a tab whose page runs in this browser engine rather than the default one. Keep the product name as it is."
     },
@@ -12547,7 +12544,13 @@
     "screenshot snapshot region selection image clipboard" : {
 
     },
-    "Scripts run with the page’s own access to the site. Not available while agents can sign in with saved passwords." : {
+    "Scripts and Sign-In" : {
+
+    },
+    "Scripts run with the page’s own access to the site." : {
+
+    },
+    "Scripts run with the page’s own access to the site. To sign an agent in, Crest asks you each time and fills the password itself, without giving it to agents." : {
 
     },
     "Seahorse" : {
@@ -13436,6 +13439,9 @@
 
     },
     "Sign in to iCloud to sync Crest." : {
+
+    },
+    "Sign in with saved passwords" : {
 
     },
     "Signed by %@." : {
