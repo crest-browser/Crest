@@ -44,6 +44,7 @@ final class BrowserPageLoadingCoverView: NSView {
     private var coverAppearance: Appearance?
     private var progress: CGFloat = 0
     private var showsProgress = false
+    private var loadingAccessibilityLabel: String?
 
     override var isFlipped: Bool { true }
 
@@ -57,6 +58,7 @@ final class BrowserPageLoadingCoverView: NSView {
         clipLayer.addSublayer(canvasLayer)
         clipLayer.addSublayer(progressLayer)
         canvasLayer.allowsGroupOpacity = true
+        canvasLayer.isOpaque = true
         canvasLayer.addSublayer(shimmerTrack)
         shimmerTrack.addSublayer(shimmerLayer)
         // The track maps one horizontal unit to the pane's width. The pass
@@ -66,9 +68,11 @@ final class BrowserPageLoadingCoverView: NSView {
         shimmerLayer.anchorPoint = .zero
         shimmerLayer.bounds = CGRect(x: 0, y: 0, width: 2, height: 1)
         shimmerLayer.contentsGravity = .resize
+        shimmerLayer.isOpaque = true
         progressLayer.anchorPoint = .zero
         canvasLayer.opacity = 0
         progressLayer.opacity = 0
+        setAccessibilityRole(.staticText)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -76,6 +80,10 @@ final class BrowserPageLoadingCoverView: NSView {
     // MARK: - Actions - Presentation
 
     func present(_ phase: Phase, pageID: UUID, appearance: Appearance, progress: CGFloat) {
+        guard
+            self.pageID != pageID || self.phase != phase || coverAppearance != appearance
+                || self.progress != progress
+        else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
@@ -100,6 +108,13 @@ final class BrowserPageLoadingCoverView: NSView {
         if phase == .waiting, showsProgress, progressChanged {
             updateProgress(animated: !appearance.reduceMotion)
         }
+    }
+
+    func setLoadingAccessibilityLabel(_ label: String?) {
+        guard loadingAccessibilityLabel != label else { return }
+        loadingAccessibilityLabel = label
+        setAccessibilityLabel(label)
+        setAccessibilityElement(label != nil)
     }
 
     func reset() {
@@ -134,9 +149,11 @@ final class BrowserPageLoadingCoverView: NSView {
         showsProgress = true
         updateProgress(animated: false)
         progressLayer.opacity = 1
-        guard let appearance = coverAppearance, appearance.allowsDissolve else { return }
+        guard let appearance = coverAppearance, appearance.allowsDissolve,
+            let texture = Self.makeShimmerTexture(appearance: appearance)
+        else { return }
 
-        shimmerLayer.contents = Self.makeShimmerTexture(color: appearance.shimmer)
+        shimmerLayer.contents = texture
         shimmerLayer.opacity = 1
         shimmerLayer.transform = CATransform3DMakeTranslation(1, 0, 0)
         let pass = CABasicAnimation(keyPath: "transform.translation.x")
@@ -183,6 +200,7 @@ final class BrowserPageLoadingCoverView: NSView {
 
     private func updateAppearance(_ appearance: Appearance) {
         guard coverAppearance != appearance else { return }
+        let previous = coverAppearance
         coverAppearance = appearance
         canvasLayer.backgroundColor = appearance.canvas
         progressLayer.backgroundColor = appearance.accent
@@ -193,6 +211,11 @@ final class BrowserPageLoadingCoverView: NSView {
             shimmerLayer.opacity = 0
             canvasLayer.removeAnimation(forKey: "reveal")
             progressLayer.removeAnimation(forKey: "reveal")
+        } else if shimmerLayer.opacity != 0,
+            shimmerLayer.animation(forKey: "shimmer") != nil || canvasLayer.animation(forKey: "reveal") != nil,
+            previous?.canvas != appearance.canvas || previous?.shimmer != appearance.shimmer
+        {
+            shimmerLayer.contents = Self.makeShimmerTexture(appearance: appearance)
         }
     }
 
@@ -213,6 +236,7 @@ final class BrowserPageLoadingCoverView: NSView {
 
     override func layout() {
         super.layout()
+        guard canvasLayer.frame != bounds else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvasLayer.frame = bounds
@@ -223,16 +247,21 @@ final class BrowserPageLoadingCoverView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    private static func makeShimmerTexture(color: CGColor) -> CGImage? {
+    private static func makeShimmerTexture(appearance: Appearance) -> CGImage? {
+        let color = appearance.shimmer
         let stops: [CGFloat] = [0, 0.10, 0.50, 0.88, 1, 0.88, 0.50, 0.10, 0]
         let colors = stops.map { color.copy(alpha: color.alpha * $0) ?? color } as CFArray
         let positions: [CGFloat] = [0, 0.12, 0.28, 0.41, 0.50, 0.59, 0.72, 0.88, 1]
         guard let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: positions),
             let bitmap = CGContext(
                 data: nil, width: textureWidth, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
-                space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                space: colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
             )
         else { return nil }
+        // Both ends match the flat backdrop. The compositor can move the
+        // opaque strip over it without blending a pane-sized translucent layer.
+        bitmap.setFillColor(appearance.canvas)
+        bitmap.fill(CGRect(x: 0, y: 0, width: textureWidth, height: 1))
         bitmap.drawLinearGradient(
             gradient, start: .zero, end: CGPoint(x: textureWidth, y: 0), options: [])
         return bitmap.makeImage()

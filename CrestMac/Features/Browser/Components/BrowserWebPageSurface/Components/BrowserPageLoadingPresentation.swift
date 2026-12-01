@@ -59,9 +59,7 @@ struct BrowserPageLoadingPresentation: NSViewRepresentable {
             isNavigating: phase == .waiting
         )
         view.present(phase, pageID: page.corePage.id, appearance: appearance, progress: progress)
-        view.setAccessibilityElement(phase == .waiting)
-        view.setAccessibilityRole(.staticText)
-        view.setAccessibilityLabel(phase == .waiting ? openingLabel : nil)
+        view.setLoadingAccessibilityLabel(phase == .waiting ? openingLabel : nil)
     }
 
     static func dismantleNSView(_ view: BrowserPageLoadingCoverView, coordinator: Void) {
