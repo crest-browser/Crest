@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "mac-jobs-on-the-mac-runner-again",
+    "development": "windows-design-roles-and-symbols",
     "nightly": "windows-camera-microphone-allow"
   }
 }
