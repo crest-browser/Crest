@@ -96,7 +96,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
                 if (!session.shell) return;
                 const pages = live.filter((candidate) => candidate.workspaceId === session.workspaceId);
                 BlockedPopups.shared.synchronizePages(session.core, pages, model.sitePermissionRevision);
-                PageMediaSessions.shared.follow(session.core, live);
+                PageMediaSessions.shared.follow(session.core, session.workspaceId, live);
             });
         });
     }

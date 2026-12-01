@@ -154,11 +154,12 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         };
     }
 
-    /** Issues a document for each live page that has none yet, and forgets the pages that are gone. */
-    public follow(core: CrestCore, pages: readonly PageState[]): void {
+    /** Starts observing this workspace's pages and forgets only pages that left the live read model. */
+    public follow(core: CrestCore, workspaceId: string, pages: readonly PageState[]): void {
         const live = new Set(pages.map((page) => page.id));
         for (const page of pages) {
-            if (page.live.url && !this.documents.has(page.id)) this.issue(core, page.id, page.live.url);
+            if (page.workspaceId === workspaceId && page.live.url && !this.documents.has(page.id))
+                this.issue(core, page.id, page.live.url);
         }
         for (const pageId of [...this.documents.keys(), ...this.sessions.keys(), ...this.themes.keys()]) {
             if (!live.has(pageId)) this.forget(pageId);
@@ -325,7 +326,6 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
                 this.ordinals.delete(expired);
                 this.dismissed.delete(expired);
             }
-            this.ordinals.delete(expired);
         }
     }
 
