@@ -59,13 +59,17 @@ export class SidebarElements {
 
     // #region Actions - Mounting
 
-    /** Registers an element for this item while Svelte mounts it. */
-    public mount(item: string): Attachment<HTMLElement> {
+    /**
+     * Registers an element for this item while Svelte mounts it. A row that
+     * stands for other rows, as a split group's header stands for its
+     * members, gives the selection item it speaks for as `selects`.
+     */
+    public mount(item: string, selects: string = item): Attachment<HTMLElement> {
         return (element) => {
             const rows = this.elements.get(item) ?? new Set();
             rows.add(element);
             this.elements.set(item, rows);
-            this.items.set(element, item);
+            this.items.set(element, selects);
             return () => {
                 this.items.delete(element);
                 rows.delete(element);

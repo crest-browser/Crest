@@ -11,6 +11,7 @@ import {
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
 import { FolderColorPalette } from "./pickers/FolderColorPalette";
+import { SidebarItem } from "./Sidebar/SidebarItem";
 import type { SidebarMenus } from "./Sidebar/SidebarMenus";
 import type { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -77,6 +78,15 @@ export class SplitGroupHeaderModel {
     /** The Split View's display title, falling back to the core's default title. */
     public get title(): string {
         return this.source.group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text;
+    }
+
+    /**
+     * The selection item the header stands for: its first member, which the
+     * sidebar's selection addresses, where the header itself is no item of it.
+     */
+    public get selectionItem(): string {
+        const [first] = this.source.members;
+        return first ? SidebarItem.tab(first.id) : this.source.groupId;
     }
 
     /** Whether the Split View's member rows are currently collapsed. */

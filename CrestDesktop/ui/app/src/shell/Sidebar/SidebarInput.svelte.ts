@@ -288,7 +288,7 @@ export class SidebarInput {
             return true;
         }
         const { focused, anchor } = selection.current;
-        const rowItem = onRow ? this.sidebar.elements.itemAt(active) : undefined;
+        const rowItem = onRow ? this.selectionItemAt(active) : undefined;
         const commandItem = rowItem ?? focused;
         if (key.control && !key.shift && commandItem) {
             const action =
@@ -326,10 +326,19 @@ export class SidebarInput {
         return true;
     }
 
+    /**
+     * The selection item of the row that has keyboard focus. A row the
+     * selection doesn't address, such as a split group's header, has none.
+     */
+    private selectionItemAt(row: Element | null): string | undefined {
+        const item = this.sidebar.elements.itemAt(row);
+        return item !== undefined && this.sidebar.selection.position(item) >= 0 ? item : undefined;
+    }
+
     private takeClose(): boolean {
         if (!this.hasKeyboard()) return false;
         const selection = this.sidebar.selection;
-        const item = this.sidebar.elements.itemAt(document.activeElement) ?? selection.current.focused;
+        const item = this.selectionItemAt(document.activeElement) ?? selection.current.focused;
         if (!item) return false;
         const picks = selection.pickedWith(item);
         if (!picks || (picks.length === 1 && picks[0] === this.active)) return false;

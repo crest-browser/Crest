@@ -95,7 +95,7 @@
     aria-expanded={!model.collapsed}
     aria-label={model.title}
     data-split-group={groupId}
-    {@attach sidebar.elements.mount(groupId)}
+    {@attach sidebar.elements.mount(groupId, model.selectionItem)}
     {...{ "aria-description": model.description }}
     onclick={(event) => model.click(event)}
     onkeydown={(event) => model.keyDown(event)}
