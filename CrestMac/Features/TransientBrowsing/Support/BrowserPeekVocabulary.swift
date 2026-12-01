@@ -7,10 +7,6 @@ import SwiftUI
 /// strings stay in this target so the shared components never have to guess
 /// which name applies.
 enum BrowserPeekVocabulary {
-    static var initialLoadingCoverLabel: LocalizedStringKey {
-        "Loading Peek"
-    }
-
     /// A Peek sits inside a window the person is still looking at, so a Space
     /// disappearing under it is explained rather than silently closed.
     static var unavailableSpace: BrowserTransientUnavailableSpacePresentation {

@@ -65,6 +65,9 @@ struct BrowserTransientPageStatus {
     /// such cover. A shell that stages its overlay before committing has the
     /// card on screen empty already, and a second cover would only flash.
     var initialLoadingCoverLabel: LocalizedStringKey?
+
+    /// The page slot already covers its backing surface and reveals on paint.
+    var webContentOwnsReveal = false
 }
 
 /// Everything a transient overlay's card can be asked to do.
