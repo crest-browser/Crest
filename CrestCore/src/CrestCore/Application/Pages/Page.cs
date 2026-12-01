@@ -155,6 +155,8 @@ internal sealed class Page {
         ? PublishesSiteControlDocument ? documentOrigin : new WebAddress(address).Origin
         : null;
 
+    internal bool HasSecureCommittedConnection => CommittedSecurity(Live.Security, SiteControlOrigin)?.IsSecure == true;
+
     /// Waits for the error page's own title instead of borrowing the previous one.
     internal string SiteControlTitle => SiteControlShowsError && !shown.Security.ErrorPage ? "" : shown.Title;
 
@@ -335,13 +337,14 @@ internal sealed class Page {
     #region Actions - Navigation
 
     /// Gives Site Controls the snapshot's security only when it describes the committed document and origin.
-    internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) {
-        if (awaitsSiteControlSnapshot || SiteControlShowsError)
-            return SiteConnectionReading.Classify(security: null, origin: origin, hasCertificate: false);
-        var snapshotDescribesOrigin = shown.Url == DocumentAddress
+    internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) =>
+        SiteConnectionReading.Classify(CommittedSecurity(security, origin), origin, hasCertificate);
+
+    private PageSecurity? CommittedSecurity(PageSecurity security, SiteOrigin? origin) {
+        if (awaitsSiteControlSnapshot || SiteControlShowsError) return null;
+        bool snapshotDescribesOrigin = shown.Url == DocumentAddress
             || (shown.Url is { } address ? new WebAddress(address).Origin : null) == origin;
-        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin ? security : null,
-            origin: origin, hasCertificate: hasCertificate);
+        return snapshotDescribesOrigin ? security : null;
     }
 
     /// A navigation took effect at `url`. A new document begins a record of

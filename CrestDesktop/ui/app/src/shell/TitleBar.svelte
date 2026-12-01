@@ -16,8 +16,8 @@
 </script>
 
 <header class="title-bar">
+    {#if leading}<div class="title-bar-leading">{@render leading()}</div>{/if}
     <div class="title-bar-navigation">
-        {#if leading}<div class="title-bar-leading">{@render leading()}</div>{/if}
         {@render children?.()}
     </div>
     <span class="title-bar-drag"></span>

@@ -11,6 +11,7 @@
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import AppMenuButton from "./AppMenuButton.svelte";
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
+    import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
@@ -23,6 +24,7 @@
     import PageAddress from "./Sidebar/PageAddress.svelte";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
     import SidebarSlot from "./SidebarSlot.svelte";
+    import { SidebarSlotModel } from "./SidebarSlotModel.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
@@ -92,6 +94,19 @@
     {@const browsing = model.browsing}
     {@const shell = session.shell}
     {@const host = model}
+    {#snippet windowBar()}
+        {#if layers.showsPageToolbar}
+            <div
+                class="page-address-toolbar window-address-toolbar"
+                role="group"
+                aria-label={layout.addressBarLabel}
+                inert={projection.shownSpaceLocked}
+                transition:ChromeBarTransition.top={layout.appearance.sidebarOnRight}
+            >
+                {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
+            </div>
+        {/if}
+    {/snippet}
     <div
         bind:this={layout.windowRoot}
         class={[layout.windowClass(space), layout.treatments.classes]}
@@ -99,8 +114,10 @@
         class:tint-selected-pins={layout.appearance.tabs.tintsSelectedPins}
         class:dim-unloaded={layout.appearance.tabs.dimsUnloadedTabs}
         class:top-address={layout.topAddress}
+        class:window-address={layers.hasWindowAddress}
         class:sidebar-right={layout.appearance.sidebarOnRight}
-        style:--sidebar-hover-pickup={layout.sidebarHoverPickup}
+        class:sidebar-reserved={layout.sidebarReserved}
+        class:borderless={layout.appearance.isBorderless}
         style:--window-inset="{layout.windowInset}px"
         style:--sidebar-gap="{layout.pageSeam}px"
         style:--page-seam="{layout.pageSeam}px"
@@ -114,7 +131,7 @@
         style:--pin-spacing="{layout.appearance.pinSpacing}px"
         style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
         style:--sidebar-width="{layout.sidebarWidth}px"
-        style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
+        style:--sidebar-retreat-margin="{SidebarSlotModel.retreatMargin}px"
         style:--pin-fill={layout.treatments.pinFill}
         style:--pin-glow={layout.treatments.pinGlow}
         style:--hover-fill={layout.treatments.hoverFill}
@@ -127,6 +144,8 @@
             paints={session.paints}
             presentation={layout.sidebar}
             onPresentation={(next) => layout.showSidebar(next)}
+            reservesPage={layout.sidebarReserved}
+            onReservation={(reserves) => layout.reserveSidebar(reserves)}
             morph={layout.sidebarMorph}
             width={layout.sidebarWidth}
             onResize={(width) => layout.resizeSidebar(width)}
@@ -167,16 +186,7 @@
             onRest={() => focus.restore()}
         >
             {#snippet toolbar()}
-                {#if layers.showsPageToolbar}
-                    <div
-                        class="page-address-toolbar"
-                        role="group"
-                        aria-label={layout.addressBarLabel}
-                        inert={projection.shownSpaceLocked}
-                    >
-                        {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
-                    </div>
-                {/if}
+                {#if !shell}{@render windowBar()}{/if}
             {/snippet}
             {#snippet render(candidate: SpaceState, live: boolean)}
                 <!-- Another Space's cards are its preview in passing, still, as the Mac's. -->
@@ -224,6 +234,7 @@
                                     class="page-address-toolbar split-address-toolbar"
                                     role="group"
                                     aria-label={layout.splitAddressLabel(projection.tabIn(candidate, tabId))}
+                                    transition:ChromeBarTransition.top={layout.appearance.sidebarOnRight}
                                 >
                                     {@render pageBar(
                                         candidate,
@@ -306,12 +317,20 @@
         {#if shell}
             <TitleBar {shell}>
                 {#snippet leading()}<AppMenuButton menu={model.appMenu} />{/snippet}
-                {#if !layout.topAddress}<NavigationButtons
-                        {browsing}
-                        menus={windowMenus}
-                        windowId={session.windowId}
-                        page={projection.page}
-                    />{/if}
+                {@render windowBar()}
+                {#if !layout.topAddress}
+                    <div
+                        class="title-bar-navigation-buttons"
+                        transition:ChromeBarTransition.sidebar={layout.appearance.sidebarOnRight}
+                    >
+                        <NavigationButtons
+                            {browsing}
+                            menus={windowMenus}
+                            windowId={session.windowId}
+                            page={projection.page}
+                        />
+                    </div>
+                {/if}
             </TitleBar>
         {/if}
     </div>

@@ -137,7 +137,7 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
     }
 
     /** Invalidates views of a changed extension registry. */
-    public ExtensionsChanged(): void {
+    public override extensionsChanged(): void {
         this.changedHere();
     }
 

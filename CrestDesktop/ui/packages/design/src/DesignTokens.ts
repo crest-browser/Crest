@@ -2,6 +2,7 @@ import {
     AppearanceNumber,
     DesignBrandPalette,
     DesignBrandTheme,
+    DesignGlyph,
     DesignLayout,
     DesignMotion,
     DesignOpacity,
@@ -12,6 +13,7 @@ import {
     StatusTone,
 } from "@crest/contracts";
 
+import { DesktopTypography } from "./DesktopTypography";
 import { type MotionEaseKeyword, MotionEaseName } from "./MotionEaseName";
 import type { Spring } from "./SpringMotion";
 
@@ -111,6 +113,9 @@ export interface BrandThemeTokens {
     readonly canvas: ColorPair;
     readonly surface: ColorPair;
     readonly label: ColorPair;
+    readonly flyout: ColorPair;
+    readonly textDisplay: ColorPair;
+    readonly textSecondary: ColorPair;
 }
 
 /** Scheme-aware status colors exported by `@crest/design`. */
@@ -127,6 +132,7 @@ export interface TypographyTokens {
     readonly displayWeight: number;
     readonly displayPageSize: number;
     readonly displaySectionSize: number;
+    readonly roles: readonly DesktopTypography[];
 }
 
 /** Motion springs and timed curves exported by `@crest/design`. */
@@ -149,6 +155,8 @@ export interface MotionTokens {
     readonly sidebarDockAttachment: Spring;
     readonly sidebarReveal: Spring;
     readonly sidebarRetreat: Spring;
+    readonly spaceShortcutSidebarHold: number;
+    readonly sidebarRevealZonePreview: EasedMotion & { readonly delay: number };
     readonly tabPreview: Spring;
     readonly toolbar: Spring;
     readonly feedbackPresentation: Spring;
@@ -183,9 +191,6 @@ export interface MotionTokens {
 export class DesignTokens {
     // #region Static Variables
 
-    private static readonly systemFontStack = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
-    private static readonly displayFontStack = '"Crest Allo", "Segoe UI Variable Display", system-ui, sans-serif';
-
     public static readonly shared = new DesignTokens();
 
     // #endregion
@@ -215,6 +220,15 @@ export class DesignTokens {
 
     /** `CrestTypography`: platform text face for body copy and bundled Allo for display roles. */
     public readonly typography: TypographyTokens;
+
+    /** Toolbar, row, menu and badge measures projected to SVG viewbox units. */
+    public readonly glyphs = Object.freeze({
+        toolbar: DesignTokens.glyph(DesignGlyph.toolbar),
+        row: DesignTokens.glyph(DesignGlyph.row),
+        menu: DesignTokens.glyph(DesignGlyph.menu),
+        badge: DesignTokens.glyph(DesignGlyph.badge),
+        compactControl: DesignTokens.glyph(DesignGlyph.compactControl),
+    });
 
     /** `CrestMotion`'s starting scale for a surface that grows into view. */
     public readonly entranceScale: number;
@@ -305,6 +319,9 @@ export class DesignTokens {
             canvas: DesignTokens.pair(DesignBrandTheme.canvas),
             surface: DesignTokens.pair(DesignBrandTheme.surface),
             label: DesignTokens.pair(DesignBrandTheme.label),
+            flyout: DesignTokens.pair(DesignBrandTheme.flyout),
+            textDisplay: DesignTokens.pair(DesignBrandTheme.textDisplay),
+            textSecondary: DesignTokens.pair(DesignBrandTheme.textSecondary),
         });
 
         this.status = Object.freeze({
@@ -314,11 +331,12 @@ export class DesignTokens {
         });
 
         this.typography = Object.freeze({
-            system: DesignTokens.systemFontStack,
-            display: DesignTokens.displayFontStack,
+            system: DesktopTypography.text,
+            display: DesktopTypography.display,
             displayWeight: DesignTypography.displayWeight,
             displayPageSize: DesignTypography.displayPage.size,
             displaySectionSize: DesignTypography.displaySection.size,
+            roles: DesktopTypography.all,
         });
 
         this.motion = Object.freeze({
@@ -340,6 +358,11 @@ export class DesignTokens {
             sidebarDockAttachment: this.spring(DesignMotion.sidebarDockAttachment),
             sidebarReveal: this.spring(DesignMotion.sidebarReveal),
             sidebarRetreat: this.spring(DesignMotion.sidebarRetreat),
+            spaceShortcutSidebarHold: DesignMotion.spaceShortcutSidebarHoldMilliseconds / 1000,
+            sidebarRevealZonePreview: {
+                ...this.eased(DesignMotion.sidebarRevealZonePreview),
+                delay: (DesignMotion.sidebarRevealZonePreview.delayMilliseconds ?? 0) / 1000,
+            },
             tabPreview: this.spring(DesignMotion.tabPreview),
             toolbar: this.spring(DesignMotion.toolbar),
             feedbackPresentation: this.spring(DesignMotion.feedbackPresentation),
@@ -372,6 +395,12 @@ export class DesignTokens {
 
     private static rgb(color: DesignRgb): RgbChannels {
         return [color.red, color.green, color.blue];
+    }
+
+    private static glyph(role: DesignGlyph): { readonly size: number; readonly strokeWidth: number } {
+        // Outline vectors have a 24-unit grid. Regular and semibold follow
+        // the optical weight of the sidebar labels they sit beside.
+        return Object.freeze({ size: role.size, strokeWidth: role.weight / 400 + 0.75 });
     }
 
     private static pair(role: { readonly light: DesignRgb; readonly dark: DesignRgb }): ColorPair {

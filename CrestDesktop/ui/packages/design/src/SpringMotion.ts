@@ -19,6 +19,8 @@ export interface SpringEasing {
 /** A spring as a frame-by-frame position function and settling duration in milliseconds. */
 export interface SpringCurve {
     readonly position: (seconds: number) => number;
+    /** The change in position per second. */
+    readonly velocity: (seconds: number) => number;
     readonly duration: number;
 }
 
@@ -78,6 +80,11 @@ export class SpringMotion {
         return new SpringMotion(spring, settled).toCurve();
     }
 
+    /** A spring traveling a signed distance with a velocity carried over from a previous run. */
+    public static travel(spring: Spring, distance: number, velocity: number): SpringCurve {
+        return new SpringMotion(spring).toCurve(distance, velocity);
+    }
+
     /** Samples this spring into a CSS `linear()` easing and rounded duration in milliseconds. */
     public toEasing(): SpringEasing {
         const { position, duration } = this.toCurve();
@@ -93,21 +100,34 @@ export class SpringMotion {
     }
 
     /** Computes this spring's position function and settling duration in milliseconds. */
-    public toCurve(): SpringCurve {
+    public toCurve(distance = 1, initial = 0): SpringCurve {
         const omega = (2 * Math.PI) / this.spring.visualDuration;
         const damping = Math.min(1, Math.max(SpringMotion.minimumDamping, 1 - this.spring.bounce));
+        const magnitude = Math.max(Math.abs(distance), Math.abs(initial / omega));
         if (damping >= 1) {
-            const position = (time: number): number => 1 - (1 + omega * time) * Math.exp(-omega * time);
+            const rate = omega * distance - initial;
+            const position = (time: number): number => distance - (distance + rate * time) * Math.exp(-omega * time);
+            const velocity = (time: number): number => (initial + omega * rate * time) * Math.exp(-omega * time);
             let end = this.spring.visualDuration;
-            while (1 - position(end) > this.settled) end += SpringMotion.settlingStepSeconds;
-            return { position, duration: end * 1000 };
+            while (
+                Math.abs(distance - position(end)) > this.settled * magnitude ||
+                (initial !== 0 && Math.abs(velocity(end) / omega) > this.settled * magnitude)
+            )
+                end += SpringMotion.settlingStepSeconds;
+            return { position, velocity, duration: end * 1000 };
         }
         const ringing = omega * Math.sqrt(1 - damping * damping);
-        const ratio = damping / Math.sqrt(1 - damping * damping);
+        const decay = damping * omega;
+        const ratio = (decay * distance - initial) / ringing;
         const position = (time: number): number =>
-            1 - Math.exp(-damping * omega * time) * (Math.cos(ringing * time) + ratio * Math.sin(ringing * time));
-        const end = Math.log(1 / this.settled) / (damping * omega);
-        return { position, duration: end * 1000 };
+            distance -
+            Math.exp(-decay * time) * (distance * Math.cos(ringing * time) + ratio * Math.sin(ringing * time));
+        const velocity = (time: number): number =>
+            Math.exp(-decay * time) *
+            (initial * Math.cos(ringing * time) + (ringing * distance + decay * ratio) * Math.sin(ringing * time));
+        const amplitude = initial === 0 ? 1 : Math.max(1, Math.hypot(distance, ratio) / magnitude);
+        const end = Math.log(amplitude / this.settled) / decay;
+        return { position, velocity, duration: end * 1000 };
     }
 
     // #endregion

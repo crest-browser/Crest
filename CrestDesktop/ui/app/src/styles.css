@@ -17,10 +17,14 @@
 
 :root {
     color-scheme: light dark;
-    /* The page card as the Mac frames it: an 8-point frame and a 1.5-point
-     seam around the page, so the page stands 9.5 from the window's edges
-     and the seam alone from a docked sidebar. Its corner is the window's
-     corner less the frame, and the seam less again: 6.5 on the Mac. */
+    --crest-canvas: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+    --crest-raised-surface: light-dark(rgb(var(--crest-surface-light)), rgb(var(--crest-surface-dark)));
+    --crest-flyout: light-dark(rgb(var(--crest-flyout-light)), rgb(var(--crest-flyout-dark)));
+    --crest-display-ink: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+    --crest-secondary-ink: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
+    --crest-divider: light-dark(var(--crest-line-light), var(--crest-line-dark));
+    --crest-space-secondary-opacity: 0.85;
+    /* BrowserChromeAppearance's frame plus the page's brand seam. */
     --window-inset: 9.5px;
     --sidebar-gap: 1.5px;
     --page-seam: 1.5px;
@@ -28,8 +32,8 @@
     --sidebar-width: 289px;
     --ink: var(--crest-ink);
     --paper: var(--crest-paper);
-    font-family: var(--crest-font-system);
-    font-size: 13px;
+    font: var(--crest-type-body);
+    line-height: normal;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -43,7 +47,35 @@ body,
     height: 100%;
     margin: 0;
     overflow: hidden;
-    background: light-dark(var(--crest-cream), var(--crest-cinder));
+    background: var(--crest-canvas);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    :root {
+        --crest-solid-light: rgb(var(--crest-surface-light));
+        --crest-solid-dark: rgb(var(--crest-surface-dark));
+        --crest-no-backdrop: none;
+        --crest-translucent-shadow: 0 0 transparent;
+    }
+}
+
+@media (forced-colors: active) {
+    :root {
+        --crest-solid-light: Canvas;
+        --crest-solid-dark: Canvas;
+        --crest-flyout: Canvas;
+        --crest-display-ink: CanvasText;
+        --crest-secondary-ink: CanvasText;
+        --crest-divider: CanvasText;
+    }
+
+    .palette-card.embedded,
+    .palette-glass,
+    .site-control-panel,
+    .context-menu {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+    }
 }
 
 button {
@@ -68,19 +100,30 @@ button {
 
 /* The window: the Space's banner behind the sidebar and the page card. */
 .browser-window {
+    --sidebar-card-inset: 7px;
+    --sidebar-card-radius: 18px;
+    --sidebar-card-top: var(--sidebar-card-inset);
     position: relative;
     isolation: isolate;
     height: 100%;
     display: grid;
-    grid-template-columns: var(--sidebar-width) 1fr;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     gap: var(--window-inset) var(--sidebar-gap);
     padding: var(--window-inset) var(--window-inset) var(--window-inset) 0;
 }
 
-/* A maximized or full-screen window has no corner for the card to follow,
-   so the card keeps Crest's own 13, less the seam, as the Mac's does. */
-.browser-window.cornerless {
-    --page-corner: 11.5px;
+.browser-window.main-chrome {
+    --page-inner-corner: max(0px, calc(var(--page-corner) - var(--page-seam)));
+    --sidebar-retreat-edge: max(
+        0px,
+        calc(var(--sidebar-card-inset) + var(--sidebar-width) + var(--sidebar-retreat-margin) - var(--window-inset))
+    );
+    --sidebar-retreat-left: var(--sidebar-retreat-edge);
+    --sidebar-retreat-right: 0px;
+}
+
+.browser-window.main-chrome.top-address {
+    --sidebar-card-top: 52px;
 }
 
 /* The title bar is the interface's: the window's banner around the sidebar
@@ -183,16 +226,16 @@ button {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
-    --fg-secondary: rgb(255 255 255 / 0.62);
-    --surface: rgb(255 255 255 / var(--crest-opacity-hover));
-    --surface-selected: rgb(255 255 255 / 0.13);
-    --surface-border: rgb(255 255 255 / 0.12);
+    --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
+    --surface: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+    --surface-selected: rgb(var(--primary-rgb) / var(--crest-opacity-selection));
+    --surface-border: rgb(var(--primary-rgb) / var(--crest-opacity-border));
     /* The Mac's surface layer, the address field's and a pinned tile's, over
      a dark look. */
-    --field: rgb(70 70 70 / 0.32);
+    --field: var(--crest-material-ultra-thin-dark);
     /* The Mac's regular glass over a dark look, as B15's Show more tabs. */
-    --sidebar-glass: rgb(58 58 60 / 0.5);
-    --sidebar-glass-hover: rgb(74 74 76 / 0.56);
+    --sidebar-glass: var(--crest-material-thin-dark);
+    --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), white calc(var(--crest-opacity-hover) * 100%));
     /* A tinted folder title over a dark look: its face lifted toward white
      (BrandColor.folderTitleColor(onDarkBackground: true)). */
     --folder-title-mix: 73%;
@@ -206,13 +249,13 @@ button {
 .look-preview-window.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
-    --fg-secondary: rgb(23 34 56 / 0.6);
-    --surface: rgb(23 34 56 / var(--crest-opacity-hover));
-    --surface-selected: rgb(255 255 255 / 0.55);
-    --surface-border: rgb(23 34 56 / 0.12);
-    --field: rgb(226 233 224 / 0.5);
-    --sidebar-glass: rgb(255 255 255 / 0.55);
-    --sidebar-glass-hover: rgb(255 255 255 / 0.7);
+    --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
+    --surface: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+    --surface-selected: rgb(var(--primary-rgb) / var(--crest-opacity-selection));
+    --surface-border: rgb(var(--primary-rgb) / var(--crest-opacity-border));
+    --field: var(--crest-material-ultra-thin-light);
+    --sidebar-glass: var(--crest-material-thin-light);
+    --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), black calc(var(--crest-opacity-hover) * 100%));
     /* Over a light look, the face darkened toward black. */
     --folder-title-mix: 68%;
     --folder-title-lift: black;
@@ -260,7 +303,7 @@ button {
     position: absolute;
     inset: 0;
     display: grid;
-    padding: 0 var(--window-inset) var(--window-inset);
+    padding: var(--page-seam) var(--window-inset) var(--window-inset);
 }
 
 .browser-window:not(.with-title-bar) .space-content-page {
@@ -729,8 +772,8 @@ button {
     padding-top: var(--overlay-frame);
 }
 
-.browser-window.top-address .space-content-page:not(:has(.page-columns.several)),
-.browser-window.top-address:has(.page-address-toolbar:not(.split-address-toolbar)) .space-content-overlay {
+.browser-window.window-address:not(.with-title-bar) .space-content-page:not(:has(.page-columns.several)),
+.browser-window.window-address:not(.with-title-bar) .space-content-overlay {
     padding-top: 52px;
 }
 
@@ -959,191 +1002,106 @@ button {
     }
 }
 
-.browser-window.sidebar-floating,
-.browser-window.sidebar-collapsed {
-    grid-template-columns: 0 1fr;
+.browser-window.main-chrome:not(.sidebar-reserved) {
+    grid-template-columns: 0 minmax(0, 1fr);
     column-gap: 0;
     padding-left: var(--window-inset);
 }
 
-.sidebar-slot.floating,
-.sidebar-slot.collapsed {
-    position: absolute;
-    z-index: 4;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: 7px;
-    width: var(--sidebar-width);
-    padding-top: var(--crest-space-small);
-    border-radius: 18px;
-    overflow: hidden;
-    isolation: isolate;
-    /* Out over the page on the Mac's spring for it, and back on its retreat's
-     (D02). */
-    transition: transform calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1))
-        var(--crest-sidebar-reveal-easing) var(--sidebar-hover-pickup);
+.sidebar-slot.docked {
+    grid-column: 1;
+    grid-row: -2;
+    margin-top: calc(-1 * var(--title-bar-height, var(--window-inset)));
+    padding-top: var(--title-bar-height, var(--window-inset));
 }
 
-.sidebar-slot.collapsed {
-    transform: translateX(calc(-100% - 21px));
-    transition: transform calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1))
-        var(--crest-sidebar-retreat-easing) var(--sidebar-hover-pickup);
-}
-
-/* The floating card's shadow, beside the card rather than on it, since the
-   card clips what it holds: on a layer of its own it slides with the card,
-   and fades as the card retreats, and as the sidebar leaves its seat or
-   takes it, without the card painting again. */
+.sidebar-slot:is(.floating, .collapsed),
 .sidebar-card-shadow {
     position: absolute;
-    z-index: 3;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: 7px;
+    top: var(--sidebar-card-top);
+    bottom: var(--sidebar-card-inset);
+    left: var(--sidebar-card-inset);
     width: var(--sidebar-width);
-    border-radius: 18px;
+    border-radius: var(--sidebar-card-radius);
+}
+
+.sidebar-slot:is(.floating, .collapsed) {
+    z-index: 4;
+    padding-top: max(0px, calc(var(--title-bar-height, 0px) - var(--sidebar-card-top)));
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.sidebar-slot.collapsed,
+.sidebar-card-shadow.collapsed {
+    transform: translateX(calc(-100% - 2 * var(--sidebar-card-inset)));
+}
+
+.sidebar-card-shadow {
+    z-index: 3;
     box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
     pointer-events: none;
     -webkit-app-region: initial;
-    will-change: transform, opacity;
-    transition:
-        transform calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1))
-            var(--crest-sidebar-reveal-easing) var(--sidebar-hover-pickup),
-        opacity calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1)) ease-out
-            var(--sidebar-hover-pickup);
 }
 
-.sidebar-card-shadow.collapsed {
-    transform: translateX(calc(-100% - 21px));
-    opacity: 0;
-    transition:
-        transform calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1))
-            var(--crest-sidebar-retreat-easing) var(--sidebar-hover-pickup),
-        opacity calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1)) ease-out
-            var(--sidebar-hover-pickup);
+.sidebar-card-shadow.docked {
+    top: 0;
+    bottom: var(--window-inset);
+    left: 0;
 }
 
-/* Leaving its seat, the sidebar becomes the card where it stands: the card's
-   shadow, backdrop, sheen and edge come in over the morph. Taking its seat,
-   they go over the last step into the column. Coming in, nothing holds the
-   last frame, which would hold the shadow over the card's own fade as it
-   retreats. */
-.sidebar-card-shadow.dressing-in,
-.sidebar-slot.dressing-in > .space-banner,
-.sidebar-slot.dressing-in > .sidebar-card-sheen,
-.sidebar-slot.dressing-in::after {
-    animation: sidebar-dressing-in calc(var(--crest-sidebar-dressing-in) * var(--sidebar-motion-factor, 1)) ease-out
-        backwards;
-}
-
-.sidebar-card-shadow.dressing-out,
-.sidebar-slot.dressing-out > .space-banner,
-.sidebar-slot.dressing-out > .sidebar-card-sheen {
-    animation: sidebar-dressing-out calc(var(--crest-sidebar-dressing-out) * var(--sidebar-motion-factor, 1)) ease-out
-        forwards;
-}
-
-.sidebar-slot.docked.dressing-out {
-    border-radius: 18px;
-    overflow: hidden;
+.sidebar-slot.morphing {
+    z-index: 4;
     isolation: isolate;
 }
 
-/* Taking its seat, the card's edge goes with the rest of its dressing. */
-.sidebar-slot.docked.dressing-out::after {
-    content: "";
+.sidebar-card-dressing,
+.sidebar-card-border {
     position: absolute;
     inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 0.75px var(--surface-border);
+    border-radius: var(--sidebar-card-radius);
     pointer-events: none;
-    animation: sidebar-dressing-out calc(var(--crest-sidebar-dressing-out) * var(--sidebar-motion-factor, 1)) ease-out
-        forwards;
 }
 
-/* While it morphs, the sidebar stands over the page, which moves beside it
-   or beneath it (SidebarSlot.svelte). */
-.sidebar-slot.morphing {
-    z-index: 4;
+.sidebar-card-dressing {
+    z-index: -1;
+    isolation: isolate;
+    overflow: hidden;
+    background: light-dark(var(--crest-cream), var(--crest-cinder));
 }
 
-/* Docked, the card's dressing waits unseen on layers of its own, which the
-   compositor keeps drawn. */
-.sidebar-slot > .space-banner,
-.sidebar-slot > .sidebar-card-sheen {
-    will-change: opacity;
+.sidebar-card-border {
+    z-index: 1;
+    box-shadow: inset 0 0 0 0.75px rgb(var(--primary-rgb) / 0.2);
 }
 
-.sidebar-slot.docked > .space-banner,
-.sidebar-slot.docked > .sidebar-card-sheen,
-.sidebar-card-shadow.docked {
+.sidebar-slot.docked > .sidebar-card-dressing,
+.sidebar-slot.docked > .sidebar-card-border,
+.sidebar-card-shadow.docked,
+.sidebar-card-shadow.collapsed {
     opacity: 0;
-}
-
-@keyframes sidebar-dressing-in {
-    from {
-        opacity: 0;
-    }
-}
-
-@keyframes sidebar-dressing-out {
-    from {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
-    }
-}
-
-/* The card's edge, drawn over what it holds. */
-.sidebar-slot.floating::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 0.75px var(--surface-border);
-    pointer-events: none;
-}
-
-.browser-window.reads-light .sidebar-slot.floating::after,
-.browser-window.reads-light .sidebar-slot.docked.dressing-out::after {
-    box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.2);
-}
-
-.browser-window.reads-dark .sidebar-slot.floating::after,
-.browser-window.reads-dark .sidebar-slot.docked.dressing-out::after {
-    box-shadow: inset 0 0 0 0.75px rgb(0 0 0 / 0.2);
 }
 
 /* Light from the top leading corner and shade toward the bottom trailing one. */
 .sidebar-card-sheen {
     position: absolute;
     inset: 0;
-    z-index: -1;
     background: linear-gradient(135deg, rgb(255 255 255 / 0.055), transparent 50%, rgb(0 0 0 / 0.09));
 }
 
-/* Beside a floating card on the page's side: the pointer may stray this far
-   before the card goes. */
-.sidebar-retreat-margin {
+/* The embedded page gets mouse movement in its own renderer. Catch the
+   first move past the card within the page row, under the row's notices. */
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
+        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
+    )
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
+    content: "";
     position: absolute;
-    z-index: 4;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: calc(7px + var(--sidebar-width));
-    -webkit-app-region: no-drag;
-}
-
-.sidebar-retreat-zone {
-    left: var(--retreat-edge);
-    position: absolute;
-    z-index: 3;
-    top: var(--title-bar-height, 0px);
-    right: 0;
-    bottom: 0;
-    -webkit-app-region: no-drag;
+    z-index: 2;
+    inset: 0 var(--sidebar-retreat-right) 0 var(--sidebar-retreat-left);
+    -webkit-app-region: initial;
 }
 
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
@@ -1163,8 +1121,8 @@ button {
 
 .sidebar-resize-handle.floating {
     z-index: 5;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
+    top: var(--sidebar-card-top);
+    bottom: var(--sidebar-card-inset);
 }
 
 .sidebar-resize-indicator {
@@ -1173,7 +1131,6 @@ button {
     border-radius: 1px;
     background: var(--fg);
     opacity: 0;
-    transition: opacity 100ms ease-in-out;
 }
 
 .sidebar-resize-handle.active .sidebar-resize-indicator,
@@ -1215,24 +1172,25 @@ button {
     -webkit-app-region: no-drag;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .sidebar-slot.floating,
-    .sidebar-slot.collapsed,
-    .sidebar-card-shadow,
-    .sidebar-card-shadow.collapsed {
-        transition: none;
-    }
+.sidebar-reveal-preview {
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+    -webkit-app-region: initial;
+    background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
 }
 
 /* The contents keep their reading order on either side. Only the drawer, its
    hit regions, and the grid column it gives the page change edges. */
 .browser-window.sidebar-right {
+    --sidebar-retreat-left: 0px;
+    --sidebar-retreat-right: var(--sidebar-retreat-edge);
     grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
     padding-left: var(--window-inset);
     padding-right: 0;
 }
 
-.browser-window.sidebar-right:is(.sidebar-floating, .sidebar-collapsed) {
+.browser-window.main-chrome.sidebar-right:not(.sidebar-reserved) {
     grid-template-columns: minmax(0, 1fr) 0;
     padding-right: var(--window-inset);
 }
@@ -1248,19 +1206,15 @@ button {
 .sidebar-right .sidebar-slot:is(.floating, .collapsed),
 .sidebar-right .sidebar-card-shadow {
     left: auto;
-    right: 7px;
+    right: var(--sidebar-card-inset);
+}
+.sidebar-right .sidebar-card-shadow.docked {
+    left: auto;
+    right: 0;
 }
 .sidebar-right .sidebar-slot.collapsed,
 .sidebar-right .sidebar-card-shadow.collapsed {
-    transform: translateX(calc(100% + 21px));
-}
-.sidebar-right .sidebar-retreat-margin {
-    left: auto;
-    right: calc(7px + var(--sidebar-width));
-}
-.sidebar-right .sidebar-retreat-zone {
-    left: 0;
-    right: var(--retreat-edge);
+    transform: translateX(calc(100% + 2 * var(--sidebar-card-inset)));
 }
 .sidebar-right .sidebar-edge,
 .sidebar-right .sidebar-card-region {
@@ -1311,6 +1265,18 @@ button {
     padding-top: 0;
 }
 
+.browser-window.main-chrome.with-title-bar {
+    --title-bar-height: 48px;
+}
+
+.browser-window.main-chrome.with-title-bar.window-address {
+    --title-bar-height: 52px;
+}
+
+.main-chrome .title-bar {
+    position: relative;
+}
+
 .title-bar {
     grid-column: 1 / -1;
     grid-row: 1;
@@ -1324,8 +1290,47 @@ button {
 
 /* A sidebar docked on the right takes the window's right inset away, so the
    title bar already reaches the corner. */
-.browser-window.sidebar-right.sidebar-docked .title-bar {
+.browser-window.sidebar-right.sidebar-reserved .title-bar {
     margin-inline-end: 0;
+}
+
+.main-chrome:not(.sidebar-reserved) .title-bar,
+.main-chrome.sidebar-right .title-bar {
+    margin-inline-start: calc(-1 * var(--window-inset));
+}
+
+.main-chrome .title-bar-navigation {
+    width: calc(var(--sidebar-width) - var(--crest-space-small) - 28px);
+}
+
+.main-chrome.sidebar-right .title-bar-navigation {
+    order: 1;
+    width: auto;
+}
+
+.main-chrome .title-bar-leading {
+    margin-inline-end: 0;
+}
+
+.main-chrome .title-bar-leading,
+.title-bar-navigation-buttons {
+    position: relative;
+    z-index: 5;
+}
+
+.title-bar-navigation-buttons {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+}
+
+.title-bar .window-controls {
+    order: 2;
+}
+
+.title-bar .window-address-toolbar {
+    inset-inline: calc(28px + var(--crest-space-small)) calc(3 * 46px);
+    z-index: 5;
 }
 
 .title-bar button {
@@ -1436,7 +1441,7 @@ button {
 }
 
 .chrome-button:disabled {
-    opacity: var(--crest-opacity-disabled, 0.5);
+    opacity: var(--crest-opacity-disabled-glyph);
 }
 
 /* The shown tab's address, which opens the command palette to edit it, as
@@ -2623,26 +2628,6 @@ button {
     z-index: 80;
 }
 
-:root[data-appearance="dark"] .context-menu,
-:root[data-appearance="dark"] .engine-info-bar {
-    --prompt-surface: rgb(43 42 41);
-    --prompt-ink: rgb(255 255 255 / 0.9);
-    --prompt-ink-secondary: rgb(255 255 255 / 0.55);
-    --prompt-border: rgb(255 255 255 / 0.12);
-    --flyout-edge: rgb(255 255 255 / 0.08);
-    --site-tile-hover: rgb(255 255 255 / 0.09);
-}
-
-:root[data-appearance="light"] .context-menu,
-:root[data-appearance="light"] .engine-info-bar {
-    --prompt-surface: rgb(246 245 243);
-    --prompt-ink: rgb(0 0 0 / 0.85);
-    --prompt-ink-secondary: rgb(0 0 0 / 0.5);
-    --prompt-border: rgb(0 0 0 / 0.1);
-    --flyout-edge: rgb(0 0 0 / 0.1);
-    --site-tile-hover: rgb(0 0 0 / 0.06);
-}
-
 .context-menu {
     position: fixed;
     min-width: 220px;
@@ -2655,7 +2640,7 @@ button {
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 0.5px var(--flyout-edge),
-        0 10px 30px rgb(0 0 0 / 0.28);
+        var(--crest-elevation-panel);
     font-size: 13px;
     outline: none;
     user-select: none;
@@ -2682,7 +2667,7 @@ button {
 
 .context-menu-item.disabled {
     color: var(--prompt-ink-secondary);
-    opacity: 0.6;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 .context-menu-check,
@@ -3379,8 +3364,8 @@ button {
 /* Site Controls, below the address field where the permission prompt opens:
    the Mac's popover sizes, on the prompts' paper and ink. It lines its
    trailing edge up with the field's, as wide as the Mac's. */
-/* Site Controls, as the Mac's crestPopover: a neutral flyout in the Space
-   look's scheme, centred under its trigger with an arrow at the trigger and
+/* Site Controls, as the Mac's crestPopover: a neutral flyout in the window's
+   scheme, centred under its trigger with an arrow at the trigger and
    reaching over the card within the available window height. */
 .site-control-panel {
     position: absolute;
@@ -3394,63 +3379,43 @@ button {
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 0.5px var(--flyout-edge),
-        0 10px 30px rgb(0 0 0 / 0.28);
+        var(--crest-elevation-panel);
     transform-origin: var(--arrow-x, 50%) -10px;
     outline: none;
 }
 
-/* A page's permission request wears the same flyout as Site Controls, with
-   Allow in Crest blue (lifted over dark) as the Mac's (I01). */
-.browser-window.reads-light .permission-prompt {
-    --prompt-accent: rgb(79 142 224);
-    --prompt-on-accent: rgb(0 0 0 / 0.85);
-    --prompt-button: rgb(255 255 255 / 0.07);
+/* A page's permission request wears the same flyout as Site Controls. */
+.permission-prompt {
+    --prompt-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
+    --prompt-on-accent: light-dark(white, black);
+    --prompt-button: var(--site-tile);
 }
 
-.browser-window.reads-dark .permission-prompt {
-    --prompt-accent: rgb(43 108 196);
-    --prompt-on-accent: rgb(255 255 255);
-    --prompt-button: rgb(0 0 0 / 0.06);
-}
-
-.browser-window.reads-light .site-control-panel,
-.browser-window.reads-light .permission-prompt,
-.browser-window.reads-light .notice,
-.browser-window.reads-light .link-hover-preview,
-.browser-window.reads-light .context-menu {
-    --prompt-surface: rgb(43 42 41);
-    --prompt-ink: rgb(255 255 255 / 0.9);
-    --prompt-ink-secondary: rgb(255 255 255 / 0.55);
-    --prompt-border: rgb(255 255 255 / 0.16);
-    --flyout-edge: rgb(255 255 255 / 0.08);
-    --site-tile-hover: rgb(255 255 255 / 0.075);
-    --site-tile: rgb(255 255 255 / 0.165);
-    --site-accent: rgb(var(--crest-accent-dark));
-    --site-qr-surface: rgb(255 255 255);
-    --site-qr-ink: rgb(0 0 0);
-    --site-success: rgb(134 196 142);
-    --site-warning: rgb(236 190 92);
-    --site-danger: rgb(238 106 92);
-}
-
-.browser-window.reads-dark .site-control-panel,
-.browser-window.reads-dark .permission-prompt,
-.browser-window.reads-dark .notice,
-.browser-window.reads-dark .link-hover-preview,
-.browser-window.reads-dark .context-menu {
-    --prompt-surface: rgb(246 245 243);
-    --prompt-ink: rgb(0 0 0 / 0.85);
-    --prompt-ink-secondary: rgb(0 0 0 / 0.5);
-    --prompt-border: rgb(0 0 0 / 0.1);
-    --flyout-edge: rgb(0 0 0 / 0.1);
-    --site-tile: rgb(0 0 0 / 0.06);
-    --site-tile-hover: rgb(0 0 0 / 0.04);
-    --site-accent: rgb(var(--crest-accent-light));
-    --site-qr-surface: rgb(255 255 255);
-    --site-qr-ink: rgb(0 0 0);
-    --site-success: rgb(47 112 66);
-    --site-warning: rgb(138 90 8);
-    --site-danger: rgb(178 50 37);
+.site-control-panel,
+.permission-prompt,
+.notice,
+.link-hover-preview,
+.context-menu,
+.engine-info-bar {
+    --prompt-surface: var(--crest-flyout);
+    --prompt-ink: var(--crest-display-ink);
+    --prompt-ink-secondary: var(--crest-secondary-ink);
+    --prompt-border: var(--crest-divider);
+    --flyout-edge: var(--crest-divider);
+    --site-qr-surface: white;
+    --site-qr-ink: black;
+    --site-tile: light-dark(
+        rgb(0 0 0 / var(--crest-opacity-chrome-surface)),
+        rgb(255 255 255 / var(--crest-opacity-selection))
+    );
+    --site-tile-hover: light-dark(
+        rgb(0 0 0 / var(--crest-opacity-hover)),
+        rgb(255 255 255 / var(--crest-opacity-hover))
+    );
+    --site-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --site-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
+    --site-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
+    --site-danger: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
 .site-control-frame {
@@ -3980,7 +3945,7 @@ button {
 .page-card {
     position: relative;
     min-width: 0;
-    border-radius: var(--page-corner);
+    border-radius: var(--page-inner-corner, var(--page-corner));
     overflow: hidden;
     isolation: isolate;
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
@@ -3989,6 +3954,25 @@ button {
     outline-offset: calc(var(--page-seam) - 0.5px);
     box-shadow: 0 2px 14px var(--page-seam) rgb(0 0 0 / 0.11);
     transition: outline-color 100ms ease-in-out;
+}
+
+.browser-window.borderless .page-card {
+    box-shadow: none;
+}
+
+.browser-window.borderless .page-columns:not(.several) .page-card {
+    outline: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .browser-window .page-card,
+    .sidebar-card-shadow {
+        box-shadow: none;
+    }
+
+    .sidebar-card-sheen {
+        visibility: hidden;
+    }
 }
 
 /* In a Split View the card the window's chrome speaks for wears a 2-point
@@ -4008,7 +3992,7 @@ button {
     position: absolute;
     inset: 1px;
     z-index: -1;
-    border-radius: calc(var(--page-corner) - 1px);
+    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
     background: rgb(255 255 255);
 }
 
@@ -4222,10 +4206,8 @@ embed.page-frame {
 /* The Start Page's title in Crest's display type, rounded and heavy. */
 .start-page-title {
     margin: 0;
-    color: rgb(var(--primary-rgb) / 0.86);
-    font-family: var(--crest-font-display);
-    font-size: 30px;
-    font-weight: var(--crest-font-display-weight);
+    color: rgb(var(--primary-rgb));
+    font: var(--crest-type-start-page-title);
     text-align: center;
 }
 
@@ -4243,26 +4225,18 @@ embed.page-frame {
     align-items: center;
     gap: 6px;
     color: var(--fg);
-    font-size: 13px;
-    font-weight: 600;
+    font: var(--crest-type-label);
 }
 
 .start-page-private-detail {
     color: var(--fg-secondary);
-    font-size: 12px;
+    font: var(--crest-type-note);
 }
 
 /* The palette in place takes the column's width, up to the card's most. */
 .palette-card.embedded {
     width: 100%;
     max-width: 720px;
-}
-
-@media (prefers-reduced-transparency: no-preference) {
-    .space-content-page.reads-light .palette-card.embedded {
-        --pal-surface: rgb(48 48 48 / 0.58);
-        backdrop-filter: blur(40px) saturate(1.55);
-    }
 }
 
 /* Under the overlay palette it blurs nothing but the Space's smooth banner,
@@ -4296,24 +4270,24 @@ embed.page-frame {
 .space-content-page.reads-light {
     --pal-accent: rgb(var(--crest-accent-dark));
     --pal-accent-text: rgb(var(--crest-accent-text-dark));
-    --pal-surface: rgb(44 44 44 / 0.4);
-    --overlay-material: rgb(40 40 40 / 0.78);
-    --pal-ink: rgb(255 255 255 / 0.92);
-    --pal-secondary: rgb(255 255 255 / 0.55);
+    --pal-surface: var(--crest-material-glass-dark);
+    --overlay-material: var(--pal-surface);
+    --pal-ink: rgb(var(--crest-text-display-dark));
+    --pal-secondary: rgb(var(--crest-text-secondary-dark));
     --pal-primary: 255 255 255;
-    --pal-edge: rgb(255 255 255 / 0.14);
+    --pal-edge: var(--crest-material-glass-edge-dark);
 }
 
 .browser-window.reads-dark,
 .space-content-page.reads-dark {
     --pal-accent: rgb(var(--crest-accent-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
-    --pal-surface: rgb(248 248 250 / 0.88);
+    --pal-surface: var(--crest-material-glass-light);
     --overlay-material: var(--pal-surface);
-    --pal-ink: rgb(0 0 0 / 0.86);
-    --pal-secondary: rgb(0 0 0 / 0.5);
+    --pal-ink: rgb(var(--crest-text-display-light));
+    --pal-secondary: rgb(var(--crest-text-secondary-light));
     --pal-primary: 0 0 0;
-    --pal-edge: rgb(0 0 0 / 0.1);
+    --pal-edge: var(--crest-material-glass-edge-light);
 }
 
 .palette-scrim {
@@ -4348,8 +4322,8 @@ embed.page-frame {
     color: var(--pal-ink);
     box-shadow:
         inset 0 0 0 0.5px var(--pal-edge),
-        0 18px 50px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(40px);
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
     pointer-events: auto;
 }
 
@@ -4373,8 +4347,8 @@ embed.page-frame {
     background: var(--overlay-material);
     box-shadow:
         inset 0 0 0 0.5px var(--pal-edge),
-        0 18px 50px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(40px);
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
     transform-origin: 0 0;
 }
 
@@ -4653,8 +4627,8 @@ embed.page-frame {
 /* BrowserCommandPaletteRowSurface draws the selected result on opaque paper in either scheme. */
 .palette-row.selected {
     --pal-primary: 0 0 0;
-    --pal-ink: rgb(0 0 0 / 0.86);
-    --pal-secondary: rgb(0 0 0 / 0.5);
+    --pal-ink: rgb(var(--crest-text-display-light));
+    --pal-secondary: rgb(var(--crest-text-secondary-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
     color: var(--pal-ink);
     background: var(--crest-paper);
@@ -4665,18 +4639,6 @@ embed.page-frame {
     .palette-row.selected {
         outline: 2px solid currentColor;
         outline-offset: -2px;
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .browser-window.reads-light,
-    .space-content-page.reads-light {
-        --pal-surface: rgb(44 44 44);
-        --overlay-material: var(--pal-surface);
-    }
-    .browser-window.reads-dark,
-    .space-content-page.reads-dark {
-        --pal-surface: rgb(248 248 250);
     }
 }
 
@@ -4784,10 +4746,8 @@ embed.page-frame {
     display: grid;
     place-items: center;
     border-radius: 8px;
-    font-size: 10px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
+    font: var(--crest-type-badge);
+    font-variant-numeric: var(--crest-type-badge-digits);
     z-index: 1;
 }
 
@@ -5029,7 +4989,7 @@ embed.page-frame {
     padding: 24px 16px;
     text-align: center;
     color: var(--fg-secondary);
-    font-size: 13px;
+    font: var(--crest-type-body);
 }
 
 .utility-empty > svg {
@@ -5038,8 +4998,7 @@ embed.page-frame {
 
 .utility-empty strong {
     color: var(--fg);
-    font-size: 17px;
-    font-weight: 700;
+    font: var(--crest-type-display-page);
 }
 
 /* The system colours an archive reason wears, as the sidebar's scheme reads them. */

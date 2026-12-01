@@ -41,6 +41,9 @@ export const status = tokens.status;
 /** `CrestTypography` uses the platform text face for body copy and bundled Allo for display roles. */
 export const typography = tokens.typography;
 
+/** Baseline optical size and weight for desktop symbols. */
+export const glyphs = tokens.glyphs;
+
 /** `CrestMotion`'s starting scale for a surface that grows into view. */
 export const entranceScale = tokens.entranceScale;
 
@@ -51,4 +54,4 @@ export const sidebarSlideDefault = tokens.sidebarSlideDefault;
 export const motion = tokens.motion;
 
 export { DesignStylesheet } from "./DesignStylesheet";
-export { type Spring, SpringMotion } from "./SpringMotion";
+export { type Spring, type SpringCurve, SpringMotion } from "./SpringMotion";

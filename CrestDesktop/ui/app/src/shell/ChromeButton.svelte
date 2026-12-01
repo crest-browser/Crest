@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../SymbolIcon.svelte";
     import { ChromeButtonPress } from "./ChromeButtonPress";
 
@@ -9,7 +11,7 @@
         onClick,
         disabled = false,
         className,
-        size = 16,
+        size = glyphs.toolbar.size,
     }: {
         symbol: string;
         label: string;

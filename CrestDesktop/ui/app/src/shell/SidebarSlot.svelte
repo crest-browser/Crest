@@ -30,7 +30,8 @@
     />
 {/if}
 <!-- The strip along the leading edge, and beside a card the inset between
-     it and the window's edge, which counts as the card, both in the edge's host. -->
+     it and the window's edge, which counts as the card, both in the edge's host.
+     Each portaled element has its own block so moving it cannot strand siblings. -->
 {#if model.showsRevealStrip}
     <!-- Out of the window, where it went decides. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -45,6 +46,15 @@
         onclick={() => model.openStrip()}
     ></div>
 {/if}
+{#if model.showsRevealStrip}
+    <div
+        bind:this={model.revealPreview}
+        class="sidebar-edge sidebar-reveal-preview"
+        style:width="{props.appearance.current.sidebarRevealWidth}px"
+        aria-hidden="true"
+        {@attach model.edgePortal()}
+    ></div>
+{/if}
 {#if model.isFloating}
     <!-- The card's whole region takes the pointer: the window's drag area
        would otherwise lie over its padding and the page's margin beside
@@ -55,29 +65,14 @@
         aria-hidden="true"
         {@attach model.edgePortal()}
     ></div>
+{/if}
+{#if model.isFloating}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-        bind:this={model.inset}
         class="sidebar-edge inset"
         style:width="{SidebarSlotModel.cardInset}px"
         onmouseleave={(event) => model.left(event)}
         {@attach model.edgePortal()}
-    ></div>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-        bind:this={model.margin}
-        class="sidebar-retreat-margin"
-        style:width="{SidebarSlotModel.retreatMargin}px"
-        onmouseleave={(event) => model.left(event)}
-    ></div>
-    <!-- The page's own pointer events never reach the interface, so the
-       page beyond the margin is covered while the card floats, and the
-       pointer reaching it puts the card away and the cover with it. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-        class="sidebar-retreat-zone"
-        style:--retreat-edge="calc(7px + var(--sidebar-width) + {SidebarSlotModel.retreatMargin}px)"
-        onmousemove={() => model.retreat()}
     ></div>
 {/if}
 <!-- The card's shadow, backdrop and sheen stay drawn, unseen, while the
@@ -85,8 +80,17 @@
      than after the frames drawing them would take. -->
 <div bind:this={model.shadow} class={model.shadowClass} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={model.slot} class={model.slotClass} onmouseleave={(event) => model.left(event)}>
-    <SpaceBanner spaces={props.spaces} spaceId={props.spaceId} paints={props.paints} />
-    <div class="sidebar-card-sheen"></div>
+<div
+    bind:this={model.slot}
+    class={model.slotClass}
+    class:tracking-retreat={model.tracksRetreat}
+    inert={props.presentation.isCollapsed}
+    onmouseleave={(event) => model.left(event)}
+>
+    <div class="sidebar-card-dressing" aria-hidden="true">
+        <SpaceBanner spaces={props.spaces} spaceId={props.spaceId} paints={props.paints} />
+        <div class="sidebar-card-sheen"></div>
+    </div>
+    <div class="sidebar-card-border" aria-hidden="true"></div>
     {@render props.children?.()}
 </div>

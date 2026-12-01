@@ -1,6 +1,7 @@
 import {
     type CommandPageFacts,
     type Intent,
+    NumberedSelectionTarget,
     PerformCommand,
     PerformSiteControlAction,
     ShortcutCommand,
@@ -144,7 +145,20 @@ export class WindowCommands {
         }
         if (this.putsAwayWhatIsInFront(command, fromPalette)) return false;
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
-        return this.send(PerformCommand({ command, context: this.context.current() }));
+        const spaceBefore = this.session.state.windows.get(this.session.windowId)?.shownSpaceId;
+        const accepted = await this.send(PerformCommand({ command, context: this.context.current() }));
+        const spaceAfter = this.session.state.windows.get(this.session.windowId)?.shownSpaceId;
+        if (accepted && keys && spaceAfter && spaceAfter !== spaceBefore && this.isSpaceShortcut(command))
+            this.context.revealSidebarForSpaceShortcut();
+        return accepted;
+    }
+
+    private isSpaceShortcut(command: ShortcutCommand): boolean {
+        return (
+            command.selects === NumberedSelectionTarget.space ||
+            command === ShortcutCommand.previousSpace ||
+            command === ShortcutCommand.nextSpace
+        );
     }
 
     /**

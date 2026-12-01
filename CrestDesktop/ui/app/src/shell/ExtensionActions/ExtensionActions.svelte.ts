@@ -1,6 +1,13 @@
 import { untrack } from "svelte";
 
-import { type ExtensionAction, ExtensionActionLabel, PageExtensions, PinnedExtensions } from "@crest/contracts";
+import {
+    EngineKind,
+    type ExtensionAction,
+    ExtensionActionLabel,
+    ListExtensions,
+    PageExtensions,
+    PinnedExtensions,
+} from "@crest/contracts";
 
 import { FollowedStore } from "../../core/FollowedStore";
 // Prepare the extension destinations with the window's actions, before Settings opens.
@@ -18,6 +25,8 @@ export interface ActionPresentation extends ExtensionAction {
 
 /** The profile and document whose extension actions a view follows. */
 export interface ExtensionActionContext {
+    /** The active Space whose strip prepares its profile even without a page. */
+    readonly spaceId?: string | null;
     readonly profileId: string;
     readonly pageId: string | null;
     readonly pageKey: string;
@@ -62,6 +71,10 @@ export class ExtensionActions {
             () => ExtensionStore.shared.revision,
         );
         $effect(() => {
+            const { spaceId, profileId } = this.context;
+            if (spaceId) untrack(() => this.prepare(spaceId, profileId));
+        });
+        $effect(() => {
             const { profileId, pageId, pageKey } = this.context;
             void pageKey;
             this.revision.current;
@@ -74,6 +87,14 @@ export class ExtensionActions {
     // #endregion
 
     // #region Actions - Reading
+
+    /** Prepares the active strip's profile, as ChromiumExtensionStore does on the Mac. */
+    private prepare(spaceId: string, profileId: string): void {
+        if (this.session.core.state.installedExtensions.has(profileId)) return;
+        void this.session.core
+            .sendQuietly(ListExtensions({ spaceId, engine: EngineKind.chromium }))
+            .catch(() => undefined);
+    }
 
     private refresh(profileId: string, pageId: string | null): () => void {
         if (this.askedProfile !== profileId) this.pinned = [];
