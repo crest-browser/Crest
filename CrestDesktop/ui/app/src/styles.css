@@ -84,8 +84,8 @@ body,
         color: HighlightText;
     }
 
-    .sheet-field,
-    .sheet-button {
+    .sheet .sheet-field,
+    .sheet .sheet-button {
         border: 1px solid ButtonText;
     }
 
@@ -105,7 +105,7 @@ body,
         outline-offset: -1px;
     }
 
-    .site-blocking-switch {
+    button.site-blocking-switch {
         border: 1px solid ButtonText;
     }
 
