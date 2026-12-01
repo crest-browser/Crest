@@ -3,8 +3,8 @@ namespace CrestCore.Contracts;
 /// A release line an installed Crest can update on, as the Mac's
 /// `BrowserSoftwareUpdateChannel` lists them, apart from the feed address
 /// each platform's updater reads it from. A channel travels as its index in
-/// `All`, so `All` is append-only; it is also stored by `Name`, as the Mac
-/// stores the chosen channel and the one a build was packaged for.
+/// `All`, so `All` is append-only. Saved choices and packaged defaults use
+/// its `Name`.
 public sealed class UpdateChannel {
     #region Static Variables
 

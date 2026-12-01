@@ -95,7 +95,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
-            resetsChannelWhenRepackaged: true,
+            resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
             defaultReleasePageChannel: ReleasePageChannel.Development,

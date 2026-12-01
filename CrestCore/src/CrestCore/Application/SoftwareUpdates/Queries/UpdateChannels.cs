@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 /// fallback where offered, else none, and then has no updates to follow.
 /// Where `Platform` resets the choice when a build packaged for another
 /// channel replaces the last (`DevicePlatform.Updates.ResetsChannelWhenRepackaged`),
-/// as the Mac does, that build forgets the person's choice.
+/// that build forgets the person's choice.
 public sealed record UpdateChannels(DevicePlatform Platform, IReadOnlyList<UpdateChannel> Published,
     UpdateChannel? Packaged, UpdateChannel? PreviouslyPackaged, UpdateChannel? Saved, UpdateChannel? Fallback)
     : StandaloneQuery<UpdateChannelSelection> {

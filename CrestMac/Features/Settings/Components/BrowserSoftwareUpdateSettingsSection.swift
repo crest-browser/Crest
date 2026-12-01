@@ -31,7 +31,7 @@ struct BrowserSoftwareUpdateSettingsSection: View {
                     set: { softwareUpdates.channel = $0 }
                 )
             ) {
-                ForEach(BrowserSoftwareUpdateChannel.offered) { channel in
+                ForEach(softwareUpdates.offeredChannels) { channel in
                     Text(channel.title).tag(channel)
                 }
             }

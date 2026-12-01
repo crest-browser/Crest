@@ -8,13 +8,12 @@ final class BrowserSoftwareUpdateService {
     // MARK: - Static Variables
 
     static let channelPreferenceKey = "crest.software-update.channel"
-    static let bundledChannelPreferenceKey =
-        "crest.software-update.bundled-channel"
 
     // MARK: - Variables
 
     let model: BrowserSoftwareUpdateModel
     let widgetSource: BrowserSoftwareUpdateWidgetSource
+    let offeredChannels: [BrowserSoftwareUpdateChannel]
     private(set) var isEnabled: Bool
     private(set) var startErrorDescription: String?
     var channel: BrowserSoftwareUpdateChannel {
@@ -48,10 +47,16 @@ final class BrowserSoftwareUpdateService {
         feedURLOverride: URL? = nil
     ) {
         let bundledDefaultChannel = defaultChannel ?? BrowserSoftwareUpdateChannel.bundled ?? .stable
-        let channel = Self.launchChannel(
-            bundledDefault: bundledDefaultChannel,
-            preferences: preferences
+        let selection = try? CrestCore.answer(
+            UpdateChannels(
+                platform: .desktop,
+                published: BrowserSoftwareUpdateChannel.all.map(\.channel),
+                packaged: bundledDefaultChannel.channel,
+                previouslyPackaged: nil,
+                saved: UpdateChannel.named(preferences?.string(forKey: Self.channelPreferenceKey)),
+                fallback: nil)
         )
+        let channel = selection?.followed.flatMap(BrowserSoftwareUpdateChannel.init) ?? bundledDefaultChannel
         let widgetSource = BrowserSoftwareUpdateWidgetSource()
         let model = BrowserSoftwareUpdateModel(widgetSource: widgetSource)
         let userDriver = BrowserSoftwareUpdateUserDriver(
@@ -61,6 +66,7 @@ final class BrowserSoftwareUpdateService {
         )
         self.model = model
         self.widgetSource = widgetSource
+        offeredChannels = selection?.offered.compactMap(BrowserSoftwareUpdateChannel.init) ?? [bundledDefaultChannel]
         self.isEnabled = isEnabled
         self.preferences = preferences
         self.channel = channel
@@ -150,31 +156,6 @@ final class BrowserSoftwareUpdateService {
                 acknowledgement: {}
             )
         }
-    }
-
-    private static func launchChannel(
-        bundledDefault: BrowserSoftwareUpdateChannel,
-        preferences: UserDefaults?
-    ) -> BrowserSoftwareUpdateChannel {
-        let previousBundledChannel = preferences?.string(
-            forKey: bundledChannelPreferenceKey
-        )
-        guard previousBundledChannel == bundledDefault.name else {
-            preferences?.set(
-                bundledDefault.name,
-                forKey: bundledChannelPreferenceKey
-            )
-            preferences?.set(
-                bundledDefault.name,
-                forKey: channelPreferenceKey
-            )
-            return bundledDefault
-        }
-        return BrowserSoftwareUpdateChannel.named(
-            preferences?.string(
-                forKey: channelPreferenceKey
-            ) ?? ""
-        ) ?? bundledDefault
     }
 
     // MARK: - Mutators
