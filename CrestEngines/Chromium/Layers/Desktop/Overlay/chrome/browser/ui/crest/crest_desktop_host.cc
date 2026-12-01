@@ -2615,21 +2615,29 @@ void DesktopHost::PresentPeek(const engine::PeekRequested& peek, std::vector<uin
   }
 }
 
-void DesktopHost::PresentForPage(
+bool DesktopHost::PresentForPage(
     const engine::Guid& page_id,
     const engine::EnginePresentation& presentation) {
   EnginePage* page = EngineBinding::Get().Find(GuidText(page_id));
   if (!page) {
-    return;
+    return false;
   }
-  DesktopBridge* bridge = BridgeShowing(page->web_contents());
-  if (!bridge) {
-    DesktopFrame* frame = FrameFor(page->window());
-    bridge = frame ? BridgeFor(frame) : nullptr;
+  DesktopFrame* frame = FrameShowing(page->web_contents());
+  if (!frame) {
+    frame = FrameFor(page->window());
   }
-  if (bridge) {
-    bridge->Presentation(engine::Encode(presentation));
+  if (!frame || frame->finishing()) {
+    return false;
   }
+  DesktopBridge* bridge = BridgeFor(frame);
+  auto* contents = frame->interface_contents();
+  auto* main = contents ? contents->GetPrimaryMainFrame() : nullptr;
+  if (!bridge || !bridge->IsJavascriptAllowed() || !main ||
+      !main->IsRenderFrameLive()) {
+    return false;
+  }
+  bridge->Presentation(engine::Encode(presentation));
+  return true;
 }
 
 void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {

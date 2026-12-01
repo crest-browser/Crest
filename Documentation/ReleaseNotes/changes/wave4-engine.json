@@ -29,6 +29,12 @@
       "category": "internal",
       "message": "Built-in ad blocking lists can apply their scriptlets while Windows credential protection is on.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-cancel-unshown-screen-share",
+      "category": "improved",
+      "message": "Screen sharing requests cancel promptly if the Crest window can no longer show the picker.",
+      "platforms": ["windows"]
     }
   ]
 }
