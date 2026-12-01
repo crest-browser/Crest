@@ -35,10 +35,10 @@ jobs:
     name: Rebuild the content filter from source
     # A draft pull request waits until it is ready for review.
     if: ${{ !github.event.pull_request.draft }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
