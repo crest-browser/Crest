@@ -62,6 +62,7 @@ export class SetupPreviewSpaces {
 
     /** The draft changed: asks at once when it has waited long enough since it last asked, or once it has. */
     private changed(): void {
+        this.request++;
         if (this.timer !== null) return;
         const wait = Math.max(0, SetupPreviewSpaces.changeInterval - (performance.now() - this.last));
         if (wait === 0) this.ask();
