@@ -141,7 +141,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
             requiresMainFrameForElementPicker: false,
             opensInspectorNetworkPanel: true));
 
@@ -280,7 +279,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
-            renewsCrashBudgetOnLoadFinish: true,
             requiresMainFrameForElementPicker: false,
             opensInspectorNetworkPanel: false));
 
@@ -419,7 +417,6 @@ public sealed class DevicePlatform {
             startsAtDefaultZoom: true,
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
-            renewsCrashBudgetOnLoadFinish: false,
             requiresMainFrameForElementPicker: true,
             opensInspectorNetworkPanel: false),
         verifiesSpaceProtection: true);

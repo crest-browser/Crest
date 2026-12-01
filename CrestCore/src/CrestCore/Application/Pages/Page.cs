@@ -141,8 +141,6 @@ internal sealed class Page {
     /// Whether the committed page is a replacement error document for Site Controls.
     internal bool SiteControlShowsError { get; private set; }
 
-    internal bool RenewsCrashBudgetOnLoadFinish { get; set; }
-
     /// The Windows action fence advances independently of the browsing document count.
     internal long SiteControlRevision => PublishesSiteControlDocument ? siteControlRevision : Documents;
 
@@ -361,8 +359,9 @@ internal sealed class Page {
     /// part of the page it names, and the document keeps its icon.
     public void Commit(string url, bool sameDocument) {
         if (!sameDocument) {
-            if (!RenewsCrashBudgetOnLoadFinish && DocumentAddress is { } previous && !new WebAddress(previous).IsSamePage(new WebAddress(url)))
-                crashes = 0;
+            // Reaching another page renews the crash budget. Finishing a load does
+            // not, or a page that stops after every reload would reload forever.
+            if (DocumentAddress is { } previous && !new WebAddress(previous).IsSamePage(new WebAddress(url))) crashes = 0;
             failure = null;
             httpFallback = null;
             stoppedUnseen = null;
@@ -384,7 +383,6 @@ internal sealed class Page {
     /// whether it is the first finish of its document, which the core
     /// records; a later one records nothing.
     public bool Finish(string url, string title, DateTimeOffset now) {
-        if (RenewsCrashBudgetOnLoadFinish) crashes = 0;
         if (isRecorded) return false;
         DocumentAddress = url;
         isRecorded = true;
