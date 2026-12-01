@@ -9,6 +9,7 @@ export class ShellRequest {
     public static readonly shortcuts = new ShellRequest("shortcuts");
     public static readonly create = new ShellRequest("create");
     public static readonly dispatch = new ShellRequest("dispatch");
+    public static readonly handoffPage = new ShellRequest("handoffPage");
     public static readonly query = new ShellRequest("query");
     public static readonly registerEngine = new ShellRequest("registerEngine");
     public static readonly request = new ShellRequest("request");
@@ -73,6 +74,7 @@ export class ShellRequest {
         ShellRequest.shortcuts,
         ShellRequest.create,
         ShellRequest.dispatch,
+        ShellRequest.handoffPage,
         ShellRequest.query,
         ShellRequest.registerEngine,
         ShellRequest.request,

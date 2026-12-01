@@ -272,6 +272,8 @@ class DesktopHost : public EngineBinding::Shell {
   // joins it. What an intent changed reaches every other interface too.
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
+  CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
+                        const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
   void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
   // Registers Chromium's binding with the app, once, with the registration

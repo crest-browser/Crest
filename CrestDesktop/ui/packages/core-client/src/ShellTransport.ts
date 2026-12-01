@@ -285,6 +285,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.dispatch, this.channel.encodeBytes(intent), signal);
     }
 
+    /** Moves a shown page and publishes its core placement in the same host call. */
+    public handoffPage(pageId: string, sourceWindowId: string, destinationWindowId: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.handoffPage, [pageId, sourceWindowId, destinationWindowId]);
+    }
+
     /** Sends an encoded query to the browser-process core. */
     public query(query: Uint8Array): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query));

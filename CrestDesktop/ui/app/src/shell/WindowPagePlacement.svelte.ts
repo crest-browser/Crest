@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { MovePage, MovePageToWindow, PagePhase, type PageState, ReleasePage } from "@crest/contracts";
+import { PagePhase, type PageState, ReleasePage } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
@@ -108,26 +108,13 @@ export class WindowPagePlacement {
     }
 
     private static async move(session: Session, page: PageState, windowId: string): Promise<boolean> {
-        const spaceId = WindowPagePlacement.destination(session, page, windowId);
-        if (!spaceId || page.phase !== PagePhase.live) return false;
-        const { core } = session;
+        const { core, shell } = session;
+        if (!shell || !page.windowId || page.phase !== PagePhase.live) return false;
         try {
-            if (!(await core.request(MovePageToWindow({ pageId: page.id, windowId })))) return false;
-            await core.send(
-                MovePage({
-                    pageId: page.id,
-                    workspaceId: page.workspaceId,
-                    spaceId,
-                    tabId: page.tabId,
-                    windowId,
-                }),
-            );
+            await core.handoffPage(shell, page.id, page.windowId, windowId);
             return true;
         } catch {
-            const owner = core.state.pages.get(page.id)?.windowId;
-            if (owner === windowId) return true;
-            if (owner) await core.request(MovePageToWindow({ pageId: page.id, windowId: owner })).catch(() => false);
-            return false;
+            return core.state.pages.get(page.id)?.windowId === windowId;
         }
     }
 

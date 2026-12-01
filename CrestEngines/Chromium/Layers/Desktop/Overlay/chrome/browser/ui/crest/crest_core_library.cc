@@ -43,6 +43,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
   core->frame_removed_ = reinterpret_cast<decltype(core->frame_removed_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
+  core->handoff_page_ = reinterpret_cast<decltype(core->handoff_page_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_handoff_page_v1"));
   core->bridge_source_ = reinterpret_cast<decltype(core->bridge_source_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_bridge_source_v1"));
   core->login_unlock_name_ = reinterpret_cast<decltype(core->login_unlock_name_)>(
@@ -118,6 +120,14 @@ CoreReply CoreLibrary::FrameRemoved(uint64_t app, const std::string& window) {
   reply.status = frame_removed_(app, window.c_str(), &output);
   reply.bytes = Take(output);
   return reply;
+}
+
+CoreReply CoreLibrary::HandoffPage(uint64_t app, const std::string& page, const std::string& source,
+                                   const std::string& destination, bool commit) {
+  if (!handoff_page_) return {CREST_INTERNAL_ERROR, {}};
+  crest_buffer_t output{};
+  const auto status = handoff_page_(app, page.c_str(), source.c_str(), destination.c_str(), commit, &output);
+  return {status, Take(output)};
 }
 
 CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {

@@ -54,6 +54,8 @@ class CoreLibrary {
   CoreReply Dispatch(uint64_t app, const std::vector<uint8_t>& intent);
   // Discards a removed transient frame's workspace, even without its UI.
   CoreReply FrameRemoved(uint64_t app, const std::string& window);
+  CoreReply HandoffPage(uint64_t app, const std::string& page, const std::string& source,
+                        const std::string& destination, bool commit);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
   bool EnableFilterDownloads(uint64_t app, bool protects_scriptlets);
   CoreReply DueFilterDownloads(uint64_t app);
@@ -122,6 +124,8 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
   crest_status_t (CREST_CALL* frame_removed_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* handoff_page_)(uint64_t, const char*, const char*, const char*,
+                                           int32_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* enable_filter_downloads_)(uint64_t, int32_t) = nullptr;
   crest_status_t (CREST_CALL* due_filter_downloads_)(uint64_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* finish_filter_download_)(uint64_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;

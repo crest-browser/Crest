@@ -247,6 +247,17 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
+    /// The placement of a live page in a window that already shows its tab.
+    /// The host checks this before reparenting and again before publishing.
+    internal MovePage ShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
+        var page = Known(pageId);
+        if (page.WindowId != sourceWindowId || page.Phase != PagePhase.Live || page.TabId is not { } tabId
+            || device.OnScreen(destinationWindowId) is not { } destination
+            || destination.WorkspaceId != page.WorkspaceId || !destination.TabIds.Contains(tabId))
+            throw new Rejected(new SelectionChanged());
+        return new MovePage(pageId, page.WorkspaceId, destination.SpaceId, tabId, destinationWindowId);
+    }
+
     /// Releases abandoned offers, incomplete moves, and promotions whose
     /// new tab will load the address itself. A stranded page may have popups of its own.
     internal void PruneQuickWindowHandoffs(PageTurn turn) {

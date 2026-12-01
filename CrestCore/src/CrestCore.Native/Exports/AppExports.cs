@@ -87,6 +87,36 @@ public static unsafe partial class Exports {
         }
     }
 
+    /// Checks or publishes a desktop frame handoff on the browser thread.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_handoff_page_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopHandoffPage(ulong app, byte* page, byte* source, byte* destination, int commit,
+        CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        try {
+            if (!Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)page), "D", out var pageId)
+                || !Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)source), "D", out var sourceId)
+                || !Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)destination), "D", out var destinationId))
+                return CoreStatus.InvalidArgument;
+            if (commit == 0) {
+                crest.CheckShownPageHandoff(pageId, sourceId, destinationId);
+                return CoreStatus.Ok;
+            }
+            var writer = new WireWriter();
+            WriteChanges(writer, crest.CommitShownPageHandoff(pageId, sourceId, destinationId));
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch (Rejected rejected) {
+            var writer = new WireWriter();
+            ContractCodec.WriteRejection(writer, rejected.Rejection);
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Rejected;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "crest_app_set_wake", CallConvs = [typeof(CallConvCdecl)])]
     public static int AppSetWake(ulong app, delegate* unmanaged[Cdecl]<nint, void> callback, nint context) {
         try {

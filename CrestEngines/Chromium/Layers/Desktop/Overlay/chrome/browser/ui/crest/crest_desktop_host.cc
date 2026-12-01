@@ -1819,6 +1819,44 @@ CoreReply DesktopHost::Dispatch(DesktopBridge* sender, const std::vector<uint8_t
   return reply;
 }
 
+CoreReply DesktopHost::HandoffPage(DesktopBridge* sender, const std::string& page,
+                                  const std::string& source, const std::string& destination) {
+  if (!app_) return {CREST_INVALID_HANDLE, {}};
+  auto* source_frame = FrameFor(source);
+  auto* target_frame = FrameFor(destination);
+  auto* sender_frame = FrameFor(sender->Window());
+  auto* native_page = EngineBinding::Get().Find(base::ToUpperASCII(page));
+  const auto page_id = ParseGuid(page);
+  const auto source_id = ParseGuid(source);
+  const auto destination_id = ParseGuid(destination);
+  if (!source_frame || !target_frame || target_frame->finishing() || source_frame->finishing() ||
+      source_frame == target_frame || (sender_frame != source_frame && sender_frame != target_frame) ||
+      !native_page || !page_id || !source_id || !destination_id || native_page->window() != GuidText(*source_id)) {
+    return {CREST_INVALID_STATE, {}};
+  }
+
+  auto checked = core_->HandoffPage(app_, page, source, destination, /*commit=*/false);
+  if (checked.status != CREST_OK) return checked;
+
+  const auto move_to = [this, &page_id](const engine::Guid& window) {
+    auto reply = RequestFromHost(engine::Encode(engine::PageRequest(
+        engine::MovePageToWindow{.page_id = *page_id, .window_id = window})));
+    return reply.status == CREST_OK && engine::Decode<bool>(reply.bytes.data(), reply.bytes.size()).value_or(false);
+  };
+  UpdateLoginPage(*page_id, LoginLifecycle::kClear);
+  if (!move_to(*destination_id)) return {CREST_INVALID_STATE, {}};
+
+  // Placement and any rollback belong to this browser task, even when the
+  // requesting interface goes away before it can receive the reply.
+  auto reply = core_->HandoffPage(app_, page, source, destination, /*commit=*/true);
+  if (reply.status == CREST_OK) {
+    Publish(reply, sender);
+  } else if (!move_to(*source_id)) {
+    LOG(ERROR) << "Crest could not restore a page after a refused handoff";
+  }
+  return reply;
+}
+
 CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   if (!app_) return {CREST_INVALID_HANDLE, {}};
   return core_->Query(app_, query);
