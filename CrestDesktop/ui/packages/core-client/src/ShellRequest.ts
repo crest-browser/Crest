@@ -31,6 +31,7 @@ export class ShellRequest {
     public static readonly updateFeed = new ShellRequest("updateFeed");
     public static readonly installUpdate = new ShellRequest("installUpdate");
     public static readonly openFiles = new ShellRequest("openFiles");
+    public static readonly openFile = new ShellRequest("openFile");
     public static readonly saveFile = new ShellRequest("saveFile");
     public static readonly chooseFolder = new ShellRequest("chooseFolder");
     public static readonly readClipboardText = new ShellRequest("readClipboardText");
@@ -65,13 +66,14 @@ export class ShellRequest {
         ShellRequest.openDownload,
         ShellRequest.showDownload,
         ShellRequest.launchOpens,
-        ShellRequest.defaultBrowser,
         ShellRequest.windowOpens,
+        ShellRequest.defaultBrowser,
         ShellRequest.openDefaultApps,
         ShellRequest.updateSettings,
         ShellRequest.updateFeed,
         ShellRequest.installUpdate,
         ShellRequest.openFiles,
+        ShellRequest.openFile,
         ShellRequest.saveFile,
         ShellRequest.chooseFolder,
         ShellRequest.readClipboardText,

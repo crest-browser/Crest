@@ -322,7 +322,21 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * person cancels or the engine can't ask.
      */
     public async openFiles(title: string, filters: readonly ShellFileFilter[]): Promise<readonly string[]> {
-        const reply = await this.channel.callTwo(ShellRequest.openFiles, title, JSON.stringify(filters));
+        return this.selectFiles(ShellRequest.openFiles, title, filters);
+    }
+
+    /** Offers one document in the system's Open dialog and answers its file address. */
+    public async openFile(title: string, filters: readonly ShellFileFilter[]): Promise<string | null> {
+        const [url] = await this.selectFiles(ShellRequest.openFile, title, filters);
+        return url ?? null;
+    }
+
+    private async selectFiles(
+        request: ShellRequest,
+        title: string,
+        filters: readonly ShellFileFilter[],
+    ): Promise<readonly string[]> {
+        const reply = await this.channel.callTwo(request, title, JSON.stringify(filters));
         if (!ReplyStatus.from(reply.status).isOk) return [];
         return this.channel.decodeJson<AddressesPayload>(reply.bytes).urls ?? [];
     }
@@ -638,6 +652,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return { urls: answer.urls ?? [], stack: answer.stack ?? [] };
     }
 
+    /** Takes the addresses queued for a private window once it can open them. */
+    public async takeWindowOpens(): Promise<readonly string[]> {
+        const reply = await this.channel.call(ShellRequest.windowOpens);
+        if (!ReplyStatus.from(reply.status).isOk) return [];
+        return this.channel.decodeJson<AddressesPayload>(reply.bytes).urls ?? [];
+    }
+
     /**
      * Whether Windows opens links in Crest, as the engine reads Windows'
      * choice for http and https. Null where the engine can't ask.
@@ -652,13 +673,6 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * person makes Crest their browser; Windows lets no app do it for them.
      * Answers whether the settings opened.
      */
-    /** Takes the addresses queued for a private window once it can open them. */
-    public async takeWindowOpens(): Promise<readonly string[]> {
-        const reply = await this.channel.call(ShellRequest.windowOpens);
-        if (!ReplyStatus.from(reply.status).isOk) return [];
-        return this.channel.decodeJson<AddressesPayload>(reply.bytes).urls ?? [];
-    }
-
     public async openDefaultApps(): Promise<boolean> {
         const reply = await this.channel.call(ShellRequest.openDefaultApps);
         return ReplyStatus.from(reply.status).isOk;

@@ -75,7 +75,7 @@ class CrestDesktopUI : public content::WebUIController {
 // bound to one of the interface's commands as crestShortcut(command), a page
 // keeping the keys of a command that runs on a second press as
 // crestPageKept(command) (empty once that is over), a request to close its
-// window as crestCloseRequested(last, stack, pages), and the engine's notices
+// window as crestCloseRequested(last, stack, pages, reason), and the engine's notices
 // as crestEngineNotice(message, kind) and crestUnavailable(feature). The
 // interface's context menus run as Windows' own (the op "menu"), a page's
 // certificate shows in the system's certificate dialog (the op "certificate"),
@@ -118,7 +118,8 @@ class CrestDesktopUI : public content::WebUIController {
 // names the Space it borrows in "blank": {spaceId, profileId}. The op
 // "window" opens them: "private" with an optional address, which brings the
 // one private window forward or opens it, and "quick" with the request, and
-// "app" for a link another app handed Crest, answering {"window"}. A browser
+// "app" for a link another app handed Crest, answering {"window"}.
+// The action "blank" takes the borrowed Space ID and profile ID. A browser
 // window's interface, and the private window's, keep the shell told which of
 // their Spaces holds each profile (the op "placements", {profile: space}),
 // which places the windows the engine opens for itself, such as a page's
@@ -136,7 +137,8 @@ class CrestDesktopUI : public content::WebUIController {
 // closes hears the reason "window", and one closing for an update "update".
 //
 // The system's file dialogs run over the window: Open for documents
-// ("openFiles"), Save As for bytes the interface made ("saveFile") and a
+// ("openFiles" for several or "openFile" for one, with the same title and
+// filters), Save As for bytes the interface made ("saveFile") and a
 // folder ("chooseFolder"). A page prints through Chromium's print preview
 // ("printPage", the page named or else the one with the keyboard), and the
 // clipboard's text is read for Paste and Go ("readClipboardText"). A launch
@@ -158,9 +160,9 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::string Window();
   // The keys this window's interface binds to its commands now.
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
+  bool receives_addresses() const { return receives_addresses_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
-  bool receives_addresses() const { return receives_addresses_; }
   std::optional<std::string> SpaceFor(const std::string& profile) const;
 
   void Changes(const CoreReply& batch);
@@ -218,7 +220,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // titled `title`, offering the files `filters` describes as JSON,
   // [{"description", "extensions": ["html", …]}]. Answered later as
   // {"urls"}, their file addresses, empty when the person cancels.
-  void OpenFiles(base::Value id, const std::string& title, const std::string& filters);
+  void OpenFiles(base::Value id, const std::string& title, const std::string& filters, bool multiple);
   // Asks where to save `bytes` in the system's Save As dialog, suggesting
   // `suggested` in the Downloads folder as a file of `extension`, which
   // `description` names, then writes them there whole. Answered later as
@@ -313,9 +315,9 @@ class DesktopBridge : public content::WebUIMessageHandler,
   };
 
   std::vector<Shortcut> shortcuts_;
+  bool receives_addresses_ = false;
   // The Space holding each profile, by profile, in the binding's capitals.
   std::map<std::string, std::string> spaces_by_profile_;
-  bool receives_addresses_ = false;
   // The menu running now, or null.
   std::unique_ptr<InterfaceMenu> menu_;
   // Hears the interface's own widget, whose touchpad phases go to the

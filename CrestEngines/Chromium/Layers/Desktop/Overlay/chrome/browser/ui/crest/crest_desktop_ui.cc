@@ -498,8 +498,8 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
                                StringAt(arguments, 4) == "1", StringAt(arguments, 5));
     return;
   }
-  if (op == "openFiles") {
-    OpenFiles(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
+  if (op == "openFiles" || op == "openFile") {
+    OpenFiles(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), op == "openFiles");
     return;
   }
   if (op == "saveFile") {
@@ -764,13 +764,14 @@ void DesktopBridge::AnswerDownloadDestination(base::Value id, base::FilePath pat
   Reply(id, Text(base::WriteJson(answer).value_or("{}")));
 }
 
-void DesktopBridge::OpenFiles(base::Value id, const std::string& title, const std::string& filters) {
+void DesktopBridge::OpenFiles(base::Value id, const std::string& title, const std::string& filters, bool multiple) {
   std::optional<ui::SelectFileDialog::FileTypeInfo> types = FileTypes(filters);
   if (!types) {
     Reply(id, {CREST_INVALID_ARGUMENT, {}});
     return;
   }
-  FileDialog::Show(web_ui()->GetWebContents(), ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE,
+  FileDialog::Show(web_ui()->GetWebContents(),
+                   multiple ? ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE : ui::SelectFileDialog::SELECT_OPEN_FILE,
                    base::UTF8ToUTF16(title), base::FilePath(), std::move(types),
                    base::BindOnce(
                        [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::vector<base::FilePath> paths) {
@@ -1085,7 +1086,6 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     }
     return Text(base::WriteJson(hello).value_or("{}"));
   }
-  if (op == "shortcuts") {
   if (op == "windowOpens") {
     DesktopFrame* frame = host.FrameFor(Window());
     if (!frame || frame->finishing() || frame->kind() != WindowKind::kPrivate)
@@ -1095,6 +1095,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     for (std::string& url : frame->TakeOpens()) urls.Append(std::move(url));
     return Text(base::WriteJson(base::DictValue().Set("urls", std::move(urls))).value_or("{}"));
   }
+  if (op == "shortcuts") {
     std::optional<base::ListValue> list = base::JSONReader::ReadList(StringAt(arguments, 2), base::JSON_PARSE_RFC);
     if (!list) return {CREST_INVALID_ARGUMENT, {}};
     std::vector<Shortcut> shortcuts;
