@@ -1,0 +1,191 @@
+using System.Security.Cryptography;
+using System.Text;
+
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+#region Types
+
+internal sealed record ManagedLogin(Guid Id, Guid Owner, string Revision, string Website, string Username,
+    string? Name, IReadOnlyList<string> Concerns);
+
+internal sealed record LoginManagementSpace(Guid Id, string Name, bool IsLocked);
+
+internal sealed record LoginManagementFilter(string Search, string Sort, string Concern);
+
+internal sealed record LoginManagementList(Guid? Space, IReadOnlyList<LoginManagementSpace> Spaces,
+    IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available);
+
+#endregion
+
+/// The native password manager reads the same Space groups and local records as
+/// filling. Only labels, revisions and findings leave this class for display.
+internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windowId) {
+    #region Actions - Listing
+
+    internal LoginManagementList List(Guid requestedSpace, LoginManagementFilter filter) {
+        lock (app.Gate) {
+            var workspace = Workspace();
+            if (workspace is null) return new(null, [], [], [], 0, false);
+            IReadOnlyList<LoginManagementSpace> spaces = [.. workspace.Current.Spaces
+                .Where(space => !workspace.IsDeleting(space.Id))
+                .Select(space => new LoginManagementSpace(space.Id, space.Settings.Name, !CanOpen(workspace, space)))];
+            Guid spaceId = requestedSpace == Guid.Empty ? app.Device.Opened(windowId).ShownSpaceId : requestedSpace;
+            if (Scope(workspace, spaceId) is not { } owners) return new(spaceId, spaces, [], [], 0, false);
+            var group = owners.Select(id => spaces.First(space => space.Id == id)).ToArray();
+
+            var inventory = new List<HealthReading>();
+            int unreadable = 0;
+            byte[] key = RandomNumberGenerator.GetBytes(32);
+            try {
+                var status = vault.VisitLogins(owners, (revision, descriptor, password) => {
+                    if (descriptor is null) {
+                        unreadable++;
+                        return;
+                    }
+                    var credential = new CheckedCredential(revision.Id, descriptor.Origin, descriptor.Username, Encoding.UTF8.GetString(password));
+                    var digest = Convert.ToHexString(HMACSHA256.HashData(key, password));
+                    inventory.Add(new(revision, descriptor, digest, PasswordConcern.Of(credential, [])));
+                });
+                if (status != LoginVaultStatus.Success) return new(spaceId, spaces, group, [], 0, false);
+            } finally {
+                CryptographicOperations.ZeroMemory(key);
+            }
+            var sharing = inventory.CountBy(item => item.Digest).ToDictionary();
+            var sort = LoginManagementSort.Named(filter.Sort);
+            string query = filter.Search.Trim();
+            var records = inventory
+                .Select(item => (Item: item, Concerns: item.Concerns(sharing[item.Digest] > 1)))
+                .Where(row => row.Item.Matches(query) && (filter.Concern.Length == 0 || row.Concerns.Contains(filter.Concern)))
+                .OrderBy(row => row.Item, Comparer<HealthReading>.Create((left, right) =>
+                    sort.Compare(left.Descriptor, right.Descriptor)))
+                .ThenBy(row => row.Item.Descriptor.Origin.Host, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(row => row.Item.Descriptor.Username, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(row => row.Item.Revision.Id)
+                .Select(row => row.Item.Summary(row.Concerns)).ToArray();
+            return new(spaceId, spaces, group, records, unreadable, true);
+        }
+    }
+
+    #endregion
+
+    #region Actions - Protected access
+
+    internal LoginVaultStatus Read(Guid space, LoginVaultRevision revision, OpenLogin sink) {
+        lock (app.Gate) {
+            return Scope(Workspace(), space)?.Contains(revision.Owner) == true
+                ? vault.Read(revision, sink) : LoginVaultStatus.StaleRevision;
+        }
+    }
+
+    internal LoginVaultStatus Save(Guid space, LoginVaultRevision? revision, string website, string username,
+        ReadOnlyMemory<byte> password) {
+        if (Origin(website) is not { } origin) return LoginVaultStatus.BadRecord;
+        lock (app.Gate) {
+            var workspace = Workspace();
+            if (Scope(workspace, space) is not { } owners) return LoginVaultStatus.StaleRevision;
+            if (revision is null && workspace?.Current.ViewedSpace(space)?.Settings.CredentialPreferences.IsEnabled != true)
+                return LoginVaultStatus.NoOffer;
+            double now = app.Clock.Now.ToUnixTimeMilliseconds() / 1000d;
+            if (revision is null)
+                return vault.Create(owners[0], new(origin, username.Trim(), null, now, now, null, now), password, owners, default).Status;
+            if (!owners.Contains(revision.Owner)) return LoginVaultStatus.StaleRevision;
+            return vault.Edit(revision, owners, (descriptor, previous) => descriptor with {
+                Origin = origin,
+                Username = username.Trim(),
+                UpdatedAt = now,
+                PasswordChangedAt = previous.SequenceEqual(password.Span) ? descriptor.PasswordChangedAt ?? descriptor.UpdatedAt : now,
+            }, password);
+        }
+    }
+
+    internal LoginVaultStatus Remove(Guid space, IReadOnlyList<LoginVaultRevision> revisions) {
+        lock (app.Gate) {
+            if (Scope(Workspace(), space) is not { } owners || revisions.Any(revision => !owners.Contains(revision.Owner)))
+                return LoginVaultStatus.StaleRevision;
+            return vault.Remove(revisions);
+        }
+    }
+
+    internal LoginVaultStatus RemoveUnreadable(Guid space) {
+        lock (app.Gate) {
+            return Scope(Workspace(), space) is { } owners ? vault.RemoveUnreadable(owners) : LoginVaultStatus.StaleRevision;
+        }
+    }
+
+    internal LoginVaultStatus Move(Guid space, IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
+        lock (app.Gate) {
+            var workspace = Workspace();
+            if (space == destination || Scope(workspace, space) is not { } owners
+                || revisions.Any(revision => !owners.Contains(revision.Owner)) || Scope(workspace, destination) is null)
+                return LoginVaultStatus.StaleRevision;
+            return vault.Move(revisions, destination);
+        }
+    }
+
+    #endregion
+
+    #region Actions - Scope
+
+    internal bool ShowsSettings() {
+        lock (app.Gate) {
+            if (app.Device.OpenWindow(windowId) is not { } window
+                || Workspace()?.Current.ViewedSpace(window.ShownSpaceId) is not { } shown
+                || window.Tab(shown.Id) is not { } tab) return false;
+            return shown.Tabs.Any(item => item.Id == tab && item.NativeView == NativeView.Settings);
+        }
+    }
+
+    private NativeSessionAuthority? Workspace() {
+        if (app.Device.OpenWindow(windowId) is not { } window) return null;
+        var workspace = app.Workspace(window.WorkspaceId);
+        return workspace.Kind.KeepsFile && !workspace.IsPrivateBrowsing ? workspace : null;
+    }
+
+    private static bool CanOpen(NativeSessionAuthority workspace, SpaceState space) =>
+        !space.Settings.RequiresAuthentication && !workspace.IsDeleting(space.Id) && !workspace.IsLocked(space);
+
+    private IReadOnlyList<Guid>? Scope(NativeSessionAuthority? workspace, Guid space) {
+        if (workspace?.Current.ViewedSpace(space) is not { } selected || !CanOpen(workspace, selected)) return null;
+        var access = new CredentialAccess(workspace.WorkspaceId, space, CredentialUse.Read).Answer(app);
+        return access.Refusal is null && access.Vaults.All(id => workspace.Current.ViewedSpace(id) is { } member && CanOpen(workspace, member))
+            ? access.Vaults : null;
+    }
+
+    private static CredentialOrigin? Origin(string website) {
+        string text = website.Trim();
+        if (text.Length == 0 || text.Any(char.IsWhiteSpace)) return null;
+        if (!text.Contains("://", StringComparison.Ordinal)) text = $"https://{text}";
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var address) || address.UserInfo.Length != 0
+            || new WebAddress(text).Origin is not { } origin || CredentialOrigin.CanonicalHost(origin.Host) is not { } host)
+            return null;
+        return new CredentialOrigin(origin.Scheme, host, origin.Port) is { IsValid: true } canonical ? canonical : null;
+    }
+
+    #endregion
+
+    #region Types
+
+    private sealed record HealthReading(LoginVaultRevision Revision, LoginVaultDescriptor Descriptor, string Digest,
+        IReadOnlyList<PasswordConcern> Findings) {
+        #region Actions - Reading
+
+        internal IReadOnlyList<string> Concerns(bool reused) => [.. PasswordConcern.All
+            .Where(concern => (reused && concern == PasswordConcern.Reused) || Findings.Contains(concern))
+            .Select(concern => concern.Name)];
+
+        internal bool Matches(string query) => query.Length == 0
+            || Descriptor.Username.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || Descriptor.Origin.Spelling.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+            || Descriptor.DisplayName?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+
+        internal ManagedLogin Summary(IReadOnlyList<string> concerns) => new(Revision.Id, Revision.Owner,
+            Revision.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), Descriptor.Origin.Spelling,
+            Descriptor.Username, Descriptor.DisplayName, concerns);
+
+        #endregion
+    }
+
+    #endregion
+}

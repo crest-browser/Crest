@@ -20,6 +20,7 @@ export * from "./ShellPageMediaType";
 export * from "./ShellPageMenu";
 export * from "./ShellPageMenuRole";
 export * from "./ShellPageMenuRowKind";
+export * from "./ShellPasswordAction";
 export * from "./ShellRequest";
 export * from "./ShellTransport";
 export * from "./ShellUpdateFailure";

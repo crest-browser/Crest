@@ -666,6 +666,32 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     ReadClipboardText(arguments[0].Clone());
     return;
   }
+  if (op == "managePasswords") {
+    using enum PasswordAction;
+    static constexpr std::pair<std::string_view, PasswordAction> kActions[] = {
+        {"add", kAdd}, {"edit", kEdit}, {"reveal", kReveal}, {"copy", kCopy},
+        {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
+    };
+    const auto action = StringAt(arguments, 2);
+    const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {
+      return entry.first == action;
+    });
+    if (match == std::end(kActions) || password_action_pending_) {
+      Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    password_action_pending_ = true;
+    DesktopHost::Get().ManageLogins(
+        this, match->second, StringAt(arguments, 3),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
+              if (!bridge) return;
+              bridge->password_action_pending_ = false;
+              bridge->Reply(id, {status, {}});
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "updateReport") {
     UpdateReport(arguments[0].Clone());
     return;
@@ -1009,15 +1035,26 @@ void DesktopBridge::ChooseFolder(base::Value id, const std::string& title, const
 }
 
 void DesktopBridge::ReadClipboardText(base::Value id) {
-  ui::Clipboard::GetForCurrentThread()->ReadText(
+  if (HasProtectedPasswordClipboard()) {
+    Reply(id, Text("{\"text\":\"\"}"));
+    return;
+  }
+  auto* clipboard = ui::Clipboard::GetForCurrentThread();
+  const auto sequence = clipboard->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
+  clipboard->ReadText(
       ui::ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::u16string text) {
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id,
+             ui::ClipboardSequenceNumberToken sequence, std::u16string text) {
             if (!bridge) return;
+            if (HasProtectedPasswordClipboard() ||
+                ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste) != sequence) {
+              text.clear();
+            }
             bridge->Reply(id, Text(base::WriteJson(base::DictValue().Set("text", base::UTF16ToUTF8(text)))
                                        .value_or("{}")));
           },
-          weak_factory_.GetWeakPtr(), std::move(id)));
+          weak_factory_.GetWeakPtr(), std::move(id), sequence));
 }
 
 void DesktopBridge::UpdateReport(base::Value id) {
@@ -1303,6 +1340,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     // follows its swipes by them rather than by the page's wheel events.
     hello.Set("wheelPhases", true);
     if (DesktopFrame* frame = host.FrameFor(Window())) {
+      hello.Set("passwordManagement", frame->kind() == WindowKind::kBrowser && host.LoginManagementEnabled());
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
       hello.Set("kind", WindowKindName(frame->kind()));
@@ -1364,6 +1402,9 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "pickPageElement") {
     return host.PickPageElement(this, StringAt(arguments, 2), StringAt(arguments, 3),
                                 StringAt(arguments, 4), StringAt(arguments, 5));
+  }
+  if (op == "listPasswords") {
+    return host.ListLogins(this, StringAt(arguments, 2), StringAt(arguments, 3));
   }
   if (op == "answerLogin") {
     return host.AnswerLogin(this, StringAt(arguments, 2));

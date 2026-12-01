@@ -358,6 +358,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // The fetches under way, by the number each was given.
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
+  bool password_action_pending_ = false;
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

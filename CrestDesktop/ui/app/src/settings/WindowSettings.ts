@@ -1,7 +1,7 @@
 import {
     NativeView,
     OpenTab,
-    type SettingsDestination as SettingsPageDestination,
+    SettingsDestination as SettingsPageDestination,
     SettingsSpaceTab,
     ShowTab,
     type SpaceState,
@@ -86,6 +86,13 @@ export class WindowSettings {
             space,
             spaceTab ? { kind: "space", spaceId: space.id, tab: spaceTab.name } : { kind: "page", destination },
         );
+    }
+
+    /** Opens Autofill in the Space that offered its Passwords command. */
+    public openPasswords(spaceId: string): void {
+        if (!this.session.shell?.supportsPasswordManagement) return;
+        const space = this.session.core.state.space(this.session.workspaceId, spaceId);
+        if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords });
     }
 
     /** Shows a Space's own page of Settings on its appearance, in that Space. */

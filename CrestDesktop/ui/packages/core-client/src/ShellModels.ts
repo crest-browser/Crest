@@ -70,6 +70,7 @@ export interface ShellHello {
     readonly launch?: boolean;
     /** Whether a precision touchpad's phases arrive (`onWheel`), as an engine that predates them never says. */
     readonly wheelPhases?: boolean;
+    readonly passwordManagement?: boolean;
     /** What the window shows; an engine that predates kinds opens only browser windows. */
     readonly kind: ShellWindowKind;
     /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
@@ -226,6 +227,44 @@ export interface ShellLoginChoice {
 }
 
 /** The redacted prompt for one document. The host retains the credential and the document identity. */
+/** A native vault row. Only its display labels, health findings and revision cross the shell. */
+export interface ShellSavedLogin {
+    readonly id: string;
+    readonly owner: string;
+    readonly revision: string;
+    readonly website: string;
+    readonly username: string;
+    readonly name: string | null;
+    readonly concerns: readonly string[];
+}
+
+export interface ShellPasswordSpace {
+    readonly id: string;
+    readonly name: string;
+    readonly isLocked: boolean;
+}
+
+export interface ShellPasswordList {
+    readonly space: string | null;
+    readonly spaces: readonly ShellPasswordSpace[];
+    readonly group: readonly ShellPasswordSpace[];
+    readonly records: readonly ShellSavedLogin[];
+    readonly unreadable: number;
+    readonly available: boolean;
+}
+
+export interface ShellPasswordFilter {
+    readonly search: string;
+    readonly sort: string;
+    readonly concern: string;
+}
+
+export interface ShellPasswordSelection {
+    readonly space: string;
+    readonly records: readonly Pick<ShellSavedLogin, "id" | "owner" | "revision">[];
+    readonly destination?: string;
+}
+
 export interface ShellLoginOffer {
     readonly title: string;
     readonly origin: string;

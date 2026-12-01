@@ -16,12 +16,13 @@ internal sealed record HostedLoginOffer(string Title, string Origin, LoginFieldR
 
 /// Owns the observations needed to recheck the current redacted prompt when the
 /// native window answers it. Only a report being processed may contain values.
-internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session) : IDisposable {
+internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session, LoginManagement management) : IDisposable {
     #region Variables
 
     private Observation? fill;
     private Observation? save;
 
+    internal LoginManagement Management { get; } = management;
     internal Guid WindowId { get; } = windowId;
     internal HostedLoginOffer? Offer { get; private set; }
     internal ulong OfferRevision { get; private set; }

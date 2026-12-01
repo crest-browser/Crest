@@ -33,7 +33,8 @@ public static unsafe partial class Exports {
             var windowId = new Guid(new ReadOnlySpan<byte>(window, 16), bigEndian: true);
             var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
             if (windowId == Guid.Empty || !Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
-            var windowSession = new HostedLoginWindow(windowId, crest.OpenLoginPageSession(windowId, path));
+            var sessions = crest.OpenHostedLogins(windowId, path);
+            var windowSession = new HostedLoginWindow(windowId, sessions.Page, sessions.Management);
             ulong key = checked((ulong)Interlocked.Increment(ref nextHandle));
             if (!LoginWindows.TryAdd(key, (app, windowSession))) {
                 windowSession.Dispose();

@@ -113,7 +113,7 @@ export class WindowPrompts implements PromptedQuestions {
         );
         this.removal = new ExtensionRemoval(session, this);
         this.quitting = new QuitQuestions(session);
-        this.login = new LoginPrompts(session.shell);
+        this.login = new LoginPrompts(session);
         WindowPrompts.windows.set(session, this);
         questions.present(this);
         $effect(() => this.follow(this.places));

@@ -53,6 +53,18 @@ internal sealed class LoginVault {
         Access(write: false, create: false, ifMissing: LoginVaultStatus.Success, cancellation,
             (database, cipher) => Visit(database, cipher, owners, visit, cancellation));
 
+    /// Visits authenticated records with a borrowed password. Null descriptors mark damaged rows.
+    internal LoginVaultStatus VisitLogins(IReadOnlyList<Guid> owners, VisitLogin visit) =>
+        Access(write: false, create: false, ifMissing: LoginVaultStatus.Success, default, (database, cipher) =>
+            VisitRows(database, owners, row => {
+                var status = cipher.OpenLogin(row, (descriptor, password) => {
+                    visit(row.Version, descriptor, password);
+                    return LoginVaultStatus.Success;
+                });
+                if (status != LoginVaultStatus.Success) visit(row.Version, null, []);
+                return true;
+            }, default));
+
     internal LoginVaultStatus Read(LoginVaultRevision version, OpenLogin consume, CancellationToken cancellation = default) {
         if (!ValidRevision(version)) return LoginVaultStatus.BadRecord;
         return Access(write: false, create: false, ifMissing: LoginVaultStatus.StaleRevision, cancellation, (database, cipher) =>
@@ -61,18 +73,22 @@ internal sealed class LoginVault {
     }
 
     private static LoginVaultStatus Visit(SqliteConnection database, LoginVaultCipher cipher, IReadOnlyList<Guid> owners,
-        Func<LoginVaultEntry, bool> visit, CancellationToken cancellation) {
+        Func<LoginVaultEntry, bool> visit, CancellationToken cancellation) => VisitRows(database, owners, row => {
+            LoginVaultDescriptor? readable = null;
+            _ = cipher.OpenLogin(row, (descriptor, _) => {
+                readable = descriptor;
+                return LoginVaultStatus.Success;
+            });
+            return visit(new(row.Version, readable));
+        }, cancellation);
+
+    private static LoginVaultStatus VisitRows(SqliteConnection database, IReadOnlyList<Guid> owners,
+        Func<LoginVaultRow, bool> visit, CancellationToken cancellation) {
         foreach (var owner in owners) {
             int count = 0;
             bool finished = database.VisitLoginRows(owner, row => {
                 cancellation.ThrowIfCancellationRequested();
-                if (++count > MaximumRecordsPerSpace) return false;
-                LoginVaultDescriptor? readable = null;
-                _ = cipher.OpenLogin(row, (descriptor, _) => {
-                    readable = descriptor;
-                    return LoginVaultStatus.Success;
-                });
-                return visit(new(row.Version, readable));
+                return ++count <= MaximumRecordsPerSpace && visit(row);
             });
             if (!finished) return count > MaximumRecordsPerSpace ? LoginVaultStatus.Unavailable : LoginVaultStatus.Success;
         }
@@ -119,6 +135,89 @@ internal sealed class LoginVault {
 
     internal LoginVaultWrite Move(LoginVaultRevision expected, Guid destination, CancellationToken cancellation = default) =>
         Replace(expected, destination, replace: null, cancellation);
+
+    internal LoginVaultStatus Edit(LoginVaultRevision expected, IReadOnlyList<Guid> owners, EditLogin edit,
+        ReadOnlyMemory<byte> password) {
+        if (!ValidRevision(expected) || expected.Revision == long.MaxValue || !LoginVaultCipher.ValidPassword(password.Span))
+            return LoginVaultStatus.BadRecord;
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
+            if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
+            return cipher.OpenLogin(row, (descriptor, previous) => {
+                var edited = edit(descriptor, previous);
+                if (!edited.IsValid) return LoginVaultStatus.BadRecord;
+                bool match = false;
+                var status = Visit(database, cipher, owners,
+                    entry => !(match = entry.Version.Id != expected.Id && Matches(entry, edited)), default);
+                if (status != LoginVaultStatus.Success) return status;
+                if (match) return LoginVaultStatus.StaleRevision;
+                var next = expected with { Revision = expected.Revision + 1 };
+                database.ReplaceLogin(next, cipher.SealLogin(next, edited, password.Span));
+                return LoginVaultStatus.Success;
+            });
+        });
+    }
+
+    /// Updates recency after the native sink accepts a fill.
+    internal LoginVaultStatus NoteUse(LoginVaultRevision expected, double timestamp) {
+        if (!ValidRevision(expected) || expected.Revision == long.MaxValue || !double.IsFinite(timestamp))
+            return LoginVaultStatus.BadRecord;
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
+            if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
+            return cipher.OpenLogin(row, (descriptor, password) => {
+                if (descriptor.LastUsedAt is { } last && last >= timestamp) return LoginVaultStatus.Success;
+                var next = expected with { Revision = expected.Revision + 1 };
+                database.ReplaceLogin(next, cipher.SealLogin(next, descriptor with { LastUsedAt = timestamp }, password));
+                return LoginVaultStatus.Success;
+            });
+        });
+    }
+
+    internal LoginVaultStatus Move(IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
+        if (destination == Guid.Empty || !ValidSelection(revisions)) return LoginVaultStatus.BadRecord;
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
+            var updates = new List<(LoginVaultRevision Version, byte[] Envelope)>();
+            foreach (var expected in revisions) {
+                if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
+                if (expected.Owner == destination) continue;
+                if (expected.Revision == long.MaxValue) return LoginVaultStatus.BadRecord;
+                var next = expected with { Owner = destination, Revision = expected.Revision + 1 };
+                var status = cipher.OpenLogin(row, (descriptor, password) => {
+                    updates.Add((next, cipher.SealLogin(next, descriptor, password)));
+                    return LoginVaultStatus.Success;
+                });
+                if (status != LoginVaultStatus.Success) return status;
+            }
+            if (!database.CanAddLogin(destination, updates.Count)) return LoginVaultStatus.Unavailable;
+            foreach (var (version, envelope) in updates) database.ReplaceLogin(version, envelope);
+            return LoginVaultStatus.Success;
+        });
+    }
+
+    internal LoginVaultStatus Remove(IReadOnlyList<LoginVaultRevision> revisions) {
+        if (!ValidSelection(revisions)) return LoginVaultStatus.BadRecord;
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, _) => {
+            if (revisions.Any(expected => database.ReadLoginRow(expected.Id)?.Version != expected)) return LoginVaultStatus.StaleRevision;
+            foreach (var revision in revisions) database.RemoveLogin(revision.Id);
+            return LoginVaultStatus.Success;
+        });
+    }
+
+    /// Rechecks the row envelopes under the same transaction that removes them.
+    internal LoginVaultStatus RemoveUnreadable(IReadOnlyList<Guid> owners) =>
+        Access(write: true, create: false, ifMissing: LoginVaultStatus.Success, default, (database, cipher) => {
+            var damaged = new List<Guid>();
+            var status = VisitRows(database, owners, row => {
+                if (cipher.OpenLogin(row, (_, _) => LoginVaultStatus.Success) != LoginVaultStatus.Success)
+                    damaged.Add(row.Version.Id);
+                return true;
+            }, default);
+            if (status != LoginVaultStatus.Success) return status;
+            foreach (var id in damaged) database.RemoveLogin(id);
+            return LoginVaultStatus.Success;
+        });
+
+    private static bool ValidSelection(IReadOnlyList<LoginVaultRevision> revisions) =>
+        revisions.Count > 0 && revisions.All(ValidRevision) && revisions.Select(version => version.Id).Distinct().Count() == revisions.Count;
 
     private LoginVaultWrite Replace(LoginVaultRevision expected, Guid owner,
         Action<SqliteConnection, LoginVaultCipher, LoginVaultRevision>? replace, CancellationToken cancellation) {

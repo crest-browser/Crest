@@ -12,8 +12,12 @@
     "before": "2ad48370adfcc2a4406132ca559773ec75cbc04a84e66111b5b0133cd9e1dca0"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "387494c7b883d36a6ccb680251296f9eefff9ce22d7d3d4b891b230a1a6ea2e1",
+    "after": "80a126fb095d87373c57e54c5e4cd70cbe2e1792176218dd1925f5719c708d2c",
     "before": "4315fb70ddba6073f68dec8a6c9ecf39a5978c3016c50871d41002690d2d72e9"
+  },
+  "chrome/browser/chrome_content_browser_client.cc": {
+    "after": "e7cce856ee2f1407afdebc815f40bcd785f29b13d5c3080c3fb8fd40ada7d79f",
+    "before": "8a9c58a9f9888f98d670e712f149f495aa0f169238112533ab3b129d716403aa"
   },
   "chrome/browser/extensions/external_registry_loader_win.cc": {
     "after": "6a998aafcf3adc611054f90c6450aef3cfa758afadf7ba4579d33cd6fdef20b8",

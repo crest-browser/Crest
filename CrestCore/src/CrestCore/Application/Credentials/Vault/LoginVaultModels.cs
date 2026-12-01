@@ -28,6 +28,10 @@ internal sealed record LoginVaultRow(LoginVaultRevision Version, LoginVaultRecor
 /// Consumes an opened secret synchronously, while the vault owns the buffer.
 internal delegate LoginVaultStatus OpenLogin(LoginVaultDescriptor descriptor, ReadOnlySpan<byte> password);
 
+internal delegate void VisitLogin(LoginVaultRevision revision, LoginVaultDescriptor? descriptor, ReadOnlySpan<byte> password);
+
+internal delegate LoginVaultDescriptor EditLogin(LoginVaultDescriptor descriptor, ReadOnlySpan<byte> password);
+
 #endregion
 
 /// The logical descriptor for a local web-form login. Its encrypted payload

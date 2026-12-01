@@ -165,7 +165,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - App and Space Services
 
     public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
+        this.parts.settings.openPasswords(action.spaceId);
     }
 
     public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {

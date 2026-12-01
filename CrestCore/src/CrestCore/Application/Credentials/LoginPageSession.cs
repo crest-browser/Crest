@@ -84,11 +84,13 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                 || Scope(context, CredentialUse.Fill) is not { } scope || !request.Scope.SameAssignment(scope)
                 || new LoginPageForm(facts, scope.Origin, Seconds(now)).FillFields() != request.Fields)
                 return LoginVaultStatus.StaleRevision;
-            return vault.Read(version, (descriptor, password) => {
+            var delivered = vault.Read(version, (descriptor, password) => {
                 cancellation.ThrowIfCancellationRequested();
                 return descriptor.Origin.Fills(scope.Origin)
                     ? deliver(context, form, request.Fields, descriptor.Username, password) : LoginVaultStatus.NoOffer;
             }, cancellation);
+            if (delivered == LoginVaultStatus.Success) _ = vault.NoteUse(version, Seconds(now));
+            return delivered;
         }
     }
 

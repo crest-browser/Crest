@@ -1,5 +1,8 @@
+import { SettingsDestination as PasswordsDestination } from "@crest/contracts";
 import type { ShellLoginOffer, ShellTransport } from "@crest/core-client";
 
+import type { Session } from "../../Session";
+import { WindowSettings } from "../../settings/WindowSettings";
 import { LoginPromptKey } from "./LoginPromptKey";
 
 // #region Types
@@ -17,6 +20,8 @@ export class LoginPrompts {
     // #region Variables
 
     private readonly shell: ShellTransport | null;
+    private readonly session: Session;
+    public readonly offersSettings: boolean;
     private current = $state.raw<PageLoginPrompt | null>(null);
     private selection = $state(0);
     public readonly selectedHandle = $derived(this.current?.offer.choices[this.selection]?.handle ?? null);
@@ -25,8 +30,11 @@ export class LoginPrompts {
 
     // #region Constructors
 
-    public constructor(shell: ShellTransport | null) {
+    public constructor(session: Session) {
+        const shell = session.shell;
+        this.session = session;
         this.shell = shell;
+        this.offersSettings = shell?.supportsPasswordManagement === true;
         if (shell) {
             shell.onLoginOffer = (pageId, zoom, offer) => this.show(pageId, zoom, offer);
             shell.onLoginKey = (action) => LoginPromptKey.named(action)?.act(this);
@@ -40,6 +48,12 @@ export class LoginPrompts {
     public forPage(pageId: string | null): PageLoginPrompt | null {
         const current = this.current;
         return current && pageId?.toUpperCase() === current.pageId ? current : null;
+    }
+
+    public openSettings(): void {
+        const settings = WindowSettings.of(this.session);
+        this.dismiss();
+        settings?.openPage(PasswordsDestination.passwords);
     }
 
     public choose(handle: string): void {

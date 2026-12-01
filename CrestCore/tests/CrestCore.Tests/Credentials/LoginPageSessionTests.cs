@@ -105,6 +105,7 @@ public sealed partial class BrowserContractsTests {
                 return LoginVaultStatus.Success;
             }));
         Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget, focus, suggestion.Handle, MustNotDeliver));
+        Assert.NotNull(Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries).Descriptor?.LastUsedAt);
 
         Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
         Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, completed, out _));

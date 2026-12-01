@@ -18,6 +18,9 @@ import type {
     ShellHello,
     ShellLinkBounds,
     ShellLoginOffer,
+    ShellPasswordFilter,
+    ShellPasswordList,
+    ShellPasswordSelection,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
@@ -26,6 +29,7 @@ import type {
     ShellWheel,
 } from "./ShellModels";
 import type { ShellPageMenu } from "./ShellPageMenu";
+import type { ShellPasswordAction } from "./ShellPasswordAction";
 import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
@@ -39,6 +43,7 @@ interface HelloPayload {
     readonly frame?: ShellFrame;
     readonly launch?: boolean;
     readonly wheelPhases?: boolean;
+    readonly passwordManagement?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -95,6 +100,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     // #region Variables
 
     /** Redacted login prompts for this window. */
+    private passwordManagementAvailable = false;
+
+    /** Whether this isolated native host can open password management. */
+    public get supportsPasswordManagement(): boolean {
+        return this.passwordManagementAvailable;
+    }
+
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
     public onLoginKey: ((action: string) => void) | undefined;
 
@@ -218,6 +230,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         const reply = await this.channel.call(ShellRequest.hello);
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
+        this.passwordManagementAvailable = payload.passwordManagement === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -322,6 +335,23 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Delivers a known picker command to the page's current main document. */
     public commandElementPicker(page: string, document: string, command: string): Promise<CoreReply> {
         return this.channel.callMany(ShellRequest.pickPageElement, [page, document, command, ""]);
+    }
+
+    public async listPasswords(space: string, filter: ShellPasswordFilter): Promise<ShellPasswordList> {
+        const reply = await this.channel.callMany(ShellRequest.listPasswords, [space, JSON.stringify(filter)]);
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.listPasswords.name);
+        return this.channel.decodeJson<ShellPasswordList>(reply.bytes);
+    }
+
+    public async managePasswords(action: ShellPasswordAction, selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.managePasswords, [
+            action.name,
+            JSON.stringify(selection),
+        ]);
+        const status = ReplyStatus.from(reply.status);
+        if (reply.status === CoreStatus.empty) return false;
+        status.verifyOk(reply, ShellRequest.managePasswords.name);
+        return true;
     }
 
     /** Chooses a redacted offer by handle, or dismisses it. */

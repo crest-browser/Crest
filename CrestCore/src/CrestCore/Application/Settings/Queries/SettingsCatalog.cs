@@ -12,7 +12,7 @@ public sealed record SettingsCatalog : Query<SettingsCatalogAnswer> {
         var platform = app.Device.Platform;
         var capabilities = app.RegisteredEngines().Offered;
         var offered = SettingsDestination.All
-            .Where(destination => destination.IsOffered(platform, capabilities.Contains))
+            .Where(destination => destination.IsOffered(platform, capabilities.Contains, app.HasNativeLoginTestSession))
             .ToArray();
         return new(
             Leading: [.. offered.Where(destination => destination.Placement.ListsInLeading(platform))],

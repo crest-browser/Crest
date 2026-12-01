@@ -48,6 +48,11 @@
                 {#if choice.detail}<small>{choice.detail}</small>{/if}
             </button>
         {/each}
+        {#if model.anchored && props.prompts.offersSettings}
+            <button type="button" class="sheet-button" onclick={() => props.prompts.openSettings()}>
+                <SymbolIcon name="key" />Passwords…
+            </button>
+        {/if}
         {#if model.offer.dismissLabel}
             <button type="button" class="sheet-button" onclick={() => model.dismiss()}>
                 {model.offer.dismissLabel}

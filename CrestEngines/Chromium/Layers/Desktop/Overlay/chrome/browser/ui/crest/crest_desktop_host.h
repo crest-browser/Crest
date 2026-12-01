@@ -45,6 +45,8 @@ namespace input {
 enum class InputEventSource;
 }
 
+#include "chrome/browser/ui/crest/crest_password_panel.h"
+
 namespace crest {
 
 class DesktopBridge;
@@ -273,6 +275,10 @@ class DesktopHost : public EngineBinding::Shell {
                             const std::string& command,
                             const std::string& options);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
+  bool LoginManagementEnabled() const;
+  CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
+  void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
+  uint64_t LoginManagementSession(const std::string& window);
   void ObserveLoginInput(DesktopBridge* sender,
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);

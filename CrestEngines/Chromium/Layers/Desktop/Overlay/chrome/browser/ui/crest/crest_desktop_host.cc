@@ -873,6 +873,7 @@ void DesktopHost::Quit(CloseReason reason) {
 }
 
 void DesktopHost::CloseCore() {
+  if (LoginDevelopmentEnabled()) ClearProtectedPasswordClipboard();
   if (!app_) return;
   login_windows_.clear();
   login_replies_.clear();
@@ -1582,6 +1583,61 @@ void DesktopHost::UpdateLoginPage(const engine::Guid& page,
     auto* frame = FrameFor(window);
     ClearLogin(window, frame ? BridgeFor(frame) : nullptr, change);
   }
+}
+
+bool DesktopHost::LoginManagementEnabled() const {
+  return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
+}
+
+uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
+  const auto* frame = FrameFor(window);
+  if (!LoginManagementEnabled() || !app_ || !frame || frame->finishing() ||
+      frame->kind() != WindowKind::kBrowser) {
+    return 0;
+  }
+  auto& login = login_windows_[window];
+  if (!login.handle) {
+    const auto id = ParseGuid(window);
+    if (id) login.handle = core_->OpenLogin(app_, *id, login_test_root_);
+  }
+  return login.handle;
+}
+
+CoreReply DesktopHost::ListLogins(DesktopBridge* sender,
+                                   const std::string& space,
+                                   std::string_view filter) {
+  const auto login = LoginManagementSession(sender->Window());
+  const auto id = space.empty() ? std::optional(engine::Guid{}) : ParseGuid(space);
+  if (!login) return {CREST_INVALID_HANDLE, {}};
+  if (!id) return {CREST_INVALID_ARGUMENT, {}};
+  return core_->ListLogins(login, *id, filter);
+}
+
+void DesktopHost::ManageLogins(DesktopBridge* sender,
+                               PasswordAction action,
+                               std::string selection,
+                               LoginActionDone done) {
+  const auto window = sender->Window();
+  const auto login = LoginManagementSession(window);
+  auto* frame = FrameFor(window);
+  const auto verification = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+      "crest-develop-login-verification");
+  const bool test_verification = verification == "allow" || verification == "deny";
+  if (!login || !frame || BridgeFor(frame) != sender ||
+      (!frame->widget()->IsActive() && !test_verification) ||
+      selection.empty() || selection.size() > 512 * 1024) {
+    std::move(done).Run(CREST_INVALID_ARGUMENT);
+    return;
+  }
+  ShowPasswordPanel(
+      frame->widget(), core_.get(),
+      base::BindRepeating(
+          [](DesktopHost* host, const std::string& window, uint64_t login) -> uint64_t {
+            const auto current = host->LoginManagementSession(window);
+            return current == login ? login : 0;
+          },
+          base::Unretained(this), window, login),
+      action, std::move(selection), std::move(done));
 }
 
 CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,

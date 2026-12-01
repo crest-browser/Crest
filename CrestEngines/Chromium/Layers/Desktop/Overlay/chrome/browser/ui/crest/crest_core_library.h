@@ -27,6 +27,9 @@ using LoginFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
     int32_t, const uint8_t*, size_t);
 
+using LoginRecordSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t);
+
 enum class LoginLifecycle : int32_t { kClear, kNavigation, kDispose };
 
 // The native core, CrestCore.Native, which ships beside the engine rather than
@@ -63,6 +66,13 @@ class CoreLibrary {
                             void* sink_context,
                             LoginFillSink sink);
   void UpdateLogin(uint64_t login, LoginLifecycle change);
+  bool HasLoginManagement() const;
+  CoreReply ListLogins(uint64_t login, const engine::Guid& space, std::string_view filter);
+  crest_status_t ReadLogin(uint64_t login, std::string_view selection, void* target, LoginRecordSink sink);
+  crest_status_t SaveLogin(uint64_t login, std::string_view selection,
+                           std::string_view site, std::string_view username, std::string_view password);
+  crest_status_t RemoveLogins(uint64_t login, std::string_view selection);
+  crest_status_t MoveLogins(uint64_t login, std::string_view selection);
   CoreReply Drain(uint64_t app);
   crest_status_t EndTurn(uint64_t app);
   crest_status_t SetWake(uint64_t app, crest_wake_t wake, void* context);
@@ -110,6 +120,15 @@ class CoreLibrary {
                                            const uint8_t*, void*,
                                            LoginFillSink) = nullptr;
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
+  crest_status_t(CREST_CALL* login_list_)(
+      uint64_t, const uint8_t*, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_read_)(
+      uint64_t, const uint8_t*, size_t, void*, LoginRecordSink) = nullptr;
+  crest_status_t(CREST_CALL* login_save_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
+      size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_remove_)(uint64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_move_)(uint64_t, const uint8_t*, size_t) = nullptr;
 };
 
 }  // namespace crest

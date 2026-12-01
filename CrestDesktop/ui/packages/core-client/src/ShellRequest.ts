@@ -16,6 +16,8 @@ export class ShellRequest {
     public static readonly applyPageCosmetics = new ShellRequest("applyPageCosmetics");
     public static readonly pickPageElement = new ShellRequest("pickPageElement");
     public static readonly answerLogin = new ShellRequest("answerLogin");
+    public static readonly listPasswords = new ShellRequest("listPasswords");
+    public static readonly managePasswords = new ShellRequest("managePasswords");
     public static readonly embed = new ShellRequest("embed");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
@@ -67,6 +69,8 @@ export class ShellRequest {
         ShellRequest.applyPageCosmetics,
         ShellRequest.pickPageElement,
         ShellRequest.answerLogin,
+        ShellRequest.listPasswords,
+        ShellRequest.managePasswords,
         ShellRequest.embed,
         ShellRequest.pageZoom,
         ShellRequest.window,
