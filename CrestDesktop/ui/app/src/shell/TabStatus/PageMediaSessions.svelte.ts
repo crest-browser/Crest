@@ -294,7 +294,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         this.record(key, sequence, decision);
         if (decision.disposition === MediaSessionDisposition.Retire) this.retire(key);
         const audio: PageAudio = { document: report.document, playback, audible: report.audible, muted: report.muted };
-        if (report.active) this.audioStates.set(report.pageId, audio);
+        if (report.active || report.audible || report.muted) this.audioStates.set(report.pageId, audio);
         else this.audioStates.delete(report.pageId);
         if (decision.disposition !== MediaSessionDisposition.Publish || decision.ordinal === null) {
             this.sessions.delete(report.pageId);
