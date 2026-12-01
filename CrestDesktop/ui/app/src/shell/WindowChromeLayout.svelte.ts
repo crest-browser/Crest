@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
 
 import {
     AppearanceNumber,
@@ -10,12 +10,14 @@ import {
     TextFormat,
     WindowChromeLabel,
 } from "@crest/contracts";
+import { motion as tokens, type SpringCurve, SpringMotion } from "@crest/design";
 
-import { PresentationPickup } from "../animation/PresentationPickup";
+import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { SpacePager } from "../spaces/SpacePager";
+import { CardSnapHold } from "./CardSnapHold";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
@@ -28,6 +30,11 @@ import { WindowFrameState } from "./WindowFrameState";
 interface ChromeLayoutSource {
     readonly session: Session;
     readonly spaces: readonly SpaceState[];
+}
+
+interface PageGlide {
+    readonly animation: Animation;
+    readonly curve: SpringCurve;
 }
 
 // #endregion
@@ -52,6 +59,8 @@ export class WindowChromeLayout {
     /** Whether the sidebar was docked when its presentation was last saved. */
     private presentedBefore: boolean;
 
+    private readonly pageGlides = new Map<HTMLElement, PageGlide>();
+
     /** The sidebar's morph between the dock, floating card and reveal edge. */
     public readonly sidebarMorph: WindowSidebar["morph"];
 
@@ -63,6 +72,9 @@ export class WindowChromeLayout {
 
     /** The sidebar's current placement. */
     public sidebar: SidebarPresentation;
+
+    /** Whether the page leaves room for the sidebar during the current phase. */
+    public sidebarReserved: boolean;
 
     /** The current sidebar width in pixels, including while resizing. */
     public sidebarWidth: number;
@@ -105,11 +117,6 @@ export class WindowChromeLayout {
         return SettingsSection.addressBar.title ?? undefined;
     }
 
-    /** The pointer pickup respects the device's motion preference. */
-    public get sidebarHoverPickup(): string {
-        return this.source.session.appearance.sidebarMotionFactor ? `${PresentationPickup.pointer}ms` : "0ms";
-    }
-
     /** The chosen accent, where the window's accent overrides its Space's color. */
     public get customAccent(): string | undefined {
         const accent = this.source.session.appearance.customAccent;
@@ -136,11 +143,8 @@ export class WindowChromeLayout {
         this.pageSeam = $derived(
             (this.appearance.windowBorderWidth * 1.5) / AppearanceNumber.windowBorderWidth.standard,
         );
-        this.pageCorner = $derived(
-            this.appearance.isBorderless
-                ? 0
-                : Math.max(0, (this.cornerless ? 13 : 16 - this.appearance.windowBorderWidth) - this.pageSeam),
-        );
+        // BrowserChromeAppearance uses Crest's radius when the host has no window-corner measurement.
+        this.pageCorner = $derived(this.appearance.isBorderless ? 0 : 13);
         this.topAddress = $derived(this.appearance.addressBarPlacement.showsBarInPageCards);
         this.sidebarMorph = windowSidebar.morph;
         const layout = this;
@@ -161,12 +165,22 @@ export class WindowChromeLayout {
             width: SidebarLayoutStore.shared.initialWidth(source.session.windowId),
         }));
         this.sidebar = $state(restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed);
+        this.sidebarReserved = $state(restored.presented);
         this.sidebarWidth = $state(restored.width);
         this.committedWidth = restored.width;
         this.presentedBefore = restored.presented;
         $effect(() => {
             const presented = this.sidebar.isDocked;
             untrack(() => this.commitSidebarPresentation(presented));
+        });
+        $effect.pre(() => {
+            const topAddress = this.topAddress;
+            const root = this.windowRoot;
+            if (root) untrack(() => this.slidePageForBarChange(root, topAddress));
+        });
+        $effect(() => () => {
+            for (const { animation } of this.pageGlides.values()) animation.cancel();
+            this.pageGlides.clear();
         });
     }
 
@@ -177,7 +191,7 @@ export class WindowChromeLayout {
     /** Applies the Space's foreground tone and current frame and sidebar placement. */
     public windowClass(space: SpaceState): string {
         const { shell, paints } = this.source.session;
-        return `browser-window ${shell ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
     /** Takes the device's chosen accent, or the Space's own when no override is set. */
@@ -197,6 +211,41 @@ export class WindowChromeLayout {
         ]);
     }
 
+    private slidePageForBarChange(root: HTMLElement, topAddress: boolean): void {
+        // BrowserRootDetailSurface lays the page out once, then makes up the difference with a layer offset.
+        const pages = [...root.querySelectorAll<HTMLElement>(".space-content-page > .page-columns")];
+        if (!pages.length) return;
+        const start = pages.map((page) => page.getBoundingClientRect().top);
+        const release = CardSnapHold.shared.take();
+        void tick().then(() => {
+            release();
+            if (this.topAddress !== topAddress || !root.isConnected) return;
+            pages.forEach((page, index) => {
+                const previous = this.pageGlides.get(page);
+                const elapsed = Number(previous?.animation.currentTime ?? 0);
+                const velocity =
+                    previous && elapsed < previous.curve.duration ? previous.curve.velocity(elapsed / 1000) : 0;
+                previous?.animation.cancel();
+                if (!page.isConnected || Timed.reducesMotion()) return;
+                const top = page.getBoundingClientRect().top;
+                const offset = (start[index] ?? top) - top;
+                if (Math.abs(offset) < 0.5 && !velocity) return;
+                const curve = SpringMotion.travel(tokens.chrome, -offset, velocity);
+                const frames = Array.from({ length: 41 }, (_, sample) => {
+                    const y = sample === 40 ? 0 : offset + curve.position((sample * curve.duration) / 40000);
+                    return { translate: `0px ${y}px` };
+                });
+                const animation = page.animate(frames, { duration: curve.duration });
+                const glide = { animation, curve };
+                this.pageGlides.set(page, glide);
+                const forget = (): void => {
+                    if (this.pageGlides.get(page) === glide) this.pageGlides.delete(page);
+                };
+                void animation.finished.then(forget, forget);
+            });
+        });
+    }
+
     // #endregion
 
     // #region Actions - Sidebar placement
@@ -209,6 +258,11 @@ export class WindowChromeLayout {
     /** Gives the sidebar the placement reached by its animation. */
     public showSidebar(next: SidebarPresentation): void {
         this.sidebar = next;
+    }
+
+    /** Gives the page its final viewport at the sidebar's handoff. */
+    public reserveSidebar(reserves: boolean): void {
+        this.sidebarReserved = reserves;
     }
 
     /** Updates the width while the resize handle moves. */

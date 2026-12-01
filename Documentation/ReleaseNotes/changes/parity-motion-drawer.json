@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-sidebar-drawer-motion",
+      "category": "improved",
+      "message": "The sidebar slides smoothly without repeatedly resizing the page, and can appear briefly when you switch Spaces with a shortcut.",
+      "platforms": ["windows"]
+    }
+  ]
+}

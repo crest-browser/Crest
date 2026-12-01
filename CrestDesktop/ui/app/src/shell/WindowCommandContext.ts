@@ -71,6 +71,11 @@ export class WindowCommandContext {
         };
     }
 
+    /** Shows the new Space in an undocked sidebar after a keyboard switch. */
+    public revealSidebarForSpaceShortcut(): void {
+        this.sidebar.revealForSpaceShortcut();
+    }
+
     /**
      * What only the window knows of the page `pageId` and of itself. Windows
      * has no Reader, developer toolbar, Home Screen or collapsing toolbar, so

@@ -104,7 +104,8 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
             (SettingsSection.Window, [
                 SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen
+                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
+                SettingsItem.RevealsSidebarOnSpaceShortcut
             ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,

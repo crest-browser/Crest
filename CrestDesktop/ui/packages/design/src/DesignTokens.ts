@@ -149,6 +149,8 @@ export interface MotionTokens {
     readonly sidebarDockAttachment: Spring;
     readonly sidebarReveal: Spring;
     readonly sidebarRetreat: Spring;
+    readonly spaceShortcutSidebarHold: number;
+    readonly sidebarRevealZonePreview: EasedMotion & { readonly delay: number };
     readonly tabPreview: Spring;
     readonly toolbar: Spring;
     readonly feedbackPresentation: Spring;
@@ -340,6 +342,11 @@ export class DesignTokens {
             sidebarDockAttachment: this.spring(DesignMotion.sidebarDockAttachment),
             sidebarReveal: this.spring(DesignMotion.sidebarReveal),
             sidebarRetreat: this.spring(DesignMotion.sidebarRetreat),
+            spaceShortcutSidebarHold: DesignMotion.spaceShortcutSidebarHoldMilliseconds / 1000,
+            sidebarRevealZonePreview: {
+                ...this.eased(DesignMotion.sidebarRevealZonePreview),
+                delay: (DesignMotion.sidebarRevealZonePreview.delayMilliseconds ?? 0) / 1000,
+            },
             tabPreview: this.spring(DesignMotion.tabPreview),
             toolbar: this.spring(DesignMotion.toolbar),
             feedbackPresentation: this.spring(DesignMotion.feedbackPresentation),

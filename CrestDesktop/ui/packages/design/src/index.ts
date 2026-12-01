@@ -51,4 +51,4 @@ export const sidebarSlideDefault = tokens.sidebarSlideDefault;
 export const motion = tokens.motion;
 
 export { DesignStylesheet } from "./DesignStylesheet";
-export { type Spring, SpringMotion } from "./SpringMotion";
+export { type Spring, type SpringCurve, SpringMotion } from "./SpringMotion";

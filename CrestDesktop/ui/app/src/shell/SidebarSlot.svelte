@@ -44,6 +44,13 @@
         onmouseleave={(event) => model.leftStrip(event)}
         onclick={() => model.openStrip()}
     ></div>
+    <div
+        bind:this={model.revealPreview}
+        class="sidebar-edge sidebar-reveal-preview"
+        style:width="{props.appearance.current.sidebarRevealWidth}px"
+        aria-hidden="true"
+        {@attach model.edgePortal()}
+    ></div>
 {/if}
 {#if model.isFloating}
     <!-- The card's whole region takes the pointer: the window's drag area
@@ -76,7 +83,7 @@
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
         class="sidebar-retreat-zone"
-        style:--retreat-edge="calc(7px + var(--sidebar-width) + {SidebarSlotModel.retreatMargin}px)"
+        style:--retreat-edge="calc(var(--sidebar-card-inset) + var(--sidebar-width) + {SidebarSlotModel.retreatMargin}px)"
         onmousemove={() => model.retreat()}
     ></div>
 {/if}
@@ -85,8 +92,16 @@
      than after the frames drawing them would take. -->
 <div bind:this={model.shadow} class={model.shadowClass} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={model.slot} class={model.slotClass} onmouseleave={(event) => model.left(event)}>
-    <SpaceBanner spaces={props.spaces} spaceId={props.spaceId} paints={props.paints} />
-    <div class="sidebar-card-sheen"></div>
+<div
+    bind:this={model.slot}
+    class={model.slotClass}
+    inert={props.presentation.isCollapsed}
+    onmouseleave={(event) => model.left(event)}
+>
+    <div class="sidebar-card-dressing" aria-hidden="true">
+        <SpaceBanner spaces={props.spaces} spaceId={props.spaceId} paints={props.paints} />
+        <div class="sidebar-card-sheen"></div>
+    </div>
+    <div class="sidebar-card-border" aria-hidden="true"></div>
     {@render props.children?.()}
 </div>

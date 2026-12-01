@@ -45,17 +45,6 @@ export class DesignStylesheet {
         result["--crest-font-system"] = this.tokens.typography.system;
         result["--crest-font-display"] = this.tokens.typography.display;
         result["--crest-font-display-weight"] = `${this.tokens.typography.displayWeight}`;
-        // The floating sidebar's slides, which its stylesheet runs as transitions.
-        for (const [name, spring] of [
-            ["reveal", this.tokens.motion.sidebarReveal],
-            ["retreat", this.tokens.motion.sidebarRetreat],
-        ] as const) {
-            const { duration, easing } = SpringMotion.easing(spring);
-            result[`--crest-sidebar-${name}-duration`] = `${duration}ms`;
-            result[`--crest-sidebar-${name}-easing`] = easing;
-        }
-        result["--crest-sidebar-dressing-in"] = `${this.tokens.motion.sidebarDrawer.visualDuration * 1000}ms`;
-        result["--crest-sidebar-dressing-out"] = `${this.tokens.motion.sidebarDockAttachment.visualDuration * 1000}ms`;
         // Rows making room for a lift, which the stylesheet runs as transitions.
         const dragSource = SpringMotion.easing(this.tokens.motion.dragSource);
         result["--crest-drag-source-duration"] = `${dragSource.duration}ms`;
