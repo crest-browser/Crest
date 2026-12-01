@@ -15,7 +15,7 @@ export class ProfilePlacements {
 
     private readonly session: Session;
     private readonly projection: WindowSpaceState;
-    private sent = "";
+    private sent: { readonly text: string } | null = null;
 
     // #endregion
 
@@ -43,9 +43,12 @@ export class ProfilePlacements {
         if (shown && !this.projection.shownSpaceLocked) spaces.set(shown.profileId, shown.id);
         const text = JSON.stringify([...spaces]);
         untrack(() => {
-            if (text === this.sent) return;
-            this.sent = text;
-            void shell.placements(spaces);
+            if (text === this.sent?.text) return;
+            const sending = { text };
+            this.sent = sending;
+            void shell.placements(spaces).catch(() => {
+                if (this.sent === sending) this.sent = null;
+            });
         });
     }
 

@@ -31,7 +31,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -51,7 +51,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 5
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           # GitHub's merge commit and its first parent, the base it merges into.
           fetch-depth: 2
@@ -67,7 +67,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -84,7 +84,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -152,7 +152,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
@@ -196,7 +196,7 @@ jobs:
       ios: ${{ steps.apple.outputs.build == 'true' && steps.areas.outputs.ios || 'false' }}
       desktop: ${{ steps.areas.outputs.desktop }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 2
@@ -239,10 +239,10 @@ jobs:
     name: Build Chromium product host
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -280,10 +280,10 @@ jobs:
     name: Build macOS
     needs: changes
     if: needs.changes.outputs.mac == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -313,10 +313,10 @@ jobs:
     name: Build iOS
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 
@@ -351,7 +351,7 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 15
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: ${{ inputs.source_sha || github.sha }}
 

@@ -247,6 +247,150 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-respect-page-dismissal",
+      "category": "fixed",
+      "message": "Closing a tab, clearing open tabs, or unloading a saved folder now lets pages with unsaved work ask before they close.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-wait-for-quit-confirmation",
+      "category": "fixed",
+      "message": "The last window stays open while you answer the quit confirmation.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-save-private-quit-preference",
+      "category": "fixed",
+      "message": "Don’t ask again also takes effect when you quit from a private window.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-download-prompt-setting",
+      "category": "fixed",
+      "message": "Choosing a downloads folder preserves changes you make to Ask where to save while the folder picker is open.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-retry-page-failures",
+      "category": "fixed",
+      "message": "Try Again stays available if reloading a page fails.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-retry-cosmetic-filtering",
+      "category": "fixed",
+      "message": "Element blocking can recover from a temporary error while preparing the page.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-show-current-startup-error",
+      "category": "fixed",
+      "message": "If startup fails again after you retry or restore a checkpoint, Crest shows the latest error.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-restore-quick-window-page-focus",
+      "category": "fixed",
+      "message": "Dismissing the address palette returns keyboard focus to the Quick Window page.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-quick-window-page-state",
+      "category": "fixed",
+      "message": "Keeping a Quick Window preserves its live page even if you click Close while it is being moved.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-queued-palette-activation",
+      "category": "fixed",
+      "message": "Pressing Return in the address palette still opens your choice when clipboard text arrives while results are loading.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-cancel-pending-app-menu",
+      "category": "fixed",
+      "message": "Pressing Alt again closes the app menu even while it is still loading.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-qr-copy-in-sync",
+      "category": "fixed",
+      "message": "Copy Link copies the address shown in the QR code, and you can close the code while a site permission request is waiting.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-report-site-controls-failure",
+      "category": "fixed",
+      "message": "Crest shows a notice if a connection error prevents it from opening Site Controls.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-respect-saved-icon-modifiers",
+      "category": "fixed",
+      "message": "Ctrl-clicking or Shift-clicking a saved tab’s icon leaves its current page in place.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keyboard-tab-status-actions",
+      "category": "fixed",
+      "message": "Use Tab, then Enter or Space, to mute, unmute, or stop sharing from a tab’s status badge.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-keep-space-reorder-on-target",
+      "category": "fixed",
+      "message": "Dragging a Space follows the pointer that started it and stops any scrolling already in progress.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-preserve-queued-open-links",
+      "category": "fixed",
+      "message": "Links arriving before a window is ready are kept until it can open them.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-background-page-quit-confirmation",
+      "category": "fixed",
+      "message": "A background tab with unsaved work can ask you whether to leave it before Crest quits.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

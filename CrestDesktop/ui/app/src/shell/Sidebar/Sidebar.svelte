@@ -229,6 +229,7 @@
                                 insertsBefore={insertsBefore && !row.kind.groupsTabs}
                                 aimedAround={view.lift?.aim?.tabId === tab.id}
                                 onPress={(event) => model.pressTab(tab.id, renamesTab, event)}
+                                canActivate={(event) => model.activatesRow(event)}
                                 onSelect={(event) => model.activateTab(tab.id, event)}
                                 onClose={() => model.input.close(tab.id)}
                                 onMiddleClick={() => model.middleClickTab(tab)}
@@ -542,6 +543,7 @@
                 insertsBefore={false}
                 aimedAround={false}
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
+                canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}
                 onClose={() => model.input.close(tab.id)}
                 onMiddleClick={() => model.middleClickTab(tab)}

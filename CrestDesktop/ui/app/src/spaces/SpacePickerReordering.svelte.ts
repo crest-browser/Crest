@@ -22,6 +22,7 @@ export interface SpacePickerReorderingHost {
     readonly pager: SpacePager;
     reorder(spaceIds: readonly string[]): void;
     scrolled(lane: HTMLElement): void;
+    cancelReveal(): void;
 }
 
 interface SegmentBox {
@@ -154,6 +155,8 @@ export class SpacePickerReordering {
         if (!event.isPrimary || event.button !== 0) return;
         this.cancel();
 
+        if (this.stopTracking) return;
+        const pointerId = event.pointerId;
         const sourceId = space.id;
         const startX = event.clientX;
         const startY = event.clientY;
@@ -234,6 +237,7 @@ export class SpacePickerReordering {
         };
 
         const onMove = (move: PointerEvent): void => {
+            if (move.pointerId !== pointerId) return;
             pointerX = move.clientX;
             pointerY = move.clientY;
             if (!lifted) {
@@ -241,14 +245,19 @@ export class SpacePickerReordering {
                 lifted = true;
                 releaseHold = PointerHold.shared.take();
                 this.host.pager.setLocked(true);
+                this.host.cancelReveal();
                 boxes = this.measureSegments();
                 if (this.host.overflows) scrollFrame = requestAnimationFrame(stepAutoscroll);
             }
             update();
         };
 
-        const onUp = (): void => finish(true);
-        const onCancel = (): void => finish(false);
+        const onUp = (up: PointerEvent): void => {
+            if (up.pointerId === pointerId) finish(true);
+        };
+        const onCancel = (cancel: PointerEvent): void => {
+            if (cancel.pointerId === pointerId) finish(false);
+        };
         const onKeyDown = (keyEvent: KeyboardEvent): void => {
             if (SpecialKey.escape.matches(keyEvent)) {
                 keyEvent.preventDefault();

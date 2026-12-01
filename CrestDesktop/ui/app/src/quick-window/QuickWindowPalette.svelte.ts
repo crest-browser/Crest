@@ -10,7 +10,6 @@ import {
 import { type PaletteHost, PaletteInteraction } from "../palette/PaletteInteraction.svelte";
 import { PaletteMorph } from "../palette/PaletteMorph.svelte";
 import type { Session } from "../Session";
-import { ShownPage } from "../shell/ShownPage";
 import { WindowClipboard } from "../WindowClipboard";
 import type { QuickWindowModel } from "./QuickWindowModel.svelte";
 
@@ -86,7 +85,7 @@ export class QuickWindowPalette implements PaletteHost {
         if (!model) return;
         model.close();
         this.model = null;
-        requestAnimationFrame(() => this.model === null && ShownPage.focus());
+        requestAnimationFrame(() => this.model === null && this.window.focusPage());
     }
 
     public dismissModel(model: PaletteInteraction): void {

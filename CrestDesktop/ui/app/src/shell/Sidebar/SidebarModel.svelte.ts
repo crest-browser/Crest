@@ -498,6 +498,11 @@ export class SidebarModel implements SidebarPageHost {
     }
 
     /** Activates a tab row when the input allows activation. */
+    /** Whether a row gesture activates its tab. */
+    public activatesRow(event: MouseEvent | KeyboardEvent): boolean {
+        return this.input.activates(event);
+    }
+
     public activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void {
         if (this.input.activates(event)) this.input.activate(tabId);
     }

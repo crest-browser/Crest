@@ -270,7 +270,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
 
     private retire(key: string): void {
         this.ordinals.delete(key);
-        this.retired.add(key);
+        if (this.lastSequences.has(key)) this.retired.add(key);
     }
 
     /** Remembers the identity's latest sequence, letting the oldest go as the core says. */

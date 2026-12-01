@@ -103,6 +103,7 @@ export class AppModel implements SessionLaunch {
             this.recovery = new SessionRecoveryModel(error, this);
             return;
         }
+        this.recovery = null;
         this.failure = String(error);
     }
 

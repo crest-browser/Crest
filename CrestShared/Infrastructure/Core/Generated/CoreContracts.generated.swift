@@ -4039,6 +4039,12 @@ struct AppMenuChoice: Equatable, Sendable {
     let action: AppMenuAction
 }
 
+struct AppPreferenceOwnerOf: Query, Equatable, Sendable {
+    typealias Answer = UUID
+
+    let workspaceID: UUID
+}
+
 struct AppPreferences: Equatable, Sendable {
     static let `default` = AppPreferences(
         startup: StartupBehavior.showStartPage,
@@ -11377,6 +11383,11 @@ struct SetSpaceBranding: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let branding: SpaceBranding
+}
+
+struct SetSpaceDownloadFolder: Intent, DevicePreferenceIntent, Equatable, Sendable {
+    let spaceID: UUID
+    let folder: DownloadFolder?
 }
 
 struct SetSpaceDownloads: Intent, DevicePreferenceIntent, Equatable, Sendable {

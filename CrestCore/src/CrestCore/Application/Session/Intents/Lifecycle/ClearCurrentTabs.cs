@@ -12,6 +12,15 @@ namespace CrestCore.Contracts;
 /// archive.
 public sealed record ClearCurrentTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid ClearId, bool KeepsShownTab = false)
     : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) =>
+        CommitDismissing(app, changes, WindowId,
+            workspace => Cleared(workspace.Editable(workspace.Current, SpaceId).Tabs,
+                workspace.IssuingWindow(WindowId)?.Tab(SpaceId), KeepsShownTab), new OfferClearUndo(SpaceId, ClearId));
+
+    #endregion
+
     #region Actions - Session
 
     /// Archives the Space's open tabs, but for the shown one when it is kept.
