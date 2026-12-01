@@ -317,6 +317,10 @@ class DesktopBridge : public content::WebUIMessageHandler,
   bool ShowExtensionPopup(Browser* browser, const extensions::Extension& extension,
                           const GURL& url, const gfx::Rect& anchor);
   void CloseExtensionPopup();
+  class WebToast;
+  void ShowWebToast(base::Value id, const base::ListValue& arguments);
+  void FinishWebToast(const std::string& token, bool clicked);
+  std::map<std::string, std::unique_ptr<WebToast>> web_toasts_;
   // An invisible view at `rect` in the interface, which an extension's popup
   // points at.
   views::View* PopupAnchor(const gfx::Rect& rect);

@@ -53,6 +53,7 @@ import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { PageAddressLoads } from "../shell/Sidebar/PageAddressLoads.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
+import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -121,6 +122,7 @@ export class QuickWindowModel {
 
     private readonly clock: TransientActivityClock;
     private readonly addressLoads: PageAddressLoads;
+    private readonly notifications: WindowWebNotifications;
     public pageHost: HTMLElement | undefined;
     private closing = $state(false);
     private promoted = false;
@@ -278,6 +280,7 @@ export class QuickWindowModel {
         this.zoom = new PageZoom(session, this);
         this.still = new QuickWindowStill(session.core);
         this.addressLoads = new PageAddressLoads();
+        this.notifications = new WindowWebNotifications(session);
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
@@ -311,6 +314,7 @@ export class QuickWindowModel {
         this.shell.onPresentation = (bytes) => {
             const presentation = readEnginePresentation(new WireReader(bytes));
             this.reader.respond(presentation);
+            this.notifications.respond(presentation);
             this.shareSources.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);

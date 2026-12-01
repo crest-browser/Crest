@@ -25,6 +25,7 @@ import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
+import { WindowWebNotifications } from "./WindowWebNotifications.svelte";
 
 // #region Types
 
@@ -53,6 +54,7 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
 
     /** Receives page load and first-paint reports for chrome. */
     private readonly addressLoads: PageAddressLoads;
+    private readonly notifications: WindowWebNotifications;
 
     /** What else follows every report: the window's failed pages and engine bars. */
     private readonly followers: readonly EnginePresentationResponder[];
@@ -77,6 +79,7 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
         this.pictures = pictures;
         this.followers = followers;
         this.addressLoads = new PageAddressLoads();
+        this.notifications = new WindowWebNotifications(source.session);
         $effect(() => {
             const session = source.session;
             return session.engine?.peekSnapshot?.attach(session, this);
@@ -113,6 +116,7 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
         this.linkHover.presented(presentation);
         this.respond(presentation, bounds);
         this.addressLoads.respond(presentation);
+        this.notifications.respond(presentation);
         PageExports.shared.respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);
         for (const follower of this.followers) follower.respond(presentation);

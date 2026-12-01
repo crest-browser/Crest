@@ -1,7 +1,9 @@
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
 
 #include <UserConsentVerifierInterop.h>
+#include <windows.data.xml.dom.h>
 #include <windows.foundation.h>
+#include <windows.ui.notifications.h>
 #include <windows.security.credentials.ui.h>
 #include <wrl/client.h>
 
@@ -13,6 +15,7 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/environment.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -25,16 +28,19 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
+#include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/uuid.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
 #include "base/win/post_async_results.h"
+#include "base/win/scoped_hstring.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
 #include "chrome/browser/extensions/extension_view_host.h"
@@ -110,6 +116,8 @@
 #endif
 
 namespace crest {
+
+namespace toast_api = ABI::Windows::UI::Notifications;
 
 namespace {
 
@@ -428,11 +436,127 @@ CrestDesktopUI::~CrestDesktopUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(CrestDesktopUI)
 
+// A toast belongs to this running interface and keeps the native callbacks
+// until Windows answers, the document takes it down, or the window goes.
+class DesktopBridge::WebToast {
+ public:
+  using Finished = base::RepeatingCallback<void(bool)>;
+
+  explicit WebToast(base::Value id) : id(std::move(id)) {}
+  ~WebToast() {
+    if (!toast_) return;
+    if (activated_) toast_->remove_Activated(*activated_);
+    if (dismissed_) toast_->remove_Dismissed(*dismissed_);
+    if (failed_) toast_->remove_Failed(*failed_);
+    if (!shown_) return;
+    notifier_->Hide(toast_.Get());
+    if (history_) history_->RemoveGroupedTagWithId(tag_.get(), Group().get(), app_.get());
+  }
+
+  bool Show(const std::string& token, const std::string& title, const std::string& body,
+            const std::string& origin, bool silent, Finished finished) {
+    namespace dom = ABI::Windows::Data::Xml::Dom;
+    using base::win::ScopedHString;
+    using Microsoft::WRL::ComPtr;
+    const auto text = [](const std::string& value) {
+      return L"<text>" + base::UTF8ToWide(base::EscapeForHTML(value)) + L"</text>";
+    };
+    const std::wstring xml =
+        L"<toast><visual><binding template='ToastGeneric'>" + text(title) +
+        text(body) + text(origin) + L"</binding></visual>" +
+        (silent ? L"<audio silent='true'/>" : L"") + L"</toast>";
+    ComPtr<IInspectable> document;
+    ComPtr<dom::IXmlDocumentIO> io;
+    ComPtr<dom::IXmlDocument> parsed;
+    ComPtr<toast_api::IToastNotificationFactory> factory;
+    ComPtr<toast_api::IToastNotificationManagerStatics> manager;
+    const auto document_class = ScopedHString::Create(RuntimeClass_Windows_Data_Xml_Dom_XmlDocument);
+    if (FAILED(base::win::RoActivateInstance(document_class.get(), &document)) ||
+        FAILED(document.As(&io)) ||
+        FAILED(io->LoadXml(ScopedHString::Create(xml).get())) ||
+        FAILED(document.As(&parsed)) ||
+        !Factory(RuntimeClass_Windows_UI_Notifications_ToastNotification, factory) ||
+        FAILED(factory->CreateToastNotification(parsed.Get(), &toast_)) ||
+        !Factory(RuntimeClass_Windows_UI_Notifications_ToastNotificationManager, manager)) {
+      return false;
+    }
+    // Setup's Start menu shortcut carries Crest's identity. An isolated
+    // launch never borrows that installed app's notification registration.
+    app_ = ScopedHString::Create(base::Environment::Create()->HasVar("CREST_ISOLATED_SESSION")
+                                    ? L"Crest.Development"
+                                    : L"Crest");
+    tag_ = ScopedHString::Create(base::UTF8ToWide(token.substr(0, 16)));
+    ComPtr<toast_api::IToastNotification2> tagged;
+    if (FAILED(toast_.As(&tagged)) ||
+        FAILED(tagged->put_Group(Group().get())) ||
+        FAILED(tagged->put_Tag(tag_.get()))) {
+      return false;
+    }
+    ComPtr<toast_api::IToastNotificationManagerStatics2> manager2;
+    if (SUCCEEDED(manager.As(&manager2))) manager2->get_History(&history_);
+    toast_api::NotificationSetting setting;
+    if (FAILED(manager->CreateToastNotifierWithId(app_.get(), &notifier_)) ||
+        FAILED(notifier_->get_Setting(&setting)) || setting != toast_api::NotificationSetting_Enabled ||
+        !Listen(std::move(finished))) {
+      return false;
+    }
+    shown_ = SUCCEEDED(notifier_->Show(toast_.Get()));
+    return shown_;
+  }
+
+  base::Value id;
+
+ private:
+  static base::win::ScopedHString Group() { return base::win::ScopedHString::Create(L"CrestWeb"); }
+
+  template <typename Interface>
+  static bool Factory(const wchar_t* name, Microsoft::WRL::ComPtr<Interface>& factory) {
+    const auto id = base::win::ScopedHString::Create(name);
+    return SUCCEEDED(base::win::RoGetActivationFactory(id.get(), IID_PPV_ARGS(&factory)));
+  }
+
+  bool Listen(Finished finished) {
+    using namespace ABI::Windows::UI::Notifications;
+    using ABI::Windows::Foundation::ITypedEventHandler;
+    using Microsoft::WRL::Callback;
+    const auto activate = Callback<ITypedEventHandler<ToastNotification*, IInspectable*>>(
+        [finished](IToastNotification*, IInspectable*) { finished.Run(true); return S_OK; });
+    const auto dismiss = Callback<ITypedEventHandler<ToastNotification*, ToastDismissedEventArgs*>>(
+        [finished](IToastNotification*, IToastDismissedEventArgs* args) {
+          ToastDismissalReason reason;
+          if (!args || FAILED(args->get_Reason(&reason)) || reason != ToastDismissalReason_TimedOut)
+            finished.Run(false);
+          return S_OK;
+        });
+    const auto fail = Callback<ITypedEventHandler<ToastNotification*, ToastFailedEventArgs*>>(
+        [finished](IToastNotification*, IToastFailedEventArgs*) { finished.Run(false); return S_OK; });
+    EventRegistrationToken token{};
+    if (FAILED(toast_->add_Activated(activate.Get(), &token))) return false;
+    activated_ = token;
+    if (FAILED(toast_->add_Dismissed(dismiss.Get(), &token))) return false;
+    dismissed_ = token;
+    if (FAILED(toast_->add_Failed(fail.Get(), &token))) return false;
+    failed_ = token;
+    return true;
+  }
+
+  Microsoft::WRL::ComPtr<toast_api::IToastNotification> toast_;
+  Microsoft::WRL::ComPtr<toast_api::IToastNotifier> notifier_;
+  Microsoft::WRL::ComPtr<toast_api::IToastNotificationHistory> history_;
+  base::win::ScopedHString app_{nullptr};
+  base::win::ScopedHString tag_{nullptr};
+  bool shown_ = false;
+  std::optional<EventRegistrationToken> activated_;
+  std::optional<EventRegistrationToken> dismissed_;
+  std::optional<EventRegistrationToken> failed_;
+};
+
 DesktopBridge::DesktopBridge() {
   DesktopHost::Get().AddBridge(this);
 }
 
 DesktopBridge::~DesktopBridge() {
+  web_toasts_.clear();
   CloseExtensionPopup();
   ObserveWidget(nullptr);
   DesktopHost::Get().RemoveBridge(this);
@@ -446,6 +570,7 @@ void DesktopBridge::OnJavascriptAllowed() {
 void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
   receives_addresses_ = false;
+  web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
 }
@@ -535,6 +660,15 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   if (op == "fetchText") {
     FetchText(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4),
               StringAt(arguments, 5));
+    return;
+  }
+  if (op == "showWebToast") {
+    ShowWebToast(arguments[0].Clone(), arguments);
+    return;
+  }
+  if (op == "closeWebToast") {
+    FinishWebToast(StringAt(arguments, 2), false);
+    Reply(arguments[0], {CREST_OK, {}});
     return;
   }
   if (op == "shownExtensionPopup") {
@@ -1028,6 +1162,31 @@ views::View* DesktopBridge::PopupAnchor(const gfx::Rect& rect) {
   return anchor;
 }
 
+void DesktopBridge::ShowWebToast(base::Value id, const base::ListValue& arguments) {
+  constexpr size_t kMaximumToasts = 256;
+  const std::string token = StringAt(arguments, 2);
+  if (!base::Uuid::ParseCaseInsensitive(token).is_valid() ||
+      web_toasts_.contains(token) || web_toasts_.size() >= kMaximumToasts) {
+    Reply(id, Text("false"));
+    return;
+  }
+  auto toast = std::make_unique<WebToast>(std::move(id));
+  auto finished = base::BindPostTask(
+      base::SequencedTaskRunner::GetCurrentDefault(),
+      base::BindRepeating(&DesktopBridge::FinishWebToast, weak_factory_.GetWeakPtr(), token));
+  if (!toast->Show(token, StringAt(arguments, 3), StringAt(arguments, 4), StringAt(arguments, 5),
+                   StringAt(arguments, 6) == "true", std::move(finished))) {
+    Reply(toast->id, Text("false"));
+    return;
+  }
+  web_toasts_.emplace(token, std::move(toast));
+}
+
+void DesktopBridge::FinishWebToast(const std::string& token, bool clicked) {
+  auto toast = web_toasts_.extract(token);
+  if (!toast.empty()) Reply(toast.mapped()->id, Text(clicked ? "true" : "false"));
+}
+
 DesktopBridge::Fetch::Fetch() = default;
 DesktopBridge::Fetch::Fetch(Fetch&&) = default;
 DesktopBridge::Fetch& DesktopBridge::Fetch::operator=(Fetch&&) = default;
@@ -1334,9 +1493,11 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
       frame->Adopt(saved);
-    } else if (action == "focus" && host.FrameFor(saved)) {
-      // The window a link from another app opened in comes forward.
-      host.BringForward(host.FrameFor(saved));
+    } else if (action == "focus") {
+      // With no explicit target, bring this live interface's own frame forward.
+      DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
+      if (!target || target->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      host.BringForward(target);
     } else if (frame && action == "minimize") {
       frame->widget()->Minimize();
     } else if (frame && action == "maximize") {

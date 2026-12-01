@@ -41,6 +41,12 @@
       "category": "improved",
       "message": "Peek grows from the link you open and returns to it when dismissed on Windows.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-page-notifications",
+      "category": "improved",
+      "message": "Pages that have permission can show Windows notifications from Crest.",
+      "platforms": ["windows"]
     }
   ]
 }

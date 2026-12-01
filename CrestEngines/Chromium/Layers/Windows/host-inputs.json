@@ -19,6 +19,10 @@
     "after": "6a998aafcf3adc611054f90c6450aef3cfa758afadf7ba4579d33cd6fdef20b8",
     "before": "a3668695e76ccd62a8a2ace1808b7e48c3d09e77e784e248d2f74d3c2fee7024"
   },
+  "chrome/browser/notifications/notification_platform_bridge_delegator.cc": {
+    "after": "ef847fd295734bf75970ce5ddf020925eeb5220d4ad4a61bb00e3b175a43022d",
+    "before": "5bce5f1e66103a187a8a5c5e7b15d85d12d741e2a228e4bdf6a82cc7f44cf3b3"
+  },
   "chrome/browser/webshare/win/share_operation.cc": {
     "after": "6db750b6fb11da84ccf2d389c54d0c63b2a89f553eeb0f2f22a55d838f40419e",
     "before": "c243f1735487b8a89f30f46dcda18c70b81afde1fcde93cdbaedf3f02e28fac5"

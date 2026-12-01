@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_content.h"
+#include "chrome/browser/ui/crest/crest_engine_notifications.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/crest/crest_engine_profiles.h"
 #include "chrome/browser/ui/crest/crest_page_menu.h"
@@ -1051,7 +1052,16 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   auto* host = static_cast<DesktopHost*>(ui);
   engine::WireReader reader(presentation, length);
   static const size_t kPeek = engine::EnginePresentation(engine::PeekRequested{}).index();
-  if (reader.ReadTag() == kPeek) {
+  static const size_t kWebNotification = engine::EnginePresentation(engine::WebNotificationPosted{}).index();
+  const auto tag = reader.ReadTag();
+  if (tag == kWebNotification) {
+    engine::WebNotificationPosted notification;
+    if (engine::Read(reader, notification)) {
+      host->PresentWebNotification(notification, {presentation, presentation + length});
+      return;
+    }
+  }
+  if (tag == kPeek) {
     engine::PeekRequested peek;
     if (engine::Read(reader, peek)) {
       host->PresentPeek(peek, {presentation, presentation + length});
@@ -1060,6 +1070,24 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   }
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
+}
+
+void DesktopHost::PresentWebNotification(const engine::WebNotificationPosted& posted,
+                                         const std::vector<uint8_t>& bytes) {
+  auto& binding = EngineBinding::Get();
+  EnginePage* page = binding.Find(GuidText(posted.page_id));
+  DesktopBridge* bridge = page ? BridgeShowing(page->web_contents()) : nullptr;
+  if (!bridge && page) {
+    if (auto* frame = FrameFor(page->window())) bridge = BridgeFor(frame);
+  }
+  if (bridge && bridge->IsJavascriptAllowed()) {
+    bridge->Presentation(bytes);
+    return;
+  }
+  binding.Notifications().Answer(engine::AnswerWebNotification{
+      .page_id = posted.page_id,
+      .notification_id = posted.notification_id,
+      .answer = engine::WebNotificationAnswer::kDeclined});
 }
 
 void DesktopHost::PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes) {

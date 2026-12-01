@@ -15,7 +15,7 @@ diff --git a/chrome/browser/ui/views/extensions/extension_view_views.cc b/chrome
 
  ExtensionViewViews::ExtensionViewViews(Profile* profile,
                                         extensions::ExtensionViewHost* host)
-@@ -122,6 +129,11 @@
+@@ -122,7 +129,12 @@
  bool ExtensionViewViews::HandleKeyboardEvent(
      content::WebContents* source,
      const input::NativeWebKeyboardEvent& event) {
@@ -26,3 +26,5 @@ diff --git a/chrome/browser/ui/views/extensions/extension_view_views.cc b/chrome
 +#endif
    return WebView::HandleKeyboardEvent(source, event);
  }
+
+ void ExtensionViewViews::OnLoaded() {
