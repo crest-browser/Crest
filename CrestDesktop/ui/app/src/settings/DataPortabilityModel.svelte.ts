@@ -145,20 +145,31 @@ export class DataPortabilityModel {
     }
 
     private async open(shell: ShellTransport, action: PortabilityAction): Promise<void> {
-        const [path] = await shell.openFiles(action.title, [
+        // The system's Open dialog lets the person choose several backups, so each one is imported.
+        const paths = await shell.openFiles(action.title, [
             { description: action.fileDescription, extensions: [action.fileExtension] },
         ]);
-        if (!path) return;
+        if (paths.length === 0) return;
         this.status = null;
         this.progress = action.progressMessage;
         const { core, workspaceId, windowId } = this.session;
-        const { spaces } = await core.query(ReadArchive({ path }));
-        await core.send(ImportSpaces({ workspaceId, windowId, spaces }));
-        const tabs = spaces.reduce((count, space) => count + space.tabs.length, 0);
-        const history = spaces.reduce((count, space) => count + space.history.length, 0);
-        const message = `Imported ${spaces.length} Spaces, ${tabs} tabs, and ${history} history entries.`;
-        // Import switches to the first new Space, so the message follows the window out of Settings.
-        WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
+        const imported = { spaces: 0, tabs: 0, history: 0 };
+        try {
+            for (const path of paths) {
+                const { spaces } = await core.query(ReadArchive({ path }));
+                await core.send(ImportSpaces({ workspaceId, windowId, spaces }));
+                imported.spaces += spaces.length;
+                imported.tabs += spaces.reduce((count, space) => count + space.tabs.length, 0);
+                imported.history += spaces.reduce((count, space) => count + space.history.length, 0);
+            }
+        } finally {
+            // A backup that fails after others were imported still leaves those in place, so say what came in.
+            if (imported.spaces > 0) {
+                const message = `Imported ${imported.spaces} Spaces, ${imported.tabs} tabs, and ${imported.history} history entries.`;
+                // Import switches to the first new Space, so the message follows the window out of Settings.
+                WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
+            }
+        }
     }
 
     // #endregion
