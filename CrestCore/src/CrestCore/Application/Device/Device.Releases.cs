@@ -13,6 +13,13 @@ internal sealed partial class Device {
     /// The release whose notes this launch shows, until a window takes them.
     private string? releaseNotesDue;
 
+    /// The notes waiting to open, which a failed tab creation leaves pending.
+    internal string? PendingReleaseNotes {
+        get {
+            lock (gate) return releaseNotesDue;
+        }
+    }
+
     #endregion
 
     #region Actions - Releases

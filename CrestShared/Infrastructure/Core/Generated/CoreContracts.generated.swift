@@ -8971,6 +8971,11 @@ struct OpenDownloadFile: Equatable, Sendable {
     let downloadID: UUID
 }
 
+struct OpenDueReleaseNotes: Intent, WindowIntent, Equatable, Sendable {
+    let windowID: UUID
+    let channel: String?
+}
+
 struct OpenExtensionSidePanel: Equatable, Sendable {
     let spaceID: UUID
     let extensionID: String

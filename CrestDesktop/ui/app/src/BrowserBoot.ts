@@ -325,7 +325,9 @@ export class BrowserBoot {
         // core adopts this once for the device, and keeps what Setup decides after.
         if (shell && launches) {
             await core.send(AdoptSetupCompletion({ completed: !created }));
-            await core.sendQuietly(NoteLaunchRelease({ version: installedBuild?.version ?? __CREST_VERSION__ }));
+            void core
+                .sendQuietly(NoteLaunchRelease({ version: installedBuild?.version ?? __CREST_VERSION__ }))
+                .catch(() => false);
         }
         // Carry any legacy desktop appearance keys once and receive the device's appearance from the core.
         await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));

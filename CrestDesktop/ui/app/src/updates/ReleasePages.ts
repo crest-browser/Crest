@@ -1,18 +1,11 @@
-import {
-    ChangeResponder,
-    type ReleaseNotesDue,
-    ReleaseNotesPage,
-    TakeReleaseNotes,
-    TextFormat,
-    UpdateLabel,
-} from "@crest/contracts";
+import { OpenDueReleaseNotes, ReleaseNotesPage, TextFormat, UpdateLabel } from "@crest/contracts";
 
 import { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
 import { SoftwareUpdates } from "./SoftwareUpdates.svelte";
 
 /** Opens Crest's release pages in this window, as the Mac's BrowserReleasePage and update status do. */
-export class ReleasePages extends ChangeResponder<void, ReleaseNotesDue> {
+export class ReleasePages {
     // #region Variables
 
     private readonly session: Session;
@@ -36,7 +29,6 @@ export class ReleasePages extends ChangeResponder<void, ReleaseNotesDue> {
     // #region Constructors
 
     public constructor(session: Session) {
-        super();
         this.session = session;
         this.browsing = new Browsing(session);
     }
@@ -58,18 +50,10 @@ export class ReleasePages extends ChangeResponder<void, ReleaseNotesDue> {
 
     /** The first saved window to arrive after an update opens its notes in the Space it shows. */
     public async showDue(): Promise<void> {
-        const changes = await this.session.core.send(TakeReleaseNotes()).catch(() => []);
-        for (const change of changes) {
-            const due = this.respond(change);
-            if (!due) continue;
-            const address = await this.address(due.version, this.packagedChannel);
-            if (address && !this.session.closing.current) this.browsing.openAddress(address);
-            return;
-        }
-    }
-
-    public override releaseNotesDue(due: ReleaseNotesDue): ReleaseNotesDue {
-        return due;
+        if (this.session.closing.current) return;
+        await this.session.core
+            .sendQuietly(OpenDueReleaseNotes({ windowId: this.session.windowId, channel: this.packagedChannel }))
+            .catch(() => false);
     }
 
     private async openLink(version: string, channel: string | null): Promise<void> {
