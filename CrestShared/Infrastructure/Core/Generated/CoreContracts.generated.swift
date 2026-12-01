@@ -9055,12 +9055,6 @@ struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
     let windowID: UUID
 }
 
-struct OpenReleaseNotesAtLaunch: Intent, Equatable, Sendable {
-    let workspaceID: UUID
-    let windowID: UUID
-    let channel: String?
-}
-
 struct OpenSettings: Equatable, Sendable {
 }
 

@@ -13,11 +13,6 @@ internal sealed partial class Device {
     /// The release whose notes this launch shows, until a window takes them.
     private string? releaseNotesDue;
 
-    /// The notes waiting for a window to open them in this launch.
-    internal string? PendingReleaseNotes {
-        get { lock (gate) return releaseNotesDue; }
-    }
-
     #endregion
 
     #region Actions - Releases

@@ -234,27 +234,6 @@ public sealed partial class BrowserContractsTests {
         Assert.False(again.Query(new LaunchWindows(installed)).QuitWhileReopening);
     }
 
-    [Fact]
-    public void ReleaseNotesWaitForAWindowThatCanOpenThem() {
-        using var directory = new StorageDirectory();
-        var (app, workspace, _) = DeviceApp(directory);
-        using var disposal = app;
-        var window = Guid.NewGuid();
-        var release = "0.10.101";
-        app.Send(new AdoptSetupCompletion(Completed: true));
-        app.Send(new NoteLaunchRelease(release));
-        var openNotes = new OpenReleaseNotesAtLaunch(workspace, window, Channel: null);
-
-        Assert.Empty(app.Send(openNotes).OfType<TabsChanged>());
-        app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true));
-        Assert.NotEmpty(app.Send(openNotes).OfType<TabsChanged>());
-
-        var address = app.Query(new ReleaseNotesPage(DevicePlatform.Desktop, release, Channel: null));
-        Assert.Contains(app.Workspace(workspace).Current.Spaces.SelectMany(space => space.Tabs),
-            tab => tab.Url == address);
-        Assert.Empty(app.Send(openNotes).OfType<TabsChanged>());
-    }
-
     private static IEnumerable<ReleaseNotesDue> TakenNotes(CrestApp app) => app.Send(new TakeReleaseNotes()).OfType<ReleaseNotesDue>();
 
     [Fact]
