@@ -28,7 +28,7 @@ final class BrowserAutomaticPictureInPictureCoordinator {
     private let floatsMutedVideo: @MainActor () -> Bool
     private let isSystemOccupied: @MainActor () -> Bool
     private let clients = NSHashTable<AnyObject>.weakObjects()
-    private weak var pendingClient: (any BrowserAutomaticPictureInPictureClient)?
+    private(set) weak var pendingClient: (any BrowserAutomaticPictureInPictureClient)?
     private var reservation: UUID?
 
     init(

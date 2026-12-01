@@ -43,6 +43,7 @@ final class BrowserPictureInPicturePresenter {
     private let playback = NSMapTable<NSViewController, PlaybackRecord>.weakToStrongObjects()
     private var active: Presentation?
     private weak var sourcePage: BrowserPage?
+    private weak var automaticEntryClient: (any BrowserAutomaticPictureInPictureClient)?
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
     private var openSettings: (BrowserPage?, NSWindow?) -> Void = { _, _ in }
     private var restingFrame: NSRect?
@@ -62,6 +63,13 @@ final class BrowserPictureInPicturePresenter {
     static func webKitEntered(from page: BrowserPage) {
         guard shared.active?.engine == .webKit, shared.sourcePage == nil else { return }
         shared.bindSource(page)
+    }
+
+    static var automaticallyFloatedPage: BrowserPage? {
+        guard let page = shared.sourcePage, let client = shared.automaticEntryClient,
+            (page.pictureInPicture as? any BrowserAutomaticPictureInPictureClient) === client
+        else { return nil }
+        return page
     }
 
     static func refreshVideoSurface() {
@@ -185,13 +193,14 @@ final class BrowserPictureInPicturePresenter {
         typealias Aspect = @convention(c) (NSViewController, Selector) -> NSSize
         let aspect = unsafeBitCast(presenter.method(for: aspectSelector), to: Aspect.self)(presenter, aspectSelector)
         let window = BrowserPictureInPictureWindow(
-            videoSize: aspect, restingFrame: restingFrame, sourceWindow: inlineWindow)
+            videoSize: aspect, restingFrame: restingFrame, sourceScreen: inlineWindow?.screen)
         let record = playback.object(forKey: presenter)
         if let report = record?.report { window.playback.receive(report) }
         window.playback.setPlaying(record?.isPlaying ?? false)
         window.playback.canSeek = delegate(of: presenter)?.responds(to: Self.skipSelector) == true
         let presentation = Presentation(engine: engine, presenter: presenter, source: source, window: window)
         active = presentation
+        automaticEntryClient = BrowserAutomaticPictureInPictureCoordinator.shared.pendingClient
         if engine == .chromium {
             let pageSelector = NSSelectorFromString("crestPictureInPicturePageView")
             if view.responds(to: pageSelector),
@@ -282,6 +291,7 @@ final class BrowserPictureInPicturePresenter {
     private func finish(_ presentation: Presentation) {
         active = nil
         sourcePage = nil
+        automaticEntryClient = nil
         restingFrame = presentation.window.restingFrame
         presentation.window.dismiss()
         // The engine transitions to exiting after its dismiss call returns.

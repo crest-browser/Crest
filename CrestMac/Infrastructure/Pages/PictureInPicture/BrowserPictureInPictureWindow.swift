@@ -179,12 +179,12 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     // MARK: - Initializers
 
-    init(videoSize: CGSize, restingFrame: CGRect?, sourceWindow: NSWindow?) {
+    init(videoSize: CGSize, restingFrame: CGRect?, sourceScreen: NSScreen?) {
         let workArea =
             NSScreen.screens.first {
                 guard let restingFrame else { return false }
                 return $0.frame.contains(CGPoint(x: restingFrame.midX, y: restingFrame.midY))
-            }?.visibleFrame ?? sourceWindow?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
+            }?.visibleFrame ?? sourceScreen?.visibleFrame ?? NSScreen.main?.visibleFrame
             ?? CGRect(x: 0, y: 0, width: 960, height: 640)
         let aspect = Self.aspect(of: videoSize)
         let appearance = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
@@ -208,7 +208,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
         hidesOnDeactivate = false
         acceptsMouseMovedEvents = true
         level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .participatesInCycle, .canJoinAllApplications]
+        // Mission Control can hide the hosted video while animating ordinary
+        // windows. Keep the floating panel visible through desktop switches.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .participatesInCycle, .canJoinAllApplications]
         isMovable = false
         isOpaque = false
         backgroundColor = .clear
@@ -240,7 +242,6 @@ final class BrowserPictureInPictureWindow: NSPanel {
         layoutContent()
         observeAppearance()
         observePlayback()
-        observeVideoSurface(sourceWindow: sourceWindow)
     }
 
     // MARK: - Actions - Presentation
@@ -287,58 +288,23 @@ final class BrowserPictureInPictureWindow: NSPanel {
         video = nil
     }
 
-    private func observeVideoSurface(sourceWindow: NSWindow?) {
-        let center = NotificationCenter.default
-        for name in [NSWindow.didChangeScreenNotification, NSWindow.didChangeBackingPropertiesNotification] {
-            center.addObserver(self, selector: #selector(refreshVideoSurface), name: name, object: self)
-        }
-        center.addObserver(
-            self, selector: #selector(videoSurfaceOcclusionDidChange),
-            name: NSWindow.didChangeOcclusionStateNotification,
-            object: self)
-        if let sourceWindow {
-            // The source can become occluded while the floating panel stays visible.
-            center.addObserver(
-                self, selector: #selector(refreshVideoSurface), name: NSWindow.didChangeOcclusionStateNotification,
-                object: sourceWindow)
-        }
-        center.addObserver(
-            self, selector: #selector(refreshVideoSurface), name: NSApplication.didChangeScreenParametersNotification,
-            object: NSApp)
-        let workspace = NSWorkspace.shared
-        workspace.notificationCenter.addObserver(
-            self, selector: #selector(refreshVideoSurface), name: NSWorkspace.screensDidWakeNotification,
-            object: workspace)
-    }
-
-    @objc private func videoSurfaceOcclusionDidChange() {
-        if occlusionState.contains(.visible) { refreshVideoSurface() }
-    }
-
-    @objc func refreshVideoSurface() {
+    func refreshVideoSurface() {
         guard !refreshPending, video != nil else { return }
         refreshPending = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             refreshPending = false
-            // The animation refreshes the video when it reaches its destination.
-            guard let video, video.window === self, isVisible, screen != nil, !isPresenting, frameAnimation == nil
-            else { return }
+            guard let video, video.window === self else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            // Display changes can replace the backing store at the same size.
-            // Reapply the panel frame and hosted view bounds as a resize does.
-            applyFrameWithoutActions(frame)
-            video.needsLayout = true
+            layoutContent()
             videoContainer.layoutSubtreeIfNeeded()
-            let size = videoContainer.bounds.size
-            video.setFrameSize(size)
-            video.resize(withOldSuperviewSize: size)
+            video.setFrameSize(videoContainer.bounds.size)
+            video.resize(withOldSuperviewSize: videoContainer.bounds.size)
             video.layer?.setNeedsLayout()
             video.layer?.layoutIfNeeded()
             video.needsDisplay = true
             CATransaction.commit()
-            displayIfNeeded()
         }
     }
 

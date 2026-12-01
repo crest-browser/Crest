@@ -281,7 +281,7 @@ extension BrowserRootModel {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
             } else {
-                pages.selectSpace(in: browser)
+                pages.selectSpace(accessController: spaceAccess)
             }
             showAddressAtOnce(selectedSpaceIsLocked ? "" : browser.shownTab?.url ?? "")
             return
@@ -323,7 +323,7 @@ extension BrowserRootModel {
         _ action: BrowserSidebarMouseButtonAction
     ) {
         guard browser.selectAdjacentSpace(action.spaceDirection) != nil else { return }
-        pages.selectSpace(in: browser)
+        pages.selectSpace(accessController: spaceAccess)
     }
 }
 
