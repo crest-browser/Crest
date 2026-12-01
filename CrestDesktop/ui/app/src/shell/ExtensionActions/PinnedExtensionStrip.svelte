@@ -8,6 +8,7 @@
     import ActionArtwork from "./ActionArtwork.svelte";
     import { ExtensionActionMenus } from "./ExtensionActionMenus";
     import { ExtensionActions } from "./ExtensionActions.svelte";
+    import { PinnedExtensionDrag } from "./PinnedExtensionDrag.svelte";
 
     /**
      * The Mac's BrowserPinnedExtensionStrip in the sidebar: the Space's pinned
@@ -20,6 +21,7 @@
         space,
         pageId,
         pageKey,
+        live,
     }: {
         session: Session;
         /** The window's menus, which an action's own opens on. */
@@ -27,6 +29,7 @@
         space: SpaceState;
         pageId: string | null;
         pageKey: string;
+        live: boolean;
     } = $props();
 
     // A window's session is its own for as long as it is open.
@@ -34,9 +37,23 @@
         untrack(() => session),
         untrack(() => menus),
     );
+    const drag = new PinnedExtensionDrag(
+        untrack(() => session),
+        {
+            get space() {
+                return space;
+            },
+            get live() {
+                return live;
+            },
+        },
+    );
     const actions = untrack(
         () =>
             new ExtensionActions(session, {
+                get spaceId() {
+                    return live ? space.id : null;
+                },
                 get profileId() {
                     return space.profileId;
                 },
@@ -56,10 +73,19 @@
         {#each pinned as action (action.id)}
             <button
                 type="button"
-                class={["extension-tile", !action.enabled && "unavailable"]}
+                class={["extension-tile", !action.enabled && "unavailable", drag.carries(action.id) && "carried"]}
+                style:translate={drag.position(action.id)}
+                data-extension-pin={action.id}
                 aria-label={action.name}
                 title={action.name}
-                onclick={(event) => void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
+                onpointerdown={(event) => drag.begin(event)}
+                onpointermove={(event) => drag.move(event)}
+                onpointerup={(event) => drag.finish(event)}
+                onpointercancel={(event) => drag.cancel(event)}
+                onlostpointercapture={(event) => drag.cancel(event)}
+                onclick={(event) =>
+                    drag.activates(event) &&
+                    void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
                 oncontextmenu={(event) => actionMenus.open(event, space, action)}
             >
                 <ActionArtwork {action} size={16} />
@@ -67,3 +93,19 @@
         {/each}
     </div>
 {/if}
+
+<style>
+    .extension-strip {
+        direction: ltr;
+    }
+
+    .extension-tile {
+        touch-action: pan-y;
+    }
+
+    .extension-tile.carried {
+        position: relative;
+        z-index: 1;
+        cursor: grabbing;
+    }
+</style>

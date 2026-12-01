@@ -1,19 +1,13 @@
-import {
-    LoadAddress,
-    MenuLabel,
-    PagePhase,
-    ReturnToSavedAddress,
-    SidebarChromeLabel,
-    TabPlacement,
-    type TabState,
-} from "@crest/contracts";
+import { MenuLabel, PagePhase, SidebarChromeLabel, TabPlacement, type TabState } from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import { SidebarLayout } from "../SidebarLayout";
+import type { SidebarModel } from "./SidebarModel.svelte";
 
 /** Reactive state and handlers supplied to a sidebar tab row. */
 export interface TabRowSource {
+    readonly sidebar?: SidebarModel;
     readonly tab: TabState;
     readonly pageId: string | null;
     readonly resident: boolean;
@@ -40,6 +34,22 @@ export class TabRowModel {
 
     private readonly session: Session;
     private readonly source: TabRowSource;
+
+    /** The Mac's BrowserTabSavedLocationIndicator explains the double-click on hover. */
+    public readonly savedLocationHint = "Away from saved location — double-click to return";
+
+    public get showsSavedLocation(): boolean {
+        const { tab } = this.source;
+        return !!this.source.sidebar && tab.placement === TabPlacement.saved && tab.isAwayFromSavedAddress;
+    }
+
+    public get faviconReturns(): boolean {
+        const { state, workspaceId } = this.session;
+        return (
+            this.showsSavedLocation &&
+            (state.workspaces.get(workspaceId)?.appPreferences.savedTabFaviconReturnsToSavedUrl ?? false)
+        );
+    }
 
     /** Whether the tab's page is resident or live in the engine. */
     public get loaded(): boolean {
@@ -93,28 +103,14 @@ export class TabRowModel {
      */
     public click(event: MouseEvent): void {
         const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
-        if (onIcon && this.source.activates(event) && this.returnsToSavedAddress()) return;
+        if (onIcon && this.faviconReturns && this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event))
+            return;
         this.source.select(event);
     }
 
-    /** Returns the tab to its saved address when its icon does, answering whether it did. */
-    private returnsToSavedAddress(): boolean {
-        const { core, state, workspaceId } = this.session;
-        const { tab, pageId } = this.source;
-        const workspace = state.workspaces.get(workspaceId);
-        const saved = tab.savedUrl;
-        if (!workspace?.appPreferences.savedTabFaviconReturnsToSavedUrl || !saved) return false;
-        if (tab.placement !== TabPlacement.saved || !tab.isAwayFromSavedAddress) return false;
-        const space = [...workspace.spaces.values()].find((known) => known.tabs.some((other) => other.id === tab.id));
-        if (!space) return false;
-        void core
-            .sendQuietly(ReturnToSavedAddress({ workspaceId, spaceId: space.id, tabId: tab.id }))
-            .then((returned) => {
-                const page = pageId ? state.pages.get(pageId) : undefined;
-                if (returned && page && page.live.pendingUrl !== saved)
-                    void core.sendQuietly(LoadAddress({ pageId: page.id, url: saved }));
-            });
-        return true;
+    /** A double-click on a saved row returns it even when its icon only selects it. */
+    public doubleClick(event: MouseEvent): void {
+        if (this.showsSavedLocation) this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event);
     }
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */

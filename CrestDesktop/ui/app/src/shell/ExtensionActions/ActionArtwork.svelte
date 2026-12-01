@@ -8,7 +8,7 @@
 
 <span class="extension-artwork" style:width="{size}px" style:height="{size}px">
     {#if action.iconUrl}
-        <img src={action.iconUrl} alt="" width={size} height={size} />
+        <img src={action.iconUrl} alt="" width={size} height={size} draggable="false" />
     {:else}
         <SymbolIcon name="puzzlepiece.extension" {size} />
     {/if}

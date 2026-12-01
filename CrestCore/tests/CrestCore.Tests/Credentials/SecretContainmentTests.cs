@@ -4,14 +4,14 @@ using System.Text;
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
+using CrestCore.Generator;
 
 using Xunit;
 
 namespace CrestCore.Tests;
 
-/// The core keeps no password, address or card: no record that holds one is
-/// reachable from a change, an intent, the session it stores, the device
-/// store or the sync journal, and none names a secret in its text form.
+/// Credential values stay outside shared state and native vault records stay
+/// outside the interface codec. Diagnostic text excludes credential values.
 public sealed class SecretContainmentTests {
     private const string Secret = "correct-horse-battery-staple";
 
@@ -41,6 +41,17 @@ public sealed class SecretContainmentTests {
             foreach (var reference in References(type, types)) pending.Push((reference, $"{path} → {reference.Name}"));
         }
         Assert.Contains(typeof(SessionState), reached);
+    }
+
+    [Fact]
+    public void TheGeneratedInterfaceHasNoNativeVaultRecordsOrSecretDeliveryTypes() {
+        var schema = ContractSchema.Load(Core);
+        var nativeTypes = new HashSet<Type> {
+            typeof(LoginVault), typeof(LoginVaultDescriptor), typeof(LoginVaultEntry), typeof(LoginVaultInventory),
+            typeof(LoginPageSession), typeof(SubmittedLoginValue), typeof(LoginFillSink)
+        };
+        Assert.DoesNotContain(schema.Records, record => nativeTypes.Contains(record.Type));
+        Assert.All(nativeTypes, type => Assert.False(type.IsVisible));
     }
 
     [Fact]
@@ -90,7 +101,8 @@ public sealed class SecretContainmentTests {
             new AutofillCapture([], [new(0, CardDigits)]),
             CardNumber.Read(CardDigits)!,
             new AutofillFilling(section, [], address, card),
-            new AutofillDraft(section)
+            new AutofillDraft(section),
+            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null)
         ];
         Assert.Equal(SecretTypes.ToHashSet(), records.Select(record => record.GetType()).ToHashSet());
         foreach (var record in records) {

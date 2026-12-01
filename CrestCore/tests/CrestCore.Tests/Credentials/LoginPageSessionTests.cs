@@ -1,0 +1,212 @@
+using CrestCore.Application;
+using CrestCore.Contracts;
+using CrestCore.Domain;
+
+using Xunit;
+
+namespace CrestCore.Tests;
+
+public sealed partial class BrowserContractsTests {
+    #region Static Variables
+
+    private static readonly CredentialOrigin VaultLoginOrigin = new("https", "login.example", 443);
+    private static readonly LoginFormTarget VaultLoginTarget = new("form-1", 1);
+    private static readonly FormField VaultUsername = new(0, FormInputType.Text, "username", "", "", "", "",
+        true, true, true, null, null, null, "", []);
+    private static readonly FormField VaultPassword = new(1, FormInputType.Password, "current-password", "", "", "", "",
+        true, true, true, null, null, null, "", []);
+
+    #endregion
+
+    #region Actions - Page vault
+
+    [Fact]
+    public void NativeSaveNeedsACompletedSignInAndFillRevalidatesDocumentAndReading() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var focus = LoginFacts(CredentialCaptureEvent.Focus);
+        var submit = LoginFacts(CredentialCaptureEvent.Submit);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context with { HasTrustedInput = false }, VaultLoginTarget, submit,
+            SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, completed with { HasVisiblePasswordField = true }, out _));
+        Assert.False(File.Exists(host.Profile.FilePath));
+        host.Session.NavigationStarted();
+        context = host.Navigate(context, VaultLoginOrigin, "document-after-sign-in");
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var save));
+        var confirmation = Assert.IsType<LoginSaveOffer>(save);
+        Assert.Equal(VaultLoginOrigin.Spelling, confirmation.Origin);
+        Assert.Equal(host.Space, confirmation.SpaceId);
+        Assert.Equal("T••••", confirmation.AccountHint);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, completed, confirmation.Handle));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Save(context, completed, confirmation.Handle));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var first));
+        var firstHandle = Assert.Single(Assert.IsType<LoginFillOffer>(first).Suggestions).Handle;
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget with { ReadingId = 2 }, focus, firstHandle,
+            MustNotDeliver));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var second));
+        var secondHandle = Assert.Single(Assert.IsType<LoginFillOffer>(second).Suggestions).Handle;
+        var anotherDocument = context with { Frame = context.Frame with { Id = "unrelated-document" } };
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(anotherDocument, VaultLoginTarget, focus, secondHandle, MustNotDeliver));
+
+        var hiddenUsername = focus with { Fields = [VaultUsername with { IsVisible = false }, VaultPassword] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, hiddenUsername, out var offered));
+        var suggestion = Assert.Single(Assert.IsType<LoginFillOffer>(offered).Suggestions);
+        Assert.Equal(VaultLoginOrigin.Spelling, suggestion.Label);
+        Assert.Equal("T••••", suggestion.AccountHint);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, hiddenUsername, suggestion.Handle,
+            (_, _, fields, username, password) => {
+                Assert.Null(fields.Username);
+                Assert.Equal(1, fields.Password);
+                Assert.Equal("Test Login", username);
+                Assert.True(password.SequenceEqual("invented-login-password"u8));
+                return LoginVaultStatus.Success;
+            }));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget, focus, suggestion.Handle, MustNotDeliver));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, completed, out _));
+        var offPort = VaultLoginOrigin with { Port = 8443 };
+        var offOrigin = host.Navigate(context, offPort, "other-origin-document");
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(offOrigin, VaultLoginTarget,
+            focus with { FrameOrigin = offPort, TopLevelOrigin = offPort }, out _));
+    }
+
+    [Fact]
+    public void PrivateInactiveAndLockedSpacesCannotUseThePageVault() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        using var privateHost = new LoginPageTestHost(WorkspaceKind.Private);
+        var focus = LoginFacts(CredentialCaptureEvent.Focus);
+        var submit = LoginFacts(CredentialCaptureEvent.Submit);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var privateContext = privateHost.OpenPage(privateHost.Space, VaultLoginOrigin);
+        var saved = new LoginVaultDescriptor(VaultLoginOrigin, "Test Login", null, 0, 0, null, null);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Create(host.Space, saved, "invented"u8.ToArray()).Status);
+        Assert.Equal(LoginVaultStatus.Success, privateHost.Profile.Vault.Create(privateHost.Space, saved, "invented"u8.ToArray()).Status);
+
+        Assert.Equal(LoginVaultStatus.NoOffer, privateHost.Session.OfferFill(privateContext, VaultLoginTarget, focus, out _));
+        Assert.Equal(LoginVaultStatus.NoOffer, privateHost.Session.Capture(privateContext, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context with { IsForeground = false }, VaultLoginTarget, focus, out _));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context with { HasPrivateCredentialChannel = false }, VaultLoginTarget,
+            focus, out _));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context with { PasswordsHandledElsewhere = true }, VaultLoginTarget, focus,
+            out _));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context with { Frame = context.Frame with { IsMainFrame = false } },
+            VaultLoginTarget, focus, out _));
+
+        var otherContext = host.OpenPage(host.OtherSpace, VaultLoginOrigin);
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context, VaultLoginTarget, focus, out _));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(otherContext, VaultLoginTarget, focus, out _));
+        host.App.Send(new ShowSpace(host.Window, host.Space));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var offered));
+        host.App.Send(new SetSpaceAccess(host.Workspace, host.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget, focus,
+            Assert.Single(Assert.IsType<LoginFillOffer>(offered).Suggestions).Handle, MustNotDeliver));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+
+        TestGrants.Unlock(host.App.Send, host.Workspace, host.Space);
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context, VaultLoginTarget, focus, out _));
+        var space = host.App.Workspace(host.Workspace).Current.KnownSpace(host.Space);
+        var verified = context with { NativeSpaceGrants = new HashSet<SpaceAccessAssignment> { new(space.Id, space.OwnProfileId) } };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(verified, VaultLoginTarget, focus, out _));
+    }
+
+    [Fact]
+    public void NeverSaveAndADisabledManagerAreRecheckedBeforeKeepingACandidate() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var submit = LoginFacts(CredentialCaptureEvent.Submit);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var offered));
+        var preferences = host.App.Workspace(host.Workspace).Current.KnownSpace(host.Space).Settings.CredentialPreferences;
+        host.App.Send(new SetCredentialPreferences(host.Workspace, host.Space, preferences with { NeverSavedSites = [VaultLoginOrigin] }));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Save(context, completed, Assert.IsType<LoginSaveOffer>(offered).Handle));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        host.App.Send(new SetCredentialPreferences(host.Workspace, host.Space, preferences with { IsEnabled = false }));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.False(File.Exists(host.Profile.FilePath));
+    }
+
+    private static CredentialFormFacts LoginFacts(CredentialCaptureEvent kind) =>
+        new(kind, VaultLoginOrigin, VaultLoginOrigin, true, true, [VaultUsername, VaultPassword], 1,
+            new(SubmitTrigger.FormSubmit, true, ""), false, false, true, true);
+
+    private static ReadOnlySpan<byte> SyntheticLoginValue(int field) =>
+        field == 0 ? "Test Login"u8 : "invented-login-password"u8;
+
+    private static LoginVaultStatus MustNotDeliver(LoginPageContext page, LoginFormTarget form, LoginFillFields fields,
+        string username, ReadOnlySpan<byte> password) => throw new InvalidOperationException("No value should be delivered.");
+
+    #endregion
+
+    #region Types
+
+    private sealed class LoginPageTestHost : IDisposable {
+        #region Variables
+
+        internal CrestApp App { get; }
+        internal LoginVaultProfile Profile { get; } = new();
+        internal Guid Workspace { get; }
+        internal Guid Window { get; } = Guid.NewGuid();
+        internal Guid Space { get; }
+        internal Guid OtherSpace { get; }
+        internal LoginPageSession Session { get; }
+        private readonly TestClock clock = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        private readonly Engine engine;
+
+        #endregion
+
+        #region Constructors
+
+        internal LoginPageTestHost(WorkspaceKind kind) {
+            App = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), clock, new TestIds());
+            engine = App.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
+                new RecordingEngine().Run);
+            Workspace = kind.IsPrivate ? TestWorkspaces.Opened(App.Send(new OpenWorkspace(kind, Seed: null)))
+                : TestWorkspaces.Open(App, TwoSpaceSession(), kind);
+            var spaces = App.Workspace(Workspace).Current.Spaces;
+            Space = spaces[0].Id;
+            OtherSpace = spaces.Count > 1 ? spaces[1].Id : Guid.Empty;
+            foreach (var space in spaces) {
+                var enabled = space.Settings.CredentialPreferences with { IsEnabled = true };
+                App.Send(new SetCredentialPreferences(Workspace, space.Id, enabled));
+            }
+            App.Send(new OpenWindow(Window, Workspace, false, null, Space, [], RestoresTabs: true));
+            Session = new(App, Profile.Vault, Window);
+        }
+
+        #endregion
+
+        #region Actions - Pages
+
+        internal LoginPageContext OpenPage(Guid space, CredentialOrigin origin) {
+            App.Send(new ShowSpace(Window, space));
+            var (_, pageId) = ShowNewTab(App, engine, clock, Workspace, Window, space, origin.Spelling);
+            return Navigate(new(Window, pageId, new("", true, "", "", 0, false, 0, 0), IsForeground: true,
+                HasPrivateCredentialChannel: true, PasswordsHandledElsewhere: false, HasTrustedInput: true,
+                new HashSet<SpaceAccessAssignment>()), origin, "first-document");
+        }
+
+        internal LoginPageContext Navigate(LoginPageContext context, CredentialOrigin origin, string documentId) {
+            App.Report(engine, new NavigationCommitted(context.PageId, origin.Spelling, SameDocument: false));
+            App.Report(engine, new PageStateChanged(context.PageId, Showing(origin.Spelling) with {
+                Security = PageSecurityFacts.Unknown with { CryptographicScheme = true, ConnectionJudged = true }
+            }));
+            return context with { Frame = new(documentId, true, origin.Scheme, origin.Host, origin.Port, false, 0, 0) };
+        }
+
+        public void Dispose() {
+            Session.Dispose();
+            App.Dispose();
+            Profile.Dispose();
+        }
+
+        #endregion
+    }
+
+    #endregion
+}

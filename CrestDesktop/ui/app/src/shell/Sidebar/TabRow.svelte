@@ -4,10 +4,12 @@
     import type { Session } from "../../Session";
     import { PreviewState } from "../PreviewState.svelte";
     import type { SidebarElements } from "./SidebarElements";
+    import type { SidebarModel } from "./SidebarModel.svelte";
 
     interface TabRowProps {
         readonly preview?: PreviewState;
         readonly session: Session;
+        readonly sidebar?: SidebarModel;
         readonly tab: TabState;
         readonly pageId: string | null;
         /** Whether the tab is resident without a page: one of Crest's own views holds it, or it is the practice's. */
@@ -57,6 +59,7 @@
 
     let {
         session,
+        sidebar,
         tab,
         pageId,
         resident,
@@ -92,6 +95,9 @@
     const model = new TabRowModel(
         untrack(() => session),
         {
+            get sidebar() {
+                return sidebar;
+            },
             get tab() {
                 return tab;
             },
@@ -125,6 +131,7 @@
     role="button"
     tabindex="0"
     class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
+    class:favicon-returns={model.faviconReturns}
     style={SidebarRowMotion.placement(depth, inSplit)}
     style:--status-icon-size="{model.iconSize}px"
     data-row={row?.id}
@@ -134,6 +141,7 @@
     aria-selected={held}
     onpointerdown={onPress}
     onclick={renaming ? undefined : (event) => model.click(event)}
+    ondblclick={renaming ? undefined : (event) => model.doubleClick(event)}
     onkeydown={(event) => model.keyDown(event)}
     onauxclick={(event) => model.auxClick(event)}
     oncontextmenu={onContextMenu}
@@ -144,6 +152,9 @@
     {/if}
     <TabStatusSurfaces {status} />
     <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    {#if model.showsSavedLocation}
+        <span class="saved-location-indicator" title={model.savedLocationHint} aria-hidden="true">/</span>
+    {/if}
     <TabStatusBadge {status} />
     {#if renaming}
         <RenameField initial={tab.displayTitle} placeholder={model.renamePlaceholder} onDone={onRenamed} />
@@ -159,3 +170,13 @@
         <SymbolIcon name="xmark" size={12} />
     </button>
 </div>
+
+<style>
+    .saved-location-indicator {
+        color: var(--fg-secondary);
+    }
+
+    .favicon-returns > :global(.tab-icon) {
+        cursor: pointer;
+    }
+</style>
