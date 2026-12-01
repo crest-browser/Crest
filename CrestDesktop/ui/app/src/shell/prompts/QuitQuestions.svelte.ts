@@ -103,7 +103,7 @@ export class QuitQuestions {
                     const message = messageOfRejection(error.rejection);
                     if (message) WindowNotices.shared.postFailure(message);
                 }
-            }
+            } else console.error(error);
         } finally {
             if (this.answering === question) this.answering = null;
         }
