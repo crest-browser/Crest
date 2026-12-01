@@ -85,14 +85,13 @@ export class WindowEngineReports extends EnginePresentationResponder {
         });
         $effect(() => {
             const model = source.session.state;
+            const live = [...model.pages.values()].filter((page) => page.phase.holdsEnginePage);
             untrack(() => {
                 const { session } = source;
                 if (!session.shell) return;
-                const pages = [...model.pages.values()].filter(
-                    (candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage,
-                );
+                const pages = live.filter((candidate) => candidate.workspaceId === session.workspaceId);
                 BlockedPopups.shared.synchronizePages(session.core, pages, model.sitePermissionRevision);
-                PageMediaSessions.shared.follow(session.core, pages);
+                PageMediaSessions.shared.follow(session.core, live);
             });
         });
     }
