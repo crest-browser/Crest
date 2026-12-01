@@ -1751,14 +1751,14 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   if (!reader.ok() || tag >= std::variant_size_v<engine::EnginePresentation>) {
     return;
   }
-  const bool content = IsPresentation<engine::ContentMessagePosted,
-                                      engine::ContentScriptEvaluated,
-                                      engine::PageScriptEvaluated>(tag);
+  const bool content_event = IsPresentation<engine::ContentMessagePosted,
+                                            engine::ContentScriptEvaluated,
+                                            engine::PageScriptEvaluated>(tag);
   const bool login_enabled = host->LoginDevelopmentEnabled();
   const bool login_lifecycle = login_enabled &&
       IsPresentation<engine::PageViewReady, engine::PageNavigationStarted,
                      engine::PageRendererGone, engine::PagePasswordControlChanged>(tag);
-  if (!content && !login_lifecycle) {
+  if (!content_event && !login_lifecycle) {
     const std::vector<uint8_t> bytes(presentation, presentation + length);
     for (DesktopBridge* bridge : host->bridges_) {
       bridge->Presentation(bytes);

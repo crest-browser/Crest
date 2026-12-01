@@ -10,6 +10,7 @@
 #include "base/files/file_path.h"
 #include "base/native_library.h"
 #include "chrome/browser/ui/crest/crest_engine.h"
+#include "chrome/browser/ui/crest/crest_engine_contract.h"
 
 namespace crest {
 
