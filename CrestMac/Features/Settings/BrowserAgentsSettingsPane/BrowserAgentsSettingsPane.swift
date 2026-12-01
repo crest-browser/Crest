@@ -72,22 +72,27 @@ struct BrowserAgentsSettingsPane: View {
     /// helper's path changes every launch.
     private var isTranslocated: Bool { helper.contains("/AppTranslocation/") }
 
+    /// The person's own session.
+    private var workspace: WorkspaceModel? {
+        core.state.workspaces.values.first { $0.kind.keepsAppPreferences }
+    }
+
     /// The Spaces of the person's own session that are not being deleted,
     /// which are the only ones agents may be allowed to reach.
     private var spaces: [SpaceModel] {
-        guard let workspace = core.state.workspaces.values.first(where: { $0.kind.keepsAppPreferences }) else {
-            return []
-        }
+        guard let workspace else { return [] }
         let deleting = Set(workspace.spaceDeletions.map(\.spaceID))
         return workspace.spaces.models.filter { !deleting.contains($0.id) }
     }
 
-    /// The groups of Spaces agents reach, each with the primary that holds
-    /// what agents may do in all of its Spaces' pages, which come in order.
+    /// The groups of Spaces agents reach, each with the Space agents reach
+    /// it through, its primary, which holds what agents may do in all of its
+    /// Spaces' pages, which come in order.
     private var reachedGroups: [(primaryID: UUID, spaces: [SpaceModel])] {
+        guard let workspace else { return [] }
         var groups: [(primaryID: UUID, spaces: [SpaceModel])] = []
         for space in spaces {
-            let primaryID = space.membership?.primaryID ?? space.id
+            let primaryID = workspace.recordsOwnerID(of: space)
             guard preferences.spaceIDs.contains(primaryID) else { continue }
             if let index = groups.firstIndex(where: { $0.primaryID == primaryID }) {
                 groups[index].spaces.append(space)

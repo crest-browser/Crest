@@ -249,13 +249,13 @@ extension BrowserMacAgents {
     }
 
     /// The Space whose choice of what agents may do holds for tab `tabID`'s
-    /// pages: the primary of its Space's group, which agents reach the whole
-    /// group through, or nil for a tab no Space of the person's own session
-    /// holds.
+    /// pages: the one agents reach its Space through, its group's primary
+    /// unless that is being deleted, or nil for a tab no Space of the
+    /// person's own session holds.
     func choosingSpace(ofTab tabID: UUID) -> UUID? {
         for workspace in core.state.workspaces.values where workspace.kind.keepsAppPreferences {
             for space in workspace.spaces.models where space.tabs.model(tabID) != nil {
-                return space.membership?.primaryID ?? space.id
+                return workspace.recordsOwnerID(of: space)
             }
         }
         return nil
