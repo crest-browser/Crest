@@ -23,6 +23,7 @@ export class SessionRecoveryModel {
     // #region Static Variables
 
     private static readonly textFormat = TextFormat.shared;
+    private static readonly restoreTimeout = 30_000;
     private static readonly dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
     // #endregion
@@ -93,7 +94,7 @@ export class SessionRecoveryModel {
     }
 
     public askToRestore(): void {
-        this.confirmsRestore = true;
+        if (!this.working && this.offersRestore) this.confirmsRestore = true;
     }
 
     public cancelRestore(): void {
@@ -102,11 +103,16 @@ export class SessionRecoveryModel {
 
     /** Puts the checkpoint in place of the session file, then tries the launch again; a refusal says why. */
     public async restore(): Promise<void> {
+        if (this.working || !this.confirmsRestore) return;
         this.confirmsRestore = false;
         this.recoveryError = null;
         this.working = true;
         try {
-            await CrestCore.restoreRecoveryCheckpoint(this.failure.shell, this.failure.configuration);
+            await CrestCore.restoreRecoveryCheckpoint(
+                this.failure.shell,
+                this.failure.configuration,
+                AbortSignal.timeout(SessionRecoveryModel.restoreTimeout),
+            );
         } catch (error: unknown) {
             this.working = false;
             this.recoveryError =
@@ -118,6 +124,7 @@ export class SessionRecoveryModel {
     }
 
     public retry(): void {
+        if (this.working) return;
         this.recoveryError = null;
         this.working = true;
         this.launch.retry();

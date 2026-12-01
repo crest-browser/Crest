@@ -1,4 +1,5 @@
 import { AppPreferencesOf } from "@crest/contracts";
+import { CoreFailure, CoreStatus } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
@@ -67,7 +68,13 @@ export class Quitting {
         const shell = this.session.shell;
         if (!shell) return;
         // The shell has a close to hold only after the native close arrives.
-        await shell.holdClose();
+        try {
+            const held = await shell.holdClose();
+            if (held.status !== CoreStatus.ok) throw new CoreFailure(held.status, "Holding the closing window");
+        } catch (error) {
+            await shell.cancelClose().catch(() => undefined);
+            throw error;
+        }
         await this.quit();
     }
 
@@ -84,7 +91,8 @@ export class Quitting {
         let quitSent = false;
         try {
             if (await this.ask()) {
-                await shell.quit();
+                const reply = await shell.quit();
+                if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, "Quitting Crest");
                 quitSent = true;
             }
         } finally {
