@@ -264,6 +264,8 @@
                                             class="quiet-button zoom-value"
                                             disabled={!nav.zoom?.canReset}
                                             title={ShortcutCommand.actualSize.title}
+                                            aria-label={ShortcutCommand.actualSize.title}
+                                            {...{ "aria-description": `${nav.zoom?.percentage}%` }}
                                             onclick={() =>
                                                 model.actions.command(ShortcutCommand.actualSize, content.target)}
                                         >

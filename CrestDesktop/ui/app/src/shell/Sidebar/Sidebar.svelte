@@ -304,61 +304,63 @@
         </section>
     {/snippet}
     {#snippet content()}
-        {#if !practice}
-            <PinnedExtensionStrip
-                {session}
-                menus={model.menus.presenter}
-                space={pageSpace}
-                pageId={page?.id ?? null}
-                pageKey={model.extensionPageKey}
-                live={view.live}
-            />
-        {/if}
-        {#if view.showsPins}
-            <PinnedGrid
-                appearance={session.appearance}
-                className="pinned-grid"
-                count={view.pinSlotCount}
-                data-list-section={TabPlacement.pinned.name}
-                data-list-folder=""
-            >
-                {#each view.pinnedTabs as tab (tab.id)}
-                    {#if view.gapAt(TabPlacement.pinned, null, tab.id)}
+        <div class="sidebar-pinned-band">
+            {#if !practice}
+                <PinnedExtensionStrip
+                    {session}
+                    menus={model.menus.presenter}
+                    space={pageSpace}
+                    pageId={page?.id ?? null}
+                    pageKey={model.extensionPageKey}
+                    live={view.live}
+                />
+            {/if}
+            {#if view.showsPins}
+                <PinnedGrid
+                    appearance={session.appearance}
+                    className="pinned-grid"
+                    count={view.pinSlotCount}
+                    data-list-section={TabPlacement.pinned.name}
+                    data-list-folder=""
+                >
+                    {#each view.pinnedTabs as tab (tab.id)}
+                        {#if view.gapAt(TabPlacement.pinned, null, tab.id)}
+                            <div class="pin-gap" aria-hidden="true"></div>
+                        {/if}
+                        {@const pageId = pagesByTab.get(tab.id) ?? null}
+                        {@const loaded = view.isTabLoaded(tab.id)}
+                        <!-- The card says what the tile is, where the person keeps previews. -->
+                        <div
+                            role="option"
+                            tabindex="-1"
+                            class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(SidebarItem.tab(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}`}
+                            data-row={tab.id}
+                            data-motion-tab={tab.id}
+                            data-before-tab={tab.id}
+                            {@attach model.owner.elements.mount(SidebarItem.tab(tab.id))}
+                            aria-label={tab.displayTitle}
+                            aria-busy={model.tabLoading(pageId) || undefined}
+                            {...{ "aria-description": model.pinnedDescription(loaded, pageId) }}
+                            aria-current={tab.id === view.shownTabId ? "page" : undefined}
+                            aria-selected={view.announcedSelected(SidebarItem.tab(tab.id), tab.id === view.shownTabId)}
+                            onkeydown={(event) => model.pressPinnedKey(event)}
+                            onpointerdown={(event) => model.input.press(SidebarItem.tab(tab.id), event)}
+                            onclick={(event) => model.activateTab(tab.id, event)}
+                            ondblclick={(event) => model.returnToSavedLocation(tab.id, event)}
+                            onauxclick={(event) => model.pinnedAuxClick(tab, event)}
+                            oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
+                            {...PreviewState.shared.rowEvents(tab.id)}
+                            title={model.tileTitle(tab)}
+                        >
+                            <PinnedTileFace {session} {tab} {pageId} />
+                        </div>
+                    {/each}
+                    {#if view.gapAt(TabPlacement.pinned, null, null)}
                         <div class="pin-gap" aria-hidden="true"></div>
                     {/if}
-                    {@const pageId = pagesByTab.get(tab.id) ?? null}
-                    {@const loaded = view.isTabLoaded(tab.id)}
-                    <!-- The card says what the tile is, where the person keeps previews. -->
-                    <div
-                        role="option"
-                        tabindex="-1"
-                        class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(SidebarItem.tab(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}`}
-                        data-row={tab.id}
-                        data-motion-tab={tab.id}
-                        data-before-tab={tab.id}
-                        {@attach model.owner.elements.mount(SidebarItem.tab(tab.id))}
-                        aria-label={tab.displayTitle}
-                        aria-busy={model.tabLoading(pageId) || undefined}
-                        {...{ "aria-description": model.pinnedDescription(loaded, pageId) }}
-                        aria-current={tab.id === view.shownTabId ? "page" : undefined}
-                        aria-selected={view.announcedSelected(SidebarItem.tab(tab.id), tab.id === view.shownTabId)}
-                        onkeydown={(event) => model.pressPinnedKey(event)}
-                        onpointerdown={(event) => model.input.press(SidebarItem.tab(tab.id), event)}
-                        onclick={(event) => model.activateTab(tab.id, event)}
-                        ondblclick={(event) => model.returnToSavedLocation(tab.id, event)}
-                        onauxclick={(event) => model.pinnedAuxClick(tab, event)}
-                        oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
-                        {...PreviewState.shared.rowEvents(tab.id)}
-                        title={model.tileTitle(tab)}
-                    >
-                        <PinnedTileFace {session} {tab} {pageId} />
-                    </div>
-                {/each}
-                {#if view.gapAt(TabPlacement.pinned, null, null)}
-                    <div class="pin-gap" aria-hidden="true"></div>
-                {/if}
-            </PinnedGrid>
-        {/if}
+                </PinnedGrid>
+            {/if}
+        </div>
 
         <!-- The practice names its saved tabs under a caption, where the window's sidebar has the Space's header. -->
         {#if practice}
@@ -612,3 +614,18 @@
         {/snippet}
     </TabPreviewLayer>
 {/if}
+
+<style>
+    .sidebar-pinned-band {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: var(--crest-space-small);
+        margin-inline: calc(-1 * var(--crest-space-small));
+        padding-inline: var(--crest-space-small);
+    }
+
+    .sidebar-pinned-band:empty {
+        display: none;
+    }
+</style>

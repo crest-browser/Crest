@@ -96,6 +96,9 @@ public sealed partial class BrowserContractsTests {
         device.Send(new TogglePin(device.Workspace, subSpace, first));
         Assert.Equal([.. pins, first], Pinned(primary));
         Assert.Equal([hidden], Pinned(subSpace));
+        var sidebar = Assert.Single(device.Query(new SharedPinSidebars(device.Workspace)));
+        Assert.Equal(subSpace, sidebar.Id);
+        Assert.Equal([.. pins, first], sidebar.Tabs.Where(tab => tab.IsPinned).Select(tab => tab.Id));
         Assert.DoesNotContain(device.Authority.Current.Space(subSpace)!.Tabs, tab => tab.Id == first);
         Assert.Equal(first, device.Tab(window, subSpace));
         Assert.IsType<PinnedTabsFull>(Assert.Throws<Rejected>(() =>
@@ -110,6 +113,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Empty(device.Authority.Current.Space(subSpace)!.History);
 
         device.Send(new SetSeparatePinnedTabs(device.Workspace, subSpace, Separates: true));
+        Assert.Empty(device.Query(new SharedPinSidebars(device.Workspace)));
         Assert.True(device.Authority.Current.Space(primary)!.Settings.SeparatesPinnedTabs);
         Assert.NotEqual(pins[0], device.Tab(window, subSpace));
         device.Send(new TogglePin(device.Workspace, subSpace, second));

@@ -61,14 +61,10 @@ export class WindowSpaceState {
     public readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
     /** The workspace’s Spaces in pager order. */
-    public readonly spaces = $derived(
-        (this.workspace?.order ?? [])
-            .map((id) => this.workspace?.spaces.get(id))
-            .filter((space): space is SpaceState => !!space),
-    );
+    public readonly spaces = $derived.by(() => this.contents.spaces);
 
     /** The Space the core shows in this window. */
-    public readonly space = $derived(this.window ? this.workspace?.spaces.get(this.window.shownSpaceId) : undefined);
+    public readonly space = $derived.by(() => this.contents.space);
 
     /** The identity of the current Space. */
     private readonly shownSpaceId = $derived(this.space?.id ?? null);

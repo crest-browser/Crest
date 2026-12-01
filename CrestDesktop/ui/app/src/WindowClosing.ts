@@ -10,6 +10,7 @@ import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-cl
 
 import type { Session } from "./Session";
 import { Quitting } from "./shell/Quitting";
+import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
 
 /**
  * However a window is asked to close (its button, Alt+F4, the taskbar), the
@@ -62,9 +63,7 @@ export class WindowClosing {
     }
 
     private async releaseWindow(remember: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
-        // Dispatch every step even if one page's reply is lost. The host
-        // processes these requests in the order the interface sends them.
-        void this.releasePages(pages);
+        await this.releasePages(pages, remember ? [] : stack.map((id) => id.toLowerCase()));
         await this.session.core.send(
             remember
                 ? RememberWindowsForLaunch({ windowIds: stack.map((id) => id.toLowerCase()) })
@@ -177,11 +176,17 @@ export class WindowClosing {
 
     // #region Actions - Pages
 
-    private async releasePages(pages: readonly string[]): Promise<void> {
+    private async releasePages(pages: readonly string[], stack: readonly string[]): Promise<void> {
         await Promise.allSettled(
-            pages.map((pageId) =>
-                this.session.core.send(ReleasePage({ pageId: pageId.toLowerCase(), keepsState: false })),
-            ),
+            pages.map(async (id) => {
+                const pageId = id.toLowerCase();
+                if (
+                    stack.length &&
+                    (await WindowPagePlacement.handBack(this.session, pageId, stack).catch(() => false))
+                )
+                    return;
+                await this.session.core.send(ReleasePage({ pageId, keepsState: false }));
+            }),
         );
     }
 
