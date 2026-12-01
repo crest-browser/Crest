@@ -87,6 +87,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-hide-link-previews-under-overlays",
+      "category": "fixed",
+      "message": "Link previews stay hidden while a window menu, question or other overlay is open.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

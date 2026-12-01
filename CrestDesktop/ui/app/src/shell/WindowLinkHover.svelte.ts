@@ -55,6 +55,7 @@ export class WindowLinkHover extends EnginePresentationResponder {
 
     // #region Variables
 
+    private readonly dismissal: LinkHoverDismissalSource;
     private published = $state.raw<ReadonlyMap<string, LinkHoverSnapshot>>(new Map());
     private readonly pending = new Map<string, PendingHover>();
     private ticket = 0;
@@ -66,6 +67,7 @@ export class WindowLinkHover extends EnginePresentationResponder {
     /** Watches window input, focus, and navigation overlays so stale previews clear immediately. */
     public constructor(dismissal: LinkHoverDismissalSource) {
         super();
+        this.dismissal = dismissal;
         $effect(() => {
             const clearAll = (): void => this.clear();
             const onMove = (event: PointerEvent): void => {
@@ -99,7 +101,7 @@ export class WindowLinkHover extends EnginePresentationResponder {
 
     /** The visible link hover preview for `pageId`, or null when hidden or waiting out its delay. */
     public stateFor(pageId: string): LinkHoverSnapshot | null {
-        return this.published.get(pageId) ?? null;
+        return this.dismissal.overlayActive ? null : (this.published.get(pageId) ?? null);
     }
 
     // #endregion
@@ -134,7 +136,7 @@ export class WindowLinkHover extends EnginePresentationResponder {
     /** Records a hovered link for `pageId`, scheduling reveal and expansion, or clears when null. */
     public receive(pageId: string, url: string | null): void {
         const destination = LinkHoverDestination.parse(url);
-        if (!destination) {
+        if (!destination || this.dismissal.overlayActive) {
             this.clear(pageId);
             return;
         }
