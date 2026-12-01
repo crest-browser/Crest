@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xb9, 0xda, 0x3a, 0x06, 0x6e, 0x45, 0x9a, 0x0f, 0xd0, 0x30, 0xde, 0x44, 0xcd, 0x0b, 0x30, 0xef, 0x49, 0xd4, 0xcf, 0xa0, 0xbb, 0x87, 0xa0, 0x1b, 0x7d, 0xc0, 0x39, 0x6a, 0xbf, 0x82, 0x6d, 0x8c);
+export const fingerprint = Uint8Array.of(0xd9, 0xaf, 0x86, 0x73, 0x7b, 0x28, 0x5a, 0xa0, 0x42, 0xd1, 0x2e, 0x18, 0x1f, 0xc2, 0x38, 0xe3, 0x51, 0x65, 0xcc, 0x44, 0x78, 0xc4, 0x49, 0xb3, 0x85, 0x2a, 0xec, 0xbc, 0x7b, 0xb8, 0x5a, 0x6f);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -18620,6 +18620,7 @@ export interface PageContentMenu {
     readonly pageId: string;
     readonly linkUrl: string | null;
     readonly selectionText: string | null;
+    readonly isMainFrame: boolean;
 }
 export function PageContentMenu(fields: Omit<PageContentMenu, "$kind">): PageContentMenu {
     return { $kind: "PageContentMenu", ...fields };
@@ -45254,7 +45255,8 @@ export function readPageContentMenu(reader: WireReader): PageContentMenu {
     const pageId = reader.readGuid();
     const linkUrl = (reader.readPresence() ? reader.readString() : null);
     const selectionText = (reader.readPresence() ? reader.readString() : null);
-    return { $kind: "PageContentMenu", windowId, pageId, linkUrl, selectionText };
+    const isMainFrame = reader.readBool();
+    return { $kind: "PageContentMenu", windowId, pageId, linkUrl, selectionText, isMainFrame };
 }
 export function writePageContentMenu(writer: WireWriter, value: PageContentMenu): void {
     if (value.windowId !== null && value.windowId !== undefined) {
@@ -45276,6 +45278,7 @@ export function writePageContentMenu(writer: WireWriter, value: PageContentMenu)
     } else {
         writer.writePresence(false);
     }
+    writer.writeBool(value.isMainFrame);
 }
 
 export function readPageContentMenuAnswer(reader: WireReader): PageContentMenuAnswer {

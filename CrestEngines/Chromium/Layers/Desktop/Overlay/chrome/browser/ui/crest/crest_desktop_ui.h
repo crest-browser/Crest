@@ -95,7 +95,8 @@ class CrestDesktopUI : public content::WebUIController {
 //
 // A page's context menu is the interface's to draw, as the Mac puts Crest's
 // rows around Chromium's: it arrives as crestPageMenu(token, page, params,
-// items), Chromium's rows each with a token of their own, and the interface
+// items), with params.isMainFrame identifying a main-frame menu and
+// Chromium's rows each with a token of their own. The interface
 // answers with the op "pageMenu" (token, and the chosen row's token or empty
 // for none), which runs the row in Chromium. Alt pressed and let go on its own
 // arrives as crestShortcut("showAppMenu"). The op "editPage" runs an edit

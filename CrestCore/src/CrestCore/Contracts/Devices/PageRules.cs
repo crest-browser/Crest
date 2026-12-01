@@ -37,6 +37,9 @@ internal sealed class PageRules {
     /// the opener's interface hands it over.
     internal bool TracksOfferedWindowHandoffs { get; }
 
+    /// Whether an element picker opened from a context menu can reach only the main frame.
+    internal bool RequiresMainFrameForElementPicker { get; }
+
     #endregion
 
     #region Constructors
@@ -48,13 +51,15 @@ internal sealed class PageRules {
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
         bool startsAtDefaultZoom,
-        bool tracksOfferedWindowHandoffs) {
+        bool tracksOfferedWindowHandoffs,
+        bool requiresMainFrameForElementPicker) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
+        RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
     }
 
     #endregion

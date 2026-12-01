@@ -153,6 +153,7 @@ export interface ShellPageMenuParamsPayload {
     readonly misspelledWord: string;
     readonly pageUrl: string;
     readonly frameUrl: string;
+    readonly isMainFrame: boolean;
 }
 
 /** One of Chromium's rows in a page's context menu, as the shell sends it (`RowsOf` in `crest_page_menu.cc`). */
@@ -187,6 +188,7 @@ export interface ShellPageMenuParams {
     readonly misspelledWord: string;
     readonly pageUrl: string;
     readonly frameUrl: string;
+    readonly isMainFrame: boolean;
 }
 
 /**

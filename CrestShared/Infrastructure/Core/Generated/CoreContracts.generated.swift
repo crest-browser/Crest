@@ -9143,6 +9143,7 @@ struct PageContentMenu: Query, Equatable, Sendable {
     let pageID: UUID
     let linkURL: String?
     let selectionText: String?
+    let isMainFrame: Bool
 }
 
 struct PageContentMenuAnswer: Equatable, Sendable {

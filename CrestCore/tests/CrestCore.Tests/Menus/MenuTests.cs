@@ -54,7 +54,7 @@ public sealed partial class BrowserContractsTests {
         public static MenuFixture Build(DevicePlatform? platform = null, RecordingEngine? binding = null) {
             var session = TwoSpaceSession();
             var device = new TestDevice(session, platform: platform);
-            if (binding is not null) device.Register(binding, EngineCapability.BeforeUnload);
+            if (binding is not null) device.Register(binding, EngineCapability.BeforeUnload, EngineCapability.ContentBlocking);
             var space = SpaceId(session["spaces"]![0]!);
             var saved = TabId(session["spaces"]![0]!, 0);
             var window = device.Open(space, (space, saved));
@@ -560,7 +560,7 @@ public sealed partial class BrowserContractsTests {
         static IReadOnlyList<MenuChoice> Leading(PageContentMenuAnswer answer) => [.. Choosable(answer.Leading).Select(row => row.Choice)];
 
         using (var mac = MenuFixture.Build()) {
-            var answer = mac.Device.Query(new PageContentMenu(mac.Window, mac.Page, link, "crest"));
+            var answer = mac.Device.Query(new PageContentMenu(mac.Window, mac.Page, link, "crest", IsMainFrame: true));
             Assert.True(answer.LeadsWithNewTab);
             Assert.Equal([
                 new PageContentMenuChoice(mac.Page, link, "crest", PageContentMenuAction.Peek),
@@ -576,12 +576,14 @@ public sealed partial class BrowserContractsTests {
             var quick = Assert.IsType<PlatformActionRequested>(Assert.Single(mac.Choose(Leading(answer)[2])));
             Assert.Equal(new OpenQuickWindow(mac.OtherSpace, link), quick.Action);
 
-            var other = mac.Device.Query(new PageContentMenu(mac.Window, mac.Page, "javascript:alert(1)", SelectionText: " "));
+            var other = mac.Device.Query(new PageContentMenu(mac.Window, mac.Page, "javascript:alert(1)", SelectionText: " ",
+                IsMainFrame: true));
             Assert.Empty(other.Leading);
             Assert.Empty(mac.Choose(new PageContentMenuChoice(mac.Page, "javascript:alert(1)", null, PageContentMenuAction.Peek)));
         }
-        using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
-            var answer = windows.Device.Query(new PageContentMenu(windows.Window, windows.Page, link, SelectionText: null));
+        using (var windows = MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine())) {
+            var query = new PageContentMenu(windows.Window, windows.Page, link, SelectionText: null, IsMainFrame: true);
+            var answer = windows.Device.Query(query);
             Assert.Equal([
                 new PageContentMenuChoice(windows.Page, link, null, PageContentMenuAction.Peek),
                 new PageContentMenuChoice(windows.Page, link, null, PageContentMenuAction.SplitView),
@@ -590,6 +592,11 @@ public sealed partial class BrowserContractsTests {
             var quick = Assert.IsType<PlatformActionRequested>(Assert.Single(
                 windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace))));
             Assert.Equal(new OpenQuickWindow(windows.OtherSpace, link), quick.Action);
+            Assert.Equal(new PageContentMenuChoice(windows.Page, link, null, PageContentMenuAction.BlockElement),
+                Assert.Single(Choosable(answer.Trailing)).Choice);
+            var iframe = windows.Device.Query(query with { IsMainFrame = false });
+            Assert.Empty(iframe.Trailing);
+            Assert.Equal(Leading(answer), Leading(iframe));
         }
     }
 
