@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-tab-drop-settles-immediately",
+      "category": "fixed",
+      "message": "Sidebar tabs settle into place as soon as you drop them.",
+      "platforms": ["mac"]
+    }
+  ]
+}
