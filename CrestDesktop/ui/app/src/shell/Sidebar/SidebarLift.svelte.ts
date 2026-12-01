@@ -528,6 +528,7 @@ export class SidebarLift {
         if (this.gesture !== own) return;
         const { current, plan, pressScope } = this;
         let landed = false;
+        let stopFollowing: (() => void) | undefined;
         try {
             if (!current || !plan || !pressScope) return;
             const { aim } = current;
@@ -536,8 +537,11 @@ export class SidebarLift {
             if (!aim || refusal || !this.sourceIsPresent()) return;
 
             this.placing = true;
-            this.beforePlacement = SidebarLiftGeometry.drawnOf(this.shownPage);
             const { core, workspaceId, windowId } = this.session;
+            // A batch updates the read model before Svelte moves the rows in the DOM.
+            stopFollowing = core.state.subscribe((_changes, updated) => {
+                if (this.gesture === own && updated) this.beforePlacement = SidebarLiftGeometry.drawnOf(this.shownPage);
+            });
             const changes = await core.send(
                 PlaceSidebarLift({
                     workspaceId,
@@ -547,6 +551,7 @@ export class SidebarLift {
                     destination: aim.destination,
                 }),
             );
+            stopFollowing();
             if (this.gesture !== own) return;
             if (current.item.carried) {
                 const copies = new SidebarLiftCopies(workspaceId).collect(changes);
@@ -558,6 +563,7 @@ export class SidebarLift {
             if (!(error instanceof CoreRejection)) throw error;
             if (this.gesture === own) this.tell(error.rejection);
         } finally {
+            stopFollowing?.();
             this.finish(own, !landed);
         }
     }
@@ -599,7 +605,7 @@ export class SidebarLift {
         if (this.gesture !== own || !this.pressScope) return;
         const lift = this.current;
         const page = this.shownPage;
-        const before = lift ? (this.beforePlacement ?? SidebarLiftGeometry.drawnOf(page)) : null;
+        const before = lift ? (!returns && this.beforePlacement) || SidebarLiftGeometry.drawnOf(page) : null;
         const preview = this.previewLayer?.querySelector<HTMLElement>(".lift-preview");
         const bounds = preview?.getBoundingClientRect();
         const layer = bounds && preview && !Timed.reducesMotion() ? (preview.cloneNode(true) as HTMLElement) : null;
