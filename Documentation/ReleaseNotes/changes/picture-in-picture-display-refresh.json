@@ -3,7 +3,7 @@
     {
       "id": "picture-in-picture-display-refresh",
       "category": "fixed",
-      "message": "Picture in Picture keeps showing the video as you switch macOS desktops.",
+      "message": "Picture in Picture shows the video when you reopen it or switch macOS desktops.",
       "platforms": ["mac"]
     },
     {
