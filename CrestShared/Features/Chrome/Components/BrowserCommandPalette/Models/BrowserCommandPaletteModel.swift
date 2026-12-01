@@ -576,7 +576,7 @@ final class BrowserCommandPaletteModel {
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
-            remote: remote)
+            remote: remote, pageFacts: nil)
         return LocalizedPaletteMatches(
             match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
