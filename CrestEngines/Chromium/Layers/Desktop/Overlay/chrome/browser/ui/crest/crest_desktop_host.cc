@@ -57,6 +57,7 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -102,6 +103,20 @@ constexpr char kLoginSwitch[] = "crest-develop-login-vault";
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
 constexpr size_t kMaximumCosmeticAnswer = 4 * 1024 * 1024;
+
+// A document that received a vault secret can show it in ordinary text or
+// include it in a scripted copy. This follows the document into back/forward
+// cache and survives same-document navigation.
+class FilledLoginDocument final
+    : public content::DocumentUserData<FilledLoginDocument> {
+ private:
+  friend class content::DocumentUserData<FilledLoginDocument>;
+  explicit FilledLoginDocument(content::RenderFrameHost* frame)
+      : DocumentUserData(frame) {}
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+
+DOCUMENT_USER_DATA_KEY_IMPL(FilledLoginDocument);
 
 template <typename... Presentations>
 bool IsPresentation(uint32_t tag) {
@@ -1352,6 +1367,10 @@ CoreReply DesktopHost::PickPageElement(DesktopBridge* sender,
                                     .frame_id = frame})));
 }
 
+bool DesktopHost::HasFilledLogin(content::WebContents& contents) const {
+  return FilledLoginDocument::GetForCurrentDocument(contents.GetPrimaryMainFrame()) != nullptr;
+}
+
 void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   if (!LoginDevelopmentEnabled() || !app_ || page.is_private() ||
       !page.web_contents() || !frame || frame->kind() != WindowKind::kBrowser ||
@@ -1752,6 +1771,10 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
             *target.page, target.frame,
             "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
                 JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
+        if (accepted) {
+          FilledLoginDocument::CreateForCurrentDocument(
+              target.page->web_contents()->GetPrimaryMainFrame());
+        }
         return accepted ? CREST_OK : CREST_INVALID_STATE;
       });
   login.validating_save = false;

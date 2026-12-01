@@ -288,6 +288,8 @@ class DesktopHost : public EngineBinding::Shell {
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);
   bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
+  // Whether the visible document has had a vault secret sent to its renderer.
+  bool HasFilledLogin(content::WebContents& contents) const;
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
   // app has the storage directory open then.

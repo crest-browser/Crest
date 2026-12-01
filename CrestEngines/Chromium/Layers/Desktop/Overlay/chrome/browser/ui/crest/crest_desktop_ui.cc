@@ -1448,12 +1448,13 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         {"selectAll", &content::WebContents::SelectAll},
     };
     const std::string command = StringAt(arguments, 2);
-    if (host.LoginDevelopmentEnabled() && (command == "cut" || command == "copy")) {
-      return {CREST_INVALID_ARGUMENT, {}};
-    }
     const auto* edit = std::ranges::find_if(kEdits, [&command](const auto& entry) { return entry.first == command; });
     content::WebContents* contents = host.PageShownBy(this, StringAt(arguments, 3));
     if (edit == std::end(kEdits) || !contents) return {CREST_INVALID_ARGUMENT, {}};
+    if ((edit->second == &content::WebContents::Cut ||
+         edit->second == &content::WebContents::Copy) && host.HasFilledLogin(*contents)) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
     (contents->*(edit->second))();
     return {CREST_OK, {}};
   }
