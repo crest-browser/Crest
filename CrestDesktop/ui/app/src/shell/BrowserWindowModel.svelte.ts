@@ -275,7 +275,12 @@ export class BrowserWindowModel implements CardHost {
             },
         });
         const reader = new WindowReaderMode(opened, projection);
-        new WindowPrompts(opened, windowQuestions, downloads);
+        new WindowPrompts(
+            opened,
+            windowQuestions,
+            downloads,
+            (pageId) => projection.livePageIds.has(pageId) || windowPeek.commandPageId === pageId,
+        );
         const extensionPopups = new WindowExtensionPopups(opened, {
             get space() {
                 return contents.space;

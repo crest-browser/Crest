@@ -7181,6 +7181,36 @@ struct ExternalAddressVerdict: Equatable, Sendable {
     let accepted: Bool
 }
 
+struct ExternalApplicationButton: Equatable, Sendable {
+    let title: String
+    let choice: ExternalApplicationChoice
+    let isDefault: Bool
+    let answersEscape: Bool
+}
+
+struct ExternalApplicationHandoff: Query, Equatable, Sendable {
+    typealias Answer = ExternalApplicationPlan
+
+    let windowID: UUID
+    let pageID: UUID
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let destination: String
+    let choice: ExternalApplicationChoice?
+}
+
+struct ExternalApplicationPlan: Equatable, Sendable {
+    let opens: Bool
+    let prompt: ExternalApplicationPrompt?
+    let remember: DecideSitePermission?
+}
+
+struct ExternalApplicationPrompt: Equatable, Sendable {
+    let title: String
+    let detail: String
+    let buttons: [ExternalApplicationButton]
+}
+
 struct ExternalLinkPlacement: Equatable, Sendable {
     let spaceID: UUID?
     let opensQuickWindow: Bool
@@ -27216,6 +27246,44 @@ struct ExtensionSettingsLabel: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ExternalApplicationChoice`. A member's wire tag is its index in `all`.
+struct ExternalApplicationChoice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let open = ExternalApplicationChoice(tag: 0, name: "open")
+    static let alwaysAllow = ExternalApplicationChoice(tag: 1, name: "alwaysAllow")
+    static let cancel = ExternalApplicationChoice(tag: 2, name: "cancel")
+
+    static let all: [ExternalApplicationChoice] = [open, alwaysAllow, cancel]
+
+    static func named(_ name: String?) -> ExternalApplicationChoice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExternalApplicationChoice, rhs: ExternalApplicationChoice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
 /// The members of the core's `ExternalLinkDestination`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `space`, `withoutQuickWindows`.
 struct ExternalLinkDestination: Hashable, Sendable {
@@ -33765,6 +33833,31 @@ struct PromptLabel: Hashable, Sendable {
         name: "removedFromSpace",
         text: LocalizedStringResource("%@ and its data are removed from this Space only.")
     )
+    static let externalApplicationQuestion = PromptLabel(
+        tag: 36,
+        name: "externalApplicationQuestion",
+        text: LocalizedStringResource("Open this “%@” link in another app?")
+    )
+    static let externalApplicationDestination = PromptLabel(
+        tag: 37,
+        name: "externalApplicationDestination",
+        text: LocalizedStringResource("%@ wants to leave Crest and open %@.")
+    )
+    static let externalApplicationScope = PromptLabel(
+        tag: 38,
+        name: "externalApplicationScope",
+        text: LocalizedStringResource("%@ The choice belongs only to the %@ Space and can be changed in Settings > Site Permissions.")
+    )
+    static let openExternalApplication = PromptLabel(
+        tag: 39,
+        name: "openExternalApplication",
+        text: LocalizedStringResource("Open")
+    )
+    static let rememberExternalApplication = PromptLabel(
+        tag: 40,
+        name: "rememberExternalApplication",
+        text: LocalizedStringResource("Always Allow in %@")
+    )
 
     static let all: [PromptLabel] = [
         product,
@@ -33802,7 +33895,12 @@ struct PromptLabel: Hashable, Sendable {
         removeExtensionQuestion,
         removeFromSpace,
         removedFromGroup,
-        removedFromSpace
+        removedFromSpace,
+        externalApplicationQuestion,
+        externalApplicationDestination,
+        externalApplicationScope,
+        openExternalApplication,
+        rememberExternalApplication
     ]
 
     static func named(_ name: String?) -> PromptLabel? {

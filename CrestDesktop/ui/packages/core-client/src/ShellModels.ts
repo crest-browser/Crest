@@ -1,3 +1,4 @@
+import type { SiteOrigin } from "@crest/contracts";
 import type { CopiedLink } from "@crest/contracts";
 
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
@@ -307,7 +308,15 @@ export interface ShellSidePanel {
     readonly contentId: string;
 }
 
+export interface ShellExternalApplication {
+    readonly request: string;
+    readonly pageId: string;
+    readonly destination: string;
+    readonly origin: SiteOrigin;
+}
+
 export interface ShellCallbacks {
+    crestExternalApplication?: (request: string, pageId: string, destination: string, origin: SiteOrigin) => void;
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
     crestSidePanelsChanged?: () => void;

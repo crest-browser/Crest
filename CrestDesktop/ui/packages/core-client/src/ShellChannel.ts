@@ -3,6 +3,7 @@ import { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type {
     ShellCallbacks,
+    ShellExternalApplication,
     ShellFrame,
     ShellLinkBounds,
     ShellLinkPull,
@@ -42,6 +43,7 @@ export interface ShellHostReceiver {
     ): void;
     deliverNotice(message: string, kind: ShellNoticeKind): void;
     deliverWheel(wheel: ShellWheel): void;
+    deliverExternalApplication(offer: ShellExternalApplication): void;
     deliverOpenExternal(urls: readonly string[], stack: readonly string[]): void;
     deliverOpenAddresses(urls: readonly string[]): void;
     deliverUpdateProgress(received: number, total: number): void;
@@ -120,6 +122,8 @@ export class ShellChannel {
         this.host.crestEngineNotice = (message, kind) => receiver.deliverNotice(message, kind);
         this.host.crestWheel = (phase, momentumPhase, deltaX, deltaY, x, y, time) =>
             receiver.deliverWheel({ phase, momentumPhase, deltaX, deltaY, x, y, time });
+        this.host.crestExternalApplication = (request, pageId, destination, origin) =>
+            receiver.deliverExternalApplication({ request, pageId: pageId.toLowerCase(), destination, origin });
         this.host.crestOpenExternal = (urls, stack) => receiver.deliverOpenExternal(urls, stack);
         this.host.crestOpenAddresses = (urls) => receiver.deliverOpenAddresses(urls);
         this.host.crestUpdateProgress = (received, total) => receiver.deliverUpdateProgress(received, total);

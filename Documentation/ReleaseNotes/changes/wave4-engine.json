@@ -77,6 +77,12 @@
       "category": "improved",
       "message": "A Quick Window can open on Windows while no regular Crest window is open.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-external-application-links",
+      "category": "improved",
+      "message": "Open email, map, and other app links from Crest on Windows, with permission you can remember in each Space.",
+      "platforms": ["windows"]
     }
   ]
 }

@@ -237,16 +237,33 @@
                surface_embed::SurfaceEmbedHost::Create(render_frame_host,
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3,7 +3,7 @@
+@@ -3,7 +3,10 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/chrome_content_browser_client.h"
 -#if BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_desktop_host.h"
++#endif
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "chrome/browser/ui/crest/crest_request_filter.h"
  #endif
-@@ -3135,7 +3135,7 @@
+@@ -1340,3 +1343,13 @@
++#if BUILDFLAG(IS_WIN)
++  if (crest::IsEnabled()) {
++    if (!is_in_fenced_frame_tree) {
++      crest::DesktopHost::Get().RequestExternalApplication(
++          web_contents, url, initiating_origin, std::move(initiator_document));
++    }
++    return;
++  }
++#endif
++
+   bool is_allowlisted = false;
+   PolicyBlocklistService* service =
+       ChromePolicyBlocklistServiceFactory::GetForProfile(
+@@ -3135,7 +3148,7 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -255,7 +272,7 @@
    if (crest::IsEnabled() && process_type == switches::kRendererProcess)
      command_line->AppendSwitch("crest-control-plane");
  #endif
-@@ -5792,7 +5792,7 @@
+@@ -5792,7 +5805,7 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -264,7 +281,7 @@
    crest::AddNavigationThrottle(registry);
  #endif
  }
-@@ -6943,7 +6943,7 @@
+@@ -6943,7 +6956,7 @@
      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
      bool is_for_network_service) {

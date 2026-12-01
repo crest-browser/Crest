@@ -73,6 +73,26 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((window, work), (background.WindowId, background.SpaceId));
     }
 
+    [Fact]
+    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();
+        var offer = Guid.NewGuid();
+
+        app.Report(engine, new PageOffered(offer, ProfileId(spaceState), source, WindowId: null,
+            SpaceId: null, "mailto:person@example.com?subject=Example", Foreground: true));
+
+        Assert.Empty(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        Assert.Equal(tabs, CurrentTabs(app, workspace, space).Select(held => held.Id));
+        Assert.Contains(tab, tabs);
+    }
+
     /// A reloaded interface sees who still has to present each popup.
     [Fact]
     public void WindowsPopupHandoffSurvivesReloadAndReleasesPagesWhenTheirOwnerGoes() {

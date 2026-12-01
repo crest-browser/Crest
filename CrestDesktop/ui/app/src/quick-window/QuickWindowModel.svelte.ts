@@ -52,6 +52,8 @@ import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailure
 import { PageFullscreen } from "../shell/PageFullscreen";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { ExternalApplicationPrompts } from "../shell/prompts/ExternalApplicationPrompts.svelte";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
@@ -107,6 +109,7 @@ export class QuickWindowModel {
     public readonly extensionPopups: WindowExtensionPopups;
     public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
+    public readonly questions: WindowQuestions;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -275,6 +278,8 @@ export class QuickWindowModel {
         if (!request || !shell) throw new Error("A Quick Window opens only inside Crest, with what it shows.");
         this.session = session;
         this.shareSources = new WindowShareSources(session);
+        this.questions = new WindowQuestions(session);
+        this.questions.present(new ExternalApplicationPrompts(session, (pageId) => this.pageId === pageId));
         this.request = request;
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);

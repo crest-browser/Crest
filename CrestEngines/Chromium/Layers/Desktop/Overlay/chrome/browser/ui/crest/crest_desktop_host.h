@@ -20,8 +20,11 @@
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 class Browser;
 class Profile;
@@ -296,6 +299,14 @@ class DesktopHost : public EngineBinding::Shell {
                      const std::string& page,
                      const std::string& document_key,
                      base::OnceCallback<void(base::Value)> reply);
+  // The engine canceled the navigation. The window asks the core whether the
+  // initiating document can hand the destination to the system.
+  void RequestExternalApplication(content::WebContents* contents, const GURL& url,
+                                  const std::optional<url::Origin>& origin,
+                                  content::WeakDocumentPtr initiator);
+  bool FinishExternalApplication(DesktopBridge* sender, const std::string& request,
+                                 const GURL& approved_url);
+  void ForgetExternalApplication(DesktopBridge* sender);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
@@ -476,6 +487,14 @@ class DesktopHost : public EngineBinding::Shell {
     uint64_t navigation;
   };
   std::map<engine::Guid, PendingPageOutput> pending_page_outputs_;
+  struct PendingExternalApplication {
+    std::string request;
+    std::string page;
+    GURL url;
+    content::WeakDocumentPtr source;
+    uint64_t navigation;
+  };
+  std::map<DesktopBridge*, PendingExternalApplication> external_applications_;
   std::map<std::string, std::string> picker_documents_;
   std::map<std::string, std::unique_ptr<DesktopLoginPage>> login_pages_;
   struct LoginWindow {

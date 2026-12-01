@@ -22,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -37,7 +38,9 @@
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 #include "chrome/browser/ui/crest/crest_desktop_frame.h"
@@ -1679,6 +1682,7 @@ void DesktopHost::AddBridge(DesktopBridge* bridge) {
 }
 
 void DesktopHost::RemoveBridge(DesktopBridge* bridge) {
+  ForgetExternalApplication(bridge);
   ClearLogin(bridge->Window(), nullptr, LoginLifecycle::kDispose);
   std::erase_if(pending_page_outputs_, [bridge](const auto& entry) {
     return entry.second.sender == bridge;
@@ -1710,6 +1714,77 @@ content::WebContents* DesktopHost::PageShownBy(const DesktopBridge* bridge, cons
     if (view && view->HasFocus()) return contents;
   }
   return nullptr;
+}
+
+void DesktopHost::RequestExternalApplication(
+    content::WebContents* contents, const GURL& url,
+    const std::optional<url::Origin>& initiating_origin,
+    content::WeakDocumentPtr initiator) {
+  if (!started() || !url.is_valid()) return;
+  auto* document = initiator.AsRenderFrameHostIfValid();
+  // A new target can be empty: the originating page owns its hand-off.
+  auto* source = document ? content::WebContents::FromRenderFrameHost(document) : contents;
+  if (!source) return;
+  if (!document) document = source->GetPrimaryMainFrame();
+  if (!document || !document->IsActive()) return;
+  const auto& origin = initiating_origin ? *initiating_origin : document->GetLastCommittedOrigin();
+  if (origin.opaque() || origin.host().empty()) return;
+
+  auto* bridge = BridgeShowing(source);
+  auto* page = EngineBinding::Get().PageFor(source);
+  if (!bridge || !page) return;
+  const auto pending = external_applications_.find(bridge);
+  if (pending != external_applications_.end() && pending->second.page == page->key() &&
+      pending->second.navigation == page->navigation_revision() &&
+      pending->second.source.AsRenderFrameHostIfValid()) {
+    return;
+  }
+
+  const std::string request = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  external_applications_.insert_or_assign(
+      bridge, PendingExternalApplication{request, page->key(), url, document->GetWeakDocumentPtr(),
+                                         page->navigation_revision()});
+  bridge->OfferExternalApplication(request, page->key(), url, origin);
+}
+
+bool DesktopHost::FinishExternalApplication(DesktopBridge* sender, const std::string& request,
+                                            const GURL& approved_url) {
+  const auto found = external_applications_.find(sender);
+  if (found == external_applications_.end() || found->second.request != request) return false;
+  auto pending = std::move(found->second);
+  external_applications_.erase(found);
+
+  if (!approved_url.is_valid() || approved_url != pending.url) return false;
+  auto* contents = PageShownBy(sender, pending.page);
+  auto* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr;
+  auto* document = pending.source.AsRenderFrameHostIfValid();
+  if (!page || page->navigation_revision() != pending.navigation || !document || !document->IsActive()) {
+    return false;
+  }
+
+  const GURL escaped(base::EscapeExternalHandlerValue(approved_url.spec()));
+  if (!escaped.is_valid()) return false;
+  // Ask Windows for its handler without bringing up a system picker. An
+  // unregistered scheme, or one handled by this app itself, opens nothing.
+  base::MakeRefCounted<shell_integration::DefaultSchemeClientWorker>(escaped)
+      ->StartCheckIsDefaultAndGetDefaultClientName(base::BindOnce(
+          [](content::WeakDocumentPtr source, const std::string& window, GURL url,
+             shell_integration::DefaultWebClientState state, const std::u16string& program) {
+            auto* document = source.AsRenderFrameHostIfValid();
+            if (!document || !document->IsActive() || state == shell_integration::IS_DEFAULT ||
+                program.empty()) {
+              return;
+            }
+            auto* contents = content::WebContents::FromRenderFrameHost(document);
+            auto* bridge = DesktopHost::Get().BridgeShowing(contents);
+            if (bridge && bridge->Window() == window) platform_util::OpenExternal(url);
+          },
+          std::move(pending.source), sender->Window(), escaped));
+  return true;
+}
+
+void DesktopHost::ForgetExternalApplication(DesktopBridge* sender) {
+  external_applications_.erase(sender);
 }
 
 void DesktopHost::ShowAppMenu(DesktopFrame* frame) {

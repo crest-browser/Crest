@@ -1342,6 +1342,41 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
     }
 
+    [Fact]
+    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var origin = new SiteOrigin("https", "example.com", 443);
+        var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, origin, "mailto:test@example.com?subject=Sample",
+            Choice: null);
+
+        var pending = desk.App.Query(request);
+        Assert.NotNull(pending.Prompt);
+        Assert.False(pending.Opens);
+        Assert.Null(desk.App.Query(request with { Choice = ExternalApplicationChoice.Cancel }).Remember);
+        Assert.False(desk.App.Query(request with { Choice = ExternalApplicationChoice.Cancel }).Opens);
+        var once = desk.App.Query(request with { Choice = ExternalApplicationChoice.Open });
+        Assert.True(once.Opens);
+        Assert.Null(once.Remember);
+        Assert.NotNull(desk.App.Query(request).Prompt);
+        Assert.False(desk.App.Query(request with { WindowId = desk.Other, Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { Destination = "file:///private", Choice = ExternalApplicationChoice.Open }).Opens);
+
+        var remembered = desk.App.Query(request with { Choice = ExternalApplicationChoice.AlwaysAllow });
+        Assert.True(remembered.Opens);
+        desk.App.Send(Assert.IsType<DecideSitePermission>(remembered.Remember));
+        Assert.True(desk.App.Query(request).Opens);
+        Assert.NotNull(desk.App.Query(request with { Destination = "maps:somewhere" }).Prompt);
+        Assert.NotNull(desk.App.Query(request with { Origin = new SiteOrigin("https", "other.example", 443) }).Prompt);
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.NotNull(desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second }).Prompt);
+
+        desk.App.Send(new DecideSitePermission(desk.Second, origin, SitePermission.ExternalApplications, "mailto",
+            SitePermissionDecision.DenyPersistently));
+        var blocked = desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second, Choice = ExternalApplicationChoice.AlwaysAllow });
+        Assert.False(blocked.Opens);
+        Assert.Null(blocked.Remember);
+    }
+
     /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.
     [Theory]
     [InlineData("windows", true)]

@@ -561,6 +561,7 @@ void DesktopBridge::OnJavascriptDisallowed() {
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
   DesktopHost::Get().AnswerLogin(this, {});
+  DesktopHost::Get().ForgetExternalApplication(this);
 }
 
 void DesktopBridge::ObserveWidget(content::RenderWidgetHost* host) {
@@ -631,6 +632,12 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   AllowJavascript();
   if (arguments.size() < 2 || !arguments[1].is_string()) return;
   const std::string& op = arguments[1].GetString();
+  if (op == "finishExternalApplication") {
+    const bool accepted = DesktopHost::Get().FinishExternalApplication(
+        this, StringAt(arguments, 2), GURL(StringAt(arguments, 3)));
+    Reply(arguments[0], Text(accepted ? "true" : "false"));
+    return;
+  }
   if (op == "downloadDestination") {
     ResolveDownloadDestination(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3),
                                StringAt(arguments, 4) == "1", StringAt(arguments, 5));
@@ -1763,6 +1770,15 @@ std::string DesktopBridge::Window() {
 void DesktopBridge::CloseRequested(bool last, base::ListValue stack, base::ListValue pages, std::string_view reason) {
   CallJavascriptFunction("crestCloseRequested", base::Value(last), base::Value(std::move(stack)),
                          base::Value(std::move(pages)), base::Value(reason));
+}
+
+void DesktopBridge::OfferExternalApplication(const std::string& request, const std::string& page,
+                                             const GURL& url, const url::Origin& origin) {
+  if (!IsJavascriptAllowed()) return;
+  auto site = base::DictValue().Set("scheme", origin.scheme()).Set("host", origin.host())
+                              .Set("port", origin.port());
+  CallJavascriptFunction("crestExternalApplication", base::Value(request), base::Value(page),
+                         base::Value(url.spec()), base::Value(std::move(site)));
 }
 
 void DesktopBridge::OpenExternal(base::ListValue urls, base::ListValue stack) {

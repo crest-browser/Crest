@@ -12,6 +12,7 @@
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
     import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
+    import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
@@ -155,6 +156,7 @@
             {/key}
         {/if}
     </div>
+    <QuestionSheets questions={model.questions} />
     <div class="quick-overlay">
         <Notices shell={model.shell} core={session.core} />
     </div>

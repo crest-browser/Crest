@@ -12,6 +12,7 @@ import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResul
 import type {
     ShellBlankWindow,
     ShellDeferredLaunch,
+    ShellExternalApplication,
     ShellFetched,
     ShellFileFilter,
     ShellFrame,
@@ -176,6 +177,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * runs, as Windows gave them to a launch, with how the windows stack,
      * front first. The window in use hears them.
      */
+    public onExternalApplication?: (offer: ShellExternalApplication) => void;
     public onOpenExternal?: (urls: readonly string[], stack: readonly string[]) => void;
 
     /** How much of the update being downloaded has arrived, in bytes. */
@@ -1088,6 +1090,17 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Forwards a precision touchpad scroll phase sample from the shell. */
     public deliverWheel(wheel: ShellWheel): void {
         this.onWheel?.(wheel);
+    }
+
+    /** Answers the source document's hand-off once. A null address cancels it. */
+    public async finishExternalApplication(request: string, approved: string | null): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.finishExternalApplication, request, approved ?? "");
+        return reply.status === CoreStatus.ok && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    public deliverExternalApplication(offer: ShellExternalApplication): void {
+        if (this.onExternalApplication) this.onExternalApplication(offer);
+        else void this.finishExternalApplication(offer.request, null);
     }
 
     /** Forwards external URLs or files launched while Crest runs. */

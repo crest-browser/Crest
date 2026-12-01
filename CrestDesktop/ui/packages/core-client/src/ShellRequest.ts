@@ -44,6 +44,7 @@ export class ShellRequest {
     public static readonly share = new ShellRequest("share");
     public static readonly openDownload = new ShellRequest("openDownload");
     public static readonly showDownload = new ShellRequest("showDownload");
+    public static readonly finishExternalApplication = new ShellRequest("finishExternalApplication");
     public static readonly launchOpens = new ShellRequest("launchOpens");
     public static readonly windowOpens = new ShellRequest("windowOpens");
     public static readonly defaultBrowser = new ShellRequest("defaultBrowser");
@@ -107,6 +108,7 @@ export class ShellRequest {
         ShellRequest.share,
         ShellRequest.openDownload,
         ShellRequest.showDownload,
+        ShellRequest.finishExternalApplication,
         ShellRequest.launchOpens,
         ShellRequest.windowOpens,
         ShellRequest.defaultBrowser,

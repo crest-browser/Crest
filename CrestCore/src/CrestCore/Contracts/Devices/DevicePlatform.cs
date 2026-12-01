@@ -79,7 +79,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false),
+            honorsOneTimeDenials: false,
+            handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,
@@ -221,7 +222,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false),
+            honorsOneTimeDenials: false,
+            handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: null,
@@ -361,7 +363,8 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: true,
             describesPermissionDismissal: true,
             showsFullPermissionOrigins: true,
-            honorsOneTimeDenials: true),
+            honorsOneTimeDenials: true,
+            handlesExternalApplications: true),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Binary,
             marking: PromptLabel.WindowsMarking,
