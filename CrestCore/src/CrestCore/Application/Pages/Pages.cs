@@ -657,10 +657,17 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// session intents.
     internal void RequireUnowned(Guid workspaceId, Guid windowId, Guid? tabId, Page? moving) {
         if (tabId is not { } tab) return;
-        if (open.Values.FirstOrDefault(page => page != moving && page.WorkspaceId == workspaceId && page.WindowId == windowId
-            && page.TabId == tab) is { } owner)
+        if (PageForTab(workspaceId, windowId, tab) is { } owner && owner != moving)
             throw new Rejected(new TabAlreadyHasPage(tab, owner.Id));
     }
+
+    /// The page this window owns for the tab, including a failed view the card can retry.
+    internal Page? PageForTab(Guid workspaceId, Guid windowId, Guid tabId) =>
+        open.Values.FirstOrDefault(page => page.WorkspaceId == workspaceId && page.WindowId == windowId && page.TabId == tabId);
+
+    /// A transient page the tab has kept, while its native surface travels to the window.
+    internal bool AwaitsPromotedPage(Guid workspaceId, Guid windowId, Guid tabId) =>
+        open.Values.Any(page => page.WorkspaceId == workspaceId && page.PromotionDestination == (windowId, tabId));
 
     #endregion
 }

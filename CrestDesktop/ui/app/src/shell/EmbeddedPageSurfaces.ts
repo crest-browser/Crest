@@ -35,11 +35,9 @@ export class EmbeddedPageSurfaces {
         return this.contentIds.get(pageId);
     }
 
-    /** The surface `pageId` embeds as, requested from the shell once and remembered, or null when it has none. */
+    /** Registers this shell as the page's embedder and remembers the surface it returns. */
     public async pageContentId(session: Session, pageId: string, signal?: AbortSignal): Promise<string | null> {
         if (session.guests) return session.guests.surfaces.get(pageId) ?? null;
-        const known = this.contentIds.get(pageId);
-        if (known) return known;
         const content = await session.shell?.embed(pageId, signal);
         if (content) this.contentIds.set(pageId, content);
         return content ?? null;

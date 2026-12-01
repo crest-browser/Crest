@@ -45,8 +45,11 @@ public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid 
     internal override void Commit(CrestApp app, ChangeFeed changes) {
         base.Commit(app, changes);
         app.Pages.ForgetUnloaded(PageId);
-        if (app.Pages.Hosted(PageId) is { HasQuickWindowFrame: true } page)
+        if (app.Pages.Hosted(PageId) is not { } page) return;
+        if (page.HasQuickWindowFrame)
             page.QuickWindowPromotionDeadline = app.Pages.QuickWindowHandoffDeadline;
+        var promotion = app.PendingChanges.OfType<TransientPagePromoted>().LastOrDefault(change => change.PageId == PageId);
+        if (promotion is { AdoptsPage: true }) page.PromotionDestination = (WindowId, promotion.TabId);
     }
 
     #endregion

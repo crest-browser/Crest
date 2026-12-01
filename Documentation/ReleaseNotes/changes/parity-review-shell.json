@@ -1,0 +1,12 @@
+{
+    "entries":  [
+                    {
+                        "id":  "windows-quick-window-live-tab-handoff",
+                        "category":  "fixed",
+                        "message":  "Opening a Quick Window page as a tab preserves the live page, including any text you entered, and routes page commands to the browser window.",
+                        "platforms":  [
+                                          "windows"
+                                      ]
+                    }
+                ]
+}

@@ -49,6 +49,8 @@ internal sealed class Page {
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
     internal Guid? QuickWindowFrameId { get; set; }
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
+    /// The tab waiting to take this live page after its engine surface moves.
+    internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
 

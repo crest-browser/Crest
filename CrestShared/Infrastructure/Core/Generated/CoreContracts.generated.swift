@@ -10872,6 +10872,14 @@ struct RestoreTabHistory: Intent, PageIntent, Equatable, Sendable {
     let archive: Data
 }
 
+struct RestoreTabPage: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let windowID: UUID
+}
+
 struct ResumeDownload: Intent, DownloadIntent, Equatable, Sendable {
     let downloadID: UUID
 }

@@ -91,19 +91,19 @@ export class EmbeddedPageModel {
     private resolveSurface(): (() => void) | void {
         const id = this.source.pageId;
         const isLive = this.live;
-        if (!id || !isLive || this.embedded?.page === id) return;
+        const passive = this.source.passive;
+        if (!id || !isLive) return;
         const cached = EmbeddedPageSurfaces.shared.known(id);
-        if (cached) {
-            this.embedded = { page: id, content: cached };
-            return;
-        }
-        let current = true;
-        void EmbeddedPageSurfaces.shared.pageContentId(this.session, id).then((content) => {
-            if (content && current) this.embedded = { page: id, content };
-        });
-        return () => {
-            current = false;
-        };
+        if (cached) this.embedded = { page: id, content: cached };
+        if (passive && cached) return;
+        const resolving = new AbortController();
+        void EmbeddedPageSurfaces.shared.pageContentId(this.session, id, resolving.signal).then(
+            (content) => {
+                if (content && !resolving.signal.aborted) this.embedded = { page: id, content };
+            },
+            () => undefined,
+        );
+        return () => resolving.abort();
     }
 
     private syncFocus(): void {

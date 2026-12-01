@@ -3,10 +3,10 @@ import { untrack } from "svelte";
 import {
     NativeView,
     Navigate,
-    OpenPage,
     PagePhase,
     PagePresentation,
     type PageState,
+    RestoreTabPage,
     type ShortcutBinding,
     type SpaceState,
     type TabState,
@@ -325,6 +325,8 @@ export class SpaceCardModel {
         const hasPage = this.hasPage;
         const spaceId = this.spaceId;
         const tabId = this.source.tabId;
+        // A failed handoff releases the transient page, leaving the tab free to restore.
+        if (restores && !hasPage) void this.source.pages;
         void this.source.host.entries;
         untrack(() => {
             const { session, opening, entering, adopting } = this.source.host;
@@ -341,16 +343,15 @@ export class SpaceCardModel {
             opening.add(tabId);
             void session.core
                 .send(
-                    OpenPage({
+                    RestoreTabPage({
                         pageId: crypto.randomUUID(),
                         workspaceId: session.workspaceId,
                         spaceId,
                         tabId,
                         windowId: session.windowId,
-                        transient: null,
-                        openerPageId: null,
                     }),
                 )
+                .catch(() => undefined)
                 .finally(() => opening.delete(tabId));
         });
     }

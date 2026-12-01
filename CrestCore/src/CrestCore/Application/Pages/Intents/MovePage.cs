@@ -20,6 +20,7 @@ public sealed record MovePage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         var before = page.State;
         page.Move(WorkspaceId, space.Id, TabId, WindowId);
         if (TabId is not null) {
+            page.PromotionDestination = null;
             page.WindowHandoff = null;
             page.QuickWindowFrameId = null;
             page.QuickWindowPromotionDeadline = null;

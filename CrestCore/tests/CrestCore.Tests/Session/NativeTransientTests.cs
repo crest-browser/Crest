@@ -47,6 +47,25 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ATabRestoresOnlyWhenItsPromotedPageIsGone() {
+        var session = TwoSpaceSession();
+        using var device = new TestDevice(session);
+        device.Register(EngineCapability.WorkspaceTransfer);
+        var space = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(space, (space, TabId(session["spaces"]![0]!, 0)));
+        var page = TransientPage(device, space, window, "https://quick.example/");
+        var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
+            TabPlacement.Current)).OfType<TransientPagePromoted>());
+        var restore = new RestoreTabPage(Guid.NewGuid(), device.Workspace, space, promoted.TabId, window);
+
+        Assert.Empty(device.Send(restore).OfType<PageOpened>());
+        device.Send(new MovePage(page, device.Workspace, space, promoted.TabId, window));
+        Assert.Empty(device.Send(restore).OfType<PageOpened>());
+        device.Send(new ReleasePage(page, KeepsState: false));
+        Assert.Equal(restore.PageId, Assert.Single(device.Send(restore).OfType<PageOpened>()).Page.Id);
+    }
+
+    [Fact]
     public void AnArchivedPageIsKeptOnceInItsSpacesArchiveEvenAfterItsPageIsGone() {
         var session = TwoSpaceSession();
         using var device = new TestDevice(session);
