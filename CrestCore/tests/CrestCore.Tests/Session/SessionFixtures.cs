@@ -63,8 +63,8 @@ public sealed partial class BrowserContractsTests {
             new EngineRegistration(kind, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
 
         /// Registers the default engine, which records what the core asks in `binding`.
-        public Engine Register(RecordingEngine binding) => engine = app.RegisterEngine(
-            new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
+        public Engine Register(RecordingEngine binding, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
+            new EngineRegistration(EngineKind.WebKit, [.. EngineCapability.Required, .. capabilities], IsDefault: true), binding.Run);
 
         /// Reports `engineEvent` from the device's engine and answers what changed.
         public IReadOnlyList<Change> Report(EngineEvent engineEvent) {

@@ -92,6 +92,7 @@ export class QuickWindowModel {
     );
 
     private readonly clock: TransientActivityClock;
+    public pageHost: HTMLElement | undefined;
     private closing = false;
     private promoted = false;
     private promoting = false;
@@ -331,6 +332,11 @@ export class QuickWindowModel {
         };
     }
 
+    /** Gives the keyboard back to the Quick Window's embedded page. */
+    public focusPage(): void {
+        this.pageHost?.querySelector<HTMLEmbedElement>(".page-frame")?.focus();
+    }
+
     /** Asks the window to close, as its button and Alt+F4 do. */
     public requestClose(): void {
         void this.shell.window("requestClose");
@@ -375,19 +381,25 @@ export class QuickWindowModel {
                 void core.send(RememberQuickWindowSpace({ url, spaceId })).catch(() => undefined);
             }
             if (outcome.adoptsPage) {
-                await core
+                const moved = await core
                     .send(MovePage({ pageId, workspaceId, spaceId, tabId: outcome.tabId, windowId }))
-                    .catch(() => undefined);
-                // The tab has the page now; the window lets go of nothing.
-                this.pageId = null;
+                    .then(
+                        () => true,
+                        () => false,
+                    );
+                if (moved) this.pageId = null;
             }
-            await this.shell.focusWindow(windowId.toUpperCase());
-            await this.close({ archives: false, returnsFocus: false });
+            await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
+            await this.finishClose({ archives: false, returnsFocus: false });
         } catch (error) {
             // A refused promotion leaves the window as it was.
             if (!(error instanceof CoreRejection)) throw error;
         } finally {
             this.promoting = false;
+            if (!this.closing) {
+                this.clock.recordActivity();
+                if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
+            }
         }
     }
 
@@ -397,6 +409,10 @@ export class QuickWindowModel {
 
     /** A person's close keeps the page in the archive, and hands the focus back while they are still in the window. */
     private closeByPerson(): void {
+        if (this.promoting) {
+            void this.shell.cancelClose().catch(() => undefined);
+            return;
+        }
         void this.close({ archives: !this.promoted, returnsFocus: !this.promoted && this.frame.active });
     }
 
@@ -406,6 +422,11 @@ export class QuickWindowModel {
      * link opened gives that app the focus back when `returnsFocus`.
      */
     private async close(how: QuickWindowClose): Promise<void> {
+        if (this.promoting) return;
+        await this.finishClose(how);
+    }
+
+    private async finishClose(how: QuickWindowClose): Promise<void> {
         if (this.closing) return;
         this.closing = true;
         this.session.closing.current = true;

@@ -1,7 +1,7 @@
 import {
     ClearPageSiteData,
+    type CopiedLink,
     ReloadPage,
-    ShortcutCommand,
     type SiteBlockingReading,
     type SiteControlButton,
     type SiteControlDataAction,
@@ -12,10 +12,10 @@ import {
 
 import type { Session } from "../../Session";
 import { WindowSettings } from "../../settings/WindowSettings";
+import { WindowClipboard } from "../../WindowClipboard";
 import { WindowNotices } from "../../WindowNotices";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
-import { WindowCommands } from "../WindowCommands";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
 import { SiteControlQuickAction } from "./SiteControlQuickAction";
@@ -78,9 +78,9 @@ export class SiteControlPanelActions {
         void BlockedPopups.shared.allow(this.session.core, notice);
     }
 
-    /** Copies the page's link, as the QR code's Copy Link runs the Mac's Copy Link command. */
-    public copyLink(): void {
-        WindowCommands.of(this.session)?.run(ShortcutCommand.copyPageLink);
+    /** Copies the same core-cleaned link the QR code represents. */
+    public copyLink(link: CopiedLink): void {
+        new WindowClipboard(this.session.shell).copyLinks([link]);
     }
 
     /** Opens the normal native certificate viewer. */

@@ -13,14 +13,14 @@ internal sealed class ScriptDialogSurface {
     #region Static Variables
 
     /// `presentAlert`: OK answers the alert, from Return or Escape alike.
-    public static readonly ScriptDialogSurface Alert = new(JavaScriptDialogKind.Alert,
+    public static readonly ScriptDialogSurface Alert = new(JavaScriptDialogKind.Alert, asksToLeavePage: false,
         describe: (question, context) => new ButtonPrompt(new(SourceTitle(question, context), Message(question), [
             Accepting(PromptLabel.Okay, context, isDefault: true, answersEscape: true)
         ], Warns: false)));
 
     /// `presentConfirm`: OK accepts and is the default, Cancel declines and
     /// answers Escape.
-    public static readonly ScriptDialogSurface Confirm = new(JavaScriptDialogKind.Confirm,
+    public static readonly ScriptDialogSurface Confirm = new(JavaScriptDialogKind.Confirm, asksToLeavePage: false,
         describe: (question, context) => new ButtonPrompt(new(SourceTitle(question, context), Message(question), [
             Accepting(PromptLabel.Okay, context, isDefault: true, answersEscape: false),
             Declining(PromptLabel.Cancel, context)
@@ -28,7 +28,7 @@ internal sealed class ScriptDialogSurface {
 
     /// `presentPrompt`: OK sends the field's text and is the default, Cancel
     /// declines and answers Escape. The field starts with the page's text.
-    public static readonly ScriptDialogSurface Prompt = new(JavaScriptDialogKind.Prompt,
+    public static readonly ScriptDialogSurface Prompt = new(JavaScriptDialogKind.Prompt, asksToLeavePage: false,
         describe: (question, context) => new ScriptTextPrompt(new(SourceTitle(question, context), Message(question), [
             new(PromptLabel.Okay.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: true, AnswersEscape: false,
                 new PromptSubmitTextMove(context.Owner.WindowId, context.PromptId)),
@@ -38,7 +38,7 @@ internal sealed class ScriptDialogSurface {
     /// `presentBeforeUnload`: a warning that names the page's server; Leave
     /// Page leaves and is the default, Stay on Page keeps the page and
     /// answers Escape.
-    public static readonly ScriptDialogSurface BeforeUnload = new(JavaScriptDialogKind.BeforeUnload,
+    public static readonly ScriptDialogSurface BeforeUnload = new(JavaScriptDialogKind.BeforeUnload, asksToLeavePage: true,
         describe: (question, context) => new ButtonPrompt(new(PromptLabel.LeavePageQuestion.Plain(),
             [PromptLabel.UnsavedChanges.Naming(Source(question, context))], [
                 Accepting(PromptLabel.LeavePage, context, isDefault: true, answersEscape: false),
@@ -55,6 +55,9 @@ internal sealed class ScriptDialogSurface {
     /// The kind of dialog the engine reports.
     public JavaScriptDialogKind Kind { get; }
 
+    /// Whether this dialog can answer an explicit check before the page closes.
+    public bool AsksToLeavePage { get; }
+
     /// How a dialog of the kind shows in its window.
     private readonly Func<ScriptDialogQuestion, PromptContext, PromptSurface> describe;
 
@@ -62,8 +65,10 @@ internal sealed class ScriptDialogSurface {
 
     #region Constructors
 
-    private ScriptDialogSurface(JavaScriptDialogKind kind, Func<ScriptDialogQuestion, PromptContext, PromptSurface> describe) {
+    private ScriptDialogSurface(JavaScriptDialogKind kind, bool asksToLeavePage,
+        Func<ScriptDialogQuestion, PromptContext, PromptSurface> describe) {
         Kind = kind;
+        AsksToLeavePage = asksToLeavePage;
         this.describe = describe;
     }
 
