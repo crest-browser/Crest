@@ -313,6 +313,9 @@ class DesktopHost : public EngineBinding::Shell {
   // <embed> names, or empty when the engine has no contents for it. `sender`
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
+  base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
+  bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
+  void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
 
   // Claims the core's question about a download's destination for the window
   // that asks first; false when another window already answers it.
@@ -378,6 +381,12 @@ class DesktopHost : public EngineBinding::Shell {
   bool CanReadPageOutput(EnginePage& page) const;
   bool InstallContentScript(EnginePage& page, const engine::AddContentScript& request);
   EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
+  void DismissSidePanel(const std::string& page);
+  void SidePanelChanged(EnginePage& page);
+
+  class SidePanel;
+  std::map<std::string, std::unique_ptr<SidePanel>> side_panels_;
+
   void InstallLogin(EnginePage& page, DesktopFrame* frame);
   void ReceiveLoginReport(const engine::ContentMessagePosted& report);
   void PresentLogin(DesktopBridge* sender, EnginePage& page,

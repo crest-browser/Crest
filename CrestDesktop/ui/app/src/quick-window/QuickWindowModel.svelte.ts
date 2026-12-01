@@ -61,6 +61,7 @@ import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
 import type { QuickWindowRequest } from "./QuickWindowRequest";
 import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
+import { QuickWindowSidePanels } from "./QuickWindowSidePanels";
 import { QuickWindowStill } from "./QuickWindowStill.svelte";
 import { TransientActivityClock } from "./TransientActivityClock";
 
@@ -313,11 +314,13 @@ export class QuickWindowModel {
         const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
             this.closeRequested(reason);
         this.shell.onCloseRequested = closeRequested;
+        const sidePanels = new QuickWindowSidePanels();
         this.shell.onPresentation = (bytes) => {
             const presentation = readEnginePresentation(new WireReader(bytes));
             this.reader.respond(presentation);
             this.notifications.respond(presentation);
             this.shareSources.respond(presentation);
+            sidePanels.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
             DeveloperCaptures.shared.respond(presentation);

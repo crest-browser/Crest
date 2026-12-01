@@ -1442,6 +1442,16 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     return host.AnswerLogin(this, StringAt(arguments, 2));
   }
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
+  if (op == "sidePanelForPage") {
+    return Text(base::WriteJson(host.SidePanelForPage(this, StringAt(arguments, 2))).value_or("null"));
+  }
+  if (op == "openSidePanel") {
+    return Text(host.OpenSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3)) ? "true" : "false");
+  }
+  if (op == "closeSidePanel") {
+    host.CloseSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3));
+    return {CREST_OK, {}};
+  }
   if (op == "pageZoom") {
     const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
     return Text(factor ? base::NumberToString(*factor) : "null");
@@ -1764,6 +1774,10 @@ void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
 
 void DesktopBridge::LinkPull(base::DictValue report) {
   CallJavascriptFunction("crestLinkPull", base::Value(std::move(report)));
+}
+
+void DesktopBridge::SidePanelsChanged() {
+  if (IsJavascriptAllowed()) CallJavascriptFunction("crestSidePanelsChanged");
 }
 
 void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {

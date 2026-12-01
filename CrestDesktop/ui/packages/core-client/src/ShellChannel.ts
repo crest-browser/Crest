@@ -26,6 +26,7 @@ export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
     deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void;
     deliverPageZoom(pageId: string, factor: number): void;
+    deliverSidePanelsChanged(): void;
     deliverLinkPull(report: ShellLinkPull): void;
     deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void;
     deliverLoginKey(action: string): void;
@@ -103,6 +104,7 @@ export class ShellChannel {
             receiver.deliverChanges({ status, bytes: this.decodeBytes(bytes) });
         this.host.crestEnginePresentation = (bytes, bounds) =>
             receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
+        this.host.crestSidePanelsChanged = () => receiver.deliverSidePanelsChanged();
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
         this.host.crestLinkPull = (report) =>
             receiver.deliverLinkPull({ ...report, pageId: report.pageId.toLowerCase() });

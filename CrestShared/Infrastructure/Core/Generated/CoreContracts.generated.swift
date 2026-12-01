@@ -185,6 +185,12 @@ extension EscapedAddress {
     }
 }
 
+extension ExtensionSidePanelStep {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension ExternalLocalDocument {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -453,6 +459,12 @@ extension SettingsSpaceTabContent {
 }
 
 extension SetupRoom {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SharesExtensionSidePanel {
     func isRefreshed(by change: Change) -> Bool {
         false
     }
@@ -7105,6 +7117,18 @@ struct ExtensionReviewPageMismatch: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct ExtensionSidePanelOperation: Equatable, Sendable {
+    let opens: Bool
+    let closes: Bool
+}
+
+struct ExtensionSidePanelStep: Query, Equatable, Sendable {
+    typealias Answer = ExtensionSidePanelOperation
+
+    let request: SidePanelRequest
+    let isShowing: Bool
+}
+
 struct ExtensionsChanged: Equatable, Sendable {
     let profileID: UUID
 }
@@ -12100,6 +12124,15 @@ struct SharedPinSidebars: Query, Equatable, Sendable {
     typealias Answer = [SharedPinSidebar]
 
     let workspaceID: UUID
+}
+
+struct SharesExtensionSidePanel: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let openingProfileID: UUID?
+    let focusedProfileID: UUID?
+    let openingScope: SidePanelScope
+    let focusedScope: SidePanelScope
 }
 
 struct ShiftedDigit: Equatable, Sendable {
@@ -23251,6 +23284,10 @@ struct DesignLayout: Hashable, Sendable {
     static let sidebarWidgetPeek = DesignLayout(tag: 82, name: "sidebarWidgetPeek", points: 6)
     static let sidebarWidgetDot = DesignLayout(tag: 83, name: "sidebarWidgetDot", points: 5)
     static let sidebarWidgetDragThreshold = DesignLayout(tag: 84, name: "sidebarWidgetDragThreshold", points: 40)
+    static let sidePanelWidth = DesignLayout(tag: 85, name: "sidePanelWidth", points: 360)
+    static let sidePanelMinimum = DesignLayout(tag: 86, name: "sidePanelMinimum", points: 280)
+    static let sidePanelMaximum = DesignLayout(tag: 87, name: "sidePanelMaximum", points: 600)
+    static let sidePanelHeader = DesignLayout(tag: 88, name: "sidePanelHeader", points: 32)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -23337,7 +23374,11 @@ struct DesignLayout: Hashable, Sendable {
         sidebarWidgetControl,
         sidebarWidgetPeek,
         sidebarWidgetDot,
-        sidebarWidgetDragThreshold
+        sidebarWidgetDragThreshold,
+        sidePanelWidth,
+        sidePanelMinimum,
+        sidePanelMaximum,
+        sidePanelHeader
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -24948,7 +24989,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: false,
+        supportsExtensionSidePanels: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -43680,6 +43721,31 @@ struct SidebarChromeLabel: Hashable, Sendable {
         name: "sidebarWidgetChoice",
         text: LocalizedStringResource("Widget %lld, %@")
     )
+    static let closeSidePanel = SidebarChromeLabel(
+        tag: 50,
+        name: "closeSidePanel",
+        text: LocalizedStringResource("Close Side Panel")
+    )
+    static let extensionSidePanel = SidebarChromeLabel(
+        tag: 51,
+        name: "extensionSidePanel",
+        text: LocalizedStringResource("Extension side panel: %@")
+    )
+    static let resizeSidePanel = SidebarChromeLabel(
+        tag: 52,
+        name: "resizeSidePanel",
+        text: LocalizedStringResource("Resize Side Panel")
+    )
+    static let sidePanelUnavailable = SidebarChromeLabel(
+        tag: 53,
+        name: "sidePanelUnavailable",
+        text: LocalizedStringResource("This extension's side panel is unavailable on this page.")
+    )
+    static let sidePanelNeedsMainWindow = SidebarChromeLabel(
+        tag: 54,
+        name: "sidePanelNeedsMainWindow",
+        text: LocalizedStringResource("Side panels open in the main window. Open this page there to use it.")
+    )
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -43731,7 +43797,12 @@ struct SidebarChromeLabel: Hashable, Sendable {
         navigation,
         sidebarWidgets,
         chooseSidebarWidget,
-        sidebarWidgetChoice
+        sidebarWidgetChoice,
+        closeSidePanel,
+        extensionSidePanel,
+        resizeSidePanel,
+        sidePanelUnavailable,
+        sidePanelNeedsMainWindow
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {

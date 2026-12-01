@@ -18,6 +18,7 @@ import type { ClearUndo } from "./ClearUndo";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
 import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
@@ -51,6 +52,7 @@ export interface WindowParts {
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
+    readonly extensionPanels: WindowExtensionPanels;
     readonly extensionPopups: WindowExtensionPopups;
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
@@ -484,7 +486,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
-        this.neverOffered(action);
+        this.parts.extensionPanels.open(action);
     }
 
     // #endregion

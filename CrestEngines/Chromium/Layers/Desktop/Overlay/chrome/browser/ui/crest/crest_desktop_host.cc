@@ -27,6 +27,9 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
+#include "chrome/browser/extensions/extension_view.h"
+#include "chrome/browser/extensions/extension_view_host.h"
+#include "chrome/browser/extensions/extension_view_host_factory.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -39,6 +42,7 @@
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_content.h"
+#include "chrome/browser/ui/crest/crest_engine_extensions.h"
 #include "chrome/browser/ui/crest/crest_engine_notifications.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/crest/crest_engine_profiles.h"
@@ -54,6 +58,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -75,6 +80,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "extensions/browser/extension_host_observer.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -669,6 +675,99 @@ const char* CloseReasonName(CloseReason reason) {
   }
 }
 
+// The extension document lives with its opening page, while the window
+// embeds its surface in whichever card row the interface is showing.
+class DesktopHost::SidePanel final : public extensions::ExtensionView,
+                                     public extensions::ExtensionHostObserver,
+                                     public content::WebContentsObserver {
+ public:
+  SidePanel(content::WebContents* opener,
+            std::unique_ptr<extensions::ExtensionViewHost> host,
+            std::string extension,
+            std::string title,
+            base::RepeatingClosure dismissed)
+      : content::WebContentsObserver(opener),
+        host_(std::move(host)),
+        extension_(std::move(extension)),
+        title_(std::move(title)),
+        dismissed_(std::move(dismissed)),
+        content_id_(surface_embed::SurfaceEmbedHandle::CreateForWebContents(host_->host_contents())
+                        ->id().ToString()) {
+    host_->set_view(this);
+    host_->AddObserver(this);
+    host_->SetCloseHandler(base::BindOnce(
+        [](base::WeakPtr<SidePanel> panel, extensions::ExtensionHost*) {
+          if (panel) panel->PostDismissal();
+        }, weak_factory_.GetWeakPtr()));
+    host_->CreateRendererSoon();
+  }
+
+  ~SidePanel() override {
+    if (host_) host_->RemoveObserver(this);
+  }
+
+  const std::string& extension() const { return extension_; }
+  bool is_dismissing() const { return dismissing_; }
+
+  base::Value Describe(const std::string& page) const {
+    return base::Value(base::DictValue()
+                           .Set("pageId", base::ToLowerASCII(page))
+                           .Set("extensionId", extension_)
+                           .Set("title", title_)
+                           .Set("contentId", content_id_));
+  }
+
+  gfx::NativeView GetNativeView() override {
+    return host_ ? host_->host_contents()->GetNativeView() : gfx::NativeView();
+  }
+  void ResizeDueToAutoResize(content::WebContents*, const gfx::Size&) override {}
+  void RenderFrameCreated(content::RenderFrameHost*) override {}
+  bool HandleKeyboardEvent(content::WebContents* source,
+                           const input::NativeWebKeyboardEvent& event) override {
+    auto& desktop = DesktopHost::Get();
+    auto* bridge = desktop.BridgeShowing(web_contents());
+    return bridge && desktop.OfferKey(
+        desktop.FrameFor(bridge->Window()), event, KeyStage::kLetGo, source);
+  }
+  void OnLoaded() override {}
+
+  void OnExtensionHostDestroyed(extensions::ExtensionHost* host) override {
+    DCHECK_EQ(host_.get(), host);
+    host_.release();
+    PostDismissal();
+  }
+
+  void WebContentsDestroyed() override {
+    // The panel host's tab delegate must go before the opening contents.
+    auto dismissed = dismissed_;
+    dismissed.Run();
+  }
+
+ private:
+  void PostDismissal() {
+    // A document can close itself inside its own delegate. Wait until that
+    // call unwinds, and cancel if this document is already replaced.
+    if (dismissing_) return;
+    dismissing_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+            [](base::WeakPtr<SidePanel> panel) {
+              if (!panel) return;
+              auto dismissed = panel->dismissed_;
+              dismissed.Run();
+            },
+            weak_factory_.GetWeakPtr()));
+  }
+
+  std::unique_ptr<extensions::ExtensionViewHost> host_;
+  const std::string extension_;
+  const std::string title_;
+  base::RepeatingClosure dismissed_;
+  const std::string content_id_;
+  bool dismissing_ = false;
+  base::WeakPtrFactory<SidePanel> weak_factory_{this};
+};
+
 // static
 DesktopHost& DesktopHost::Get() {
   static base::NoDestructor<DesktopHost> host;
@@ -1046,6 +1145,7 @@ void DesktopHost::CloseCore() {
   if (LoginDevelopmentEnabled()) ClearProtectedPasswordClipboard();
   if (!app_) return;
   pending_page_outputs_.clear();
+  side_panels_.clear();
   login_windows_.clear();
   login_replies_.clear();
   login_pages_.clear();
@@ -2131,7 +2231,12 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   if (!contents) return {};
   // The window that embeds a page last shows it: a page moves from its
   // window's card to a Quick Window and back.
+  DesktopBridge* previous = BridgeShowing(contents);
   embedders_[engine_page->key()] = sender;
+  if (previous != sender && side_panels_.contains(engine_page->key())) {
+    if (previous) previous->SidePanelsChanged();
+    sender->SidePanelsChanged();
+  }
   // A page adopted from a Quick Window may first become eligible here.
   if (LoginDevelopmentEnabled()) {
     InstallLogin(*engine_page, FrameFor(sender->Window()));
@@ -2184,6 +2289,7 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   auto* host = static_cast<DesktopHost*>(ui);
   engine::WireReader reader(presentation, length);
   static const size_t kPeek = engine::EnginePresentation(engine::PeekRequested{}).index();
+  static const size_t kSidePanel = engine::EnginePresentation(engine::SidePanelRequested{}).index();
   static const size_t kWebNotification = engine::EnginePresentation(engine::WebNotificationPosted{}).index();
   const auto tag = reader.ReadTag();
   if (tag == kWebNotification) {
@@ -2192,6 +2298,11 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
       host->PresentWebNotification(notification, {presentation, presentation + length});
       return;
     }
+  }
+  if (tag == kSidePanel) {
+    engine::SidePanelRequested panel;
+    if (engine::Read(reader, panel)) host->PresentForPage(panel.page_id, panel);
+    return;
   }
   if (tag == kPeek) {
     engine::PeekRequested peek;
@@ -2388,9 +2499,8 @@ void DesktopHost::PresentWindow(const EngineBinding::WindowPlacement& placement,
   if (DesktopFrame* frame = FrameFor(placement.window); frame && focused) frame->widget()->Activate();
 }
 
-// The interface embeds each page itself, and its <embed> goes blank when the
-// page's contents go, so the shell keeps nothing beside a page but which
-// window embeds it.
+// Drop shell-owned state and any side-panel document before the page's
+// contents leave their Browser.
 void DesktopHost::ReleasePage(const std::string& page) {
   if (auto id = ParseGuid(page)) {
     UpdateLoginPage(*id, LoginLifecycle::kClear);
@@ -2399,6 +2509,7 @@ void DesktopHost::ReleasePage(const std::string& page) {
     });
   }
   login_pages_.erase(page);
+  DismissSidePanel(page);
   embedders_.erase(page);
   picker_documents_.erase(page);
 }
@@ -2408,8 +2519,91 @@ void DesktopHost::DockInspector(const std::string& page, content::WebContents* f
 
 void DesktopHost::ReleaseProfile(const std::string& profile) {}
 
-// TODO(crest): extension side panels are cards in the interface's page row.
-void DesktopHost::RetractSidePanels(Profile* profile, const std::string& extension, std::optional<int> tab) {}
+base::Value DesktopHost::SidePanelForPage(DesktopBridge* sender, const std::string& page_id) {
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!page) return base::Value();
+  const auto panel = side_panels_.find(page->key());
+  return panel == side_panels_.end() || panel->second->is_dismissing()
+             ? base::Value()
+             : panel->second->Describe(page->key());
+}
+
+bool DesktopHost::OpenSidePanel(DesktopBridge* sender,
+                                const std::string& page_id,
+                                const std::string& extension_id) {
+  auto* page = PageOwnedBy(sender, page_id);
+  auto* frame = FrameFor(sender->Window());
+  if (!page || !frame || frame->kind() == WindowKind::kQuick) return false;
+
+  auto* contents = page->web_contents();
+  auto* browser = EngineBinding::Get().Browsers().Holding(contents);
+  const auto* extension = browser ? EngineExtensions::SidePanelExtension(contents, extension_id) : nullptr;
+  if (!extension) return false;
+  const auto tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
+  auto* service = extensions::SidePanelService::Get(browser->GetProfile());
+  const auto options = service->GetOptions(*extension, tab_id);
+  if (!options.path || options.path->empty() || options.enabled == false) return false;
+  const GURL url = extension->ResolveExtensionURL(*options.path);
+  if (!url.is_valid() || url.host() != extension_id) return false;
+
+  const auto existing = side_panels_.find(page->key());
+  if (existing != side_panels_.end() && !existing->second->is_dismissing() &&
+      existing->second->extension() == extension_id) {
+    return true;
+  }
+  auto* tab = browser->tab_strip_model()->GetTabForWebContents(contents);
+  if (!tab) return false;
+  // Resolve the backing Browser through its tab, which may move to a new window.
+  auto host = extensions::ExtensionViewHostFactory::CreateSidePanelHost(*extension, url, nullptr, tab);
+  if (!host) return false;
+  side_panels_[page->key()] = std::make_unique<SidePanel>(
+      contents, std::move(host), extension_id, extension->name(),
+      base::BindRepeating(&DesktopHost::DismissSidePanel, base::Unretained(this), page->key()));
+  SidePanelChanged(*page);
+  return true;
+}
+
+void DesktopHost::CloseSidePanel(DesktopBridge* sender,
+                                 const std::string& page_id,
+                                 const std::string& extension) {
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!page) return;
+  const auto panel = side_panels_.find(page->key());
+  if (panel != side_panels_.end() && panel->second->extension() == extension) {
+    DismissSidePanel(page->key());
+  }
+}
+
+void DesktopHost::DismissSidePanel(const std::string& page) {
+  if (!side_panels_.erase(page)) return;
+  if (auto* owner = EngineBinding::Get().Find(page)) SidePanelChanged(*owner);
+}
+
+void DesktopHost::SidePanelChanged(EnginePage& page) {
+  auto* bridge = BridgeShowing(page.web_contents());
+  if (!bridge) {
+    if (auto* frame = FrameFor(page.window())) bridge = BridgeFor(frame);
+  }
+  if (bridge) bridge->SidePanelsChanged();
+}
+
+void DesktopHost::RetractSidePanels(Profile* profile,
+                                    const std::string& extension,
+                                    std::optional<int> tab) {
+  if (!profile) return;
+  std::vector<std::string> retracting;
+  for (const auto& [key, panel] : side_panels_) {
+    if (panel->extension() != extension) continue;
+    auto* page = EngineBinding::Get().Find(key);
+    auto* contents = page ? page->web_contents() : nullptr;
+    if (!contents || Profile::FromBrowserContext(contents->GetBrowserContext())->GetOriginalProfile() !=
+                         profile->GetOriginalProfile()) {
+      continue;
+    }
+    if (!tab || sessions::SessionTabHelper::IdForTab(contents).id() == *tab) retracting.push_back(key);
+  }
+  for (const auto& key : retracting) DismissSidePanel(key);
+}
 
 // --- Hooks the binding and Chromium call (crest_chrome_hooks.h) -------------
 

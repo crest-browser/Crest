@@ -27,6 +27,9 @@ export class ShellRequest {
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
     public static readonly fetchText = new ShellRequest("fetchText");
     public static readonly runExtension = new ShellRequest("runExtension");
+    public static readonly sidePanelForPage = new ShellRequest("sidePanelForPage");
+    public static readonly openSidePanel = new ShellRequest("openSidePanel");
+    public static readonly closeSidePanel = new ShellRequest("closeSidePanel");
     public static readonly shownExtensionPopup = new ShellRequest("shownExtensionPopup");
     public static readonly closeExtensionPopup = new ShellRequest("closeExtensionPopup");
     public static readonly showWebToast = new ShellRequest("showWebToast");
@@ -83,6 +86,9 @@ export class ShellRequest {
         ShellRequest.downloadDestination,
         ShellRequest.fetchText,
         ShellRequest.runExtension,
+        ShellRequest.sidePanelForPage,
+        ShellRequest.openSidePanel,
+        ShellRequest.closeSidePanel,
         ShellRequest.shownExtensionPopup,
         ShellRequest.closeExtensionPopup,
         ShellRequest.showWebToast,

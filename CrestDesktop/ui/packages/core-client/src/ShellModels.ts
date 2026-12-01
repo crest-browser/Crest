@@ -292,9 +292,17 @@ export interface ShellLinkPull {
     readonly cancelled: boolean;
 }
 
+export interface ShellSidePanel {
+    readonly pageId: string;
+    readonly extensionId: string;
+    readonly title: string;
+    readonly contentId: string;
+}
+
 export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
+    crestSidePanelsChanged?: () => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
     crestLinkPull?: (report: ShellLinkPull) => void;

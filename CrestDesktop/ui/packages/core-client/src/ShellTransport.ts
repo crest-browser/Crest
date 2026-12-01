@@ -26,6 +26,7 @@ import type {
     ShellSessionRecovery,
     ShellShare,
     ShellShortcut,
+    ShellSidePanel,
     ShellUpdateSettings,
     ShellWheel,
 } from "./ShellModels";
@@ -128,6 +129,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onLinkPull?: (report: ShellLinkPull) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
+    public onSidePanelsChanged?: () => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
     public onUnavailable?: (feature: number) => void;
@@ -588,6 +590,23 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         );
     }
 
+    /** Reads the extension surface owned by this page in this window. */
+    public async sidePanelForPage(pageId: string): Promise<ShellSidePanel | null> {
+        const reply = await this.channel.callOne(ShellRequest.sidePanelForPage, pageId);
+        return ReplyStatus.from(reply.status).isOk ? this.channel.decodeJson<ShellSidePanel | null>(reply.bytes) : null;
+    }
+
+    /** Asks the host to create or reuse this extension's side-panel document. */
+    public async openSidePanel(pageId: string, extensionId: string): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.openSidePanel, pageId, extensionId);
+        return ReplyStatus.from(reply.status).isOk && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    /** Dismisses this extension's document on its owning page. */
+    public async closeSidePanel(pageId: string, extensionId: string): Promise<void> {
+        await this.channel.callTwo(ShellRequest.closeSidePanel, pageId, extensionId);
+    }
+
     /** The extension whose popup is open in this window. */
     public async shownExtensionPopup(): Promise<string | null> {
         const reply = await this.channel.callMany(ShellRequest.shownExtensionPopup, []);
@@ -980,6 +999,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Forwards the page's reported engine zoom. */
     public deliverLinkPull(report: ShellLinkPull): void {
         this.onLinkPull?.(report);
+    }
+
+    public deliverSidePanelsChanged(): void {
+        this.onSidePanelsChanged?.();
     }
 
     public deliverPageZoom(pageId: string, factor: number): void {

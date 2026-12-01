@@ -17,6 +17,12 @@
       "category": "improved",
       "message": "Pull a link away from its place on the page to open it in Peek.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-extension-side-panels",
+      "category": "improved",
+      "message": "Open an extension's side panel alongside your tabs on Windows.",
+      "platforms": ["windows"]
     }
   ]
 }

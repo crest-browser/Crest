@@ -231,6 +231,7 @@
                         focusedTabId={projection.tabIdIn(candidate, live)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
+                        extensionPanels={model.extensionPanels}
                         onFocus={(tabId, byPointer) => focus.focusCard(tabId, byPointer)}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}
