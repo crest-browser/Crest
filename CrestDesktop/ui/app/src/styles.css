@@ -17,6 +17,13 @@
 
 :root {
     color-scheme: light dark;
+    --crest-canvas: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+    --crest-raised-surface: light-dark(rgb(var(--crest-surface-light)), rgb(var(--crest-surface-dark)));
+    --crest-flyout: light-dark(rgb(var(--crest-flyout-light)), rgb(var(--crest-flyout-dark)));
+    --crest-display-ink: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+    --crest-secondary-ink: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
+    --crest-divider: light-dark(var(--crest-line-light), var(--crest-line-dark));
+    --crest-space-secondary-opacity: 0.85;
     /* The page card as the Mac frames it: an 8-point frame and a 1.5-point
      seam around the page, so the page stands 9.5 from the window's edges
      and the seam alone from a docked sidebar. Its corner is the window's
@@ -28,8 +35,8 @@
     --sidebar-width: 289px;
     --ink: var(--crest-ink);
     --paper: var(--crest-paper);
-    font-family: var(--crest-font-system);
-    font-size: 13px;
+    font: var(--crest-type-body);
+    line-height: normal;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -43,7 +50,35 @@ body,
     height: 100%;
     margin: 0;
     overflow: hidden;
-    background: light-dark(var(--crest-cream), var(--crest-cinder));
+    background: var(--crest-canvas);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    :root {
+        --crest-solid-light: rgb(var(--crest-surface-light));
+        --crest-solid-dark: rgb(var(--crest-surface-dark));
+        --crest-no-backdrop: none;
+        --crest-translucent-shadow: 0 0 transparent;
+    }
+}
+
+@media (forced-colors: active) {
+    :root {
+        --crest-solid-light: Canvas;
+        --crest-solid-dark: Canvas;
+        --crest-flyout: Canvas;
+        --crest-display-ink: CanvasText;
+        --crest-secondary-ink: CanvasText;
+        --crest-divider: CanvasText;
+    }
+
+    .palette-card.embedded,
+    .palette-glass,
+    .site-control-panel,
+    .context-menu {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+    }
 }
 
 button {
@@ -183,16 +218,16 @@ button {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
-    --fg-secondary: rgb(255 255 255 / 0.62);
-    --surface: rgb(255 255 255 / var(--crest-opacity-hover));
-    --surface-selected: rgb(255 255 255 / 0.13);
-    --surface-border: rgb(255 255 255 / 0.12);
+    --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
+    --surface: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+    --surface-selected: rgb(var(--primary-rgb) / var(--crest-opacity-selection));
+    --surface-border: rgb(var(--primary-rgb) / var(--crest-opacity-border));
     /* The Mac's surface layer, the address field's and a pinned tile's, over
      a dark look. */
-    --field: rgb(70 70 70 / 0.32);
+    --field: var(--crest-material-ultra-thin-dark);
     /* The Mac's regular glass over a dark look, as B15's Show more tabs. */
-    --sidebar-glass: rgb(58 58 60 / 0.5);
-    --sidebar-glass-hover: rgb(74 74 76 / 0.56);
+    --sidebar-glass: var(--crest-material-thin-dark);
+    --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), white calc(var(--crest-opacity-hover) * 100%));
     /* A tinted folder title over a dark look: its face lifted toward white
      (BrandColor.folderTitleColor(onDarkBackground: true)). */
     --folder-title-mix: 73%;
@@ -206,13 +241,13 @@ button {
 .look-preview-window.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
-    --fg-secondary: rgb(23 34 56 / 0.6);
-    --surface: rgb(23 34 56 / var(--crest-opacity-hover));
-    --surface-selected: rgb(255 255 255 / 0.55);
-    --surface-border: rgb(23 34 56 / 0.12);
-    --field: rgb(226 233 224 / 0.5);
-    --sidebar-glass: rgb(255 255 255 / 0.55);
-    --sidebar-glass-hover: rgb(255 255 255 / 0.7);
+    --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
+    --surface: rgb(var(--primary-rgb) / var(--crest-opacity-hover));
+    --surface-selected: rgb(var(--primary-rgb) / var(--crest-opacity-selection));
+    --surface-border: rgb(var(--primary-rgb) / var(--crest-opacity-border));
+    --field: var(--crest-material-ultra-thin-light);
+    --sidebar-glass: var(--crest-material-thin-light);
+    --sidebar-glass-hover: color-mix(in srgb, var(--sidebar-glass), black calc(var(--crest-opacity-hover) * 100%));
     /* Over a light look, the face darkened toward black. */
     --folder-title-mix: 68%;
     --folder-title-lift: black;
@@ -1436,7 +1471,7 @@ button {
 }
 
 .chrome-button:disabled {
-    opacity: var(--crest-opacity-disabled, 0.5);
+    opacity: var(--crest-opacity-disabled-glyph);
 }
 
 /* The shown tab's address, which opens the command palette to edit it, as
@@ -2612,26 +2647,6 @@ button {
     z-index: 80;
 }
 
-:root[data-appearance="dark"] .context-menu,
-:root[data-appearance="dark"] .engine-info-bar {
-    --prompt-surface: rgb(43 42 41);
-    --prompt-ink: rgb(255 255 255 / 0.9);
-    --prompt-ink-secondary: rgb(255 255 255 / 0.55);
-    --prompt-border: rgb(255 255 255 / 0.12);
-    --flyout-edge: rgb(255 255 255 / 0.08);
-    --site-tile-hover: rgb(255 255 255 / 0.09);
-}
-
-:root[data-appearance="light"] .context-menu,
-:root[data-appearance="light"] .engine-info-bar {
-    --prompt-surface: rgb(246 245 243);
-    --prompt-ink: rgb(0 0 0 / 0.85);
-    --prompt-ink-secondary: rgb(0 0 0 / 0.5);
-    --prompt-border: rgb(0 0 0 / 0.1);
-    --flyout-edge: rgb(0 0 0 / 0.1);
-    --site-tile-hover: rgb(0 0 0 / 0.06);
-}
-
 .context-menu {
     position: fixed;
     min-width: 220px;
@@ -2644,7 +2659,7 @@ button {
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 0.5px var(--flyout-edge),
-        0 10px 30px rgb(0 0 0 / 0.28);
+        var(--crest-elevation-panel);
     font-size: 13px;
     outline: none;
     user-select: none;
@@ -2671,7 +2686,7 @@ button {
 
 .context-menu-item.disabled {
     color: var(--prompt-ink-secondary);
-    opacity: 0.6;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 .context-menu-check,
@@ -3368,8 +3383,8 @@ button {
 /* Site Controls, below the address field where the permission prompt opens:
    the Mac's popover sizes, on the prompts' paper and ink. It lines its
    trailing edge up with the field's, as wide as the Mac's. */
-/* Site Controls, as the Mac's crestPopover: a neutral flyout in the Space
-   look's scheme, centred under its trigger with an arrow at the trigger and
+/* Site Controls, as the Mac's crestPopover: a neutral flyout in the window's
+   scheme, centred under its trigger with an arrow at the trigger and
    reaching over the card within the available window height. */
 .site-control-panel {
     position: absolute;
@@ -3383,63 +3398,43 @@ button {
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 0.5px var(--flyout-edge),
-        0 10px 30px rgb(0 0 0 / 0.28);
+        var(--crest-elevation-panel);
     transform-origin: var(--arrow-x, 50%) -10px;
     outline: none;
 }
 
-/* A page's permission request wears the same flyout as Site Controls, with
-   Allow in Crest blue (lifted over dark) as the Mac's (I01). */
-.browser-window.reads-light .permission-prompt {
-    --prompt-accent: rgb(79 142 224);
-    --prompt-on-accent: rgb(0 0 0 / 0.85);
-    --prompt-button: rgb(255 255 255 / 0.07);
+/* A page's permission request wears the same flyout as Site Controls. */
+.permission-prompt {
+    --prompt-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
+    --prompt-on-accent: light-dark(white, black);
+    --prompt-button: var(--site-tile);
 }
 
-.browser-window.reads-dark .permission-prompt {
-    --prompt-accent: rgb(43 108 196);
-    --prompt-on-accent: rgb(255 255 255);
-    --prompt-button: rgb(0 0 0 / 0.06);
-}
-
-.browser-window.reads-light .site-control-panel,
-.browser-window.reads-light .permission-prompt,
-.browser-window.reads-light .notice,
-.browser-window.reads-light .link-hover-preview,
-.browser-window.reads-light .context-menu {
-    --prompt-surface: rgb(43 42 41);
-    --prompt-ink: rgb(255 255 255 / 0.9);
-    --prompt-ink-secondary: rgb(255 255 255 / 0.55);
-    --prompt-border: rgb(255 255 255 / 0.16);
-    --flyout-edge: rgb(255 255 255 / 0.08);
-    --site-tile-hover: rgb(255 255 255 / 0.075);
-    --site-tile: rgb(255 255 255 / 0.165);
-    --site-accent: rgb(var(--crest-accent-dark));
-    --site-qr-surface: rgb(255 255 255);
-    --site-qr-ink: rgb(0 0 0);
-    --site-success: rgb(134 196 142);
-    --site-warning: rgb(236 190 92);
-    --site-danger: rgb(238 106 92);
-}
-
-.browser-window.reads-dark .site-control-panel,
-.browser-window.reads-dark .permission-prompt,
-.browser-window.reads-dark .notice,
-.browser-window.reads-dark .link-hover-preview,
-.browser-window.reads-dark .context-menu {
-    --prompt-surface: rgb(246 245 243);
-    --prompt-ink: rgb(0 0 0 / 0.85);
-    --prompt-ink-secondary: rgb(0 0 0 / 0.5);
-    --prompt-border: rgb(0 0 0 / 0.1);
-    --flyout-edge: rgb(0 0 0 / 0.1);
-    --site-tile: rgb(0 0 0 / 0.06);
-    --site-tile-hover: rgb(0 0 0 / 0.04);
-    --site-accent: rgb(var(--crest-accent-light));
-    --site-qr-surface: rgb(255 255 255);
-    --site-qr-ink: rgb(0 0 0);
-    --site-success: rgb(47 112 66);
-    --site-warning: rgb(138 90 8);
-    --site-danger: rgb(178 50 37);
+.site-control-panel,
+.permission-prompt,
+.notice,
+.link-hover-preview,
+.context-menu,
+.engine-info-bar {
+    --prompt-surface: var(--crest-flyout);
+    --prompt-ink: var(--crest-display-ink);
+    --prompt-ink-secondary: var(--crest-secondary-ink);
+    --prompt-border: var(--crest-divider);
+    --flyout-edge: var(--crest-divider);
+    --site-qr-surface: white;
+    --site-qr-ink: black;
+    --site-tile: light-dark(
+        rgb(0 0 0 / var(--crest-opacity-chrome-surface)),
+        rgb(255 255 255 / var(--crest-opacity-selection))
+    );
+    --site-tile-hover: light-dark(
+        rgb(0 0 0 / var(--crest-opacity-hover)),
+        rgb(255 255 255 / var(--crest-opacity-hover))
+    );
+    --site-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --site-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
+    --site-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
+    --site-danger: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
 .site-control-frame {
@@ -4207,10 +4202,8 @@ embed.page-frame {
 /* The Start Page's title in Crest's display type, rounded and heavy. */
 .start-page-title {
     margin: 0;
-    color: rgb(var(--primary-rgb) / 0.86);
-    font-family: var(--crest-font-display);
-    font-size: 30px;
-    font-weight: var(--crest-font-display-weight);
+    color: rgb(var(--primary-rgb));
+    font: var(--crest-type-start-page-title);
     text-align: center;
 }
 
@@ -4228,26 +4221,18 @@ embed.page-frame {
     align-items: center;
     gap: 6px;
     color: var(--fg);
-    font-size: 13px;
-    font-weight: 600;
+    font: var(--crest-type-label);
 }
 
 .start-page-private-detail {
     color: var(--fg-secondary);
-    font-size: 12px;
+    font: var(--crest-type-note);
 }
 
 /* The palette in place takes the column's width, up to the card's most. */
 .palette-card.embedded {
     width: 100%;
     max-width: 720px;
-}
-
-@media (prefers-reduced-transparency: no-preference) {
-    .space-content-page.reads-light .palette-card.embedded {
-        --pal-surface: rgb(48 48 48 / 0.58);
-        backdrop-filter: blur(40px) saturate(1.55);
-    }
 }
 
 /* Under the overlay palette it blurs nothing but the Space's smooth banner,
@@ -4281,24 +4266,24 @@ embed.page-frame {
 .space-content-page.reads-light {
     --pal-accent: rgb(var(--crest-accent-dark));
     --pal-accent-text: rgb(var(--crest-accent-text-dark));
-    --pal-surface: rgb(44 44 44 / 0.4);
-    --overlay-material: rgb(40 40 40 / 0.78);
-    --pal-ink: rgb(255 255 255 / 0.92);
-    --pal-secondary: rgb(255 255 255 / 0.55);
+    --pal-surface: var(--crest-material-glass-dark);
+    --overlay-material: var(--pal-surface);
+    --pal-ink: rgb(var(--crest-text-display-dark));
+    --pal-secondary: rgb(var(--crest-text-secondary-dark));
     --pal-primary: 255 255 255;
-    --pal-edge: rgb(255 255 255 / 0.14);
+    --pal-edge: var(--crest-material-glass-edge-dark);
 }
 
 .browser-window.reads-dark,
 .space-content-page.reads-dark {
     --pal-accent: rgb(var(--crest-accent-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
-    --pal-surface: rgb(248 248 250 / 0.88);
+    --pal-surface: var(--crest-material-glass-light);
     --overlay-material: var(--pal-surface);
-    --pal-ink: rgb(0 0 0 / 0.86);
-    --pal-secondary: rgb(0 0 0 / 0.5);
+    --pal-ink: rgb(var(--crest-text-display-light));
+    --pal-secondary: rgb(var(--crest-text-secondary-light));
     --pal-primary: 0 0 0;
-    --pal-edge: rgb(0 0 0 / 0.1);
+    --pal-edge: var(--crest-material-glass-edge-light);
 }
 
 .palette-scrim {
@@ -4333,8 +4318,8 @@ embed.page-frame {
     color: var(--pal-ink);
     box-shadow:
         inset 0 0 0 0.5px var(--pal-edge),
-        0 18px 50px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(40px);
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
     pointer-events: auto;
 }
 
@@ -4358,8 +4343,8 @@ embed.page-frame {
     background: var(--overlay-material);
     box-shadow:
         inset 0 0 0 0.5px var(--pal-edge),
-        0 18px 50px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(40px);
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
     transform-origin: 0 0;
 }
 
@@ -4638,8 +4623,8 @@ embed.page-frame {
 /* BrowserCommandPaletteRowSurface draws the selected result on opaque paper in either scheme. */
 .palette-row.selected {
     --pal-primary: 0 0 0;
-    --pal-ink: rgb(0 0 0 / 0.86);
-    --pal-secondary: rgb(0 0 0 / 0.5);
+    --pal-ink: rgb(var(--crest-text-display-light));
+    --pal-secondary: rgb(var(--crest-text-secondary-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
     color: var(--pal-ink);
     background: var(--crest-paper);
@@ -4650,18 +4635,6 @@ embed.page-frame {
     .palette-row.selected {
         outline: 2px solid currentColor;
         outline-offset: -2px;
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .browser-window.reads-light,
-    .space-content-page.reads-light {
-        --pal-surface: rgb(44 44 44);
-        --overlay-material: var(--pal-surface);
-    }
-    .browser-window.reads-dark,
-    .space-content-page.reads-dark {
-        --pal-surface: rgb(248 248 250);
     }
 }
 
@@ -4769,10 +4742,8 @@ embed.page-frame {
     display: grid;
     place-items: center;
     border-radius: 8px;
-    font-size: 10px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
+    font: var(--crest-type-badge);
+    font-variant-numeric: var(--crest-type-badge-digits);
     z-index: 1;
 }
 
@@ -5014,7 +4985,7 @@ embed.page-frame {
     padding: 24px 16px;
     text-align: center;
     color: var(--fg-secondary);
-    font-size: 13px;
+    font: var(--crest-type-body);
 }
 
 .utility-empty > svg {
@@ -5023,8 +4994,7 @@ embed.page-frame {
 
 .utility-empty strong {
     color: var(--fg);
-    font-size: 17px;
-    font-weight: 700;
+    font: var(--crest-type-display-page);
 }
 
 /* The system colours an archive reason wears, as the sidebar's scheme reads them. */

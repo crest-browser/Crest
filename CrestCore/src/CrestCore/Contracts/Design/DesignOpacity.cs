@@ -35,7 +35,7 @@ public sealed class DesignOpacity {
     /// The edge a selected tab wears over a dark sidebar.
     public static readonly DesignOpacity DarkSelectionBorder = new(name: "darkSelectionBorder", alpha: 0.18);
 
-    /// A disabled glyph or control state.
+    /// A disabled glyph, as named by the original desktop contract.
     public static readonly DesignOpacity Disabled = new(name: "disabled", alpha: 0.5);
 
     /// Chrome belonging to an unfocused part of the window that stays usable.
@@ -47,10 +47,15 @@ public sealed class DesignOpacity {
     /// A status color washed under a row or tag, beneath its own text.
     public static readonly DesignOpacity StatusFill = new(name: "statusFill", alpha: 0.18);
 
+    public static readonly DesignOpacity DisabledControl = new(name: "disabledControl", alpha: 0.42);
+    public static readonly DesignOpacity SelectedTabPaper = new(name: "selectedTabPaper", alpha: 0.8);
+    public static readonly DesignOpacity SelectedPinTint = new(name: "selectedPinTint", alpha: 0.3);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
-        DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill
+        DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
+        DisabledControl, SelectedTabPaper, SelectedPinTint
     ];
 
     #endregion

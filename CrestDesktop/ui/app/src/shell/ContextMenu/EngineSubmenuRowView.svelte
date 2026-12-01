@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { EnginePageMenuRow } from "./EnginePageMenuRow";
     import MenuItemRow from "./MenuItemRow.svelte";
@@ -9,7 +11,7 @@
 </script>
 
 <MenuItemRow {panel} {index} enabled={row.isEnabled} opensSubmenu>
-    <span class="context-menu-icon" aria-hidden="true"><SymbolIcon name={row.symbol} size={14} /></span>
+    <span class="context-menu-icon" aria-hidden="true"><SymbolIcon name={row.symbol} role={glyphs.menu} /></span>
     <span class="context-menu-title">{row.title}</span>
     <span class="context-menu-chevron" aria-hidden="true">
         <SymbolIcon name="chevron.right" size={12} strokeWidth={2} />

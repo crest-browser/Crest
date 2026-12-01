@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { TintedSymbolMenuIcon } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -11,5 +12,5 @@
 </script>
 
 <span class="context-menu-tinted" style:color={tint}>
-    <SymbolIcon name={icon.symbol} size={14} />
+    <SymbolIcon name={icon.symbol} role={glyphs.menu} />
 </span>
