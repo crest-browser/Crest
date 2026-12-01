@@ -64,6 +64,7 @@ export class QuickWindowStill extends EnginePresentationResponder {
     public reset(): void {
         this.image = null;
         this.stills.clear();
+        this.settled?.();
     }
 
     public override pageCaptured(report: PageCaptured): void {

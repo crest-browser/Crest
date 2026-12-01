@@ -53,6 +53,7 @@ export class PageStills {
     private readonly shown = new Map<HTMLElement, string>();
     private readonly listeners = new Set<() => void>();
     private generation = 0;
+    private cleared = 0;
 
     /** Counts the stills kept, so a card waiting beside the shown Space draws one that comes after it did. */
     public get version(): number {
@@ -157,10 +158,11 @@ export class PageStills {
         const image = new Image();
         image.src = url;
         // Decoded before it's offered, so a card that shows it draws it on its first frame.
+        const cleared = this.cleared;
         image.decode().then(
             () => {
                 const previous = this.stills.get(asked.pageId);
-                if (previous && previous.askedAt > asked.at) {
+                if (cleared !== this.cleared || (previous && previous.askedAt > asked.at)) {
                     URL.revokeObjectURL(url);
                     return;
                 }
@@ -192,6 +194,7 @@ export class PageStills {
 
     /** Lets every still go, as the window closes. */
     public clear(): void {
+        this.cleared++;
         for (const still of this.stills.values()) URL.revokeObjectURL(still.url);
         this.stills.clear();
         for (const asked of this.asked.values()) asked.cancel();

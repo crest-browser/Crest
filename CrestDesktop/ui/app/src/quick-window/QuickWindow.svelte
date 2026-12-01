@@ -81,7 +81,7 @@
         >
             <button
                 class="peek-open-in"
-                aria-label={PeekLabel.openIn.text}
+                aria-label={model.destinationHelp}
                 {...{ "aria-description": model.destination }}
                 title={model.destinationHelp}
                 disabled={!model.canKeep}
