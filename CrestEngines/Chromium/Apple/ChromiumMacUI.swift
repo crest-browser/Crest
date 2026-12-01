@@ -114,6 +114,14 @@
             ChromiumComposition.chromiumEngine?.page(pageID)?.beginLinkDrag(url, title: title) == true
         }
 
+        func canUseBackSwipeFallback(page pageID: UUID) -> Bool {
+            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.canUseBackSwipeFallback == true
+        }
+
+        func completeBackSwipeFallback(page pageID: UUID) {
+            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.completeBackSwipeFallback()
+        }
+
         // MARK: - Actions - Extensions
 
         /// The extension's pinned tile in the page's window, as a click on it

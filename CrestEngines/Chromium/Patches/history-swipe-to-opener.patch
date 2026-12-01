@@ -1,0 +1,44 @@
+--- a/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
++++ b/chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm
+@@ -14,6 +14,7 @@
+ #import "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.h"
+ #include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiping_control.h"
+ #include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
+ #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
+ #include "chrome/common/url_constants.h"
+@@ -51,6 +52,9 @@
+ 
+   // Responsible for 2-finger swipes history navigation.
+   HistorySwiper* __strong _historySwiper;
++  // Keep the destination picked when the gesture started, even if the page's
++  // history changed while the arrow was on screen.
++  BOOL _backSwipeUsesCrest;
+ }
+ 
+ - (instancetype)initWithRenderWidgetHost:
+@@ -178,9 +182,11 @@
+ 
+   if (direction == history_swiper::kForwards) {
+     return chrome::CanGoForward(webContents);
+-  } else {
+-    return chrome::CanGoBack(webContents);
+-  }
++  }
++  const bool can_go_back = chrome::CanGoBack(webContents);
++  _backSwipeUsesCrest =
++      !can_go_back && crest::CanSwipeBackFromFirstPage(webContents);
++  return can_go_back || _backSwipeUsesCrest;
+ }
+ 
+ - (void)navigateInDirection:(history_swiper::NavigationDirection)direction
+@@ -192,6 +198,8 @@
+ 
+   if (direction == history_swiper::kForwards) {
+     chrome::GoForward(webContents);
++  } else if (_backSwipeUsesCrest) {
++    crest::CompleteBackSwipeFromFirstPage(webContents);
+   } else {
+     chrome::GoBack(webContents);
+   }

@@ -1041,6 +1041,23 @@ void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {
   registry.AddThrottle(std::make_unique<AuthenticationSessionThrottle>(registry));
 }
 
+bool CanSwipeBackFromFirstPage(content::WebContents* contents) {
+  if (!IsEnabled() || State().disposing) return false;
+  auto* page = EngineBinding::Get().PageFor(contents);
+  return page && [UI() canUseBackSwipeFallbackForPage:UUIDFor(page->key())];
+}
+
+void CompleteBackSwipeFromFirstPage(content::WebContents* contents) {
+  if (!IsEnabled() || State().disposing) return;
+  auto* page = EngineBinding::Get().PageFor(contents);
+  if (!page) return;
+  NSUUID* page_id = UUIDFor(page->key());
+  // Back can destroy the page, including the swiper that is still finishing.
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (!State().disposing) [UI() completeBackSwipeFallbackForPage:page_id];
+  });
+}
+
 bool BeginLinkDrag(content::WebContents* contents, const content::DropData& data) {
   // File, image, selection and custom payload drags retain Chromium's native path.
   // Chromium adds its own drag ID to every payload, including ordinary links.
