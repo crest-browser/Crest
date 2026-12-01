@@ -35,6 +35,7 @@ import {
     type EngineBindingHandler,
     type RegisteredEngine,
     type ShellBlankWindow,
+    type ShellHello,
     ShellTransport,
 } from "@crest/core-client";
 
@@ -153,6 +154,27 @@ export class BrowserBoot {
                 ? new ComparisonGuests()
                 : null;
         const shell = !guests && ShellTransport.available() ? new ShellTransport() : null;
+        const hello = (await shell?.hello()) ?? null;
+        const quick = QuickWindowRequest.read(hello?.quick ?? null);
+        if (shell && quick?.pageId) {
+            // Once the frame has the page, the shell can close it before the
+            // mounted Quick Window takes over the close handler.
+            shell.onCloseRequested = () => void shell.close();
+        }
+        try {
+            return await this.startSession(guests, shell, hello, quick);
+        } catch (error) {
+            if (quick?.pageId) await shell?.close().catch(() => undefined);
+            throw error;
+        }
+    }
+
+    private async startSession(
+        guests: ComparisonGuests | null,
+        shell: ShellTransport | null,
+        hello: ShellHello | null,
+        quick: QuickWindowRequest | null,
+    ): Promise<Session> {
         let core: CrestCore;
         let bridge: DevSocketTransport | null = null;
         let engine: DevEngine | null = null;
@@ -162,19 +184,16 @@ export class BrowserBoot {
         let workspaceKind = WorkspaceKind.practice;
         let launches = false;
         let role = WindowRole.browser;
-        let quick: QuickWindowRequest | null = null;
         let opens: readonly string[] = [];
         let blank: ShellBlankWindow | null = null;
         let shellWindowId: string;
-        if (shell) {
-            const hello = await shell.hello();
+        if (shell && hello) {
             windowId = hello.window.toLowerCase();
             shellWindowId = windowId;
             role = WindowRole.of(hello.kind);
             launches = role.isInWindowStack && (hello.launch ?? false);
             opens = hello.opens;
             blank = hello.blank;
-            quick = QuickWindowRequest.read(hello.quick);
             // A Quick Window opens its pages as the browser window it opens beside.
             if (!role.opensCoreWindow) {
                 if (!quick) throw new Error("The shell opened a Quick Window with nothing to show.");

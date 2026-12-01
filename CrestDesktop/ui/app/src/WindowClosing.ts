@@ -127,7 +127,9 @@ export class WindowClosing {
      */
     private asksToQuit(lastWindow: boolean, reason: ShellCloseReason): boolean {
         if (!lastWindow || !reason.asksPerson) return false;
-        void Quitting.of(this.session).closeLastWindow();
+        void Quitting.of(this.session)
+            .closeLastWindow()
+            .catch((error: unknown) => console.error(error));
         return true;
     }
 

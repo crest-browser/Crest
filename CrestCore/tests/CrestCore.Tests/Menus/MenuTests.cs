@@ -51,9 +51,10 @@ public sealed partial class BrowserContractsTests {
         public static SiteOrigin Origin { get; } = new("https", "example.com", 443);
 
         /// The fixture on `platform`, the Mac unless named.
-        public static MenuFixture Build(DevicePlatform? platform = null) {
+        public static MenuFixture Build(DevicePlatform? platform = null, RecordingEngine? binding = null) {
             var session = TwoSpaceSession();
             var device = new TestDevice(session, platform: platform);
+            if (binding is not null) device.Register(binding, EngineCapability.BeforeUnload);
             var space = SpaceId(session["spaces"]![0]!);
             var saved = TabId(session["spaces"]![0]!, 0);
             var window = device.Open(space, (space, saved));
@@ -482,19 +483,27 @@ public sealed partial class BrowserContractsTests {
     /// keeps them saved; the folder's menu doesn't list it, as on the Mac.
     [Fact]
     public void SavedFolderHeaderUnloadsItsLoadedTabsTogether() {
-        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
         var savedTabInFolder = fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs
             .First(tab => tab.FolderId == fixture.SavedFolder).Id;
-        fixture.Device.ShowPage(fixture.Window, fixture.Space, savedTabInFolder,
+        var page = fixture.Device.ShowPage(fixture.Window, fixture.Space, savedTabInFolder,
             PageSnapshot.Blank with { Url = "https://saved.example/", Title = "Saved" });
 
         var menu = fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.SavedFolder));
         Assert.DoesNotContain(menu.Rows.OfType<MenuActionRow>(),
             row => row.Choice is FolderMenuChoice { Action: var action } && action == FolderMenuAction.UnloadAllTabs);
 
-        var changes = fixture.Choose(new FolderMenuChoice(fixture.Workspace, fixture.Space, fixture.SavedFolder,
-            FolderMenuAction.UnloadAllTabs));
-        Assert.Contains(changes.OfType<TabPagePutAway>(), putAway => putAway.TabId == savedTabInFolder);
+        var unload = new FolderMenuChoice(fixture.Workspace, fixture.Space, fixture.SavedFolder, FolderMenuAction.UnloadAllTabs);
+        Assert.Empty(fixture.Choose(unload).OfType<TabPagePutAway>());
+        Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
+
+        var canceled = fixture.Device.Report(new BeforeUnloadAnswered(page, Proceeds: false));
+        Assert.Empty(canceled.OfType<TabPagePutAway>());
+
+        Assert.Empty(fixture.Choose(unload).OfType<TabPagePutAway>());
+        var allowed = fixture.Device.Report(new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Contains(allowed.OfType<TabPagePutAway>(), putAway => putAway.TabId == savedTabInFolder);
         Assert.Contains(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs, tab => tab.Id == savedTabInFolder);
     }
 

@@ -236,7 +236,7 @@ export class BrowserWindowModel implements CardHost {
         const clearUndo = new ClearUndo(opened);
         const modifiers = new HeldModifiers();
         const windowQuestions = new WindowQuestions(opened);
-        const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions, clearUndo);
+        const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
         const utilities = new UtilityPresentation(opened);
         const windowSettings = new WindowSettings(opened, contents);
         const windowPeek = new WindowPeek(opened, contents);
@@ -291,10 +291,7 @@ export class BrowserWindowModel implements CardHost {
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a
         // Quick Window over this one; a Quick Window presents its own page's.
-        new PopupWindowPresentation(opened, (sourcePageId) => {
-            const source = opened.state.pages.get(sourcePageId);
-            return !source || source.tabId !== null || sourcePageId === windowPeek.peek?.pageId;
-        });
+        new PopupWindowPresentation(opened);
         const cosmetics = new PageCosmetics(opened, projection);
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),

@@ -287,7 +287,12 @@ export class PaletteInteraction implements PaletteMovePerformer {
     public offerPasteboard(text: string | null): void {
         if (this.closed || !text) return;
         this.pasteboard = text;
-        if (this.offersPasteboard) this.ask();
+        if (!this.offersPasteboard) return;
+        if (this.heldKey) {
+            this.refreshPending = true;
+            return;
+        }
+        this.ask();
     }
 
     /** Hides the offer for the current edit. */
@@ -412,7 +417,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         if (this.closed || this.rankInFlight) return;
         // History and page updates can refresh the same edit. Give it its first
         // frame before sending the refresh so opening takes only one answer.
-        if (!this.pendingRank && this.refreshPending) {
+        if (!this.pendingRank && this.refreshPending && !this.heldKey) {
             this.refreshPending = false;
             this.queueRank();
         }

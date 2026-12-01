@@ -35,6 +35,7 @@ export class WindowAppMenu {
 
     /** Whether the menu shows, which the button shows too. */
     public isOpen = $state(false);
+    private showing: AbortController | null = null;
 
     /** What the button is called, to assistive technologies and in its tooltip: the product's name. */
     public readonly label = "Crest";
@@ -93,6 +94,9 @@ export class WindowAppMenu {
     /** Alt pressed and let go on its own: opens the menu with its first row highlighted, or closes it while it shows. */
     public toggleFromKeyboard(): void {
         if (this.isOpen) {
+            this.showing?.abort();
+            this.showing = null;
+            this.isOpen = false;
             this.presenter.layer.finish(null);
             return;
         }
@@ -103,6 +107,8 @@ export class WindowAppMenu {
     private async open(highlightsFirst: boolean): Promise<void> {
         const button = this.button;
         if (!button || this.isOpen) return;
+        const showing = new AbortController();
+        this.showing = showing;
         this.isOpen = true;
         const { windowId, pageId, pageFacts } = this.context.current();
         const frame = this.session.shell?.frame;
@@ -120,9 +126,17 @@ export class WindowAppMenu {
                 }),
                 WindowAppMenu.gap,
                 highlightsFirst,
+                {
+                    get isCurrent() {
+                        return !showing.signal.aborted;
+                    },
+                },
             );
         } finally {
-            this.isOpen = false;
+            if (this.showing === showing) {
+                this.showing = null;
+                this.isOpen = false;
+            }
         }
     }
 

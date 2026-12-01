@@ -32,6 +32,7 @@
         /** Whether a lift aims to make a folder around this tab. */
         readonly aimedAround: boolean;
         readonly onPress: (event: PointerEvent & { currentTarget: HTMLElement }) => void;
+        readonly canActivate: (event: MouseEvent) => boolean;
         readonly onSelect: (event: MouseEvent | KeyboardEvent) => void;
         readonly onClose: () => void;
         readonly onMiddleClick: () => void;
@@ -72,6 +73,7 @@
         aimedAround,
         onPress,
         preview,
+        canActivate,
         onSelect,
         onClose,
         onMiddleClick,
@@ -101,6 +103,9 @@
             },
             get renaming() {
                 return renaming;
+            },
+            activates(event) {
+                return canActivate(event);
             },
             select(event) {
                 onSelect(event);

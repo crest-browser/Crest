@@ -105,7 +105,7 @@
         </div>
         <WindowControls shell={model.shell} />
     </header>
-    <div class="quick-page">
+    <div class="quick-page" bind:this={model.pageHost}>
         <EmbeddedPage {session} pageId={model.pageId} passive={false} />
         {#if model.shareSources.offer}
             {#key model.shareSources.offer.shareId}
