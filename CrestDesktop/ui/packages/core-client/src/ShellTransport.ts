@@ -36,12 +36,11 @@ interface HelloPayload {
     readonly launch?: boolean;
     readonly wheelPhases?: boolean;
     readonly kind?: string;
-    readonly opens?: readonly string[];
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
 }
 
-interface OpenFilesPayload {
+interface AddressesPayload {
     readonly urls?: readonly string[];
 }
 
@@ -207,7 +206,6 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return {
             ...payload,
             kind: ShellWindowKind.named(payload.kind),
-            opens: payload.opens ?? [],
             quick: payload.quick ?? null,
             blank: payload.blank ?? null,
         };
@@ -326,7 +324,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async openFiles(title: string, filters: readonly ShellFileFilter[]): Promise<readonly string[]> {
         const reply = await this.channel.callTwo(ShellRequest.openFiles, title, JSON.stringify(filters));
         if (!ReplyStatus.from(reply.status).isOk) return [];
-        return this.channel.decodeJson<OpenFilesPayload>(reply.bytes).urls ?? [];
+        return this.channel.decodeJson<AddressesPayload>(reply.bytes).urls ?? [];
     }
 
     /**
@@ -654,6 +652,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * person makes Crest their browser; Windows lets no app do it for them.
      * Answers whether the settings opened.
      */
+    /** Takes the addresses queued for a private window once it can open them. */
+    public async takeWindowOpens(): Promise<readonly string[]> {
+        const reply = await this.channel.call(ShellRequest.windowOpens);
+        if (!ReplyStatus.from(reply.status).isOk) return [];
+        return this.channel.decodeJson<AddressesPayload>(reply.bytes).urls ?? [];
+    }
+
     public async openDefaultApps(): Promise<boolean> {
         const reply = await this.channel.call(ShellRequest.openDefaultApps);
         return ReplyStatus.from(reply.status).isOk;

@@ -46,8 +46,6 @@ interface SessionSource extends CoreConnection {
     readonly shellWindowId: string;
     /** What a Quick Window shows; null for any other window. */
     readonly quick: QuickWindowRequest | null;
-    /** Addresses the window opened for, which the private window opens in new tabs. */
-    readonly opens: readonly string[];
     /** The development engine's frames, outside Crest's Chromium. */
     readonly engine: DevEngine | null;
     readonly guests: ComparisonGuests | null;
@@ -84,7 +82,6 @@ export class Session implements CoreConnection {
     public readonly role: WindowRole;
     public readonly shellWindowId: string;
     public readonly quick: QuickWindowRequest | null;
-    public readonly opens: readonly string[];
     public readonly engine: DevEngine | null;
     public readonly guests: ComparisonGuests | null;
     public readonly closing: { current: boolean };
@@ -143,7 +140,6 @@ export class Session implements CoreConnection {
         this.role = source.role;
         this.shellWindowId = source.shellWindowId;
         this.quick = source.quick;
-        this.opens = source.opens;
         this.engine = source.engine;
         this.guests = source.guests;
         this.closing = source.closing;

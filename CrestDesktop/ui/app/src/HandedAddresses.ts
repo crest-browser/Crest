@@ -6,7 +6,7 @@ import type { Session } from "./Session";
 /**
  * The addresses another window hands the private window, as the Mac's
  * `openInPrivateWindow` does for Open Page in Private Window: those it
- * opened for (`hello.opens`), then any that arrive while it is open, each
+ * queued until its session starts, then any that arrive while it is open, each
  * in a new tab after the one it shows, in the Space it shows.
  */
 export class HandedAddresses {
@@ -41,9 +41,17 @@ export class HandedAddresses {
     }
 
     private start(): () => void {
-        if (this.session.opens.length > 0) this.enqueue(this.session.opens);
-        this.shell.onOpenAddresses = this.hears;
+        let listening = true;
+        void this.shell
+            .takeWindowOpens()
+            .then((urls) => {
+                if (!listening) return;
+                this.enqueue(urls);
+                this.shell.onOpenAddresses = this.hears;
+            })
+            .catch(console.error);
         return (): void => {
+            listening = false;
             if (this.shell.onOpenAddresses === this.hears) this.shell.onOpenAddresses = undefined;
         };
     }

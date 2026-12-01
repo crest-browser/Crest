@@ -205,10 +205,9 @@ DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
   }
   BringForward(frame);
   if (opens.empty()) return frame;
-  // An interface that has not asked yet, as one loading again after its
-  // renderer died, takes them when it says hello.
+  // Keep addresses through startup recovery until the session takes them.
   DesktopBridge* bridge = BridgeFor(frame);
-  if (bridge && bridge->IsJavascriptAllowed()) {
+  if (bridge && bridge->IsJavascriptAllowed() && bridge->receives_addresses()) {
     base::ListValue urls;
     for (std::string& open : opens) urls.Append(std::move(open));
     bridge->OpenAddresses(std::move(urls));

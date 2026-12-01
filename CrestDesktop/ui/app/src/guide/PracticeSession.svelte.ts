@@ -129,7 +129,6 @@ export class PracticeSession {
             role: base.role,
             shellWindowId: base.shellWindowId,
             quick: null,
-            opens: [],
             engine: null,
             guests: base.guests,
             shell: base.shell,

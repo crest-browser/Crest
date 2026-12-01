@@ -111,9 +111,11 @@ class CrestDesktopUI : public content::WebUIController {
 // a launch brought (the op "launchOpens").
 //
 // A window is of a kind, which `hello` answers as "kind": "browser",
-// "private" or "quick". The private window opens addresses in new tabs,
-// those it opened for in "opens" and later ones as crestOpenAddresses(urls),
-// and a Quick Window shows the request its opener made, in "quick". The op
+// "private", "quick" or "blank". The private window opens addresses in new
+// tabs. Once its session starts, "windowOpens" takes the addresses the
+// window queued, and later ones arrive as crestOpenAddresses(urls).
+// A Quick Window shows its opener's request in "quick", and a blank window
+// names the Space it borrows in "blank": {spaceId, profileId}. The op
 // "window" opens them: "private" with an optional address, which brings the
 // one private window forward or opens it, and "quick" with the request, and
 // "app" for a link another app handed Crest, answering {"window"}. A browser
@@ -158,6 +160,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
+  bool receives_addresses() const { return receives_addresses_; }
   std::optional<std::string> SpaceFor(const std::string& profile) const;
 
   void Changes(const CoreReply& batch);
@@ -312,6 +315,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::vector<Shortcut> shortcuts_;
   // The Space holding each profile, by profile, in the binding's capitals.
   std::map<std::string, std::string> spaces_by_profile_;
+  bool receives_addresses_ = false;
   // The menu running now, or null.
   std::unique_ptr<InterfaceMenu> menu_;
   // Hears the interface's own widget, whose touchpad phases go to the

@@ -436,6 +436,7 @@ void DesktopBridge::OnJavascriptAllowed() {
 
 void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
+  receives_addresses_ = false;
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
 }
@@ -1075,10 +1076,6 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
       hello.Set("kind", WindowKindName(frame->kind()));
-      // The addresses the window opened for, which it takes once.
-      base::ListValue opens;
-      for (std::string& url : frame->TakeOpens()) opens.Append(std::move(url));
-      hello.Set("opens", std::move(opens));
       if (frame->kind() == WindowKind::kQuick) hello.Set("quick", frame->quick_request());
       if (frame->kind() == WindowKind::kBlank) {
         hello.Set("blank", base::DictValue()
@@ -1089,6 +1086,15 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     return Text(base::WriteJson(hello).value_or("{}"));
   }
   if (op == "shortcuts") {
+  if (op == "windowOpens") {
+    DesktopFrame* frame = host.FrameFor(Window());
+    if (!frame || frame->finishing() || frame->kind() != WindowKind::kPrivate)
+      return {CREST_INVALID_ARGUMENT, {}};
+    receives_addresses_ = true;
+    base::ListValue urls;
+    for (std::string& url : frame->TakeOpens()) urls.Append(std::move(url));
+    return Text(base::WriteJson(base::DictValue().Set("urls", std::move(urls))).value_or("{}"));
+  }
     std::optional<base::ListValue> list = base::JSONReader::ReadList(StringAt(arguments, 2), base::JSON_PARSE_RFC);
     if (!list) return {CREST_INVALID_ARGUMENT, {}};
     std::vector<Shortcut> shortcuts;

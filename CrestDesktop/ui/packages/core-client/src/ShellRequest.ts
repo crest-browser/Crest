@@ -24,6 +24,7 @@ export class ShellRequest {
     public static readonly openDownload = new ShellRequest("openDownload");
     public static readonly showDownload = new ShellRequest("showDownload");
     public static readonly launchOpens = new ShellRequest("launchOpens");
+    public static readonly windowOpens = new ShellRequest("windowOpens");
     public static readonly defaultBrowser = new ShellRequest("defaultBrowser");
     public static readonly openDefaultApps = new ShellRequest("openDefaultApps");
     public static readonly updateSettings = new ShellRequest("updateSettings");
@@ -65,6 +66,7 @@ export class ShellRequest {
         ShellRequest.showDownload,
         ShellRequest.launchOpens,
         ShellRequest.defaultBrowser,
+        ShellRequest.windowOpens,
         ShellRequest.openDefaultApps,
         ShellRequest.updateSettings,
         ShellRequest.updateFeed,

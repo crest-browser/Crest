@@ -68,8 +68,6 @@ export interface ShellHello {
     readonly wheelPhases?: boolean;
     /** What the window shows; an engine that predates kinds opens only browser windows. */
     readonly kind: ShellWindowKind;
-    /** Addresses the window opens in new tabs, as the private window opens Open Page in Private Window's. */
-    readonly opens: readonly string[];
     /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
     readonly quick: string | null;
     readonly blank: ShellBlankWindow | null;
