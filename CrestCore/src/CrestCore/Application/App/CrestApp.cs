@@ -160,6 +160,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         lock (gate) {
             var changes = new ChangeFeed();
             apply(changes);
+            pages.PruneOfferedWindows(new PageTurn(changes, Issue, closePreparations));
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(Issue);
             // Which pages windows show now, ending the Picture in Picture of
