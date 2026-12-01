@@ -12,6 +12,7 @@ export interface TabRowSource {
     readonly pageId: string | null;
     readonly resident: boolean;
     readonly renaming: boolean;
+    activates(event: MouseEvent): boolean;
     select(event: MouseEvent | KeyboardEvent): void;
     close(): void;
     middleClick(): void;

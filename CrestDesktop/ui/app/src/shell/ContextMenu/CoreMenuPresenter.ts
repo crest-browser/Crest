@@ -124,12 +124,18 @@ export class CoreMenuPresenter {
      * edge, with the keys starting on its first row when `highlightsFirst`, as
      * a menu opened from the keyboard does; answers once the menu has gone.
      */
-    public showBelow(anchor: Element, question: MenuQuestion, gap = 0, highlightsFirst = false): Promise<void> {
+    public showBelow(
+        anchor: Element,
+        question: MenuQuestion,
+        gap = 0,
+        highlightsFirst = false,
+        scope?: MenuChoiceScope,
+    ): Promise<void> {
         const bounds = anchor.getBoundingClientRect();
         return this.open(
             { clientX: bounds.left, clientY: bounds.bottom + gap },
             question,
-            undefined,
+            scope,
             highlightsFirst ? 0 : -1,
         );
     }

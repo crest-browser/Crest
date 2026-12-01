@@ -169,8 +169,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     public set onOpenAddresses(listener: ((urls: readonly string[]) => void) | undefined) {
         this.openAddressesListener = listener;
-        const waiting = this.waitingAddresses.splice(0);
-        if (listener && waiting.length > 0) listener(waiting);
+        if (listener && this.waitingAddresses.length > 0) listener(this.waitingAddresses.splice(0));
     }
 
     // #endregion
