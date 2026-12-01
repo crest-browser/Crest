@@ -43,9 +43,10 @@ public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid Wind
 /// its engine opened by itself, as the Quick Window page `PageId` names, in
 /// `SpaceId` of the workspace `WorkspaceId`, heading to `Url`, hosted by the
 /// window `WindowId` names, its opener's. The window that shows the opener
-/// now shows the page in a Quick Window of its own.
+/// now shows the page in a Quick Window of its own. A desktop shell that
+/// tracks the handoff names the destination frame once it holds the page.
 public sealed record OfferedWindowAdopted(Guid PageId, Guid SourcePageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId,
-    string Url) : Change;
+    string Url, bool SourceIsQuickWindow = false, Guid? ShellWindowId = null) : Change;
 
 /// A page moved to another owner, or its engine created, failed or closed it.
 public sealed record PageChanged(PageState Page) : Change;
