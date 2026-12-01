@@ -328,10 +328,12 @@ export class BrowserWindowModel implements CardHost {
         // Quick Window over this one; a Quick Window presents its own page's.
         new PopupWindowPresentation(opened);
         const cosmetics = new PageCosmetics(opened, projection);
+        const pages = new HostPages(opened, pageFinds);
+        $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
-            pages: new HostPages(opened, pageFinds),
+            pages,
             documents: new PageDocuments(opened),
             zoom: pageZoom,
             sidebar: windowSidebar,

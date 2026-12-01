@@ -63,6 +63,13 @@ export class SidebarMenus {
         );
     }
 
+    /** The folder or group menu from its header's ellipsis. */
+    public folderActions(anchor: Element, spaceId: string, folderId: string): void {
+        const { workspaceId, windowId } = this.session;
+        const own = FolderContextMenu({ workspaceId, windowId, spaceId, folderId });
+        this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.folder(folderId), own));
+    }
+
     /** The menu of a folder's or group's header, right-clicked. */
     public folder(event: MouseEvent, spaceId: string, folderId: string): void {
         const { workspaceId, windowId } = this.session;
@@ -85,9 +92,10 @@ export class SidebarMenus {
     }
 
     /** The split's own menu, from the button at the end of its header. */
-    public splitGroupActions(anchor: Element, spaceId: string, groupId: string): void {
+    public splitGroupActions(anchor: Element, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        this.presenter.openBelow(anchor, SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId }));
+        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.tab(firstMemberId), own));
     }
 
     /** The Space header's actions, from the button beside its name. */
@@ -118,9 +126,13 @@ export class SidebarMenus {
      * not hold it goes.
      */
     private row(event: MouseEvent, spaceId: string, item: string, own: MenuQuestion): void {
+        this.presenter.openAt(event, this.rowQuestion(spaceId, item, own));
+    }
+
+    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion {
         const picked = this.sidebar.selection.pickedWith(item);
         if (!picked) this.sidebar.selection.clear();
-        this.presenter.openAt(event, picked ? this.selectionQuestion(spaceId, picked) : own);
+        return picked ? this.selectionQuestion(spaceId, picked) : own;
     }
 
     /** The selection's menu, over the tabs and folders `picked` names. */

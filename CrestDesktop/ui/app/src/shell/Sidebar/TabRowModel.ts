@@ -1,4 +1,11 @@
-import { MenuLabel, PagePhase, SidebarChromeLabel, TabPlacement, type TabState } from "@crest/contracts";
+import {
+    PagePhase,
+    SidebarChromeLabel,
+    type SidebarTabAction,
+    TabPlacement,
+    type TabState,
+    TextFormat,
+} from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
@@ -14,8 +21,6 @@ export interface TabRowSource {
     readonly renaming: boolean;
     activates(event: MouseEvent): boolean;
     select(event: MouseEvent | KeyboardEvent): void;
-    close(): void;
-    middleClick(): void;
 }
 
 /**
@@ -74,9 +79,9 @@ export class TabRowModel {
         return SidebarChromeLabel.tabName.text;
     }
 
-    /** The close button's tooltip and accessible label. */
-    public get closeLabel(): string {
-        return MenuLabel.closeTab.text;
+    /** The button the core offers on this row, as in BrowserSidebarTabTrailingControl. */
+    public get action(): SidebarTabAction | null {
+        return this.source.sidebar?.tabControls.button(this.source.tab.id) ?? null;
     }
 
     // #endregion
@@ -131,13 +136,25 @@ export class TabRowModel {
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */
     public auxClick(event: MouseEvent): void {
-        if (event.button === 1) this.source.middleClick();
+        if (event.button === 1) this.source.sidebar?.tabControls.middleClick(this.source.tab.id);
     }
 
-    /** Closes the tab without propagating the click to the row itself. */
-    public closeClick(event: MouseEvent): void {
+    /** The button's name includes the title visible on the row. */
+    public actionName(action: SidebarTabAction): string {
+        return TextFormat.shared.format(action.accessibleLabel.text, [this.source.tab.displayTitle]);
+    }
+
+    /** Prevents a press on the action from starting a drag or activating the tab. */
+    public stopRowGesture(event: MouseEvent): void {
         event.stopPropagation();
-        this.source.close();
+    }
+
+    /** Runs the displayed action for both pointer and keyboard presses. */
+    public actionClick(event: MouseEvent, action: SidebarTabAction): void {
+        this.stopRowGesture(event);
+        const button = event.currentTarget;
+        if (button instanceof HTMLElement && document.activeElement === button) button.parentElement?.focus();
+        this.source.sidebar?.tabControls.press(this.source.tab.id, action);
     }
 
     // #endregion

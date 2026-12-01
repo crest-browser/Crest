@@ -173,6 +173,15 @@ public sealed class SidebarChromeLabel {
         text: "Choose sidebar widget");
     public static readonly SidebarChromeLabel SidebarWidgetChoice = new(name: "sidebarWidgetChoice", text: "Widget %lld, %@");
 
+    /// The names of the tab row's trailing button, including the tab's title.
+    public static readonly SidebarChromeLabel CloseNamedTab = new(name: "closeNamedTab", text: "Close %@");
+    public static readonly SidebarChromeLabel UnloadNamedTab = new(name: "unloadNamedTab", text: "Unload %@");
+    public static readonly SidebarChromeLabel DeleteNamedTab = new(name: "deleteNamedTab", text: "Delete %@");
+
+    /// The tooltip and accessible name of the header's folder or group menu.
+    public static readonly SidebarChromeLabel FolderActions = new(name: "folderActions", text: "Folder actions");
+    public static readonly SidebarChromeLabel GroupActions = new(name: "groupActions", text: "Group actions");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -182,7 +191,8 @@ public sealed class SidebarChromeLabel {
         UnloadAllTabs, ArchiveAllTabs, UnloadAllTabsIn, ArchiveAllTabsIn,
         PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
         Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
-        SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice
+        SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
+        CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions
     ];
 
     #endregion

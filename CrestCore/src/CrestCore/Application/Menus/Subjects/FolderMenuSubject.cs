@@ -32,12 +32,14 @@ internal sealed class FolderMenuSubject {
         ? new SelectionPreview(WorkspaceId, SpaceId, tabIds, []).Answer(Scope.App).Selection
         : null;
 
-    /// The tabs the folder holds, however deep, that hold a loaded page in
-    /// this window, in the Space's order.
-    internal IReadOnlyList<Guid> LoadedTabIds {
+    /// The tabs whose pages the folder header may put away. The header checks
+    /// residency of native views, which the core does not host.
+    internal IReadOnlyList<Guid> TabsToPutAway {
         get {
             var loaded = Scope.App.Pages.LoadedTabs(WorkspaceId, WindowId);
-            return [.. Scope.Space.TabIdsInFolder(Folder.Id).Where(loaded.Contains)];
+            var contained = Scope.Space.TabIdsInFolder(Folder.Id).ToHashSet();
+            return [.. Scope.Space.Tabs.Where(tab => contained.Contains(tab.Id)
+                && (loaded.Contains(tab.Id) || tab.NativeContent is not null)).Select(tab => tab.Id)];
         }
     }
 

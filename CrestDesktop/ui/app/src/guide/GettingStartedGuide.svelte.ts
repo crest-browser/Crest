@@ -43,6 +43,7 @@ export class GettingStartedGuide {
     private opening = 0;
     private pending = Promise.resolve();
     private closed = false;
+    private stopWatchingTab: (() => void) | null = null;
 
     /** The live practice session, or null before the first one finishes opening. */
     public practice = $state.raw<PracticeSession | null>(null);
@@ -145,17 +146,23 @@ export class GettingStartedGuide {
         const guide = new GettingStartedGuide(session);
         GettingStartedGuide.guides.set(tabId, guide);
         residentNativeTabs.add(tabId);
-        const stop = session.core.state.subscribe(() => {
+        guide.stopWatchingTab = session.core.state.subscribe(() => {
             const workspace = session.core.state.workspaces.get(session.workspaceId);
             const holds =
                 workspace && [...workspace.spaces.values()].some((space) => space.tabs.some((tab) => tab.id === tabId));
-            if (holds) return;
-            stop();
-            GettingStartedGuide.guides.delete(tabId);
-            residentNativeTabs.delete(tabId);
-            guide.close();
+            if (!holds) GettingStartedGuide.release(tabId);
         });
         return guide;
+    }
+
+    /** Releases the guide and its practice session when the tab is put away or removed. */
+    public static release(tabId: string): void {
+        const guide = GettingStartedGuide.guides.get(tabId);
+        if (!guide) return;
+        guide.stopWatchingTab?.();
+        GettingStartedGuide.guides.delete(tabId);
+        residentNativeTabs.delete(tabId);
+        guide.close();
     }
 
     /**

@@ -43,8 +43,8 @@ public sealed partial class TabMenuAction {
         offers: subject => subject.Page is not null && !subject.Tab.Placement.IsDurable && subject.Tab.NativeContent is null);
 
     /// Puts a pinned or saved tab's loaded page away, keeping the tab.
-    public static readonly TabMenuAction PutPageAway = Requesting(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
-        subject => new UnloadHostTabs([subject.Tab.Id]),
+    public static readonly TabMenuAction PutPageAway = Committing(name: "putPageAway", MenuLabel.CloseTab, symbol: "xmark",
+        (subject, _) => new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, [subject.Tab.Id]),
         offers: subject => subject.Page is not null && subject.Tab.Placement.IsDurable);
 
     public static readonly TabMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTab,

@@ -193,6 +193,43 @@ public sealed partial class BrowserContractsTests {
     /// was answered for without a refusal, and every row it dims changes
     /// nothing when chosen anyway, or only says why the core refuses it.
     [Fact]
+    public void SidebarDismissalKeepsSavedTabsUntilAnUnloadedTabIsExplicitlyDeleted() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        var device = fixture.Device;
+        var workspace = fixture.Workspace;
+        var space = fixture.Space;
+        var window = fixture.Window;
+        var query = new SidebarTabControls(workspace, window, space, []);
+        SidebarTabControl? Control(Guid tabId) => device.Query(query).SingleOrDefault(control => control.TabId == tabId);
+        SidebarTabActionChoice Choice(Guid tabId, SidebarTabAction action, bool middleClick = false) =>
+            new(workspace, space, tabId, action, middleClick, IsNativeResident: false);
+
+        Assert.Null(Control(fixture.Saved));
+        var page = device.ShowPage(window, space, fixture.Saved, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var pinnedPage = device.ShowPage(window, space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Saved)?.Button);
+        Assert.Null(Control(fixture.Pinned)?.Button);
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Pinned)?.MiddleClick);
+        Assert.Same(SidebarTabAction.Close, Control(fixture.Second)?.Button);
+
+        device.Send(new SetAppPreferences(workspace, AppPreferences.Default with { UnloadedSavedTabsStay = false }));
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete)));
+        Assert.Contains(new PageRemoved(page), fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Unload)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+        Assert.Same(SidebarTabAction.Delete, Control(fixture.Saved)?.Button);
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete, middleClick: true)));
+        fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+
+        Assert.Contains(new PageRemoved(pinnedPage), fixture.Choose(Choice(fixture.Pinned, SidebarTabAction.Unload, middleClick: true)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Pinned);
+        Assert.Null(Control(fixture.Pinned));
+        fixture.Choose(Choice(fixture.Second, SidebarTabAction.Close));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Second);
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
+    }
+
+    [Fact]
     public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
         using var windows = MenuFixture.Build(DevicePlatform.Windows);
         var choice = new SpaceMenuChoice(windows.Workspace, windows.Space, SpaceMenuAction.TurnLockOn);

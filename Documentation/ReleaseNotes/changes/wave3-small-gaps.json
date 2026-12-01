@@ -23,6 +23,12 @@
       "category": "improved",
       "message": "Shared pinned tabs stay in place as you switch between Spaces that share them.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-saved-tab-unload-controls",
+      "category": "fixed",
+      "message": "Saved tabs show a minus button that unloads the page and keeps the tab in your sidebar.",
+      "platforms": ["windows"]
     }
   ]
 }

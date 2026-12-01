@@ -109,7 +109,6 @@
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
-        untrack(() => browsing),
         untrack(() => windowSidebar),
         untrack(() => sidebarMenus),
         untrack(() => utilityPresentation),
@@ -214,6 +213,8 @@
                                     onPress={(event) => model.pressFolder(folder.id, renamesFolder, event)}
                                     onToggle={(event) => model.toggleFolder(folder, event)}
                                     onCloseTabs={() => model.closeFolderTabs(view, folder)}
+                                    onOpenActions={(anchor) =>
+                                        model.menus.folderActions(anchor, pageSpaceId, folder.id)}
                                     onContextMenu={(event) => model.folderContextMenu(folder.id, event)}
                                     onRenamed={(title) => model.owner.finishRename(title)}
                                 />
@@ -257,8 +258,6 @@
                                     canActivate={(event) => model.activatesRow(event)}
                                     onPress={(event) => model.pressTab(tab.id, renamesTab, event)}
                                     onSelect={(event) => model.activateTab(tab.id, event)}
-                                    onClose={() => model.input.close(tab.id)}
-                                    onMiddleClick={() => model.middleClickTab(tab)}
                                     onContextMenu={(event) => model.tabContextMenu(tab.id, event)}
                                     onRenamed={(title) => model.owner.finishRename(title)}
                                 />
@@ -606,8 +605,6 @@
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
                 canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}
-                onClose={() => model.input.close(tab.id)}
-                onMiddleClick={() => model.middleClickTab(tab)}
                 onContextMenu={(event) => model.previewRowContextMenu(tab.id, event)}
                 onRenamed={(title) => model.owner.finishRename(title)}
             />

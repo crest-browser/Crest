@@ -38,6 +38,7 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         menu.Add(TabMenuAction.RemoveFromFolder.Row(subject))
             .Add(TabMenuAction.RemoveFromGroup.Row(subject))
             .Submenu(MenuLabel.SaveInFolder, "folder", saved => saved
+                .Add(TabMenuAction.NewSavedFolder.Row(subject))
                 .Add(TabMenuAction.SaveToSavedTabs.Row(subject))
                 .Separator()
                 .Add(space.FolderChoices(TabPlacement.Saved).Select(choice => TabToFolderChoice.Row(subject, choice.Folder,
