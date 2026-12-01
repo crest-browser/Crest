@@ -221,12 +221,12 @@ export class SidebarSlotModel {
                     this.retreat();
                 };
                 const root = document.documentElement;
-                const leftInput = (event: FocusEvent): void => {
-                    if (event.target instanceof HTMLInputElement && this.slot?.contains(event.target))
+                const leftSlotFocus = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLElement && this.slot?.contains(event.target))
                         queueMicrotask(() => this.retreat());
                 };
                 document.addEventListener("mousemove", moved, true);
-                document.addEventListener("focusout", leftInput, true);
+                document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
                 const lostFocus = (): void => {
                     if (this.isActive()) return;
@@ -238,7 +238,7 @@ export class SidebarSlotModel {
                 return () => {
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
-                    document.removeEventListener("focusout", leftInput, true);
+                    document.removeEventListener("focusout", leftSlotFocus, true);
                     root.removeEventListener("mouseleave", leftWindow);
                     stopFrame?.();
                 };
@@ -376,7 +376,8 @@ export class SidebarSlotModel {
     }
 
     /** Brings the card into view when the person clicks the reveal strip. */
-    public openStrip(): void {
+    public revealNow(): void {
+        if (!this.props.presentation.isCollapsed) return;
         clearTimeout(this.reveal);
         this.reveal = undefined;
         this.begin(SidebarMorphStep.reveal);

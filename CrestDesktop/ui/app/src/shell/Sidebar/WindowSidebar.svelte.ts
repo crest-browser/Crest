@@ -36,6 +36,8 @@ export interface SidebarDialog {
 export interface SidebarMotion {
     /** The sidebar's own button: floats a docked sidebar, and docks a floating or hidden one. */
     toggle(): void;
+    /** Reveals the sidebar independently of the pointer's reveal strip. */
+    revealNow(): void;
     /** Shows the sidebar after switching Spaces with a keyboard shortcut. */
     revealForSpaceShortcut(): void;
 }
@@ -174,6 +176,11 @@ export class WindowSidebar {
     /** Hides a docked sidebar, or docks a floating or hidden one, as Ctrl+S does. */
     public togglePresentation(): void {
         this.morph.current?.toggle();
+    }
+
+    /** Reveals the sidebar for keyboard focus. */
+    public revealForFocus(): void {
+        this.morph.current?.revealNow();
     }
 
     /** Shows the sidebar temporarily after a Space shortcut, if enabled. */

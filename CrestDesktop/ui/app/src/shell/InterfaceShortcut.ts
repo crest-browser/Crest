@@ -4,7 +4,6 @@ import type { ShellShortcut } from "@crest/core-client";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import { SpecialKey } from "../core/SpecialKey";
 import type { WindowCommands } from "./WindowCommands";
-import { WindowRegionFocus } from "./WindowRegionFocus";
 
 /**
  * The few keys a window answers itself rather than through one of the core's
@@ -39,14 +38,14 @@ export class InterfaceShortcut {
         "focusNextRegion",
         new ShortcutKeys({ key: ShortcutSpecialKey.f6.name, isSpecialKey: true, modifiers: 0 }),
         true,
-        () => void WindowRegionFocus.move(false),
+        (commands) => commands.context.focusRegion(false),
     );
 
     public static readonly focusPreviousRegion = new InterfaceShortcut(
         "focusPreviousRegion",
         new ShortcutKeys({ key: ShortcutSpecialKey.f6.name, isSpecialKey: true, modifiers: ShortcutModifiers.Shift }),
         true,
-        () => void WindowRegionFocus.move(true),
+        (commands) => commands.context.focusRegion(true),
     );
 
     public static readonly all: readonly InterfaceShortcut[] = [

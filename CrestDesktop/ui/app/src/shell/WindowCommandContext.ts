@@ -8,6 +8,7 @@ import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
+import { WindowRegionFocus } from "./WindowRegionFocus";
 
 /**
  * What the core asks of a window with each command, Site Controls action or
@@ -83,6 +84,11 @@ export class WindowCommandContext {
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
         };
+    }
+
+    /** Cycles focus through this window's live regions. */
+    public focusRegion(backwards: boolean): void {
+        void WindowRegionFocus.move(this.sidebar, backwards);
     }
 
     /** Shows the new Space in an undocked sidebar after a keyboard switch. */

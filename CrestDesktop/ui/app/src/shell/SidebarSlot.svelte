@@ -43,7 +43,7 @@
         onmouseenter={(event) => model.reach(event)}
         onmousemove={(event) => model.reach(event)}
         onmouseleave={(event) => model.leftStrip(event)}
-        onclick={() => model.openStrip()}
+        onclick={() => model.revealNow()}
     ></div>
 {/if}
 {#if model.showsRevealStrip}
