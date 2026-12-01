@@ -24,6 +24,9 @@ export class ShellRequest {
     public static readonly embed = new ShellRequest("embed");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
+    public static readonly maximizeButtonBounds = new ShellRequest("maximizeButtonBounds");
+    public static readonly taskbarProgress = new ShellRequest("taskbarProgress");
+    public static readonly taskbarCommands = new ShellRequest("taskbarCommands");
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
     public static readonly checkFilterLists = new ShellRequest("checkFilterLists");
     public static readonly fetchText = new ShellRequest("fetchText");
@@ -84,6 +87,9 @@ export class ShellRequest {
         ShellRequest.embed,
         ShellRequest.pageZoom,
         ShellRequest.window,
+        ShellRequest.maximizeButtonBounds,
+        ShellRequest.taskbarProgress,
+        ShellRequest.taskbarCommands,
         ShellRequest.downloadDestination,
         ShellRequest.checkFilterLists,
         ShellRequest.fetchText,

@@ -6,6 +6,7 @@ import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import type { Session } from "./Session";
 import { SetupLauncher } from "./setup/SetupLauncher.svelte";
 import { MenuLayer } from "./shell/ContextMenu/MenuLayer.svelte";
+import { WindowTaskbar } from "./shell/WindowTaskbar.svelte";
 
 /**
  * The document's window from its start: the session it boots over the core's
@@ -68,6 +69,11 @@ export class AppModel implements SessionLaunch {
         this.menuLayer = new MenuLayer();
         this.showsBrowserWindow = $derived(!(this.launcher.shown?.held && !this.launcher.shown.handingOver));
         $effect.pre(() => this.wearAppearance());
+        $effect(() => {
+            if (this.session?.platform.supportsTaskbarIntegration && this.session.shell) {
+                new WindowTaskbar(this.session);
+            }
+        });
         this.bridge = new URLSearchParams(location.search).get("bridge") ?? AppModel.defaultBridge;
         this.boot();
     }

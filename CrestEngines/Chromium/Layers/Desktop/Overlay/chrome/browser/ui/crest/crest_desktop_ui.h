@@ -169,6 +169,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
   bool OwnsExtensionPopup(const content::WebContents* contents) const { return popup_contents_.get() == contents; }
   bool receives_addresses() const { return receives_addresses_; }
+  bool receives_taskbar_commands() const { return receives_taskbar_commands_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
   std::optional<std::string> SpaceFor(const std::string& profile) const;
@@ -330,6 +331,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   std::vector<Shortcut> shortcuts_;
   bool receives_addresses_ = false;
+  bool receives_taskbar_commands_ = false;
   // The Space holding each profile, by profile, in the binding's capitals.
   std::map<std::string, std::string> spaces_by_profile_;
   // The menu running now, or null.

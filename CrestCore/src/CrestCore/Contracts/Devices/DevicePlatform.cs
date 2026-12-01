@@ -25,6 +25,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -166,6 +167,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -305,6 +307,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -483,6 +486,9 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers the system share sheet for pages.
     public bool SupportsSystemShare { get; }
+
+    /// Whether the shell integrates with the Windows taskbar and caption.
+    public bool SupportsTaskbarIntegration { get; }
 
     /// Whether the platform offers live tab sharing.
     public bool SupportsTabSharing { get; }
@@ -711,7 +717,8 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
+        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTaskbarIntegration,
+        bool supportsTabSharing,
         bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
@@ -753,6 +760,7 @@ public sealed class DevicePlatform {
         SupportsBlankWindows = supportsBlankWindows;
         SupportsQuickWindows = supportsQuickWindows;
         SupportsSystemShare = supportsSystemShare;
+        SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
         SupportsTabTidying = supportsTabTidying;
         SupportsMultipleWindows = supportsMultipleWindows;

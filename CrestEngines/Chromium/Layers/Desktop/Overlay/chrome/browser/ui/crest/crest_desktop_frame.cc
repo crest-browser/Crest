@@ -40,6 +40,10 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include <shobjidl.h>
+#include <wrl/client.h>
+
+#include "base/win/windows_version.h"
 #include "chrome/install_static/install_util.h"
 #include "ui/base/win/shell.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
@@ -114,6 +118,10 @@ std::u16string TitleFor(WindowKind kind) {
 }
 
 #if BUILDFLAG(IS_WIN)
+bool SupportsSnapLayouts() {
+  return base::win::GetVersion() >= base::win::Version::WIN11;
+}
+
 // Keeps the system's frame, which gives the window its border, shadow,
 // rounded corners, snapping and side and bottom resizing, without its title
 // bar, as Chromium's own browser window does
@@ -121,6 +129,48 @@ std::u16string TitleFor(WindowKind kind) {
 class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
  public:
   using DesktopWindowTreeHostWin::DesktopWindowTreeHostWin;
+
+  views::FrameMode GetFrameMode() const override {
+    return SupportsSnapLayouts() && ShouldUseNativeFrame() ? views::FrameMode::SYSTEM_DRAWN_NO_CONTROLS
+                                                           : DesktopWindowTreeHostWin::GetFrameMode();
+  }
+
+  // The system sees HTMAXBUTTON on hover and can show its Snap Layouts.
+  // Keep the actual press with Crest's caption so the default window
+  // procedure does not paint a native maximize button over the interface.
+  bool PreHandleMSG(UINT message, WPARAM w_param, LPARAM l_param, LRESULT* result) override {
+    if (message == TaskbarButtonCreated()) {
+      taskbar_ready_ = true;
+      ApplyDownloadProgress();
+    }
+
+    if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
+        w_param == HTMAXBUTTON && SupportsSnapLayouts()) {
+      maximize_pressed_ = true;
+      ::SetCapture(GetHWND());
+      *result = 0;
+      return true;
+    }
+    if (message == WM_LBUTTONUP && maximize_pressed_) {
+      maximize_pressed_ = false;
+      const gfx::Point point(static_cast<short>(LOWORD(l_param)), static_cast<short>(HIWORD(l_param)));
+      const bool activates = GetNonClientComponent(point) == HTMAXBUTTON;
+      ::ReleaseCapture();
+      if (activates)
+        ::PostMessage(GetHWND(), WM_SYSCOMMAND, GetWidget()->IsMaximized() ? SC_RESTORE : SC_MAXIMIZE, 0);
+      *result = 0;
+      return true;
+    }
+    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) maximize_pressed_ = false;
+    return DesktopWindowTreeHostWin::PreHandleMSG(message, w_param, l_param, result);
+  }
+
+  void SetDownloadProgress(bool transferring, std::optional<int> percent) {
+    if (transferring_ == transferring && progress_ == percent) return;
+    transferring_ = transferring;
+    progress_ = percent;
+    ApplyDownloadProgress();
+  }
 
   bool GetClientAreaInsets(gfx::Insets* insets, int frame_thickness) const override {
     if (!ShouldUseNativeFrame()) return false;
@@ -140,6 +190,34 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     *insets = gfx::Insets();
     return true;
   }
+
+ private:
+  static UINT TaskbarButtonCreated() {
+    static const UINT message = ::RegisterWindowMessage(L"TaskbarButtonCreated");
+    return message;
+  }
+
+  void ApplyDownloadProgress() {
+    if (!taskbar_ready_) return;
+    Microsoft::WRL::ComPtr<ITaskbarList3> taskbar;
+    if (FAILED(::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&taskbar))) ||
+        FAILED(taskbar->HrInit())) {
+      return;
+    }
+    if (!transferring_) {
+      taskbar->SetProgressState(GetHWND(), TBPF_NOPROGRESS);
+    } else if (!progress_) {
+      taskbar->SetProgressState(GetHWND(), TBPF_INDETERMINATE);
+    } else {
+      taskbar->SetProgressState(GetHWND(), TBPF_NORMAL);
+      taskbar->SetProgressValue(GetHWND(), *progress_, 100);
+    }
+  }
+
+  bool taskbar_ready_ = false;
+  bool maximize_pressed_ = false;
+  bool transferring_ = false;
+  std::optional<int> progress_;
 };
 #endif
 
@@ -155,11 +233,18 @@ class DesktopClientView : public views::ClientView {
       : ClientView(widget, contents), minimum_size_(minimum_size) {}
 
   void SetDraggableRegion(SkRegion region) { draggable_region_ = std::move(region); }
+  void SetMaximizeButtonBounds(gfx::Rect bounds) { maximize_button_bounds_ = bounds; }
   bool IsDraggable(const gfx::Point& point) const { return draggable_region_.contains(point.x(), point.y()); }
 
   gfx::Size GetMinimumSize() const override { return minimum_size_; }
 
   int NonClientHitTest(const gfx::Point& point) override {
+#if BUILDFLAG(IS_WIN)
+    if (SupportsSnapLayouts() && !GetWidget()->IsFullscreen() && GetWidget()->widget_delegate()->CanMaximize() &&
+        maximize_button_bounds_.Contains(point)) {
+      return HTMAXBUTTON;
+    }
+#endif
     if (IsDraggable(point)) return HTCAPTION;
     return ClientView::NonClientHitTest(point);
   }
@@ -167,6 +252,7 @@ class DesktopClientView : public views::ClientView {
  private:
   const gfx::Size minimum_size_;
   SkRegion draggable_region_;
+  gfx::Rect maximize_button_bounds_;
 };
 
 namespace {
@@ -441,6 +527,17 @@ bool DesktopFrame::ExitPageFullscreen() {
 void DesktopFrame::Adopt(std::string window) {
   window_ = std::move(window);
   launches_ = false;
+}
+
+void DesktopFrame::SetMaximizeButtonBounds(gfx::Rect bounds) {
+  if (client_view_) client_view_->SetMaximizeButtonBounds(bounds);
+}
+
+void DesktopFrame::SetDownloadProgress(bool transferring, std::optional<int> progress) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetDownloadProgress(transferring, progress);
+#endif
 }
 
 void DesktopFrame::Show(bool activates) {

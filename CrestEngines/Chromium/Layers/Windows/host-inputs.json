@@ -19,6 +19,10 @@
     "after": "e7cce856ee2f1407afdebc815f40bcd785f29b13d5c3080c3fb8fd40ada7d79f",
     "before": "8a9c58a9f9888f98d670e712f149f495aa0f169238112533ab3b129d716403aa"
   },
+  "chrome/browser/download/download_status_updater_win.cc": {
+    "after": "bf7cc99ee3c499e6367cd15aa4b0fa3f71a73d878be0676cf2c3944b6b5d5ab4",
+    "before": "24ee994c398cc48c4488310f0db506748fb9b9369bfdf7d20abe6057974e5443"
+  },
   "chrome/browser/extensions/external_registry_loader_win.cc": {
     "after": "6a998aafcf3adc611054f90c6450aef3cfa758afadf7ba4579d33cd6fdef20b8",
     "before": "a3668695e76ccd62a8a2ace1808b7e48c3d09e77e784e248d2f74d3c2fee7024"

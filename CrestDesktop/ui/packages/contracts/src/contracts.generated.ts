@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc5, 0x8a, 0x2b, 0xd2, 0x8e, 0x31, 0xc9, 0xc8, 0x49, 0xa6, 0xb1, 0xfc, 0xeb, 0x8a, 0x8e, 0x4b, 0xfc, 0x12, 0xd0, 0xcd, 0x10, 0xc9, 0x1f, 0x9c, 0xfc, 0x87, 0x5e, 0x63, 0xed, 0x17, 0x81, 0xec);
+export const fingerprint = Uint8Array.of(0x70, 0xbd, 0xcc, 0x99, 0x35, 0xca, 0x42, 0x32, 0xf1, 0xae, 0x71, 0x2a, 0x9c, 0x2e, 0x9d, 0xb3, 0xcc, 0xa1, 0xdc, 0x34, 0x82, 0xc4, 0xe6, 0x56, 0xf8, 0x30, 0x2b, 0xc1, 0x1a, 0x5a, 0xf2, 0x99);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -4353,6 +4353,7 @@ export interface DevicePlatform {
     readonly supportsBlankWindows: boolean;
     readonly supportsQuickWindows: boolean;
     readonly supportsSystemShare: boolean;
+    readonly supportsTaskbarIntegration: boolean;
     readonly supportsTabSharing: boolean;
     readonly supportsTabTidying: boolean;
     readonly supportsMultipleWindows: boolean;
@@ -4387,9 +4388,9 @@ export interface DevicePlatform {
     readonly dragsSplitCards: boolean;
 }
 
-const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInFinder]), primaryDownloadDestination: DownloadDestination_RevealInFinder, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTabSharing: true, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: true, supportsMenuSelectionActions: false, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: true, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: true, usesTouchGuide: false, dragsSplitCards: true });
-const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files]), primaryDownloadDestination: DownloadDestination_QuickLook, supportsBlankWindows: false, supportsQuickWindows: true, supportsSystemShare: true, supportsTabSharing: false, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: false, supportsMenuBar: false, supportsMenuSelectionActions: false, supportsCompactHeaderActions: true, supportsDeveloperTools: false, supportsDeveloperToolbar: false, supportsPageCapture: false, supportsHardReload: false, supportsMultipleEngines: false, supportsHomeScreenShortcuts: true, supportsCollapsibleToolbar: true, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: false, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: false, listsSpacesInSettings: false, usesOptionKey: true, usesTouchGuide: true, dragsSplitCards: false });
-const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInExplorer, DownloadDestination_Share]), primaryDownloadDestination: DownloadDestination_Open, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTabSharing: true, supportsTabTidying: false, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: false, supportsMenuSelectionActions: true, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: false, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: false, supportsAutofill: false, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: false, usesTouchGuide: false, dragsSplitCards: false });
+const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInFinder]), primaryDownloadDestination: DownloadDestination_RevealInFinder, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: true, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: true, supportsMenuSelectionActions: false, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: true, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: true, usesTouchGuide: false, dragsSplitCards: true });
+const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files]), primaryDownloadDestination: DownloadDestination_QuickLook, supportsBlankWindows: false, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: false, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: false, supportsMenuBar: false, supportsMenuSelectionActions: false, supportsCompactHeaderActions: true, supportsDeveloperTools: false, supportsDeveloperToolbar: false, supportsPageCapture: false, supportsHardReload: false, supportsMultipleEngines: false, supportsHomeScreenShortcuts: true, supportsCollapsibleToolbar: true, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: false, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: false, listsSpacesInSettings: false, usesOptionKey: true, usesTouchGuide: true, dragsSplitCards: false });
+const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInExplorer, DownloadDestination_Share]), primaryDownloadDestination: DownloadDestination_Open, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: true, supportsTabSharing: true, supportsTabTidying: false, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: false, supportsMenuSelectionActions: true, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: false, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: false, supportsAutofill: false, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: false, usesTouchGuide: false, dragsSplitCards: false });
 export const DevicePlatform = Object.freeze({
     desktop: DevicePlatform_Desktop,
     mobile: DevicePlatform_Mobile,
@@ -25784,6 +25785,25 @@ export function TakeReleaseNotes(): TakeReleaseNotes {
     return { $kind: "TakeReleaseNotes" };
 }
 
+export interface TaskbarCommands {
+    readonly $kind: "TaskbarCommands";
+}
+export function TaskbarCommands(): TaskbarCommands {
+    return { $kind: "TaskbarCommands" };
+}
+
+export interface TaskbarDownloadProgress {
+    readonly isTransferring: boolean;
+    readonly progress: number | null;
+}
+
+export interface TaskbarDownloads {
+    readonly $kind: "TaskbarDownloads";
+}
+export function TaskbarDownloads(): TaskbarDownloads {
+    return { $kind: "TaskbarDownloads" };
+}
+
 export interface TearOffPermission {
     readonly allowed: boolean;
     readonly reason: TearOffRefusal | null;
@@ -28314,6 +28334,8 @@ export type Query =
     | SystemPasswordOffer
     | SystemPasswordWriteThrough
     | TabContextMenu
+    | TaskbarCommands
+    | TaskbarDownloads
     | TranslationChoice
     | UnavailableFeatureNotice
     | UpdateChannels
@@ -28524,6 +28546,8 @@ export interface QueryAnswers {
     SystemPasswordOffer: SystemPasswordOfferDecision;
     SystemPasswordWriteThrough: SystemPasswordWriteThroughSupport;
     TabContextMenu: MenuAnswer;
+    TaskbarCommands: readonly DockMenuCommand[];
+    TaskbarDownloads: TaskbarDownloadProgress;
     TranslationChoice: TranslationDecision;
     UnavailableFeatureNotice: ChosenNotice;
     UpdateChannels: UpdateChannelSelection;
@@ -28738,6 +28762,8 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SystemPasswordOffer: null,
     SystemPasswordWriteThrough: null,
     TabContextMenu: null,
+    TaskbarCommands: null,
+    TaskbarDownloads: Object.freeze({ DownloadUpdated: true, DownloadsRemoved: true }),
     TranslationChoice: noQueryRefreshChanges,
     UnavailableFeatureNotice: noQueryRefreshChanges,
     UpdateChannels: noQueryRefreshChanges,
@@ -32087,21 +32113,23 @@ export function readQuery(reader: WireReader): Query {
         case 190: return readSystemPasswordOffer(reader);
         case 191: return readSystemPasswordWriteThrough(reader);
         case 192: return readTabContextMenu(reader);
-        case 193: return readTranslationChoice(reader);
-        case 194: return readUnavailableFeatureNotice(reader);
-        case 195: return readUpdateChannels(reader);
-        case 196: return readUpdateIsNewer(reader);
-        case 197: return readUtilityFilterMenu(reader);
-        case 198: return readUtilityList(reader);
-        case 199: return readUtilitySurfaceMenu(reader);
-        case 200: return readWearHouseCrest(reader);
-        case 201: return readWebsiteDataMenu(reader);
-        case 202: return readWebsiteDataRemoval(reader);
-        case 203: return readWindowCloseQuits(reader);
-        case 204: return readWindowPromptQueue(reader);
-        case 205: return readWindowToReopen(reader);
-        case 206: return readWorkspaceAllowsProtectedExport(reader);
-        case 207: return readWriteCodeSetup(reader);
+        case 193: return readTaskbarCommands(reader);
+        case 194: return readTaskbarDownloads(reader);
+        case 195: return readTranslationChoice(reader);
+        case 196: return readUnavailableFeatureNotice(reader);
+        case 197: return readUpdateChannels(reader);
+        case 198: return readUpdateIsNewer(reader);
+        case 199: return readUtilityFilterMenu(reader);
+        case 200: return readUtilityList(reader);
+        case 201: return readUtilitySurfaceMenu(reader);
+        case 202: return readWearHouseCrest(reader);
+        case 203: return readWebsiteDataMenu(reader);
+        case 204: return readWebsiteDataRemoval(reader);
+        case 205: return readWindowCloseQuits(reader);
+        case 206: return readWindowPromptQueue(reader);
+        case 207: return readWindowToReopen(reader);
+        case 208: return readWorkspaceAllowsProtectedExport(reader);
+        case 209: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -32301,21 +32329,23 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SystemPasswordOffer": writer.writeTag(190); writeSystemPasswordOffer(writer, value); break;
         case "SystemPasswordWriteThrough": writer.writeTag(191); writeSystemPasswordWriteThrough(writer, value); break;
         case "TabContextMenu": writer.writeTag(192); writeTabContextMenu(writer, value); break;
-        case "TranslationChoice": writer.writeTag(193); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(194); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(195); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(196); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(197); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(198); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(199); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(200); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(201); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(202); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(203); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(204); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(205); writeWindowToReopen(writer, value); break;
-        case "WorkspaceAllowsProtectedExport": writer.writeTag(206); writeWorkspaceAllowsProtectedExport(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(207); writeWriteCodeSetup(writer, value); break;
+        case "TaskbarCommands": writer.writeTag(193); writeTaskbarCommands(writer, value); break;
+        case "TaskbarDownloads": writer.writeTag(194); writeTaskbarDownloads(writer, value); break;
+        case "TranslationChoice": writer.writeTag(195); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(196); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(197); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(198); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(199); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(200); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(201); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(202); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(203); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(204); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(205); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(206); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(207); writeWindowToReopen(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(208); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(209); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32516,6 +32546,8 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SystemPasswordOffer": return (readSystemPasswordOfferDecision(reader)) as unknown as AnswerOfQuery<Q>;
         case "SystemPasswordWriteThrough": return (readSystemPasswordWriteThroughSupport(reader)) as unknown as AnswerOfQuery<Q>;
         case "TabContextMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "TaskbarCommands": return (reader.readList(() => readDockMenuCommand(reader))) as unknown as AnswerOfQuery<Q>;
+        case "TaskbarDownloads": return (readTaskbarDownloadProgress(reader)) as unknown as AnswerOfQuery<Q>;
         case "TranslationChoice": return (readTranslationDecision(reader)) as unknown as AnswerOfQuery<Q>;
         case "UnavailableFeatureNotice": return (readChosenNotice(reader)) as unknown as AnswerOfQuery<Q>;
         case "UpdateChannels": return (readUpdateChannelSelection(reader)) as unknown as AnswerOfQuery<Q>;
@@ -33439,6 +33471,19 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "TabContextMenu": {
             throw new Error("TabContextMenu answer is receive-only and cannot be written.");
+        }
+        case "TaskbarCommands": {
+            const answer = value as QueryAnswers["TaskbarCommands"];
+            writer.writeCount(answer.length);
+            for (const answerItem of answer) {
+                writeDockMenuCommand(writer, answerItem);
+            }
+            break;
+        }
+        case "TaskbarDownloads": {
+            const answer = value as QueryAnswers["TaskbarDownloads"];
+            writeTaskbarDownloadProgress(writer, answer);
+            break;
         }
         case "TranslationChoice": {
             const answer = value as QueryAnswers["TranslationChoice"];
@@ -56807,6 +56852,33 @@ export function readTakeReleaseNotes(reader: WireReader): TakeReleaseNotes {
     return { $kind: "TakeReleaseNotes" };
 }
 export function writeTakeReleaseNotes(writer: WireWriter, _value: TakeReleaseNotes): void {
+}
+
+export function readTaskbarCommands(reader: WireReader): TaskbarCommands {
+    return { $kind: "TaskbarCommands" };
+}
+export function writeTaskbarCommands(writer: WireWriter, _value: TaskbarCommands): void {
+}
+
+export function readTaskbarDownloadProgress(reader: WireReader): TaskbarDownloadProgress {
+    const isTransferring = reader.readBool();
+    const progress = (reader.readPresence() ? reader.readDouble() : null);
+    return { isTransferring, progress };
+}
+export function writeTaskbarDownloadProgress(writer: WireWriter, value: TaskbarDownloadProgress): void {
+    writer.writeBool(value.isTransferring);
+    if (value.progress !== null && value.progress !== undefined) {
+        writer.writePresence(true);
+        writer.writeDouble(value.progress);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readTaskbarDownloads(reader: WireReader): TaskbarDownloads {
+    return { $kind: "TaskbarDownloads" };
+}
+export function writeTaskbarDownloads(writer: WireWriter, _value: TaskbarDownloads): void {
 }
 
 export function readTearOffPermission(reader: WireReader): TearOffPermission {

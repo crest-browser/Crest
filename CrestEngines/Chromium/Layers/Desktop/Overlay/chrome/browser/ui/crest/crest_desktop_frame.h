@@ -144,6 +144,11 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // Shows the window, in front of the others when `activates`.
   void Show(bool activates);
+
+  // The maximize button in interface coordinates, empty when hidden.
+  void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // The aggregate of all active downloads, with no percentage when unknown.
+  void SetDownloadProgress(bool transferring, std::optional<int> progress);
   // Closes the window now that the interface has told the core.
   void Finish();
   // The interface asks the person before it answers the request to close:

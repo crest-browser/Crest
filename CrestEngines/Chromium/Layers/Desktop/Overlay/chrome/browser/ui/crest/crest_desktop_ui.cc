@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
@@ -554,6 +555,8 @@ void DesktopBridge::OnJavascriptAllowed() {
 void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
   receives_addresses_ = false;
+  receives_taskbar_commands_ = false;
+  if (auto* frame = DesktopHost::Get().FrameFor(Window())) frame->SetMaximizeButtonBounds({});
   web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
@@ -1367,6 +1370,51 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       }
     }
     return Text(base::WriteJson(hello).value_or("{}"));
+  }
+  if (op == "maximizeButtonBounds") {
+    auto* frame = host.FrameFor(Window());
+    if (!frame || frame->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+    if (arguments.size() == 2) {
+      frame->SetMaximizeButtonBounds({});
+      return {CREST_OK, {}};
+    }
+    double x, y, width, height;
+    if (arguments.size() != 6 || !base::StringToDouble(StringAt(arguments, 2), &x) ||
+        !base::StringToDouble(StringAt(arguments, 3), &y) ||
+        !base::StringToDouble(StringAt(arguments, 4), &width) ||
+        !base::StringToDouble(StringAt(arguments, 5), &height) ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
+        x < 0 || y < 0 || width <= 0 || height <= 0) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    const gfx::Rect bounds(base::ClampRound(x), base::ClampRound(y),
+                           base::ClampRound(width), base::ClampRound(height));
+    frame->SetMaximizeButtonBounds(bounds);
+    return {CREST_OK, {}};
+  }
+  if (op == "taskbarProgress") {
+    auto* frame = host.FrameFor(Window());
+    const auto transferring = StringAt(arguments, 2);
+    const auto fraction = StringAt(arguments, 3);
+    double progress = 0;
+    if (!frame || frame->finishing() || (transferring != "0" && transferring != "1") ||
+        (!fraction.empty() && (!base::StringToDouble(fraction, &progress) || !std::isfinite(progress)))) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    frame->SetDownloadProgress(transferring == "1", fraction.empty()
+        ? std::nullopt : std::optional(base::ClampRound(std::clamp(progress, 0.0, 1.0) * 100)));
+    return {CREST_OK, {}};
+  }
+  if (op == "taskbarCommands") {
+    auto* frame = host.FrameFor(Window());
+    auto choices = base::JSONReader::ReadList(StringAt(arguments, 2), base::JSON_PARSE_RFC);
+    if (!frame || frame->finishing() || frame->kind() != WindowKind::kBrowser ||
+        !choices || !host.OfferJumpTasks(*choices)) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    receives_taskbar_commands_ = true;
+    host.DeliverJumpTasks();
+    return {CREST_OK, {}};
   }
   if (op == "windowOpens") {
     DesktopFrame* frame = host.FrameFor(Window());

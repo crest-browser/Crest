@@ -491,6 +491,15 @@ extension StoreListingExtension {
     }
 }
 
+extension TaskbarDownloads {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved: true
+        default: false
+        }
+    }
+}
+
 extension TranslationChoice {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -13875,6 +13884,21 @@ struct TabsOpened: CoreChange, Equatable, Sendable {
 struct TakeReleaseNotes: Intent, WindowIntent, Equatable, Sendable {
 }
 
+struct TaskbarCommands: Query, Equatable, Sendable {
+    typealias Answer = [DockMenuCommand]
+
+}
+
+struct TaskbarDownloadProgress: Equatable, Sendable {
+    let isTransferring: Bool
+    let progress: Double?
+}
+
+struct TaskbarDownloads: Query, Equatable, Sendable {
+    typealias Answer = TaskbarDownloadProgress
+
+}
+
 struct TearOffPermission: Equatable, Sendable {
     let allowed: Bool
     let reason: TearOffRefusal?
@@ -24864,6 +24888,7 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsBlankWindows: Bool { facts.supportsBlankWindows }
     var supportsQuickWindows: Bool { facts.supportsQuickWindows }
     var supportsSystemShare: Bool { facts.supportsSystemShare }
+    var supportsTaskbarIntegration: Bool { facts.supportsTaskbarIntegration }
     var supportsTabSharing: Bool { facts.supportsTabSharing }
     var supportsTabTidying: Bool { facts.supportsTabTidying }
     var supportsMultipleWindows: Bool { facts.supportsMultipleWindows }
@@ -24908,6 +24933,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: Bool,
         supportsQuickWindows: Bool,
         supportsSystemShare: Bool,
+        supportsTaskbarIntegration: Bool,
         supportsTabSharing: Bool,
         supportsTabTidying: Bool,
         supportsMultipleWindows: Bool,
@@ -24951,6 +24977,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsBlankWindows: supportsBlankWindows,
             supportsQuickWindows: supportsQuickWindows,
             supportsSystemShare: supportsSystemShare,
+            supportsTaskbarIntegration: supportsTaskbarIntegration,
             supportsTabSharing: supportsTabSharing,
             supportsTabTidying: supportsTabTidying,
             supportsMultipleWindows: supportsMultipleWindows,
@@ -24996,6 +25023,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -25039,6 +25067,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -25082,6 +25111,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -25139,6 +25169,7 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsBlankWindows: Bool
         let supportsQuickWindows: Bool
         let supportsSystemShare: Bool
+        let supportsTaskbarIntegration: Bool
         let supportsTabSharing: Bool
         let supportsTabTidying: Bool
         let supportsMultipleWindows: Bool
@@ -25181,6 +25212,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsBlankWindows: Bool,
             supportsQuickWindows: Bool,
             supportsSystemShare: Bool,
+            supportsTaskbarIntegration: Bool,
             supportsTabSharing: Bool,
             supportsTabTidying: Bool,
             supportsMultipleWindows: Bool,
@@ -25222,6 +25254,7 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsBlankWindows = supportsBlankWindows
             self.supportsQuickWindows = supportsQuickWindows
             self.supportsSystemShare = supportsSystemShare
+            self.supportsTaskbarIntegration = supportsTaskbarIntegration
             self.supportsTabSharing = supportsTabSharing
             self.supportsTabTidying = supportsTabTidying
             self.supportsMultipleWindows = supportsMultipleWindows

@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { type ShortcutBinding, ShortcutCommand } from "@crest/contracts";
+import { type ShortcutBinding, ShortcutCommand, TaskbarCommands } from "@crest/contracts";
 import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
@@ -161,6 +161,19 @@ export class WindowShortcuts {
             window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);
             shell.onPageKept = (name): void => this.pageKept(name);
+            if (this.session.platform.supportsTaskbarIntegration && this.session.role.savesWindow) {
+                void this.session.core
+                    .query(TaskbarCommands())
+                    .then((choices) =>
+                        shell.taskbarCommands(
+                            choices.map((choice) => ({
+                                command: choice.command.name,
+                                title: choice.title,
+                            })),
+                        ),
+                    )
+                    .catch(() => undefined);
+            }
             return (): void => {
                 shell.onShortcut = undefined;
                 shell.onPageKept = undefined;

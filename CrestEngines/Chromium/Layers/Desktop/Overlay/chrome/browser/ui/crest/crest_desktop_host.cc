@@ -111,6 +111,8 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include "chrome/browser/win/jumplist_updater.h"
+#include "chrome/install_static/install_util.h"
 #include "ui/display/win/screen_win.h"
 #endif
 
@@ -120,6 +122,23 @@ namespace {
 
 // The switch that hosts Crest, and the ones that place its parts in development.
 constexpr char kHostSwitch[] = "crest-control-plane";
+
+#if BUILDFLAG(IS_WIN)
+constexpr char kJumpTaskSwitch[] = "crest-jump-task";
+constexpr char kJumpNewWindow[] = "newWindow";
+constexpr char kJumpNewQuickWindow[] = "newQuickWindow";
+constexpr char kJumpNewPrivateWindow[] = "newPrivateWindow";
+
+// Only these commands can be delivered from a Windows shell link.
+bool IsJumpTask(std::string_view command) {
+  return command == kJumpNewWindow || command == kJumpNewQuickWindow || command == kJumpNewPrivateWindow;
+}
+
+bool WriteJumpList(ShellLinkItemList tasks) {
+  JumpListUpdater updater(install_static::GetBaseAppId());
+  return updater.BeginUpdate() && updater.AddTasks(tasks) && updater.CommitUpdate();
+}
+#endif
 constexpr char kCoreSwitch[] = "crest-core";
 constexpr char kInterfaceSwitch[] = "crest-interface";
 
@@ -1008,10 +1027,17 @@ void DesktopHost::Start(Browser* bootstrap) {
   }));
   // The launch after an update clears up after its Setup.
   DesktopUpdates::Get().LastInstall(base::DoNothing());
-  OpenWindow(std::nullopt, /*activates=*/true, /*launches=*/true);
+  if (std::exchange(launches_private_, false)) {
+    OpenPrivateWindow(std::nullopt);
+    return;
+  }
+  OpenWindow(std::nullopt, /*activates=*/jump_tasks_.empty(), /*launches=*/true);
 }
 
 DesktopFrame* DesktopHost::OpenWindow(std::optional<std::string> window, bool activates, bool launches) {
+  // A private jump task can start the process without opening regular
+  // sessions. The first regular window still runs their normal launch.
+  launches |= !std::exchange(has_opened_regular_window_, true);
   std::string name = window ? base::ToUpperASCII(*window) : NewWindowName();
   return AddFrame(
       std::make_unique<DesktopFrame>(std::move(name), interface_profile_.get(), WindowKind::kBrowser, launches),
@@ -1329,6 +1355,81 @@ void DesktopHost::CloseCore() {
   core_->Destroy(app_);
   app_ = 0;
   engine_ = 0;
+}
+
+bool DesktopHost::OpenJumpTask(std::string command) {
+#if BUILDFLAG(IS_WIN)
+  if (quitting_) return true;
+  if (command == kJumpNewPrivateWindow) {
+    if (started_) OpenPrivateWindow(std::nullopt);
+    else launches_private_ = true;
+    return started_;
+  }
+  if (command == kJumpNewWindow) {
+    if (started_) OpenWindow();
+    return started_;
+  }
+  // A Quick Window uses a regular window's Space. Run the core's command
+  // once a regular interface can place it, opening that context in the
+  // background if it has yet to start.
+  jump_tasks_.push_back(std::move(command));
+  if (!started_) return false;
+  const bool has_browser_window = std::ranges::any_of(frames_, [](const auto& frame) {
+    return frame->kind() == WindowKind::kBrowser && !frame->finishing();
+  });
+  if (!has_browser_window) OpenWindow(std::nullopt, /*activates=*/false);
+  DeliverJumpTasks();
+  return true;
+#else
+  return false;
+#endif
+}
+
+void DesktopHost::DeliverJumpTasks() {
+  if (quitting_ || jump_tasks_.empty()) return;
+  DesktopFrame* target = nullptr;
+  for (const auto& frame : frames_) {
+    if (frame->kind() != WindowKind::kBrowser || frame->finishing()) continue;
+    DesktopBridge* bridge = BridgeFor(frame.get());
+    if (!bridge || !bridge->receives_taskbar_commands() || !bridge->IsJavascriptAllowed()) continue;
+    if (!target || frame->activation() > target->activation()) target = frame.get();
+  }
+  if (!target) return;
+  DesktopBridge* bridge = BridgeFor(target);
+  for (const auto& command : std::exchange(jump_tasks_, {})) bridge->RunCommand(command);
+}
+
+bool DesktopHost::OfferJumpTasks(const base::ListValue& choices) {
+#if BUILDFLAG(IS_WIN)
+  ShellLinkItemList links;
+  std::set<std::string> included;
+  for (const auto& choice : choices) {
+    const auto* fields = choice.GetIfDict();
+    const auto* command = fields ? fields->FindString("command") : nullptr;
+    const auto* title = fields ? fields->FindString("title") : nullptr;
+    if (!command || !IsJumpTask(*command) || !included.insert(*command).second ||
+        !title || title->empty() || title->size() > 256) {
+      return false;
+    }
+    auto link = base::MakeRefCounted<ShellLinkItem>();
+    link->set_title(base::UTF8ToUTF16(*title));
+    link->GetCommandLine()->AppendSwitchASCII(kJumpTaskSwitch, *command);
+    links.push_back(std::move(link));
+  }
+  // A development session must never publish over the installed app's list.
+  if (IsInstalledProduct() && !base::Environment::Create()->HasVar("CREST_ISOLATED_SESSION") &&
+      !jump_list_written_) {
+    jump_list_written_ = true;
+    base::ThreadPool::CreateCOMSTATaskRunner({base::MayBlock(), base::TaskPriority::USER_VISIBLE})
+        ->PostTaskAndReplyWithResult(FROM_HERE, base::BindOnce(&WriteJumpList, std::move(links)),
+                                    base::BindOnce([](DesktopHost* host, bool written) {
+                                      host->jump_list_written_ = written;
+                                    }, base::Unretained(this)));
+  }
+  return true;
+#else
+  return false;
+#endif
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
@@ -2832,6 +2933,10 @@ bool IsEnabled() {
 }
 
 bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, const base::FilePath& cur_dir) {
+#if BUILDFLAG(IS_WIN)
+  auto task = command_line.GetSwitchValueASCII(kJumpTaskSwitch);
+  if (IsJumpTask(task)) return DesktopHost::Get().OpenJumpTask(std::move(task));
+#endif
   // Chromium reads the links and documents as it reads its own launches:
   // the argument after --single-argument whole, a path made a file address
   // against the folder the launch ran in. A tab only an unregistered direct

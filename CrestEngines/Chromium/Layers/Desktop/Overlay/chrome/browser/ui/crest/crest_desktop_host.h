@@ -229,6 +229,10 @@ class DesktopHost : public EngineBinding::Shell {
   // could open them, as {"urls", "stack"}, the windows front first. From then
   // on that window hears the next ones while it is the window in use.
   base::DictValue TakeLaunchOpens(DesktopBridge* bridge);
+  // Handles a taskbar launch, holding a Quick Window for its regular context.
+  bool OpenJumpTask(std::string command);
+  void DeliverJumpTasks();
+  bool OfferJumpTasks(const base::ListValue& choices);
 
   // Offers `event`, a key pressed in `frame`'s window, to the commands its
   // interface binds, at `stage`, and answers whether one ran and took it.
@@ -509,6 +513,10 @@ class DesktopHost : public EngineBinding::Shell {
   std::vector<std::string> launch_opens_;
   // The interfaces that took the launches' opens, which hear the next ones.
   std::set<raw_ptr<DesktopBridge>> open_receivers_;
+  std::vector<std::string> jump_tasks_;
+  bool jump_list_written_ = false;
+  bool launches_private_ = false;
+  bool has_opened_regular_window_ = false;
   // Another app's window that was in front when the last launch handed to the
   // running Crest arrived, which a Quick Window for its link opens over.
   gfx::AcceleratedWidget launch_source_ = gfx::kNullAcceleratedWidget;

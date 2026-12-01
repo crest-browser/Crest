@@ -53,6 +53,24 @@
       "category": "improved",
       "message": "Unloaded tabs on Windows reopen where you left off, with your scroll position and unsent form entries restored.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-taskbar-download-progress",
+      "category": "improved",
+      "message": "See download progress on Crest's Windows taskbar button.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-taskbar-window-commands",
+      "category": "improved",
+      "message": "Open a new, Quick, or private window from Crest's Windows taskbar jump list.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-snap-layouts",
+      "category": "improved",
+      "message": "Hover over Crest's maximize button to choose a Snap Layout on Windows 11.",
+      "platforms": ["windows"]
     }
   ]
 }

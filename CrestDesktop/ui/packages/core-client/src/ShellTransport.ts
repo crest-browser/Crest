@@ -38,6 +38,12 @@ import { ShellWindowKind } from "./ShellWindowKind";
 
 // #region Types
 
+/** One app command on the taskbar. No browsing state is sent to the system. */
+interface ShellTaskbarCommand {
+    readonly command: string;
+    readonly title: string;
+}
+
 interface HelloPayload {
     readonly window: string;
     readonly userData: string;
@@ -396,6 +402,22 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeJson<{ readonly key: string; readonly isActive: boolean } | false | null>(
             reply.bytes,
         );
+    }
+
+    /** Lets Windows see the interface's maximize button as part of its native caption. */
+    public maximizeButtonBounds(bounds: DOMRectReadOnly | null): Promise<CoreReply> {
+        const coordinates = bounds ? [bounds.x, bounds.y, bounds.width, bounds.height].map(String) : [];
+        return this.channel.callMany(ShellRequest.maximizeButtonBounds, coordinates);
+    }
+
+    /** Mirrors the core's aggregate download progress on the taskbar button. */
+    public taskbarProgress(isTransferring: boolean, fraction: number | null): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.taskbarProgress, isTransferring ? "1" : "0", String(fraction ?? ""));
+    }
+
+    /** Publishes the core's jump-list tasks once this window can run their commands. */
+    public taskbarCommands(commands: readonly ShellTaskbarCommand[]): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.taskbarCommands, JSON.stringify(commands));
     }
 
     /** Acts on this window, or opens a new one. */
