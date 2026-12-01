@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { SettingsRow } from "@crest/contracts";
+    import { motion } from "@crest/design";
 
+    import { Timed } from "../animation/Timed";
     import type { AppearanceAccent } from "./AppearanceAccent";
     import { Switch } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -21,6 +23,7 @@
     <input
         class="settings-accent-color"
         class:waiting={accent.follows}
+        style:transition={Timed.transitionStyle("opacity", motion.surface)}
         type="color"
         aria-label={accent.wellLabel}
         aria-hidden={accent.follows}

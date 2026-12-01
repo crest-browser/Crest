@@ -102,11 +102,10 @@ export class ColorWheelModel {
     /** Keeps a mounted handle following its keyed color as it moves or springs. */
     public followHandle(element: HTMLElement, color: () => BrandColor): () => void {
         const travel = new ColorWheelHandleTravel(element);
-        const tick = (now: number): void => travel.advance(now, tick);
         $effect(() => {
             const next = this.location(color());
             const timing = this.travelSpring;
-            untrack(() => travel.follow(next, timing, tick));
+            untrack(() => travel.follow(next, timing));
         });
         return () => travel.stop();
     }

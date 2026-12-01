@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { Presence } from "../../animation/Presence";
+    import { Timed } from "../../animation/Timed";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { SettingsRowTitle } from "./SettingsRowTitle";
 
@@ -54,15 +54,16 @@
             {:else}
                 <span id={titleId}>{@render text(title)}</span>
             {/if}
-            {#if onReset}
+            {#if onReset !== undefined && !accessory}
                 <button
                     type="button"
-                    class="settings-row-reset"
+                    class="settings-row-reset settings-row-reset-slot"
+                    class:shown={onReset}
+                    inert={!onReset}
+                    style:transition={Timed.transitionStyle("opacity", tokens.surface)}
                     aria-label="Reset to Default"
                     title="Reset to Default"
                     onclick={onReset}
-                    in:Presence.transition|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
-                    out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
                 >
                     <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
                 </button>

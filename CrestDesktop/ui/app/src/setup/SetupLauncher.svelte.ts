@@ -50,8 +50,8 @@ export class SetupLauncher {
     }
 
     /** Setup opened the window beneath it, and fades into it. */
-    public handOver(): void {
-        if (this.shown) this.shown = { ...this.shown, handingOver: true };
+    public handOver(presentation: ShownSetup | null): void {
+        if (presentation && this.shown === presentation) this.shown = { ...presentation, handingOver: true };
     }
 
     public close(): void {

@@ -232,6 +232,7 @@
 /* BrowserGettingStartedPracticeWindow: an 18-cornered window on the canvas,
    in the brand's line, with a soft shadow; the stage moves it by its place. */
 .guide-window-place {
+    transform-origin: top left;
     position: absolute;
 }
 

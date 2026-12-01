@@ -41,6 +41,7 @@ export class GettingStartedGuide {
 
     private readonly base: Session;
     private opening = 0;
+    private pending = Promise.resolve();
     private closed = false;
 
     /** The live practice session, or null before the first one finishes opening. */
@@ -260,17 +261,23 @@ export class GettingStartedGuide {
         this.practice = null;
     }
 
-    private async openPractice(): Promise<void> {
+    private openPractice(): Promise<void> {
         const attempt = ++this.opening;
+        this.pending = this.pending.then(() => this.replacePractice(attempt));
+        return this.pending;
+    }
+
+    private async replacePractice(attempt: number): Promise<void> {
+        if (this.closed || attempt !== this.opening) return;
         const opened = await PracticeSession.open(this.base).catch(() => null);
         if (!opened) return;
         if (this.closed || attempt !== this.opening) {
-            void opened.close();
+            await opened.close();
             return;
         }
         const previous = this.practice;
         this.practice = opened;
-        void previous?.close();
+        await previous?.close();
     }
 
     // #endregion

@@ -1,8 +1,7 @@
 <script lang="ts">
     import { SetupLabel, type SetupWalkChip, type SetupWalkStep } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
 
-    import { Timed } from "../animation/Timed";
+    import SetupChip from "./SetupChip.svelte";
     import { SetupPages } from "./SetupPages";
     import type { SetupWindowModel } from "./SetupWindowModel.svelte";
 
@@ -25,7 +24,7 @@
         pages: SetupPages;
         model: SetupWindowModel;
     } = $props();
-    const grow = SetupPages.growChip;
+    const selection = $derived(chips.find((chip) => (underlay ? chip.step === underlay : chip.isOpen))?.step);
     const tilts = SetupPages.tilts;
 </script>
 
@@ -35,27 +34,16 @@
         {@const open = !welcome && (underlay ? chip.step === underlay : chip.isOpen)}
         {@const colored = welcome || (underlay ? open : chip.isReached)}
         {@const names = welcome || open}
-        <button
-            type="button"
-            class={["setup-chip", open && "open", colored && "colored"]}
-            aria-label={chip.step.title}
-            aria-current={open ? "step" : undefined}
-            data-testid="setup-step-{chip.step.name}"
-            style:--chip-color="rgb({pages.paper(chip.step)})"
-            style:--chip-tilt="{tilts[index % tilts.length]}deg"
-            onclick={() => model.openStep(chip)}
-        >
-            <span class="setup-chip-number">{String(index + 1).padStart(2, "0")}</span>
-            <!-- The open step's name comes in from the number, as the Mac's grows from the leading edge. -->
-            {#if names}
-                <span
-                    class="setup-chip-title"
-                    in:grow={{ timing: Timed.reducesMotion() ? { duration: 0 } : tokens.setupChips }}
-                    out:grow={{ timing: Timed.reducesMotion() ? { duration: 0 } : tokens.setupChips }}
-                >
-                    {chip.step.title}
-                </span>
-            {/if}
-        </button>
+        <SetupChip
+            {chip}
+            {index}
+            {open}
+            {colored}
+            {names}
+            {model}
+            selection={welcome ? undefined : selection}
+            paper={pages.paper(chip.step)}
+            tilt={tilts[index % tilts.length]}
+        />
     {/each}
 </div>

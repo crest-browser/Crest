@@ -80,12 +80,53 @@ public sealed class DesignLayout {
     public static readonly DesignLayout PaletteInlineWidth = new(name: "paletteInlineWidth", points: 440);
 
 
+    /// Width of the Settings sidebar when Settings is a tab.
+    public static readonly DesignLayout SettingsSidebarWidth = new(name: "settingsSidebarWidth", points: 224);
+
+    /// Width of the grouped form column inside Settings.
+    public static readonly DesignLayout SettingsFormWidth = new(name: "settingsFormWidth", points: 640);
+
+    /// Minimum inset on either side of the Settings form.
+    public static readonly DesignLayout SettingsFormInset = new(name: "settingsFormInset", points: 12);
+
+    /// Height of the compact Settings page identity.
+    public static readonly DesignLayout SettingsHeaderHeight = new(name: "settingsHeaderHeight", points: 52);
+
+    /// Size of the app icon in the Settings build summary.
+    public static readonly DesignLayout SettingsBuildIcon = new(name: "settingsBuildIcon", points: 40);
+
+    /// Height of the inline Look and Feel window crop.
+    public static readonly DesignLayout SettingsPreviewHeight = new(name: "settingsPreviewHeight", points: 300);
+
+    /// Least page width beside the sidebar in the Look and Feel crop.
+    public static readonly DesignLayout SettingsPreviewPageMinimum = new(name: "settingsPreviewPageMinimum", points: 72);
+
+    /// Natural width of the desktop sidebar.
+    public static readonly DesignLayout SidebarIdealWidth = new(name: "sidebarIdealWidth", points: 289);
+
+    /// Minimum Mac Setup window width and the desktop breakpoint for showing its preview.
+    public static readonly DesignLayout SetupRoomMinimumWidth = new(name: "setupRoomMinimumWidth", points: 1120);
+
+    /// Minimum width of the Setup panel beside the preview.
+    public static readonly DesignLayout SetupPanelMinimumWidth = new(name: "setupPanelMinimumWidth", points: 380);
+
+    /// Maximum width of the Setup panel beside the preview.
+    public static readonly DesignLayout SetupPanelMaximumWidth = new(name: "setupPanelMaximumWidth", points: 440);
+
+    /// Paper room inset surrounding the Setup preview.
+    public static readonly DesignLayout SetupPreviewInset = new(name: "setupPreviewInset", points: 44);
+
+    /// Size of the mark on the Setup welcome sheet.
+    public static readonly DesignLayout SetupWelcomeMark = new(name: "setupWelcomeMark", points: 76);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
         AddressFieldHeight, AddressFieldInset, AddressFieldGap, AddressEditingStroke, PaletteRadius, PaletteWidth,
         PaletteResultHeight, PaletteFieldHeight, PaletteRowHeight, PaletteRowGap, PaletteIconPlate, PaletteResultInset,
-        PaletteChipStrip, PaletteInlineWidth
+        PaletteChipStrip, PaletteInlineWidth, SettingsSidebarWidth, SettingsFormWidth, SettingsFormInset,
+        SettingsHeaderHeight, SettingsBuildIcon, SettingsPreviewHeight, SettingsPreviewPageMinimum, SidebarIdealWidth,
+        SetupRoomMinimumWidth, SetupPanelMinimumWidth, SetupPanelMaximumWidth, SetupPreviewInset, SetupWelcomeMark
     ];
 
     #endregion

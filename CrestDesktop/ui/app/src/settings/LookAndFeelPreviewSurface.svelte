@@ -1,7 +1,10 @@
 <script lang="ts">
     import type { SettingsRow } from "@crest/contracts";
+    import { motion } from "@crest/design";
 
+    import { LayoutMotion } from "../animation/LayoutMotion.svelte";
     import FolderArtwork from "../shell/FolderArtwork.svelte";
+    import TabIconFace from "../shell/Sidebar/TabIconFace.svelte";
     import BannerLayers from "../shell/SpaceBanner/BannerLayers.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
@@ -16,6 +19,23 @@
     const space = $derived(preview.space);
     const folderTint = $derived(preview.css(LookAndFeelPreview.folderColor));
     const groupTint = $derived(preview.css(LookAndFeelPreview.groupColor));
+
+    let sidebar: HTMLDivElement | undefined = $state();
+    let stage: HTMLDivElement | undefined = $state();
+    new LayoutMotion({
+        element: () => sidebar,
+        track: () => preview.onRight,
+        timing: () => motion.collection,
+        positionOnly: true,
+        ancestorScale: () => preview.scale,
+    });
+    new LayoutMotion({
+        element: () => stage,
+        track: () => preview.onRight,
+        timing: () => motion.collection,
+        positionOnly: true,
+        ancestorScale: () => preview.scale,
+    });
 </script>
 
 {#snippet address()}
@@ -39,6 +59,9 @@
 >
     <div
         class={["look-preview-window", preview.classes]}
+        style:width="{preview.cropWidth}px"
+        style:height="{preview.cropHeight}px"
+        style:scale={preview.scale}
         style:--chrome-accent={preview.accent}
         style:--window-inset="{preview.windowInset}px"
         style:--page-corner="{preview.pageCorner}px"
@@ -58,55 +81,61 @@
                 <BannerLayers
                     branding={preview.paints.lookOf(space)}
                     paint={preview.paints.of(space)}
-                    width={preview.width}
-                    height={LookAndFeelPreview.height}
+                    width={preview.cropWidth}
+                    height={preview.cropHeight}
                 />
             </div>
         {/if}
-        <div class="look-preview-sidebar">
-            {#if preview.addressInSidebar}{@render address()}{/if}
-            <div class="look-preview-pins">
-                {#each LookAndFeelPreview.pins as pin (pin.symbol)}
-                    <div class={["pinned-tile", pin.selected && "selected", pin.unloaded && "unloaded"]}>
-                        <span class="pin-fill" style:--pin-accent={preview.pinAccent(pin)}></span>
-                        <span class="pin-ring" style:--pin-accent={preview.pinAccent(pin)}></span>
-                        <span class="tab-icon"><SymbolIcon name={pin.symbol} size={16} /></span>
+        <div class="look-preview-sidebar" bind:this={sidebar} style:width="{preview.sidebarWidth}px">
+            <div class="look-preview-sidebar-content" bind:clientHeight={preview.sidebarHeight}>
+                {#if preview.addressInSidebar}{@render address()}{/if}
+                <div class="look-preview-pins">
+                    {#each LookAndFeelPreview.pins as pin (pin.symbol)}
+                        <div class={["pinned-tile", pin.selected && "selected", pin.unloaded && "unloaded"]}>
+                            <span class="pin-fill" style:--pin-accent={preview.pinAccent(pin)}></span>
+                            <span class="pin-ring" style:--pin-accent={preview.pinAccent(pin)}></span>
+                            <TabIconFace icon={null} symbol={pin.symbol} size={19 * preview.tabContentScale} />
+                        </div>
+                    {/each}
+                </div>
+                <div class="folder-section" style:--folder-tint={folderTint}>
+                    <div class="sidebar-row folder-row" style:--folder-tint={folderTint}>
+                        <FolderArtwork
+                            symbol="star.fill"
+                            color={LookAndFeelPreview.folderColor}
+                            tone={preview.paints.toneOf(space)}
+                            expanded
+                        />
+                        <span class="row-title">{LookAndFeelPreview.folderTitle}</span>
+                        <span class="folder-count">2</span>
                     </div>
-                {/each}
-            </div>
-            <div class="folder-section" style:--folder-tint={folderTint}>
-                <div class="sidebar-row folder-row" style:--folder-tint={folderTint}>
-                    <FolderArtwork
-                        symbol="star.fill"
-                        color={LookAndFeelPreview.folderColor}
-                        tone={preview.paints.toneOf(space)}
-                        expanded
-                    />
-                    <span class="row-title">{LookAndFeelPreview.folderTitle}</span>
-                    <span class="folder-count">2</span>
-                </div>
-                <div class="tab-section" data-list-folder="preview">
-                    <div class="sidebar-row tab-row selected look-preview-nested">
-                        <span class="row-selection"></span>
-                        <span class="tab-status-host"><SymbolIcon name="doc.text" size={16} /></span>
-                        <span class="row-title">{LookAndFeelPreview.selectedTabTitle}</span>
+                    <div class="tab-section" data-list-folder="preview">
+                        <div class="sidebar-row tab-row selected look-preview-nested">
+                            <span class="row-selection"></span>
+                            <span class="tab-status-host">
+                                <TabIconFace icon={null} symbol="doc.text" size={18 * preview.tabContentScale} />
+                            </span>
+                            <span class="row-title">{LookAndFeelPreview.selectedTabTitle}</span>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="folder-section group" style:--folder-tint={groupTint}>
-                <div class="sidebar-row folder-row group-row" style:--folder-tint={groupTint}>
-                    <span class="row-title">{LookAndFeelPreview.groupTitle}</span>
-                    <span class="folder-count">1</span>
-                </div>
-                <div class="tab-section" data-list-folder="preview">
-                    <div class="sidebar-row tab-row unloaded look-preview-nested">
-                        <span class="tab-status-host"><SymbolIcon name="globe" size={16} /></span>
-                        <span class="row-title">{LookAndFeelPreview.unloadedTabTitle}</span>
+                <div class="folder-section group" style:--folder-tint={groupTint}>
+                    <div class="sidebar-row folder-row group-row" style:--folder-tint={groupTint}>
+                        <span class="row-title">{LookAndFeelPreview.groupTitle}</span>
+                        <span class="folder-count">1</span>
+                    </div>
+                    <div class="tab-section" data-list-folder="preview">
+                        <div class="sidebar-row tab-row unloaded look-preview-nested">
+                            <span class="tab-status-host">
+                                <TabIconFace icon={null} symbol="globe" size={18 * preview.tabContentScale} />
+                            </span>
+                            <span class="row-title">{LookAndFeelPreview.unloadedTabTitle}</span>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="look-preview-stage">
+        <div class="look-preview-stage" bind:this={stage}>
             {#if !preview.addressInSidebar}<div class="look-preview-topbar">{@render address()}</div>{/if}
             <div class="look-preview-page">
                 <span class="look-preview-line wide"></span>
@@ -122,13 +151,14 @@
         position: relative;
         margin-bottom: 20px;
         overflow: hidden;
-        border-radius: 10px;
+        border-radius: var(--crest-radius-card);
         box-shadow: inset 0 0 0 0.5px var(--settings-hairline);
     }
 
     .look-preview-window {
         position: absolute;
-        inset: 0;
+        inset: 0 auto auto 0;
+        transform-origin: top left;
         display: flex;
         padding: var(--window-inset);
         color: var(--fg);
@@ -148,17 +178,19 @@
     .look-preview-sidebar {
         position: relative;
         z-index: 1;
-        display: flex;
-        flex-direction: column;
-        gap: calc(8px * var(--sidebar-spacing, 1));
         flex: none;
-        width: 220px;
-        padding: 6px var(--window-inset) 0 0;
-        box-sizing: border-box;
+        transform-origin: top left;
     }
 
-    .look-preview-window:global(.sidebar-right) .look-preview-sidebar {
-        padding: 6px 0 0 var(--window-inset);
+    .look-preview-sidebar-content {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--crest-space-small) * var(--sidebar-spacing, 1));
+        padding: var(--crest-space-medium) var(--window-inset) var(--crest-space-large) 0;
+    }
+
+    .look-preview-window:global(.sidebar-right) .look-preview-sidebar-content {
+        padding-inline: var(--window-inset) 0;
     }
 
     .look-preview-pins {

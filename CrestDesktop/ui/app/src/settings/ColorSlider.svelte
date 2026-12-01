@@ -34,5 +34,5 @@
             </span>
         {/if}
     </span>
-    <span class={slider.thumbClass} style:left="{slider.thumbLeft}px" style:background={slider.thumbColor}></span>
+    <span class={slider.thumbClass} style:translate="{slider.thumbLeft}px" style:background={slider.thumbColor}></span>
 </div>

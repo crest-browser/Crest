@@ -80,8 +80,10 @@
             {#if draft.showsDirection}
                 <div
                     class="color-popover-leading"
-                    in:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
-                    out:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    transition:Presence.transition={{
+                        pose: { opacity: 0, scale: entranceScale },
+                        timing: selectionMotion,
+                    }}
                 >
                     <AngleKnob {draft} />
                 </div>
@@ -89,8 +91,10 @@
             {#if draft.isGradient}
                 <div
                     class="color-popover-trailing"
-                    in:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
-                    out:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    transition:Presence.transition={{
+                        pose: { opacity: 0, scale: entranceScale },
+                        timing: selectionMotion,
+                    }}
                 >
                     <button
                         type="button"

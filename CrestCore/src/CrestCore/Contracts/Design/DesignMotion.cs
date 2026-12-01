@@ -265,6 +265,10 @@ public sealed class DesignMotion {
     /// The time the highlight spends crossing the inline address completion.
     public const int CompletionSweepMilliseconds = 1600;
 
+    /// Setup's paper chips responding to hover and press.
+    public static readonly DesignMotion SetupChipFeedback = new(
+        name: "setupChipFeedback", durationMilliseconds: 150, bounce: SmoothBounce);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -273,7 +277,7 @@ public sealed class DesignMotion {
         StyleChange, PeekEntrance, DesktopPeekEntrance, PeekDismissal, Palette, ContentReveal, AddressSwapOut,
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
-        LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening
+        LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback
     ];
 
     #endregion

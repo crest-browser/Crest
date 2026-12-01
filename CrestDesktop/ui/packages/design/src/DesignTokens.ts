@@ -187,6 +187,7 @@ export interface MotionTokens {
     readonly onboardingBackdropChange: EasedMotion;
     readonly onboardingHandOver: Spring;
     readonly setupChips: Spring;
+    readonly setupChipFeedback: Spring;
     readonly guideChapter: EasedMotion;
     readonly guideStage: Spring;
     readonly loadingProgress: Spring;
@@ -428,6 +429,7 @@ export class DesignTokens {
             onboardingBackdropChange: this.eased(DesignMotion.onboardingBackdropChange),
             onboardingHandOver: this.spring(DesignMotion.onboardingHandOver),
             setupChips: this.spring(DesignMotion.setupChips),
+            setupChipFeedback: this.spring(DesignMotion.setupChipFeedback),
             guideChapter: this.eased(DesignMotion.guideChapter),
             guideStage: this.spring(DesignMotion.guideStage),
         });

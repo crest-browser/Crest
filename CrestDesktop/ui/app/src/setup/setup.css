@@ -110,6 +110,7 @@
     top: 0;
     bottom: 0;
     left: 0;
+    right: 0;
     -webkit-app-region: no-drag;
 }
 
@@ -117,6 +118,11 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+}
+
+.setup-sheet-content {
+    position: absolute;
+    inset: 0;
 }
 
 .setup-sheet-edge-place {
@@ -179,7 +185,7 @@
 }
 
 .setup-preview-window {
-    --sidebar-width: 289px;
+    --sidebar-width: var(--crest-layout-sidebar-ideal-width);
 }
 
 /* BrowserSetupLanding: the mark, the steps, the welcome and Continue, centred. */
@@ -199,15 +205,15 @@
 
 .setup-welcome-title {
     margin: 0;
-    font: var(--crest-font-display-weight) 84px/1 var(--crest-font-display);
-    letter-spacing: -2.5px;
+    font: var(--crest-type-setup-welcome);
+    letter-spacing: var(--crest-type-setup-welcome-tracking);
     color: var(--setup-ink);
 }
 
 .setup-welcome-body {
     max-width: 560px;
     margin: 0;
-    font: 500 20px var(--crest-font-system);
+    font: var(--crest-type-lead);
     color: var(--setup-secondary);
 }
 
@@ -233,7 +239,16 @@
     gap: 6px;
 }
 
+.setup-chip-seat {
+    display: inline-flex;
+}
+
+.setup-chip-seat.open {
+    z-index: 1;
+}
+
 .setup-chip {
+    position: relative;
     display: inline-flex;
     align-items: center;
     border: 0;
@@ -246,12 +261,9 @@
     font-weight: var(--crest-font-display-weight);
     white-space: nowrap;
     rotate: var(--chip-tilt);
-    scale: calc(var(--chip-lift, 1) * var(--chip-press, 1));
-    transition:
-        scale 150ms cubic-bezier(0.25, 1, 0.5, 1),
-        background-color 450ms cubic-bezier(0.25, 1, 0.5, 1),
-        box-shadow 450ms cubic-bezier(0.25, 1, 0.5, 1),
-        color 450ms cubic-bezier(0.25, 1, 0.5, 1);
+    scale: var(--chip-lift-value, 1);
+    transform: scale(var(--chip-feedback-scale, 1));
+    transition: var(--chip-feedback), var(--chip-lift), var(--chip-background), var(--chip-shadow), var(--chip-text);
 }
 
 .setup-chip.colored {
@@ -261,21 +273,26 @@
 }
 
 .setup-chip.open {
-    --chip-lift: 1.06;
+    --chip-lift-value: 1.06;
     z-index: 1;
     box-shadow: 0 3px 10px rgb(23 34 56 / 0.28);
 }
 
 .setup-chip:hover {
-    --chip-press: 1.04;
+    --chip-feedback-scale: 1.04;
 }
 
 .setup-chip:active {
-    --chip-press: 0.95;
+    --chip-feedback-scale: 0.95;
 }
 
 .setup-chip-number {
     opacity: 0.7;
+}
+
+.setup-chips.compact .setup-chip:not(.open) .setup-chip-title {
+    position: absolute;
+    inset-inline-start: calc(100% - var(--crest-space-small));
 }
 
 /* The name keeps its distance from the number inside itself, so the chip closes up as it goes. */
@@ -334,6 +351,11 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+}
+
+.setup-page-strip {
+    position: absolute;
+    inset: 0;
 }
 
 .setup-page {

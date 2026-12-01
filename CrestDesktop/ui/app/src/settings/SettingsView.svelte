@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type SettingsDestination, SettingsItem } from "@crest/contracts";
+    import { DesignLayout, type SettingsDestination, SettingsItem } from "@crest/contracts";
 
     import AppIcon from "../shell/AppIcon.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
@@ -37,11 +37,13 @@
     <div class="settings" data-testid="settings">
         <aside class="settings-sidebar" aria-label={model.settingsTitle}>
             <div class="settings-build">
-                <AppIcon size={40} />
+                <AppIcon size={DesignLayout.settingsBuildIcon.points} />
                 <div>
                     <div class="settings-build-name">{SettingsItem.appIdentity.title}</div>
                     <div class="settings-build-detail">{model.version}</div>
-                    {#if model.credit.current}<div class="settings-build-detail">{model.credit.current}</div>{/if}
+                    <div class="settings-build-detail" aria-hidden={!model.credit.current}>
+                        {model.credit.current ?? ""}
+                    </div>
                 </div>
             </div>
             <div class="settings-search">
@@ -51,11 +53,15 @@
                     placeholder={model.labels.searchSettings.text}
                     aria-label={model.labels.searchSettings.text}
                 />
-                {#if model.search}
-                    <button type="button" aria-label={model.labels.clear.text} onclick={() => model.clearSearch()}>
-                        <SymbolIcon name="xmark.circle.fill" size={13} />
-                    </button>
-                {/if}
+                <button
+                    type="button"
+                    inert={!model.search}
+                    class:shown={model.search}
+                    aria-label={model.labels.clear.text}
+                    onclick={() => model.clearSearch()}
+                >
+                    <SymbolIcon name="xmark.circle.fill" size={13} />
+                </button>
             </div>
             <nav class="settings-nav" aria-label={model.settingsTitle} {@attach RovingFocus.settings.attach()}>
                 <div class="settings-nav-list" role="list">

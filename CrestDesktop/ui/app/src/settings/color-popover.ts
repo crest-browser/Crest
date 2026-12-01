@@ -2,6 +2,7 @@
 export const metrics = {
     wheelHeight: 296,
     handle: 26,
+    handleEntranceScale: 0.2,
     chosenHandle: 36,
     reach: 22,
     turnStep: 1 / 36,

@@ -12,8 +12,6 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
-import type { Timing } from "../animation/MotionTypes";
-import { Timed } from "../animation/Timed";
 import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { Session } from "../Session";
@@ -225,11 +223,6 @@ export class PracticeWindowModel {
     /** CSS flex-grow value for the sidebar column. */
     public columnFlexGrow(width: number, chapter: GuideChapter): number {
         return this.sidebarWidth(width, chapter) === null ? 1 : 0;
-    }
-
-    /** CSS transition string for the sidebar column. */
-    public sidebarTransition(transition: Timing): string {
-        return `${Timed.transitionStyle("width", transition)}, ${Timed.transitionStyle("flex-grow", transition)}`;
     }
 
     /** Whether the document area is visible at `width` for `chapter`. */

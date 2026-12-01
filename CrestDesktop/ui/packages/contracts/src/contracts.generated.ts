@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x67, 0x98, 0xfb, 0x12, 0xf7, 0x05, 0x6e, 0x05, 0x41, 0x2f, 0x91, 0x58, 0x7d, 0xb9, 0x79, 0x16, 0x77, 0x7e, 0x2c, 0x42, 0x80, 0xff, 0xee, 0xaf, 0x5c, 0x9b, 0xf4, 0xec, 0xa9, 0xbc, 0xb8, 0xfc);
+export const fingerprint = Uint8Array.of(0xa1, 0x85, 0xbd, 0x1b, 0x54, 0xf8, 0xf0, 0xf9, 0xc7, 0xe6, 0x18, 0x24, 0xfa, 0x2e, 0xa0, 0xe2, 0x23, 0x51, 0xa2, 0x88, 0xd4, 0x45, 0x08, 0xe3, 0xa4, 0x69, 0x81, 0xd9, 0x41, 0xd4, 0xa6, 0x64);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3674,6 +3674,19 @@ const DesignLayout_PaletteIconPlate: DesignLayout = Object.freeze({ tag: 17, nam
 const DesignLayout_PaletteResultInset: DesignLayout = Object.freeze({ tag: 18, name: "paletteResultInset", points: 14 });
 const DesignLayout_PaletteChipStrip: DesignLayout = Object.freeze({ tag: 19, name: "paletteChipStrip", points: 44 });
 const DesignLayout_PaletteInlineWidth: DesignLayout = Object.freeze({ tag: 20, name: "paletteInlineWidth", points: 440 });
+const DesignLayout_SettingsSidebarWidth: DesignLayout = Object.freeze({ tag: 21, name: "settingsSidebarWidth", points: 224 });
+const DesignLayout_SettingsFormWidth: DesignLayout = Object.freeze({ tag: 22, name: "settingsFormWidth", points: 640 });
+const DesignLayout_SettingsFormInset: DesignLayout = Object.freeze({ tag: 23, name: "settingsFormInset", points: 12 });
+const DesignLayout_SettingsHeaderHeight: DesignLayout = Object.freeze({ tag: 24, name: "settingsHeaderHeight", points: 52 });
+const DesignLayout_SettingsBuildIcon: DesignLayout = Object.freeze({ tag: 25, name: "settingsBuildIcon", points: 40 });
+const DesignLayout_SettingsPreviewHeight: DesignLayout = Object.freeze({ tag: 26, name: "settingsPreviewHeight", points: 300 });
+const DesignLayout_SettingsPreviewPageMinimum: DesignLayout = Object.freeze({ tag: 27, name: "settingsPreviewPageMinimum", points: 72 });
+const DesignLayout_SidebarIdealWidth: DesignLayout = Object.freeze({ tag: 28, name: "sidebarIdealWidth", points: 289 });
+const DesignLayout_SetupRoomMinimumWidth: DesignLayout = Object.freeze({ tag: 29, name: "setupRoomMinimumWidth", points: 1120 });
+const DesignLayout_SetupPanelMinimumWidth: DesignLayout = Object.freeze({ tag: 30, name: "setupPanelMinimumWidth", points: 380 });
+const DesignLayout_SetupPanelMaximumWidth: DesignLayout = Object.freeze({ tag: 31, name: "setupPanelMaximumWidth", points: 440 });
+const DesignLayout_SetupPreviewInset: DesignLayout = Object.freeze({ tag: 32, name: "setupPreviewInset", points: 44 });
+const DesignLayout_SetupWelcomeMark: DesignLayout = Object.freeze({ tag: 33, name: "setupWelcomeMark", points: 76 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3706,7 +3719,20 @@ export const DesignLayout = Object.freeze({
     paletteResultInset: DesignLayout_PaletteResultInset,
     paletteChipStrip: DesignLayout_PaletteChipStrip,
     paletteInlineWidth: DesignLayout_PaletteInlineWidth,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth] as readonly DesignLayout[],
+    settingsSidebarWidth: DesignLayout_SettingsSidebarWidth,
+    settingsFormWidth: DesignLayout_SettingsFormWidth,
+    settingsFormInset: DesignLayout_SettingsFormInset,
+    settingsHeaderHeight: DesignLayout_SettingsHeaderHeight,
+    settingsBuildIcon: DesignLayout_SettingsBuildIcon,
+    settingsPreviewHeight: DesignLayout_SettingsPreviewHeight,
+    settingsPreviewPageMinimum: DesignLayout_SettingsPreviewPageMinimum,
+    sidebarIdealWidth: DesignLayout_SidebarIdealWidth,
+    setupRoomMinimumWidth: DesignLayout_SetupRoomMinimumWidth,
+    setupPanelMinimumWidth: DesignLayout_SetupPanelMinimumWidth,
+    setupPanelMaximumWidth: DesignLayout_SetupPanelMaximumWidth,
+    setupPreviewInset: DesignLayout_SetupPreviewInset,
+    setupWelcomeMark: DesignLayout_SetupWelcomeMark,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -3810,6 +3836,7 @@ const DesignMotion_ControlState: DesignMotion = Object.freeze({ tag: 45, name: "
 const DesignMotion_ReloadTurnOut: DesignMotion = Object.freeze({ tag: 46, name: "reloadTurnOut", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_ReloadTurnIn: DesignMotion = Object.freeze({ tag: 47, name: "reloadTurnIn", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseIn, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_PaletteOpening: DesignMotion = Object.freeze({ tag: 48, name: "paletteOpening", durationMilliseconds: 100, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SetupChipFeedback: DesignMotion = Object.freeze({ tag: 49, name: "setupChipFeedback", durationMilliseconds: 150, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 export const DesignMotion = Object.freeze({
     entranceScale: 0.8,
     sidebarLiftScale: 1.04,
@@ -3882,7 +3909,8 @@ export const DesignMotion = Object.freeze({
     reloadTurnOut: DesignMotion_ReloadTurnOut,
     reloadTurnIn: DesignMotion_ReloadTurnIn,
     paletteOpening: DesignMotion_PaletteOpening,
-    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening] as readonly DesignMotion[],
+    setupChipFeedback: DesignMotion_SetupChipFeedback,
+    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening, DesignMotion_SetupChipFeedback] as readonly DesignMotion[],
     named(name: string | null | undefined): DesignMotion | undefined {
         return DesignMotion.all.find(member => member.name === name);
     },
@@ -4047,6 +4075,7 @@ const DesignTypography_CapsLabel: DesignTypography = Object.freeze({ tag: 14, na
 const DesignTypography_SectionHeading: DesignTypography = Object.freeze({ tag: 15, name: "sectionHeading", size: 13, weight: 800, lineHeight: 16, tracking: 0, tabular: false });
 const DesignTypography_StartPageTitle: DesignTypography = Object.freeze({ tag: 16, name: "startPageTitle", size: 30, weight: 800, lineHeight: 36, tracking: 0, tabular: false });
 const DesignTypography_SettingsPageTitle: DesignTypography = Object.freeze({ tag: 17, name: "settingsPageTitle", size: 20, weight: 800, lineHeight: 24, tracking: 0, tabular: false });
+const DesignTypography_SetupWelcome: DesignTypography = Object.freeze({ tag: 18, name: "setupWelcome", size: 84, weight: 800, lineHeight: 84, tracking: -1, tabular: false });
 export const DesignTypography = Object.freeze({
     displayWeight: 800,
     displayPage: DesignTypography_DisplayPage,
@@ -4067,7 +4096,8 @@ export const DesignTypography = Object.freeze({
     sectionHeading: DesignTypography_SectionHeading,
     startPageTitle: DesignTypography_StartPageTitle,
     settingsPageTitle: DesignTypography_SettingsPageTitle,
-    all: [DesignTypography_DisplayPage, DesignTypography_DisplaySection, DesignTypography_Body, DesignTypography_SupportingBody, DesignTypography_ControlTitle, DesignTypography_Label, DesignTypography_Note, DesignTypography_Lead, DesignTypography_Metadata, DesignTypography_CompactMetadata, DesignTypography_Badge, DesignTypography_ButtonTitle, DesignTypography_CompactButtonTitle, DesignTypography_LargeButtonTitle, DesignTypography_CapsLabel, DesignTypography_SectionHeading, DesignTypography_StartPageTitle, DesignTypography_SettingsPageTitle] as readonly DesignTypography[],
+    setupWelcome: DesignTypography_SetupWelcome,
+    all: [DesignTypography_DisplayPage, DesignTypography_DisplaySection, DesignTypography_Body, DesignTypography_SupportingBody, DesignTypography_ControlTitle, DesignTypography_Label, DesignTypography_Note, DesignTypography_Lead, DesignTypography_Metadata, DesignTypography_CompactMetadata, DesignTypography_Badge, DesignTypography_ButtonTitle, DesignTypography_CompactButtonTitle, DesignTypography_LargeButtonTitle, DesignTypography_CapsLabel, DesignTypography_SectionHeading, DesignTypography_StartPageTitle, DesignTypography_SettingsPageTitle, DesignTypography_SetupWelcome] as readonly DesignTypography[],
     named(name: string | null | undefined): DesignTypography | undefined {
         return DesignTypography.all.find(member => member.name === name);
     },

@@ -28,6 +28,7 @@ export class DesktopTypography {
         new DesktopTypography(DesignTypography.sectionHeading, DesktopTypography.display),
         new DesktopTypography(DesignTypography.startPageTitle, DesktopTypography.display),
         new DesktopTypography(DesignTypography.settingsPageTitle, DesktopTypography.display),
+        new DesktopTypography(DesignTypography.setupWelcome, DesktopTypography.display),
     ];
 
     // #endregion

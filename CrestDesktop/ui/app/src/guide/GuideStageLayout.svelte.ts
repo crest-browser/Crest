@@ -50,12 +50,6 @@ export class GuideStageLayout {
         return Timed.reducesMotion() ? { duration: 0 } : tokens.guideChapter;
     }
 
-    /** CSS transition string for the practice window's frame. */
-    public get windowPlaceTransition(): string {
-        const stage = this.stageTiming;
-        return `${Timed.transitionStyle("left", stage)}, ${Timed.transitionStyle("top", stage)}, ${Timed.transitionStyle("width", stage)}`;
-    }
-
     // #endregion
 
     // #region Actions - Layout

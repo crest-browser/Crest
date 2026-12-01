@@ -1,7 +1,9 @@
 import { untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import type { TransitionConfig } from "svelte/transition";
 
 import {
+    DesignLayout,
     type Intent,
     performSetupMove,
     type SetupEntry,
@@ -17,13 +19,15 @@ import {
     ShowSetupPlace,
     StartSetup,
 } from "@crest/contracts";
-import { motion as tokens } from "@crest/design";
+import { motion as tokens, type Spring } from "@crest/design";
 
 import type { Timing } from "../animation/MotionTypes";
 import { PoseAnimation } from "../animation/PoseAnimation";
+import { SpringAnimation } from "../animation/SpringAnimation";
 import { Timed } from "../animation/Timed";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
+import { SurfaceFocus } from "../shell/SurfaceFocus";
 import { SetupHandOver } from "./SetupHandOver";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 import { SetupRefusal } from "./SetupRefusal";
@@ -33,8 +37,7 @@ export class SetupWindowModel implements SetupMovePerformer {
     // #region Static Variables
 
     /** BrowserSetupWindowMetrics' inset around the preview. */
-    public static readonly previewInset = 44;
-    private static readonly sideBySideWidth = 1120;
+    public static readonly previewInset = DesignLayout.setupPreviewInset.points;
     private static readonly still = { duration: 0 };
 
     // #endregion
@@ -48,6 +51,8 @@ export class SetupWindowModel implements SetupMovePerformer {
     private starting = $state(true);
     private moving = false;
     private takingOver = $state(false);
+    private active = true;
+    private handOverFrame = 0;
 
     /** The root that takes the keyboard and fades into the browser window. */
     public root = $state<HTMLDivElement>();
@@ -62,18 +67,20 @@ export class SetupWindowModel implements SetupMovePerformer {
     public size = $state.raw({ width: innerWidth, height: innerHeight });
 
     /** Whether the room can only fit the steps. */
-    public readonly narrow = $derived(this.size.width < SetupWindowModel.sideBySideWidth);
+    public readonly narrow = $derived(this.size.width < DesignLayout.setupRoomMinimumWidth.points);
 
     /** The width of the sheet once the steps share the room with the preview. */
     public readonly stepsWidth = $derived(
-        this.narrow ? this.size.width : Math.min(440, Math.max(380, this.size.width / 3)),
+        this.narrow
+            ? this.size.width
+            : Math.min(
+                  DesignLayout.setupPanelMaximumWidth.points,
+                  Math.max(DesignLayout.setupPanelMinimumWidth.points, this.size.width / 3),
+              ),
     );
 
     /** The sheet's motion, as the Mac's BrowserSetupWindowContent moves it. */
     public readonly sheetMotion = $derived(Timed.reducesMotion() ? SetupWindowModel.still : tokens.onboardingSheet);
-
-    /** The page's motion each time the walk moves. */
-    public readonly stepMotion = $derived(Timed.reducesMotion() ? SetupWindowModel.still : tokens.onboardingStep);
 
     /** The motion from Setup's paper room to the browser window. */
     public readonly handOverMotion = $derived(
@@ -130,6 +137,8 @@ export class SetupWindowModel implements SetupMovePerformer {
             addEventListener("resize", resize);
             addEventListener("keydown", keyDown);
             return () => {
+                this.active = false;
+                cancelAnimationFrame(this.handOverFrame);
                 document.title = before;
                 removeEventListener("resize", resize);
                 removeEventListener("keydown", keyDown);
@@ -145,12 +154,14 @@ export class SetupWindowModel implements SetupMovePerformer {
         $effect(() => {
             if (!this.takingOver || !this.root) return;
             const root = this.root;
-            untrack(() => {
-                void PoseAnimation.play(root, { opacity: 1 }, { opacity: 0 }, this.handOverMotion).finished.then(
-                    () => this.launcher.close(),
-                    () => undefined,
-                );
-            });
+            const fade = untrack(() => PoseAnimation.play(root, { opacity: 1 }, { opacity: 0 }, this.handOverMotion));
+            void fade.finished.then(
+                () => {
+                    if (this.active) this.launcher.close();
+                },
+                () => undefined,
+            );
+            return () => fade.cancel();
         });
     }
 
@@ -200,12 +211,14 @@ export class SetupWindowModel implements SetupMovePerformer {
     private async takeOver(opening: Promise<void>): Promise<void> {
         try {
             await opening;
-            requestAnimationFrame(() =>
-                requestAnimationFrame(() => {
+            if (!this.active) return;
+            this.handOverFrame = requestAnimationFrame(() => {
+                this.handOverFrame = requestAnimationFrame(() => {
                     this.takingOver = true;
-                }),
-            );
+                });
+            });
         } catch (failure) {
+            if (!this.active) return;
             this.error = SetupRefusal.of(failure).message;
             this.finishing = false;
         }
@@ -225,10 +238,28 @@ export class SetupWindowModel implements SetupMovePerformer {
         }
     }
 
+    /** Closes first-run Setup with its host, or dismisses the rerun over Settings. */
+    public close(): void {
+        if (this.session.setup.current) {
+            void this.session.shell?.window("requestClose");
+            return;
+        }
+        this.launcher.close();
+    }
+
     private keyDown(event: KeyboardEvent): void {
+        const root = this.root;
+        if (root && SurfaceFocus.isFront(root) && KeyboardKey.escape.matches(event) && !event.defaultPrevented) {
+            const target = event.target instanceof Element ? event.target : null;
+            if (target?.closest('[role="dialog"]') !== root) return;
+            event.preventDefault();
+            this.close();
+            return;
+        }
         if (!KeyboardKey.enter.matches(event) || event.defaultPrevented || event.isComposing) return;
         const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest("button, select, textarea, [role=dialog], [contenteditable]")) return;
+        if (target?.closest("button, select, textarea, [contenteditable]")) return;
+        if (target?.closest("[role=dialog]") !== root) return;
         event.preventDefault();
         this.pressForward();
     }
@@ -238,28 +269,68 @@ export class SetupWindowModel implements SetupMovePerformer {
     // #region Actions - Motion
 
     /** The translated pose for the preview of Crest beside the steps. */
-    public preview(landing: boolean): { x: number; y: number; opacity: number } {
+    private preview(landing: boolean): readonly number[] {
         const inset = SetupWindowModel.previewInset;
-        if (this.takingOver) return { x: -(this.stepsWidth + inset), y: -inset, opacity: 1 };
-        if (landing) return { x: this.size.width - this.stepsWidth, y: 0, opacity: 0 };
-        return { x: 0, y: 0, opacity: 1 };
+        if (this.takingOver) return [-(this.stepsWidth + inset), -inset, 1];
+        if (landing) return [this.size.width - this.stepsWidth, 0, 0];
+        return [0, 0, 1];
     }
 
-    /** The CSS transitions that move each property toward its target. */
-    public static transitions(properties: readonly string[], timing: Timing): string {
-        return properties.map((property) => Timed.transitionStyle(property, timing)).join(", ");
+    /** Moves the preview alongside the paper edge on the same spring. */
+    public movePreview(landing: () => boolean): Attachment<HTMLElement> {
+        return (element) =>
+            this.motion(
+                element,
+                () => this.preview(landing()),
+                ([x, y, opacity]) => ({
+                    translate: x + "px " + y + "px",
+                    opacity,
+                }),
+            );
+    }
+
+    /** Clips the fixed-width sheet by moving its viewport and counter-moving the paper. */
+    public moveSheet(landing: () => boolean, counter = false): Attachment<HTMLElement> {
+        return (element) =>
+            this.motion(
+                element,
+                () => {
+                    const visibleWidth = this.takingOver ? 0 : landing() ? this.size.width : this.stepsWidth;
+                    return [visibleWidth - this.size.width, this.takingOver && !counter ? 0 : 1];
+                },
+                ([x, opacity]) => ({ translate: (counter ? -x : x) + "px", opacity }),
+            );
+    }
+
+    private motion(
+        element: HTMLElement,
+        target: () => readonly number[],
+        frame: (pose: readonly number[]) => Keyframe,
+    ): () => void {
+        const spring = new SpringAnimation(element);
+        $effect(() => {
+            const timing = this.presentationSpring();
+            const pose = target();
+            untrack(() =>
+                spring.follow(timing, pose, frame, (resting) => {
+                    const style = frame(resting);
+                    element.style.translate = String(style.translate);
+                    element.style.opacity = String(style.opacity);
+                }),
+            );
+        });
+        return () => spring.cancel();
+    }
+
+    private presentationSpring(): Spring | null {
+        if (Timed.reducesMotion()) return null;
+        return this.takingOver ? tokens.onboardingHandOver : tokens.onboardingSheet;
     }
 
     /** Keeps a control in place while the surrounding sheet fades out. */
     public static keepOnSheet(_node: Element, timing: Timing): TransitionConfig {
         const { duration, delay } = Timed.of(timing);
         return { duration, delay };
-    }
-
-    /** Slides a page from or to its offset, in percent of its width. */
-    public static slide(_node: Element, { offset, timing }: { offset: number; timing: Timing }): TransitionConfig {
-        const { duration, delay, easing } = Timed.of(timing);
-        return { duration, delay, easing, css: (_t, u) => `transform: translateX(${offset * u}%)` };
     }
 
     // #endregion

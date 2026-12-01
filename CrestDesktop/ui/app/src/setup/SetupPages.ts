@@ -1,5 +1,4 @@
 import type { Component } from "svelte";
-import type { TransitionConfig } from "svelte/transition";
 
 import {
     type SetupPlace,
@@ -15,8 +14,6 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
-import type { Timing } from "../animation/MotionTypes";
-import { Timed } from "../animation/Timed";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import HomePage from "./pages/HomePage.svelte";
@@ -157,22 +154,6 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
         props: Props,
     ): SetupPage {
         return { key, component: component as unknown as SetupPage["component"], props, landing: false };
-    }
-
-    // #endregion
-
-    // #region Actions - Motion
-
-    /** Grows the chip name from its number to its measured width. */
-    public static growChip(node: Element, { timing }: { timing: Timing }): TransitionConfig {
-        const width = (node as HTMLElement).scrollWidth;
-        const { duration, delay, easing } = Timed.of(timing);
-        return {
-            duration,
-            delay,
-            easing,
-            css: (t) => `width: ${width * t}px; opacity: ${t}; transform: scale(${0.8 + 0.2 * t})`,
-        };
     }
 
     // #endregion

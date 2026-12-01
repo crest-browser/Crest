@@ -31,10 +31,15 @@ public sealed class DesignTypography {
     public static readonly DesignTypography StartPageTitle = new("startPageTitle", 30, DisplayWeight, 36);
     public static readonly DesignTypography SettingsPageTitle = new("settingsPageTitle", 20, DisplayWeight, 24);
 
+    /// The headline on the Setup welcome sheet.
+    public static readonly DesignTypography SetupWelcome = new(
+        name: "setupWelcome", size: 84, weight: DisplayWeight, lineHeight: 84, tracking: -1);
+
     /// Every shared typography role, in wire tag order.
     public static IReadOnlyList<DesignTypography> All { get; } = [
         DisplayPage, DisplaySection, Body, SupportingBody, ControlTitle, Label, Note, Lead, Metadata, CompactMetadata,
-        Badge, ButtonTitle, CompactButtonTitle, LargeButtonTitle, CapsLabel, SectionHeading, StartPageTitle, SettingsPageTitle
+        Badge, ButtonTitle, CompactButtonTitle, LargeButtonTitle, CapsLabel, SectionHeading, StartPageTitle, SettingsPageTitle,
+        SetupWelcome
     ];
 
     #endregion

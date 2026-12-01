@@ -34,17 +34,18 @@ export class SetupHandOver {
 
     private async openBrowser(): Promise<void> {
         const { core, windowId } = this.session;
+        const presentation = this.launcher.shown;
         const previous = core.state.setupFinished;
         await core.send(FinishSetup({ windowId }));
         const finished = core.state.setupFinished;
         const guideSpaceId =
             finished !== previous && finished?.workspaceId === this.session.workspaceId ? finished.guideSpaceId : null;
-        const held = this.launcher.shown?.held;
+        const held = presentation?.held;
         if (held) await BrowserBoot.openHeldLaunch(this.session, guideSpaceId);
         if (!held && guideSpaceId)
             await core.send(ShowSpace({ windowId, spaceId: guideSpaceId })).catch(() => undefined);
         if (guideSpaceId) await GettingStartedGuide.open(this.session, guideSpaceId);
-        this.launcher.handOver();
+        this.launcher.handOver(presentation);
     }
 
     // #endregion

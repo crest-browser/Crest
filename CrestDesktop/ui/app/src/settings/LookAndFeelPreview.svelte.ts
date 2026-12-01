@@ -1,4 +1,10 @@
-import { AppearanceNumber, type BrandColor, type DeviceAppearance, type SpaceState } from "@crest/contracts";
+import {
+    AppearanceNumber,
+    type BrandColor,
+    DesignLayout,
+    type DeviceAppearance,
+    type SpaceState,
+} from "@crest/contracts";
 import { brand } from "@crest/design";
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
@@ -52,7 +58,7 @@ export class LookAndFeelPreview {
     public static readonly unloadedTabTitle = "Release Notes";
 
     /** The preview's height, in pixels. */
-    public static readonly height = 300;
+    public static readonly height = DesignLayout.settingsPreviewHeight.points;
 
     // #endregion
 
@@ -66,6 +72,32 @@ export class LookAndFeelPreview {
 
     /** The preview's width, as the page lays it out. */
     public width = $state(0);
+
+    /** The sidebar's natural content height before fitting it into the crop. */
+    public sidebarHeight = $state(0);
+
+    public get scale(): number {
+        return this.sidebarHeight > LookAndFeelPreview.height ? LookAndFeelPreview.height / this.sidebarHeight : 1;
+    }
+
+    public get cropWidth(): number {
+        return this.width / this.scale;
+    }
+
+    public get cropHeight(): number {
+        return LookAndFeelPreview.height / this.scale;
+    }
+
+    public get sidebarWidth(): number {
+        return Math.min(
+            DesignLayout.sidebarIdealWidth.points,
+            Math.max(0, this.cropWidth - DesignLayout.settingsPreviewPageMinimum.points),
+        );
+    }
+
+    public get onRight(): boolean {
+        return this.appearance.sidebarOnRight;
+    }
 
     /** The Space the preview shows: the one the window shows. */
     public get space(): SpaceState {

@@ -26,6 +26,7 @@ export class SpringAnimation {
     private frames: readonly (readonly number[])[] = [];
     private curves: readonly SpringCurve[] = [];
     private step = 0;
+    private destination: readonly number[] | null = null;
 
     // #endregion
 
@@ -59,6 +60,27 @@ export class SpringAnimation {
     public cancel(): void {
         this.animation?.cancel();
         this.animation = null;
+    }
+
+    /** Retargets persistent compositor properties from their current position and velocity. */
+    public follow(
+        timing: Spring | null,
+        to: readonly number[],
+        keyframe: (pose: readonly number[]) => Keyframe,
+        settle: (pose: readonly number[]) => void,
+        finished?: () => void,
+    ): void {
+        const destination = this.destination;
+        if (timing && destination?.every((value, index) => value === to[index])) return;
+        const current = this.sample();
+        this.destination = to;
+        settle(to);
+        if (!timing || !destination) {
+            this.cancel();
+            finished?.();
+            return;
+        }
+        this.play(timing, current?.pose ?? destination, to, keyframe, current?.velocity, finished);
     }
 
     public play(

@@ -364,8 +364,17 @@ export class SpaceAppearanceModel extends LookEditor {
     }
 
     /** Shows or hides More Customization. */
-    public toggleMore(): void {
+    public toggleMore(trigger: HTMLElement): void {
+        this.closeWell();
         this.showsMore = !this.showsMore;
+        const page = trigger.closest(".space-appearance");
+        trigger.closest(".settings-scroll")?.scrollTo(0, 0);
+        if (trigger === document.activeElement) {
+            requestAnimationFrame(() => {
+                const target = this.showsMore ? ".forge-back" : ".forge-more";
+                page?.querySelector<HTMLElement>(target + ":not([inert] *)")?.focus();
+            });
+        }
     }
 
     // #endregion

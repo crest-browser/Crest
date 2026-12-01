@@ -1,10 +1,8 @@
 <script lang="ts">
     import { type Snippet, untrack } from "svelte";
 
-    import type { SettingsRow } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
+    import { SettingsItem, SettingsLabel, type SettingsRow } from "@crest/contracts";
 
-    import { Presence } from "../animation/Presence";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -55,13 +53,10 @@
     accessory={reset}
     onContextMenu={(event) => frame.openMenu(row, event)}
 >
-    {#if row.note}
-        <span
-            class="settings-row-note shown"
-            in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
-            out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
-        >
-            {row.note}
+    {#if row.item === SettingsItem.contentBlockingLevel || row.note}
+        <span class="settings-row-note" class:shown={row.note} style:transition={frame.fade} aria-hidden={!row.note}>
+            {row.note ?? SettingsLabel.customized.text}
         </span>
-    {/if}{@render children()}
+    {/if}
+    {@render children()}
 </Row>

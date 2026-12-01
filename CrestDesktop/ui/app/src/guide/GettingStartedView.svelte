@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { PracticeAction } from "@crest/contracts";
 
+    import { LayoutMotion } from "../animation/LayoutMotion.svelte";
     import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -34,6 +35,13 @@
 
     const layout = new GuideStageLayout();
     const guide = $derived(GettingStartedGuide.forTab(session, tabId));
+    let practiceWindow: HTMLDivElement | undefined = $state();
+    new LayoutMotion({
+        element: () => practiceWindow,
+        track: () => guide.chapter,
+        timing: () => layout.stageTiming,
+        leadingOrigin: true,
+    });
 </script>
 
 {#snippet actionButton(action: PracticeAction)}
@@ -123,8 +131,7 @@
                     class="guide-instructions"
                     style:width="{layout.instructionsBoxWidth()}px"
                     style:height="{layout.instructionsBoxHeight()}px"
-                    in:Presence.transition={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
-                    out:Presence.transition={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
+                    transition:Presence.transition={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
                 >
                     <div class="guide-heading">
                         <h1>{guide.chapter.title}</h1>
@@ -142,12 +149,12 @@
                 </div>
             {/if}
             <div
+                bind:this={practiceWindow}
                 class="guide-window-place"
                 style:left="{layout.windowX(guide.chapter)}px"
                 style:top="{layout.windowY(guide.chapter)}px"
                 style:width="{layout.windowWidth(guide.chapter)}px"
                 style:height="{layout.height}px"
-                style:transition={layout.windowPlaceTransition}
             >
                 {#if guide.practice}
                     {#key guide.practice}
@@ -156,7 +163,6 @@
                             {menuLayer}
                             chapter={guide.chapter}
                             width={layout.windowWidth(guide.chapter)}
-                            transition={layout.stageTiming}
                         />
                     {/key}
                 {/if}

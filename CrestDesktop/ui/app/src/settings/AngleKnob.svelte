@@ -32,5 +32,5 @@
     <span class="angle-knob-arrow" style:transform="rotate({knob.degrees}deg)">
         <SymbolIcon name="arrow.right" size={11} strokeWidth={2.5} />
     </span>
-    <span class={knob.handleClass} style:left="{knob.left}px" style:top="{knob.top}px"></span>
+    <span class={knob.handleClass} style:translate="{knob.left}px {knob.top}px"></span>
 </div>

@@ -3,7 +3,6 @@
 
     import type { GuideChapter, TabState } from "@crest/contracts";
 
-    import type { Timing } from "../animation/MotionTypes";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import PageColumns from "../shell/PageColumns.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
@@ -26,14 +25,12 @@
         menuLayer,
         chapter,
         width,
-        transition,
     }: {
         practice: PracticeSession;
         /** The window's menu layer, which the practice sidebar's menus open on. */
         menuLayer: MenuLayer;
         chapter: GuideChapter;
         width: number;
-        transition: Timing;
     } = $props();
 
     const model = new PracticeWindowModel(
@@ -187,7 +184,6 @@
                 class="practice-sidebar-column"
                 style:width={model.columnWidthStyle(width, chapter)}
                 style:flex-grow={model.columnFlexGrow(width, chapter)}
-                style:transition={model.sidebarTransition(transition)}
             >
                 <div class="practice-sidebar-header">
                     <SpaceIdentityIcon

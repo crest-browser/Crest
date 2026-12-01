@@ -22831,6 +22831,19 @@ struct DesignLayout: Hashable, Sendable {
     static let paletteResultInset = DesignLayout(tag: 18, name: "paletteResultInset", points: 14)
     static let paletteChipStrip = DesignLayout(tag: 19, name: "paletteChipStrip", points: 44)
     static let paletteInlineWidth = DesignLayout(tag: 20, name: "paletteInlineWidth", points: 440)
+    static let settingsSidebarWidth = DesignLayout(tag: 21, name: "settingsSidebarWidth", points: 224)
+    static let settingsFormWidth = DesignLayout(tag: 22, name: "settingsFormWidth", points: 640)
+    static let settingsFormInset = DesignLayout(tag: 23, name: "settingsFormInset", points: 12)
+    static let settingsHeaderHeight = DesignLayout(tag: 24, name: "settingsHeaderHeight", points: 52)
+    static let settingsBuildIcon = DesignLayout(tag: 25, name: "settingsBuildIcon", points: 40)
+    static let settingsPreviewHeight = DesignLayout(tag: 26, name: "settingsPreviewHeight", points: 300)
+    static let settingsPreviewPageMinimum = DesignLayout(tag: 27, name: "settingsPreviewPageMinimum", points: 72)
+    static let sidebarIdealWidth = DesignLayout(tag: 28, name: "sidebarIdealWidth", points: 289)
+    static let setupRoomMinimumWidth = DesignLayout(tag: 29, name: "setupRoomMinimumWidth", points: 1120)
+    static let setupPanelMinimumWidth = DesignLayout(tag: 30, name: "setupPanelMinimumWidth", points: 380)
+    static let setupPanelMaximumWidth = DesignLayout(tag: 31, name: "setupPanelMaximumWidth", points: 440)
+    static let setupPreviewInset = DesignLayout(tag: 32, name: "setupPreviewInset", points: 44)
+    static let setupWelcomeMark = DesignLayout(tag: 33, name: "setupWelcomeMark", points: 76)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22853,7 +22866,20 @@ struct DesignLayout: Hashable, Sendable {
         paletteIconPlate,
         paletteResultInset,
         paletteChipStrip,
-        paletteInlineWidth
+        paletteInlineWidth,
+        settingsSidebarWidth,
+        settingsFormWidth,
+        settingsFormInset,
+        settingsHeaderHeight,
+        settingsBuildIcon,
+        settingsPreviewHeight,
+        settingsPreviewPageMinimum,
+        sidebarIdealWidth,
+        setupRoomMinimumWidth,
+        setupPanelMinimumWidth,
+        setupPanelMaximumWidth,
+        setupPreviewInset,
+        setupWelcomeMark
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -23374,6 +23400,15 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let setupChipFeedback = DesignMotion(
+        tag: 49,
+        name: "setupChipFeedback",
+        durationMilliseconds: 150,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23424,7 +23459,8 @@ struct DesignMotion: Hashable, Sendable {
         controlState,
         reloadTurnOut,
         reloadTurnIn,
-        paletteOpening
+        paletteOpening,
+        setupChipFeedback
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -23911,6 +23947,15 @@ struct DesignTypography: Hashable, Sendable {
         tracking: 0,
         tabular: false
     )
+    static let setupWelcome = DesignTypography(
+        tag: 18,
+        name: "setupWelcome",
+        size: 84,
+        weight: 800,
+        lineHeight: 84,
+        tracking: -1,
+        tabular: false
+    )
 
     static let all: [DesignTypography] = [
         displayPage,
@@ -23930,7 +23975,8 @@ struct DesignTypography: Hashable, Sendable {
         capsLabel,
         sectionHeading,
         startPageTitle,
-        settingsPageTitle
+        settingsPageTitle,
+        setupWelcome
     ]
 
     static func named(_ name: String?) -> DesignTypography? {

@@ -1,4 +1,8 @@
 <script lang="ts">
+    import { motion } from "@crest/design";
+
+    import { Presence } from "../../animation/Presence";
+    import { Timed } from "../../animation/Timed";
     import { BannerLayers } from "../../shell/SpaceBanner";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -18,6 +22,7 @@
     let { editor, symbol }: { editor: SpaceAppearanceModel; symbol: string } = $props();
 
     const stage = new StageModel();
+    const identityMotion = $derived(Timed.reducesMotion() ? { duration: 0 } : motion.styleChange);
 </script>
 
 <!-- BrowserCrestForgeSwatch: a 28-point circle of the fill over its title, which opens its color popover. -->
@@ -63,7 +68,14 @@
         <div class="forge-stage-shade"></div>
     </div>
     <div class="forge-stage-mark" aria-label="Crest preview" role="img">
-        <SpaceIdentityIcon {symbol} branding={editor.look} paint={editor.paint} size={188} />
+        {#key editor.look.iconStyle.name + ":" + symbol}
+            <div
+                class="forge-stage-identity"
+                transition:Presence.transition={{ pose: { opacity: 0 }, timing: identityMotion }}
+            >
+                <SpaceIdentityIcon {symbol} branding={editor.look} paint={editor.paint} size={188} />
+            </div>
+        {/key}
     </div>
     <div class="forge-swatch-groups">
         <div class="forge-swatch-group">
