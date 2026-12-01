@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
@@ -31,6 +32,8 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/emoji/emoji_panel_helper.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -327,7 +330,11 @@ bool CrestExclusiveAccessContext::IsFullscreen() const {
 void CrestExclusiveAccessContext::EnterFullscreen(const url::Origin& origin,
                                                   ExclusiveAccessBubbleType bubble_type,
                                                   FullscreenTabParams fullscreen_tab_params) {
-  views::Widget* widget = FullscreenWidgetFor(browser_);
+  auto* controller = ExclusiveAccessManager::From(browser_)->fullscreen_controller();
+  auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
+  // A tab may only enter fullscreen in the frame presenting that tab.
+  if (controller->exclusive_access_tab() && !frame) return;
+  views::Widget* widget = frame ? frame->widget() : WidgetFor(browser_);
   if (widget && !widget->IsFullscreen()) {
     widget->SetFullscreen(true, fullscreen_tab_params.display_id);
     WindowFullscreenChanged(true);
@@ -358,6 +365,24 @@ void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
       content_fullscreen_ = contents->GetWeakPtr();
       frame->BeginPageFullscreen(browser_, contents, base::ToLowerASCII(page->key()));
       crest::ReportContentFullscreen(contents, true);
+    } else {
+      // The connector can disappear after the entry check. Wait for the
+      // controller to record the previous window state before cancelling.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce([](base::WeakPtr<FullscreenController> controller,
+                            base::WeakPtr<content::WebContents> contents) {
+            if (!controller || !contents || controller->exclusive_access_tab() != contents.get()) return;
+            if (controller->IsFullscreenForBrowser()) {
+              controller->ExitFullscreenModeForTab(contents.get());
+              return;
+            }
+            controller->WindowFullscreenStateChanged();
+            // No widget was resized to tell the renderer about the exit.
+            if (auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr) {
+              view->GetRenderWidgetHost()->SynchronizeVisualProperties();
+            }
+          }, controller->GetWeakPtr(), contents->GetWeakPtr()));
     }
     return;
   }
@@ -400,7 +425,7 @@ content::WebContents* CrestExclusiveAccessContext::GetWebContentsForExclusiveAcc
     auto* contents = tabs->GetWebContentsAt(index);
     if (!contents->ContainsOrIsFocusedWebContents()) continue;
     auto* frame = host.FrameShowing(contents);
-    if (frame && !frame->fullscreen_browser()) return contents;
+    if (frame && !frame->fullscreen_browser() && crest::EngineBinding::Get().PageFor(contents)) return contents;
   }
   return nullptr;
 }
