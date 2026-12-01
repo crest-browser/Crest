@@ -16,7 +16,7 @@
     <div class="settings-row-text">
         <span class="settings-row-title">{row.title}</span>
     </div>
-    <span class="settings-row-note">{location.folderName}</span>
+    <span class="settings-row-note shown">{location.folderName}</span>
 </div>
 <div class="settings-row">
     <div class="settings-row-control">
