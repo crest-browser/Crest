@@ -35,6 +35,12 @@
       "category": "improved",
       "message": "Use Open Next Extension on Windows to step through extension popups, starting with the ones you pinned.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-peek-link-origin",
+      "category": "improved",
+      "message": "Peek grows from the link you open and returns to it when dismissed on Windows.",
+      "platforms": ["windows"]
     }
   ]
 }

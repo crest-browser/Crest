@@ -22,6 +22,7 @@
 #include "content/public/browser/webui_config.h"
 #include "content/public/common/url_constants.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/view_tracker.h"
 
 namespace net {
@@ -174,7 +175,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::optional<std::string> SpaceFor(const std::string& profile) const;
 
   void Changes(const CoreReply& batch);
-  void Presentation(const std::vector<uint8_t>& presentation);
+  void Presentation(const std::vector<uint8_t>& presentation,
+                    std::optional<gfx::RectF> link_bounds = std::nullopt);
   void PageZoomChanged(const std::string& page, double factor);
   void Unavailable(int feature);
   void Notice(const std::string& message, const std::string& kind);

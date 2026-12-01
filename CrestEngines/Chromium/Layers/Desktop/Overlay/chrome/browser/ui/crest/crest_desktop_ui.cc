@@ -1442,9 +1442,15 @@ void DesktopBridge::Changes(const CoreReply& batch) {
   CallJavascriptFunction("crestCoreChanges", base::Value(batch.status), base::Value(base::Base64Encode(batch.bytes)));
 }
 
-void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation) {
+void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
+                                 std::optional<gfx::RectF> link_bounds) {
   if (!IsJavascriptAllowed()) return;
-  CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)));
+  base::Value bounds;
+  if (link_bounds) {
+    bounds = base::Value(base::DictValue().Set("x", link_bounds->x()).Set("y", link_bounds->y())
+        .Set("width", link_bounds->width()).Set("height", link_bounds->height()));
+  }
+  CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)), bounds);
 }
 
 void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {

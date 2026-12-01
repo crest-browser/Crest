@@ -1,6 +1,8 @@
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 
 #include <algorithm>
+#include <cmath>
+#include <memory>
 #include <functional>
 #include <set>
 #include <utility>
@@ -11,10 +13,12 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
@@ -44,6 +48,7 @@
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -188,6 +193,128 @@ class DesktopPageContent final
 };
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
+
+// Keeps the trusted click's link bounds in the document that received it.
+class DesktopPeekSource final : public content::WebContentsObserver,
+                                public content::WebContentsUserData<DesktopPeekSource> {
+ public:
+  using Reply = base::OnceCallback<void(std::optional<gfx::RectF>)>;
+
+  void Read(const std::string& url, Reply reply) {
+    auto* main = web_contents()->GetPrimaryMainFrame();
+    auto* frame = web_contents()->GetFocusedFrame();
+    if (!frame || frame->GetMainFrame() != main) frame = main;
+    if (!frame->IsRenderFrameLive()) {
+      std::move(reply).Run(std::nullopt);
+      return;
+    }
+    const std::string script =
+        "globalThis.__crestTakePeekBounds?.(" + base::WriteJson(base::Value(url)).value_or("null") + ")";
+    const auto pending = std::make_shared<Reply>(std::move(reply));
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script),
+        base::BindOnce(&DesktopPeekSource::Answer, frame->GetGlobalId(), pending), kContentWorldID);
+    // An unresponsive page can still open its already staged link.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce([](std::shared_ptr<Reply> reply) {
+          if (*reply) std::move(*reply).Run(std::nullopt);
+        }, pending),
+        base::Milliseconds(120));
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPeekSource>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  static constexpr char16_t kCapture[] = uR"JS(
+    (() => {
+      if (globalThis.__crestTakePeekBounds) return;
+      let last;
+      globalThis.__crestTakePeekBounds = (url) => {
+        const click = last;
+        last = undefined;
+        return click && click.url === url && performance.now() - click.time <= 1000 ? click.rect : null;
+      };
+      addEventListener("click", (event) => {
+        if (!event.isTrusted) return;
+        last = undefined;
+        const link = event.composedPath().find((part) => part instanceof Element && part.matches("a[href]"));
+        if (!link) return;
+        const rect = link.getBoundingClientRect();
+        let { x, y } = rect;
+        let frame = window;
+        while (frame !== frame.top) {
+          const element = frame.frameElement;
+          if (!element) break;
+          const bounds = element.getBoundingClientRect();
+          x += bounds.x + element.clientLeft;
+          y += bounds.y + element.clientTop;
+          frame = frame.parent;
+        }
+        const viewport = frame.visualViewport;
+        const scale = viewport?.scale ?? 1;
+        last = {
+          url: new URL(link.getAttribute("href"), link.baseURI).href,
+          time: performance.now(),
+          rect: {
+            x: (x - (viewport?.offsetLeft ?? 0)) * scale,
+            y: (y - (viewport?.offsetTop ?? 0)) * scale,
+            width: rect.width * scale,
+            height: rect.height * scale,
+            local: frame !== frame.top,
+          },
+        };
+      }, { capture: true, passive: true });
+    })();
+  )JS";
+
+  explicit DesktopPeekSource(content::WebContents* contents)
+      : content::WebContentsObserver(contents), content::WebContentsUserData<DesktopPeekSource>(*contents) {
+    contents->GetPrimaryMainFrame()->ForEachRenderFrameHost(
+        [](content::RenderFrameHost* frame) { Listen(frame); });
+  }
+
+  static void Listen(content::RenderFrameHost* frame) {
+    if (frame->IsActive() && frame->IsRenderFrameLive()) {
+      frame->ExecuteJavaScriptInIsolatedWorld(kCapture, base::NullCallback(), kContentWorldID);
+    }
+  }
+
+  void PrimaryMainDocumentElementAvailable() override { Listen(web_contents()->GetPrimaryMainFrame()); }
+  void DOMContentLoaded(content::RenderFrameHost* frame) override { Listen(frame); }
+
+  static std::optional<gfx::RectF> InPage(content::RenderFrameHost* frame, const base::Value& value) {
+    const auto* rect = value.GetIfDict();
+    if (!rect || !frame || !frame->IsActive()) return std::nullopt;
+    const auto x = rect->FindDouble("x");
+    const auto y = rect->FindDouble("y");
+    const auto width = rect->FindDouble("width");
+    const auto height = rect->FindDouble("height");
+    if (!x || !y || !width || !height || !std::isfinite(*x) || !std::isfinite(*y) ||
+        !std::isfinite(*width) || !std::isfinite(*height) || *width <= 0 || *height <= 0) {
+      return std::nullopt;
+    }
+    auto* contents = content::WebContents::FromRenderFrameHost(frame);
+    if (!contents) return std::nullopt;
+    const double zoom = blink::ZoomLevelToZoomFactor(content::HostZoomMap::GetZoomLevel(contents));
+    gfx::RectF bounds(*x * zoom, *y * zoom, *width * zoom, *height * zoom);
+    if (rect->FindBool("local").value_or(false)) {
+      auto* view = frame->GetView();
+      if (!view || view == contents->GetPrimaryMainFrame()->GetView()) return std::nullopt;
+      const auto top = view->TransformPointToRootCoordSpaceF(bounds.origin());
+      const auto bottom = view->TransformPointToRootCoordSpaceF(bounds.bottom_right());
+      bounds = gfx::BoundingRect(top, bottom);
+    }
+    return bounds;
+  }
+
+  static void Answer(content::GlobalRenderFrameHostId frame, std::shared_ptr<Reply> reply, base::Value value) {
+    if (*reply) std::move(*reply).Run(InPage(content::RenderFrameHost::FromID(frame), value));
+  }
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPeekSource);
 
 // Connects the page's live engine zoom to the desktop interfaces that may
 // show it. The observation stays with the WebContents when windows change.
@@ -877,6 +1004,7 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   // The window that embeds a page last shows it: a page moves from its
   // window's card to a Quick Window and back.
   embedders_[engine_page->key()] = sender;
+  DesktopPeekSource::CreateForWebContents(contents);
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);
@@ -921,8 +1049,35 @@ void DesktopHost::Drain() {
 // static
 void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size_t length) {
   auto* host = static_cast<DesktopHost*>(ui);
+  engine::WireReader reader(presentation, length);
+  static const size_t kPeek = engine::EnginePresentation(engine::PeekRequested{}).index();
+  if (reader.ReadTag() == kPeek) {
+    engine::PeekRequested peek;
+    if (engine::Read(reader, peek)) {
+      host->PresentPeek(peek, {presentation, presentation + length});
+      return;
+    }
+  }
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
+}
+
+void DesktopHost::PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes) {
+  EnginePage* page = EngineBinding::Get().Find(GuidText(peek.page_id));
+  auto* contents = page ? page->web_contents() : nullptr;
+  if (!contents) return;
+  auto reply = base::BindOnce(
+      [](DesktopHost* host, base::WeakPtr<content::WebContents> page, std::vector<uint8_t> bytes,
+         std::optional<gfx::RectF> bounds) {
+        if (page) {
+          if (auto* bridge = host->BridgeShowing(page.get())) bridge->Presentation(bytes, bounds);
+        }
+      }, base::Unretained(this), contents->GetWeakPtr(), std::move(bytes));
+  if (auto* source = DesktopPeekSource::FromWebContents(contents)) {
+    source->Read(peek.url, std::move(reply));
+  } else {
+    std::move(reply).Run(std::nullopt);
+  }
 }
 
 void DesktopHost::PresentForPage(

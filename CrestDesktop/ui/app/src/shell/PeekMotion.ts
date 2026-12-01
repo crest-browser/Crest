@@ -166,9 +166,11 @@ export class PeekMotion {
         const [left, top, width, height] = this.restingBox(node);
         const bounds = node.parentElement?.getBoundingClientRect();
         const source = this.peek.source;
-        const x = source?.x ?? (bounds ? bounds.left + bounds.width / 2 : left + width / 2);
-        const y = source?.y ?? (bounds ? bounds.top + bounds.height / 2 : top + height / 2);
-        return [x - left - width / 2, y - top - height / 2, scale, scale, opacity];
+        const x = source ? source.x + source.width / 2 : bounds ? bounds.left + bounds.width / 2 : left + width / 2;
+        const y = source ? source.y + source.height / 2 : bounds ? bounds.top + bounds.height / 2 : top + height / 2;
+        const sx = source?.width && width ? source.width / width : scale;
+        const sy = source?.height && height ? source.height / height : scale;
+        return [x - left - width / 2, y - top - height / 2, sx, sy, opacity];
     }
 
     private restingBox(node: Element): readonly number[] {

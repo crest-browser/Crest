@@ -310,6 +310,7 @@ class DesktopHost : public EngineBinding::Shell {
   void DrainSoon();
   void Drain();
   static void CREST_CALL Present(void* ui, const uint8_t* presentation, size_t length);
+  void PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   // Adds `frame` and shows it, in front of the others when `activates`.

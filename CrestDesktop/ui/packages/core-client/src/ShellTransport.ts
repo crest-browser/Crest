@@ -14,6 +14,7 @@ import type {
     ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellLinkBounds,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
@@ -97,7 +98,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onCommand?: (engine: bigint, command: Uint8Array) => void;
 
     /** Presentation bytes pushed by Chromium's engine binding. */
-    public onPresentation?: (presentation: Uint8Array) => void;
+    public onPresentation?: (presentation: Uint8Array, linkBounds: ShellLinkBounds | null) => void;
 
     /** A page's engine reports the factor it shows. */
     public onPageZoom?: (pageId: string, factor: number) => void;
@@ -799,8 +800,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Forwards engine presentation bytes from the shell. */
-    public deliverPresentation(bytes: Uint8Array): void {
-        this.onPresentation?.(bytes);
+    public deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void {
+        this.onPresentation?.(bytes, linkBounds);
     }
 
     /** Forwards the page's reported engine zoom. */
