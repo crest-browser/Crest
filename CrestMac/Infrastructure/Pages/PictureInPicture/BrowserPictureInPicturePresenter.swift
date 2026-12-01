@@ -232,7 +232,18 @@ final class BrowserPictureInPicturePresenter {
         }
         // WebKit checks the supplied container is below the presenter's view.
         presenter.view = window.videoContainer
-        window.present(view, from: inline)
+        let reveal: @convention(block) () -> Void = { [weak self, weak window, weak view] in
+            guard let window, let view, self?.active?.window === window else { return }
+            window.present(view, from: inline)
+        }
+        let revealSelector = NSSelectorFromString("setCrestPictureInPictureReveal:")
+        if engine == .chromium, view.responds(to: revealSelector) {
+            // Keep the session available for redocking while the host prepares
+            // the first frame. The panel enters the window list on reveal.
+            _ = view.perform(revealSelector, with: reveal)
+        } else {
+            reveal()
+        }
         if engine == .chromium {
             let page = sourcePage
             // Chromium reports its PiP state after returning from this hook.

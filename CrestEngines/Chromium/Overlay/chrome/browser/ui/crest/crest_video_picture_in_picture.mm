@@ -66,6 +66,7 @@ using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
 
 @interface CrestPictureInPictureVideoView : NSView
 @property(nonatomic, copy) void (^didResize)(void);
+@property(nonatomic, copy) void (^crestPictureInPictureReveal)(void);
 @property(nonatomic, weak) NSView* inlineSuperview;
 @property(nonatomic, weak) NSView* crestPictureInPicturePageView;
 @end
@@ -239,6 +240,7 @@ class SystemVideoPictureInPictureWindow final
     const gfx::Size size = InitialSize();
     view_ = [[CrestPictureInPictureVideoView alloc]
         initWithFrame:NSMakeRect(0, 0, size.width(), size.height())];
+    view_.hidden = YES;
     view_.wantsLayer = YES;
     view_.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
 
@@ -291,9 +293,17 @@ class SystemVideoPictureInPictureWindow final
     [presenter_ setPlaying:is_playing_];
     ReportPlaybackState();
     AttachAtSourceVideo();
+    [presenter_ presentViewControllerAsPictureInPicture:source_];
+    if (view_.crestPictureInPictureReveal) {
+      // A stalled renderer should still leave a panel the person can close.
+      first_frame_timeout_.Start(
+          FROM_HERE, base::Milliseconds(250),
+          base::BindOnce(&SystemVideoPictureInPictureWindow::Reveal, weak));
+    } else {
+      view_.hidden = NO;
+    }
     Resize();
     composition_->root_compositor.Unsuspend();
-    [presenter_ presentViewControllerAsPictureInPicture:source_];
     caption_timer_.Start(
         FROM_HERE, base::Milliseconds(200),
         base::BindRepeating(&SystemVideoPictureInPictureWindow::ReadCaptions,
@@ -304,8 +314,10 @@ class SystemVideoPictureInPictureWindow final
     if (!IsVisible())
       return;
     caption_timer_.Stop();
+    first_frame_timeout_.Stop();
     weak_.InvalidateWeakPtrs();
     view_.didResize = nil;
+    view_.crestPictureInPictureReveal = nil;
     [presenter_ setDelegate:nil];
     if (!system_closing_)
       [presenter_ dismissViewController:source_];
@@ -316,6 +328,7 @@ class SystemVideoPictureInPictureWindow final
     delegate_ = nil;
     captions_ = nil;
     view_ = nil;
+    first_frame_commit_pending_ = false;
     layers_.reset();
     composition_.reset();
     surface_ = viz::SurfaceId();
@@ -457,8 +470,13 @@ class SystemVideoPictureInPictureWindow final
         gfx::ScaleToRoundedSize(size, scale), scale, display.GetColorSpaces(),
         display.id(), display.display_frequency());
     composition_->video.SetBounds(gfx::Rect(size));
+    // The first frame must include the video surface. The normal deadline
+    // allows Viz to draw the black fallback before that surface activates.
+    const auto deadline = view_.crestPictureInPictureReveal
+                              ? cc::DeadlinePolicy::UseInfiniteDeadline()
+                              : cc::DeadlinePolicy::UseDefaultDeadline();
     composition_->video.SetShowSurface(
-        surface_, size, cc::DeadlinePolicy::UseDefaultDeadline(),
+        surface_, size, deadline,
         /*stretch_content_to_fill_bounds=*/true);
     // The floated view can move between windows without changing geometry.
     // Same-size surface updates leave Viz clean unless we request a frame.
@@ -548,8 +566,35 @@ class SystemVideoPictureInPictureWindow final
 
   void AcceleratedWidgetCALayerParamsUpdated(
       gfx::CALayerParams params) override {
-    if (layers_)
+    if (!layers_)
+      return;
+    if (!view_.crestPictureInPictureReveal || first_frame_commit_pending_ ||
+        params.IsEmpty() || !surface_.is_valid()) {
       layers_->UpdateCALayerTree(std::move(params));
+      return;
+    }
+
+    // Install the remote layer before ordering its panel onto the screen.
+    first_frame_commit_pending_ = true;
+    auto weak = weak_.GetWeakPtr();
+    [CATransaction begin];
+    [CATransaction setCompletionBlock:^{
+      if (weak)
+        weak->Reveal();
+    }];
+    layers_->UpdateCALayerTree(std::move(params));
+    [CATransaction commit];
+  }
+
+  void Reveal() {
+    auto reveal = view_.crestPictureInPictureReveal;
+    if (!reveal)
+      return;
+    first_frame_timeout_.Stop();
+    view_.crestPictureInPictureReveal = nil;
+    view_.hidden = NO;
+    Resize();
+    reveal();
   }
 
   // The presenter shows where the video is and how long it runs. A stream
@@ -630,8 +675,10 @@ class SystemVideoPictureInPictureWindow final
   bool system_closing_ = false;
   bool exit_requested_ = false;
   bool caption_request_pending_ = false;
+  bool first_frame_commit_pending_ = false;
   unsigned int caption_generation_ = 0;
   base::RepeatingTimer caption_timer_;
+  base::OneShotTimer first_frame_timeout_;
   CrestPictureInPictureVideoView* __strong view_ = nil;
   NSViewController* __strong source_ = nil;
   CrestPictureInPictureDelegate* __strong delegate_ = nil;

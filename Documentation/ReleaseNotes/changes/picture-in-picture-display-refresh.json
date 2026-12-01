@@ -17,6 +17,12 @@
       "category": "fixed",
       "message": "Picture in Picture opens automatically when you switch quickly away from a playing video.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "picture-in-picture-first-frame",
+      "category": "fixed",
+      "message": "Picture in Picture opens on the video without a black flash.",
+      "platforms": ["mac"]
     }
   ]
 }
