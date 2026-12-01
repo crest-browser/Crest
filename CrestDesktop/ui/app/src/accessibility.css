@@ -51,6 +51,11 @@
     outline: none !important;
 }
 
+/* A page shows focus inside itself. The surface that hosts it draws no ring. */
+embed:focus-visible {
+    outline: none !important;
+}
+
 @media (forced-colors: none) {
     :root {
         --field-surface-focus: 3px solid rgb(var(--crest-accent-light) / 0.32);
