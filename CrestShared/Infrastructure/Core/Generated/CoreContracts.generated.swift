@@ -22273,51 +22273,108 @@ struct DesignBrandTheme: Hashable, Sendable {
     var name: String { facts.name }
     var light: DesignRgb { facts.light }
     var dark: DesignRgb { facts.dark }
+    var lightAlpha: Double { facts.lightAlpha }
+    var darkAlpha: Double { facts.darkAlpha }
     private let facts: Facts
 
-    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb) {
+    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb, lightAlpha: Double, darkAlpha: Double) {
         self.tag = tag
-        facts = Facts(name: name, light: light, dark: dark)
+        facts = Facts(name: name, light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)
     }
 
     static let accent = DesignBrandTheme(
         tag: 0,
         name: "accent",
         light: DesignRgb(red: 43, green: 108, blue: 196),
-        dark: DesignRgb(red: 79, green: 142, blue: 224)
+        dark: DesignRgb(red: 79, green: 142, blue: 224),
+        lightAlpha: 1,
+        darkAlpha: 1
     )
     static let accentText = DesignBrandTheme(
         tag: 1,
         name: "accentText",
         light: DesignRgb(red: 34, green: 92, blue: 172),
-        dark: DesignRgb(red: 122, green: 170, blue: 235)
+        dark: DesignRgb(red: 122, green: 170, blue: 235),
+        lightAlpha: 1,
+        darkAlpha: 1
     )
     static let action = DesignBrandTheme(
         tag: 2,
         name: "action",
         light: DesignRgb(red: 43, green: 108, blue: 196),
-        dark: DesignRgb(red: 43, green: 108, blue: 196)
+        dark: DesignRgb(red: 43, green: 108, blue: 196),
+        lightAlpha: 1,
+        darkAlpha: 1
     )
     static let canvas = DesignBrandTheme(
         tag: 3,
         name: "canvas",
         light: DesignRgb(red: 251, green: 245, blue: 230),
-        dark: DesignRgb(red: 24, green: 22, blue: 18)
+        dark: DesignRgb(red: 24, green: 22, blue: 18),
+        lightAlpha: 1,
+        darkAlpha: 1
     )
     static let surface = DesignBrandTheme(
         tag: 4,
         name: "surface",
         light: DesignRgb(red: 255, green: 253, blue: 247),
-        dark: DesignRgb(red: 40, green: 37, blue: 31)
+        dark: DesignRgb(red: 40, green: 37, blue: 31),
+        lightAlpha: 1,
+        darkAlpha: 1
     )
     static let label = DesignBrandTheme(
         tag: 5,
         name: "label",
         light: DesignRgb(red: 138, green: 106, blue: 34),
-        dark: DesignRgb(red: 242, green: 193, blue: 78)
+        dark: DesignRgb(red: 242, green: 193, blue: 78),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let flyout = DesignBrandTheme(
+        tag: 6,
+        name: "flyout",
+        light: DesignRgb(red: 255, green: 253, blue: 247),
+        dark: DesignRgb(red: 40, green: 37, blue: 31),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let textDisplay = DesignBrandTheme(
+        tag: 7,
+        name: "textDisplay",
+        light: DesignRgb(red: 23, green: 34, blue: 56),
+        dark: DesignRgb(red: 255, green: 253, blue: 247),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let textSecondary = DesignBrandTheme(
+        tag: 8,
+        name: "textSecondary",
+        light: DesignRgb(red: 94, green: 92, blue: 88),
+        dark: DesignRgb(red: 186, green: 181, blue: 175),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let line = DesignBrandTheme(
+        tag: 9,
+        name: "line",
+        light: DesignRgb(red: 234, green: 223, blue: 198),
+        dark: DesignRgb(red: 255, green: 253, blue: 247),
+        lightAlpha: 1,
+        darkAlpha: 0.22
     )
 
-    static let all: [DesignBrandTheme] = [accent, accentText, action, canvas, surface, label]
+    static let all: [DesignBrandTheme] = [
+        accent,
+        accentText,
+        action,
+        canvas,
+        surface,
+        label,
+        flyout,
+        textDisplay,
+        textSecondary,
+        line
+    ]
 
     static func named(_ name: String?) -> DesignBrandTheme? {
         all.first { $0.name == name }
@@ -22335,11 +22392,261 @@ struct DesignBrandTheme: Hashable, Sendable {
         let name: String
         let light: DesignRgb
         let dark: DesignRgb
+        let lightAlpha: Double
+        let darkAlpha: Double
 
-        init(name: String, light: DesignRgb, dark: DesignRgb) {
+        init(name: String, light: DesignRgb, dark: DesignRgb, lightAlpha: Double, darkAlpha: Double) {
             self.name = name
             self.light = light
             self.dark = dark
+            self.lightAlpha = lightAlpha
+            self.darkAlpha = darkAlpha
+        }
+    }
+}
+
+/// The members of the core's `DesignElevation`. A member's wire tag is its index in `all`.
+struct DesignElevation: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var color: DesignRgb { facts.color }
+    var opacity: Double { facts.opacity }
+    var radius: Double { facts.radius }
+    var x: Double { facts.x }
+    var y: Double { facts.y }
+    var staysUnderReducedTransparency: Bool { facts.staysUnderReducedTransparency }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        color: DesignRgb,
+        opacity: Double,
+        radius: Double,
+        x: Double,
+        y: Double,
+        staysUnderReducedTransparency: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            color: color,
+            opacity: opacity,
+            radius: radius,
+            x: x,
+            y: y,
+            staysUnderReducedTransparency: staysUnderReducedTransparency
+        )
+    }
+
+    static let control = DesignElevation(
+        tag: 0,
+        name: "control",
+        color: DesignRgb(red: 23, green: 34, blue: 56),
+        opacity: 0.18,
+        radius: 2,
+        x: 0,
+        y: 1,
+        staysUnderReducedTransparency: true
+    )
+    static let lifted = DesignElevation(
+        tag: 1,
+        name: "lifted",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.25,
+        radius: 4,
+        x: 0,
+        y: 2,
+        staysUnderReducedTransparency: true
+    )
+    static let handle = DesignElevation(
+        tag: 2,
+        name: "handle",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.3,
+        radius: 3,
+        x: 0,
+        y: 1,
+        staysUnderReducedTransparency: true
+    )
+    static let heldHandle = DesignElevation(
+        tag: 3,
+        name: "heldHandle",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.4,
+        radius: 6,
+        x: 0,
+        y: 3,
+        staysUnderReducedTransparency: true
+    )
+    static let card = DesignElevation(
+        tag: 4,
+        name: "card",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.16,
+        radius: 8,
+        x: 0,
+        y: 3,
+        staysUnderReducedTransparency: true
+    )
+    static let panel = DesignElevation(
+        tag: 5,
+        name: "panel",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.16,
+        radius: 14,
+        x: 0,
+        y: 6,
+        staysUnderReducedTransparency: false
+    )
+    static let dragged = DesignElevation(
+        tag: 6,
+        name: "dragged",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.22,
+        radius: 10,
+        x: 0,
+        y: 5,
+        staysUnderReducedTransparency: true
+    )
+    static let page = DesignElevation(
+        tag: 7,
+        name: "page",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.11,
+        radius: 7,
+        x: 0,
+        y: 2,
+        staysUnderReducedTransparency: false
+    )
+    static let floatingPage = DesignElevation(
+        tag: 8,
+        name: "floatingPage",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.32,
+        radius: 24,
+        x: 0,
+        y: 12,
+        staysUnderReducedTransparency: false
+    )
+    static let floatingSidebar = DesignElevation(
+        tag: 9,
+        name: "floatingSidebar",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.3,
+        radius: 28,
+        x: 8,
+        y: 8,
+        staysUnderReducedTransparency: false
+    )
+    static let window = DesignElevation(
+        tag: 10,
+        name: "window",
+        color: DesignRgb(red: 23, green: 34, blue: 56),
+        opacity: 0.42,
+        radius: 30,
+        x: 0,
+        y: 18,
+        staysUnderReducedTransparency: true
+    )
+
+    static let all: [DesignElevation] = [
+        control,
+        lifted,
+        handle,
+        heldHandle,
+        card,
+        panel,
+        dragged,
+        page,
+        floatingPage,
+        floatingSidebar,
+        window
+    ]
+
+    static func named(_ name: String?) -> DesignElevation? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignElevation, rhs: DesignElevation) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let color: DesignRgb
+        let opacity: Double
+        let radius: Double
+        let x: Double
+        let y: Double
+        let staysUnderReducedTransparency: Bool
+
+        init(
+            name: String,
+            color: DesignRgb,
+            opacity: Double,
+            radius: Double,
+            x: Double,
+            y: Double,
+            staysUnderReducedTransparency: Bool
+        ) {
+            self.name = name
+            self.color = color
+            self.opacity = opacity
+            self.radius = radius
+            self.x = x
+            self.y = y
+            self.staysUnderReducedTransparency = staysUnderReducedTransparency
+        }
+    }
+}
+
+/// The members of the core's `DesignGlyph`. A member's wire tag is its index in `all`.
+struct DesignGlyph: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var size: Double { facts.size }
+    var weight: Int { facts.weight }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, size: Double, weight: Int) {
+        self.tag = tag
+        facts = Facts(name: name, size: size, weight: weight)
+    }
+
+    static let toolbar = DesignGlyph(tag: 0, name: "toolbar", size: 15, weight: 400)
+    static let row = DesignGlyph(tag: 1, name: "row", size: 13, weight: 400)
+    static let menu = DesignGlyph(tag: 2, name: "menu", size: 14, weight: 400)
+    static let badge = DesignGlyph(tag: 3, name: "badge", size: 10, weight: 600)
+    static let compactControl = DesignGlyph(tag: 4, name: "compactControl", size: 13, weight: 600)
+
+    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl]
+
+    static func named(_ name: String?) -> DesignGlyph? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignGlyph, rhs: DesignGlyph) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let size: Double
+        let weight: Int
+
+        init(name: String, size: Double, weight: Int) {
+            self.name = name
+            self.size = size
+            self.weight = weight
         }
     }
 }
@@ -22970,6 +23277,9 @@ struct DesignOpacity: Hashable, Sendable {
     static let unfocusedChrome = DesignOpacity(tag: 11, name: "unfocusedChrome", alpha: 0.5)
     static let controlShadow = DesignOpacity(tag: 12, name: "controlShadow", alpha: 0.16)
     static let statusFill = DesignOpacity(tag: 13, name: "statusFill", alpha: 0.18)
+    static let disabledControl = DesignOpacity(tag: 14, name: "disabledControl", alpha: 0.42)
+    static let selectedTabPaper = DesignOpacity(tag: 15, name: "selectedTabPaper", alpha: 0.8)
+    static let selectedPinTint = DesignOpacity(tag: 16, name: "selectedPinTint", alpha: 0.3)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -22985,7 +23295,10 @@ struct DesignOpacity: Hashable, Sendable {
         disabled,
         unfocusedChrome,
         controlShadow,
-        statusFill
+        statusFill,
+        disabledControl,
+        selectedTabPaper,
+        selectedPinTint
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {
@@ -23119,17 +23432,206 @@ struct DesignTypography: Hashable, Sendable {
     var name: String { facts.name }
     var size: Double { facts.size }
     var weight: Int { facts.weight }
+    var lineHeight: Double { facts.lineHeight }
+    var tracking: Double { facts.tracking }
+    var tabular: Bool { facts.tabular }
     private let facts: Facts
 
-    private init(tag: Int, name: String, size: Double, weight: Int) {
+    private init(tag: Int, name: String, size: Double, weight: Int, lineHeight: Double, tracking: Double, tabular: Bool) {
         self.tag = tag
-        facts = Facts(name: name, size: size, weight: weight)
+        facts = Facts(
+            name: name,
+            size: size,
+            weight: weight,
+            lineHeight: lineHeight,
+            tracking: tracking,
+            tabular: tabular
+        )
     }
 
-    static let displayPage = DesignTypography(tag: 0, name: "displayPage", size: 24, weight: 800)
-    static let displaySection = DesignTypography(tag: 1, name: "displaySection", size: 17, weight: 800)
+    static let displayPage = DesignTypography(
+        tag: 0,
+        name: "displayPage",
+        size: 24,
+        weight: 800,
+        lineHeight: 29,
+        tracking: 0,
+        tabular: false
+    )
+    static let displaySection = DesignTypography(
+        tag: 1,
+        name: "displaySection",
+        size: 17,
+        weight: 800,
+        lineHeight: 21,
+        tracking: 0,
+        tabular: false
+    )
+    static let body = DesignTypography(
+        tag: 2,
+        name: "body",
+        size: 13,
+        weight: 400,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let supportingBody = DesignTypography(
+        tag: 3,
+        name: "supportingBody",
+        size: 14,
+        weight: 400,
+        lineHeight: 18,
+        tracking: 0,
+        tabular: false
+    )
+    static let controlTitle = DesignTypography(
+        tag: 4,
+        name: "controlTitle",
+        size: 13,
+        weight: 500,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let label = DesignTypography(
+        tag: 5,
+        name: "label",
+        size: 13,
+        weight: 600,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let note = DesignTypography(
+        tag: 6,
+        name: "note",
+        size: 12,
+        weight: 400,
+        lineHeight: 15,
+        tracking: 0,
+        tabular: false
+    )
+    static let lead = DesignTypography(
+        tag: 7,
+        name: "lead",
+        size: 20,
+        weight: 500,
+        lineHeight: 25,
+        tracking: 0,
+        tabular: false
+    )
+    static let metadata = DesignTypography(
+        tag: 8,
+        name: "metadata",
+        size: 10,
+        weight: 400,
+        lineHeight: 13,
+        tracking: 0,
+        tabular: false
+    )
+    static let compactMetadata = DesignTypography(
+        tag: 9,
+        name: "compactMetadata",
+        size: 10,
+        weight: 400,
+        lineHeight: 12,
+        tracking: 0,
+        tabular: false
+    )
+    static let badge = DesignTypography(
+        tag: 10,
+        name: "badge",
+        size: 10,
+        weight: 600,
+        lineHeight: 12,
+        tracking: 0,
+        tabular: true
+    )
+    static let buttonTitle = DesignTypography(
+        tag: 11,
+        name: "buttonTitle",
+        size: 13,
+        weight: 700,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let compactButtonTitle = DesignTypography(
+        tag: 12,
+        name: "compactButtonTitle",
+        size: 11,
+        weight: 700,
+        lineHeight: 14,
+        tracking: 0,
+        tabular: false
+    )
+    static let largeButtonTitle = DesignTypography(
+        tag: 13,
+        name: "largeButtonTitle",
+        size: 15,
+        weight: 800,
+        lineHeight: 19,
+        tracking: 0,
+        tabular: false
+    )
+    static let capsLabel = DesignTypography(
+        tag: 14,
+        name: "capsLabel",
+        size: 12,
+        weight: 800,
+        lineHeight: 15,
+        tracking: 1.7,
+        tabular: false
+    )
+    static let sectionHeading = DesignTypography(
+        tag: 15,
+        name: "sectionHeading",
+        size: 13,
+        weight: 800,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let startPageTitle = DesignTypography(
+        tag: 16,
+        name: "startPageTitle",
+        size: 30,
+        weight: 800,
+        lineHeight: 36,
+        tracking: 0,
+        tabular: false
+    )
+    static let settingsPageTitle = DesignTypography(
+        tag: 17,
+        name: "settingsPageTitle",
+        size: 20,
+        weight: 800,
+        lineHeight: 24,
+        tracking: 0,
+        tabular: false
+    )
 
-    static let all: [DesignTypography] = [displayPage, displaySection]
+    static let all: [DesignTypography] = [
+        displayPage,
+        displaySection,
+        body,
+        supportingBody,
+        controlTitle,
+        label,
+        note,
+        lead,
+        metadata,
+        compactMetadata,
+        badge,
+        buttonTitle,
+        compactButtonTitle,
+        largeButtonTitle,
+        capsLabel,
+        sectionHeading,
+        startPageTitle,
+        settingsPageTitle
+    ]
 
     static func named(_ name: String?) -> DesignTypography? {
         all.first { $0.name == name }
@@ -23147,11 +23649,17 @@ struct DesignTypography: Hashable, Sendable {
         let name: String
         let size: Double
         let weight: Int
+        let lineHeight: Double
+        let tracking: Double
+        let tabular: Bool
 
-        init(name: String, size: Double, weight: Int) {
+        init(name: String, size: Double, weight: Int, lineHeight: Double, tracking: Double, tabular: Bool) {
             self.name = name
             self.size = size
             self.weight = weight
+            self.lineHeight = lineHeight
+            self.tracking = tracking
+            self.tabular = tabular
         }
     }
 }

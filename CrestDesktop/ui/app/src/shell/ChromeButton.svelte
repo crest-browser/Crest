@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { HTMLButtonAttributes } from "svelte/elements";
 
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../SymbolIcon.svelte";
     import { ChromeButtonPress } from "./ChromeButtonPress";
 
@@ -12,7 +14,7 @@
         disabled = false,
         hasPopup,
         className,
-        size = 16,
+        size = glyphs.toolbar.size,
     }: {
         symbol: string;
         label: string;

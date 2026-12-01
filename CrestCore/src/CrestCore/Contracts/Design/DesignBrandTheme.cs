@@ -42,8 +42,25 @@ public sealed class DesignBrandTheme {
         light: DesignBrandPalette.Gold.Color,
         dark: DesignBrandPalette.Butter.Color);
 
+    /// The opaque surface of a popover or floating flyout.
+    public static readonly DesignBrandTheme Flyout = new("flyout", Surface.Light, Surface.Dark);
+
+    /// Display and body ink on the brand's canvas and raised surfaces.
+    public static readonly DesignBrandTheme TextDisplay = new(
+        "textDisplay", DesignBrandPalette.Ink.Color, DesignBrandPalette.Paper.Color);
+
+    /// Subordinate ink on canvas, surface and flyout.
+    public static readonly DesignBrandTheme TextSecondary = new(
+        "textSecondary", new(Red: 94, Green: 92, Blue: 88), new(Red: 186, Green: 181, Blue: 175));
+
+    /// The warm hairline on light paper and the lifted divider over dark grounds.
+    public static readonly DesignBrandTheme Line = new(
+        "line", DesignBrandPalette.Hairline.Color, DesignBrandPalette.Paper.Color, darkAlpha: 0.22);
+
     /// Every brand theme role, in wire tag order.
-    public static IReadOnlyList<DesignBrandTheme> All { get; } = [Accent, AccentText, Action, Canvas, Surface, Label];
+    public static IReadOnlyList<DesignBrandTheme> All { get; } = [
+        Accent, AccentText, Action, Canvas, Surface, Label, Flyout, TextDisplay, TextSecondary, Line
+    ];
 
     #endregion
 
@@ -58,14 +75,19 @@ public sealed class DesignBrandTheme {
     /// The role's color in dark appearance.
     public DesignRgb Dark { get; }
 
+    public double LightAlpha { get; }
+    public double DarkAlpha { get; }
+
     #endregion
 
     #region Constructors
 
-    private DesignBrandTheme(string name, DesignRgb light, DesignRgb dark) {
+    private DesignBrandTheme(string name, DesignRgb light, DesignRgb dark, double lightAlpha = 1, double darkAlpha = 1) {
         Name = name;
         Light = light;
         Dark = dark;
+        LightAlpha = lightAlpha;
+        DarkAlpha = darkAlpha;
     }
 
     #endregion

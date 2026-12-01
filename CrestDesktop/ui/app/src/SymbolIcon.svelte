@@ -1,41 +1,43 @@
 <script lang="ts">
-    import { Circle } from "@lucide/svelte";
+    import { glyphs } from "@crest/design";
 
     import { DrawnSymbol } from "./DrawnSymbols/DrawnSymbol";
     import { symbols } from "./symbols";
 
     /**
      * An SF Symbol by name, as the core's data names them: the icon mapped to
-     * it, a symbol drawn to its own shape where an outline would read as
-     * another symbol (`DrawnSymbol`), or the fallback for a name with no
-     * counterpart yet.
+     * it or a symbol drawn to its own shape. An imported custom icon can name
+     * artwork outside the interface's catalog.
      */
     let {
         name,
-        size = 16,
+        role = glyphs.toolbar,
+        size = role.size,
         class: className = undefined,
-        strokeWidth = 1.75,
+        strokeWidth = role.strokeWidth,
     }: {
         name: string | null | undefined;
+        role?: typeof glyphs.toolbar;
         size?: number;
         class?: string;
         strokeWidth?: number;
     } = $props();
 
     const drawn = $derived(DrawnSymbol.named(name));
-    const Icon = $derived((name && symbols[name]) || Circle);
+    const Icon = $derived(name && Object.hasOwn(symbols, name) ? symbols[name] : undefined);
 </script>
 
 {#if drawn}
     <svg
         viewBox="0 0 12 12"
         aria-hidden="true"
+        stroke-width={strokeWidth / 2}
         {...drawn.attributes}
         width={size}
         height={size}
         class={className}
         {@attach drawn.draw}
     ></svg>
-{:else}
+{:else if Icon}
     <Icon {size} {strokeWidth} class={className} aria-hidden="true" />
 {/if}
