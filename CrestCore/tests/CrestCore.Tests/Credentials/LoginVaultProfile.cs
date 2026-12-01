@@ -4,12 +4,11 @@ using CrestCore.Application;
 
 namespace CrestCore.Tests;
 
-/// A disposable synthetic profile. The test protection is deliberately
-/// independent of the profile binding so the vault must authenticate it itself.
+/// A disposable synthetic profile with test key protection that runs on every platform.
 internal sealed class LoginVaultProfile : IDisposable {
     #region Variables
 
-    private readonly TestProtection protection = new();
+    internal ILoginVaultProtection Protection { get; } = new TestProtection();
     internal string Root { get; } = Directory.CreateTempSubdirectory("crest-login-vault-").FullName;
     internal string FilePath => Path.Combine(Root, LoginVault.FileName);
     internal LoginVault Vault { get; }
@@ -24,7 +23,7 @@ internal sealed class LoginVaultProfile : IDisposable {
 
     #region Actions - Vault
 
-    internal LoginVault Reopen() => new(Root, protection);
+    internal LoginVault Reopen() => new(Root, Protection);
 
     internal SqliteConnection Connect() => SqliteConnection.Open(FilePath, Sqlite.OpenReadWrite);
 
@@ -51,7 +50,7 @@ internal sealed class LoginVaultProfile : IDisposable {
 
         #region Actions - Protection
 
-        public LoginVaultStatus Wrap(ReadOnlySpan<byte> key, ReadOnlySpan<byte> profile, out byte[] wrapped) {
+        public LoginVaultStatus Wrap(ReadOnlySpan<byte> key, out byte[] wrapped) {
             wrapped = new byte[NonceBytes + TagBytes + key.Length];
             var nonce = wrapped.AsSpan(0, NonceBytes);
             RandomNumberGenerator.Fill(nonce);
@@ -60,7 +59,7 @@ internal sealed class LoginVaultProfile : IDisposable {
             return LoginVaultStatus.Success;
         }
 
-        public LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, ReadOnlySpan<byte> profile, Span<byte> key) {
+        public LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, Span<byte> key) {
             if (wrapped.Length != NonceBytes + TagBytes + key.Length) return LoginVaultStatus.BadRecord;
             using var cipher = new AesGcm(WrappingKey, TagBytes);
             try {

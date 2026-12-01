@@ -10,8 +10,8 @@ internal interface ILoginVaultProtection {
 
     #region Abstract Methods
 
-    LoginVaultStatus Wrap(ReadOnlySpan<byte> key, ReadOnlySpan<byte> profile, out byte[] wrapped);
-    LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, ReadOnlySpan<byte> profile, Span<byte> key);
+    LoginVaultStatus Wrap(ReadOnlySpan<byte> key, out byte[] wrapped);
+    LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, Span<byte> key);
 
     #endregion
 }
@@ -25,12 +25,12 @@ internal sealed class UnavailableLoginVaultProtection : ILoginVaultProtection {
 
     #region Actions - Protection
 
-    public LoginVaultStatus Wrap(ReadOnlySpan<byte> key, ReadOnlySpan<byte> profile, out byte[] wrapped) {
+    public LoginVaultStatus Wrap(ReadOnlySpan<byte> key, out byte[] wrapped) {
         wrapped = [];
         return LoginVaultStatus.Unavailable;
     }
 
-    public LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, ReadOnlySpan<byte> profile, Span<byte> key) =>
+    public LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, Span<byte> key) =>
         LoginVaultStatus.Unavailable;
 
     #endregion

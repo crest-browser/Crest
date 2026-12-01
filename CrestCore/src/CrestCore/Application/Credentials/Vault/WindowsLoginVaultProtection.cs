@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace CrestCore.Application;
 
-/// User-scoped DPAPI. A profile binding is supplied as optional entropy.
+/// User-scoped DPAPI with fixed optional entropy for Crest's version-one vault key wrapping.
 internal sealed partial class WindowsLoginVaultProtection : ILoginVaultProtection {
     #region Static Variables
 
@@ -13,6 +13,7 @@ internal sealed partial class WindowsLoginVaultProtection : ILoginVaultProtectio
     private const int OperationAborted = 995;
     private const int Cancelled = 1223;
     private const int BadData = unchecked((int)0x80090005);
+    private static ReadOnlySpan<byte> WrappingEntropy => "Crest.LoginVault.UserDpapi.v1"u8;
 
     #endregion
 
@@ -24,13 +25,13 @@ internal sealed partial class WindowsLoginVaultProtection : ILoginVaultProtectio
 
     #region Actions - Protection
 
-    public unsafe LoginVaultStatus Wrap(ReadOnlySpan<byte> key, ReadOnlySpan<byte> profile, out byte[] wrapped) {
+    public unsafe LoginVaultStatus Wrap(ReadOnlySpan<byte> key, out byte[] wrapped) {
         wrapped = [];
         if (!IsAvailable) return LoginVaultStatus.Unavailable;
-        fixed (byte* plaintext = key, entropy = profile) {
+        fixed (byte* plaintext = key, entropy = WrappingEntropy) {
             var input = new DataBlob(key.Length, plaintext);
-            var binding = new DataBlob(profile.Length, entropy);
-            bool success = CryptProtectData(in input, 0, in binding, 0, 0, UiForbidden, out var output) != 0;
+            var optionalEntropy = new DataBlob(WrappingEntropy.Length, entropy);
+            bool success = CryptProtectData(in input, 0, in optionalEntropy, 0, 0, UiForbidden, out var output) != 0;
             int error = Marshal.GetLastPInvokeError();
             try {
                 if (!success) return Failure(error, unwrapping: false);
@@ -44,12 +45,12 @@ internal sealed partial class WindowsLoginVaultProtection : ILoginVaultProtectio
         }
     }
 
-    public unsafe LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, ReadOnlySpan<byte> profile, Span<byte> key) {
+    public unsafe LoginVaultStatus Unwrap(ReadOnlySpan<byte> wrapped, Span<byte> key) {
         if (!IsAvailable) return LoginVaultStatus.Unavailable;
-        fixed (byte* ciphertext = wrapped, entropy = profile) {
+        fixed (byte* ciphertext = wrapped, entropy = WrappingEntropy) {
             var input = new DataBlob(wrapped.Length, ciphertext);
-            var binding = new DataBlob(profile.Length, entropy);
-            bool success = CryptUnprotectData(in input, 0, in binding, 0, 0, UiForbidden, out var output) != 0;
+            var optionalEntropy = new DataBlob(WrappingEntropy.Length, entropy);
+            bool success = CryptUnprotectData(in input, 0, in optionalEntropy, 0, 0, UiForbidden, out var output) != 0;
             int error = Marshal.GetLastPInvokeError();
             try {
                 if (!success) return Failure(error, unwrapping: true);

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 
 using CrestCore.Contracts;
 
@@ -22,7 +21,6 @@ internal sealed class LoginVault {
     #region Variables
 
     private readonly string path;
-    private readonly byte[] profile;
     private readonly ILoginVaultProtection protection;
 
     #endregion
@@ -31,9 +29,7 @@ internal sealed class LoginVault {
 
     internal LoginVault(string profileRoot, ILoginVaultProtection protection) {
         if (!Path.IsPathFullyQualified(profileRoot)) throw new ArgumentException("The vault needs a host-owned profile root.");
-        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profileRoot));
-        path = Path.Combine(root, FileName);
-        profile = SHA256.HashData(Encoding.UTF8.GetBytes(root));
+        path = Path.Combine(Path.GetFullPath(profileRoot), FileName);
         this.protection = protection;
     }
 
@@ -204,13 +200,13 @@ internal sealed class LoginVault {
             if (version == 0 && database.IsEmptyVaultFile()) {
                 if (!create) return ifMissing;
                 RandomNumberGenerator.Fill(key);
-                var wrapped = protection.Wrap(key, profile, out var protectedKey);
+                var wrapped = protection.Wrap(key, out var protectedKey);
                 if (wrapped != LoginVaultStatus.Success) return wrapped;
                 if (protectedKey.Length is 0 or > MaximumWrappedKeyBytes) return LoginVaultStatus.Unavailable;
                 var id = Guid.NewGuid();
                 using var newKey = new AesGcm(key, LoginVaultCipher.TagBytes);
                 CryptographicOperations.ZeroMemory(key);
-                var initialized = new LoginVaultCipher(newKey, profile, id);
+                var initialized = new LoginVaultCipher(newKey, id);
                 database.CreateLoginVault(new(id, UserDpapi, protectedKey, initialized.SealKeyCheck(UserDpapi)));
                 return body(database, initialized);
             }
@@ -218,11 +214,11 @@ internal sealed class LoginVault {
             if (database.ReadLoginVault() is not { } header || header.Id == Guid.Empty || header.WrappedKey.Length == 0)
                 return LoginVaultStatus.BadRecord;
             if (header.Wrapping != UserDpapi) return LoginVaultStatus.Unavailable;
-            var unwrapped = protection.Unwrap(header.WrappedKey, profile, key);
+            var unwrapped = protection.Unwrap(header.WrappedKey, key);
             if (unwrapped != LoginVaultStatus.Success) return unwrapped;
             using var aes = new AesGcm(key, LoginVaultCipher.TagBytes);
             CryptographicOperations.ZeroMemory(key);
-            var cipher = new LoginVaultCipher(aes, profile, header.Id);
+            var cipher = new LoginVaultCipher(aes, header.Id);
             return cipher.OpensKeyCheck(header) ? body(database, cipher) : LoginVaultStatus.BadRecord;
         } finally {
             CryptographicOperations.ZeroMemory(key);

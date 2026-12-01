@@ -6,7 +6,7 @@ using System.Text.Unicode;
 namespace CrestCore.Application;
 
 /// The version-one vault envelope. Only authenticated payloads reach the login reader.
-internal sealed class LoginVaultCipher(AesGcm cipher, byte[] profile, Guid vaultId) {
+internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
     #region Static Variables
 
     internal const int KeyBytes = 32;
@@ -100,19 +100,18 @@ internal sealed class LoginVaultCipher(AesGcm cipher, byte[] profile, Guid vault
     }
 
     private byte[] AssociatedData(LoginVaultRevision version, LoginVaultRecordKind kind, int schema) {
-        // Fixed-width fields in this order: domain, profile hash, vault ID, kind,
-        // record schema, record ID, owner Space ID and revision.
+        // Fixed-width fields in this order: domain, vault ID, kind, record schema,
+        // record ID, owner Space ID and revision.
         ReadOnlySpan<byte> domain = "Crest.LoginVault.v1"u8;
-        byte[] associated = new byte[domain.Length + 96];
+        byte[] associated = new byte[domain.Length + 64];
         domain.CopyTo(associated);
         var fields = associated.AsSpan(domain.Length);
-        profile.CopyTo(fields);
-        vaultId.TryWriteBytes(fields[32..], bigEndian: true, out _);
-        BinaryPrimitives.WriteInt32LittleEndian(fields[48..], (int)kind);
-        BinaryPrimitives.WriteInt32LittleEndian(fields[52..], schema);
-        version.Id.TryWriteBytes(fields[56..], bigEndian: true, out _);
-        version.Owner.TryWriteBytes(fields[72..], bigEndian: true, out _);
-        BinaryPrimitives.WriteInt64LittleEndian(fields[88..], version.Revision);
+        vaultId.TryWriteBytes(fields, bigEndian: true, out _);
+        BinaryPrimitives.WriteInt32LittleEndian(fields[16..], (int)kind);
+        BinaryPrimitives.WriteInt32LittleEndian(fields[20..], schema);
+        version.Id.TryWriteBytes(fields[24..], bigEndian: true, out _);
+        version.Owner.TryWriteBytes(fields[40..], bigEndian: true, out _);
+        BinaryPrimitives.WriteInt64LittleEndian(fields[56..], version.Revision);
         return associated;
     }
 

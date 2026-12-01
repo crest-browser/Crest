@@ -91,18 +91,50 @@ public sealed class LoginVaultTests {
     }
 
     [Fact]
-    public void TransplantingTheWholeFileCannotRebindItAndADamagedKeyDoesNotResetIt() {
+    public void AWholeVaultCopyOpensButItsRowsCannotOpenUnderAnotherVaultId() {
         using var profile = new LoginVaultProfile();
+        using var copy = new LoginVaultProfile();
         using var other = new LoginVaultProfile();
         var owner = Guid.NewGuid();
         var original = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(owner, Descriptor, "invented"u8.ToArray()).Version);
-        File.Copy(profile.FilePath, other.FilePath);
-        byte[] before = File.ReadAllBytes(other.FilePath);
+        File.Copy(profile.FilePath, copy.FilePath);
+        Assert.Equal(LoginVaultStatus.Success, copy.Vault.Read(original, (descriptor, password) => {
+            Assert.Equal(Descriptor, descriptor);
+            Assert.True(password.SequenceEqual("invented"u8));
+            return LoginVaultStatus.Success;
+        }));
 
-        // This test double ignores profile entropy, so the key check itself must reject the transplant.
-        Assert.Equal(LoginVaultStatus.BadRecord, other.Vault.Inventory([owner]).Status);
-        Assert.Equal(LoginVaultStatus.BadRecord, other.Vault.Create(owner, Descriptor, "different"u8.ToArray()).Status);
-        Assert.Equal(before, File.ReadAllBytes(other.FilePath));
+        LoginVaultHeader header;
+        LoginVaultRow row;
+        using (var database = copy.Connect()) {
+            header = Assert.IsType<LoginVaultHeader>(database.ReadLoginVault());
+            row = Assert.IsType<LoginVaultRow>(database.ReadLoginRow(original.Id));
+        }
+        // Give the second vault the same key so only its authenticated identity distinguishes the rows.
+        Span<byte> key = stackalloc byte[LoginVaultCipher.KeyBytes];
+        try {
+            Assert.Equal(LoginVaultStatus.Success, copy.Protection.Unwrap(header.WrappedKey, key));
+            using var aes = new AesGcm(key, LoginVaultCipher.TagBytes);
+            var otherId = Guid.NewGuid();
+            var cipher = new LoginVaultCipher(aes, otherId);
+            using var database = SqliteConnection.Open(other.FilePath, Sqlite.OpenReadWrite | Sqlite.OpenCreate);
+            database.CreateLoginVault(header with { Id = otherId, KeyCheck = cipher.SealKeyCheck(header.Wrapping) });
+            database.AddLogin(row.Version, row.Envelope);
+        } finally {
+            CryptographicOperations.ZeroMemory(key);
+        }
+
+        var inventory = other.Vault.Inventory([owner]);
+        Assert.Equal(LoginVaultStatus.Success, inventory.Status);
+        Assert.Equal(new LoginVaultEntry(original, null), Assert.Single(inventory.Entries));
+        Assert.Equal(LoginVaultStatus.BadRecord, other.Vault.Read(original, MustNotOpen));
+    }
+
+    [Fact]
+    public void ADamagedKeyDoesNotResetTheVault() {
+        using var profile = new LoginVaultProfile();
+        var owner = Guid.NewGuid();
+        var original = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(owner, Descriptor, "invented"u8.ToArray()).Version);
 
         using (var database = profile.Connect()) database.Execute("UPDATE vault_key SET wrapped_key = randomblob(length(wrapped_key))");
         Assert.Equal(LoginVaultStatus.BadRecord, profile.Vault.Create(owner, Descriptor, "different"u8.ToArray()).Status);
@@ -181,17 +213,40 @@ public sealed class LoginVaultTests {
     #region Actions - Platform protection
 
     [WindowsFact]
-    public void UserDPAPIWrapsAKeyAndRequiresTheSameProfileEntropy() {
+    public void WindowsVaultReadsItsLoginAfterTheProfileMoves() {
+        var temporary = Directory.CreateTempSubdirectory("crest-login-vault-");
+        try {
+            string originalRoot = temporary.CreateSubdirectory("original").FullName;
+            string movedRoot = Path.Combine(temporary.FullName, "moved");
+            var vault = new LoginVault(originalRoot, new WindowsLoginVaultProtection());
+            var saved = vault.Create(Guid.NewGuid(), Descriptor, "invented password"u8.ToArray());
+            Assert.Equal(LoginVaultStatus.Success, saved.Status);
+            var original = Assert.IsType<LoginVaultRevision>(saved.Version);
+
+            Directory.Move(originalRoot, movedRoot);
+
+            var reopened = new LoginVault(movedRoot, new WindowsLoginVaultProtection());
+            Assert.Equal(LoginVaultStatus.Success, reopened.Read(original, (descriptor, password) => {
+                Assert.Equal(Descriptor, descriptor);
+                Assert.True(password.SequenceEqual("invented password"u8));
+                return LoginVaultStatus.Success;
+            }));
+        } finally {
+            temporary.Delete(recursive: true);
+        }
+    }
+
+    [WindowsFact]
+    public void UserDpapiWrapsAndUnwrapsAKey() {
         var protection = new WindowsLoginVaultProtection();
         Span<byte> key = stackalloc byte[LoginVaultCipher.KeyBytes];
         Span<byte> reopened = stackalloc byte[LoginVaultCipher.KeyBytes];
         try {
             RandomNumberGenerator.Fill(key);
-            Assert.Equal(LoginVaultStatus.Success, protection.Wrap(key, "profile fixture A"u8, out var wrapped));
+            Assert.Equal(LoginVaultStatus.Success, protection.Wrap(key, out var wrapped));
             Assert.False(key.SequenceEqual(wrapped));
-            Assert.Equal(LoginVaultStatus.Success, protection.Unwrap(wrapped, "profile fixture A"u8, reopened));
+            Assert.Equal(LoginVaultStatus.Success, protection.Unwrap(wrapped, reopened));
             Assert.True(key.SequenceEqual(reopened));
-            Assert.NotEqual(LoginVaultStatus.Success, protection.Unwrap(wrapped, "profile fixture B"u8, reopened));
         } finally {
             CryptographicOperations.ZeroMemory(key);
             CryptographicOperations.ZeroMemory(reopened);
