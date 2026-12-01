@@ -20,6 +20,7 @@ import {
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
 import { CoreMenuPresenter, type MenuCommandContext } from "../ContextMenu/CoreMenuPresenter";
 import { PageFullscreen } from "../PageFullscreen";
 import type { DeveloperPageState } from "./DeveloperPageState.svelte";
@@ -130,23 +131,21 @@ export class DeveloperPageModel implements MenuCommandContext {
         return this.visible;
     }
 
-    private get available(): boolean {
-        return (
+    private readonly available = $derived.by(
+        () =>
             this.source.active &&
             !!this.session.shell &&
             this.session.platform.supportsDeveloperToolbar &&
             this.page?.phase === PagePhase.live &&
-            (this.page.tabId === null || this.page.windowId === this.session.windowId)
-        );
-    }
+            (this.page.tabId === null || this.page.windowId === this.session.windowId),
+    );
 
     private get availableSize(): DeveloperViewportSize {
         return { width: this.surfaceWidth, height: this.surfaceHeight };
     }
 
-    private get address(): string {
-        return this.page?.live.address ?? "";
-    }
+    private readonly address = $derived(this.page?.live.address ?? "");
+    private readonly toolbarQuestion = $derived(this.visibilityQuestion());
 
     // #endregion
 
@@ -167,10 +166,11 @@ export class DeveloperPageModel implements MenuCommandContext {
         this.fullscreen = new PageFullscreen(session.shell);
         this.state = this.tools.state(pageId);
         this.menus = new CoreMenuPresenter(session, this, menus.layer);
-        this.visibility = new CoreAnswer(session, () => this.visibilityQuestion());
+        this.visibility = new CoreAnswer(session, () => this.toolbarQuestion);
         this.custom = new CoreAnswer(session, () => this.customQuestion());
         $effect(() => this.followPage());
         $effect(() => this.followAddress());
+        $effect(() => this.resetViewportIfTooLarge());
         $effect(() => {
             if (!this.canCaptureRegion) this.state.selectingRegion = false;
             if (this.fullscreen.active) {
@@ -227,8 +227,31 @@ export class DeveloperPageModel implements MenuCommandContext {
     // #region Actions - Toolbar
 
     public toggle(): void {
-        this.state.override = !this.visible;
-        if (this.state.override) return;
+        if (this.state.override !== null) {
+            this.setToolbarVisibility(!this.state.override);
+            return;
+        }
+        const question = this.toolbarQuestion;
+        if (!question) return;
+        const answered = this.visibility.currentFor(question);
+        if (answered) {
+            this.setToolbarVisibility(!answered.isVisible);
+            return;
+        }
+        void this.session.core.query(question).then(
+            (answer) => {
+                if (!this.available || this.fullscreen.active) return;
+                const override = this.state.override;
+                if (override !== null || this.toolbarQuestion === question)
+                    this.setToolbarVisibility(!(override ?? answer.isVisible));
+            },
+            () => undefined,
+        );
+    }
+
+    private setToolbarVisibility(visible: boolean): void {
+        this.state.override = visible;
+        if (visible) return;
         this.clearViewport();
         this.closeSiteSettings();
         this.closeViewportEditor();
@@ -316,9 +339,24 @@ export class DeveloperPageModel implements MenuCommandContext {
     }
 
     private setViewport(preset: DeveloperViewportPreset, size: DeveloperViewportSize): void {
-        if (size.width > this.surfaceWidth || size.height > this.surfaceHeight) return;
+        if (!this.fitsViewport(size)) return;
         this.state.preset = preset;
         this.state.viewport = size;
+    }
+
+    private fitsViewport(size: DeveloperViewportSize): boolean {
+        return size.width <= this.surfaceWidth && size.height <= this.surfaceHeight;
+    }
+
+    private resetViewportIfTooLarge(): void {
+        const size = this.state.viewport;
+        if (!size || !this.available || this.fullscreen.active || !this.surfaceWidth || !this.surfaceHeight) return;
+        if (this.fitsViewport(size)) return;
+        // The desktop embed resizes the page when its presentation is scaled.
+        this.clearViewport();
+        this.state.selectingRegion = false;
+        const normal = DeveloperViewportPreset.normal;
+        WindowNotices.shared.post({ message: normal.title, symbol: normal.symbol });
     }
 
     private clearViewport(): void {
