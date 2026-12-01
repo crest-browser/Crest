@@ -30,6 +30,9 @@ final class BrowserSidebarReorderState {
     /// Backstop for a provider query that never starts or completes a native drag.
     static let stagedLiftExpiration = BrowserTabDragState.sessionExpiration
 
+    /// Backstop for a landing whose animation or display callback is lost.
+    private static let landingExpiration: Duration = .seconds(1)
+
     /// Taller blocks use their moving edge when crossing another row.
     static let movingEdgeProbeMinimumHeight = CrestLayout.sidebarRowHeight * 1.5
 
@@ -50,6 +53,7 @@ final class BrowserSidebarReorderState {
     private var lastPreviewShape: BrowserTabDragPreviewShape?
     private(set) var landingPreview: BrowserSidebarFloatingLift?
     @ObservationIgnored weak var landingPresenter: (any BrowserSidebarLandingPresenter)?
+    @ObservationIgnored private var landingExpirationTask: Task<Void, Never>?
     @ObservationIgnored private var landingDestination: BrowserSidebarDropReceipt?
     @ObservationIgnored private var landingRowHeights: [BrowserSidebarReorderItemID: CGFloat] = [:]
     /// The section order a lift's insertion reads, worked out once per target
@@ -95,6 +99,8 @@ final class BrowserSidebarReorderState {
 
     func finishLanding(_ id: UUID) {
         guard landingPreview?.landing?.id == id else { return }
+        landingExpirationTask?.cancel()
+        landingExpirationTask = nil
         landingPreview = nil
         landingDestination = nil
         landingRowHeights = [:]
@@ -110,7 +116,7 @@ final class BrowserSidebarReorderState {
         (item: BrowserSidebarReorderItem, section: BrowserSidebarReorderSection, plan: BrowserSidebarLiftPlan?)?
     @ObservationIgnored private var stagedLiftExpirationTask: Task<Void, Never>?
     @ObservationIgnored private let stagedLiftExpiration: Duration
-    /// The clock a stage's expiry waits on.
+    /// The clock the drag's recovery deadlines wait on.
     @ObservationIgnored private let clock: any Clock<Duration>
 
     init(
@@ -590,6 +596,13 @@ final class BrowserSidebarReorderState {
             }
         }
         landingPreview = preview
+        let clock = clock
+        let id = landing.id
+        landingExpirationTask = Task { [weak self] in
+            try? await clock.sleep(for: Self.landingExpiration)
+            guard !Task.isCancelled else { return }
+            self?.finishLanding(id)
+        }
     }
 
     func end(suppressReleaseActivation: Bool = true) -> BrowserSidebarReorderDrop? {
