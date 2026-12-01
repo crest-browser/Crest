@@ -9,7 +9,10 @@ import {
     type UtilityListAnswer,
     UtilitySurface,
 } from "@crest/contracts";
+import { motion } from "@crest/design";
 
+import { Presence } from "../animation/Presence";
+import { Timed } from "../animation/Timed";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
@@ -112,6 +115,22 @@ export class UtilityListModel {
         $effect(() => this.debounceSearch());
         $effect(() => this.tickClock());
         $effect(() => this.acknowledgeDownloads());
+    }
+
+    // #endregion
+
+    // #region Actions - Presentation
+
+    /** Moves the search toolbar in from the trailing edge of the sidebar. */
+    public fromEdge(node: Element): ReturnType<typeof Presence.transition> {
+        if (Timed.reducesMotion()) return { duration: 0 };
+        const travel = node.getBoundingClientRect().width * (node.matches(":dir(rtl)") ? -1 : 1);
+        return Presence.transition(node, { pose: { x: travel, opacity: 0 }, timing: motion.floatingPane });
+    }
+
+    public fade(node: Element): ReturnType<typeof Presence.transition> {
+        if (Timed.reducesMotion()) return { duration: 0 };
+        return Presence.transition(node, { pose: { opacity: 0 }, timing: motion.floatingPane });
     }
 
     // #endregion

@@ -8,6 +8,12 @@ namespace CrestCore.Contracts;
 public sealed class WindowChromeLabel {
     #region Static Variables
 
+    /// Download completion notice with the finished file's name in slot zero.
+    public static readonly WindowChromeLabel DownloadFinished = new(name: "downloadFinished", text: "Downloaded {0}");
+
+    /// Opens the download named in a finished download notice.
+    public static readonly WindowChromeLabel OpenFinishedDownload = new(name: "openFinishedDownload", text: "Open");
+
     /// The window caption button that minimizes the window.
     public static readonly WindowChromeLabel Minimize = new(name: "minimize", text: "Minimize");
 
@@ -126,7 +132,7 @@ public sealed class WindowChromeLabel {
         FailedBeforeContent, FailedAfterContent, HideInfoBarHint, DismissInfoBar, SessionNotOpened,
         SessionFilesPreserved, SessionFromNewerApp, RecoveryCheckpointAvailable, NoRecoveryCheckpoint,
         RestoreCheckpoint, RetrySession, ShowSavedFiles, RestoreCheckpointQuestion, RestoreCheckpointWarning,
-        CheckpointNotRestored, FailingSite
+        CheckpointNotRestored, FailingSite, DownloadFinished, OpenFinishedDownload
     ];
 
     #endregion

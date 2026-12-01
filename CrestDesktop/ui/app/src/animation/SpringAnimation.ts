@@ -1,4 +1,4 @@
-import { type Spring, type SpringCurve, SpringMotion } from "@crest/design";
+import { type Spring, SpringMotion } from "@crest/design";
 
 import { Timed } from "./Timed";
 
@@ -24,7 +24,6 @@ export class SpringAnimation {
     private readonly element: Element;
     private animation: Animation | null = null;
     private frames: readonly (readonly number[])[] = [];
-    private curves: readonly SpringCurve[] = [];
     private step = 0;
     private destination: readonly number[] | null = null;
 
@@ -52,7 +51,7 @@ export class SpringAnimation {
         const to = this.frames[index + 1];
         return {
             pose: from.map((value, channel) => value + (to[channel] - value) * (frame - index)),
-            velocity: this.curves.map((curve) => curve.velocity(time / 1000)),
+            velocity: from.map((value, channel) => ((to[channel] - value) * 1000) / this.step),
         };
     }
 
@@ -102,14 +101,54 @@ export class SpringAnimation {
             finished?.();
             return;
         }
+        this.install(
+            duration,
+            (time) => from.map((value, index) => value + curves[index].position(time / 1000)),
+            to,
+            keyframe,
+            finished,
+        );
+    }
+
+    /** Hands a spring's presentation to a timed curve, preserving the entry velocity during interruption. */
+    public playTimed(
+        timing: Timed,
+        from: readonly number[],
+        to: readonly number[],
+        keyframe: (pose: readonly number[]) => Keyframe,
+        velocity?: readonly number[],
+        finished?: () => void,
+    ): void {
+        this.cancel();
+        if (Timed.reducesMotion() || !timing.duration) {
+            finished?.();
+            return;
+        }
+        const { duration, easing } = timing;
+        const slope = easing(1 / duration) * duration;
+        const at = (time: number): readonly number[] => {
+            const fraction = time / duration;
+            const progress = easing(fraction);
+            const pickup = fraction * (1 - fraction) ** 2;
+            return from.map((value, index) => {
+                const distance = to[index] - value;
+                const adjustment = velocity ? ((velocity[index] ?? 0) * duration) / 1000 - slope * distance : 0;
+                return value + distance * progress + adjustment * pickup;
+            });
+        };
+        this.install(duration, at, to, keyframe, finished);
+    }
+
+    private install(
+        duration: number,
+        at: (time: number) => readonly number[],
+        to: readonly number[],
+        keyframe: (pose: readonly number[]) => Keyframe,
+        finished?: () => void,
+    ): void {
         const steps = Math.ceil(duration / SpringAnimation.sampleMilliseconds);
         this.step = duration / steps;
-        this.curves = curves;
-        this.frames = Array.from({ length: steps + 1 }, (_, index) =>
-            index === steps
-                ? to
-                : from.map((value, channel) => value + curves[channel].position((index * this.step) / 1000)),
-        );
+        this.frames = Array.from({ length: steps + 1 }, (_, index) => (index === steps ? to : at(index * this.step)));
         const keyframes = this.frames.map(keyframe);
         const animation = this.element.animate(keyframes, { duration, fill: "backwards" });
         this.animation = animation;

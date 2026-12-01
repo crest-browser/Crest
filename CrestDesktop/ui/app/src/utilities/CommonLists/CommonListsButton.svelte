@@ -1,7 +1,12 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { DesignLayout } from "@crest/contracts";
+    import { motion } from "@crest/design";
+
+    import { Presence } from "../../animation/Presence";
     import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
+    import ProgressRing from "../../shell/DownloadsPanel/ProgressRing.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { CommonListsButtonModel } from "./CommonListsButtonModel.svelte";
@@ -44,18 +49,29 @@
     onblur={() => button.handleBlur()}
     oncontextmenu={(event) => button.handleContextMenu(event)}
 >
-    {#key button.symbolKey}
-        <span class="common-lists-symbol" {@attach (node) => button.attachBounce(node)}>
-            <SymbolIcon name={button.openedSurface.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
+    {#if button.showsProgress}
+        <span
+            class="common-lists-progress"
+            style:--download-progress-ink={button.progressInk}
+            transition:Presence.transition={{ pose: { opacity: 0 }, timing: motion.contentState }}
+        >
+            <ProgressRing
+                value={button.badgeProgress}
+                size={button.progressDiameter}
+                lineWidth={DesignLayout.downloadControlStroke.points}
+            />
         </span>
-    {/key}
+    {/if}
+    <span class="common-lists-symbol" {@attach (node) => button.attachBounce(node)}>
+        <SymbolIcon name={button.openedSurface.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
+    </span>
     {#if button.showsBadge}
         <NotificationBadge
             count={button.badgeCount}
             usesDangerTint={button.badgeUsesDangerTint}
             accent={button.badgeColor}
             tone={button.badgeTone}
-            progress={button.badgeProgress}
+            progress={null}
         />
     {/if}
 </button>

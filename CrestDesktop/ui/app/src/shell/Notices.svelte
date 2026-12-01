@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { motion as tokens } from "@crest/design";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { type NoticeLayerSource, NoticesModel } from "./NoticesModel.svelte";
@@ -10,20 +10,24 @@
     const model = untrack(() => new NoticesModel(source));
 </script>
 
-<div class="spoken-status" role="status">{model.announcement}</div>
-<div class="spoken-status" role="alert">{model.failure}</div>
+<div class="spoken-status" role="status">
+    {#key model.announcementId}{model.announcement}{/key}
+</div>
+<div class="spoken-status" role="alert">
+    {#key model.announcementId}{model.failure}{/key}
+</div>
 <div class="notices">
     {#each model.notices as shown (shown.id)}
-        <div
-            class="notice"
-            class:has-action={!!shown.action}
-            in:model.fromTop={tokens.feedbackPresentation}
-            out:model.fromTop={tokens.dismissal}
-        >
-            <SymbolIcon name={shown.symbol} size={15} />
+        <div class="notice" {@attach (element) => model.attach(element, shown)}>
+            <SymbolIcon name={shown.symbol} size={glyphs.toolbar.size} />
             <span aria-label={shown.accessibilityLabel}>{shown.message}</span>
             {#if shown.action}
-                <button type="button" class="notice-action" data-testid="notice-action" onclick={shown.action.perform}>
+                <button
+                    type="button"
+                    class="notice-action"
+                    data-testid="notice-action"
+                    onclick={() => model.perform(shown)}
+                >
                     {shown.action.title}
                 </button>
             {/if}

@@ -193,6 +193,8 @@ export interface MotionTokens {
     readonly guideChapter: EasedMotion;
     readonly guideStage: Spring;
     readonly loadingProgress: Spring;
+    readonly downloadFlightAppearance: EasedMotion;
+    readonly downloadFlightTravel: EasedMotion & { readonly delay: number };
     readonly contentState: Spring;
     readonly controlState: EasedMotion;
     readonly reloadTurnOut: EasedMotion;
@@ -419,6 +421,11 @@ export class DesignTokens {
             addressSwapIn: this.delayedSpring(DesignMotion.addressSwapIn),
             contentNavigation: this.spring(DesignMotion.contentNavigation),
             loadingProgress: this.spring(DesignMotion.loadingProgress),
+            downloadFlightAppearance: this.eased(DesignMotion.downloadFlightAppearance),
+            downloadFlightTravel: {
+                ...this.eased(DesignMotion.downloadFlightTravel),
+                delay: (DesignMotion.downloadFlightTravel.delayMilliseconds ?? 0) / 1000,
+            },
             contentState: this.spring(DesignMotion.contentState),
             controlState: this.eased(DesignMotion.controlState),
             reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),

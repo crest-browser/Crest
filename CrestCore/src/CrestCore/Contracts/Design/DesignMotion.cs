@@ -289,6 +289,21 @@ public sealed class DesignMotion {
     public static readonly DesignMotion SidebarScrollBubble = new(
         name: "sidebarScrollBubble", durationMilliseconds: 200, ease: DesignMotionEase.EaseInOut);
 
+    /// Fading in the document tile before its download flight.
+    public static readonly DesignMotion DownloadFlightAppearance = new(
+        name: "downloadFlightAppearance", durationMilliseconds: 140, ease: DesignMotionEase.EaseOut);
+
+    /// The document tile's arc toward the Common Lists button.
+    public static readonly DesignMotion DownloadFlightTravel = new(
+        name: "downloadFlightTravel", durationMilliseconds: 780, ease: DesignMotionEase.EaseInOut,
+        delayMilliseconds: 100);
+
+    /// One turn of the progress ring when the download's length is unknown.
+    public const int DownloadProgressRevolutionMilliseconds = 1000;
+
+    /// The stagger between destinations coming out of the utility fan.
+    public const int UtilityFanStaggerMilliseconds = 45;
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -298,7 +313,7 @@ public sealed class DesignMotion {
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
-        Recovery, SidebarScrollBubble
+        Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel
     ];
 
     #endregion

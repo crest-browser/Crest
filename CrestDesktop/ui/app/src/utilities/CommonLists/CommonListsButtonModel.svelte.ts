@@ -1,11 +1,11 @@
-import { untrack } from "svelte";
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, type SpaceTextTone, UtilityLabel, type UtilitySurface } from "@crest/contracts";
-import { motion as tokens } from "@crest/design";
+import { type BrandColor, DesignLayout, type SpaceTextTone, UtilityLabel, type UtilitySurface } from "@crest/contracts";
+import { entranceScale, motion as tokens } from "@crest/design";
 
 import { PoseAnimation } from "../../animation/PoseAnimation";
 import { Timed } from "../../animation/Timed";
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { KeyboardKey } from "../../core/KeyboardKey";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
@@ -51,9 +51,15 @@ export class CommonListsButtonModel {
         return badge?.collapsedAccessibilityValue ?? UtilityLabel.collapsed.text;
     }
 
-    public get symbolKey(): string {
-        return `${this.openedSurface.name}-${this.presentation.badge?.newestUnacknowledgedId ?? ""}`;
+    public get showsProgress(): boolean {
+        return this.presentation.badge?.isTransferring ?? false;
     }
+
+    public get progressInk(): string {
+        return BrandColorStyle.css(this.badgeColor);
+    }
+
+    public readonly progressDiameter = DesignLayout.sidebarPointerTarget;
 
     public get symbolStrokeWidth(): number {
         return this.presentation.isExpanded ? 2.25 : 1.75;
@@ -146,10 +152,18 @@ export class CommonListsButtonModel {
         if (question) this.menus.openAt(event, question);
     }
 
-    /** Bounces the symbol when an unseen download arrives, as the Mac's symbol effect does. */
+    /** Approximates the Mac's system symbol bounce when the document reaches this control. */
     public attachBounce(node: HTMLElement): void {
-        if (untrack(() => this.presentation.badge?.newCount ?? 0) === 0) return;
-        PoseAnimation.play(node, { scale: 0.7 }, { scale: 1 }, { type: "spring", visualDuration: 0.35, bounce: 0.5 });
+        let last: number | undefined;
+        $effect(() => {
+            const count = this.presentation.downloadArrival;
+            const changed = last !== undefined && count !== last;
+            last = count;
+            if (!changed) return;
+            if (Timed.reducesMotion()) return;
+            const animation = PoseAnimation.play(node, { scale: entranceScale }, { scale: 1 }, tokens.contentState);
+            return () => animation.cancel();
+        });
     }
 
     // #endregion

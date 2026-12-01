@@ -759,30 +759,12 @@ button {
     top: 0;
     display: grid;
     place-items: center;
-    width: 42px;
-    height: 46px;
-    border-radius: 8px;
+    width: var(--crest-layout-download-flight-width);
+    height: var(--crest-layout-download-flight-height);
+    border-radius: var(--crest-radius-compact);
     background: var(--prompt-surface);
     color: var(--prompt-ink);
-    box-shadow:
-        0 0 0 0.5px var(--prompt-border),
-        0 2px 8px rgb(0 0 0 / 0.18);
-}
-
-.download-started {
-    position: absolute;
-    left: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 16px;
-    border-radius: 12px;
-    background: var(--prompt-surface);
-    color: var(--prompt-ink);
-    font-weight: 500;
-    box-shadow:
-        0 0 0 0.5px var(--prompt-border),
-        0 10px 30px rgb(0 0 0 / 0.22);
+    box-shadow: var(--crest-elevation-lifted);
 }
 
 /* What lies over the page area wherever the Space strip stands: inside the window
@@ -3834,14 +3816,14 @@ button.settings-icon-button:hover {
 /* The window's notices, in the top trailing corner of the page, as the Mac's
    stand: a capsule on Crest's dark flyout surface, outlined just inside its
    edge so it stands apart from a page as dark as it. */
-/* The Mac's notice stands 18 from the window's top and trailing edges, which
-   is 8.5 inside the page card's (G01, F06). */
+/* The Mac insets its notice from the anchored page area. */
 .notices {
     position: absolute;
-    top: 8.5px;
-    inset-inline: 8.5px;
-    display: flex;
-    justify-content: flex-end;
+    top: var(--crest-layout-feedback-inset);
+    inset-inline: var(--crest-layout-feedback-inset);
+    display: grid;
+    justify-items: end;
+    align-items: start;
     pointer-events: none;
     z-index: 30;
 }
@@ -3851,22 +3833,27 @@ button.settings-icon-button:hover {
 .notice {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    max-width: min(520px, 100%);
-    padding: 6px 14px;
-    border-radius: 20px;
+    grid-area: 1 / 1;
+    gap: var(--crest-space-medium);
+    min-height: var(--crest-layout-feedback-capsule-height);
+    max-width: min(var(--crest-layout-feedback-capsule-width), 100%);
+    padding: var(--crest-space-small) var(--crest-layout-feedback-inline-padding);
+    border-radius: calc(var(--crest-layout-feedback-capsule-height) / 2);
     background: var(--prompt-surface);
     color: var(--prompt-ink);
-    font-size: 12px;
-    font-weight: 600;
+    font: var(--crest-type-label);
     box-shadow:
         0 0 0 0.5px var(--prompt-border),
-        0 8px 32px rgb(0 0 0 / 0.16);
+        var(--crest-elevation-panel);
+    pointer-events: auto;
 }
 
-.notice.has-action {
-    pointer-events: auto;
+.notice[inert] {
+    pointer-events: none;
+}
+
+.notice > svg {
+    flex: none;
 }
 
 .notice > span {
@@ -4011,16 +3998,35 @@ button.settings-icon-button:hover {
 .progress-ring-track {
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
-    opacity: 0.22;
+    opacity: var(--crest-opacity-palette-accent);
 }
 
 .progress-ring-value {
     fill: none;
-    stroke: var(--prompt-accent);
-    stroke-width: 2;
+    stroke: var(--download-progress-ink, var(--prompt-accent));
     stroke-linecap: round;
-    transition: stroke-dasharray 300ms ease-out;
+    transition: stroke-dasharray var(--crest-loading-progress);
+}
+
+.progress-ring-spinning {
+    transform-origin: center;
+    animation: download-progress-turn var(--crest-download-progress-revolution) linear infinite;
+}
+
+@keyframes download-progress-turn {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-ring-value {
+        transition: none;
+    }
+
+    .progress-ring-spinning {
+        animation: none;
+    }
 }
 
 /* The page card: the page's own surface, inset from the window and rounded.
@@ -4100,18 +4106,18 @@ embed.page-frame {
    corner of the page card on Crest's floating flyout surface. */
 .link-hover-preview {
     position: absolute;
-    bottom: 12px;
-    left: 12px;
+    bottom: var(--crest-space-medium);
+    left: var(--crest-space-medium);
     z-index: 2;
-    max-width: min(560px, calc(100% - 24px));
-    padding: 6px 10px;
-    border-radius: 10px;
+    max-width: min(var(--crest-layout-link-status-width), calc(100% - 2 * var(--crest-space-medium)));
+    padding: calc(var(--crest-space-medium) / 2) var(--crest-layout-find-bar-inset);
+    border-radius: var(--crest-layout-link-status-radius);
     background: var(--prompt-surface);
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 0.5px var(--prompt-border),
-        0 8px 32px rgb(0 0 0 / 0.16);
-    font: 400 11px/1.35 var(--crest-font-system);
+        var(--crest-elevation-panel);
+    font: var(--crest-type-note);
     direction: ltr;
     text-align: left;
     pointer-events: none;
@@ -4146,77 +4152,69 @@ embed.page-frame {
 /* Find in page, as the Mac floats it over the page's top trailing corner: a
    bordered panel in the window's own background, with borderless controls. */
 .find-bar {
-    --find-surface: rgb(255 255 255);
-    --find-ink: rgb(0 0 0 / 0.86);
-    --find-secondary: rgb(0 0 0 / 0.5);
-    --find-edge: rgb(0 0 0 / 0.16);
-    --find-danger: rgb(178 50 37);
     position: absolute;
     top: var(--crest-space-medium);
     right: var(--crest-space-medium);
     z-index: 2;
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 36px;
-    padding: 0 10px;
-    border-radius: 10px;
-    background: var(--find-surface);
+    gap: var(--crest-layout-find-bar-gap);
+    height: var(--crest-layout-find-bar-height);
+    padding: 0 var(--crest-layout-find-bar-inset);
+    border-radius: var(--crest-layout-link-status-radius);
+    max-width: calc(100% - 2 * var(--crest-space-medium));
+    background: var(--crest-flyout);
     box-shadow:
-        inset 0 0 0 0.5px var(--find-edge),
-        0 5px 24px rgb(0 0 0 / 0.14);
-    color: var(--find-ink);
-    font-size: 13px;
+        inset 0 0 0 0.5px var(--crest-divider),
+        var(--crest-elevation-panel);
+    color: var(--crest-display-ink);
+    font: var(--crest-type-body);
 }
 
-:where(:root[data-appearance="dark"]) {
-    /* The Mac's window background in Crest's dark, a warm near-black, and
-     its separator. */
+@media (forced-colors: active) {
     .find-bar {
-        --find-surface: rgb(41 39 38);
-        --find-ink: rgb(255 255 255 / 0.9);
-        --find-secondary: rgb(255 255 255 / 0.55);
-        --find-edge: rgb(255 255 255 / 0.12);
-        --find-danger: rgb(238 106 92);
+        outline: var(--crest-layout-hairline) solid CanvasText;
     }
 }
 
 @media (prefers-reduced-transparency: reduce) {
     .find-bar {
-        box-shadow: inset 0 0 0 0.5px var(--find-edge);
+        box-shadow: inset 0 0 0 0.5px var(--crest-divider);
     }
 }
 
 .find-field {
-    width: 190px;
+    width: var(--crest-layout-find-field-width);
+    min-width: 0;
     padding: 0;
     border: none;
     outline: none;
     background: none;
-    color: var(--find-ink);
+    color: var(--crest-display-ink);
     font: inherit;
 }
 
 .find-field::placeholder {
-    color: var(--find-secondary);
+    color: var(--prompt-ink-secondary);
 }
 
 .find-status {
-    min-width: 62px;
-    color: var(--find-secondary);
-    font-size: 11px;
+    display: block;
+    min-width: var(--crest-layout-find-status-width);
+    color: var(--prompt-ink-secondary);
+    font: var(--crest-type-note);
     font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
 }
 
 .find-status.failure {
-    color: var(--find-danger);
+    color: var(--danger);
 }
 
 /* Nothing typed, nothing counted: the bar closes up, as the Mac's does. */
-.find-status:empty {
-    display: none;
+.find-reading:has(.find-status:empty) {
+    position: absolute;
 }
 
 /* The Mac's borderless small buttons: as wide as their glyphs, dimming as
@@ -4226,11 +4224,11 @@ embed.page-frame {
     place-items: center;
     width: 13px;
     height: 22px;
-    color: var(--find-ink);
+    color: var(--crest-display-ink);
 }
 
 .find-control:active:not(:disabled) {
-    opacity: 0.6;
+    opacity: var(--crest-opacity-prominent-status-surface);
 }
 
 /* Over the page while a drag of the interface's holds the pointer, so the
@@ -4851,6 +4849,14 @@ embed.page-frame {
     place-items: center;
 }
 
+.common-lists-progress {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
 /* BrowserUtilityNotificationBadge: at least 16 each way, 4 in from its ends,
    raised 4 off the top trailing corner, ringed with a live download's progress. */
 .utility-badge {
@@ -4881,6 +4887,16 @@ embed.page-frame {
     vector-effect: non-scaling-stroke;
 }
 
+.utility-badge-ring > rect {
+    transition: stroke-dasharray var(--crest-loading-progress);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .utility-badge-ring > rect {
+        transition: none;
+    }
+}
+
 /* The archive, history and downloads destinations fanned out beside the
    sidebar: 44-point glass circles, the list on show prominent in the
    Space's colour. */
@@ -4893,32 +4909,26 @@ embed.page-frame {
 
 .utility-fan-button {
     position: absolute;
-    width: 44px;
-    height: 44px;
+    inset: 0 auto auto 0;
+    width: var(--crest-layout-utility-fan-button);
+    height: var(--crest-layout-utility-fan-button);
     display: grid;
     place-items: center;
     border: 0;
     border-radius: 50%;
+    opacity: 0;
     pointer-events: auto;
-    color: rgb(0 0 0 / 0.85);
-    background: rgb(255 255 255 / 0.62);
+    color: var(--crest-display-ink);
+    background: light-dark(var(--crest-material-thin-light), var(--crest-material-thin-dark));
     box-shadow:
-        inset 0 0 0 0.5px rgb(255 255 255 / 0.7),
-        0 0 0 0.5px rgb(0 0 0 / 0.12),
-        0 6px 18px rgb(0 0 0 / 0.18);
-    backdrop-filter: blur(16px) saturate(1.6);
+        0 0 0 0.5px var(--crest-divider),
+        var(--crest-elevation-lifted);
+    backdrop-filter: var(--crest-material-thin-filter);
     -webkit-app-region: no-drag;
 }
 
-:where(:root[data-appearance="dark"]) {
-    .utility-fan-button {
-        color: rgb(255 255 255 / 0.92);
-        background: rgb(40 40 44 / 0.62);
-        box-shadow:
-            inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
-            0 0 0 0.5px rgb(0 0 0 / 0.3),
-            0 6px 18px rgb(0 0 0 / 0.3);
-    }
+.utility-fan-button:focus-visible {
+    outline: var(--crest-layout-focus-ring) solid Highlight;
 }
 
 .utility-fan-button.selected {
@@ -4931,10 +4941,31 @@ embed.page-frame {
 /* A Space's utility list in place of its tabs: the search toolbar where the
    address field stood, then the list grouped by when. */
 .utility-list {
-    flex: 1;
-    min-height: 0;
+    position: absolute;
+    inset: 0 var(--crest-space-small);
     display: flex;
     flex-direction: column;
+    pointer-events: none;
+}
+
+.utility-toolbar:not([inert]),
+.utility-body:not([inert]) {
+    pointer-events: auto;
+}
+
+.utility-bodies {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.utility-body {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
 }
 
 .utility-toolbar {

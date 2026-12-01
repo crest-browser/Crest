@@ -113,7 +113,11 @@ export class PageDocuments {
     /** Says what failed, `summary`, and why, as one notice. */
     private postFailure(summary: string, error: unknown): void {
         const reason = error instanceof Error && error.message ? error.message : PageExportError.pageUnavailable;
-        WindowNotices.shared.post({ message: `${summary} ${reason}`, symbol: "exclamationmark.triangle" });
+        WindowNotices.shared.post({
+            message: `${summary} ${reason}`,
+            symbol: "exclamationmark.triangle",
+            announcesFailure: true,
+        });
     }
 
     // #endregion

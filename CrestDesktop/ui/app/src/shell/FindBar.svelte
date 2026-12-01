@@ -1,5 +1,6 @@
 <script lang="ts">
     import { FindLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { FindBarModel } from "./FindBarModel.svelte";
@@ -47,7 +48,7 @@
             value={model.session.query}
             oninput={(event) => model.onInput(event)}
         />
-        {@render matchStatus()}
+        <div class="find-reading" role="status" aria-atomic="true">{@render matchStatus()}</div>
         <button
             type="button"
             class="find-control"
@@ -56,7 +57,7 @@
             disabled={!model.hasQuery}
             onclick={() => model.previous()}
         >
-            <SymbolIcon name="chevron.up" size={13} />
+            <SymbolIcon name="chevron.up" size={glyphs.compactControl.size} />
         </button>
         <button
             type="button"
@@ -66,7 +67,7 @@
             disabled={!model.hasQuery}
             onclick={() => model.next()}
         >
-            <SymbolIcon name="chevron.down" size={13} />
+            <SymbolIcon name="chevron.down" size={glyphs.compactControl.size} />
         </button>
         <button
             type="button"
@@ -75,7 +76,7 @@
             aria-label={FindLabel.closeFind.text}
             onclick={() => model.close()}
         >
-            <SymbolIcon name="xmark" size={12} />
+            <SymbolIcon name="xmark" size={glyphs.menuAccessory.size} />
         </button>
     </div>
 {/if}

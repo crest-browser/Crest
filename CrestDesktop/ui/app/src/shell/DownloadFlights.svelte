@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { DownloadState } from "@crest/contracts";
 
-    import SymbolIcon from "../SymbolIcon.svelte";
-    import { DefaultMotion } from "./DefaultMotion";
+    import type { Downloads } from "../Downloads.svelte";
+    import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
     import { DownloadFlightsModel } from "./DownloadFlightsModel.svelte";
     import FlyingFile from "./FlyingFile.svelte";
 
@@ -16,12 +16,18 @@
         downloads,
         profileId,
         shows,
+        utilities,
+        completionProfileId,
+        files,
     }: {
         downloads: readonly DownloadState[];
         /** The profile of the Space the window shows, whose downloads it answers for. */
         profileId: string | null;
         /** Whether the window may show feedback: in use, with no palette over it. */
         shows: boolean;
+        utilities: UtilityPresentation | null;
+        completionProfileId: string | null;
+        files: Downloads | null;
     } = $props();
 
     const model = new DownloadFlightsModel({
@@ -31,28 +37,28 @@
         get profileId() {
             return profileId;
         },
+        get utilities() {
+            return utilities;
+        },
+        get completionProfileId() {
+            return completionProfileId;
+        },
+        get files() {
+            return files;
+        },
         get shows() {
             return shows;
         },
     });
 </script>
 
-<!-- The flights are only drawn; "Download started" is told. -->
-<div class="download-flights">
-    {#each model.flights as flight (flight.id)}
-        {#if flight.path}
-            <FlyingFile path={flight.path} onLanded={() => model.land(flight.id)} />
-        {/if}
-    {/each}
-    {#if model.announcing}
-        <div
-            class="download-started"
-            role="status"
-            style:bottom="{model.bottom}px"
-            in:DefaultMotion.transition={{ pose: { opacity: 0, y: 8 } }}
-        >
-            <SymbolIcon name="arrow.down.circle" size={17} />
-            {model.startedLabel}
-        </div>
+<div class="spoken-status" role="status">
+    {#if model.announcement}
+        {#key model.announcement}<span>{model.startedLabel}</span>{/key}
     {/if}
+</div>
+<div class="download-flights" aria-hidden="true">
+    {#each model.flights as flight (flight.id)}
+        <FlyingFile path={flight.path} onLanded={() => model.land(flight.id)} />
+    {/each}
 </div>

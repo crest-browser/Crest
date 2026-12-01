@@ -22749,6 +22749,7 @@ struct DesignGlyph: Hashable, Sendable {
     static let recentTabFavicon = DesignGlyph(tag: 14, name: "recentTabFavicon", size: 16, weight: 400)
     static let recentTabSpace = DesignGlyph(tag: 15, name: "recentTabSpace", size: 20, weight: 400)
     static let failureStatus = DesignGlyph(tag: 16, name: "failureStatus", size: 34.56, weight: 600)
+    static let downloadFlight = DesignGlyph(tag: 17, name: "downloadFlight", size: 28, weight: 500)
 
     static let all: [DesignGlyph] = [
         toolbar,
@@ -22767,7 +22768,8 @@ struct DesignGlyph: Hashable, Sendable {
         recentTabPlaceholder,
         recentTabFavicon,
         recentTabSpace,
-        failureStatus
+        failureStatus,
+        downloadFlight
     ]
 
     static func named(_ name: String?) -> DesignGlyph? {
@@ -22868,6 +22870,26 @@ struct DesignLayout: Hashable, Sendable {
     static let quickDestinationInset = DesignLayout(tag: 47, name: "quickDestinationInset", points: 10)
     static let sidebarNavigationTarget = DesignLayout(tag: 48, name: "sidebarNavigationTarget", points: 30)
     static let sidebarScrollBubble = DesignLayout(tag: 49, name: "sidebarScrollBubble", points: 22)
+    static let feedbackCapsuleHeight = DesignLayout(tag: 50, name: "feedbackCapsuleHeight", points: 40)
+    static let feedbackCapsuleWidth = DesignLayout(tag: 51, name: "feedbackCapsuleWidth", points: 520)
+    static let feedbackInset = DesignLayout(tag: 52, name: "feedbackInset", points: 18)
+    static let feedbackInlinePadding = DesignLayout(tag: 53, name: "feedbackInlinePadding", points: 14)
+    static let infoBarWidth = DesignLayout(tag: 54, name: "infoBarWidth", points: 640)
+    static let infoBarBlockPadding = DesignLayout(tag: 55, name: "infoBarBlockPadding", points: 10)
+    static let infoBarControlSize = DesignLayout(tag: 56, name: "infoBarControlSize", points: 24)
+    static let findFieldWidth = DesignLayout(tag: 57, name: "findFieldWidth", points: 190)
+    static let findStatusWidth = DesignLayout(tag: 58, name: "findStatusWidth", points: 62)
+    static let findBarHeight = DesignLayout(tag: 59, name: "findBarHeight", points: 36)
+    static let findBarInset = DesignLayout(tag: 60, name: "findBarInset", points: 10)
+    static let linkStatusWidth = DesignLayout(tag: 61, name: "linkStatusWidth", points: 560)
+    static let linkStatusRadius = DesignLayout(tag: 62, name: "linkStatusRadius", points: 10)
+    static let downloadFlightWidth = DesignLayout(tag: 63, name: "downloadFlightWidth", points: 42)
+    static let downloadFlightHeight = DesignLayout(tag: 64, name: "downloadFlightHeight", points: 46)
+    static let utilityFanButton = DesignLayout(tag: 65, name: "utilityFanButton", points: 44)
+    static let utilityFanSpace = DesignLayout(tag: 66, name: "utilityFanSpace", points: 64)
+    static let utilityFanOffset = DesignLayout(tag: 67, name: "utilityFanOffset", points: 30)
+    static let downloadControlStroke = DesignLayout(tag: 68, name: "downloadControlStroke", points: 2.5)
+    static let findBarGap = DesignLayout(tag: 69, name: "findBarGap", points: 6)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22919,7 +22941,27 @@ struct DesignLayout: Hashable, Sendable {
         quickDestinationMenuWidth,
         quickDestinationInset,
         sidebarNavigationTarget,
-        sidebarScrollBubble
+        sidebarScrollBubble,
+        feedbackCapsuleHeight,
+        feedbackCapsuleWidth,
+        feedbackInset,
+        feedbackInlinePadding,
+        infoBarWidth,
+        infoBarBlockPadding,
+        infoBarControlSize,
+        findFieldWidth,
+        findStatusWidth,
+        findBarHeight,
+        findBarInset,
+        linkStatusWidth,
+        linkStatusRadius,
+        downloadFlightWidth,
+        downloadFlightHeight,
+        utilityFanButton,
+        utilityFanSpace,
+        utilityFanOffset,
+        downloadControlStroke,
+        findBarGap
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -22973,6 +23015,8 @@ struct DesignMotion: Hashable, Sendable {
     static let stopSymbolDelayMilliseconds = 200
     static let completionHoldMilliseconds = 2400
     static let completionSweepMilliseconds = 1600
+    static let downloadProgressRevolutionMilliseconds = 1000
+    static let utilityFanStaggerMilliseconds = 45
 
     let tag: Int
     var name: String { facts.name }
@@ -23471,6 +23515,24 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let downloadFlightAppearance = DesignMotion(
+        tag: 52,
+        name: "downloadFlightAppearance",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let downloadFlightTravel = DesignMotion(
+        tag: 53,
+        name: "downloadFlightTravel",
+        durationMilliseconds: 780,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: 100,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23524,7 +23586,9 @@ struct DesignMotion: Hashable, Sendable {
         paletteOpening,
         setupChipFeedback,
         recovery,
-        sidebarScrollBubble
+        sidebarScrollBubble,
+        downloadFlightAppearance,
+        downloadFlightTravel
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -52000,6 +52064,16 @@ struct WindowChromeLabel: Hashable, Sendable {
         text: LocalizedStringResource("Crest couldn’t restore the checkpoint.")
     )
     static let failingSite = WindowChromeLabel(tag: 39, name: "failingSite", text: LocalizedStringResource("this site"))
+    static let downloadFinished = WindowChromeLabel(
+        tag: 40,
+        name: "downloadFinished",
+        text: LocalizedStringResource("Downloaded {0}")
+    )
+    static let openFinishedDownload = WindowChromeLabel(
+        tag: 41,
+        name: "openFinishedDownload",
+        text: LocalizedStringResource("Open")
+    )
 
     static let all: [WindowChromeLabel] = [
         minimize,
@@ -52041,7 +52115,9 @@ struct WindowChromeLabel: Hashable, Sendable {
         restoreCheckpointQuestion,
         restoreCheckpointWarning,
         checkpointNotRestored,
-        failingSite
+        failingSite,
+        downloadFinished,
+        openFinishedDownload
     ]
 
     static func named(_ name: String?) -> WindowChromeLabel? {

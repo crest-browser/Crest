@@ -42,10 +42,13 @@ public sealed class DesignGlyph {
     /// Status symbol at the head of a page failure.
     public static readonly DesignGlyph FailureStatus = new(name: "failureStatus", size: 34.56, weight: 600);
 
+    /// The document mark on the tile that flies toward Downloads.
+    public static readonly DesignGlyph DownloadFlight = new(name: "downloadFlight", size: 28, weight: 500);
+
     public static IReadOnlyList<DesignGlyph> All { get; } = [
         Toolbar, Row, Menu, Badge, CompactControl, MenuAccessory, RowClose, TabStatusMark,
         PaletteSearch, PaletteResult, PaletteIntent, PaletteFavicon, AddressSecurity,
-        RecentTabPlaceholder, RecentTabFavicon, RecentTabSpace, FailureStatus
+        RecentTabPlaceholder, RecentTabFavicon, RecentTabSpace, FailureStatus, DownloadFlight
     ];
 
     #endregion

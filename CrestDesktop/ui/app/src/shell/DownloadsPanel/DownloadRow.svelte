@@ -41,7 +41,7 @@
     {/if}
     {#if model.showsProgressRing}
         <span class="download-icon">
-            <ProgressRing value={model.download.progress} size={26} />
+            <ProgressRing value={model.progress} size={26} />
             <SymbolIcon name={model.presentation.fileKind.symbol} size={11} class="download-ring-kind" />
         </span>
     {/if}

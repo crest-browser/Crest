@@ -299,6 +299,9 @@
             downloads={model.liveDownloads}
             profileId={space.profileId}
             shows={layers.showsDownloadFlights}
+            {utilities}
+            completionProfileId={model.downloadNoticeProfileId}
+            files={downloads}
         />
         {#if recentTabs.held}
             {#key recentTabs.held.key}

@@ -43,6 +43,9 @@ export class UtilityPresentation {
     private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
     private opening = 0;
 
+    /** Advances when a file reaches this window's lists button. */
+    public downloadArrival = $state(0);
+
     /** The list open in place of the Space's tabs, or null while its tabs show. */
     public get surface(): UtilitySurface | null {
         return this.shown;
@@ -242,6 +245,11 @@ export class UtilityPresentation {
     // #endregion
 
     // #region Actions - Trigger
+
+    /** A document reached the Common Lists control. */
+    public recordDownloadArrival(): void {
+        this.downloadArrival++;
+    }
 
     /** Keeps `button` as the one the fan comes out of while it is on screen. */
     public attachTrigger(button: HTMLButtonElement): () => void {

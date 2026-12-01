@@ -69,6 +69,7 @@ export class DesignStylesheet {
         }
         const progress = SpringMotion.easing(this.tokens.motion.loadingProgress);
         result["--crest-loading-progress"] = `${progress.duration}ms ${progress.easing}`;
+        result["--crest-download-progress-revolution"] = `${DesignMotion.downloadProgressRevolutionMilliseconds}ms`;
         const collection = SpringMotion.easing(this.tokens.motion.collection);
         result["--crest-collection-motion"] = `${collection.duration}ms ${collection.easing}`;
         const { completionHold, completionSweep } = this.tokens.motion;

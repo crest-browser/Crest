@@ -1,11 +1,19 @@
 import { untrack } from "svelte";
 
-import { type BrandColor, type SpaceTextTone, UtilityLabel, UtilitySurface } from "@crest/contracts";
+import {
+    type BrandColor,
+    DesignLayout,
+    DesignMotion,
+    type SpaceTextTone,
+    UtilityLabel,
+    UtilitySurface,
+} from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
-import type { Pose, Timing } from "../../animation/MotionTypes";
+import { SpringAnimation } from "../../animation/SpringAnimation";
 import { Timed } from "../../animation/Timed";
 import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+import { KeyboardKey } from "../../core/KeyboardKey";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 // #region Types
@@ -14,16 +22,6 @@ interface FanGeometry {
     readonly origin: { readonly x: number; readonly y: number };
     readonly x: number;
     readonly y: number;
-}
-
-interface FanPlacement {
-    readonly at: { readonly x: number; readonly y: number };
-    readonly fromTrigger: { readonly x: number; readonly y: number };
-}
-
-interface FanTransition {
-    readonly pose: Pose;
-    readonly timing: Timing;
 }
 
 // #endregion
@@ -37,13 +35,7 @@ interface FanTransition {
 export class UtilityFanModel {
     // #region Static Variables
 
-    /** CrestLayout.glassIconButtonDiameter. */
-    public static readonly buttonSize = 44;
-
-    private static readonly buttonSpacing = 64;
-    private static readonly horizontalGap = 30;
-    private static readonly revealStepDelay = 0.045;
-    private static readonly zeroGeometry: FanGeometry = { origin: { x: 0, y: 0 }, x: 0, y: 0 };
+    private static readonly dismissal = Timed.of(tokens.dismissal);
 
     // #endregion
 
@@ -56,9 +48,7 @@ export class UtilityFanModel {
         return this.presentation.isExpanded;
     }
 
-    public get surfaces(): readonly UtilitySurface[] {
-        return this.presentation.isExpanded && this.geometry !== null ? UtilitySurface.all : [];
-    }
+    public readonly surfaces = UtilitySurface.all;
 
     public get badgeCount(): number {
         return this.presentation.badge?.displayedCount ?? 0;
@@ -101,29 +91,61 @@ export class UtilityFanModel {
         return this.isSelected(surface) ? BrandColorStyle.css(this.presentation.badgeColor) : undefined;
     }
 
-    public transformStyle(index: number): string {
-        const { at } = this.place(index);
-        const half = UtilityFanModel.buttonSize / 2;
-        return `translate(${at.x - half}px, ${at.y - half}px)`;
+    /** Staggers the first reveal, then retargets an interrupted destination from its live pose. */
+    public attach(element: HTMLButtonElement, index: number): void {
+        element.inert = true;
+        const travel = new SpringAnimation(element);
+        let last: readonly number[] | undefined;
+        $effect(() => {
+            const geometry = this.geometry;
+            const shown = this.isExpanded && geometry !== null;
+            const reduced = Timed.reducesMotion();
+            if (!geometry) return;
+            const half = DesignLayout.utilityFanButton.points / 2;
+            const origin = [geometry.origin.x - half, geometry.origin.y - half, entranceScale, 0];
+            const slot = index - (this.surfaces.length - 1) / 2;
+            const destination = [
+                geometry.x - half,
+                geometry.y - half + slot * DesignLayout.utilityFanSpace.points,
+                1,
+                1,
+            ];
+            const target = shown ? destination : origin;
+            const play = (): void => {
+                const current = travel.sample();
+                const from = current?.pose ?? last ?? origin;
+                const resting = UtilityFanModel.draw(target);
+                element.style.transform = resting.transform;
+                element.style.opacity = String(resting.opacity);
+                element.inert = !shown;
+                last = target;
+                if (reduced) {
+                    travel.cancel();
+                    return;
+                }
+                if (shown) {
+                    travel.play(tokens.utilityFanReveal, from, target, UtilityFanModel.draw, current?.velocity);
+                    return;
+                }
+                travel.playTimed(UtilityFanModel.dismissal, from, target, UtilityFanModel.draw, current?.velocity);
+            };
+
+            const delay =
+                shown && !reduced && !travel.sample() && (!last || last[3] === 0)
+                    ? index * DesignMotion.utilityFanStaggerMilliseconds
+                    : 0;
+            if (!delay) {
+                play();
+                return;
+            }
+            const timer = setTimeout(play, delay);
+            return () => clearTimeout(timer);
+        });
+        $effect(() => () => travel.cancel());
     }
 
-    public transitionCss(index: number): string {
-        return Timed.transitionStyle("transform", this.revealTiming(index));
-    }
-
-    public enterTransition(index: number): FanTransition {
-        return {
-            pose: { ...this.place(index).fromTrigger, scale: entranceScale, opacity: 0 },
-            timing: this.revealTiming(index),
-        };
-    }
-
-    public exitTransition(index: number): FanTransition {
-        if (Timed.reducesMotion()) return { pose: { opacity: 0 }, timing: { duration: 0 } };
-        return {
-            pose: { ...this.place(index).fromTrigger, scale: entranceScale, opacity: 0 },
-            timing: tokens.dismissal,
-        };
+    private static draw([x, y, scale, alpha]: readonly number[]): { transform: string; opacity: number } {
+        return { transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: alpha };
     }
 
     public symbolFor(surface: UtilitySurface): string {
@@ -147,6 +169,15 @@ export class UtilityFanModel {
         return surface === UtilitySurface.downloads && (this.presentation.badge?.newCount ?? 0) > 0;
     }
 
+    /** Escape from a focused fan destination closes its list and returns to the lists control. */
+    public dismissFromKey(event: KeyboardEvent): void {
+        if (event.defaultPrevented || !KeyboardKey.escape.matches(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.presentation.dismiss();
+        this.presentation.triggerButton?.focus({ preventScroll: true });
+    }
+
     private trackGeometry(): (() => void) | undefined {
         const open = this.presentation.isExpanded;
         const trigger = this.presentation.triggerButton;
@@ -156,27 +187,27 @@ export class UtilityFanModel {
         const measure = (): void => {
             const button = trigger?.getBoundingClientRect();
             if (!trigger || !button) return;
-            const centre = { x: button.left + button.width / 2, y: button.top + button.height / 2 };
-            this.geometry = {
-                origin: centre,
-                x: centre.x + trigger.offsetWidth / 2 + UtilityFanModel.buttonSize / 2 + UtilityFanModel.horizontalGap,
-                y: window.innerHeight / 2,
+            const centre = {
+                x: Math.round(button.left + button.width / 2),
+                y: Math.round(button.top + button.height / 2),
             };
+            const half = DesignLayout.utilityFanButton.points / 2;
+            const distance = trigger.offsetWidth / 2 + DesignLayout.utilityFanOffset.points + half;
+            const x = centre.x + (trigger.closest(".sidebar-right") ? -distance : distance);
+            const y = window.innerHeight / 2;
+            const current = this.geometry;
+            if (current?.origin.x === centre.x && current.origin.y === centre.y && current.x === x && current.y === y)
+                return;
+            this.geometry = { origin: centre, x, y };
         };
         untrack(measure);
+        const observer = new ResizeObserver(measure);
+        if (trigger) observer.observe(trigger);
         window.addEventListener("resize", measure);
-        return () => window.removeEventListener("resize", measure);
-    }
-
-    private place(index: number): FanPlacement {
-        const shown = this.geometry ?? UtilityFanModel.zeroGeometry;
-        const at = { x: shown.x, y: shown.y + (index - 1) * UtilityFanModel.buttonSpacing };
-        return { at, fromTrigger: { x: shown.origin.x - at.x, y: shown.origin.y - at.y } };
-    }
-
-    private revealTiming(index: number): Timing {
-        if (Timed.reducesMotion()) return { duration: 0 };
-        return { ...tokens.utilityFanReveal, delay: index * UtilityFanModel.revealStepDelay };
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", measure);
+        };
     }
 
     // #endregion

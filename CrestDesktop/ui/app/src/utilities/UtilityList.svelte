@@ -52,7 +52,7 @@
     onkeydown={(event) => list.dismissFromKey(event)}
     {@attach SurfaceFocus.hold(false, ".utility-search-input")}
 >
-    <div class="utility-toolbar">
+    <div class="utility-toolbar" transition:list.fromEdge|global>
         <div class="utility-search">
             <SymbolIcon name="magnifyingglass" size={11} strokeWidth={2.25} class="utility-search-glyph" />
             <input
@@ -85,8 +85,14 @@
             <SymbolIcon name="line.3.horizontal.decrease" size={15} />
         </button>
     </div>
-    {#if list.body}
-        {@const body = list.body}
-        <body.component {...body.props} />
-    {/if}
+    <div class="utility-bodies">
+        {#key list.surface}
+            <div class="utility-body" transition:list.fade|global>
+                {#if list.body}
+                    {@const body = list.body}
+                    <body.component {...body.props} />
+                {/if}
+            </div>
+        {/key}
+    </div>
 </div>

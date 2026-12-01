@@ -5,6 +5,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { DesignGlyph } from "@crest/contracts";
+
     import SymbolIcon from "../SymbolIcon.svelte";
     import { type FlightPath, FlyingFileModel } from "./FlyingFileModel.svelte";
 
@@ -15,16 +17,9 @@
      */
     let { path, onLanded }: { path: FlightPath; onLanded: () => void } = $props();
 
-    const model = new FlyingFileModel(
-        untrack(() => path),
-        {
-            landed() {
-                onLanded();
-            },
-        },
-    );
+    const model = new FlyingFileModel(untrack(() => path));
 </script>
 
-<div class="flying-file" aria-hidden="true" style:transform={model.transform} style:opacity={model.opacity}>
-    <SymbolIcon name="doc.fill" size={28} />
+<div class="flying-file" aria-hidden="true" {@attach (element) => model.fly(element, onLanded)}>
+    <SymbolIcon name="doc.fill" size={DesignGlyph.downloadFlight.size} />
 </div>

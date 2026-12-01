@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xa1, 0xa9, 0xc9, 0x6e, 0x90, 0x61, 0x9e, 0x45, 0x08, 0x97, 0xca, 0x44, 0xb8, 0x28, 0xae, 0x92, 0xb5, 0x97, 0x5f, 0x6b, 0x1e, 0xd5, 0x36, 0x65, 0x41, 0x97, 0x7e, 0x2d, 0x56, 0xc5, 0x84, 0x1c);
+export const fingerprint = Uint8Array.of(0x72, 0xcd, 0xc0, 0xc0, 0x49, 0x78, 0xeb, 0x78, 0xaf, 0xff, 0x0f, 0x1d, 0xc2, 0xc6, 0x60, 0x2f, 0x13, 0x0c, 0x75, 0x68, 0xc7, 0xb3, 0x38, 0x25, 0x31, 0x1d, 0x84, 0x57, 0xe9, 0x6e, 0x15, 0x58);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3630,6 +3630,7 @@ const DesignGlyph_RecentTabPlaceholder: DesignGlyph = Object.freeze({ tag: 13, n
 const DesignGlyph_RecentTabFavicon: DesignGlyph = Object.freeze({ tag: 14, name: "recentTabFavicon", size: 16, weight: 400 });
 const DesignGlyph_RecentTabSpace: DesignGlyph = Object.freeze({ tag: 15, name: "recentTabSpace", size: 20, weight: 400 });
 const DesignGlyph_FailureStatus: DesignGlyph = Object.freeze({ tag: 16, name: "failureStatus", size: 34.56, weight: 600 });
+const DesignGlyph_DownloadFlight: DesignGlyph = Object.freeze({ tag: 17, name: "downloadFlight", size: 28, weight: 500 });
 export const DesignGlyph = Object.freeze({
     toolbar: DesignGlyph_Toolbar,
     row: DesignGlyph_Row,
@@ -3648,7 +3649,8 @@ export const DesignGlyph = Object.freeze({
     recentTabFavicon: DesignGlyph_RecentTabFavicon,
     recentTabSpace: DesignGlyph_RecentTabSpace,
     failureStatus: DesignGlyph_FailureStatus,
-    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory, DesignGlyph_RowClose, DesignGlyph_TabStatusMark, DesignGlyph_PaletteSearch, DesignGlyph_PaletteResult, DesignGlyph_PaletteIntent, DesignGlyph_PaletteFavicon, DesignGlyph_AddressSecurity, DesignGlyph_RecentTabPlaceholder, DesignGlyph_RecentTabFavicon, DesignGlyph_RecentTabSpace, DesignGlyph_FailureStatus] as readonly DesignGlyph[],
+    downloadFlight: DesignGlyph_DownloadFlight,
+    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory, DesignGlyph_RowClose, DesignGlyph_TabStatusMark, DesignGlyph_PaletteSearch, DesignGlyph_PaletteResult, DesignGlyph_PaletteIntent, DesignGlyph_PaletteFavicon, DesignGlyph_AddressSecurity, DesignGlyph_RecentTabPlaceholder, DesignGlyph_RecentTabFavicon, DesignGlyph_RecentTabSpace, DesignGlyph_FailureStatus, DesignGlyph_DownloadFlight] as readonly DesignGlyph[],
     named(name: string | null | undefined): DesignGlyph | undefined {
         return DesignGlyph.all.find(member => member.name === name);
     },
@@ -3711,6 +3713,26 @@ const DesignLayout_QuickDestinationMenuWidth: DesignLayout = Object.freeze({ tag
 const DesignLayout_QuickDestinationInset: DesignLayout = Object.freeze({ tag: 47, name: "quickDestinationInset", points: 10 });
 const DesignLayout_SidebarNavigationTarget: DesignLayout = Object.freeze({ tag: 48, name: "sidebarNavigationTarget", points: 30 });
 const DesignLayout_SidebarScrollBubble: DesignLayout = Object.freeze({ tag: 49, name: "sidebarScrollBubble", points: 22 });
+const DesignLayout_FeedbackCapsuleHeight: DesignLayout = Object.freeze({ tag: 50, name: "feedbackCapsuleHeight", points: 40 });
+const DesignLayout_FeedbackCapsuleWidth: DesignLayout = Object.freeze({ tag: 51, name: "feedbackCapsuleWidth", points: 520 });
+const DesignLayout_FeedbackInset: DesignLayout = Object.freeze({ tag: 52, name: "feedbackInset", points: 18 });
+const DesignLayout_FeedbackInlinePadding: DesignLayout = Object.freeze({ tag: 53, name: "feedbackInlinePadding", points: 14 });
+const DesignLayout_InfoBarWidth: DesignLayout = Object.freeze({ tag: 54, name: "infoBarWidth", points: 640 });
+const DesignLayout_InfoBarBlockPadding: DesignLayout = Object.freeze({ tag: 55, name: "infoBarBlockPadding", points: 10 });
+const DesignLayout_InfoBarControlSize: DesignLayout = Object.freeze({ tag: 56, name: "infoBarControlSize", points: 24 });
+const DesignLayout_FindFieldWidth: DesignLayout = Object.freeze({ tag: 57, name: "findFieldWidth", points: 190 });
+const DesignLayout_FindStatusWidth: DesignLayout = Object.freeze({ tag: 58, name: "findStatusWidth", points: 62 });
+const DesignLayout_FindBarHeight: DesignLayout = Object.freeze({ tag: 59, name: "findBarHeight", points: 36 });
+const DesignLayout_FindBarInset: DesignLayout = Object.freeze({ tag: 60, name: "findBarInset", points: 10 });
+const DesignLayout_LinkStatusWidth: DesignLayout = Object.freeze({ tag: 61, name: "linkStatusWidth", points: 560 });
+const DesignLayout_LinkStatusRadius: DesignLayout = Object.freeze({ tag: 62, name: "linkStatusRadius", points: 10 });
+const DesignLayout_DownloadFlightWidth: DesignLayout = Object.freeze({ tag: 63, name: "downloadFlightWidth", points: 42 });
+const DesignLayout_DownloadFlightHeight: DesignLayout = Object.freeze({ tag: 64, name: "downloadFlightHeight", points: 46 });
+const DesignLayout_UtilityFanButton: DesignLayout = Object.freeze({ tag: 65, name: "utilityFanButton", points: 44 });
+const DesignLayout_UtilityFanSpace: DesignLayout = Object.freeze({ tag: 66, name: "utilityFanSpace", points: 64 });
+const DesignLayout_UtilityFanOffset: DesignLayout = Object.freeze({ tag: 67, name: "utilityFanOffset", points: 30 });
+const DesignLayout_DownloadControlStroke: DesignLayout = Object.freeze({ tag: 68, name: "downloadControlStroke", points: 2.5 });
+const DesignLayout_FindBarGap: DesignLayout = Object.freeze({ tag: 69, name: "findBarGap", points: 6 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3772,7 +3794,27 @@ export const DesignLayout = Object.freeze({
     quickDestinationInset: DesignLayout_QuickDestinationInset,
     sidebarNavigationTarget: DesignLayout_SidebarNavigationTarget,
     sidebarScrollBubble: DesignLayout_SidebarScrollBubble,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble] as readonly DesignLayout[],
+    feedbackCapsuleHeight: DesignLayout_FeedbackCapsuleHeight,
+    feedbackCapsuleWidth: DesignLayout_FeedbackCapsuleWidth,
+    feedbackInset: DesignLayout_FeedbackInset,
+    feedbackInlinePadding: DesignLayout_FeedbackInlinePadding,
+    infoBarWidth: DesignLayout_InfoBarWidth,
+    infoBarBlockPadding: DesignLayout_InfoBarBlockPadding,
+    infoBarControlSize: DesignLayout_InfoBarControlSize,
+    findFieldWidth: DesignLayout_FindFieldWidth,
+    findStatusWidth: DesignLayout_FindStatusWidth,
+    findBarHeight: DesignLayout_FindBarHeight,
+    findBarInset: DesignLayout_FindBarInset,
+    linkStatusWidth: DesignLayout_LinkStatusWidth,
+    linkStatusRadius: DesignLayout_LinkStatusRadius,
+    downloadFlightWidth: DesignLayout_DownloadFlightWidth,
+    downloadFlightHeight: DesignLayout_DownloadFlightHeight,
+    utilityFanButton: DesignLayout_UtilityFanButton,
+    utilityFanSpace: DesignLayout_UtilityFanSpace,
+    utilityFanOffset: DesignLayout_UtilityFanOffset,
+    downloadControlStroke: DesignLayout_DownloadControlStroke,
+    findBarGap: DesignLayout_FindBarGap,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -3879,6 +3921,8 @@ const DesignMotion_PaletteOpening: DesignMotion = Object.freeze({ tag: 48, name:
 const DesignMotion_SetupChipFeedback: DesignMotion = Object.freeze({ tag: 49, name: "setupChipFeedback", durationMilliseconds: 150, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_Recovery: DesignMotion = Object.freeze({ tag: 50, name: "recovery", durationMilliseconds: 140, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_SidebarScrollBubble: DesignMotion = Object.freeze({ tag: 51, name: "sidebarScrollBubble", durationMilliseconds: 200, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_DownloadFlightAppearance: DesignMotion = Object.freeze({ tag: 52, name: "downloadFlightAppearance", durationMilliseconds: 140, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_DownloadFlightTravel: DesignMotion = Object.freeze({ tag: 53, name: "downloadFlightTravel", durationMilliseconds: 780, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: 100, scalesWithSidebarSlide: false });
 export const DesignMotion = Object.freeze({
     entranceScale: 0.8,
     buttonPressedScale: 0.975,
@@ -3906,6 +3950,8 @@ export const DesignMotion = Object.freeze({
     stopSymbolDelayMilliseconds: 200,
     completionHoldMilliseconds: 2400,
     completionSweepMilliseconds: 1600,
+    downloadProgressRevolutionMilliseconds: 1000,
+    utilityFanStaggerMilliseconds: 45,
     press: DesignMotion_Press,
     surface: DesignMotion_Surface,
     hover: DesignMotion_Hover,
@@ -3958,7 +4004,9 @@ export const DesignMotion = Object.freeze({
     setupChipFeedback: DesignMotion_SetupChipFeedback,
     recovery: DesignMotion_Recovery,
     sidebarScrollBubble: DesignMotion_SidebarScrollBubble,
-    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening, DesignMotion_SetupChipFeedback, DesignMotion_Recovery, DesignMotion_SidebarScrollBubble] as readonly DesignMotion[],
+    downloadFlightAppearance: DesignMotion_DownloadFlightAppearance,
+    downloadFlightTravel: DesignMotion_DownloadFlightTravel,
+    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening, DesignMotion_SetupChipFeedback, DesignMotion_Recovery, DesignMotion_SidebarScrollBubble, DesignMotion_DownloadFlightAppearance, DesignMotion_DownloadFlightTravel] as readonly DesignMotion[],
     named(name: string | null | undefined): DesignMotion | undefined {
         return DesignMotion.all.find(member => member.name === name);
     },
@@ -11181,6 +11229,8 @@ const WindowChromeLabel_RestoreCheckpointQuestion: WindowChromeLabel = Object.fr
 const WindowChromeLabel_RestoreCheckpointWarning: WindowChromeLabel = Object.freeze({ tag: 37, name: "restoreCheckpointWarning", text: "Changes made after this checkpoint may be missing. Crest will keep a separate copy of the current files." });
 const WindowChromeLabel_CheckpointNotRestored: WindowChromeLabel = Object.freeze({ tag: 38, name: "checkpointNotRestored", text: "Crest couldn’t restore the checkpoint." });
 const WindowChromeLabel_FailingSite: WindowChromeLabel = Object.freeze({ tag: 39, name: "failingSite", text: "this site" });
+const WindowChromeLabel_DownloadFinished: WindowChromeLabel = Object.freeze({ tag: 40, name: "downloadFinished", text: "Downloaded {0}" });
+const WindowChromeLabel_OpenFinishedDownload: WindowChromeLabel = Object.freeze({ tag: 41, name: "openFinishedDownload", text: "Open" });
 export const WindowChromeLabel = Object.freeze({
     minimize: WindowChromeLabel_Minimize,
     maximize: WindowChromeLabel_Maximize,
@@ -11222,7 +11272,9 @@ export const WindowChromeLabel = Object.freeze({
     restoreCheckpointWarning: WindowChromeLabel_RestoreCheckpointWarning,
     checkpointNotRestored: WindowChromeLabel_CheckpointNotRestored,
     failingSite: WindowChromeLabel_FailingSite,
-    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription, WindowChromeLabel_WorkspaceNotOpened, WindowChromeLabel_SplitPageBar, WindowChromeLabel_LinkDestination, WindowChromeLabel_TryAgain, WindowChromeLabel_TryAgainHint, WindowChromeLabel_GoBack, WindowChromeLabel_GoBackHint, WindowChromeLabel_ShowFailureDetails, WindowChromeLabel_HideFailureDetails, WindowChromeLabel_FailureSuggestions, WindowChromeLabel_FailureErrorCode, WindowChromeLabel_TechnicalDetails, WindowChromeLabel_FailureAddress, WindowChromeLabel_FailureErrorDomain, WindowChromeLabel_FailureErrorNumber, WindowChromeLabel_FailureLoadingStage, WindowChromeLabel_FailedBeforeContent, WindowChromeLabel_FailedAfterContent, WindowChromeLabel_HideInfoBarHint, WindowChromeLabel_DismissInfoBar, WindowChromeLabel_SessionNotOpened, WindowChromeLabel_SessionFilesPreserved, WindowChromeLabel_SessionFromNewerApp, WindowChromeLabel_RecoveryCheckpointAvailable, WindowChromeLabel_NoRecoveryCheckpoint, WindowChromeLabel_RestoreCheckpoint, WindowChromeLabel_RetrySession, WindowChromeLabel_ShowSavedFiles, WindowChromeLabel_RestoreCheckpointQuestion, WindowChromeLabel_RestoreCheckpointWarning, WindowChromeLabel_CheckpointNotRestored, WindowChromeLabel_FailingSite] as readonly WindowChromeLabel[],
+    downloadFinished: WindowChromeLabel_DownloadFinished,
+    openFinishedDownload: WindowChromeLabel_OpenFinishedDownload,
+    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription, WindowChromeLabel_WorkspaceNotOpened, WindowChromeLabel_SplitPageBar, WindowChromeLabel_LinkDestination, WindowChromeLabel_TryAgain, WindowChromeLabel_TryAgainHint, WindowChromeLabel_GoBack, WindowChromeLabel_GoBackHint, WindowChromeLabel_ShowFailureDetails, WindowChromeLabel_HideFailureDetails, WindowChromeLabel_FailureSuggestions, WindowChromeLabel_FailureErrorCode, WindowChromeLabel_TechnicalDetails, WindowChromeLabel_FailureAddress, WindowChromeLabel_FailureErrorDomain, WindowChromeLabel_FailureErrorNumber, WindowChromeLabel_FailureLoadingStage, WindowChromeLabel_FailedBeforeContent, WindowChromeLabel_FailedAfterContent, WindowChromeLabel_HideInfoBarHint, WindowChromeLabel_DismissInfoBar, WindowChromeLabel_SessionNotOpened, WindowChromeLabel_SessionFilesPreserved, WindowChromeLabel_SessionFromNewerApp, WindowChromeLabel_RecoveryCheckpointAvailable, WindowChromeLabel_NoRecoveryCheckpoint, WindowChromeLabel_RestoreCheckpoint, WindowChromeLabel_RetrySession, WindowChromeLabel_ShowSavedFiles, WindowChromeLabel_RestoreCheckpointQuestion, WindowChromeLabel_RestoreCheckpointWarning, WindowChromeLabel_CheckpointNotRestored, WindowChromeLabel_FailingSite, WindowChromeLabel_DownloadFinished, WindowChromeLabel_OpenFinishedDownload] as readonly WindowChromeLabel[],
     named(name: string | null | undefined): WindowChromeLabel | undefined {
         return WindowChromeLabel.all.find(member => member.name === name);
     },

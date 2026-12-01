@@ -1,9 +1,11 @@
 import { untrack } from "svelte";
 
 import { InfoBarAnswer, type InfoBarShown, WindowChromeLabel } from "@crest/contracts";
+import { motion } from "@crest/design";
 
-import type { Timing } from "../../animation/MotionTypes";
 import { Presence } from "../../animation/Presence";
+import { SpringAnimation } from "../../animation/SpringAnimation";
+import { Timed } from "../../animation/Timed";
 import type { WindowInfoBars } from "./WindowInfoBars.svelte";
 
 // #region Types
@@ -23,6 +25,12 @@ export interface InfoBarStackSource {
  * the screen.
  */
 export class InfoBarStackModel {
+    // #region Static Variables
+
+    private static readonly springs = new WeakMap<HTMLElement, SpringAnimation>();
+
+    // #endregion
+
     // #region Variables
 
     private readonly source: InfoBarStackSource;
@@ -74,10 +82,28 @@ export class InfoBarStackModel {
     // #region Actions - Presentation
 
     /** Slides a bar in from the page's top edge as it fades, as the Mac's `.move(edge: .top)` with opacity. */
-    public fromTop(node: Element, timing: Timing): ReturnType<typeof Presence.transition> {
+    public fromTop(node: Element): ReturnType<typeof Presence.transition> {
+        if (Timed.reducesMotion()) return { duration: 0 };
         const element = node as HTMLElement;
-        const travel = element.offsetHeight + element.offsetTop;
-        return Presence.transition(node, { pose: { opacity: 0, y: -travel }, timing });
+        const travel = element.offsetHeight + (element.parentElement?.offsetTop ?? 0);
+        return Presence.transition(node, { pose: { opacity: 0, y: -travel }, timing: motion.feedbackPresentation });
+    }
+
+    /** Lets surviving rows close the gap on the same spring as the departing row. */
+    public static reflow(node: Element, { from, to }: { from: DOMRect; to: DOMRect }): { duration: number } {
+        const element = node as HTMLElement;
+        const spring = InfoBarStackModel.springs.get(element) ?? new SpringAnimation(element);
+        InfoBarStackModel.springs.set(element, spring);
+        const current = spring.sample();
+        spring.play(
+            motion.feedbackPresentation,
+            [from.y - to.y + (current?.pose[0] ?? 0)],
+            [0],
+            ([y]) => ({ translate: `0 ${y}px` }),
+            current?.velocity,
+        );
+        // Svelte owns lifting and reinserting the keyed row. The spring owns its translation.
+        return { duration: 0 };
     }
 
     // #endregion

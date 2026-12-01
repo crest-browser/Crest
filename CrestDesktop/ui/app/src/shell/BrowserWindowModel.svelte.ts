@@ -218,6 +218,18 @@ export class BrowserWindowModel implements CardHost {
         return this.projection.spaces;
     }
 
+    /** The visible profile whose completed files can be named in a notice. */
+    public get downloadNoticeProfileId(): string | null {
+        const shown = this.projection.space;
+        if (!shown || this.isPrivate) return null;
+        const spaces = [...this.session.state.workspaces.values()]
+            .filter((workspace) => !workspace.kind.isPrivate)
+            .flatMap((workspace) => [...workspace.spaces.values()]);
+        return spaces.some((space) => space.profileId === shown.profileId && this.projection.isLocked(space))
+            ? null
+            : shown.profileId;
+    }
+
     /** Downloads from the core read model, which drive the flights. */
     public get liveDownloads(): Session["core"]["state"]["downloads"] {
         return this.session.state.downloads;

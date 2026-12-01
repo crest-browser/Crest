@@ -167,6 +167,66 @@ public sealed class DesignLayout {
     /// The diameter of the material disc on the sidebar's jump button.
     public static readonly DesignLayout SidebarScrollBubble = new(name: "sidebarScrollBubble", points: 22);
 
+    /// Minimum height of the window notice capsule.
+    public static readonly DesignLayout FeedbackCapsuleHeight = new(name: "feedbackCapsuleHeight", points: 40);
+
+    /// Maximum width of the window notice capsule.
+    public static readonly DesignLayout FeedbackCapsuleWidth = new(name: "feedbackCapsuleWidth", points: 520);
+
+    /// Inset of the window notice from the window edges.
+    public static readonly DesignLayout FeedbackInset = new(name: "feedbackInset", points: 18);
+
+    /// Horizontal padding of the window notice and engine info bar.
+    public static readonly DesignLayout FeedbackInlinePadding = new(name: "feedbackInlinePadding", points: 14);
+
+    /// Maximum width of a page info bar.
+    public static readonly DesignLayout InfoBarWidth = new(name: "infoBarWidth", points: 640);
+
+    /// Vertical padding of a page info bar.
+    public static readonly DesignLayout InfoBarBlockPadding = new(name: "infoBarBlockPadding", points: 10);
+
+    /// Size of the info bar minimize control.
+    public static readonly DesignLayout InfoBarControlSize = new(name: "infoBarControlSize", points: 24);
+
+    /// Width of the pointer find bar query field.
+    public static readonly DesignLayout FindFieldWidth = new(name: "findFieldWidth", points: 190);
+
+    /// Minimum width of the pointer find bar match count.
+    public static readonly DesignLayout FindStatusWidth = new(name: "findStatusWidth", points: 62);
+
+    /// Height of the pointer find bar.
+    public static readonly DesignLayout FindBarHeight = new(name: "findBarHeight", points: 36);
+
+    /// Horizontal inset of the pointer find bar.
+    public static readonly DesignLayout FindBarInset = new(name: "findBarInset", points: 10);
+
+    /// Maximum width of a page link destination preview.
+    public static readonly DesignLayout LinkStatusWidth = new(name: "linkStatusWidth", points: 560);
+
+    /// Corner radius of the link destination preview.
+    public static readonly DesignLayout LinkStatusRadius = new(name: "linkStatusRadius", points: 10);
+
+    /// Width of the document tile that flies into Downloads.
+    public static readonly DesignLayout DownloadFlightWidth = new(name: "downloadFlightWidth", points: 42);
+
+    /// Height of the document tile that flies into Downloads.
+    public static readonly DesignLayout DownloadFlightHeight = new(name: "downloadFlightHeight", points: 46);
+
+    /// Diameter of a utility fan destination.
+    public static readonly DesignLayout UtilityFanButton = new(name: "utilityFanButton", points: 44);
+
+    /// Distance between utility fan destinations.
+    public static readonly DesignLayout UtilityFanSpace = new(name: "utilityFanSpace", points: 64);
+
+    /// Distance from the trigger edge to the utility fan.
+    public static readonly DesignLayout UtilityFanOffset = new(name: "utilityFanOffset", points: 30);
+
+    /// Stroke of the aggregate progress around the Common Lists button.
+    public static readonly DesignLayout DownloadControlStroke = new(name: "downloadControlStroke", points: 2.5);
+
+    /// Item spacing of the pointer find bar.
+    public static readonly DesignLayout FindBarGap = new(name: "findBarGap", points: 6);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -178,7 +238,10 @@ public sealed class DesignLayout {
         RecentTabThumbnailHeight, RecentTabSingleWidth, RecentTabSplitWidth, RecentTabTitleHeight, RecentTabRing,
         FailurePlate, FailureGap, FailureWidth, FailureInset, FailureCardInset, SessionRecoveryWidth,
         QuickDestinationTitleWidth, QuickDestinationMenuWidth, QuickDestinationInset, SidebarNavigationTarget,
-        SidebarScrollBubble
+        SidebarScrollBubble, FeedbackCapsuleHeight, FeedbackCapsuleWidth, FeedbackInset, FeedbackInlinePadding,
+        InfoBarWidth, InfoBarBlockPadding, InfoBarControlSize, FindFieldWidth, FindStatusWidth, FindBarHeight,
+        FindBarInset, LinkStatusWidth, LinkStatusRadius, DownloadFlightWidth, DownloadFlightHeight, UtilityFanButton,
+        UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap
     ];
 
     #endregion

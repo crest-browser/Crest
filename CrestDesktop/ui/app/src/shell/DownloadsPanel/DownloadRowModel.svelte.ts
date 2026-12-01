@@ -50,6 +50,10 @@ export class DownloadRowModel {
         return tone ? `var(--status-${tone.name}, var(--fg-secondary))` : undefined;
     }
 
+    public get progress(): number | null {
+        return this.download.telemetry.totalBytes === null ? null : this.download.progress;
+    }
+
     public get showsProgressRing(): boolean {
         return this.presentation.phaseSymbol === null && this.download.phase.isTransferring;
     }
