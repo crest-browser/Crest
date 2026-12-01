@@ -50,20 +50,20 @@ public sealed partial class SelectionMenuAction {
             if (durable.Length > 0)
                 turn.TryCommit(new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable), announces: false);
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
-            if (current.Length > 0) turn.Request(new UnloadHostTabs(current));
+            if (current.Length > 0) turn.UnloadTabs(subject.Scope, current);
             turn.Request(new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
         });
 
     /// Archives the picked open tabs after preparing their pages for dismissal.
-    public static readonly SelectionMenuAction Archive = Committing(name: "archive", MenuLabel.ArchiveSelectedTabs,
+    public static readonly SelectionMenuAction Archive = Dismissing(name: "archive", MenuLabel.ArchiveSelectedTabs,
         symbol: "archivebox", subject => new CloseTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone, hasShortcut: true);
+        isDestructive: false);
 
     /// Deletes the picked tabs, including their saved or pinned records, after
     /// preparing their pages for dismissal.
-    public static readonly SelectionMenuAction Delete = Committing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
+    public static readonly SelectionMenuAction Delete = Dismissing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
         subject => new DeleteTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone, isDestructive: true, hasShortcut: true);
+        isDestructive: true);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
         symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId), offers: HoldsTabsAlone);

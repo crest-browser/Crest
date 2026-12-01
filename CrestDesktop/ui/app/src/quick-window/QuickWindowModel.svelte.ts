@@ -20,6 +20,7 @@ import {
     readEnginePresentation,
     ReleaseQuickWindowPage,
     RememberQuickWindowSpace,
+    SpacePickerLabel,
     type SpaceState,
     SpaceWell,
     TabPlacement,
@@ -88,9 +89,6 @@ interface QuickWindowClose {
  */
 export class QuickWindowModel {
     // #region Static Variables
-
-    /** What Open In names where the page is private browsing's. */
-    public static readonly privateBrowsing = "Private Browsing";
 
     private static readonly text = TextFormat.shared;
     private static readonly handoffTimeout = 10_000;
@@ -245,7 +243,12 @@ export class QuickWindowModel {
 
     /** What Open In names: the Space the page would be kept in. */
     public get destination(): string {
-        return this.space?.settings.name ?? QuickWindowModel.privateBrowsing;
+        return this.space?.settings.name ?? SpacePickerLabel.space.text;
+    }
+
+    /** The toolbar names a Space when it has one, as BrowserPeekDestinationPrimaryButton does. */
+    public get destinationTitle(): string {
+        return this.space ? this.destinationHelp : PeekLabel.openIn.text;
     }
 
     /** Open In's help, naming the Space. */

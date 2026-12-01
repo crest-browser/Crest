@@ -127,6 +127,18 @@ internal sealed class MenuTurn {
 
     #region Actions - Platform
 
+    /// Unloads the tabs' pages, leaving their shown cards selected. On a
+    /// platform that owns tab dismissal its page host handles the unload.
+    internal void UnloadTabs(MenuSpace scope, IReadOnlyList<Guid> tabIds) {
+        if (!scope.Platform.Tabs.ManagesTabPageResidency) {
+            Request(new UnloadHostTabs(tabIds));
+            return;
+        }
+        var tabs = tabIds.ToHashSet();
+        App.Device.HoldUnloaded(scope.WorkspaceId, scope.Space, tabs, Changes);
+        App.Pages.UnloadTabs(scope.WorkspaceId, scope.Space.Id, tabs, new PageTurn(Changes, App.Issue, App.ClosePreparations));
+    }
+
     /// Asks the window that chose the row, or the application when no window
     /// did, to perform `action`.
     internal void Request(PlatformAction action) => Changes.Publish(new PlatformActionRequested(WindowId, action));

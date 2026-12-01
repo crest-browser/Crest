@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xad, 0x34, 0x09, 0x81, 0x21, 0x8f, 0x30, 0x7b, 0x71, 0x7e, 0xc1, 0x6c, 0x22, 0x69, 0x09, 0x90, 0x38, 0xb5, 0xc6, 0x2b, 0xe4, 0x98, 0x50, 0x1b, 0x7c, 0xb4, 0x05, 0xb7, 0x68, 0x46, 0x8c, 0x6e
+        0x01, 0x58, 0x2f, 0xa1, 0x2c, 0xd9, 0x25, 0x37, 0x66, 0x32, 0x3a, 0x29, 0x6e, 0x49, 0x3c, 0xe1, 0x42, 0xce, 0x36, 0x45, 0x33, 0x65, 0x54, 0xcc, 0x15, 0x40, 0x6e, 0xa3, 0x75, 0xdc, 0xa9, 0xde
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -14884,7 +14884,7 @@ public static class ContractCodec {
 
     public static DownloadRowPresentation ReadDownloadRowPresentation(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new DownloadRowPresentation(
+        var value = new DownloadRowPresentation(
             ReadDownloadState(reader),
             ReadDownloadFileKind(reader),
             reader.ReadPresence() ? (string?)reader.ReadString() : null,
@@ -14901,6 +14901,8 @@ public static class ContractCodec {
             ReadDownloadRowAction(reader),
             reader.ReadList(() => ReadDownloadDestination(reader)),
             reader.ReadPresence() ? (DownloadDestination?)ReadDownloadDestination(reader) : null);
+        _ = reader.ReadPresence() ? (DownloadDestination?)ReadDownloadDestination(reader) : null;
+        return value;
     }
 
     public static void WriteDownloadRowPresentation(WireWriter writer, DownloadRowPresentation value) {
@@ -14947,6 +14949,12 @@ public static class ContractCodec {
         if (value.PrimaryDestination is { } presentPrimaryDestination) {
             writer.WritePresence(true);
             WriteDownloadDestination(writer, presentPrimaryDestination);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.DirectFinishedDestination is { } presentDirectFinishedDestination) {
+            writer.WritePresence(true);
+            WriteDownloadDestination(writer, presentDirectFinishedDestination);
         } else {
             writer.WritePresence(false);
         }
@@ -30846,6 +30854,7 @@ public static class ContractCodec {
         _ = reader.ReadBool();
         _ = reader.ReadList(() => reader.ReadGuid());
         _ = reader.ReadList(() => reader.ReadDouble());
+        _ = reader.ReadList(() => reader.ReadGuid());
         return value;
     }
 
@@ -30871,6 +30880,10 @@ public static class ContractCodec {
         writer.WriteCount(value.ColumnShares.Count);
         foreach (var itemColumnShares in value.ColumnShares) {
             writer.WriteDouble(itemColumnShares);
+        }
+        writer.WriteCount(value.HeldUnloadedTabIds.Count);
+        foreach (var itemHeldUnloadedTabIds in value.HeldUnloadedTabIds) {
+            writer.WriteGuid(itemHeldUnloadedTabIds);
         }
     }
 
@@ -34658,6 +34671,7 @@ public static class ContractCodec {
             reader.ReadGuid(),
             reader.ReadGuid(),
             ReadInterfaceLayoutDirection(reader),
+            reader.ReadBool(),
             reader.ReadBool());
     }
 
@@ -34670,6 +34684,7 @@ public static class ContractCodec {
         writer.WriteGuid(value.TabId);
         WriteInterfaceLayoutDirection(writer, value.LayoutDirection);
         writer.WriteBool(value.IsShared);
+        writer.WriteBool(value.IsNativeResident);
     }
 
     public static TabCopied ReadTabCopied(WireReader reader) {
@@ -34759,7 +34774,8 @@ public static class ContractCodec {
             reader.ReadGuid(),
             reader.ReadGuid(),
             reader.ReadGuid(),
-            ReadTabMenuAction(reader));
+            ReadTabMenuAction(reader),
+            reader.ReadBool());
     }
 
     public static void WriteTabMenuChoice(WireWriter writer, TabMenuChoice value) {
@@ -34769,6 +34785,7 @@ public static class ContractCodec {
         writer.WriteGuid(value.SpaceId);
         writer.WriteGuid(value.TabId);
         WriteTabMenuAction(writer, value.Action);
+        writer.WriteBool(value.IsNativeResident);
     }
 
     public static TabPagePutAway ReadTabPagePutAway(WireReader reader) {

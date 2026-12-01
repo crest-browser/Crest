@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xad, 0x34, 0x09, 0x81, 0x21, 0x8f, 0x30, 0x7b, 0x71, 0x7e, 0xc1, 0x6c, 0x22, 0x69, 0x09, 0x90, 0x38, 0xb5, 0xc6, 0x2b, 0xe4, 0x98, 0x50, 0x1b, 0x7c, 0xb4, 0x05, 0xb7, 0x68, 0x46, 0x8c, 0x6e
+        0x01, 0x58, 0x2f, 0xa1, 0x2c, 0xd9, 0x25, 0x37, 0x66, 0x32, 0x3a, 0x29, 0x6e, 0x49, 0x3c, 0xe1, 0x42, 0xce, 0x36, 0x45, 0x33, 0x65, 0x54, 0xcc, 0x15, 0x40, 0x6e, 0xa3, 0x75, 0xdc, 0xa9, 0xde
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -12687,7 +12687,14 @@ extension DownloadRowPresentation {
         } else {
             primaryDestination = nil
         }
-        self.init(download: download, fileKind: fileKind, phaseSymbol: phaseSymbol, phaseTone: phaseTone, statusText: statusText, primaryText: primaryText, secondaryText: secondaryText, primaryNeedsAttention: primaryNeedsAttention, secondaryNeedsAttention: secondaryNeedsAttention, allowsInlineLayout: allowsInlineLayout, accessibilityLabel: accessibilityLabel, accessibilitySummary: accessibilitySummary, secondaryAction: secondaryAction, primaryAction: primaryAction, finishedDestinations: finishedDestinations, primaryDestination: primaryDestination)
+        let directFinishedDestination: DownloadDestination?
+        if try reader.readPresence() {
+            let directFinishedDestinationValue = try DownloadDestination(from: &reader)
+            directFinishedDestination = directFinishedDestinationValue
+        } else {
+            directFinishedDestination = nil
+        }
+        self.init(download: download, fileKind: fileKind, phaseSymbol: phaseSymbol, phaseTone: phaseTone, statusText: statusText, primaryText: primaryText, secondaryText: secondaryText, primaryNeedsAttention: primaryNeedsAttention, secondaryNeedsAttention: secondaryNeedsAttention, allowsInlineLayout: allowsInlineLayout, accessibilityLabel: accessibilityLabel, accessibilitySummary: accessibilitySummary, secondaryAction: secondaryAction, primaryAction: primaryAction, finishedDestinations: finishedDestinations, primaryDestination: primaryDestination, directFinishedDestination: directFinishedDestination)
     }
 }
 
@@ -33685,7 +33692,14 @@ extension ShownCards {
             let columnSharesElement = try reader.readDouble()
             columnShares.append(columnSharesElement)
         }
-        self.init(spaceID: spaceID, tabIDs: tabIDs, splitGroupID: splitGroupID, canClearOthers: canClearOthers, focusedDeck: focusedDeck, columnShares: columnShares)
+        let heldUnloadedTabIDsCount = try reader.readCount()
+        var heldUnloadedTabIDs: [UUID] = []
+        heldUnloadedTabIDs.reserveCapacity(heldUnloadedTabIDsCount)
+        for _ in 0..<heldUnloadedTabIDsCount {
+            let heldUnloadedTabIDsElement = try reader.readUUID()
+            heldUnloadedTabIDs.append(heldUnloadedTabIDsElement)
+        }
+        self.init(spaceID: spaceID, tabIDs: tabIDs, splitGroupID: splitGroupID, canClearOthers: canClearOthers, focusedDeck: focusedDeck, columnShares: columnShares, heldUnloadedTabIDs: heldUnloadedTabIDs)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -33708,6 +33722,10 @@ extension ShownCards {
         writer.writeCount(columnShares.count)
         for element0 in columnShares {
             writer.writeDouble(element0)
+        }
+        writer.writeCount(heldUnloadedTabIDs.count)
+        for element0 in heldUnloadedTabIDs {
+            writer.writeUUID(element0)
         }
     }
 }
@@ -38499,7 +38517,8 @@ extension TabContextMenu {
         let tabID = try reader.readUUID()
         let layoutDirection = try InterfaceLayoutDirection(from: &reader)
         let isShared = try reader.readBool()
-        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, tabID: tabID, layoutDirection: layoutDirection, isShared: isShared)
+        let isNativeResident = try reader.readBool()
+        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, tabID: tabID, layoutDirection: layoutDirection, isShared: isShared, isNativeResident: isNativeResident)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -38509,6 +38528,7 @@ extension TabContextMenu {
         writer.writeUUID(tabID)
         layoutDirection.encode(into: &writer)
         writer.writeBool(isShared)
+        writer.writeBool(isNativeResident)
     }
 
     func encodeQuery(into writer: inout WireWriter) {
@@ -38610,7 +38630,8 @@ extension TabMenuChoice {
         let spaceID = try reader.readUUID()
         let tabID = try reader.readUUID()
         let action = try TabMenuAction(from: &reader)
-        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, action: action)
+        let isNativeResident = try reader.readBool()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, action: action, isNativeResident: isNativeResident)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -38618,6 +38639,7 @@ extension TabMenuChoice {
         writer.writeUUID(spaceID)
         writer.writeUUID(tabID)
         action.encode(into: &writer)
+        writer.writeBool(isNativeResident)
     }
 }
 

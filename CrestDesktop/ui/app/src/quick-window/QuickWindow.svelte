@@ -86,7 +86,7 @@
         >
             <button
                 class="peek-open-in"
-                aria-label={model.destinationHelp}
+                aria-label={PeekLabel.openIn.text}
                 {...{ "aria-description": model.destination }}
                 title={model.destinationHelp}
                 disabled={!model.canKeep}
@@ -100,9 +100,9 @@
                         size={DesignGlyph.paletteIntent.size}
                     />
                 {:else}
-                    <SymbolIcon name="eyeglasses" size={DesignGlyph.paletteResult.size} />
+                    <SymbolIcon name="square.grid.2x2" size={DesignGlyph.paletteIntent.size} />
                 {/if}
-                <span class="quick-destination-title">{model.destinationHelp}</span>
+                <span class="quick-destination-title">{model.destinationTitle}</span>
             </button>
             {#if space}
                 <span class="peek-destination-separator" aria-hidden="true"></span>

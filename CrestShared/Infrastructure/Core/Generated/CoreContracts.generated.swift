@@ -6462,6 +6462,7 @@ struct DownloadRowPresentation: Equatable, Sendable {
     let primaryAction: DownloadRowAction
     let finishedDestinations: [DownloadDestination]
     let primaryDestination: DownloadDestination?
+    let directFinishedDestination: DownloadDestination?
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -12234,6 +12235,7 @@ struct ShownCards: Equatable, Sendable {
     let canClearOthers: Bool
     let focusedDeck: [UUID]
     let columnShares: [Double]
+    let heldUnloadedTabIDs: [UUID]
 }
 
 struct ShownTab: Equatable, Sendable {
@@ -13579,6 +13581,7 @@ struct TabContextMenu: Query, Equatable, Sendable {
     let tabID: UUID
     let layoutDirection: InterfaceLayoutDirection
     let isShared: Bool
+    let isNativeResident: Bool
 }
 
 struct TabCopied: CoreChange, Equatable, Sendable {
@@ -13614,6 +13617,7 @@ struct TabMenuChoice: Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let action: TabMenuAction
+    let isNativeResident: Bool
 }
 
 struct TabPagePutAway: CoreChange, Equatable, Sendable {

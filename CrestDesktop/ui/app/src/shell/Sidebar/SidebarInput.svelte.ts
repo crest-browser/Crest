@@ -200,12 +200,12 @@ export class SidebarInput {
             event.stopPropagation();
         };
         const pointer = (event: PointerEvent): void => {
-            if (
-                event.target instanceof Element &&
-                this.sidebar.element?.contains(event.target) &&
-                this.sidebar.elements.contains(event.target)
-            )
-                return;
+            if (event.target instanceof Element) {
+                // Menu choices and their modal questions act on the current picks.
+                if (event.target.closest('[role="menu"], [aria-modal="true"]')) return;
+                if (this.sidebar.element?.contains(event.target) && this.sidebar.elements.contains(event.target))
+                    return;
+            }
             const current = this.sidebar.selection.current;
             if (current.items.size || current.engaged) this.sidebar.selection.clear();
         };

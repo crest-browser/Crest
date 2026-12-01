@@ -22,7 +22,7 @@ final class CoreReadModelTests: XCTestCase {
             cards: [
                 ShownCards(
                     spaceID: UUID(), tabIDs: [UUID(), UUID()], splitGroupID: UUID(), canClearOthers: false,
-                    focusedDeck: [], columnShares: [])
+                    focusedDeck: [], columnShares: [], heldUnloadedTabIDs: [])
             ],
             unavailableCommands: [.duplicateTab, .archiveTab])
         let model = WindowStateModel(value)

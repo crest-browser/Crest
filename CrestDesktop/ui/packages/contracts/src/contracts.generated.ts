@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xad, 0x34, 0x09, 0x81, 0x21, 0x8f, 0x30, 0x7b, 0x71, 0x7e, 0xc1, 0x6c, 0x22, 0x69, 0x09, 0x90, 0x38, 0xb5, 0xc6, 0x2b, 0xe4, 0x98, 0x50, 0x1b, 0x7c, 0xb4, 0x05, 0xb7, 0x68, 0x46, 0x8c, 0x6e);
+export const fingerprint = Uint8Array.of(0x01, 0x58, 0x2f, 0xa1, 0x2c, 0xd9, 0x25, 0x37, 0x66, 0x32, 0x3a, 0x29, 0x6e, 0x49, 0x3c, 0xe1, 0x42, 0xce, 0x36, 0x45, 0x33, 0x65, 0x54, 0xcc, 0x15, 0x40, 0x6e, 0xa3, 0x75, 0xdc, 0xa9, 0xde);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -15473,6 +15473,7 @@ export interface DownloadRowPresentation {
     readonly primaryAction: DownloadRowAction;
     readonly finishedDestinations: readonly DownloadDestination[];
     readonly primaryDestination: DownloadDestination | null;
+    readonly directFinishedDestination: DownloadDestination | null;
 }
 export const DownloadRowPresentationStatics = Object.freeze({
     inlineMinimumWidth: 360,
@@ -23836,6 +23837,7 @@ export interface ShownCards {
     readonly canClearOthers: boolean;
     readonly focusedDeck: readonly string[];
     readonly columnShares: readonly number[];
+    readonly heldUnloadedTabIds: readonly string[];
 }
 
 export interface ShownTab {
@@ -25419,6 +25421,7 @@ export interface TabContextMenu {
     readonly tabId: string;
     readonly layoutDirection: InterfaceLayoutDirection;
     readonly isShared: boolean;
+    readonly isNativeResident: boolean;
 }
 export function TabContextMenu(fields: Omit<TabContextMenu, "$kind">): TabContextMenu {
     return { $kind: "TabContextMenu", ...fields };
@@ -25470,6 +25473,7 @@ export interface TabMenuChoice {
     readonly spaceId: string;
     readonly tabId: string;
     readonly action: TabMenuAction;
+    readonly isNativeResident: boolean;
 }
 export function TabMenuChoice(fields: Omit<TabMenuChoice, "$kind">): TabMenuChoice {
     return { $kind: "TabMenuChoice", ...fields };
@@ -40757,7 +40761,8 @@ export function readDownloadRowPresentation(reader: WireReader): DownloadRowPres
     const primaryAction = readDownloadRowAction(reader);
     const finishedDestinations = reader.readList(() => readDownloadDestination(reader));
     const primaryDestination = (reader.readPresence() ? readDownloadDestination(reader) : null);
-    return { download, fileKind, phaseSymbol, phaseTone, statusText, primaryText, secondaryText, primaryNeedsAttention, secondaryNeedsAttention, allowsInlineLayout, accessibilityLabel, accessibilitySummary, secondaryAction, primaryAction, finishedDestinations, primaryDestination };
+    const directFinishedDestination = (reader.readPresence() ? readDownloadDestination(reader) : null);
+    return { download, fileKind, phaseSymbol, phaseTone, statusText, primaryText, secondaryText, primaryNeedsAttention, secondaryNeedsAttention, allowsInlineLayout, accessibilityLabel, accessibilitySummary, secondaryAction, primaryAction, finishedDestinations, primaryDestination, directFinishedDestination };
 }
 
 export function readDownloadStarted(reader: WireReader): DownloadStarted {
@@ -52997,7 +53002,8 @@ export function readShownCards(reader: WireReader): ShownCards {
     const canClearOthers = reader.readBool();
     const focusedDeck = reader.readList(() => reader.readGuid());
     const columnShares = reader.readList(() => reader.readDouble());
-    return { spaceId, tabIds, splitGroupId, canClearOthers, focusedDeck, columnShares };
+    const heldUnloadedTabIds = reader.readList(() => reader.readGuid());
+    return { spaceId, tabIds, splitGroupId, canClearOthers, focusedDeck, columnShares, heldUnloadedTabIds };
 }
 export function writeShownCards(writer: WireWriter, value: ShownCards): void {
     writer.writeGuid(value.spaceId);
@@ -53019,6 +53025,10 @@ export function writeShownCards(writer: WireWriter, value: ShownCards): void {
     writer.writeCount(value.columnShares.length);
     for (const columnSharesItem of value.columnShares) {
         writer.writeDouble(columnSharesItem);
+    }
+    writer.writeCount(value.heldUnloadedTabIds.length);
+    for (const heldUnloadedTabIdsItem of value.heldUnloadedTabIds) {
+        writer.writeGuid(heldUnloadedTabIdsItem);
     }
 }
 
@@ -55895,7 +55905,8 @@ export function readTabContextMenu(reader: WireReader): TabContextMenu {
     const tabId = reader.readGuid();
     const layoutDirection = readInterfaceLayoutDirection(reader);
     const isShared = reader.readBool();
-    return { $kind: "TabContextMenu", workspaceId, windowId, spaceId, tabId, layoutDirection, isShared };
+    const isNativeResident = reader.readBool();
+    return { $kind: "TabContextMenu", workspaceId, windowId, spaceId, tabId, layoutDirection, isShared, isNativeResident };
 }
 export function writeTabContextMenu(writer: WireWriter, value: TabContextMenu): void {
     writer.writeGuid(value.workspaceId);
@@ -55904,6 +55915,7 @@ export function writeTabContextMenu(writer: WireWriter, value: TabContextMenu): 
     writer.writeGuid(value.tabId);
     writeInterfaceLayoutDirection(writer, value.layoutDirection);
     writer.writeBool(value.isShared);
+    writer.writeBool(value.isNativeResident);
 }
 
 export function readTabCopied(reader: WireReader): TabCopied {
@@ -55972,13 +55984,15 @@ export function readTabMenuChoice(reader: WireReader): TabMenuChoice {
     const spaceId = reader.readGuid();
     const tabId = reader.readGuid();
     const action = readTabMenuAction(reader);
-    return { $kind: "TabMenuChoice", workspaceId, spaceId, tabId, action };
+    const isNativeResident = reader.readBool();
+    return { $kind: "TabMenuChoice", workspaceId, spaceId, tabId, action, isNativeResident };
 }
 export function writeTabMenuChoice(writer: WireWriter, value: TabMenuChoice): void {
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.tabId);
     writeTabMenuAction(writer, value.action);
+    writer.writeBool(value.isNativeResident);
 }
 
 export function readTabPagePutAway(reader: WireReader): TabPagePutAway {

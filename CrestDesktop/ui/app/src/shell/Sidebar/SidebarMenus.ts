@@ -13,6 +13,7 @@ import {
     TabContextMenu,
 } from "@crest/contracts";
 
+import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
 import { PageTabSharing } from "../TabStatus/PageTabSharing.svelte";
@@ -55,11 +56,12 @@ export class SidebarMenus {
         const { workspaceId, windowId } = this.session;
         const layoutDirection = this.presenter.layoutDirection;
         const isShared = PageTabSharing.shared.tabTakesPart(this.session, tabId);
+        const isNativeResident = residentNativeTabs.has(tabId);
         this.row(
             event,
             spaceId,
             SidebarItem.tab(tabId),
-            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared }),
+            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared, isNativeResident }),
         );
     }
 

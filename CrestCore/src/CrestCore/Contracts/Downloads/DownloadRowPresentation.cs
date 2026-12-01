@@ -30,6 +30,14 @@ public sealed record DownloadRowPresentation(
 
     #endregion
 
+    #region Variables
+
+    /// A finished file's only destination is its row's direct action.
+    [Resolved]
+    public DownloadDestination? DirectFinishedDestination => FinishedDestinations.Count == 1 ? FinishedDestinations[0] : null;
+
+    #endregion
+
     #region Actions - Presentation
 
     /// Resolves what a row shows for `download` on `platform`.
