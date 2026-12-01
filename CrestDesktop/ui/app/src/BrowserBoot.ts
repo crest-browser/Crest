@@ -3,10 +3,8 @@ import {
     AdoptLegacySession,
     AdoptSetupCompletion,
     type AppConfiguration,
-    BorrowSpace,
     CatchUp,
     type Change,
-    CloseWorkspace,
     DevicePlatform,
     EngineCapability,
     EngineKind,
@@ -19,6 +17,7 @@ import {
     LaunchWindows,
     LookTiles,
     NativeView,
+    OpenBorrowedWindow,
     OpenPrivateWindowWorkspace,
     OpenWindow,
     OpenWorkspace,
@@ -121,6 +120,7 @@ export class BrowserBoot {
     private readonly bridgeUrl: string;
     private readonly closing = { current: false };
     private startupPrivateCore: CrestCore | null = null;
+    private startupBorrowedCore: Promise<CrestCore> | null = null;
 
     /** The interface runs on Windows, whose keys and rules the core keeps apart from the Mac's. */
     private readonly configuration: AppConfiguration = {
@@ -174,7 +174,13 @@ export class BrowserBoot {
     private async closeTransientFrame(shell: ShellTransport, hello: ShellHello): Promise<void> {
         if (this.closing.current) return;
         this.closing.current = true;
-        await WindowClosing.endPrivateBrowsing(shell, this.startupPrivateCore, hello.window.toLowerCase());
+        const windowId = hello.window.toLowerCase();
+        if (this.startupBorrowedCore) {
+            const core = await this.startupBorrowedCore.catch(() => null);
+            await WindowClosing.endBorrowedBrowsing(shell, core, windowId);
+            return;
+        }
+        await WindowClosing.endPrivateBrowsing(shell, this.startupPrivateCore, windowId);
     }
 
     private async startSession(
@@ -217,7 +223,9 @@ export class BrowserBoot {
             // at the recovery view, as the Mac's does.
             const configuration = { ...this.configuration, storageDirectory: `${hello.userData}\\Crest` };
             try {
-                core = await CrestCore.start(shell, configuration);
+                const starting = CrestCore.start(shell, configuration);
+                if (blank) this.startupBorrowedCore = starting;
+                core = await starting;
             } catch (error: unknown) {
                 throw SessionStartupFailure.of(error, shell, configuration);
             }
@@ -304,11 +312,6 @@ export class BrowserBoot {
             : (development?.open(core) ?? this.openWorkspace(core, workspaceKind)));
         const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
-        // A Quick Window browses the workspace of the page it came from.
-        const workspaceId =
-            blank && shell
-                ? await this.openBorrowedWindow(core, shell, windowId, workspace.workspaceId, blank)
-                : (quick?.workspaceId ?? workspace.workspaceId);
         // Only a session this launch had to create meets first-run Setup: Windows
         // had no Setup before, so a session it already kept counts as set up. The
         // core adopts this once for the device, and keeps what Setup decides after.
@@ -360,6 +363,10 @@ export class BrowserBoot {
         if (shell && role.opensCoreWindow)
             await QuitPreparation.cancelInterrupted(core, shell, windowId).catch(() => undefined);
         this.requireOpenFrame();
+        // A Quick Window browses the workspace of the page it came from.
+        const workspaceId = blank
+            ? await this.openBorrowedWindow(core, windowId, workspace.workspaceId, blank)
+            : (quick?.workspaceId ?? workspace.workspaceId);
         if (!setup.current && role.opensCoreWindow && !role.borrowsSpace) {
             // Crest's own browser windows are saved windows, which the next launch
             // reopens as they were; the private window and a development window
@@ -416,6 +423,7 @@ export class BrowserBoot {
                       address.has("pageLifecycleSnapshotFixture"),
                   )
                 : null;
+        this.requireOpenFrame();
         const session = new Session({
             core,
             platform: this.configuration.platform,
@@ -565,39 +573,14 @@ export class BrowserBoot {
 
     private async openBorrowedWindow(
         core: CrestCore,
-        shell: ShellTransport,
         windowId: string,
         workspaceId: string,
         blank: ShellBlankWindow,
     ): Promise<string> {
-        let borrowedId: string | undefined;
-        try {
-            // The renderer may have reloaded while the window and its tabs lived on.
-            core.state.apply((await core.query(CatchUp())).changes);
-            const window = core.state.windows.get(windowId);
-            if (window) return window.workspaceId;
-            const opened = await core.send(BorrowSpace({ workspaceId, ...blank }));
-            borrowedId = new OpenedWorkspace().firstIn(opened)?.workspaceId;
-            if (!borrowedId) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
-            await core.send(
-                OpenWindow({
-                    windowId,
-                    workspaceId: borrowedId,
-                    saved: false,
-                    copyingWindowId: null,
-                    showingSpaceId: blank.spaceId,
-                    showingTabs: [],
-                    restoresTabs: false,
-                }),
-            );
-            return borrowedId;
-        } catch (error) {
-            // A Space that disappeared or changed profiles while the window
-            // opened can no longer lend it a workspace.
-            if (borrowedId) await core.send(CloseWorkspace({ workspaceId: borrowedId })).catch(() => undefined);
-            await shell.close();
-            throw error;
-        }
+        const opened = await core.send(OpenBorrowedWindow({ windowId, workspaceId, ...blank }));
+        const borrowed = new OpenedWorkspace().firstIn(opened);
+        if (!borrowed) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
+        return borrowed.workspaceId;
     }
 
     /**

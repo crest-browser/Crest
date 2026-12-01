@@ -5041,6 +5041,10 @@ struct ClickPage: PageRequest, Equatable, Sendable {
     let modifiers: KeyModifiers
 }
 
+struct CloseBorrowedWindow: Intent, WorkspaceIntent, Equatable, Sendable {
+    let windowID: UUID
+}
+
 struct CloseHostWindow: Equatable, Sendable {
 }
 
@@ -8905,6 +8909,13 @@ struct OpenAddress: Intent, SessionIntent, Equatable, Sendable {
 
 struct OpenBlankWindow: Equatable, Sendable {
     let spaceID: UUID?
+}
+
+struct OpenBorrowedWindow: Intent, Equatable, Sendable {
+    let windowID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let profileID: UUID
 }
 
 struct OpenCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
@@ -13794,6 +13805,12 @@ struct WindowBroughtForward: CoreChange, Equatable, Sendable {
 
 struct WindowChanged: CoreChange, Equatable, Sendable {
     let window: WindowState
+}
+
+struct WindowCloseQuits: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let windowID: UUID
 }
 
 struct WindowClosed: CoreChange, Equatable, Sendable {
