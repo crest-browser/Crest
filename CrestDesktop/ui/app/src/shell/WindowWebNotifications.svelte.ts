@@ -95,11 +95,14 @@ export class WindowWebNotifications extends EnginePresentationResponder {
 
     private async reveal(page: PageState): Promise<boolean> {
         const { core, shell } = this.session;
-        const windowId = page.tabId ? page.windowId : this.session.shellWindowId;
-        if (!windowId) return false;
+        const windowId = page.tabId ? page.windowId : null;
+        if (page.tabId && !windowId) return false;
         try {
-            if (page.tabId) await core.send(ShowTab({ windowId, spaceId: page.spaceId, tabId: page.tabId }));
-            return (await shell?.focusWindow(windowId.toUpperCase())) === true;
+            if (windowId && page.tabId) {
+                await core.send(ShowTab({ windowId, spaceId: page.spaceId, tabId: page.tabId }));
+            }
+            const target = windowId !== this.session.windowId ? windowId?.toUpperCase() : undefined;
+            return (await shell?.focusWindow(target)) === true;
         } catch {
             return false;
         }

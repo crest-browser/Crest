@@ -103,13 +103,10 @@ export class PageZoom {
     private follow(shell: ShellTransport, state: CoreState, visible: ReadonlySet<string>): void {
         const defaultFactor = state.pagePreferences.defaultZoom;
         const siteRevision = state.siteZoomRevision;
-        const { role, shellWindowId } = this.session;
+        const { role, windowId } = this.session;
         for (const pageId of this.preferences.keys()) {
             const page = state.pages.get(pageId);
-            if (
-                page?.phase.holdsEnginePage &&
-                (visible.has(pageId) || (page.tabId && page.windowId === shellWindowId))
-            ) {
+            if (page?.phase.holdsEnginePage && (visible.has(pageId) || (page.tabId && page.windowId === windowId))) {
                 continue;
             }
             this.preferences.delete(pageId);
@@ -120,7 +117,7 @@ export class PageZoom {
             if (!page.phase.holdsEnginePage) continue;
             const shown = visible.has(page.id);
             const ownsPage = role.opensCoreWindow
-                ? page.windowId === shellWindowId && (shown || page.tabId !== null)
+                ? page.windowId === windowId && (shown || page.tabId !== null)
                 : shown;
             if (!shown && !ownsPage) continue;
             const previewsViewport = ownsPage && this.developerTools.previewsViewport(page.id);
