@@ -45,11 +45,12 @@ export class HandedAddresses {
         void this.shell
             .takeWindowOpens()
             .then((urls) => {
-                if (!listening) return;
-                this.enqueue(urls);
-                this.shell.onOpenAddresses = this.hears;
+                if (listening) this.enqueue(urls);
             })
-            .catch(console.error);
+            .catch(console.error)
+            .finally(() => {
+                if (listening) this.shell.onOpenAddresses = this.hears;
+            });
         return (): void => {
             listening = false;
             if (this.shell.onOpenAddresses === this.hears) this.shell.onOpenAddresses = undefined;
