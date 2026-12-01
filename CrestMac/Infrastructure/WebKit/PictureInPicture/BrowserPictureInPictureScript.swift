@@ -147,7 +147,14 @@ enum BrowserPictureInPictureScript {
           });
           const settle = (request, succeeded) => {
             request.settled = true;
-            if (request.cancelled || automatic !== request) {
+            if (automatic !== request) {
+              // A timed-out request has no outcome to report. If WebKit
+              // still floated its video, return it unless a newer request
+              // already owns that video.
+              if (succeeded && automatic?.video !== request.video) request.video.webkitSetPresentationMode('inline');
+              return;
+            }
+            if (request.cancelled) {
               if (succeeded) request.video.webkitSetPresentationMode('inline');
               succeeded = false;
             }
@@ -159,9 +166,17 @@ enum BrowserPictureInPictureScript {
             const request = automatic;
             if (request?.requestID !== requestID) return false;
             request.cancelled = true;
-            if (isActive(request.video)) request.video.webkitSetPresentationMode('inline');
-            if (request.settled) settle(request, false);
+            if (request.settled) settle(request, true);
+            else if (isActive(request.video)) request.video.webkitSetPresentationMode('inline');
             return true;
+          };
+          const retire = requestID => {
+            const request = automatic;
+            if (request?.requestID !== requestID) return;
+            automatic = null;
+            // A manual presentation may have reached the same video while
+            // the automatic request was still pending.
+            if (request.settled && isActive(request.video)) request.video.webkitSetPresentationMode('inline');
           };
           const enter = (expectedDocumentID, videoID, requestID, includesMuted) => {
             if (expectedDocumentID !== documentID || document.pictureInPictureElement
@@ -292,7 +307,7 @@ enum BrowserPictureInPictureScript {
           mutationObserver.observe(document, { childList: true, subtree: true });
           discover(document);
           updateObservation();
-          globalThis.__crestPictureInPicture = Object.freeze({ enter, cancel, snapshot,
+          globalThis.__crestPictureInPicture = Object.freeze({ enter, cancel, retire, snapshot,
             emit() { lastState = ''; publish(true); } });
           if (window !== top) parent.postMessage({ crestPiPFrame: 'interest', interested: false }, '*');
           schedule();
