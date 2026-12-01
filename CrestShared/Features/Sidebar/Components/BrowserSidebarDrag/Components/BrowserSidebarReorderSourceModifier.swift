@@ -211,17 +211,20 @@ final class BrowserSidebarReorderInputSession {
             return
         }
         liftSessionToken = nil
-        // A single tab's destination row is ready in the same update as the
-        // core commit. Reveal it as the drag gap closes.
-        let liftedItem = state.lift?.item
-        let settlesImmediately =
-            state.resolvedTarget != nil && liftedItem?.id.tabID != nil && liftedItem?.selection == nil
+        let presentation = state.prepareLanding()
         // Commit once while the native release event still supplies tear-off coordinates.
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            guard let drop = state.end(retainingPreview: !settlesImmediately) else { return }
-            reorder.commit(drop)
+            if let drop = state.end() {
+                guard let receipt = reorder.commit(drop), let presentation else { return }
+                state.land(presentation, receipt: receipt)
+            } else if let presentation {
+                state.land(
+                    presentation,
+                    receipt: BrowserSidebarDropReceipt(
+                        assignment: presentation.item.spaceAssignment, rows: presentation.item.selectionRowIDs))
+            }
         }
     }
 

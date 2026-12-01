@@ -15,7 +15,7 @@ struct BrowserMobileReorderDropTarget: UIViewRepresentable {
 
     func updateUIView(_ view: BrowserMobileReorderDropView, context: Context) {
         view.state = reorder.state
-        view.commit = reorder.commit
+        view.commit = { _ = reorder.commit($0) }
         view.globalOrigin = origin
     }
 }

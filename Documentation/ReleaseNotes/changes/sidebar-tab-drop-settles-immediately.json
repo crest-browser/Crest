@@ -3,7 +3,7 @@
     {
       "id": "sidebar-tab-drop-settles-immediately",
       "category": "fixed",
-      "message": "Sidebar tabs settle into place as soon as you drop them.",
+      "message": "Tabs, selections, and folders start moving into place as soon as you drop them in the sidebar.",
       "platforms": ["mac"]
     }
   ]

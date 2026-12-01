@@ -8,8 +8,6 @@ import Observation
 final class BrowserDragPreviewWindowPresentation {
     var content: BrowserDragPreviewWindowContent
     var canvasFrame: CGRect
-    @ObservationIgnored var onSidebarLandingComplete: (UUID) -> Void = { _ in }
-    @ObservationIgnored var onSidebarLandingArrived: (UUID) -> Void = { _ in }
 
     init(content: BrowserDragPreviewWindowContent, canvasFrame: CGRect) {
         self.content = content
