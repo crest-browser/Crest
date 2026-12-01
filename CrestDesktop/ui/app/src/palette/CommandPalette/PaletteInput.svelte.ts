@@ -140,7 +140,7 @@ export class PaletteInput implements PaletteField {
 
     private press(key: SpecialKey, event: KeyboardEvent): boolean {
         if (key === SpecialKey.tab) {
-            if (event.shiftKey || !this.offers.present(this.model.tab)) return false;
+            if (event.shiftKey || (this.model.hasCurrentFrame && !this.offers.present(this.model.tab))) return false;
             this.model.pressTab();
             return true;
         }

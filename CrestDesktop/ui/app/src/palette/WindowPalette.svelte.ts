@@ -224,9 +224,9 @@ export class WindowPalette implements PaletteHost {
         this.returnFocus = null;
         requestAnimationFrame(() => {
             if (this.model) return;
-            if (previous?.isConnected && previous !== document.body && !previous.closest("[inert]"))
-                previous.focus({ preventScroll: true });
-            else ShownPage.focus();
+            const restorable = previous?.isConnected && previous !== document.body && !previous.closest("[inert]");
+            if (restorable) previous.focus({ preventScroll: true });
+            if (!restorable || document.activeElement !== previous) ShownPage.focus();
         });
     }
 

@@ -154,7 +154,7 @@ export class PaletteOverlay {
 
     /** Lets Escape dismiss the palette when a control other than the field holds focus. */
     public keyDown(event: KeyboardEvent): void {
-        if (event.defaultPrevented || !SpecialKey.escape.matches(event)) return;
+        if (event.defaultPrevented || event.isComposing || !SpecialKey.escape.matches(event)) return;
         event.preventDefault();
         event.stopPropagation();
         this.props.model.dismiss();
