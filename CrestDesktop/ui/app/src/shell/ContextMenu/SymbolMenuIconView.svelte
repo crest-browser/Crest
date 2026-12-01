@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { SymbolMenuIcon } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
 
@@ -7,4 +8,4 @@
     let { icon }: { icon: SymbolMenuIcon } = $props();
 </script>
 
-<SymbolIcon name={icon.symbol} size={14} />
+<SymbolIcon name={icon.symbol} role={glyphs.menu} />

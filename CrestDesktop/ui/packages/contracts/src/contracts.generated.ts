@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x4e, 0xa3, 0x7b, 0x91, 0xf5, 0x1e, 0xbb, 0xc5, 0x19, 0xb4, 0xe4, 0xfe, 0x3d, 0x6d, 0xef, 0x1b, 0xe3, 0x65, 0x87, 0x76, 0x9c, 0xbf, 0x49, 0x4d, 0x01, 0x81, 0x5b, 0x55, 0x90, 0xe6, 0xde, 0x18);
+export const fingerprint = Uint8Array.of(0xb9, 0xda, 0x3a, 0x06, 0x6e, 0x45, 0x9a, 0x0f, 0xd0, 0x30, 0xde, 0x44, 0xcd, 0x0b, 0x30, 0xef, 0x49, 0xd4, 0xcf, 0xa0, 0xbb, 0x87, 0xa0, 0x1b, 0x7d, 0xc0, 0x39, 0x6a, 0xbf, 0x82, 0x6d, 0x8c);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3529,14 +3529,20 @@ export interface DesignBrandTheme {
     readonly name: string;
     readonly light: DesignRgb;
     readonly dark: DesignRgb;
+    readonly lightAlpha: number;
+    readonly darkAlpha: number;
 }
 
-const DesignBrandTheme_Accent: DesignBrandTheme = Object.freeze({ tag: 0, name: "accent", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 79, green: 142, blue: 224 }) });
-const DesignBrandTheme_AccentText: DesignBrandTheme = Object.freeze({ tag: 1, name: "accentText", light: Object.freeze({ red: 34, green: 92, blue: 172 }), dark: Object.freeze({ red: 122, green: 170, blue: 235 }) });
-const DesignBrandTheme_Action: DesignBrandTheme = Object.freeze({ tag: 2, name: "action", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 43, green: 108, blue: 196 }) });
-const DesignBrandTheme_Canvas: DesignBrandTheme = Object.freeze({ tag: 3, name: "canvas", light: Object.freeze({ red: 251, green: 245, blue: 230 }), dark: Object.freeze({ red: 24, green: 22, blue: 18 }) });
-const DesignBrandTheme_Surface: DesignBrandTheme = Object.freeze({ tag: 4, name: "surface", light: Object.freeze({ red: 255, green: 253, blue: 247 }), dark: Object.freeze({ red: 40, green: 37, blue: 31 }) });
-const DesignBrandTheme_Label: DesignBrandTheme = Object.freeze({ tag: 5, name: "label", light: Object.freeze({ red: 138, green: 106, blue: 34 }), dark: Object.freeze({ red: 242, green: 193, blue: 78 }) });
+const DesignBrandTheme_Accent: DesignBrandTheme = Object.freeze({ tag: 0, name: "accent", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 79, green: 142, blue: 224 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_AccentText: DesignBrandTheme = Object.freeze({ tag: 1, name: "accentText", light: Object.freeze({ red: 34, green: 92, blue: 172 }), dark: Object.freeze({ red: 122, green: 170, blue: 235 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Action: DesignBrandTheme = Object.freeze({ tag: 2, name: "action", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 43, green: 108, blue: 196 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Canvas: DesignBrandTheme = Object.freeze({ tag: 3, name: "canvas", light: Object.freeze({ red: 251, green: 245, blue: 230 }), dark: Object.freeze({ red: 24, green: 22, blue: 18 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Surface: DesignBrandTheme = Object.freeze({ tag: 4, name: "surface", light: Object.freeze({ red: 255, green: 253, blue: 247 }), dark: Object.freeze({ red: 40, green: 37, blue: 31 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Label: DesignBrandTheme = Object.freeze({ tag: 5, name: "label", light: Object.freeze({ red: 138, green: 106, blue: 34 }), dark: Object.freeze({ red: 242, green: 193, blue: 78 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Flyout: DesignBrandTheme = Object.freeze({ tag: 6, name: "flyout", light: Object.freeze({ red: 255, green: 253, blue: 247 }), dark: Object.freeze({ red: 40, green: 37, blue: 31 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_TextDisplay: DesignBrandTheme = Object.freeze({ tag: 7, name: "textDisplay", light: Object.freeze({ red: 23, green: 34, blue: 56 }), dark: Object.freeze({ red: 255, green: 253, blue: 247 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_TextSecondary: DesignBrandTheme = Object.freeze({ tag: 8, name: "textSecondary", light: Object.freeze({ red: 94, green: 92, blue: 88 }), dark: Object.freeze({ red: 186, green: 181, blue: 175 }), lightAlpha: 1, darkAlpha: 1 });
+const DesignBrandTheme_Line: DesignBrandTheme = Object.freeze({ tag: 9, name: "line", light: Object.freeze({ red: 234, green: 223, blue: 198 }), dark: Object.freeze({ red: 255, green: 253, blue: 247 }), lightAlpha: 1, darkAlpha: 0.22 });
 export const DesignBrandTheme = Object.freeze({
     accent: DesignBrandTheme_Accent,
     accentText: DesignBrandTheme_AccentText,
@@ -3544,9 +3550,79 @@ export const DesignBrandTheme = Object.freeze({
     canvas: DesignBrandTheme_Canvas,
     surface: DesignBrandTheme_Surface,
     label: DesignBrandTheme_Label,
-    all: [DesignBrandTheme_Accent, DesignBrandTheme_AccentText, DesignBrandTheme_Action, DesignBrandTheme_Canvas, DesignBrandTheme_Surface, DesignBrandTheme_Label] as readonly DesignBrandTheme[],
+    flyout: DesignBrandTheme_Flyout,
+    textDisplay: DesignBrandTheme_TextDisplay,
+    textSecondary: DesignBrandTheme_TextSecondary,
+    line: DesignBrandTheme_Line,
+    all: [DesignBrandTheme_Accent, DesignBrandTheme_AccentText, DesignBrandTheme_Action, DesignBrandTheme_Canvas, DesignBrandTheme_Surface, DesignBrandTheme_Label, DesignBrandTheme_Flyout, DesignBrandTheme_TextDisplay, DesignBrandTheme_TextSecondary, DesignBrandTheme_Line] as readonly DesignBrandTheme[],
     named(name: string | null | undefined): DesignBrandTheme | undefined {
         return DesignBrandTheme.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignElevation`. Its wire tag is its index in `all`. */
+export interface DesignElevation {
+    readonly tag: number;
+    readonly name: string;
+    readonly color: DesignRgb;
+    readonly opacity: number;
+    readonly radius: number;
+    readonly x: number;
+    readonly y: number;
+    readonly staysUnderReducedTransparency: boolean;
+}
+
+const DesignElevation_Control: DesignElevation = Object.freeze({ tag: 0, name: "control", color: Object.freeze({ red: 23, green: 34, blue: 56 }), opacity: 0.18, radius: 2, x: 0, y: 1, staysUnderReducedTransparency: true });
+const DesignElevation_Lifted: DesignElevation = Object.freeze({ tag: 1, name: "lifted", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.25, radius: 4, x: 0, y: 2, staysUnderReducedTransparency: true });
+const DesignElevation_Handle: DesignElevation = Object.freeze({ tag: 2, name: "handle", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.3, radius: 3, x: 0, y: 1, staysUnderReducedTransparency: true });
+const DesignElevation_HeldHandle: DesignElevation = Object.freeze({ tag: 3, name: "heldHandle", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.4, radius: 6, x: 0, y: 3, staysUnderReducedTransparency: true });
+const DesignElevation_Card: DesignElevation = Object.freeze({ tag: 4, name: "card", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.16, radius: 8, x: 0, y: 3, staysUnderReducedTransparency: true });
+const DesignElevation_Panel: DesignElevation = Object.freeze({ tag: 5, name: "panel", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.16, radius: 14, x: 0, y: 6, staysUnderReducedTransparency: false });
+const DesignElevation_Dragged: DesignElevation = Object.freeze({ tag: 6, name: "dragged", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.22, radius: 10, x: 0, y: 5, staysUnderReducedTransparency: true });
+const DesignElevation_Page: DesignElevation = Object.freeze({ tag: 7, name: "page", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.11, radius: 7, x: 0, y: 2, staysUnderReducedTransparency: false });
+const DesignElevation_FloatingPage: DesignElevation = Object.freeze({ tag: 8, name: "floatingPage", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.32, radius: 24, x: 0, y: 12, staysUnderReducedTransparency: false });
+const DesignElevation_FloatingSidebar: DesignElevation = Object.freeze({ tag: 9, name: "floatingSidebar", color: Object.freeze({ red: 0, green: 0, blue: 0 }), opacity: 0.3, radius: 28, x: 8, y: 8, staysUnderReducedTransparency: false });
+const DesignElevation_Window: DesignElevation = Object.freeze({ tag: 10, name: "window", color: Object.freeze({ red: 23, green: 34, blue: 56 }), opacity: 0.42, radius: 30, x: 0, y: 18, staysUnderReducedTransparency: true });
+export const DesignElevation = Object.freeze({
+    control: DesignElevation_Control,
+    lifted: DesignElevation_Lifted,
+    handle: DesignElevation_Handle,
+    heldHandle: DesignElevation_HeldHandle,
+    card: DesignElevation_Card,
+    panel: DesignElevation_Panel,
+    dragged: DesignElevation_Dragged,
+    page: DesignElevation_Page,
+    floatingPage: DesignElevation_FloatingPage,
+    floatingSidebar: DesignElevation_FloatingSidebar,
+    window: DesignElevation_Window,
+    all: [DesignElevation_Control, DesignElevation_Lifted, DesignElevation_Handle, DesignElevation_HeldHandle, DesignElevation_Card, DesignElevation_Panel, DesignElevation_Dragged, DesignElevation_Page, DesignElevation_FloatingPage, DesignElevation_FloatingSidebar, DesignElevation_Window] as readonly DesignElevation[],
+    named(name: string | null | undefined): DesignElevation | undefined {
+        return DesignElevation.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignGlyph`. Its wire tag is its index in `all`. */
+export interface DesignGlyph {
+    readonly tag: number;
+    readonly name: string;
+    readonly size: number;
+    readonly weight: number;
+}
+
+const DesignGlyph_Toolbar: DesignGlyph = Object.freeze({ tag: 0, name: "toolbar", size: 15, weight: 400 });
+const DesignGlyph_Row: DesignGlyph = Object.freeze({ tag: 1, name: "row", size: 13, weight: 400 });
+const DesignGlyph_Menu: DesignGlyph = Object.freeze({ tag: 2, name: "menu", size: 14, weight: 400 });
+const DesignGlyph_Badge: DesignGlyph = Object.freeze({ tag: 3, name: "badge", size: 10, weight: 600 });
+const DesignGlyph_CompactControl: DesignGlyph = Object.freeze({ tag: 4, name: "compactControl", size: 13, weight: 600 });
+export const DesignGlyph = Object.freeze({
+    toolbar: DesignGlyph_Toolbar,
+    row: DesignGlyph_Row,
+    menu: DesignGlyph_Menu,
+    badge: DesignGlyph_Badge,
+    compactControl: DesignGlyph_CompactControl,
+    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl] as readonly DesignGlyph[],
+    named(name: string | null | undefined): DesignGlyph | undefined {
+        return DesignGlyph.all.find(member => member.name === name);
     },
 });
 
@@ -3737,6 +3813,9 @@ const DesignOpacity_Disabled: DesignOpacity = Object.freeze({ tag: 10, name: "di
 const DesignOpacity_UnfocusedChrome: DesignOpacity = Object.freeze({ tag: 11, name: "unfocusedChrome", alpha: 0.5 });
 const DesignOpacity_ControlShadow: DesignOpacity = Object.freeze({ tag: 12, name: "controlShadow", alpha: 0.16 });
 const DesignOpacity_StatusFill: DesignOpacity = Object.freeze({ tag: 13, name: "statusFill", alpha: 0.18 });
+const DesignOpacity_DisabledControl: DesignOpacity = Object.freeze({ tag: 14, name: "disabledControl", alpha: 0.42 });
+const DesignOpacity_SelectedTabPaper: DesignOpacity = Object.freeze({ tag: 15, name: "selectedTabPaper", alpha: 0.8 });
+const DesignOpacity_SelectedPinTint: DesignOpacity = Object.freeze({ tag: 16, name: "selectedPinTint", alpha: 0.3 });
 export const DesignOpacity = Object.freeze({
     brandHairline: DesignOpacity_BrandHairline,
     dropIndicator: DesignOpacity_DropIndicator,
@@ -3752,7 +3831,10 @@ export const DesignOpacity = Object.freeze({
     unfocusedChrome: DesignOpacity_UnfocusedChrome,
     controlShadow: DesignOpacity_ControlShadow,
     statusFill: DesignOpacity_StatusFill,
-    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill] as readonly DesignOpacity[],
+    disabledControl: DesignOpacity_DisabledControl,
+    selectedTabPaper: DesignOpacity_SelectedTabPaper,
+    selectedPinTint: DesignOpacity_SelectedPinTint,
+    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill, DesignOpacity_DisabledControl, DesignOpacity_SelectedTabPaper, DesignOpacity_SelectedPinTint] as readonly DesignOpacity[],
     named(name: string | null | undefined): DesignOpacity | undefined {
         return DesignOpacity.all.find(member => member.name === name);
     },
@@ -3820,15 +3902,50 @@ export interface DesignTypography {
     readonly name: string;
     readonly size: number;
     readonly weight: number;
+    readonly lineHeight: number;
+    readonly tracking: number;
+    readonly tabular: boolean;
 }
 
-const DesignTypography_DisplayPage: DesignTypography = Object.freeze({ tag: 0, name: "displayPage", size: 24, weight: 800 });
-const DesignTypography_DisplaySection: DesignTypography = Object.freeze({ tag: 1, name: "displaySection", size: 17, weight: 800 });
+const DesignTypography_DisplayPage: DesignTypography = Object.freeze({ tag: 0, name: "displayPage", size: 24, weight: 800, lineHeight: 29, tracking: 0, tabular: false });
+const DesignTypography_DisplaySection: DesignTypography = Object.freeze({ tag: 1, name: "displaySection", size: 17, weight: 800, lineHeight: 21, tracking: 0, tabular: false });
+const DesignTypography_Body: DesignTypography = Object.freeze({ tag: 2, name: "body", size: 13, weight: 400, lineHeight: 16, tracking: 0, tabular: false });
+const DesignTypography_SupportingBody: DesignTypography = Object.freeze({ tag: 3, name: "supportingBody", size: 14, weight: 400, lineHeight: 18, tracking: 0, tabular: false });
+const DesignTypography_ControlTitle: DesignTypography = Object.freeze({ tag: 4, name: "controlTitle", size: 13, weight: 500, lineHeight: 16, tracking: 0, tabular: false });
+const DesignTypography_Label: DesignTypography = Object.freeze({ tag: 5, name: "label", size: 13, weight: 600, lineHeight: 16, tracking: 0, tabular: false });
+const DesignTypography_Note: DesignTypography = Object.freeze({ tag: 6, name: "note", size: 12, weight: 400, lineHeight: 15, tracking: 0, tabular: false });
+const DesignTypography_Lead: DesignTypography = Object.freeze({ tag: 7, name: "lead", size: 20, weight: 500, lineHeight: 25, tracking: 0, tabular: false });
+const DesignTypography_Metadata: DesignTypography = Object.freeze({ tag: 8, name: "metadata", size: 10, weight: 400, lineHeight: 13, tracking: 0, tabular: false });
+const DesignTypography_CompactMetadata: DesignTypography = Object.freeze({ tag: 9, name: "compactMetadata", size: 10, weight: 400, lineHeight: 12, tracking: 0, tabular: false });
+const DesignTypography_Badge: DesignTypography = Object.freeze({ tag: 10, name: "badge", size: 10, weight: 600, lineHeight: 12, tracking: 0, tabular: true });
+const DesignTypography_ButtonTitle: DesignTypography = Object.freeze({ tag: 11, name: "buttonTitle", size: 13, weight: 700, lineHeight: 16, tracking: 0, tabular: false });
+const DesignTypography_CompactButtonTitle: DesignTypography = Object.freeze({ tag: 12, name: "compactButtonTitle", size: 11, weight: 700, lineHeight: 14, tracking: 0, tabular: false });
+const DesignTypography_LargeButtonTitle: DesignTypography = Object.freeze({ tag: 13, name: "largeButtonTitle", size: 15, weight: 800, lineHeight: 19, tracking: 0, tabular: false });
+const DesignTypography_CapsLabel: DesignTypography = Object.freeze({ tag: 14, name: "capsLabel", size: 12, weight: 800, lineHeight: 15, tracking: 1.7, tabular: false });
+const DesignTypography_SectionHeading: DesignTypography = Object.freeze({ tag: 15, name: "sectionHeading", size: 13, weight: 800, lineHeight: 16, tracking: 0, tabular: false });
+const DesignTypography_StartPageTitle: DesignTypography = Object.freeze({ tag: 16, name: "startPageTitle", size: 30, weight: 800, lineHeight: 36, tracking: 0, tabular: false });
+const DesignTypography_SettingsPageTitle: DesignTypography = Object.freeze({ tag: 17, name: "settingsPageTitle", size: 20, weight: 800, lineHeight: 24, tracking: 0, tabular: false });
 export const DesignTypography = Object.freeze({
     displayWeight: 800,
     displayPage: DesignTypography_DisplayPage,
     displaySection: DesignTypography_DisplaySection,
-    all: [DesignTypography_DisplayPage, DesignTypography_DisplaySection] as readonly DesignTypography[],
+    body: DesignTypography_Body,
+    supportingBody: DesignTypography_SupportingBody,
+    controlTitle: DesignTypography_ControlTitle,
+    label: DesignTypography_Label,
+    note: DesignTypography_Note,
+    lead: DesignTypography_Lead,
+    metadata: DesignTypography_Metadata,
+    compactMetadata: DesignTypography_CompactMetadata,
+    badge: DesignTypography_Badge,
+    buttonTitle: DesignTypography_ButtonTitle,
+    compactButtonTitle: DesignTypography_CompactButtonTitle,
+    largeButtonTitle: DesignTypography_LargeButtonTitle,
+    capsLabel: DesignTypography_CapsLabel,
+    sectionHeading: DesignTypography_SectionHeading,
+    startPageTitle: DesignTypography_StartPageTitle,
+    settingsPageTitle: DesignTypography_SettingsPageTitle,
+    all: [DesignTypography_DisplayPage, DesignTypography_DisplaySection, DesignTypography_Body, DesignTypography_SupportingBody, DesignTypography_ControlTitle, DesignTypography_Label, DesignTypography_Note, DesignTypography_Lead, DesignTypography_Metadata, DesignTypography_CompactMetadata, DesignTypography_Badge, DesignTypography_ButtonTitle, DesignTypography_CompactButtonTitle, DesignTypography_LargeButtonTitle, DesignTypography_CapsLabel, DesignTypography_SectionHeading, DesignTypography_StartPageTitle, DesignTypography_SettingsPageTitle] as readonly DesignTypography[],
     named(name: string | null | undefined): DesignTypography | undefined {
         return DesignTypography.all.find(member => member.name === name);
     },
@@ -55864,6 +55981,20 @@ export function readDesignBrandTheme(reader: WireReader): DesignBrandTheme {
     return DesignBrandTheme.all[reader.readEnum(DesignBrandTheme.all.length)]!;
 }
 export function writeDesignBrandTheme(writer: WireWriter, value: DesignBrandTheme): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignElevation(reader: WireReader): DesignElevation {
+    return DesignElevation.all[reader.readEnum(DesignElevation.all.length)]!;
+}
+export function writeDesignElevation(writer: WireWriter, value: DesignElevation): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignGlyph(reader: WireReader): DesignGlyph {
+    return DesignGlyph.all[reader.readEnum(DesignGlyph.all.length)]!;
+}
+export function writeDesignGlyph(writer: WireWriter, value: DesignGlyph): void {
     writer.writeEnum(value.tag);
 }
 
