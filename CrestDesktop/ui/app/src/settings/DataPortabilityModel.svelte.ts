@@ -144,34 +144,20 @@ export class DataPortabilityModel {
     }
 
     private async open(shell: ShellTransport, action: PortabilityAction): Promise<void> {
-        // The system's Open dialog lets the person choose several backups, so each one is imported.
-        const paths = await shell.openFiles(action.title, [
+        const path = await shell.openFile(action.title, [
             { description: action.fileDescription, extensions: [action.fileExtension] },
         ]);
-        if (paths.length === 0) return;
+        if (!path) return;
         this.status = null;
         this.progress = action.progressMessage;
         const { core, workspaceId, windowId } = this.session;
-        const imported = { spaces: 0, tabs: 0, history: 0 };
-        let failure: string | null = null;
-        try {
-            for (const path of paths) {
-                const { spaces } = await core.query(ReadArchive({ path }));
-                await core.send(ImportSpaces({ workspaceId, windowId, spaces }));
-                imported.spaces += spaces.length;
-                imported.tabs += spaces.reduce((count, space) => count + space.tabs.length, 0);
-                imported.history += spaces.reduce((count, space) => count + space.history.length, 0);
-            }
-        } catch (error) {
-            // With nothing imported the window is still in Settings, whose status row reports the failure.
-            if (imported.spaces === 0) throw error;
-            failure = DataPortabilityModel.failureText(error, action);
-        }
-        const message = `Imported ${imported.spaces} Spaces, ${imported.tabs} tabs, and ${imported.history} history entries.`;
-        // Import switches to the first new Space, so the message follows the window out of Settings,
-        // and a backup that failed after others came in is reported there with what did.
-        if (failure) WindowNotices.shared.postFailure(`${message} ${failure}`);
-        else WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
+        const { spaces } = await core.query(ReadArchive({ path }));
+        await core.send(ImportSpaces({ workspaceId, windowId, spaces }));
+        const tabs = spaces.reduce((count, space) => count + space.tabs.length, 0);
+        const history = spaces.reduce((count, space) => count + space.history.length, 0);
+        const message = `Imported ${spaces.length} Spaces, ${tabs} tabs, and ${history} history entries.`;
+        // Import switches to the first new Space, so the notice follows the window out of Settings.
+        WindowNotices.shared.post({ message, symbol: "checkmark.circle" });
     }
 
     private static failureText(error: unknown, action: PortabilityAction): string {
