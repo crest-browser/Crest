@@ -21,6 +21,8 @@
         secondary,
         warning = false,
         destructive = false,
+        focusSecondary = false,
+        invoker,
         onPrimary,
         onSecondary,
         onEscape,
@@ -32,6 +34,8 @@
         warning?: boolean;
         /** The primary button deletes or clears, which the Mac's alert draws in red on a tint of it. */
         destructive?: boolean;
+        focusSecondary?: boolean;
+        invoker?: HTMLElement;
         onPrimary: () => void;
         onSecondary?: () => void;
         onEscape: () => void;
@@ -63,7 +67,7 @@
         tabindex="-1"
         onsubmit={(event) => sheet.submit(event)}
         onkeydown={(event) => sheet.press(event)}
-        {@attach sheet.hold()}
+        {@attach sheet.hold(focusSecondary, invoker)}
     >
         <div class="sheet-body" {@attach sheet.measure()}>
             <h2 class="sheet-title">{title}</h2>

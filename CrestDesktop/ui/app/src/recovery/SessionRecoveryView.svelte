@@ -12,6 +12,7 @@
      * window's own title bar.
      */
     let { recovery }: { recovery: SessionRecoveryModel } = $props();
+    let restoreButton: HTMLButtonElement | undefined = $state();
 </script>
 
 <div class="session-recovery" data-testid="session-recovery">
@@ -32,6 +33,7 @@
                 type="button"
                 class="recovery-button"
                 disabled={recovery.working}
+                bind:this={restoreButton}
                 data-testid="session-recovery-restore"
                 onclick={() => recovery.askToRestore()}
             >
@@ -60,6 +62,8 @@
                 title={recovery.confirmTitle}
                 primary={recovery.restoreTitle}
                 secondary={recovery.cancelTitle}
+                focusSecondary
+                invoker={restoreButton}
                 onPrimary={() => void recovery.restore()}
                 onSecondary={() => recovery.cancelRestore()}
                 onEscape={() => recovery.cancelRestore()}

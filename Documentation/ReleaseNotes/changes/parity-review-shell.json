@@ -7,6 +7,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-recovery-cancel-focus",
+      "category": "fixed",
+      "message": "Restore Checkpoint puts keyboard focus on Cancel and returns it to the Restore Checkpoint button when you dismiss the confirmation.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

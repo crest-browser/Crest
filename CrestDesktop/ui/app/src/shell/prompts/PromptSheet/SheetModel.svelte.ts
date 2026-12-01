@@ -63,8 +63,9 @@ export class SheetModel {
     // #region Actions - Focus
 
     /** Holds the keyboard in the sheet's form while it shows. */
-    public hold(): Attachment<HTMLFormElement> {
-        return SurfaceFocus.hold(true, "[data-autofocus], button[type=submit]");
+    public hold(focusSecondary: boolean, invoker?: HTMLElement): Attachment<HTMLFormElement> {
+        const initial = focusSecondary ? "button[type=button]" : "[data-autofocus], button[type=submit]";
+        return SurfaceFocus.hold(true, initial, invoker);
     }
 
     // #endregion
