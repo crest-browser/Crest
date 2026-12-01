@@ -301,6 +301,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.documents.print(action.pageId);
     }
 
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.session).savePortrait(action);
+    }
+
     public togglePageCapture(action: Actions.TogglePageCapture): void {
         DeveloperTools.of(this.session).toggleCapture(action.pageId);
     }

@@ -44,6 +44,15 @@
                 onClick={() => model.copyLink()}
             />
             <span class="developer-divider" aria-hidden="true"></span>
+            {#if model.captureControl}
+                <ChromeButton
+                    symbol={model.captureControl.symbol}
+                    label={model.captureControl.title}
+                    hasPopup="menu"
+                    disabled={!model.canCaptureFullPage}
+                    onClick={(button) => model.openCapture(button)}
+                />
+            {/if}
             {#if model.offersImageClipboard}
                 <ChromeButton
                     symbol={SiteControlAction.capturePage.symbol}

@@ -47,6 +47,9 @@ internal sealed class PageRules {
     /// Whether the inspector can open directly on its Network panel.
     internal bool OpensInspectorNetworkPanel { get; }
 
+    /// Whether the developer toolbar offers full-page image capture.
+    internal bool SupportsFullPageCapture { get; }
+
     #endregion
 
     #region Constructors
@@ -62,7 +65,8 @@ internal sealed class PageRules {
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
-        bool opensInspectorNetworkPanel) {
+        bool opensInspectorNetworkPanel,
+        bool supportsFullPageCapture) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
@@ -73,6 +77,7 @@ internal sealed class PageRules {
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
+        SupportsFullPageCapture = supportsFullPageCapture;
     }
 
     #endregion

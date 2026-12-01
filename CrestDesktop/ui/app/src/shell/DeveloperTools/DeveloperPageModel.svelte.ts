@@ -2,6 +2,7 @@ import {
     AppPreferencesStatics,
     type CommandContext,
     CustomDeveloperViewport,
+    DeveloperCaptureMenu,
     DeveloperInspectorChoice,
     DeveloperToolbarVisibility,
     DeveloperToolsMenu,
@@ -78,6 +79,7 @@ export class DeveloperPageModel implements MenuCommandContext {
         () => this.available && !this.fullscreen.active && !!this.visibility.current?.isVisible,
     );
     public readonly automatic = $derived.by(() => !!this.visibility.current?.isAutomatic);
+    public readonly captureControl = $derived.by(() => this.visibility.current?.captureControl ?? null);
     public readonly inspectorControls = $derived.by(() => this.visibility.current?.inspectorActions ?? []);
     public readonly commandSelection = $derived.by(() => this.state.selectingRegion && this.canCaptureRegion);
     public readonly validCustomSize = $derived.by(() => {
@@ -102,6 +104,10 @@ export class DeveloperPageModel implements MenuCommandContext {
 
     public get offersImageClipboard(): boolean {
         return this.tools.offersImageClipboard;
+    }
+
+    public get canCaptureFullPage(): boolean {
+        return this.visible && this.supports(EngineCapability.fullPageCapture);
     }
 
     public get canCaptureRegion(): boolean {
@@ -329,6 +335,15 @@ export class DeveloperPageModel implements MenuCommandContext {
     // #endregion
 
     // #region Actions - Capture
+
+    public openCapture(button: HTMLButtonElement): void {
+        this.menus.openBelow(
+            button,
+            DeveloperCaptureMenu({ context: this.current(), offersImageClipboard: this.offersImageClipboard }),
+            0,
+            this,
+        );
+    }
 
     public toggleCapture(): void {
         this.state.selectingRegion = this.canCaptureRegion && !this.state.selectingRegion;

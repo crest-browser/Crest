@@ -13,6 +13,7 @@ public sealed record DeveloperToolsMenu(CommandContext Context, bool OffersImage
 
         var menu = new MenuBuilder().Add(MenuCommandChoice.Row(app, Context, ShortcutCommand.CopyPageLink,
             new MenuLiteralTitle(SiteControlAction.CopyLink.Title)));
+        menu.Add(DeveloperCaptureMenu.Submenu(run, OffersImageClipboard));
         if (OffersImageClipboard) menu.Add(MenuCommandChoice.Row(app, Context, ShortcutCommand.CapturePage,
             new MenuLiteralTitle(SiteControlAction.CapturePage.ShortTitle)));
 

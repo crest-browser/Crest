@@ -158,6 +158,12 @@ public sealed record ToggleDeveloperToolbar(Guid PageId) : PlatformAction;
 /// Selects one of the page's viewport options in the window that presents it.
 public sealed record SelectDeveloperViewport(Guid PageId, DeveloperViewportPreset Preset) : PlatformAction;
 
+/// Copies the page as a full-page PNG to the system clipboard.
+public sealed record CopyFullPageCapture(Guid PageId) : PlatformAction;
+
+/// Frames a full-page PNG captured at Width points and offers to save it.
+public sealed record SavePortraitCapture(Guid PageId, double Width) : PlatformAction;
+
 /// Toggles visibility of the translation toolbar on the shown page.
 public sealed record ToggleTranslationToolbar() : PlatformAction;
 

@@ -2621,6 +2621,7 @@ extension DrawnFill {
 enum MenuChoice: Equatable, Sendable {
     case appMenuChoice(AppMenuChoice)
     case clearHistoryMenuChoice(ClearHistoryMenuChoice)
+    case developerCaptureChoice(DeveloperCaptureChoice)
     case developerInspectorChoice(DeveloperInspectorChoice)
     case developerViewportChoice(DeveloperViewportChoice)
     case downloadDestinationChoice(DownloadDestinationChoice)
@@ -2814,6 +2815,7 @@ enum PlatformAction: Sendable {
     case confirmJoinSpaceGroup(ConfirmJoinSpaceGroup)
     case confirmRemoveExtension(ConfirmRemoveExtension)
     case confirmSeparateSpace(ConfirmSeparateSpace)
+    case copyFullPageCapture(CopyFullPageCapture)
     case copyLinkMarkdown(CopyLinkMarkdown)
     case copyLinkURLs(CopyLinkUrls)
     case copyPlainText(CopyPlainText)
@@ -2856,6 +2858,7 @@ enum PlatformAction: Sendable {
     case reselectSidebarItems(ReselectSidebarItems)
     case revealDownloadInFolder(RevealDownloadInFolder)
     case savePageAsWebArchive(SavePageAsWebArchive)
+    case savePortraitCapture(SavePortraitCapture)
     case selectAllSidebarItems(SelectAllSidebarItems)
     case selectDeveloperViewport(SelectDeveloperViewport)
     case shareHostPage(ShareHostPage)
@@ -2910,6 +2913,7 @@ protocol PlatformActionPerformer {
     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup)
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension)
     func confirmSeparateSpace(_ value: ConfirmSeparateSpace)
+    func copyFullPageCapture(_ value: CopyFullPageCapture)
     func copyLinkMarkdown(_ value: CopyLinkMarkdown)
     func copyLinkURLs(_ value: CopyLinkUrls)
     func copyPlainText(_ value: CopyPlainText)
@@ -2952,6 +2956,7 @@ protocol PlatformActionPerformer {
     func reselectSidebarItems(_ value: ReselectSidebarItems)
     func revealDownloadInFolder(_ value: RevealDownloadInFolder)
     func savePageAsWebArchive(_ value: SavePageAsWebArchive)
+    func savePortraitCapture(_ value: SavePortraitCapture)
     func selectAllSidebarItems(_ value: SelectAllSidebarItems)
     func selectDeveloperViewport(_ value: SelectDeveloperViewport)
     func shareHostPage(_ value: ShareHostPage)
@@ -3006,6 +3011,7 @@ extension PlatformAction {
         case .confirmJoinSpaceGroup(let value): performer.confirmJoinSpaceGroup(value)
         case .confirmRemoveExtension(let value): performer.confirmRemoveExtension(value)
         case .confirmSeparateSpace(let value): performer.confirmSeparateSpace(value)
+        case .copyFullPageCapture(let value): performer.copyFullPageCapture(value)
         case .copyLinkMarkdown(let value): performer.copyLinkMarkdown(value)
         case .copyLinkURLs(let value): performer.copyLinkURLs(value)
         case .copyPlainText(let value): performer.copyPlainText(value)
@@ -3048,6 +3054,7 @@ extension PlatformAction {
         case .reselectSidebarItems(let value): performer.reselectSidebarItems(value)
         case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
         case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
+        case .savePortraitCapture(let value): performer.savePortraitCapture(value)
         case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
         case .selectDeveloperViewport(let value): performer.selectDeveloperViewport(value)
         case .shareHostPage(let value): performer.shareHostPage(value)
@@ -5503,6 +5510,10 @@ struct CopiedLink: Hashable, Sendable {
     }
 }
 
+struct CopyFullPageCapture: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct CopyLinkMarkdown: Equatable, Sendable {
     let link: CopiedLink
 }
@@ -6036,6 +6047,22 @@ struct DetachedSession: Query, Equatable, Sendable {
     let seed: SessionState.Seed
 }
 
+struct DeveloperCaptureChoice: Equatable, Sendable {
+    let action: DeveloperCaptureAction
+}
+
+struct DeveloperCaptureControl: Equatable, Sendable {
+    let title: String
+    let symbol: String
+}
+
+struct DeveloperCaptureMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let context: CommandContext
+    let offersImageClipboard: Bool
+}
+
 struct DeveloperInspectorChoice: Equatable, Sendable {
     let action: SiteControlAction
 }
@@ -6044,6 +6071,7 @@ struct DeveloperToolbarReading: Equatable, Sendable {
     let isAutomatic: Bool
     let isVisible: Bool
     let inspectorActions: [SiteControlAction]
+    let captureControl: DeveloperCaptureControl?
 }
 
 struct DeveloperToolbarVisibility: Query, Equatable, Sendable {
@@ -11116,6 +11144,11 @@ struct SaveInteractionState: PageRequest, Equatable, Sendable {
 
 struct SavePageAsWebArchive: Equatable, Sendable {
     let pageID: UUID
+}
+
+struct SavePortraitCapture: Equatable, Sendable {
+    let pageID: UUID
+    let width: Double
 }
 
 struct SaveSearchProvider: Intent, SearchCatalogIntent, Equatable, Sendable {
@@ -24628,6 +24661,60 @@ struct DesignTypography: Hashable, Sendable {
             self.lineHeight = lineHeight
             self.tracking = tracking
             self.tabular = tabular
+        }
+    }
+}
+
+/// The members of the core's `DeveloperCaptureAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `request`.
+struct DeveloperCaptureAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let portrait = DeveloperCaptureAction(
+        tag: 0,
+        name: "portrait",
+        title: LocalizedStringResource("Capture in Portrait Mode"),
+        symbol: "rectangle.portrait.on.rectangle.portrait"
+    )
+    static let copy = DeveloperCaptureAction(
+        tag: 1,
+        name: "copy",
+        title: LocalizedStringResource("Copy Full Page Capture"),
+        symbol: "doc.on.clipboard"
+    )
+
+    static let all: [DeveloperCaptureAction] = [portrait, copy]
+
+    static func named(_ name: String?) -> DeveloperCaptureAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DeveloperCaptureAction, rhs: DeveloperCaptureAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
         }
     }
 }

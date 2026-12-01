@@ -26,6 +26,35 @@ public sealed partial class BrowserContractsTests {
         Assert.True((local with { Override = true, Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
     }
 
+    [Theory]
+    [InlineData("windows", true, true)]
+    [InlineData("windows", false, false)]
+    [InlineData("mobile", true, false)]
+    public void DeveloperCaptureRequiresPlatformAndEngineSupport(string platform, bool engineCaptures, bool canCapture) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Named(platform));
+        device.Register(EngineKind.Chromium, engineCaptures ? [EngineCapability.FullPageCapture] : []);
+        var spaceId = SpaceId(session["spaces"]![0]!);
+        var tabId = TabId(session["spaces"]![0]!, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        var pageId = device.ShowPage(window, spaceId, tabId,
+            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        var context = ContextFor(window, pageId);
+
+        var rows = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: true)).Rows.OfType<MenuActionRow>();
+        Assert.Equal(canCapture, rows.Any(row => row.IsEnabled));
+        var withoutClipboard = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: false));
+        Assert.DoesNotContain(withoutClipboard.Rows.OfType<MenuActionRow>(),
+            row => row.Choice == new DeveloperCaptureChoice(DeveloperCaptureAction.Copy));
+
+        var save = new DeveloperCaptureChoice(DeveloperCaptureAction.Portrait);
+        var copy = new DeveloperCaptureChoice(DeveloperCaptureAction.Copy);
+        var saveActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(save, context)));
+        var copyActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(copy, context)));
+        Assert.Equal(canCapture ? [new SavePortraitCapture(pageId, 720)] : [], saveActions);
+        Assert.Equal(canCapture ? [new CopyFullPageCapture(pageId)] : [], copyActions);
+    }
+
     [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);

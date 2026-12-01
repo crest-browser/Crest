@@ -1,12 +1,15 @@
 import { SvelteMap } from "svelte/reactivity";
 
-import type { CommandPageFacts, PageArea, SelectDeveloperViewport } from "@crest/contracts";
+import type { CommandPageFacts, PageArea, SavePortraitCapture, SelectDeveloperViewport } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
+import { PageExportFormat } from "../PageExportFormat";
+import { PageExports } from "../PageExports";
 import { DeveloperCaptures } from "./DeveloperCaptures";
 import type { DeveloperPageModel } from "./DeveloperPageModel.svelte";
 import { DeveloperPageState } from "./DeveloperPageState.svelte";
+import { PortraitCapture } from "./PortraitCapture";
 
 // #region Types
 
@@ -101,6 +104,36 @@ export class DeveloperTools {
     // #endregion
 
     // #region Actions - Images
+
+    public async copyFullPage(pageId: string): Promise<void> {
+        const { core, shell } = this.session;
+        if (!shell?.canCopyImage || !this.shown.get(pageId)?.isCurrent) return;
+        try {
+            await shell.copyImage(PageExports.shared.export(core, pageId, PageExportFormat.png.exportFormat));
+            WindowNotices.shared.post({ message: "Full Page Capture Copied", symbol: "camera" });
+        } catch {
+            WindowNotices.shared.postFailure("Couldn’t Capture Full Page");
+        }
+    }
+
+    public async savePortrait(action: SavePortraitCapture): Promise<void> {
+        const { core, shell } = this.session;
+        const { pageId, width } = action;
+        const page = core.state.pages.get(pageId);
+        if (!shell || !page || !this.shown.get(pageId)?.isCurrent) return;
+        const format = PageExportFormat.png;
+        const name = format.suggestedName(page.live);
+        try {
+            const pageImage = await PageExports.shared.export(core, pageId, format.exportFormat, width);
+            const portrait = await PortraitCapture.frame(pageImage, width);
+            if (!this.shown.get(pageId)?.isCurrent) return;
+            const saved = await shell.saveFile(name, format.description, format.pathExtension, portrait);
+            if (saved.saved) WindowNotices.shared.post({ message: "Portrait Capture Saved", symbol: "camera" });
+            if (!saved.saved && saved.path !== null) WindowNotices.shared.postFailure(format.failureSummary);
+        } catch {
+            WindowNotices.shared.postFailure(format.failureSummary);
+        }
+    }
 
     public async captureRegion(pageId: string, area: PageArea): Promise<void> {
         const { core, shell } = this.session;

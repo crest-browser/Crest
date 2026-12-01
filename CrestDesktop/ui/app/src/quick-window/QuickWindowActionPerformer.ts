@@ -329,6 +329,14 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         DeveloperTools.of(this.window.session).selectViewport(action);
     }
 
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.window.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.window.session).savePortrait(action);
+    }
+
     public togglePageCapture(action: Actions.TogglePageCapture): void {
         DeveloperTools.of(this.window.session).toggleCapture(action.pageId);
     }
