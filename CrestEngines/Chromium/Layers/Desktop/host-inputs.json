@@ -4,7 +4,7 @@
     "before": "4022d0abf658fe582323bb782cd76b4e9d1c3fdedc4167c50cac07e89282300b"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "e3dbbb626d2dfbc2d16e4463d48a2f50484a4bd94169d4feecbf0ec01e7264d8",
+    "after": "4315fb70ddba6073f68dec8a6c9ecf39a5978c3016c50871d41002690d2d72e9",
     "before": "923e6a3bbfabfe8e47f305770b6aad5c630014a81d48cf5f0c5219bd8a09feb5"
   },
   "chrome/browser/chrome_browser_field_trials.cc": {
@@ -38,6 +38,10 @@
   "chrome/browser/media/webrtc/desktop_capture_devices_util.cc": {
     "after": "652a1dde37a7f993a1044c704779b07f0efb7b260ac2a1723c74f47867abf0b6",
     "before": "c4bfd1e3c04dadf43ab44a40a58f2d83b516962943680e6cb1cd824e203a76e5"
+  },
+  "chrome/browser/media/webrtc/display_media_access_handler.cc": {
+    "after": "28deabdb09f82aad1d5992c8e3a919e95a7b8db02b95a70cbf209f1b73a91dd4",
+    "before": "22e6b6626ba7f78758a9dd9d63c6b5591a557b73ac2192e9de381d53201f121f"
   },
   "chrome/browser/profiles/profile.cc": {
     "after": "bbfe997259414d9b925a577529f26bd21b59671102cd8d563d01aad8fd72df12",

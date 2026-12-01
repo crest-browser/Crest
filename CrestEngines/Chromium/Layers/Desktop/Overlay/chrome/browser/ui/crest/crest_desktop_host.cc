@@ -23,6 +23,7 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 #include "chrome/browser/ui/crest/crest_desktop_frame.h"
+#include "chrome/browser/ui/crest/crest_desktop_screen_sharing.h"
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
@@ -42,6 +43,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -636,6 +638,25 @@ CoreReply DesktopHost::RestoreSession(const std::vector<uint8_t>& fingerprint,
 }
 
 CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
+  const auto decoded =
+      engine::Decode<engine::PageRequest>(request.data(), request.size());
+  if (!decoded) {
+    return {CREST_INVALID_MESSAGE, {}};
+  }
+  const auto handled = std::visit(
+      absl::Overload{
+          [](const engine::ChooseShareSource& choice) {
+            return AnswerDesktopShareChoice(choice);
+          },
+          [](const engine::StopMediaCapture& request) {
+            return StopDesktopScreenSharing(request);
+          },
+          [](const auto&) -> std::optional<bool> { return std::nullopt; },
+      },
+      *decoded);
+  if (handled) {
+    return {CREST_OK, engine::Encode(*handled)};
+  }
   crest_engine_pages_t pages = EngineBinding::Get().Pages();
   crest_buffer_t answer{};
   CoreReply reply;
@@ -698,6 +719,23 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   auto* host = static_cast<DesktopHost*>(ui);
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
+}
+
+void DesktopHost::PresentForPage(
+    const engine::Guid& page_id,
+    const engine::EnginePresentation& presentation) {
+  EnginePage* page = EngineBinding::Get().Find(GuidText(page_id));
+  if (!page) {
+    return;
+  }
+  DesktopBridge* bridge = BridgeShowing(page->web_contents());
+  if (!bridge) {
+    DesktopFrame* frame = FrameFor(page->window());
+    bridge = frame ? BridgeFor(frame) : nullptr;
+  }
+  if (bridge) {
+    bridge->Presentation(engine::Encode(presentation));
+  }
 }
 
 void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {

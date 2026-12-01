@@ -268,6 +268,8 @@ class DesktopHost : public EngineBinding::Shell {
   // A notice in the window in use, of `kind` "link" or "confirmation", as
   // Chromium's toasts are on the Mac.
   void ShowNotice(const std::string& message, const std::string& kind);
+  void PresentForPage(const engine::Guid& page_id,
+                      const engine::EnginePresentation& presentation);
 
   // The interface that embeds `contents`, an engine page, or nullptr.
   DesktopBridge* BridgeShowing(content::WebContents* contents) const;
