@@ -586,5 +586,9 @@
   "third_party/blink/renderer/platform/media/web_media_player_impl.cc": {
     "before": "349c76e6efefce6d6e3ee83c80fa4ef36631432a4f309c84161633467f37169a",
     "after": "5171c1e615cdd165a3ae2b153d142ef2b589025cc3f1bfa0a6d02d8e08ec545e"
+  },
+  "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm": {
+    "before": "db5dbf942b762ef7e6fcf19fd82c38a69a066c9a12fe8e5a40c2f21687cb7f63",
+    "after": "0ff6466e53301f741917d65a8be70dd535c0855d077bdce46dc5774ca4ae300f"
   }
 }
