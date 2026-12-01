@@ -81,6 +81,11 @@ export class CoreAnswer<Q extends Query> {
 
     // #region Actions - Querying
 
+    /** The latest accepted answer if it answers this exact question. */
+    public currentFor(question: Q): AnswerOfQuery<Q> | null {
+        return this.answered && this.sameBytes(this.encode(question), this.encode(this.answered)) ? this.latest : null;
+    }
+
     /** Re-asks the current question even when neither the core nor reactive inputs changed. */
     public refresh(): void {
         this.revision += 1;

@@ -185,7 +185,7 @@ export class WindowPeek implements PeekExit {
     }
 
     private sourceBounds(pageId: string, link: ShellLinkBounds | null): DOMRectReadOnly | null {
-        const content = EmbeddedPageSurfaces.shared.known(pageId);
+        const content = this.session.guests?.surfaces.get(pageId) ?? EmbeddedPageSurfaces.shared.known(pageId);
         if (!link || !content) return null;
         const page = document.querySelector(`embed[data-content-id="${CSS.escape(content)}"]`)?.getBoundingClientRect();
         return page ? new DOMRectReadOnly(page.left + link.x, page.top + link.y, link.width, link.height) : null;

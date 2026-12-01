@@ -2,7 +2,6 @@ import {
     CloseBorrowedWindow,
     ClosePrivateWindowWorkspace,
     CloseWindow,
-    ReleasePage,
     RememberWindowsForLaunch,
     WindowCloseQuits,
 } from "@crest/contracts";
@@ -22,6 +21,13 @@ import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
  * closes with the others.
  */
 export class WindowClosing {
+    // #region Static Variables
+
+    /** Leave time to tell the core before the frame's native close deadline. */
+    private static readonly pageCleanupBudget = 1_000;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -63,12 +69,18 @@ export class WindowClosing {
     }
 
     private async releaseWindow(remember: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
-        await this.releasePages(pages, remember ? [] : stack.map((id) => id.toLowerCase()));
-        await this.session.core.send(
-            remember
-                ? RememberWindowsForLaunch({ windowIds: stack.map((id) => id.toLowerCase()) })
-                : CloseWindow({ windowId: this.session.windowId }),
+        const windowIds = stack.map((id) => id.toLowerCase());
+        const cleanup = this.releasePages(pages, remember ? [] : windowIds);
+        const deadline = AbortSignal.timeout(WindowClosing.pageCleanupBudget);
+        const elapsed = new Promise<void>((resolve) =>
+            deadline.addEventListener("abort", () => resolve(), { once: true }),
         );
+        await Promise.race([cleanup, elapsed]);
+        const record = this.session.core.send(
+            remember ? RememberWindowsForLaunch({ windowIds }) : CloseWindow({ windowId: this.session.windowId }),
+        );
+        // An in-flight handoff still has until the native frame's close deadline to finish.
+        await Promise.allSettled([cleanup, record]);
     }
 
     // #endregion
@@ -178,15 +190,7 @@ export class WindowClosing {
 
     private async releasePages(pages: readonly string[], stack: readonly string[]): Promise<void> {
         await Promise.allSettled(
-            pages.map(async (id) => {
-                const pageId = id.toLowerCase();
-                if (
-                    stack.length &&
-                    (await WindowPagePlacement.handBack(this.session, pageId, stack).catch(() => false))
-                )
-                    return;
-                await this.session.core.send(ReleasePage({ pageId, keepsState: false }));
-            }),
+            pages.map((id) => WindowPagePlacement.releaseOnClose(this.session, id.toLowerCase(), stack)),
         );
     }
 
