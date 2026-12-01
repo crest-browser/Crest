@@ -2825,13 +2825,16 @@ void DesktopHost::PresentWebNotification(const engine::WebNotificationPosted& po
                                          const std::vector<uint8_t>& bytes) {
   auto& binding = EngineBinding::Get();
   EnginePage* page = binding.Find(GuidText(posted.page_id));
-  DesktopBridge* bridge = page ? BridgeShowing(page->web_contents()) : nullptr;
-  if (!bridge && page) {
-    if (auto* frame = FrameFor(page->window())) bridge = BridgeFor(frame);
-  }
-  if (bridge && bridge->IsJavascriptAllowed()) {
-    bridge->Presentation(bytes);
-    return;
+  if (page) {
+    if (auto* bridge = BridgeShowing(page->web_contents()); bridge && bridge->IsJavascriptAllowed()) {
+      bridge->Presentation(bytes);
+      return;
+    }
+    auto* owner = FrameFor(page->window());
+    if (auto* bridge = owner ? BridgeFor(owner) : nullptr; bridge && bridge->IsJavascriptAllowed()) {
+      bridge->Presentation(bytes);
+      return;
+    }
   }
   binding.Notifications().Answer(engine::AnswerWebNotification{
       .page_id = posted.page_id,
