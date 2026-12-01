@@ -30,7 +30,11 @@
     const showsResults = $derived(model.rows.length > 0);
 </script>
 
-<div class={["palette-card embedded", morph?.overlayPresent && "overlaid"]} aria-hidden={obscured || undefined}>
+<div
+    class={["palette-card embedded", morph?.overlayPresent && "overlaid"]}
+    aria-hidden={obscured || undefined}
+    inert={obscured}
+>
     <SearchField {model} embedded {takesFocus} {list} />
     {#if model.reservesChipStrip}
         <ProviderChips {model} />

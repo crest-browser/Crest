@@ -5,6 +5,7 @@ import { ShortcutModifiers } from "@crest/contracts";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { CompletionInsertion } from "../CompletionEditing";
 import type { PaletteField, PaletteInteraction } from "../PaletteInteraction.svelte";
+import { PaletteOfferViews } from "./PaletteOfferViews";
 
 /** Sends native field edits and commands, as BrowserPlatformCommandPaletteField does on the Mac. */
 export class PaletteInput implements PaletteField {
@@ -12,6 +13,7 @@ export class PaletteInput implements PaletteField {
 
     private readonly model: PaletteInteraction;
     private readonly embedded: boolean;
+    private readonly offers = new PaletteOfferViews(null);
     private native: HTMLInputElement | null;
     private composing: boolean;
     private focused: boolean;
@@ -138,8 +140,8 @@ export class PaletteInput implements PaletteField {
 
     private press(key: SpecialKey, event: KeyboardEvent): boolean {
         if (key === SpecialKey.tab) {
-            if (event.shiftKey) this.model.step(-1);
-            else this.model.pressTab();
+            if (event.shiftKey || !this.offers.present(this.model.tab)) return false;
+            this.model.pressTab();
             return true;
         }
         if (key === SpecialKey.rightArrow || key === SpecialKey.end) return this.model.acceptCompletion();

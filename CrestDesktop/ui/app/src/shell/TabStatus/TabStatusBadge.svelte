@@ -12,9 +12,10 @@
 </script>
 
 {#if status.mark}
-    <span
-        role="button"
+    <button
+        type="button"
         tabindex="-1"
+        data-roving-action
         class={["tab-status-badge", onTile && "on-tile", status.replacesIcon && "replaces-icon"]}
         style:--status-tint={status.mark.tint}
         title={status.mark.title}
@@ -22,10 +23,9 @@
         data-testid="tab-status-badge"
         onpointerdown={(event) => status.hold(event)}
         onclick={(event) => status.press(event)}
-        onkeydown={(event) => status.hold(event)}
     >
         <SymbolIcon name={status.mark.symbol} size={8} strokeWidth={2.75} />
-    </span>
+    </button>
 {/if}
 
 <style>
@@ -37,6 +37,8 @@
         width: calc(13px * var(--tab-content-scale, 1));
         height: calc(13px * var(--tab-content-scale, 1));
         border-radius: 50%;
+        border: 0;
+        padding: 0;
         background: var(--status-tint);
         color: rgb(255 255 255);
         box-shadow: 0 0 0 1.5px var(--sidebar-glass, transparent);

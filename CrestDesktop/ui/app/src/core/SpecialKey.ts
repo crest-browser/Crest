@@ -70,7 +70,7 @@ export class SpecialKey {
     public readonly title: string;
 
     /** The `KeyboardEvent.key` a press of the key reports. */
-    private readonly domKey: string;
+    public readonly domKey: string;
 
     // #endregion
 

@@ -4,6 +4,7 @@
     import { type SettingsDestination, SettingsItem } from "@crest/contracts";
 
     import AppIcon from "../shell/AppIcon.svelte";
+    import { RovingFocus } from "../shell/RovingFocus";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import SettingsPage from "./SettingsPage.svelte";
@@ -17,17 +18,19 @@
 
 {#snippet pageRow(destination: SettingsDestination)}
     {@const selected = model.selectsPage(destination)}
-    <button
-        type="button"
-        class={["settings-nav-row", selected && "selected"]}
-        aria-current={selected || undefined}
-        onclick={() => model.navigation.showPage(destination)}
-    >
-        <span class="settings-nav-symbol" style:--nav-tint={model.tint(destination)}>
-            <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
-        </span>
-        <span class="settings-nav-title">{destination.navigationTitle}</span>
-    </button>
+    <div role="listitem" class="settings-nav-item">
+        <button
+            type="button"
+            class={["settings-nav-row", selected && "selected"]}
+            aria-current={selected || undefined}
+            onclick={() => model.navigation.showPage(destination)}
+        >
+            <span class="settings-nav-symbol" style:--nav-tint={model.tint(destination)}>
+                <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
+            </span>
+            <span class="settings-nav-title">{destination.navigationTitle}</span>
+        </button>
+    </div>
 {/snippet}
 
 {#if model.navigation.isReady}
@@ -54,11 +57,13 @@
                     </button>
                 {/if}
             </div>
-            <nav class="settings-nav">
-                {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
+            <nav class="settings-nav" aria-label={model.settingsTitle} {@attach RovingFocus.settings.attach()}>
+                <div class="settings-nav-list" role="list">
+                    {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
+                </div>
                 {#if model.listedSpaces.length > 0}
                     <div class="settings-nav-heading">
-                        <span>{model.spacesTitle}</span>
+                        <span role="heading" aria-level="2">{model.spacesTitle}</span>
                         {#if model.offersSpaceActions}
                             <button
                                 type="button"
@@ -79,56 +84,60 @@
                             </button>
                         {/if}
                     </div>
-                    {#each model.listedSpaces as space (space.id)}
-                        {@const selected = model.selectedSpace?.id === space.id}
-                        {@const sub = model.isSubSpace(space)}
-                        <div class="settings-space-order">
-                            <button
-                                type="button"
-                                class={["settings-nav-row space", selected && "selected", sub && "sub"]}
-                                aria-current={selected || undefined}
-                                onclick={() => model.showSpace(space.id)}
-                            >
-                                <span class="settings-nav-symbol">
-                                    <SpaceIdentityIcon
-                                        symbol={space.settings.symbol}
-                                        branding={space.settings.look}
-                                        paint={space.settings.paint}
-                                        size={18}
-                                    />
-                                </span>
-                                <span class="settings-nav-title">{model.spaceName(space)}</span>
-                                {#if space.settings.requiresAuthentication}<SymbolIcon
-                                        name="lock.fill"
-                                        size={10}
-                                        class="settings-nav-lock"
-                                    />{/if}
-                            </button>
-                            {#if model.showsOrder}
+                    <div class="settings-nav-list" role="list" aria-label={model.spacesTitle}>
+                        {#each model.listedSpaces as space (space.id)}
+                            {@const selected = model.selectedSpace?.id === space.id}
+                            {@const sub = model.isSubSpace(space)}
+                            <div class="settings-space-order" role="listitem">
                                 <button
                                     type="button"
-                                    class="settings-icon-button"
-                                    aria-label={model.moveUpLabel(space)}
-                                    disabled={!model.canMoveSpace(space.id, -1)}
-                                    onclick={() => model.moveSpace(space.id, -1)}
+                                    class={["settings-nav-row space", selected && "selected", sub && "sub"]}
+                                    aria-current={selected || undefined}
+                                    onclick={() => model.showSpace(space.id)}
                                 >
-                                    <SymbolIcon name="arrow.up" size={12} />
+                                    <span class="settings-nav-symbol">
+                                        <SpaceIdentityIcon
+                                            symbol={space.settings.symbol}
+                                            branding={space.settings.look}
+                                            paint={space.settings.paint}
+                                            size={18}
+                                        />
+                                    </span>
+                                    <span class="settings-nav-title">{model.spaceName(space)}</span>
+                                    {#if space.settings.requiresAuthentication}<SymbolIcon
+                                            name="lock.fill"
+                                            size={10}
+                                            class="settings-nav-lock"
+                                        />{/if}
                                 </button>
-                                <button
-                                    type="button"
-                                    class="settings-icon-button"
-                                    aria-label={model.moveDownLabel(space)}
-                                    disabled={!model.canMoveSpace(space.id, 1)}
-                                    onclick={() => model.moveSpace(space.id, 1)}
-                                >
-                                    <SymbolIcon name="arrow.down" size={12} />
-                                </button>
-                            {/if}
-                        </div>
-                    {/each}
+                                {#if model.showsOrder}
+                                    <button
+                                        type="button"
+                                        class="settings-icon-button"
+                                        aria-label={model.moveUpLabel(space)}
+                                        disabled={!model.canMoveSpace(space.id, -1)}
+                                        onclick={() => model.moveSpace(space.id, -1)}
+                                    >
+                                        <SymbolIcon name="arrow.up" size={12} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="settings-icon-button"
+                                        aria-label={model.moveDownLabel(space)}
+                                        disabled={!model.canMoveSpace(space.id, 1)}
+                                        onclick={() => model.moveSpace(space.id, 1)}
+                                    >
+                                        <SymbolIcon name="arrow.down" size={12} />
+                                    </button>
+                                {/if}
+                            </div>
+                        {/each}
+                    </div>
                 {/if}
                 {#if model.trailing.length > 0}<div class="settings-nav-gap"></div>{/if}
-                {#each model.trailing as destination (destination.tag)}{@render pageRow(destination)}{/each}
+                <div class="settings-nav-list" role="list">
+                    {#each model.trailing as destination (destination.tag)}{@render pageRow(destination)}{/each}
+                </div>
             </nav>
         </aside>
         <div class="settings-divider"></div>

@@ -154,6 +154,19 @@ public sealed class SidebarChromeLabel {
     public static readonly SidebarChromeLabel SharedTab = new(name: "sharedTab", text: "Shared");
     public static readonly SidebarChromeLabel SharingTab = new(name: "sharingTab", text: "Sharing a Tab");
 
+    /// The sidebar landmark and its pinned tab collection.
+    public static readonly SidebarChromeLabel Tabs = new(name: "tabs", text: "Tabs");
+    public static readonly SidebarChromeLabel PinnedTabs = new(name: "pinnedTabs", text: "Pinned Tabs");
+    public static readonly SidebarChromeLabel Pinned = new(name: "pinned", text: "Pinned");
+
+    /// A tab's resident state, as BrowserChromeAccessibility speaks it.
+    public static readonly SidebarChromeLabel Loaded = new(name: "loaded", text: "Loaded");
+    public static readonly SidebarChromeLabel NotLoaded = new(name: "notLoaded", text: "Not loaded");
+
+    /// The address editor and navigation toolbar.
+    public static readonly SidebarChromeLabel AddressAndSearch = new(name: "addressAndSearch", text: "Address and search");
+    public static readonly SidebarChromeLabel Navigation = new(name: "navigation", text: "Navigation");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -161,7 +174,8 @@ public sealed class SidebarChromeLabel {
         AddToSplitView, SplitViewColumns, ExpandsSplitView, CollapsesSplitView, SplitViewActions, SplitViewColor,
         UseDefaultColor, SplitViewIcon, UseStackedIcons, SplitViewName, ShowMoreTabs, ResizeSidebar, RenameTab, Cancel,
         UnloadAllTabs, ArchiveAllTabs, UnloadAllTabsIn, ArchiveAllTabsIn,
-        PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab
+        PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
+        Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation
     ];
 
     #endregion

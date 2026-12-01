@@ -24,6 +24,7 @@
     aria-label={title}
     {...{ "aria-description": fill?.label.title }}
     aria-expanded={selected}
+    aria-haspopup="dialog"
     onclick={(event) => onToggle(event.currentTarget)}
 >
     {#if fill}<FillDot {fill} size={30} line />{/if}

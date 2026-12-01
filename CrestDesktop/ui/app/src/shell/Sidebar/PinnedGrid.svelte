@@ -1,7 +1,10 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { SidebarChromeLabel } from "@crest/contracts";
+
     import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
+    import { RovingFocus } from "../RovingFocus";
     import { SidebarLayout } from "../SidebarLayout";
 
     /**
@@ -39,6 +42,10 @@
 
 <div
     bind:clientWidth={width}
+    role="listbox"
+    aria-label={SidebarChromeLabel.pinnedTabs.text}
+    aria-multiselectable="true"
+    {@attach RovingFocus.pins.attach()}
     class={className}
     class:stretch={appearance.current.pinsFillRow}
     {...rest}

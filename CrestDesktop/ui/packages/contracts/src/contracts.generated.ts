@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x7f, 0x44, 0x3c, 0xbd, 0xac, 0xf9, 0x56, 0xa0, 0x31, 0x1e, 0x34, 0x0c, 0x0b, 0xa3, 0x86, 0x2f, 0xc9, 0x05, 0x27, 0x4e, 0xe7, 0x6b, 0x49, 0xf6, 0xc8, 0x3a, 0x0f, 0x5f, 0xf5, 0x85, 0xef, 0x27);
+export const fingerprint = Uint8Array.of(0x0c, 0xdd, 0x07, 0x51, 0x1b, 0x00, 0x29, 0x4b, 0x84, 0x43, 0x35, 0xe8, 0x86, 0x3f, 0xd4, 0xfd, 0xf4, 0x4f, 0x6f, 0x3d, 0xf0, 0xcb, 0x82, 0x68, 0x43, 0x61, 0xac, 0xeb, 0x24, 0xa9, 0xdf, 0xea);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -6332,6 +6332,9 @@ const PaletteLabel_AcceptCompletion: PaletteLabel = Object.freeze({ tag: 5, name
 const PaletteLabel_AcceptCompletionHelp: PaletteLabel = Object.freeze({ tag: 6, name: "acceptCompletionHelp", text: "Accept URL completion (Tab or Right Arrow)" });
 const PaletteLabel_Placeholder: PaletteLabel = Object.freeze({ tag: 7, name: "placeholder", text: "Search or Enter URL…" });
 const PaletteLabel_ShowAllResults: PaletteLabel = Object.freeze({ tag: 8, name: "showAllResults", text: "Show all results" });
+const PaletteLabel_NoResults: PaletteLabel = Object.freeze({ tag: 9, name: "noResults", text: "No results" });
+const PaletteLabel_OneResult: PaletteLabel = Object.freeze({ tag: 10, name: "oneResult", text: "1 result" });
+const PaletteLabel_ResultCount: PaletteLabel = Object.freeze({ tag: 11, name: "resultCount", text: "%lld results" });
 export const PaletteLabel = Object.freeze({
     dialogTitle: PaletteLabel_DialogTitle,
     resultsTitle: PaletteLabel_ResultsTitle,
@@ -6342,7 +6345,10 @@ export const PaletteLabel = Object.freeze({
     acceptCompletionHelp: PaletteLabel_AcceptCompletionHelp,
     placeholder: PaletteLabel_Placeholder,
     showAllResults: PaletteLabel_ShowAllResults,
-    all: [PaletteLabel_DialogTitle, PaletteLabel_ResultsTitle, PaletteLabel_ProvidersTitle, PaletteLabel_Close, PaletteLabel_TabKey, PaletteLabel_AcceptCompletion, PaletteLabel_AcceptCompletionHelp, PaletteLabel_Placeholder, PaletteLabel_ShowAllResults] as readonly PaletteLabel[],
+    noResults: PaletteLabel_NoResults,
+    oneResult: PaletteLabel_OneResult,
+    resultCount: PaletteLabel_ResultCount,
+    all: [PaletteLabel_DialogTitle, PaletteLabel_ResultsTitle, PaletteLabel_ProvidersTitle, PaletteLabel_Close, PaletteLabel_TabKey, PaletteLabel_AcceptCompletion, PaletteLabel_AcceptCompletionHelp, PaletteLabel_Placeholder, PaletteLabel_ShowAllResults, PaletteLabel_NoResults, PaletteLabel_OneResult, PaletteLabel_ResultCount] as readonly PaletteLabel[],
     named(name: string | null | undefined): PaletteLabel | undefined {
         return PaletteLabel.all.find(member => member.name === name);
     },
@@ -8684,6 +8690,13 @@ const SidebarChromeLabel_MuteTab: SidebarChromeLabel = Object.freeze({ tag: 36, 
 const SidebarChromeLabel_UnmuteTab: SidebarChromeLabel = Object.freeze({ tag: 37, name: "unmuteTab", text: "Unmute Tab" });
 const SidebarChromeLabel_SharedTab: SidebarChromeLabel = Object.freeze({ tag: 38, name: "sharedTab", text: "Shared" });
 const SidebarChromeLabel_SharingTab: SidebarChromeLabel = Object.freeze({ tag: 39, name: "sharingTab", text: "Sharing a Tab" });
+const SidebarChromeLabel_Tabs: SidebarChromeLabel = Object.freeze({ tag: 40, name: "tabs", text: "Tabs" });
+const SidebarChromeLabel_PinnedTabs: SidebarChromeLabel = Object.freeze({ tag: 41, name: "pinnedTabs", text: "Pinned Tabs" });
+const SidebarChromeLabel_Pinned: SidebarChromeLabel = Object.freeze({ tag: 42, name: "pinned", text: "Pinned" });
+const SidebarChromeLabel_Loaded: SidebarChromeLabel = Object.freeze({ tag: 43, name: "loaded", text: "Loaded" });
+const SidebarChromeLabel_NotLoaded: SidebarChromeLabel = Object.freeze({ tag: 44, name: "notLoaded", text: "Not loaded" });
+const SidebarChromeLabel_AddressAndSearch: SidebarChromeLabel = Object.freeze({ tag: 45, name: "addressAndSearch", text: "Address and search" });
+const SidebarChromeLabel_Navigation: SidebarChromeLabel = Object.freeze({ tag: 46, name: "navigation", text: "Navigation" });
 export const SidebarChromeLabel = Object.freeze({
     savedTabsLabel: SidebarChromeLabel_SavedTabsLabel,
     collapsesSavedTabs: SidebarChromeLabel_CollapsesSavedTabs,
@@ -8725,7 +8738,14 @@ export const SidebarChromeLabel = Object.freeze({
     unmuteTab: SidebarChromeLabel_UnmuteTab,
     sharedTab: SidebarChromeLabel_SharedTab,
     sharingTab: SidebarChromeLabel_SharingTab,
-    all: [SidebarChromeLabel_SavedTabsLabel, SidebarChromeLabel_CollapsesSavedTabs, SidebarChromeLabel_ExpandsSavedTabs, SidebarChromeLabel_PrivateSpace, SidebarChromeLabel_SpaceActions, SidebarChromeLabel_HideSidebar, SidebarChromeLabel_DockSidebar, SidebarChromeLabel_GroupColor, SidebarChromeLabel_FolderColor, SidebarChromeLabel_FolderIcon, SidebarChromeLabel_UseFolderIcon, SidebarChromeLabel_TabIcon, SidebarChromeLabel_UseWebsiteIcon, SidebarChromeLabel_TabName, SidebarChromeLabel_GroupName, SidebarChromeLabel_FolderName, SidebarChromeLabel_AddToSplitView, SidebarChromeLabel_SplitViewColumns, SidebarChromeLabel_ExpandsSplitView, SidebarChromeLabel_CollapsesSplitView, SidebarChromeLabel_SplitViewActions, SidebarChromeLabel_SplitViewColor, SidebarChromeLabel_UseDefaultColor, SidebarChromeLabel_SplitViewIcon, SidebarChromeLabel_UseStackedIcons, SidebarChromeLabel_SplitViewName, SidebarChromeLabel_ShowMoreTabs, SidebarChromeLabel_ResizeSidebar, SidebarChromeLabel_RenameTab, SidebarChromeLabel_Cancel, SidebarChromeLabel_UnloadAllTabs, SidebarChromeLabel_ArchiveAllTabs, SidebarChromeLabel_UnloadAllTabsIn, SidebarChromeLabel_ArchiveAllTabsIn, SidebarChromeLabel_PlayingAudio, SidebarChromeLabel_MutedAudio, SidebarChromeLabel_MuteTab, SidebarChromeLabel_UnmuteTab, SidebarChromeLabel_SharedTab, SidebarChromeLabel_SharingTab] as readonly SidebarChromeLabel[],
+    tabs: SidebarChromeLabel_Tabs,
+    pinnedTabs: SidebarChromeLabel_PinnedTabs,
+    pinned: SidebarChromeLabel_Pinned,
+    loaded: SidebarChromeLabel_Loaded,
+    notLoaded: SidebarChromeLabel_NotLoaded,
+    addressAndSearch: SidebarChromeLabel_AddressAndSearch,
+    navigation: SidebarChromeLabel_Navigation,
+    all: [SidebarChromeLabel_SavedTabsLabel, SidebarChromeLabel_CollapsesSavedTabs, SidebarChromeLabel_ExpandsSavedTabs, SidebarChromeLabel_PrivateSpace, SidebarChromeLabel_SpaceActions, SidebarChromeLabel_HideSidebar, SidebarChromeLabel_DockSidebar, SidebarChromeLabel_GroupColor, SidebarChromeLabel_FolderColor, SidebarChromeLabel_FolderIcon, SidebarChromeLabel_UseFolderIcon, SidebarChromeLabel_TabIcon, SidebarChromeLabel_UseWebsiteIcon, SidebarChromeLabel_TabName, SidebarChromeLabel_GroupName, SidebarChromeLabel_FolderName, SidebarChromeLabel_AddToSplitView, SidebarChromeLabel_SplitViewColumns, SidebarChromeLabel_ExpandsSplitView, SidebarChromeLabel_CollapsesSplitView, SidebarChromeLabel_SplitViewActions, SidebarChromeLabel_SplitViewColor, SidebarChromeLabel_UseDefaultColor, SidebarChromeLabel_SplitViewIcon, SidebarChromeLabel_UseStackedIcons, SidebarChromeLabel_SplitViewName, SidebarChromeLabel_ShowMoreTabs, SidebarChromeLabel_ResizeSidebar, SidebarChromeLabel_RenameTab, SidebarChromeLabel_Cancel, SidebarChromeLabel_UnloadAllTabs, SidebarChromeLabel_ArchiveAllTabs, SidebarChromeLabel_UnloadAllTabsIn, SidebarChromeLabel_ArchiveAllTabsIn, SidebarChromeLabel_PlayingAudio, SidebarChromeLabel_MutedAudio, SidebarChromeLabel_MuteTab, SidebarChromeLabel_UnmuteTab, SidebarChromeLabel_SharedTab, SidebarChromeLabel_SharingTab, SidebarChromeLabel_Tabs, SidebarChromeLabel_PinnedTabs, SidebarChromeLabel_Pinned, SidebarChromeLabel_Loaded, SidebarChromeLabel_NotLoaded, SidebarChromeLabel_AddressAndSearch, SidebarChromeLabel_Navigation] as readonly SidebarChromeLabel[],
     named(name: string | null | undefined): SidebarChromeLabel | undefined {
         return SidebarChromeLabel.all.find(member => member.name === name);
     },

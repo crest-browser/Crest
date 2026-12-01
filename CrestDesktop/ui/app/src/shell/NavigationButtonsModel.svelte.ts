@@ -1,4 +1,4 @@
-import { NavigationHistoryMenu, type PageState } from "@crest/contracts";
+import { NavigationHistoryMenu, type PageState, SidebarChromeLabel } from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -36,6 +36,7 @@ export class NavigationButtonsModel {
     // #region Variables
 
     private readonly source: NavigationButtonsSource;
+    public readonly toolbarLabel = SidebarChromeLabel.navigation.text;
     private holdTimer: ReturnType<typeof setTimeout> | null = null;
     private holdOrigin: { readonly x: number; readonly y: number } | null = null;
 

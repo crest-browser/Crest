@@ -33,6 +33,7 @@
                     onpointerdown={(event) => waiting.beginPress(event)}
                     onpointerup={(event) => waiting.finishPress(event, button)}
                     onpointercancel={() => waiting.cancelPress()}
+                    onclick={(event) => waiting.activate(event, button)}
                 >
                     {button.title}
                 </button>
@@ -40,7 +41,7 @@
         </div>
     </div>
     <label class="site-permission-remember">
-        <input type="checkbox" bind:checked={waiting.choice.remembers} />
+        <input type="checkbox" role="switch" bind:checked={waiting.choice.remembers} />
         {waiting.rememberLabel}
     </label>
 </div>

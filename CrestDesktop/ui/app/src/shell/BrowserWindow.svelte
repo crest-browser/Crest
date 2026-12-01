@@ -94,6 +94,8 @@
     {@const host = model}
     <div
         bind:this={layout.windowRoot}
+        role={model.isPrivate ? "region" : undefined}
+        aria-label={model.isPrivate ? "Private Browsing" : undefined}
         class={[layout.windowClass(space), layout.treatments.classes]}
         class:paper-selection={layout.appearance.tabs.selectedTabStyle.liesOnPaper}
         class:tint-selected-pins={layout.appearance.tabs.tintsSelectedPins}

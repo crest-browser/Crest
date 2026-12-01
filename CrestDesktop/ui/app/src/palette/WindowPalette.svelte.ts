@@ -64,6 +64,8 @@ export class WindowPalette implements PaletteHost {
     public model = $state.raw<PaletteInteraction | null>(null);
 
     /** A request for the Start Page's own palette to start over, for the tab it names. */
+    private returnFocus: HTMLElement | null = null;
+
     public startPageFocus = $state.raw<StartPageFocus>({ tabId: null, count: 0 });
 
     /** Whether a palette shows over the window. */
@@ -138,6 +140,8 @@ export class WindowPalette implements PaletteHost {
     private open(opensNewTab: boolean, text: string): void {
         const space = this.contents.space;
         if (!space) return;
+        const active = document.activeElement;
+        if (!this.model) this.returnFocus = active instanceof HTMLElement ? active : null;
         this.model?.close();
         this.opensNewTab = opensNewTab;
         this.model = new PaletteInteraction(
@@ -199,7 +203,14 @@ export class WindowPalette implements PaletteHost {
         if (!model) return;
         model.close();
         this.model = null;
-        requestAnimationFrame(() => this.model === null && ShownPage.focus());
+        const previous = this.returnFocus;
+        this.returnFocus = null;
+        requestAnimationFrame(() => {
+            if (this.model) return;
+            if (previous?.isConnected && previous !== document.body && !previous.closest("[inert]"))
+                previous.focus({ preventScroll: true });
+            else ShownPage.focus();
+        });
     }
 
     /** Puts an overlay model away, leaving the Start Page's own field in place. */

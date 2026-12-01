@@ -13,6 +13,8 @@ export interface MenuPoint {
     readonly clientY: number;
     /** Whether the menu ends at the point rather than starts there, as a pop-up button's menu meets the button's trailing edge. */
     readonly endsAtPoint?: boolean;
+    /** The control or row whose menu this is, when it has a spoken name. */
+    readonly label?: string;
 }
 
 // #endregion
@@ -55,6 +57,11 @@ export class MenuLayer {
     /** Whether a menu shows, which keeps a floating sidebar out and the window's keys away. */
     public get isOpen(): boolean {
         return this.origin !== null;
+    }
+
+    /** What a root menu opened from; a submenu names its owning row. */
+    public get label(): string {
+        return this.origin?.label || this.restoreFocus?.getAttribute("aria-label") || "Context menu";
     }
 
     // #endregion

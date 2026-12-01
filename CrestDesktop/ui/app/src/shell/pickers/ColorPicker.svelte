@@ -7,6 +7,7 @@
     import { Presence } from "../../animation/Presence";
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { RovingFocus } from "../RovingFocus";
     import { ColorPickerModel, type ColorPickerProps } from "./ColorPickerModel";
 
     const props: ColorPickerProps = $props();
@@ -33,7 +34,7 @@
             </button>
         {/if}
     </div>
-    <div class="color-swatches" role="radiogroup" aria-label={props.title}>
+    <div class="color-swatches" role="radiogroup" aria-label={props.title} {@attach RovingFocus.swatches.attach()}>
         {#each ColorPickerModel.choices as choice (choice.title)}
             {@const chosen = model.isChosen(choice.color)}
             <button

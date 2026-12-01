@@ -115,18 +115,21 @@
     );
 </script>
 
-<!-- svelte-ignore a11y_role_supports_aria_props -->
 <div
-    role="button"
-    tabindex="0"
+    role={elements ? "treeitem" : "button"}
+    tabindex="-1"
     class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
     style={SidebarRowMotion.placement(depth, inSplit)}
     style:--status-icon-size="{model.iconSize}px"
     data-row={row?.id}
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
-    {@attach elements?.mount(SidebarItem.tab(tab.id))}
-    aria-selected={held}
+    {@attach elements ? elements.mount(SidebarItem.tab(tab.id)) : model.mountPreview}
+    aria-selected={elements ? selected || held : undefined}
+    aria-current={selected ? "page" : undefined}
+    aria-label={tab.displayTitle}
+    aria-busy={model.loading || undefined}
+    {...{ "aria-description": status.description(model.loaded, false) }}
     onpointerdown={onPress}
     onclick={renaming ? undefined : (event) => model.click(event)}
     onkeydown={(event) => model.keyDown(event)}
@@ -147,6 +150,7 @@
     {/if}
     <button
         class="row-close"
+        data-roving-action
         aria-label={model.closeLabel}
         title={model.closeLabel}
         onclick={(event) => model.closeClick(event)}

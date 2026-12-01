@@ -6,6 +6,7 @@ import { SpecialKey } from "../../core/SpecialKey";
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import type { QuestionButton } from "../questions/QuestionButton";
+import { SurfaceFocus } from "../SurfaceFocus";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
 import { WindowPrompts } from "./WindowPrompts.svelte";
 
@@ -102,10 +103,15 @@ export class ExtensionReviewModel {
         if (this.gesture.end(event)) this.press(review, button, event.currentTarget);
     }
 
-    /** Space answers with the focused button once the stage is armed. */
-    public pressSpace(event: KeyboardEvent, review: ExtensionInstallReview, button: QuestionButton): void {
-        if (SpecialKey.space.matches(event) && this.freshKey(event, review))
+    /** Return or Space answers with the focused button once the stage is armed. */
+    public pressFocused(event: KeyboardEvent, review: ExtensionInstallReview, button: QuestionButton): void {
+        if ((SpecialKey.returnKey.matches(event) || SpecialKey.space.matches(event)) && this.freshKey(event, review))
             this.press(review, button, event.currentTarget);
+    }
+
+    /** Takes an assistive activation on a button of the armed stage. */
+    public activate(event: MouseEvent, review: ExtensionInstallReview, button: QuestionButton): void {
+        if (event.detail === 0 && this.armedFor(event, review)) this.press(review, button, event.currentTarget);
     }
 
     /** Return and Escape press the buttons marked for them on this review. */
@@ -159,9 +165,7 @@ export class ExtensionReviewModel {
 
     /** The review takes the keyboard as it comes, never on Add Extension, so Escape reaches it. */
     public hold(): Attachment<HTMLElement> {
-        return (element) => {
-            element.focus({ preventScroll: true });
-        };
+        return SurfaceFocus.hold(true);
     }
 
     // #endregion

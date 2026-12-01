@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import type { TransitionConfig } from "svelte/transition";
 
+import { SpecialKey } from "../../core/SpecialKey";
 import type { PaletteInteraction } from "../PaletteInteraction.svelte";
 import type { PaletteMorph, PaletteParts } from "../PaletteMorph.svelte";
 import { PaletteListView } from "./PaletteListView";
@@ -148,6 +149,14 @@ export class PaletteOverlay {
     // #endregion
 
     // #region Actions - Coming and going
+
+    /** Lets Escape dismiss the palette when a control other than the field holds focus. */
+    public keyDown(event: KeyboardEvent): void {
+        if (event.defaultPrevented || !SpecialKey.escape.matches(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.props.model.dismiss();
+    }
 
     /** The palette's parts, once every one is in the DOM. */
     private parts(): PaletteParts | null {

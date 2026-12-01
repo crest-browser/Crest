@@ -134,7 +134,8 @@
                         disabled={!model.accepts(review)}
                         onpointerdown={(event) => model.beginPress(event, review)}
                         onpointerup={(event) => model.finishPress(event, review, button)}
-                        onkeydown={(event) => model.pressSpace(event, review, button)}
+                        onkeydown={(event) => model.pressFocused(event, review, button)}
+                        onclick={(event) => model.activate(event, review, button)}
                     >
                         {button.title}
                     </button>

@@ -22,6 +22,7 @@ import {
 
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Browsing } from "../../core/Browsing";
+import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
 import { PageStills } from "../../spaces/PageStills";
@@ -31,6 +32,7 @@ import { SpacePager } from "../../spaces/SpacePager";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
+import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
 import { WindowCommands } from "../WindowCommands";
 import { FolderClosing } from "./FolderClosing";
 import { SidebarInput } from "./SidebarInput.svelte";
@@ -500,6 +502,25 @@ export class SidebarModel implements SidebarPageHost {
     /** Activates a tab row when the input allows activation. */
     public activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void {
         if (this.input.activates(event)) this.input.activate(tabId);
+    }
+
+    /** Activates a tile when the option itself has the keyboard. */
+    public pressPinnedKey(event: KeyboardEvent): void {
+        if (event.target !== event.currentTarget) return;
+        if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
+        if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        if (event.currentTarget instanceof HTMLElement) event.currentTarget.click();
+    }
+
+    /** Whether the tab's page is loading. */
+    public tabLoading(pageId: string | null): boolean {
+        return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
+    }
+
+    /** The tile's state is spoken separately from the page title. */
+    public pinnedDescription(loaded: boolean, pageId: string | null): string {
+        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
     }
 
     /** Handles middle click on a tab row or pinned tile. */

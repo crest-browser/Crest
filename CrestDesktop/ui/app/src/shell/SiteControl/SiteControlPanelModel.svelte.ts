@@ -29,6 +29,8 @@ export interface SiteControlPanelSource {
 
 // #endregion
 
+import { SurfaceFocus } from "../SurfaceFocus";
+
 /** Presents the prepared document's controls, aligned and focused under the address field. */
 export class SiteControlPanelModel {
     // #region Static Variables
@@ -127,7 +129,6 @@ export class SiteControlPanelModel {
         const observer = new ResizeObserver(place);
         observer.observe(area);
         window.addEventListener("resize", place);
-        if (this.source.popover.takesFocus) element.focus({ preventScroll: true });
         return () => {
             observer.disconnect();
             window.removeEventListener("resize", place);
@@ -152,7 +153,10 @@ export class SiteControlPanelModel {
     private listen(): () => void {
         const { popover, menus } = this.source;
         const away = (event: PointerEvent): void => popover.clickAway(event, menus.showsMenu);
-        const escape = (event: KeyboardEvent): void => popover.keyDown(event, menus.showsMenu);
+        const escape = (event: KeyboardEvent): void => {
+            const panel = this.element;
+            if (panel && SurfaceFocus.isFront(panel)) popover.keyDown(event, menus.showsMenu);
+        };
         window.addEventListener("pointerdown", away, true);
         window.addEventListener("keydown", escape);
         return () => {

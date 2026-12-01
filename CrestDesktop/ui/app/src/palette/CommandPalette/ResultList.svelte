@@ -23,6 +23,8 @@
     {/each}
 {/snippet}
 
+<div class="spoken-status" role="status" aria-live="polite">{props.list.announcement}</div>
+
 <div
     class="palette-results"
     bind:this={results.element}
@@ -35,8 +37,8 @@
     {#each props.model.groups as group (group.section.tag)}
         {#if group.rows.length > 0}
             {#if group.section.title}
-                <div class="palette-group">
-                    <div class="palette-group-title">{group.section.title}</div>
+                <div class="palette-group" role="group" aria-label={group.section.title}>
+                    <div class="palette-group-title" aria-hidden="true">{group.section.title}</div>
                     {@render rows(group.rows)}
                 </div>
             {:else}

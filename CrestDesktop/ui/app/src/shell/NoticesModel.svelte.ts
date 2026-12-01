@@ -53,6 +53,16 @@ export class NoticesModel implements WindowNoticeSink {
     /** The keyed notice whose transitions the layer draws. */
     public readonly notices = $derived(this.shown ? [this.shown] : []);
 
+    public get announcement(): string {
+        const notice = this.shown;
+        return notice && !notice.announcesFailure ? (notice.accessibilityLabel ?? notice.message) : "";
+    }
+
+    public get failure(): string {
+        const notice = this.shown;
+        return notice?.announcesFailure ? (notice.accessibilityLabel ?? notice.message) : "";
+    }
+
     // #endregion
 
     // #region Constructors

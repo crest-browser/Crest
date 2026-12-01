@@ -12,6 +12,7 @@ import {
 
 import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
+import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -198,6 +199,14 @@ export class PeekLayerModel {
     /** Closes the Peek from its button or scrim. */
     public close(): void {
         this.layer.onClose();
+    }
+
+    /** Escape closes a Peek when its own chrome has the keyboard. */
+    public keyDown(event: KeyboardEvent): void {
+        if (event.defaultPrevented || !SpecialKey.escape.matches(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.layer.onEscape();
     }
 
     /** Keeps the page in the source Space. */

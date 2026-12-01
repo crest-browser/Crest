@@ -18,6 +18,7 @@
         exclusive = false,
         checked = false,
         opensSubmenu = false,
+        keyShortcuts,
         children,
     }: {
         panel: MenuPanel;
@@ -30,6 +31,7 @@
         checked?: boolean;
         /** Whether the row opens a submenu beside it. */
         opensSubmenu?: boolean;
+        keyShortcuts?: string;
         children: Snippet;
     } = $props();
 
@@ -44,6 +46,8 @@
     aria-disabled={!enabled || undefined}
     aria-haspopup={opensSubmenu ? "menu" : undefined}
     aria-expanded={opensSubmenu ? panel.opens(index) : undefined}
+    aria-controls={opensSubmenu ? panel.submenuId(index) : undefined}
+    aria-keyshortcuts={keyShortcuts}
     onpointerenter={() => panel.hover(index)}
     onclick={() => panel.choose(index)}
 >

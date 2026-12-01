@@ -85,7 +85,12 @@
      than after the frames drawing them would take. -->
 <div bind:this={model.shadow} class={model.shadowClass} aria-hidden="true"></div>
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div bind:this={model.slot} class={model.slotClass} onmouseleave={(event) => model.left(event)}>
+<div
+    bind:this={model.slot}
+    class={model.slotClass}
+    inert={props.presentation.isCollapsed}
+    onmouseleave={(event) => model.left(event)}
+>
     <SpaceBanner spaces={props.spaces} spaceId={props.spaceId} paints={props.paints} />
     <div class="sidebar-card-sheen"></div>
     {@render props.children?.()}

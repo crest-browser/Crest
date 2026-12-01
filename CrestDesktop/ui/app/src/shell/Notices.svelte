@@ -10,7 +10,9 @@
     const model = untrack(() => new NoticesModel(source));
 </script>
 
-<div class="notices" role="status" aria-live="polite">
+<div class="spoken-status" role="status">{model.announcement}</div>
+<div class="spoken-status" role="alert">{model.failure}</div>
+<div class="notices">
     {#each model.notices as shown (shown.id)}
         <div
             class="notice"

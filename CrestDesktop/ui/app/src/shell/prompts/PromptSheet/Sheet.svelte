@@ -61,7 +61,12 @@
     out:Presence.transition={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
 >
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <form onsubmit={(event) => sheet.submit(event)} onkeydown={(event) => sheet.press(event)} {@attach sheet.hold()}>
+    <form
+        tabindex="-1"
+        onsubmit={(event) => sheet.submit(event)}
+        onkeydown={(event) => sheet.press(event)}
+        {@attach sheet.hold()}
+    >
         <div class="sheet-body" {@attach sheet.measure()}>
             <h2 class="sheet-title">{title}</h2>
             {@render children?.()}

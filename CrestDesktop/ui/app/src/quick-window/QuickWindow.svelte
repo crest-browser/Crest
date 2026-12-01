@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PeekLabel } from "@crest/contracts";
+    import { PeekLabel, ShortcutCommand } from "@crest/contracts";
 
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
@@ -11,6 +11,7 @@
     import Notices from "../shell/Notices.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
+    import { SurfaceFocus } from "../shell/SurfaceFocus";
     import WindowControls from "../shell/WindowControls.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -31,9 +32,12 @@
     const palette = $derived(model.palette.model);
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
     class="quick-window"
+    role="dialog"
+    aria-label={ShortcutCommand.newQuickWindow.title}
+    tabindex="-1"
+    {@attach SurfaceFocus.hold(false)}
     class:reads-light={model.readsLight}
     class:reads-dark={!model.readsLight}
     style:--chrome-accent={model.accent}
@@ -92,6 +96,7 @@
                 <span class="peek-destination-separator" aria-hidden="true"></span>
                 <button
                     class="peek-destination-menu"
+                    aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
                     title={PeekLabel.openInAnotherSpace.text}

@@ -15,6 +15,7 @@ import {
 import type { Browsing } from "../../core/Browsing";
 import type { Session } from "../../Session";
 import { SpacePager } from "../../spaces/SpacePager";
+import { RovingFocus } from "../RovingFocus";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
 import { type Landing, SidebarLift } from "./SidebarLift.svelte";
@@ -210,6 +211,7 @@ export class SidebarInput {
 
     private listen(): () => void {
         const keydown = (event: KeyboardEvent): void => {
+            if (event.defaultPrevented) return;
             if (
                 !this.takeKey({ code: event.keyCode, control: event.ctrlKey, shift: event.shiftKey, alt: event.altKey })
             )
@@ -253,11 +255,16 @@ export class SidebarInput {
     private hasKeyboard(): boolean {
         if (!this.sidebar.selection.current.engaged || this.menus.presenter.showsMenu) return false;
         const active = document.activeElement;
+        return active === document.body || this.rowHasFocus(active);
+    }
+
+    private rowHasFocus(active: Element | null): boolean {
         return (
-            !(active instanceof HTMLEmbedElement) &&
-            !(active instanceof HTMLInputElement) &&
-            !(active instanceof HTMLTextAreaElement) &&
-            !(active instanceof HTMLElement && active.isContentEditable)
+            active instanceof HTMLElement &&
+            !active.isContentEditable &&
+            !active.closest("button, input, select, textarea, [data-roving-action]") &&
+            !!this.sidebar.element?.contains(active) &&
+            this.sidebar.elements.contains(active)
         );
     }
 
@@ -270,12 +277,7 @@ export class SidebarInput {
             return false;
         }
         const active = document.activeElement;
-        const onRow =
-            active instanceof HTMLElement &&
-            !(active instanceof HTMLInputElement) &&
-            !active.isContentEditable &&
-            !!this.sidebar.element?.contains(active) &&
-            this.sidebar.elements.contains(active);
+        const onRow = this.rowHasFocus(active);
         if (!this.hasKeyboard() && !onRow) return false;
         if (key.code === keys.escape) {
             selection.clear();
@@ -301,6 +303,7 @@ export class SidebarInput {
         const units = selection.units;
         const moves: readonly number[] = [keys.left, keys.up, keys.right, keys.down, keys.home, keys.end];
         if (moves.includes(key.code) && units.length) {
+            if (active instanceof Element && RovingFocus.contains(active) && !key.shift && !key.control) return false;
             const at = Math.max(0, selection.position(focused ?? anchor));
             const backwards = key.code === keys.left || key.code === keys.up || key.code === keys.home;
             const edge = key.control || key.code === keys.home || key.code === keys.end;

@@ -22,6 +22,9 @@
             <div
                 class={["context-menu", panel.showsChecks && "checks"]}
                 role="menu"
+                id={panel.elementId}
+                aria-label={panel.labelledBy ? undefined : layer.label}
+                aria-labelledby={panel.labelledBy}
                 tabindex="-1"
                 aria-activedescendant={panel.activeRowId}
                 onpointerleave={() => panel.leave()}

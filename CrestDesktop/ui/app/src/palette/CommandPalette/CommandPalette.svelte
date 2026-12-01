@@ -3,6 +3,7 @@
 
     import { PaletteLabel } from "@crest/contracts";
 
+    import { SurfaceFocus } from "../../shell/SurfaceFocus";
     import type { PaletteMorph } from "../PaletteMorph.svelte";
     import { PaletteListView, type PaletteProps } from "./PaletteListView";
     import { PaletteOverlay } from "./PaletteOverlay.svelte";
@@ -32,7 +33,11 @@
                 bind:this={overlay.card}
                 class="palette-card"
                 role="dialog"
+                aria-modal="true"
+                tabindex="-1"
+                {@attach SurfaceFocus.hold(true, ".palette-input input")}
                 aria-label={PaletteLabel.dialogTitle.text}
+                onkeydown={(event) => overlay.keyDown(event)}
                 class:dropping={overlay.dropping}
                 style:--address-radius={overlay.addressRadius}
                 style:width="{overlay.cardWidth}px"

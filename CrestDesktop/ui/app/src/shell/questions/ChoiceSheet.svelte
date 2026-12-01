@@ -55,6 +55,7 @@
                 onpointerup={(event) => sheet.finishPress(event, button)}
                 onpointercancel={() => sheet.cancelPress()}
                 onkeydown={(event) => sheet.pressChoice(event, button)}
+                onclick={(event) => sheet.activateChoice(event, button)}
             >
                 {button.title}
             </button>

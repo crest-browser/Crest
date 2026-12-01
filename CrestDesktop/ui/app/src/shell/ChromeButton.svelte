@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { HTMLButtonAttributes } from "svelte/elements";
+
     import SymbolIcon from "../SymbolIcon.svelte";
     import { ChromeButtonPress } from "./ChromeButtonPress";
 
@@ -8,6 +10,7 @@
         label,
         onClick,
         disabled = false,
+        hasPopup,
         className,
         size = 16,
     }: {
@@ -16,6 +19,7 @@
         /** Hears the click with the button, for a menu that opens below it. */
         onClick?: (button: HTMLButtonElement) => void;
         disabled?: boolean;
+        hasPopup?: HTMLButtonAttributes["aria-haspopup"];
         className?: string;
         /** The symbol's box. */
         size?: number;
@@ -27,6 +31,7 @@
 <button
     class={className ? `chrome-button ${className}` : "chrome-button"}
     aria-label={label}
+    aria-haspopup={hasPopup}
     title={label}
     {disabled}
     onclick={(event) => onClick?.(event.currentTarget)}

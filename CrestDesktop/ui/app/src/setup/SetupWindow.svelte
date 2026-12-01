@@ -8,6 +8,7 @@
     import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
+    import { SurfaceFocus } from "../shell/SurfaceFocus";
     import WindowControls from "../shell/WindowControls.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Paper, PaperRoom, SheetEdge } from "./paper";
@@ -54,6 +55,10 @@
 <div
     bind:this={model.root}
     tabindex="-1"
+    role="dialog"
+    aria-modal="true"
+    aria-label={SetupLabel.welcomeTitle.text}
+    {@attach SurfaceFocus.hold(true)}
     class={["setup-window", model.narrow && "narrow", model.isTakingOver && "taking-over"]}
     style:--steps-width="{model.stepsWidth}px"
 >

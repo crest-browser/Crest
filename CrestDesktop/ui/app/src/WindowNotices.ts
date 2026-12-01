@@ -20,6 +20,7 @@ export interface WindowNotice {
     readonly action?: NoticeAction;
     /** What assistive technology reads where the message alone says too little, such as "Page zoom 125%". */
     readonly accessibilityLabel?: string;
+    readonly announcesFailure?: boolean;
 }
 
 /** A layer that shows and dismisses posted notices. */
@@ -78,7 +79,7 @@ export class WindowNotices {
 
     /** An action that could not run, with `reason` saying why. */
     public postFailure(reason: string): void {
-        this.post({ message: reason, symbol: "exclamationmark.triangle.fill" });
+        this.post({ message: reason, symbol: "exclamationmark.triangle.fill", announcesFailure: true });
     }
 
     // #endregion

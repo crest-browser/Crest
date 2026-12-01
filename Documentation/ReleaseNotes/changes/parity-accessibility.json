@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-browser-chrome-accessibility",
+      "category": "improved",
+      "message": "Navigate Crest’s tabs, Spaces, and controls with the keyboard and a screen reader, and use the browser with Windows contrast themes.",
+      "platforms": ["windows"]
+    }
+  ]
+}

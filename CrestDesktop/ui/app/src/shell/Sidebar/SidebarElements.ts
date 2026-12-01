@@ -41,7 +41,7 @@ export class SidebarElements {
     public focus(unit: readonly string[]): void {
         for (const item of unit) {
             const row = this.row(item);
-            if (!row || row.tabIndex !== 0) continue;
+            if (!row) continue;
             row.focus({ preventScroll: true });
             row.scrollIntoView({ block: "nearest" });
             return;
