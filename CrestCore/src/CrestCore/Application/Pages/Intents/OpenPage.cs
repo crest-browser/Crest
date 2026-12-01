@@ -24,7 +24,9 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// on the engine of the entry that history shows, so going back and
     /// forward reach every engine the tab went through. A history the tab's archive brought back across a
     /// relaunch expects the platform to restore that engine's history.
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, PageTurn turn) => Create(pages, turn, quickWindowFrameId: null);
+
+    internal void Create(Pages pages, PageTurn turn, Guid? quickWindowFrameId) {
         if (pages.IsOpen(PageId)) throw new Rejected(new DuplicatePage(PageId));
         var workspace = pages.Device.Workspace(WorkspaceId);
         pages.Device.Opened(WindowId);
@@ -37,12 +39,13 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
             ?? throw new Rejected(new EngineNotRegistered());
         var page = new Page(PageId, engine, space.ProfileId, WorkspaceId, space.Id, TabId, WindowId, Transient,
             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId);
+        page.QuickWindowFrameId = quickWindowFrameId;
         pages.Add(page);
         var restore = TabId is { } tabId ? pages.Restorable(WorkspaceId, space, tabId, engine.Kind) : null;
         if (restore is not null) page.Restoring(restore.Url);
         if (history is { } resumed) page.Resume(resumed.History, restores: restore is not null || resumed.Archived);
         turn.Changes.Publish(new PageOpened(page.State));
-        turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, workspace.IsPrivateBrowsing, page.WindowId, restore));
+        turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, workspace.IsPrivateBrowsing, quickWindowFrameId ?? page.WindowId, restore));
     }
 
     #endregion

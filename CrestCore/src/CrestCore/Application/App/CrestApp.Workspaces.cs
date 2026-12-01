@@ -77,6 +77,49 @@ public sealed partial class CrestApp {
         if (ReferenceEquals(session, storedSession)) storedSync?.Stop();
     }
 
+    /// The host has one private frame at a time. A new identity proves that
+    /// the previous frame went away, even when its renderer never confirmed close.
+    internal void OpenPrivateWindowWorkspace(Guid windowId, ChangeFeed changes) {
+        foreach (var previous in privateWindowWorkspaces.Keys.Where(id => id != windowId).ToArray())
+            ClosePrivateWindow(previous, changes);
+        EraseClosedPrivateProfiles(changes);
+        if (privateWindowWorkspaces.TryGetValue(windowId, out var existing) && device.Attached(existing) is { } opened) {
+            Announce(new WorkspaceOpened(existing, opened.Kind, opened.Current));
+            return;
+        }
+        var workspaceId = ids.Next();
+        var kind = WorkspaceKind.Private;
+        device.Attach(new NativeSessionAuthority(kind, Template(kind)), workspaceId);
+        privateWindowWorkspaces[windowId] = workspaceId;
+    }
+
+    internal void ClosePrivateWindowWorkspace(Guid windowId, ChangeFeed changes) {
+        ClosePrivateWindow(windowId, changes);
+        EraseClosedPrivateProfiles(changes);
+    }
+
+    private void ClosePrivateWindow(Guid windowId, ChangeFeed changes) {
+        if (!privateWindowWorkspaces.Remove(windowId, out var workspaceId) || device.Attached(workspaceId) is not { } workspace)
+            return;
+        var session = workspace.Current;
+        var profileIds = session.Spaces.SelectMany(space => new[] { space.ProfileId, space.OwnProfileId })
+            .Concat(session.SpaceDeletions.SelectMany(deletion => deletion.Erasing))
+            .Concat(pages.All.Where(page => page.WorkspaceId == workspaceId).Select(page => page.ProfileId))
+            .Distinct().ToArray();
+        closedPrivateProfiles.UnionWith(profileIds);
+        Close(workspaceId);
+        foreach (var profileId in profileIds) new RemoveProfileDownloads(profileId).Run(this, changes);
+    }
+
+    /// A refused erasure stays pending for the next private window operation.
+    private void EraseClosedPrivateProfiles(ChangeFeed changes) {
+        closedPrivateProfiles.RemoveWhere(dataDeletions.Erased);
+        foreach (var profileId in closedPrivateProfiles.Where(id => !dataDeletions.Erasing(id))) {
+            var deletion = new DeleteProfileData(ids.Next(), profileId, Ephemeral: true);
+            dataDeletions.Handle(deletion, changes, Issue);
+        }
+    }
+
     /// A borrowed workspace whose owner no longer lends its Space closes. Only
     /// an intent changes an owner's session, so the intent holds the lock here
     /// and delivers what the close issued once it lets go.
