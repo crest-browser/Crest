@@ -49,8 +49,12 @@ public sealed partial class ShortcutCommand {
         searchTerms: "developer toolbar viewport preview responsive custom size", menuTitle: "Show Developer Toolbar",
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsDeveloperToolbar,
+        actsOnPage: true,
+        pageToggle: (_, page) => page is null ? null : new(
+            page.IsDeveloperModeEnabled ? "Hide Developer Toolbar" : "Show Developer Toolbar",
+            "macbook.and.iphone", page.IsDeveloperModeEnabled, page.HasDocument),
         perform: run => {
-            if (run.ShownPage is not null) run.Request(new ToggleDeveloperToolbar());
+            if (run.ShownPage is { } page) run.Request(new ToggleDeveloperToolbar(page.Id));
         });
 
     public static readonly ShortcutCommand ToggleTranslationToolbar = new(Kinds.ToggleTranslationToolbar,

@@ -15,6 +15,7 @@ import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelt
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { ClearUndo } from "./ClearUndo";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import type { HostPages } from "./HostPages";
@@ -265,7 +266,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggle(action.pageId);
+    }
+
+    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
+        DeveloperTools.of(this.session).selectViewport(action);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
@@ -293,7 +298,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggleCapture(action.pageId);
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {

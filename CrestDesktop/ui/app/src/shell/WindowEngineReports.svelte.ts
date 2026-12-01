@@ -15,6 +15,7 @@ import type { Session } from "../Session";
 import { PageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
 import { BlockedPopups } from "./BlockedPopups";
+import { DeveloperCaptures } from "./DeveloperTools/DeveloperCaptures";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { PageExports } from "./PageExports";
 import { PeekPaintMessage } from "./PeekPaintMessage";
@@ -144,6 +145,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
 
     /** Gives a captured still to both picture stores. */
     public override pageCaptured(report: PageCaptured): void {
+        DeveloperCaptures.shared.pageCaptured(report);
         this.pictures.received(report);
         PageStills.shared.received(report);
     }

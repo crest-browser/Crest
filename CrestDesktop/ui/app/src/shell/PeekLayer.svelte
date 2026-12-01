@@ -10,10 +10,12 @@
 
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
     import { SurfaceFocus } from "./SurfaceFocus";
+    import { WindowCommands } from "./WindowCommands";
 
     const props: PeekLayerProps = $props();
     const model = new PeekLayerModel(
@@ -21,9 +23,21 @@
         EmbeddedPageSurfaces.shared,
     );
     const space = $derived(model.space);
+    const commands = untrack(() => WindowCommands.of(props.session)?.context);
     const stackEntrance = model.motion.enter;
     const stackExit = model.motion.leave;
 </script>
+
+{#snippet embedded()}
+    <embed
+        bind:this={model.element}
+        class="page-frame"
+        type="application/x-chromium-surface-embed"
+        data-content-id={model.content}
+        tabindex={0}
+        aria-label={SettingsSection.peek.title}
+    />
+{/snippet}
 
 <div
     class="peek-layer"
@@ -113,14 +127,20 @@
                 </div>
             {/if}
             {#if model.content && model.atRest && !model.handedOff}
-                <embed
-                    bind:this={model.element}
-                    class="page-frame"
-                    type="application/x-chromium-surface-embed"
-                    data-content-id={model.content}
-                    tabindex={0}
-                    aria-label={SettingsSection.peek.title}
-                />
+                {#if commands}
+                    {#key props.peek.pageId}
+                        <DeveloperPage
+                            session={props.session}
+                            pageId={props.peek.pageId}
+                            active={!props.hidden && !model.isPromoting}
+                            {commands}
+                            menus={props.menus}
+                            surface={embedded}
+                        />
+                    {/key}
+                {:else}
+                    {@render embedded()}
+                {/if}
             {:else}
                 {#if model.frame}
                     {#key model.frame}

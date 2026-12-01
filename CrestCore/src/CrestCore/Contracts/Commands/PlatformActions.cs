@@ -153,7 +153,10 @@ public sealed record ShowWebInspector(Guid PageId) : PlatformAction;
 public sealed record ShowWebInspectorPanel(Guid PageId, InspectorPanel Panel) : PlatformAction;
 
 /// Toggles visibility of the developer toolbar on the active page.
-public sealed record ToggleDeveloperToolbar() : PlatformAction;
+public sealed record ToggleDeveloperToolbar(Guid PageId) : PlatformAction;
+
+/// Selects one of the page's viewport options in the window that presents it.
+public sealed record SelectDeveloperViewport(Guid PageId, DeveloperViewportPreset Preset) : PlatformAction;
 
 /// Toggles visibility of the translation toolbar on the shown page.
 public sealed record ToggleTranslationToolbar() : PlatformAction;

@@ -1,0 +1,112 @@
+import { SvelteMap } from "svelte/reactivity";
+
+import type { CommandPageFacts, PageArea, SelectDeveloperViewport } from "@crest/contracts";
+
+import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
+import { DeveloperCaptures } from "./DeveloperCaptures";
+import type { DeveloperPageModel } from "./DeveloperPageModel.svelte";
+import { DeveloperPageState } from "./DeveloperPageState.svelte";
+
+// #region Types
+
+type DeveloperPageFacts = Pick<CommandPageFacts, "canCapture" | "hasDeveloperViewport" | "isDeveloperModeEnabled">;
+
+// #endregion
+
+/** The window's developer tools and the transient presentation each live page remembers. */
+export class DeveloperTools {
+    // #region Static Variables
+
+    private static readonly windows = new WeakMap<Session, DeveloperTools>();
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly retained = new Map<string, DeveloperPageState>();
+    private readonly shown = new SvelteMap<string, DeveloperPageModel>();
+
+    public get offersImageClipboard(): boolean {
+        return this.session.shell?.canCopyImage ?? false;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    private constructor(session: Session) {
+        this.session = session;
+        session.core.state.subscribe(() => this.removeClosedPages());
+    }
+
+    // #endregion
+
+    // #region Actions - Pages
+
+    public static of(session: Session): DeveloperTools {
+        const existing = this.windows.get(session);
+        if (existing) return existing;
+        const tools = new DeveloperTools(session);
+        this.windows.set(session, tools);
+        return tools;
+    }
+
+    public state(pageId: string): DeveloperPageState {
+        const retained = this.retained.get(pageId) ?? new DeveloperPageState();
+        this.retained.set(pageId, retained);
+        return retained;
+    }
+
+    public show(page: DeveloperPageModel): () => void {
+        this.shown.set(page.pageId, page);
+        return () => {
+            if (this.shown.get(page.pageId) === page) this.shown.delete(page.pageId);
+        };
+    }
+
+    public facts(pageId: string | null): DeveloperPageFacts {
+        const page = pageId ? this.shown.get(pageId) : null;
+        return {
+            canCapture: page?.canCaptureRegion ?? false,
+            hasDeveloperViewport: !!page?.state.viewport,
+            isDeveloperModeEnabled: page?.visible ?? false,
+        };
+    }
+
+    public toggle(pageId: string): void {
+        this.shown.get(pageId)?.toggle();
+    }
+
+    public toggleCapture(pageId: string): void {
+        this.shown.get(pageId)?.toggleCapture();
+    }
+
+    public selectViewport(action: SelectDeveloperViewport): void {
+        this.shown.get(action.pageId)?.selectViewport(action.preset);
+    }
+
+    private removeClosedPages(): void {
+        for (const pageId of this.retained.keys()) {
+            if (!this.session.core.state.pages.has(pageId)) this.retained.delete(pageId);
+        }
+    }
+
+    // #endregion
+
+    // #region Actions - Images
+
+    public async captureRegion(pageId: string, area: PageArea): Promise<void> {
+        const { core, shell } = this.session;
+        if (!shell || !this.shown.get(pageId)?.canCaptureRegion) return;
+        try {
+            await shell.copyImage(DeveloperCaptures.shared.capture(core, pageId, area));
+            WindowNotices.shared.post({ message: "Capture Copied", symbol: "camera" });
+        } catch {
+            WindowNotices.shared.postFailure("Couldn’t Capture Page");
+        }
+    }
+
+    // #endregion
+}

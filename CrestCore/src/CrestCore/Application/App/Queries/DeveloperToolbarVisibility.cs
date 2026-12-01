@@ -1,0 +1,22 @@
+using CrestCore.Application;
+
+namespace CrestCore.Contracts;
+
+/// The per-page developer toolbar, as BrowserPage's developer presentation shows it.
+public sealed record DeveloperToolbarVisibility(bool AutomaticallyShows, bool? Override, bool HasViewport,
+    string? Scheme, string? Host) : Query<DeveloperToolbarReading> {
+    #region Actions - Answering
+
+    internal override DeveloperToolbarReading Answer(CrestApp app) => Read(app.Device.Platform);
+
+    internal DeveloperToolbarReading Read(DevicePlatform platform) {
+        bool automatic = AutomaticallyShows && new LocalDevelopmentAddress(Scheme, Host).IsLocal;
+        return new(IsAutomatic: automatic, IsVisible: Override ?? (HasViewport || automatic),
+            InspectorActions: DeveloperToolsMenu.InspectorActions(platform));
+    }
+
+    #endregion
+}
+
+/// The status shown in Site Settings and whether the page presents the toolbar.
+public sealed record DeveloperToolbarReading(bool IsAutomatic, bool IsVisible, IReadOnlyList<SiteControlAction> InspectorActions);

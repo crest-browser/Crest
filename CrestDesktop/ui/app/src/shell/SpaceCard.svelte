@@ -118,6 +118,9 @@
 <PageCard
     session={host.session}
     pageId={model.pageId}
+    menus={host.menus}
+    commands={host.commands.context}
+    showsFailure={!!model.failure}
     {passive}
     focused={card.focused}
     transition={card.transition}
