@@ -23,7 +23,7 @@
         children?: Snippet;
         label: string;
         /** Hears the click with the button, for a menu that opens below it. */
-        onClick?: (button: HTMLButtonElement) => void;
+        onClick?: (button: HTMLButtonElement, event: MouseEvent) => void;
         disabled?: boolean;
         hasPopup?: HTMLButtonAttributes["aria-haspopup"];
         className?: string;
@@ -40,7 +40,7 @@
     aria-haspopup={hasPopup}
     title={label}
     {disabled}
-    onclick={(event) => onClick?.(event.currentTarget)}
+    onclick={(event) => onClick?.(event.currentTarget, event)}
     {@attach ChromeButtonPress.surface}
 >
     {#if children}

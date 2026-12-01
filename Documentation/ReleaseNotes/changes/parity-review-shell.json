@@ -39,6 +39,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-navigation-history-hold",
+      "category": "fixed",
+      "message": "Holding Back or Forward opens history for the page you pressed on, and the next keyboard activation works after you close history.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

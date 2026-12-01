@@ -52,6 +52,7 @@
             onpointerdown={(event) => model.press(control, event)}
             onpointermove={(event) => model.pointerMoved(event)}
             onpointerup={() => model.releaseHold()}
+            onpointercancel={() => model.releaseHold()}
             onpointerleave={() => model.releaseHold()}
             oncontextmenu={(event) => model.openMenu(control, event)}
         >
@@ -62,7 +63,7 @@
                 className="navigation-button"
                 role={glyphs.toolbar}
                 size={23}
-                onClick={() => model.navigate(control)}
+                onClick={(_button, event) => model.navigate(control, event)}
             />
         </span>
     {/each}
