@@ -90,7 +90,7 @@ diff --git a/chrome/browser/webshare/win/share_operation.cc b/chrome/browser/web
    }
  
    if (!files.empty()) {
-@@ -629,6 +640,36 @@
+@@ -629,6 +640,38 @@
    return true;
  }
  
@@ -117,7 +117,9 @@ diff --git a/chrome/browser/webshare/win/share_operation.cc b/chrome/browser/web
 +    if (FAILED(base::win::PostAsyncHandlers(
 +            operation.Get(),
 +            base::BindOnce(&ShareOperation::OnStreamedFileCreated,
-+                           weak_factory_.GetWeakPtr(), paths_.size())))) {
++                           weak_factory_.GetWeakPtr(), paths_.size()),
++            base::BindOnce(&ShareOperation::Complete, weak_factory_.GetWeakPtr(),
++                           blink::mojom::ShareError::INTERNAL_ERROR)))) {
 +      return false;
 +    }
 +  }
@@ -127,10 +129,11 @@ diff --git a/chrome/browser/webshare/win/share_operation.cc b/chrome/browser/web
  void ShareOperation::OnStreamedFileCreated(uint32_t expected_file_count,
                                             ComPtr<IStorageFile> storage_file) {
    CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-@@ -677,6 +718,10 @@
+@@ -677,6 +720,11 @@
  }
  
  void ShareOperation::Complete(const blink::mojom::ShareError share_result) {
++  if (!paths_.empty()) weak_factory_.InvalidateWeakPtrs();
 +  if (!paths_.empty() && data_request_deferral_ &&
 +      share_result != blink::mojom::ShareError::OK) {
 +    data_request_deferral_->Complete();
