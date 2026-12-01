@@ -160,6 +160,9 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* FrameFor(const std::string& window) const;
   // The window whose interface `contents` are, or nullptr.
   DesktopFrame* FrameForContents(const content::WebContents* contents) const;
+  // The frame that is actually embedding a live engine page.
+  DesktopFrame* FrameShowing(content::WebContents* contents) const;
+  DesktopFrame* FrameForPageFullscreen(const Browser* browser) const;
   // The window in use, of any kind: the one most recently active, else the
   // first opened.
   DesktopFrame* FrameInUse() const;
@@ -222,6 +225,9 @@ class DesktopHost : public EngineBinding::Shell {
                 const void* receiver);
   // The same for a key pressed on one of `browser`'s pages.
   bool OfferKey(const Browser* browser, const input::NativeWebKeyboardEvent& event, KeyStage stage);
+  // Runs Open Location in the active Crest window a native focus request concerns.
+  void FocusLocation(const Browser* browser);
+  bool OfferPopupKey(content::WebContents* contents, const input::NativeWebKeyboardEvent& event);
 
   // Where the interface's files are and the profile its pages run in.
   const base::FilePath& interface_directory() const { return interface_directory_; }
@@ -242,6 +248,9 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
   // A page request, answered by the page's binding at once.
   CoreReply Request(const std::vector<uint8_t>& request);
+  // Answers the page's zoom and starts reporting changes while it lives.
+  std::optional<double> ObservePageZoom(const std::string& page);
+  void ReportPageZoom(const std::string& page, double factor);
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
   // app has the storage directory open then.
@@ -301,6 +310,8 @@ class DesktopHost : public EngineBinding::Shell {
   void DrainSoon();
   void Drain();
   static void CREST_CALL Present(void* ui, const uint8_t* presentation, size_t length);
+  void PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes);
+  void PresentWebNotification(const engine::WebNotificationPosted& posted, const std::vector<uint8_t>& bytes);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   // Adds `frame` and shows it, in front of the others when `activates`.

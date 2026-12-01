@@ -1,7 +1,10 @@
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 
 #include <algorithm>
+#include <cmath>
+#include <memory>
 #include <functional>
+#include <set>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -10,9 +13,12 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
@@ -27,24 +33,32 @@
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
+#include "chrome/browser/ui/crest/crest_engine_content.h"
+#include "chrome/browser/ui/crest/crest_engine_notifications.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/crest/crest_engine_profiles.h"
 #include "chrome/browser/ui/crest/crest_page_menu.h"
 #include "chrome/browser/ui/crest/crest_permission_prompt.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
+#include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
@@ -113,6 +127,238 @@ base::FilePath SwitchOr(const char* name, const base::FilePath& fallback) {
   const auto* command_line = base::CommandLine::ForCurrentProcess();
   return command_line->HasSwitch(name) ? command_line->GetSwitchValuePath(name) : fallback;
 }
+
+// The desktop interface may attach its bridge after the page has loaded or
+// from a succession of windows. Keep the registration with the WebContents.
+class DesktopPageContent final
+    : public content::WebContentsObserver,
+      public content::WebContentsUserData<DesktopPageContent> {
+ public:
+  bool Add(const engine::AddContentScript& request) {
+    if (request.source.empty()) return false;
+    if (!registered_scripts_.emplace(request.source, request.main_frame_only).second) return true;
+    const std::string script =
+        "(() => {\n"
+        "  if (!globalThis.__crestBridge) return;\n"
+        "  const installed = (globalThis.__crestDesktopScripts ??= new Set());\n"
+        "  const id = " + base::NumberToString(registered_scripts_.size()) + ";\n"
+        "  if (installed.has(id)) return;\n"
+        "  installed.add(id);\n"
+        "  try {\n" + request.source + "\n  } catch (_) {}\n})();";
+    content_.Add(script, request.main_frame_only);
+    // A document with a bridge already running only needs the new source.
+    const std::u16string late_script =
+        registered_scripts_.size() > 1 ? base::UTF8ToUTF16(script) : std::u16string();
+    InstallInLoadedFrames(late_script, request.main_frame_only);
+    return true;
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPageContent>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  DesktopPageContent(content::WebContents* contents,
+                     const engine::Guid& page,
+                     PageContent::Present present)
+      : content::WebContentsObserver(contents),
+        content::WebContentsUserData<DesktopPageContent>(*contents),
+        content_(contents, page, std::move(present)) {}
+
+  void InstallInLoadedFrames(const std::u16string& late_script = {},
+                             bool main_frame_only = false) {
+    auto* main = web_contents()->GetPrimaryMainFrame();
+    main->ForEachRenderFrameHost([&](content::RenderFrameHost* frame) {
+      if (frame->GetMainFrame() != main || !frame->IsActive() ||
+          !frame->IsRenderFrameLive() || !frame->IsDOMContentLoaded()) {
+        return;
+      }
+      content_.DocumentAvailable(frame);
+      if (!late_script.empty() && (!main_frame_only || frame == main)) {
+        frame->ExecuteJavaScriptInIsolatedWorld(late_script, base::NullCallback(), kContentWorldID);
+      }
+    });
+  }
+
+  void PrimaryPageChanged(content::Page&) override { InstallInLoadedFrames(); }
+
+  void PrimaryMainDocumentElementAvailable() override {
+    content_.DocumentAvailable(web_contents()->GetPrimaryMainFrame());
+  }
+
+  void DOMContentLoaded(content::RenderFrameHost* frame) override {
+    if (frame->IsActive()) content_.DocumentAvailable(frame);
+  }
+
+  PageContent content_;
+  std::set<std::pair<std::string, bool>> registered_scripts_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageContent);
+
+// Keeps the trusted click's link bounds in the document that received it.
+class DesktopPeekSource final : public content::WebContentsObserver,
+                                public content::WebContentsUserData<DesktopPeekSource> {
+ public:
+  using Reply = base::OnceCallback<void(std::optional<gfx::RectF>)>;
+
+  void Read(const std::string& url, Reply reply) {
+    auto* main = web_contents()->GetPrimaryMainFrame();
+    auto* frame = web_contents()->GetFocusedFrame();
+    if (!frame || frame->GetMainFrame() != main) frame = main;
+    if (!frame->IsRenderFrameLive()) {
+      std::move(reply).Run(std::nullopt);
+      return;
+    }
+    const std::string script =
+        "globalThis.__crestTakePeekBounds?.(" + base::WriteJson(base::Value(url)).value_or("null") + ")";
+    const auto pending = std::make_shared<Reply>(std::move(reply));
+    frame->ExecuteJavaScriptInIsolatedWorld(
+        base::UTF8ToUTF16(script),
+        base::BindOnce(&DesktopPeekSource::Answer, frame->GetGlobalId(), pending), kContentWorldID);
+    // An unresponsive page can still open its already staged link.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce([](std::shared_ptr<Reply> reply) {
+          if (*reply) std::move(*reply).Run(std::nullopt);
+        }, pending),
+        base::Milliseconds(120));
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPeekSource>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  static constexpr char16_t kCapture[] = uR"JS(
+    (() => {
+      if (globalThis.__crestTakePeekBounds) return;
+      let last;
+      globalThis.__crestTakePeekBounds = (url) => {
+        const click = last;
+        last = undefined;
+        return click && click.url === url && performance.now() - click.time <= 1000 ? click.rect : null;
+      };
+      addEventListener("click", (event) => {
+        if (!event.isTrusted) return;
+        last = undefined;
+        const link = event.composedPath().find((part) => part instanceof Element && part.matches("a[href]"));
+        if (!link) return;
+        const rect = link.getBoundingClientRect();
+        let { x, y } = rect;
+        let frame = window;
+        while (frame !== frame.top) {
+          const element = frame.frameElement;
+          if (!element) break;
+          const bounds = element.getBoundingClientRect();
+          x += bounds.x + element.clientLeft;
+          y += bounds.y + element.clientTop;
+          frame = frame.parent;
+        }
+        const viewport = frame.visualViewport;
+        const scale = viewport?.scale ?? 1;
+        last = {
+          url: new URL(link.getAttribute("href"), link.baseURI).href,
+          time: performance.now(),
+          rect: {
+            x: (x - (viewport?.offsetLeft ?? 0)) * scale,
+            y: (y - (viewport?.offsetTop ?? 0)) * scale,
+            width: rect.width * scale,
+            height: rect.height * scale,
+            local: frame !== frame.top,
+          },
+        };
+      }, { capture: true, passive: true });
+    })();
+  )JS";
+
+  explicit DesktopPeekSource(content::WebContents* contents)
+      : content::WebContentsObserver(contents), content::WebContentsUserData<DesktopPeekSource>(*contents) {
+    contents->GetPrimaryMainFrame()->ForEachRenderFrameHost(
+        [](content::RenderFrameHost* frame) { Listen(frame); });
+  }
+
+  static void Listen(content::RenderFrameHost* frame) {
+    if (frame->IsActive() && frame->IsRenderFrameLive()) {
+      frame->ExecuteJavaScriptInIsolatedWorld(kCapture, base::NullCallback(), kContentWorldID);
+    }
+  }
+
+  void PrimaryMainDocumentElementAvailable() override { Listen(web_contents()->GetPrimaryMainFrame()); }
+  void DOMContentLoaded(content::RenderFrameHost* frame) override { Listen(frame); }
+
+  static std::optional<gfx::RectF> InPage(content::RenderFrameHost* frame, const base::Value& value) {
+    const auto* rect = value.GetIfDict();
+    if (!rect || !frame || !frame->IsActive()) return std::nullopt;
+    const auto x = rect->FindDouble("x");
+    const auto y = rect->FindDouble("y");
+    const auto width = rect->FindDouble("width");
+    const auto height = rect->FindDouble("height");
+    if (!x || !y || !width || !height || !std::isfinite(*x) || !std::isfinite(*y) ||
+        !std::isfinite(*width) || !std::isfinite(*height) || *width <= 0 || *height <= 0) {
+      return std::nullopt;
+    }
+    auto* contents = content::WebContents::FromRenderFrameHost(frame);
+    if (!contents) return std::nullopt;
+    const double zoom = blink::ZoomLevelToZoomFactor(content::HostZoomMap::GetZoomLevel(contents));
+    gfx::RectF bounds(*x * zoom, *y * zoom, *width * zoom, *height * zoom);
+    if (rect->FindBool("local").value_or(false)) {
+      auto* view = frame->GetView();
+      if (!view || view == contents->GetPrimaryMainFrame()->GetView()) return std::nullopt;
+      const auto top = view->TransformPointToRootCoordSpaceF(bounds.origin());
+      const auto bottom = view->TransformPointToRootCoordSpaceF(bounds.bottom_right());
+      bounds = gfx::BoundingRect(top, bottom);
+    }
+    return bounds;
+  }
+
+  static void Answer(content::GlobalRenderFrameHostId frame, std::shared_ptr<Reply> reply, base::Value value) {
+    if (*reply) std::move(*reply).Run(InPage(content::RenderFrameHost::FromID(frame), value));
+  }
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPeekSource);
+
+// Connects the page's live engine zoom to the desktop interfaces that may
+// show it. The observation stays with the WebContents when windows change.
+class DesktopPageZoom final : public zoom::ZoomObserver,
+                              public content::WebContentsUserData<DesktopPageZoom> {
+ public:
+  using Report = base::RepeatingCallback<void(double)>;
+
+  ~DesktopPageZoom() override {
+    if (controller_) controller_->RemoveObserver(this);
+  }
+
+  double Factor() const { return blink::ZoomLevelToZoomFactor(controller_->GetZoomLevel()); }
+
+ private:
+  friend class content::WebContentsUserData<DesktopPageZoom>;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  DesktopPageZoom(content::WebContents* contents, zoom::ZoomController* controller, Report report)
+      : content::WebContentsUserData<DesktopPageZoom>(*contents),
+        controller_(controller),
+        report_(std::move(report)),
+        reported_level_(controller->GetZoomLevel()) {
+    controller_->AddObserver(this);
+  }
+
+  void OnZoomControllerDestroyed(zoom::ZoomController* controller) override {
+    controller->RemoveObserver(this);
+    controller_ = nullptr;
+  }
+
+  void OnZoomChanged(const zoom::ZoomController::ZoomChangedEventData& data) override {
+    if (blink::ZoomValuesEqual(reported_level_, data.new_zoom_level)) return;
+    reported_level_ = data.new_zoom_level;
+    report_.Run(blink::ZoomLevelToZoomFactor(reported_level_));
+  }
+
+  raw_ptr<zoom::ZoomController> controller_;
+  const Report report_;
+  double reported_level_;
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageZoom);
 
 }  // namespace
 
@@ -264,6 +510,20 @@ gfx::Rect DesktopHost::QuickWindowBounds(const DesktopFrame* requester, gfx::Acc
 DesktopFrame* DesktopHost::FrameForContents(const content::WebContents* contents) const {
   for (const auto& frame : frames_) {
     if (frame->interface_contents() == contents) return frame.get();
+  }
+  return nullptr;
+}
+
+DesktopFrame* DesktopHost::FrameShowing(content::WebContents* contents) const {
+  if (!contents || !contents->GetSurfaceEmbedConnector()) return nullptr;
+  DesktopBridge* bridge = BridgeShowing(contents);
+  DesktopFrame* frame = bridge && bridge->IsJavascriptAllowed() ? FrameFor(bridge->Window()) : nullptr;
+  return frame && !frame->finishing() ? frame : nullptr;
+}
+
+DesktopFrame* DesktopHost::FrameForPageFullscreen(const Browser* browser) const {
+  for (const auto& frame : frames_) {
+    if (frame->fullscreen_browser() == browser) return frame.get();
   }
   return nullptr;
 }
@@ -499,6 +759,33 @@ bool DesktopHost::OfferKey(const Browser* browser, const input::NativeWebKeyboar
   return OfferKey(started_ ? FrameInUse() : nullptr, event, stage, browser);
 }
 
+// The Views extension popup gives its document the key first. Its owning
+// Crest window handles a shortcut the document let go, even while the popup's
+// own widget has focus.
+bool OfferDesktopPopupKey(content::WebContents* contents, const input::NativeWebKeyboardEvent& event) {
+  return DesktopHost::Get().OfferPopupKey(contents, event);
+}
+
+bool DesktopHost::OfferPopupKey(content::WebContents* contents, const input::NativeWebKeyboardEvent& event) {
+  for (DesktopBridge* bridge : bridges_) {
+    if (bridge->OwnsExtensionPopup(contents) && bridge->IsJavascriptAllowed()) {
+      return OfferKey(FrameFor(bridge->Window()), event, KeyStage::kLetGo, contents);
+    }
+  }
+  return false;
+}
+
+void DesktopHost::FocusLocation(const Browser* browser) {
+  DesktopFrame* frame = FrameInUse();
+  if (!frame || frame->finishing() || !frame->widget()->IsActive()) return;
+  DesktopBridge* bridge = BridgeFor(frame);
+  if (!bridge) return;
+  // A page can move to another window without moving its engine Browser.
+  DesktopBridge* showing = BridgeShowing(browser->tab_strip_model()->GetActiveWebContents());
+  if (showing ? showing != bridge : FrameForBrowser(browser) != frame) return;
+  bridge->RunCommand("openLocation");
+}
+
 bool DesktopHost::RunsBeforePage(DesktopBridge& bridge,
                                  const Shortcut& shortcut,
                                  const input::NativeWebKeyboardEvent& event,
@@ -656,6 +943,19 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   }
   const auto handled = std::visit(
       absl::Overload{
+          [this](const engine::AddContentScript& request) -> std::optional<bool> {
+            EnginePage* page = EngineBinding::Get().Find(GuidText(request.page_id));
+            if (!page || !page->web_contents()) return false;
+            auto* content = DesktopPageContent::GetOrCreateForWebContents(
+                page->web_contents(), page->id(),
+                base::BindRepeating(
+                    [](DesktopHost* host, engine::EnginePresentation presentation) {
+                      const auto bytes = engine::Encode(presentation);
+                      Present(host, bytes.data(), bytes.size());
+                    },
+                    base::Unretained(this)));
+            return content->Add(request);
+          },
           [](const engine::ChooseShareSource& choice) {
             return AnswerDesktopShareChoice(choice);
           },
@@ -682,6 +982,22 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   return reply;
 }
 
+std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
+  EnginePage* page = EngineBinding::Get().Find(base::ToUpperASCII(page_id));
+  content::WebContents* contents = page ? page->web_contents() : nullptr;
+  auto* controller = contents ? zoom::ZoomController::FromWebContents(contents) : nullptr;
+  if (!controller) return std::nullopt;
+  auto* observation = DesktopPageZoom::GetOrCreateForWebContents(
+      contents, controller,
+      base::BindRepeating(&DesktopHost::ReportPageZoom, base::Unretained(this),
+                          base::ToLowerASCII(page->key())));
+  return observation->Factor();
+}
+
+void DesktopHost::ReportPageZoom(const std::string& page_id, double factor) {
+  for (DesktopBridge* bridge : bridges_) bridge->PageZoomChanged(page_id, factor);
+}
+
 std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& page) {
   EnginePage* engine_page = EngineBinding::Get().Find(base::ToUpperASCII(page));
   content::WebContents* contents = engine_page ? engine_page->web_contents() : nullptr;
@@ -689,6 +1005,7 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   // The window that embeds a page last shows it: a page moves from its
   // window's card to a Quick Window and back.
   embedders_[engine_page->key()] = sender;
+  DesktopPeekSource::CreateForWebContents(contents);
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);
@@ -733,8 +1050,62 @@ void DesktopHost::Drain() {
 // static
 void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size_t length) {
   auto* host = static_cast<DesktopHost*>(ui);
+  engine::WireReader reader(presentation, length);
+  static const size_t kPeek = engine::EnginePresentation(engine::PeekRequested{}).index();
+  static const size_t kWebNotification = engine::EnginePresentation(engine::WebNotificationPosted{}).index();
+  const auto tag = reader.ReadTag();
+  if (tag == kWebNotification) {
+    engine::WebNotificationPosted notification;
+    if (engine::Read(reader, notification)) {
+      host->PresentWebNotification(notification, {presentation, presentation + length});
+      return;
+    }
+  }
+  if (tag == kPeek) {
+    engine::PeekRequested peek;
+    if (engine::Read(reader, peek)) {
+      host->PresentPeek(peek, {presentation, presentation + length});
+      return;
+    }
+  }
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
+}
+
+void DesktopHost::PresentWebNotification(const engine::WebNotificationPosted& posted,
+                                         const std::vector<uint8_t>& bytes) {
+  auto& binding = EngineBinding::Get();
+  EnginePage* page = binding.Find(GuidText(posted.page_id));
+  DesktopBridge* bridge = page ? BridgeShowing(page->web_contents()) : nullptr;
+  if (!bridge && page) {
+    if (auto* frame = FrameFor(page->window())) bridge = BridgeFor(frame);
+  }
+  if (bridge && bridge->IsJavascriptAllowed()) {
+    bridge->Presentation(bytes);
+    return;
+  }
+  binding.Notifications().Answer(engine::AnswerWebNotification{
+      .page_id = posted.page_id,
+      .notification_id = posted.notification_id,
+      .answer = engine::WebNotificationAnswer::kDeclined});
+}
+
+void DesktopHost::PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes) {
+  EnginePage* page = EngineBinding::Get().Find(GuidText(peek.page_id));
+  auto* contents = page ? page->web_contents() : nullptr;
+  if (!contents) return;
+  auto reply = base::BindOnce(
+      [](DesktopHost* host, base::WeakPtr<content::WebContents> page, std::vector<uint8_t> bytes,
+         std::optional<gfx::RectF> bounds) {
+        if (page) {
+          if (auto* bridge = host->BridgeShowing(page.get())) bridge->Presentation(bytes, bounds);
+        }
+      }, base::Unretained(this), contents->GetWeakPtr(), std::move(bytes));
+  if (auto* source = DesktopPeekSource::FromWebContents(contents)) {
+    source->Read(peek.url, std::move(reply));
+  } else {
+    std::move(reply).Run(std::nullopt);
+  }
 }
 
 void DesktopHost::PresentForPage(

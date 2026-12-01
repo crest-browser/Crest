@@ -18,6 +18,7 @@ import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { SpacePager } from "../spaces/SpacePager";
 import { CardSnapHold } from "./CardSnapHold";
+import { PageFullscreen } from "./PageFullscreen";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
@@ -70,11 +71,27 @@ export class WindowChromeLayout {
     /** The element that takes the Space's chrome look. */
     public windowRoot = $state<HTMLDivElement | null>(null);
 
-    /** The sidebar's current placement. */
-    public sidebar: SidebarPresentation;
+    /** The fullscreen page and its native disclosure. */
+    public readonly fullscreen: PageFullscreen;
+
+    private sidebarPlacement: SidebarPresentation;
+    private hasSidebarReservation: boolean;
+    private fullscreenSidebar = $state(SidebarPresentation.collapsed);
+
+    /** The sidebar floats over the fullscreen page without changing its saved placement. */
+    public get sidebar(): SidebarPresentation {
+        return this.fullscreen.active ? this.fullscreenSidebar : this.sidebarPlacement;
+    }
+
+    /** Whether the ordinary sidebar is available, including its fullscreen hover edge. */
+    public get showsSidebar(): boolean {
+        return !this.fullscreen.active || this.appearance.revealsSidebarInFullScreen;
+    }
 
     /** Whether the page leaves room for the sidebar during the current phase. */
-    public sidebarReserved: boolean;
+    public get sidebarReserved(): boolean {
+        return !this.fullscreen.active && this.hasSidebarReservation;
+    }
 
     /** The current sidebar width in pixels, including while resizing. */
     public sidebarWidth: number;
@@ -137,6 +154,7 @@ export class WindowChromeLayout {
     /** Follows the pager's look and restores the sidebar placement saved on this device. */
     public constructor(opened: Session, source: ChromeLayoutSource, windowSidebar: WindowSidebar) {
         this.source = source;
+        this.fullscreen = new PageFullscreen(source.session.shell);
         this.appearance = $derived(this.source.session.appearance.current);
         this.treatments = new SidebarTreatments(opened.appearance);
         this.cornerless = $derived(WindowFrameState.isCornerless(this.source.session.shell));
@@ -164,14 +182,17 @@ export class WindowChromeLayout {
             presented: SidebarLayoutStore.shared.initialIsPresented(source.session.windowId),
             width: SidebarLayoutStore.shared.initialWidth(source.session.windowId),
         }));
-        this.sidebar = $state(restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed);
-        this.sidebarReserved = $state(restored.presented);
+        this.sidebarPlacement = $state(restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed);
+        this.hasSidebarReservation = $state(restored.presented);
         this.sidebarWidth = $state(restored.width);
         this.committedWidth = restored.width;
         this.presentedBefore = restored.presented;
         $effect(() => {
-            const presented = this.sidebar.isDocked;
+            const presented = this.sidebarPlacement.isDocked;
             untrack(() => this.commitSidebarPresentation(presented));
+        });
+        $effect(() => {
+            if (!this.fullscreen.active) this.fullscreenSidebar = SidebarPresentation.collapsed;
         });
         $effect.pre(() => {
             const topAddress = this.topAddress;
@@ -257,12 +278,16 @@ export class WindowChromeLayout {
 
     /** Gives the sidebar the placement reached by its animation. */
     public showSidebar(next: SidebarPresentation): void {
-        this.sidebar = next;
+        if (this.fullscreen.active) {
+            this.fullscreenSidebar = next.isDocked ? SidebarPresentation.floating : next;
+            return;
+        }
+        this.sidebarPlacement = next;
     }
 
     /** Gives the page its final viewport at the sidebar's handoff. */
     public reserveSidebar(reserves: boolean): void {
-        this.sidebarReserved = reserves;
+        if (!this.fullscreen.active) this.hasSidebarReservation = reserves;
     }
 
     /** Updates the width while the resize handle moves. */

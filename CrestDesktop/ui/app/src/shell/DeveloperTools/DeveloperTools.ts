@@ -66,6 +66,11 @@ export class DeveloperTools {
         };
     }
 
+    /** Whether the visible page is using a fixed CSS viewport at 100% zoom. */
+    public previewsViewport(pageId: string): boolean {
+        return !!this.shown.get(pageId)?.state.viewport;
+    }
+
     public facts(pageId: string | null): DeveloperPageFacts {
         const page = pageId ? this.shown.get(pageId) : null;
         return {

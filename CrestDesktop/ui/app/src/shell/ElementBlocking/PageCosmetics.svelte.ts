@@ -55,8 +55,8 @@ interface CosmeticMessage {
  * (`DocumentCosmetics`), and the answer goes back to the document that
  * asked. It runs the element picker in a page's top document for the
  * picker's bar, and keeps what the person blocks with it as a rule of their
- * own filters (`BlockElement`). A page's documents run the bridge from the
- * first that starts once the window shows it.
+ * own filters (`BlockElement`). The engine installs the bridge in the page's
+ * documents when the window first shows it and in the documents it loads later.
  */
 export class PageCosmetics extends EnginePresentationResponder {
     // #region Static Variables
@@ -205,11 +205,12 @@ export class PageCosmetics extends EnginePresentationResponder {
      * names, outlining what the person points at in Crest's accent, as the
      * Mac's `pickElementToBlock` does, starting on the element the person
      * last right-clicked there when `fromContextMenu`. It can't start before
-     * that document's bridge first reported.
+     * the document's bridge is installed.
      */
     public pick(pageId: string, fromContextMenu: boolean): void {
-        const frameId = this.mainFrames.get(pageId);
-        if (!frameId || !this.shown.has(pageId)) return;
+        if (!this.shown.has(pageId)) return;
+        // A new interface can take over a page whose bridge is already running.
+        const frameId = this.mainFrames.get(pageId) ?? "main";
         const [red, green, blue] = brandTheme.accent.light;
         const options = { accent: `rgb(${red} ${green} ${blue})`, fromContextMenu };
         void this.evaluate(pageId, frameId, `const options = ${JSON.stringify(options)};\n${PageCosmetics.pickScript}`);

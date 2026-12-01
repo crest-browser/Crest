@@ -4121,6 +4121,43 @@ embed.page-frame {
     background: none;
 }
 
+/* Keep the requesting embed mounted and focused as its viewport fills the window. */
+.browser-window.page-fullscreen {
+    --title-bar-height: 0px;
+}
+
+.page-fullscreen > :not(.sidebar-slot, .sidebar-card-shadow, .sidebar-edge-host, .fullscreen-disclosure) {
+    visibility: hidden;
+}
+
+.page-fullscreen
+    :is(
+        .space-content-page,
+        .page-columns,
+        .page-card,
+        .peek-stack,
+        .peek-card,
+        .developer-available,
+        .developer-surface
+    ):has(.page-frame-fullscreen) {
+    overflow: visible;
+    transform: none !important;
+    translate: none !important;
+}
+
+.page-fullscreen embed.page-frame-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    visibility: visible;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+.page-fullscreen > .space-content {
+    z-index: 1;
+}
+
 /* BrowserLinkHoverPreview: destination of a hovered link at the bottom-left
    corner of the page card on Crest's floating flyout surface. */
 .link-hover-preview {

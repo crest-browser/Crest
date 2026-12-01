@@ -16,12 +16,12 @@ import {
     ShortcutCommand,
     type SiteControlAction,
     WorkspaceKind,
-    ZoomPage,
 } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
 import { CoreMenuPresenter, type MenuCommandContext } from "../ContextMenu/CoreMenuPresenter";
+import { PageFullscreen } from "../PageFullscreen";
 import type { DeveloperPageState } from "./DeveloperPageState.svelte";
 import { DeveloperTools } from "./DeveloperTools";
 
@@ -57,6 +57,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     private readonly tools: DeveloperTools;
     private readonly visibility: CoreAnswer<DeveloperToolbarVisibility>;
     private readonly custom: CoreAnswer<CustomDeveloperViewport>;
+    private readonly fullscreen: PageFullscreen;
 
     public readonly session: Session;
     public readonly pageId: string;
@@ -73,7 +74,9 @@ export class DeveloperPageModel implements MenuCommandContext {
     public surfaceHeight = $state(0);
 
     public readonly page = $derived.by<PageState | null>(() => this.session.state.pages.get(this.pageId) ?? null);
-    public readonly visible = $derived.by(() => this.available && !!this.visibility.current?.isVisible);
+    public readonly visible = $derived.by(
+        () => this.available && !this.fullscreen.active && !!this.visibility.current?.isVisible,
+    );
     public readonly automatic = $derived.by(() => !!this.visibility.current?.isAutomatic);
     public readonly inspectorControls = $derived.by(() => this.visibility.current?.inspectorActions ?? []);
     public readonly commandSelection = $derived.by(() => this.state.selectingRegion && this.canCaptureRegion);
@@ -91,7 +94,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     /** The embed's actual size, centered at one CSS pixel per point where the host can display it. */
     public readonly surfaceStyle = $derived.by(() => {
         const size = this.state.viewport;
-        if (!size) return undefined;
+        if (!size || PageFullscreen.includes(this.session.shell, this.pageId)) return undefined;
         const x = Math.max(0, Math.floor((this.surfaceWidth - size.width) / 2));
         const y = Math.max(0, Math.floor((this.surfaceHeight - size.height) / 2));
         return `width:${size.width}px;height:${size.height}px;left:${x}px;top:${y}px`;
@@ -104,6 +107,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     public get canCaptureRegion(): boolean {
         return (
             this.available &&
+            !this.fullscreen.active &&
             this.offersImageClipboard &&
             !!this.page?.live.url &&
             !this.page.live.failure &&
@@ -113,7 +117,12 @@ export class DeveloperPageModel implements MenuCommandContext {
     }
 
     public get canInspect(): boolean {
-        return this.available && this.supports(EngineCapability.inspector) && !!this.page?.live.url;
+        return (
+            this.available &&
+            !this.fullscreen.active &&
+            this.supports(EngineCapability.inspector) &&
+            !!this.page?.live.url
+        );
     }
 
     /** A menu from this toolbar may only act while this page still presents it. */
@@ -126,7 +135,8 @@ export class DeveloperPageModel implements MenuCommandContext {
             this.source.active &&
             !!this.session.shell &&
             this.session.platform.supportsDeveloperToolbar &&
-            this.page?.phase === PagePhase.live
+            this.page?.phase === PagePhase.live &&
+            (this.page.tabId === null || this.page.windowId === this.session.windowId)
         );
     }
 
@@ -154,6 +164,7 @@ export class DeveloperPageModel implements MenuCommandContext {
         this.source = source;
         this.commands = commands;
         this.tools = DeveloperTools.of(session);
+        this.fullscreen = new PageFullscreen(session.shell);
         this.state = this.tools.state(pageId);
         this.menus = new CoreMenuPresenter(session, this, menus.layer);
         this.visibility = new CoreAnswer(session, () => this.visibilityQuestion());
@@ -162,6 +173,10 @@ export class DeveloperPageModel implements MenuCommandContext {
         $effect(() => this.followAddress());
         $effect(() => {
             if (!this.canCaptureRegion) this.state.selectingRegion = false;
+            if (this.fullscreen.active) {
+                this.closeSiteSettings();
+                this.closeViewportEditor();
+            }
         });
     }
 
@@ -302,21 +317,13 @@ export class DeveloperPageModel implements MenuCommandContext {
 
     private setViewport(preset: DeveloperViewportPreset, size: DeveloperViewportSize): void {
         if (size.width > this.surfaceWidth || size.height > this.surfaceHeight) return;
-        if (!this.state.viewport) this.requestZoom(1);
         this.state.preset = preset;
         this.state.viewport = size;
     }
 
     private clearViewport(): void {
-        if (this.state.viewport) {
-            this.requestZoom(this.current().pageFacts?.currentZoom ?? 1);
-        }
         this.state.viewport = null;
         this.state.preset = DeveloperViewportPreset.normal;
-    }
-
-    private requestZoom(factor: number): void {
-        void this.session.core.request(ZoomPage({ pageId: this.pageId, factor })).catch(() => undefined);
     }
 
     // #endregion

@@ -39,6 +39,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(1.25, Target(PageZoomStep.Reset, 1.25));
     }
 
+    [Fact]
+    public void ExtensionPopupCycleUsesLivePinStateAndClosesAfterTheLastPageAction() {
+        var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
+        ExtensionAction Popup(string id, bool enabled = true) => new(id, id, "", null, false, enabled, true);
+        ExtensionAction[] pinned = [Popup("second"), Popup("first"), Popup("disabled")];
+        ExtensionAction[] page = [Popup("first"), Popup("other"), Popup("disabled", enabled: false), Popup("second")];
+
+        ExtensionPopupStep Step(string? showing) => new NextExtensionPopup(pinned, page, showing).AnswerWithoutApp(context);
+
+        Assert.Equal(new ExtensionPopupStep("second", false), Step(null));
+        Assert.Equal(new ExtensionPopupStep("second", false), Step("outside-cycle"));
+        Assert.Equal(new ExtensionPopupStep("first", false), Step("second"));
+        Assert.Equal(new ExtensionPopupStep("other", false), Step("first"));
+        Assert.Equal(new ExtensionPopupStep(null, true), Step("other"));
+        Assert.Equal(new ExtensionPopupStep(null, false), new NextExtensionPopup([], [], null).AnswerWithoutApp(context));
+    }
+
     private static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
         [.. changes.OfType<PlatformActionRequested>().Select(requested => requested.Action)];
 
@@ -345,9 +362,6 @@ public sealed partial class BrowserContractsTests {
             return (app, windowId, pageId);
         }
 
-        IReadOnlyList<ShortcutCommand> windowsUngatedOnMac = [
-            ShortcutCommand.OpenNextExtension
-        ];
         IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
             SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine
         ];
@@ -356,7 +370,7 @@ public sealed partial class BrowserContractsTests {
             ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
             ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
             ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage, ShortcutCommand.ToggleDeveloperToolbar,
-            ShortcutCommand.CapturePage
+            ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
@@ -366,10 +380,6 @@ public sealed partial class BrowserContractsTests {
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
         using (windowsApp) {
-            foreach (var command in windowsUngatedOnMac) {
-                Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
-                Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));
-            }
             foreach (var action in windowsSiteActionsGated) {
                 Assert.False(action.IsOffered(DevicePlatform.Windows));
                 Assert.Empty(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId))));
@@ -410,13 +420,9 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal([new OpenPrivateWindow(trackedAddress)], PlatformActionsIn(privateChanges));
         }
 
-        // The Mac offers every one of the commands and Site Controls actions gated off on Windows.
+        // The Mac offers the remaining Site Controls actions gated off on Windows.
         var (macApp, macWindow, macPageId) = OpenPageOn(DevicePlatform.Desktop);
         using (macApp) {
-            foreach (var command in windowsUngatedOnMac) {
-                Assert.True(command.SupportsPlatform(DevicePlatform.Desktop));
-                Assert.NotEmpty(PlatformActionsIn(macApp.Send(new PerformCommand(command, ContextFor(macWindow, macPageId)))));
-            }
             foreach (var action in windowsSiteActionsGated.Where(candidate => candidate != SiteControlAction.AddToHomeScreen
                 && candidate != SiteControlAction.OpenInOtherEngine)) {
                 Assert.True(action.IsOffered(DevicePlatform.Desktop));

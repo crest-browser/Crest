@@ -14,9 +14,11 @@ import {
     TabPlacement,
     TransientPresentation,
 } from "@crest/contracts";
+import type { ShellLinkBounds } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
+import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { sampleAddress } from "./peek-sample";
 import type { PeekLayerModel } from "./PeekLayerModel.svelte";
 import { ShownPage } from "./ShownPage";
@@ -34,7 +36,7 @@ export interface Peek {
     /** The Space the link was followed in, which Open In keeps the page in. */
     readonly spaceId: string;
     readonly url: string;
-    readonly source: DOMPointReadOnly | null;
+    readonly source: DOMRectReadOnly | null;
 }
 
 /** The presentation lifecycle shared by the window and each mounted Peek. */
@@ -113,11 +115,25 @@ export class WindowPeek implements PeekExit {
     // #region Actions - Presenting
 
     /** A page asked to open a link in a Peek, which shows while the page's card is one the window shows. */
-    public requested(request: PeekRequested): void {
+    public requested(request: PeekRequested, bounds: ShellLinkBounds | null): void {
         const source = this.session.core.state.pages.get(request.pageId);
         if (source?.tabId && this.liveCardPages().has(source.id)) {
-            void this.present(source.spaceId, source.tabId, source.id, request.url, request.stagedLinkId);
+            void this.present(
+                source.spaceId,
+                source.tabId,
+                source.id,
+                request.url,
+                request.stagedLinkId,
+                this.sourceBounds(source.id, bounds),
+            );
         }
+    }
+
+    private sourceBounds(pageId: string, link: ShellLinkBounds | null): DOMRectReadOnly | null {
+        const content = EmbeddedPageSurfaces.shared.known(pageId);
+        if (!link || !content) return null;
+        const page = document.querySelector(`embed[data-content-id="${CSS.escape(content)}"]`)?.getBoundingClientRect();
+        return page ? new DOMRectReadOnly(page.left + link.x, page.top + link.y, link.width, link.height) : null;
     }
 
     /**
@@ -164,7 +180,7 @@ export class WindowPeek implements PeekExit {
             const action = document.activeElement;
             const bounds = action instanceof HTMLButtonElement ? action.getBoundingClientRect() : null;
             const source = bounds
-                ? new DOMPointReadOnly(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+                ? new DOMRectReadOnly(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
                 : null;
             void this.present(space.id, tab.id, null, sampleAddress, null, source);
         }
@@ -176,7 +192,7 @@ export class WindowPeek implements PeekExit {
         sourcePageId: string | null,
         url: string,
         stagedLinkId: string | null,
-        source: DOMPointReadOnly | null = null,
+        source: DOMRectReadOnly | null = null,
     ): Promise<void> {
         const { core, workspaceId, windowId } = this.session;
         const pageId = crypto.randomUUID();

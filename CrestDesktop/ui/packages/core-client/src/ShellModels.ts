@@ -39,6 +39,10 @@ export interface ShellWheel {
 export interface ShellFrame {
     readonly maximized: boolean;
     readonly fullscreen: boolean;
+    /** The embedded page filling the window, if a page requested full screen. */
+    readonly fullscreenPageId?: string;
+    /** The requesting origin while the fullscreen disclosure is visible. */
+    readonly fullscreenOrigin?: string;
     /** Whether this is the window in use. */
     readonly active: boolean;
 }
@@ -206,11 +210,20 @@ export interface ShellPageMenuRow {
     readonly submenu: readonly ShellPageMenuRow[];
 }
 
+/** Where a link was in the embedded page, in the shell's device-independent pixels. */
+export interface ShellLinkBounds {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}
+
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */
 export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
-    crestEnginePresentation?: (bytes: string) => void;
+    crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
+    crestPageZoomChanged?: (pageId: string, factor: number) => void;
     crestUnavailable?: (feature: number) => void;
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;

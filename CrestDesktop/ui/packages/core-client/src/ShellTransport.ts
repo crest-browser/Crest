@@ -14,6 +14,7 @@ import type {
     ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellLinkBounds,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
@@ -97,7 +98,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onCommand?: (engine: bigint, command: Uint8Array) => void;
 
     /** Presentation bytes pushed by Chromium's engine binding. */
-    public onPresentation?: (presentation: Uint8Array) => void;
+    public onPresentation?: (presentation: Uint8Array, linkBounds: ShellLinkBounds | null) => void;
+
+    /** A page's engine reports the factor it shows. */
+    public onPageZoom?: (pageId: string, factor: number) => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
     public onUnavailable?: (feature: number) => void;
@@ -292,6 +296,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeText(reply.bytes);
     }
 
+    /** Reads a live page's factor and starts receiving its future engine zoom changes. */
+    public async pageZoom(pageId: string): Promise<number | null> {
+        const reply = await this.channel.callOne(ShellRequest.pageZoom, pageId);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<number | null>(reply.bytes);
+    }
+
     /** Acts on this window, or opens a new one. */
     public window(action: ShellWindowAction): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.window, action);
@@ -464,21 +475,58 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public async runExtension(
         extensionId: string,
-        pageId: string,
+        pageId: string | null,
         anchor: { x: number; y: number; width: number; height: number },
+        profileId: string,
     ): Promise<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }> {
         const reply = await this.channel.callMany(ShellRequest.runExtension, [
             extensionId,
-            pageId,
+            pageId ?? "",
             String(anchor.x),
             String(anchor.y),
             String(anchor.width),
             String(anchor.height),
+            profileId,
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return { ran: false, popup: false, panel: false };
         return this.channel.decodeJson<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }>(
             reply.bytes,
         );
+    }
+
+    /** The extension whose popup is open in this window. */
+    public async shownExtensionPopup(): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.shownExtensionPopup, []);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeText(reply.bytes) || null;
+    }
+
+    /** Closes this window's extension popup. */
+    public async closeExtensionPopup(): Promise<void> {
+        await this.channel.callMany(ShellRequest.closeExtensionPopup, []);
+    }
+
+    /** Shows a page's notification. Answers whether Windows reported a click. */
+    public async showWebToast(
+        token: string,
+        title: string,
+        body: string,
+        origin: string,
+        silent: boolean,
+    ): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.showWebToast, [
+            token,
+            title,
+            body,
+            origin,
+            String(silent),
+        ]);
+        return ReplyStatus.from(reply.status).isOk && this.channel.decodeJson<boolean>(reply.bytes);
+    }
+
+    /** Withdraws the notification the window posted under `token`. */
+    public async closeWebToast(token: string): Promise<void> {
+        await this.channel.callOne(ShellRequest.closeWebToast, token);
     }
 
     /**
@@ -646,7 +694,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Brings the window in front, answering whether the shell still has it. */
-    public async focusWindow(window: string): Promise<boolean> {
+    public async focusWindow(window = ""): Promise<boolean> {
         const reply = await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.focus.name, window);
         return ReplyStatus.from(reply.status).isOk;
     }
@@ -787,8 +835,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Forwards engine presentation bytes from the shell. */
-    public deliverPresentation(bytes: Uint8Array): void {
-        this.onPresentation?.(bytes);
+    public deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void {
+        this.onPresentation?.(bytes, linkBounds);
+    }
+
+    /** Forwards the page's reported engine zoom. */
+    public deliverPageZoom(pageId: string, factor: number): void {
+        this.onPageZoom?.(pageId, factor);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */

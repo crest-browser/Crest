@@ -9,6 +9,7 @@ import {
     readEnginePresentation,
     WireReader,
 } from "@crest/contracts";
+import type { ShellLinkBounds } from "@crest/core-client";
 
 import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
@@ -25,6 +26,7 @@ import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
+import { WindowWebNotifications } from "./WindowWebNotifications.svelte";
 
 // #region Types
 
@@ -36,7 +38,7 @@ interface EngineReportSource {
 // #endregion
 
 /** Routes shell page reports and applies saved pop-up permissions to the current documents. */
-export class WindowEngineReports extends EnginePresentationResponder {
+export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBounds | null> {
     // #region Variables
 
     /** The window's find bars, which receive each presentation. */
@@ -53,6 +55,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
 
     /** Receives page load and first-paint reports for chrome. */
     private readonly addressLoads: PageAddressLoads;
+    private readonly notifications: WindowWebNotifications;
 
     /** What else follows every report: the window's failed pages and engine bars. */
     private readonly followers: readonly EnginePresentationResponder[];
@@ -77,6 +80,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.pictures = pictures;
         this.followers = followers;
         this.addressLoads = new PageAddressLoads();
+        this.notifications = new WindowWebNotifications(source.session);
         $effect(() => {
             const session = source.session;
             return session.engine?.peekSnapshot?.attach(session, this);
@@ -84,7 +88,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         $effect(() => {
             const shell = source.session.shell;
             if (!shell) return;
-            shell.onPresentation = (bytes) => this.present(source.session, bytes);
+            shell.onPresentation = (bytes, bounds) => this.present(source.session, bytes, bounds);
             return () => {
                 shell.onPresentation = undefined;
             };
@@ -107,12 +111,13 @@ export class WindowEngineReports extends EnginePresentationResponder {
     // #region Actions - Presenting
 
     /** Fans out one decoded shell report in the window's presentation order. */
-    private present(session: Session, bytes: Uint8Array): void {
+    private present(session: Session, bytes: Uint8Array, bounds: ShellLinkBounds | null): void {
         const presentation = readEnginePresentation(new WireReader(bytes));
         this.pageFinds.presented(presentation);
         this.linkHover.presented(presentation);
-        this.respond(presentation);
+        this.respond(presentation, bounds);
         this.addressLoads.respond(presentation);
+        this.notifications.respond(presentation);
         PageExports.shared.respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);
         for (const follower of this.followers) follower.respond(presentation);
@@ -139,8 +144,8 @@ export class WindowEngineReports extends EnginePresentationResponder {
     }
 
     /** Presents a request to open a link over its source card. */
-    public override peekRequested(report: PeekRequested): void {
-        this.windowPeek.requested(report);
+    public override peekRequested(report: PeekRequested, bounds: ShellLinkBounds | null = null): void {
+        this.windowPeek.requested(report, bounds);
     }
 
     /** Gives a captured still to both picture stores. */

@@ -87,6 +87,10 @@
     "after": "96194eb8370eec7bfbbee6f34030416d5e71a064bd5bf0e58856b0c126258bd7",
     "before": "9b15df725fe9b9a1e9414517aab3f87ec42465ff3eb45917df40472e1c1ccbdd"
   },
+  "chrome/browser/ui/views/extensions/extension_view_views.cc": {
+    "after": "5bf2d806ad574327094d3b07fe25b8648874724cb381b2208bcf446a11e253d6",
+    "before": "afa74843473cb5d5248d2830c6d99ad9ad65733852eef1d8bd92c7169ba74137"
+  },
   "chrome/browser/ui/views/frame/browser_window_factory.cc": {
     "after": "abc5e90f1b9dbdedea3283303868d4a88a90c71eae07f085c4c7e9e76160dcd8",
     "before": "978968e2119eabf01597718230954080d360bb403eb3474b247aa728df250128"

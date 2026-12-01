@@ -20,6 +20,7 @@ import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import { PageStills } from "../spaces/PageStills";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+import { PageFullscreen } from "./PageFullscreen";
 import { PeekMotion } from "./PeekMotion";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
@@ -93,6 +94,11 @@ export class PeekLayerModel {
     public still = $state<string>();
     public handedOff = $state(false);
     public atRest = $state(false);
+
+    /** Whether Peek's document is filling its window. */
+    public get isFullscreen(): boolean {
+        return PageFullscreen.includes(this.layer.session.shell, this.pageId);
+    }
 
     /** The picture of the embedded page that can travel back without resizing it. */
     public get returnStill(): string | undefined {

@@ -118,6 +118,7 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
             (SettingsSection.HoverPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
+            (SettingsSection.Page, [SettingsItem.DefaultPageZoom]),
             (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
             (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
         ], SettingsPage(device, SettingsDestination.LookAndFeel));

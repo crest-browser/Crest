@@ -13,10 +13,15 @@ export class ShellRequest {
     public static readonly registerEngine = new ShellRequest("registerEngine");
     public static readonly request = new ShellRequest("request");
     public static readonly embed = new ShellRequest("embed");
+    public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
     public static readonly fetchText = new ShellRequest("fetchText");
     public static readonly runExtension = new ShellRequest("runExtension");
+    public static readonly shownExtensionPopup = new ShellRequest("shownExtensionPopup");
+    public static readonly closeExtensionPopup = new ShellRequest("closeExtensionPopup");
+    public static readonly showWebToast = new ShellRequest("showWebToast");
+    public static readonly closeWebToast = new ShellRequest("closeWebToast");
     public static readonly verifyOwner = new ShellRequest("verifyOwner");
     public static readonly copy = new ShellRequest("copy");
     public static readonly certificate = new ShellRequest("certificate");
@@ -55,10 +60,15 @@ export class ShellRequest {
         ShellRequest.registerEngine,
         ShellRequest.request,
         ShellRequest.embed,
+        ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.downloadDestination,
         ShellRequest.fetchText,
         ShellRequest.runExtension,
+        ShellRequest.shownExtensionPopup,
+        ShellRequest.closeExtensionPopup,
+        ShellRequest.showWebToast,
+        ShellRequest.closeWebToast,
         ShellRequest.verifyOwner,
         ShellRequest.copy,
         ShellRequest.certificate,

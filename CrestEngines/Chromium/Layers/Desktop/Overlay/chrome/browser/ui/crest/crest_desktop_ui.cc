@@ -1,7 +1,9 @@
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
 
 #include <UserConsentVerifierInterop.h>
+#include <windows.data.xml.dom.h>
 #include <windows.foundation.h>
+#include <windows.ui.notifications.h>
 #include <windows.security.credentials.ui.h>
 #include <wrl/client.h>
 
@@ -13,6 +15,7 @@
 #include <utility>
 
 #include "base/base64.h"
+#include "base/environment.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -25,16 +28,19 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
+#include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/uuid.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
 #include "base/win/post_async_results.h"
+#include "base/win/scoped_hstring.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
 #include "chrome/browser/extensions/extension_view_host.h"
@@ -47,6 +53,7 @@
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_extensions.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
+#include "chrome/browser/ui/crest/crest_engine_profiles.h"
 #include "chrome/browser/ui/crest/crest_page_menu.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
@@ -63,8 +70,10 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
+#include "extensions/common/extension.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "net/base/filename_util.h"
@@ -107,6 +116,8 @@
 #endif
 
 namespace crest {
+
+namespace toast_api = ABI::Windows::UI::Notifications;
 
 namespace {
 
@@ -184,14 +195,19 @@ CoreReply Text(const std::string& text) {
   return {CREST_OK, std::vector<uint8_t>(text.begin(), text.end())};
 }
 
-// A download's name as a file may take it: its last component, with the
-// characters Windows refuses in a name replaced.
+// A suggested name as a file may take it: its last component, with illegal
+// characters replaced and reserved Windows names prefixed with an underscore.
 base::FilePath SafeFilename(const std::string& suggested) {
   base::FilePath::StringType name = base::FilePath::FromUTF8Unsafe(suggested).BaseName().value();
   base::i18n::ReplaceIllegalCharactersInPath(&name, '_');
   if (name.empty() || name == FILE_PATH_LITERAL(".") || name == FILE_PATH_LITERAL("..")) {
     name = FILE_PATH_LITERAL("download");
   }
+#if BUILDFLAG(IS_WIN)
+  if (base::IsReservedNameOnWindows(name)) {
+    name.insert(name.begin(), L'_');
+  }
+#endif
   return base::FilePath(name);
 }
 
@@ -420,11 +436,128 @@ CrestDesktopUI::~CrestDesktopUI() = default;
 
 WEB_UI_CONTROLLER_TYPE_IMPL(CrestDesktopUI)
 
+// A toast belongs to this running interface and keeps the native callbacks
+// until Windows answers, the document takes it down, or the window goes.
+class DesktopBridge::WebToast {
+ public:
+  using Finished = base::RepeatingCallback<void(bool)>;
+
+  explicit WebToast(base::Value id) : id(std::move(id)) {}
+  ~WebToast() {
+    if (!toast_) return;
+    if (activated_) toast_->remove_Activated(*activated_);
+    if (dismissed_) toast_->remove_Dismissed(*dismissed_);
+    if (failed_) toast_->remove_Failed(*failed_);
+    if (!shown_) return;
+    notifier_->Hide(toast_.Get());
+    if (history_) history_->RemoveGroupedTagWithId(tag_.get(), Group().get(), app_.get());
+  }
+
+  bool Show(const std::string& token, const std::string& title, const std::string& body,
+            const std::string& origin, bool silent, Finished finished) {
+    namespace dom = ABI::Windows::Data::Xml::Dom;
+    using base::win::ScopedHString;
+    using Microsoft::WRL::ComPtr;
+    const auto text = [](const std::string& value) {
+      return L"<text>" + base::UTF8ToWide(base::EscapeForHTML(value)) + L"</text>";
+    };
+    const std::wstring xml =
+        L"<toast><visual><binding template='ToastGeneric'>" + text(title) +
+        text(body) + text(origin) + L"</binding></visual>" +
+        (silent ? L"<audio silent='true'/>" : L"") + L"</toast>";
+    ComPtr<IInspectable> document;
+    ComPtr<dom::IXmlDocumentIO> io;
+    ComPtr<dom::IXmlDocument> parsed;
+    ComPtr<toast_api::IToastNotificationFactory> factory;
+    ComPtr<toast_api::IToastNotificationManagerStatics> manager;
+    const auto document_class = ScopedHString::Create(RuntimeClass_Windows_Data_Xml_Dom_XmlDocument);
+    if (FAILED(base::win::RoActivateInstance(document_class.get(), &document)) ||
+        FAILED(document.As(&io)) ||
+        FAILED(io->LoadXml(ScopedHString::Create(xml).get())) ||
+        FAILED(document.As(&parsed)) ||
+        !Factory(RuntimeClass_Windows_UI_Notifications_ToastNotification, factory) ||
+        FAILED(factory->CreateToastNotification(parsed.Get(), &toast_)) ||
+        !Factory(RuntimeClass_Windows_UI_Notifications_ToastNotificationManager, manager)) {
+      return false;
+    }
+    // Setup's Start menu shortcut carries Crest's identity. An isolated
+    // launch never borrows that installed app's notification registration.
+    app_ = ScopedHString::Create(base::Environment::Create()->HasVar("CREST_ISOLATED_SESSION")
+                                    ? L"Crest.Development"
+                                    : L"Crest");
+    tag_ = ScopedHString::Create(base::UTF8ToWide(token.substr(0, 16)));
+    ComPtr<toast_api::IToastNotification2> tagged;
+    if (FAILED(toast_.As(&tagged)) ||
+        FAILED(tagged->put_Group(Group().get())) ||
+        FAILED(tagged->put_Tag(tag_.get()))) {
+      return false;
+    }
+    ComPtr<toast_api::IToastNotificationManagerStatics2> manager2;
+    if (SUCCEEDED(manager.As(&manager2))) manager2->get_History(&history_);
+    toast_api::NotificationSetting setting;
+    if (FAILED(manager->CreateToastNotifierWithId(app_.get(), &notifier_)) ||
+        FAILED(notifier_->get_Setting(&setting)) || setting != toast_api::NotificationSetting_Enabled ||
+        !Listen(std::move(finished))) {
+      return false;
+    }
+    shown_ = SUCCEEDED(notifier_->Show(toast_.Get()));
+    return shown_;
+  }
+
+  base::Value id;
+
+ private:
+  static base::win::ScopedHString Group() { return base::win::ScopedHString::Create(L"CrestWeb"); }
+
+  template <typename Interface>
+  static bool Factory(const wchar_t* name, Microsoft::WRL::ComPtr<Interface>& factory) {
+    const auto id = base::win::ScopedHString::Create(name);
+    return SUCCEEDED(base::win::RoGetActivationFactory(id.get(), IID_PPV_ARGS(&factory)));
+  }
+
+  bool Listen(Finished finished) {
+    using namespace ABI::Windows::UI::Notifications;
+    using ABI::Windows::Foundation::ITypedEventHandler;
+    using Microsoft::WRL::Callback;
+    const auto activate = Callback<ITypedEventHandler<ToastNotification*, IInspectable*>>(
+        [finished](IToastNotification*, IInspectable*) { finished.Run(true); return S_OK; });
+    const auto dismiss = Callback<ITypedEventHandler<ToastNotification*, ToastDismissedEventArgs*>>(
+        [finished](IToastNotification*, IToastDismissedEventArgs* args) {
+          ToastDismissalReason reason;
+          if (!args || FAILED(args->get_Reason(&reason)) || reason != ToastDismissalReason_TimedOut)
+            finished.Run(false);
+          return S_OK;
+        });
+    const auto fail = Callback<ITypedEventHandler<ToastNotification*, ToastFailedEventArgs*>>(
+        [finished](IToastNotification*, IToastFailedEventArgs*) { finished.Run(false); return S_OK; });
+    EventRegistrationToken token{};
+    if (FAILED(toast_->add_Activated(activate.Get(), &token))) return false;
+    activated_ = token;
+    if (FAILED(toast_->add_Dismissed(dismiss.Get(), &token))) return false;
+    dismissed_ = token;
+    if (FAILED(toast_->add_Failed(fail.Get(), &token))) return false;
+    failed_ = token;
+    return true;
+  }
+
+  Microsoft::WRL::ComPtr<toast_api::IToastNotification> toast_;
+  Microsoft::WRL::ComPtr<toast_api::IToastNotifier> notifier_;
+  Microsoft::WRL::ComPtr<toast_api::IToastNotificationHistory> history_;
+  base::win::ScopedHString app_{nullptr};
+  base::win::ScopedHString tag_{nullptr};
+  bool shown_ = false;
+  std::optional<EventRegistrationToken> activated_;
+  std::optional<EventRegistrationToken> dismissed_;
+  std::optional<EventRegistrationToken> failed_;
+};
+
 DesktopBridge::DesktopBridge() {
   DesktopHost::Get().AddBridge(this);
 }
 
 DesktopBridge::~DesktopBridge() {
+  web_toasts_.clear();
+  CloseExtensionPopup();
   ObserveWidget(nullptr);
   DesktopHost::Get().RemoveBridge(this);
 }
@@ -437,6 +570,7 @@ void DesktopBridge::OnJavascriptAllowed() {
 void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
   receives_addresses_ = false;
+  web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
 }
@@ -528,6 +662,24 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
               StringAt(arguments, 5));
     return;
   }
+  if (op == "showWebToast") {
+    ShowWebToast(arguments[0].Clone(), arguments);
+    return;
+  }
+  if (op == "closeWebToast") {
+    FinishWebToast(StringAt(arguments, 2), false);
+    Reply(arguments[0], {CREST_OK, {}});
+    return;
+  }
+  if (op == "shownExtensionPopup") {
+    Reply(arguments[0], Text(popup_contents_ ? popup_extension_ : std::string()));
+    return;
+  }
+  if (op == "closeExtensionPopup") {
+    CloseExtensionPopup();
+    Reply(arguments[0], {CREST_OK, {}});
+    return;
+  }
   if (op == "runExtension") {
     double x = 0;
     double y = 0;
@@ -537,7 +689,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     base::StringToDouble(StringAt(arguments, 5), &y);
     base::StringToDouble(StringAt(arguments, 6), &width);
     base::StringToDouble(StringAt(arguments, 7), &height);
-    Reply(arguments[0], RunExtension(StringAt(arguments, 2), StringAt(arguments, 3),
+    Reply(arguments[0], RunExtension(StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 8),
                                      gfx::Rect(base::ClampRound(x), base::ClampRound(y), base::ClampRound(width),
                                                base::ClampRound(height))));
     return;
@@ -916,6 +1068,7 @@ void DesktopBridge::AnswerMenu(base::Value id, std::optional<std::string> chosen
 
 CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
                                       const std::string& page_id,
+                                      const std::string& profile_id,
                                       const gfx::Rect& anchor) {
   const auto answer = [](bool ran, bool popup = false, bool panel = false) {
     return Text(base::WriteJson(base::DictValue().Set("ran", ran).Set("popup", popup).Set("panel", panel))
@@ -925,15 +1078,32 @@ CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
   // The binding names pages as the core's identities in capitals.
   EnginePage* page = binding.Find(base::ToUpperASCII(page_id));
   content::WebContents* contents = page ? page->web_contents() : nullptr;
-  if (!contents) return answer(false);
-  Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+  if (!page_id.empty() && !contents) return answer(false);
+  const std::string profile_key = page ? page->profile() : base::ToUpperASCII(profile_id);
+  Profile* profile = contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
+                              : binding.Profiles().Find(profile_key);
+  if (!profile) return answer(false);
   const extensions::Extension* extension = EngineExtensions::Usable(profile, extension_id);
   if (!extension) return answer(false);
-  extensions::ExtensionAction* action = extensions::ExtensionActionManager::Get(profile)->GetExtensionAction(*extension);
+  extensions::ExtensionAction* action = extensions::ExtensionActionManager::Get(profile->GetOriginalProfile())->GetExtensionAction(*extension);
   // An extension whose files are gone would show Chromium's own error page
   // in its popup; it is unavailable instead, as on the Mac.
-  if (!action || !binding.Extensions().For(profile, page->profile()).IsAvailable(*extension, action)) {
+  if (!action || !binding.Extensions().For(profile, profile_key).IsAvailable(*extension, action)) {
     return answer(false);
+  }
+  if (!contents) {
+    // With no page there is no tab to activate or grant to the extension.
+    const auto pinned = binding.Extensions().Pinned(profile, profile_key);
+    if (std::ranges::none_of(pinned.actions, [&](const auto& entry) {
+          return entry.id == extension_id && entry.enabled && entry.has_popup;
+        })) {
+      return answer(false);
+    }
+    Browser* browser = binding.Browsers().ForWindow(profile_key, base::ToUpperASCII(Window()));
+    if (!browser) return answer(false);
+    const bool shown = ShowExtensionPopup(
+        browser, *extension, action->GetPopupUrl(extensions::ExtensionAction::kDefaultTabId), anchor);
+    return answer(shown, shown);
   }
   // The action runs for the page its Browser shows.
   if (!binding.Browsers().Activate(contents)) return answer(false);
@@ -949,13 +1119,30 @@ CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
   }
   if (result != extensions::ExtensionAction::ShowAction::kShowPopup) return answer(true);
   const GURL popup_url = action->GetPopupUrl(sessions::SessionTabHelper::IdForTab(contents).id());
-  views::View* anchor_view = popup_url.is_valid() ? PopupAnchor(anchor) : nullptr;
-  auto host = anchor_view ? extensions::ExtensionViewHostFactory::CreatePopupHost(*extension, popup_url, browser)
-                          : nullptr;
-  if (!host) return answer(true);
+  return answer(true, ShowExtensionPopup(browser, *extension, popup_url, anchor));
+}
+
+bool DesktopBridge::ShowExtensionPopup(Browser* browser,
+                                       const extensions::Extension& extension,
+                                       const GURL& url,
+                                       const gfx::Rect& anchor) {
+  if (!url.is_valid()) return false;
+  CloseExtensionPopup();
+  views::View* anchor_view = PopupAnchor(anchor);
+  if (!anchor_view) return false;
+  auto host = extensions::ExtensionViewHostFactory::CreatePopupHost(extension, url, browser);
+  if (!host) return false;
+  popup_contents_ = host->host_contents()->GetWeakPtr();
+  popup_extension_ = extension.id();
   ExtensionPopup::ShowPopup(browser, std::move(host), views::BubbleAnchor(anchor_view), views::BubbleBorder::TOP_LEFT,
                             PopupShowAction::kShow, base::DoNothing());
-  return answer(true, true);
+  return true;
+}
+
+void DesktopBridge::CloseExtensionPopup() {
+  auto contents = std::move(popup_contents_);
+  popup_extension_.clear();
+  if (contents && contents->GetDelegate()) contents->GetDelegate()->CloseContents(contents.get());
 }
 
 views::View* DesktopBridge::PopupAnchor(const gfx::Rect& rect) {
@@ -973,6 +1160,31 @@ views::View* DesktopBridge::PopupAnchor(const gfx::Rect& rect) {
   // The interface's CSS pixels are its view's DIPs at the interface's zoom.
   anchor->SetBoundsRect(rect);
   return anchor;
+}
+
+void DesktopBridge::ShowWebToast(base::Value id, const base::ListValue& arguments) {
+  constexpr size_t kMaximumToasts = 256;
+  const std::string token = StringAt(arguments, 2);
+  if (!base::Uuid::ParseCaseInsensitive(token).is_valid() ||
+      web_toasts_.contains(token) || web_toasts_.size() >= kMaximumToasts) {
+    Reply(id, Text("false"));
+    return;
+  }
+  auto toast = std::make_unique<WebToast>(std::move(id));
+  auto finished = base::BindPostTask(
+      base::SequencedTaskRunner::GetCurrentDefault(),
+      base::BindRepeating(&DesktopBridge::FinishWebToast, weak_factory_.GetWeakPtr(), token));
+  if (!toast->Show(token, StringAt(arguments, 3), StringAt(arguments, 4), StringAt(arguments, 5),
+                   StringAt(arguments, 6) == "true", std::move(finished))) {
+    Reply(toast->id, Text("false"));
+    return;
+  }
+  web_toasts_.emplace(token, std::move(toast));
+}
+
+void DesktopBridge::FinishWebToast(const std::string& token, bool clicked) {
+  auto toast = web_toasts_.extract(token);
+  if (!toast.empty()) Reply(toast.mapped()->id, Text(clicked ? "true" : "false"));
 }
 
 DesktopBridge::Fetch::Fetch() = default;
@@ -1127,6 +1339,10 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "request") return host.Request(BytesAt(arguments, 2));
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
+  if (op == "pageZoom") {
+    const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
+    return Text(factor ? base::NumberToString(*factor) : "null");
+  }
   if (op == "launchOpens") return Text(base::WriteJson(host.TakeLaunchOpens(this)).value_or("{}"));
   if (op == "pageMenu") {
     int token = 0;
@@ -1277,9 +1493,11 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
       frame->Adopt(saved);
-    } else if (action == "focus" && host.FrameFor(saved)) {
-      // The window a link from another app opened in comes forward.
-      host.BringForward(host.FrameFor(saved));
+    } else if (action == "focus") {
+      // With no explicit target, bring this live interface's own frame forward.
+      DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
+      if (!target || target->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      host.BringForward(target);
     } else if (frame && action == "minimize") {
       frame->widget()->Minimize();
     } else if (frame && action == "maximize") {
@@ -1313,10 +1531,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       // The person kept the window, and Crest open.
       frame->CancelClose();
       host.CancelQuit();
+    } else if (frame && action == "exitPageFullscreen") {
+      frame->ExitPageFullscreen();
     } else if (frame && action == "fullscreen") {
       // The window's buttons hear the change in crestWindowState too.
       views::Widget* widget = frame->widget();
-      widget->SetFullscreen(!widget->IsFullscreen());
+      if (!frame->ExitPageFullscreen()) widget->SetFullscreen(!widget->IsFullscreen());
       return Text(base::WriteJson(base::DictValue().Set("fullscreen", widget->IsFullscreen())).value_or("{}"));
     } else if (frame && action == "bringAllToFront") {
       host.BringAllForward(frame);
@@ -1383,9 +1603,20 @@ void DesktopBridge::Changes(const CoreReply& batch) {
   CallJavascriptFunction("crestCoreChanges", base::Value(batch.status), base::Value(base::Base64Encode(batch.bytes)));
 }
 
-void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation) {
+void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
+                                 std::optional<gfx::RectF> link_bounds) {
   if (!IsJavascriptAllowed()) return;
-  CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)));
+  base::Value bounds;
+  if (link_bounds) {
+    bounds = base::Value(base::DictValue().Set("x", link_bounds->x()).Set("y", link_bounds->y())
+        .Set("width", link_bounds->width()).Set("height", link_bounds->height()));
+  }
+  CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)), bounds);
+}
+
+void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestPageZoomChanged", base::Value(page), base::Value(factor));
 }
 
 void DesktopBridge::Unavailable(int feature) {

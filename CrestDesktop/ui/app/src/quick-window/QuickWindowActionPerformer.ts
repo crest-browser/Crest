@@ -11,7 +11,6 @@ import { Downloads } from "../Downloads.svelte";
 import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
-import { PageZoom } from "../shell/PageZoom";
 import { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { QuickWindowModel } from "./QuickWindowModel.svelte";
@@ -38,7 +37,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     private readonly window: QuickWindowModel;
     private readonly clipboard: WindowClipboard;
-    private readonly zoom: PageZoom;
     private readonly documents: PageDocuments;
 
     // #endregion
@@ -48,7 +46,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public constructor(window: QuickWindowModel) {
         this.window = window;
         this.clipboard = new WindowClipboard(window.shell);
-        this.zoom = new PageZoom(window.session.core);
         this.documents = new PageDocuments(window.session);
     }
 
@@ -88,7 +85,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Page
 
     public applyPageZoom(action: Actions.ApplyPageZoom): void {
-        this.zoom.apply(action.pageId, action.factor, action.percent);
+        this.window.zoom.apply(action.pageId, action.factor, action.percent);
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
@@ -292,8 +289,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.window.extensionPopups.openNext();
     }
 
     public openSettings(action: Actions.OpenSettings): void {

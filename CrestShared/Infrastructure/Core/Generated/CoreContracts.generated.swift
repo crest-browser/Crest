@@ -293,6 +293,12 @@ extension MediaSessionReport {
     }
 }
 
+extension NextExtensionPopup {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension NormalizeBranding {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -6908,13 +6914,13 @@ struct ExportedDocument: Equatable, Sendable {
 }
 
 struct ExtensionAction: Equatable, Sendable, Identifiable {
-    let id: String
-    let name: String
-    let badge: String
-    let icon: Data?
-    let pinned: Bool
-    let enabled: Bool
-    let hasPopup: Bool
+    var id: String
+    var name: String
+    var badge: String
+    var icon: Data?
+    var pinned: Bool
+    var enabled: Bool
+    var hasPopup: Bool
 }
 
 struct ExtensionActionList: Equatable, Sendable {
@@ -7059,6 +7065,11 @@ struct ExtensionNotChangeable: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("This extension is managed for you and can’t be changed.")
     }
+}
+
+struct ExtensionPopupStep: Equatable, Sendable {
+    let extensionID: String?
+    let closesPopup: Bool
 }
 
 struct ExtensionRemovalQuestion: Query, Equatable, Sendable {
@@ -8802,6 +8813,14 @@ struct NavigationStarted: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let sameDocument: Bool
+}
+
+struct NextExtensionPopup: Query, Equatable, Sendable {
+    typealias Answer = ExtensionPopupStep
+
+    let pinned: [ExtensionAction]
+    let page: [ExtensionAction]
+    let showing: String?
 }
 
 struct NoArchivedTabs: Equatable, Sendable {
@@ -24888,7 +24907,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsWebArchiveExport: true,
         supportsPrinting: true,
         supportsPageQrCode: true,
-        supportsExtensionPopupCycling: false,
+        supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: false,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
