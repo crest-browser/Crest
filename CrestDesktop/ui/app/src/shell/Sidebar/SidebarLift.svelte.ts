@@ -15,7 +15,11 @@ import {
     ToastNotice,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
+import { motion } from "@crest/design";
 
+import { SpringAnimation } from "../../animation/SpringAnimation";
+import { Timed } from "../../animation/Timed";
+import { Portal } from "../../Portal";
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { WindowNotices } from "../../WindowNotices";
@@ -131,6 +135,9 @@ export class SidebarLift {
     private scope: SidebarLiftScope;
     /** Rows temporarily moved aside for the provisional drop. */
     private roomy: HTMLElement[];
+    private beforePlacement: RowPositions | null = null;
+    private previewLayer: HTMLElement | null = null;
+    private clearLanding: (() => void) | null = null;
     /** The time until which the release must not activate the row. */
     private quietUntil: number;
 
@@ -141,6 +148,13 @@ export class SidebarLift {
     private readonly splitIndex = $derived.by(() => {
         const lift = this.lift;
         return lift?.refusal ? null : (lift?.aim?.split?.index ?? null);
+    });
+
+    private readonly roomProjection = $derived.by(() => {
+        const lift = this.lift;
+        const gap = lift?.aim?.gap;
+        if (!lift || lift.refusal || !gap || gap.section.isGrid) return null;
+        return `${gap.section.name}/${gap.folderId ?? ""}/${gap.beforeRowId ?? ""}/${lift.room}`;
     });
 
     /** Whether releasing a drag should suppress activation of the pressed row. */
@@ -178,7 +192,8 @@ export class SidebarLift {
         this.lift = $state.raw<Lift | null>(null);
 
         $effect(() => {
-            const next = this.lift;
+            void this.roomProjection;
+            const next = untrack(() => this.lift);
             if (next) untrack(() => this.makeRoom(next));
         });
         $effect(() => {
@@ -191,6 +206,7 @@ export class SidebarLift {
             const detach = SplitDropZone.shared.attach(session.windowId, () => this.splitIndex);
             return () => {
                 detach();
+                this.clearLanding?.();
                 this.finish(this.gesture, false);
             };
         });
@@ -207,6 +223,7 @@ export class SidebarLift {
         if (this.pressScope) this.finish(this.gesture, false);
         const source = this.sourceOf(space, item);
         if (!source) return false;
+        this.clearLanding?.();
         const spaceId = space.id;
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
@@ -216,11 +233,14 @@ export class SidebarLift {
             sidebar: element.closest<HTMLElement>(".sidebar"),
             practice: element.closest<HTMLElement>("[data-practice-window]"),
         };
+        // The source leaves layout during a lift; the sidebar keeps the pointer.
+        const capture = this.scope.sidebar ?? document.documentElement;
         let letGo: (() => void) | null = null;
         let scrolling = 0;
         let deadline: ReturnType<typeof setTimeout> | undefined;
 
         const scroll = (): void => {
+            scrolling = 0;
             const now = this.current;
             const list = [...(this.scope.sidebar?.querySelectorAll<HTMLElement>(".tab-list") ?? [])].find(
                 (candidate) => !SidebarElements.inOtherSpace(candidate),
@@ -236,10 +256,12 @@ export class SidebarLift {
                 now.pointer.y >= bounds.top &&
                 now.pointer.y <= bounds.bottom;
             if (depth > 0 && inside) {
+                const previous = list.scrollTop;
                 list.scrollTop += (top > bottom ? -1 : 1) * SidebarLift.scrollStep * Math.min(depth, 1);
+                if (list.scrollTop === previous) return;
                 this.aimAt(now.pointer.x, now.pointer.y);
+                scrolling = requestAnimationFrame(scroll);
             }
-            scrolling = requestAnimationFrame(scroll);
         };
         const cancel = (): void => this.finish(own, true);
         const move = (moved: PointerEvent): void => {
@@ -259,6 +281,7 @@ export class SidebarLift {
             const { clientX: x, clientY: y } = moved;
             if (this.current) {
                 this.aimAt(x, y);
+                if (!scrolling) scrolling = requestAnimationFrame(scroll);
                 return;
             }
             if (Math.hypot(x - start.x, y - start.y) < SidebarLift.distance) return;
@@ -270,12 +293,15 @@ export class SidebarLift {
             const before = SidebarLiftGeometry.drawnOf(this.shownPage);
             const bounds = element.getBoundingClientRect();
             letGo = PointerHold.shared.take();
-            element.setPointerCapture(pointerId);
+            capture.setPointerCapture(pointerId);
             this.update({
                 item,
                 width: bounds.width,
                 height: bounds.height,
-                grab: { x: start.x - bounds.left, y: start.y - bounds.top },
+                grab: {
+                    x: Math.max(0, Math.min(1, (start.x - bounds.left) / bounds.width)),
+                    y: Math.max(0, Math.min(1, (start.y - bounds.top) / bounds.height)),
+                },
                 room: SidebarLiftGeometry.roomFor(item, this.shownPage, bounds.height, this.session.appearance),
                 pointer: { x, y },
                 aim: null,
@@ -284,7 +310,7 @@ export class SidebarLift {
             this.applyPlan();
             this.aimAt(x, y);
             void tick().then(() => {
-                if (this.gesture === own) this.easeFrom(before, this.current);
+                if (this.gesture === own) this.makeRoom(this.current, before);
             });
             scrolling = requestAnimationFrame(scroll);
         };
@@ -317,6 +343,11 @@ export class SidebarLift {
         const pointerCancel = (cancelled: PointerEvent): void => {
             if (cancelled.pointerId === pointerId && !this.released) cancel();
         };
+        const lostCapture = (lost: PointerEvent): void => {
+            // A mouse with the primary button down still reports to the window.
+            // A release, pointer cancel or window blur ends that gesture.
+            if (!(lost.buttons & 1)) pointerCancel(lost);
+        };
         const key = (pressed: KeyboardEvent): void => {
             if (pressed.keyCode !== 0x1b) return;
             if (this.current) pressed.preventDefault();
@@ -337,8 +368,8 @@ export class SidebarLift {
             window.removeEventListener("pointermove", move);
             window.removeEventListener("pointerup", release);
             window.removeEventListener("pointercancel", pointerCancel);
-            element.removeEventListener("lostpointercapture", pointerCancel);
-            if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+            capture.removeEventListener("lostpointercapture", lostCapture);
+            if (capture.hasPointerCapture(pointerId)) capture.releasePointerCapture(pointerId);
             window.removeEventListener("blur", cancel);
             document.removeEventListener("visibilitychange", visibility);
             window.removeEventListener("keydown", key, true);
@@ -347,7 +378,7 @@ export class SidebarLift {
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", release);
         window.addEventListener("pointercancel", pointerCancel);
-        element.addEventListener("lostpointercapture", pointerCancel);
+        capture.addEventListener("lostpointercapture", lostCapture);
         window.addEventListener("blur", cancel);
         document.addEventListener("visibilitychange", visibility);
         window.addEventListener("keydown", key, true);
@@ -505,6 +536,7 @@ export class SidebarLift {
             if (!aim || refusal || !this.sourceIsPresent()) return;
 
             this.placing = true;
+            this.beforePlacement = SidebarLiftGeometry.drawnOf(this.shownPage);
             const { core, workspaceId, windowId } = this.session;
             const changes = await core.send(
                 PlaceSidebarLift({
@@ -546,10 +578,34 @@ export class SidebarLift {
         this.lift = next;
     }
 
+    /** Puts the preview above the drawer, which translates and clips its own content. */
+    public attachPreview(element: HTMLElement): () => void {
+        this.previewLayer = element;
+        const { sidebar } = this.scope;
+        const host = sidebar?.closest(".browser-window") ?? null;
+        if (sidebar && host) {
+            const radius = getComputedStyle(sidebar).getPropertyValue("--sidebar-layer-radius");
+            element.style.setProperty("--sidebar-layer-radius", radius);
+        }
+        const detach = Portal.to(() => host)(element);
+        return () => {
+            detach?.();
+            if (this.previewLayer === element) this.previewLayer = null;
+        };
+    }
+
     /** Ends only the gesture that owns the lift, before any later reply or press can touch it. */
     private finish(own: number, returns: boolean): void {
         if (this.gesture !== own || !this.pressScope) return;
-        const before = returns && this.current ? SidebarLiftGeometry.drawnOf(this.shownPage) : null;
+        const lift = this.current;
+        const page = this.shownPage;
+        const before = lift ? (this.beforePlacement ?? SidebarLiftGeometry.drawnOf(page)) : null;
+        const preview = this.previewLayer?.querySelector<HTMLElement>(".lift-preview");
+        const bounds = preview?.getBoundingClientRect();
+        const layer = bounds && preview && !Timed.reducesMotion() ? (preview.cloneNode(true) as HTMLElement) : null;
+        if (preview && layer) layer.style.borderRadius = getComputedStyle(preview).borderRadius;
+        const canLand = returns || (!lift?.aim?.spaceId && !lift?.aim?.split);
+        this.beforePlacement = null;
         if (this.current) this.quietUntil = performance.now() + SidebarLift.activationQuiet;
         const finished = ++this.gesture;
         const cleanup = this.cleanup;
@@ -562,12 +618,69 @@ export class SidebarLift {
             cleanup?.();
         } finally {
             this.update(null);
-            this.makeRoom(null, true);
+            if (!before) this.makeRoom(null);
         }
         if (before)
             void tick().then(() => {
-                if (this.gesture === finished) this.easeFrom(before, null);
+                if (this.gesture !== finished) return;
+                this.makeRoom(null, before);
+                if (layer && bounds && lift && page && canLand) this.land(layer, bounds, lift, page);
             });
+    }
+
+    /** The preview takes the slot's frame, then gives the real row back to the pointer. */
+    private land(preview: HTMLElement, bounds: DOMRect, lift: Lift, page: Element): void {
+        const id = lift.item.id;
+        const target = page.querySelector<HTMLElement>(`[data-motion-tab="${id}"], [data-folder="${id}"]`);
+        const { sidebar } = this.scope;
+        const host = sidebar?.closest(".browser-window") ?? sidebar;
+        if (!host?.isConnected || !target?.offsetParent) return;
+        const destination = target.getBoundingClientRect();
+        if (!bounds.width || !bounds.height || !destination.width || !destination.height) return;
+        Object.assign(preview.style, {
+            left: "0px",
+            top: "0px",
+            width: `${bounds.width}px`,
+            height: `${bounds.height}px`,
+            translate: "none",
+            transform: "none",
+            transformOrigin: "0 0",
+        });
+        preview.classList.add("landing");
+        host.append(preview);
+        const zero = preview.getBoundingClientRect();
+        preview.style.translate = `${bounds.left - zero.left}px ${bounds.top - zero.top}px`;
+        const hidden = target.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "both" });
+        const spring = new SpringAnimation(preview);
+        let fade: Animation | null = null;
+        const clear = (): void => {
+            spring.cancel();
+            hidden.cancel();
+            fade?.cancel();
+            preview.remove();
+            this.clearLanding = null;
+        };
+        this.clearLanding = clear;
+        spring.play(
+            motion.dragSource,
+            [0, 0, 1, 1],
+            [
+                destination.left - bounds.left,
+                destination.top - bounds.top,
+                destination.width / bounds.width,
+                destination.height / bounds.height,
+            ],
+            ([x, y, width, height]) => ({ transform: `translate(${x}px, ${y}px) scale(${width}, ${height})` }),
+            [],
+            () => {
+                // Keep the landing transform during the opacity handoff.
+                preview.style.transform = `translate(${destination.left - bounds.left}px, ${destination.top - bounds.top}px) scale(${destination.width / bounds.width}, ${destination.height / bounds.height})`;
+                hidden.cancel();
+                const { duration, css } = Timed.of(motion.press);
+                fade = preview.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: css });
+                fade.onfinish = clear;
+            },
+        );
     }
 
     // #endregion
@@ -575,7 +688,7 @@ export class SidebarLift {
     // #region Actions - Room
 
     /** Moves rows aside at the aim and resets all rows when the lift ends. */
-    private makeRoom(next: Lift | null, instant = false): void {
+    private makeRoom(next: Lift | null, before?: RowPositions): void {
         const page = this.shownPage;
         const room = new Map<HTMLElement, number>();
         const gap = next?.aim?.gap;
@@ -586,32 +699,28 @@ export class SidebarLift {
                     (element.dataset.listFolder || null) === gap.folderId,
             );
             if (list && !gap.section.isGrid) {
-                const rows = [...list.querySelectorAll<HTMLElement>(":scope > [data-row]")].filter(
-                    (row) => row.offsetParent !== null,
-                );
+                const rows = SidebarLiftGeometry.rowsOf(list);
                 const anchor = rows.find((row) => row.dataset.row === gap.beforeRowId);
                 const last = rows.at(-1);
-                const top = anchor ? anchor.offsetTop : last ? last.offsetTop + last.offsetHeight + 1 : list.offsetTop;
-                for (const [element, at] of SidebarLiftGeometry.layoutOf(page))
-                    if (at.top >= top - 0.5) room.set(element, next.room);
+                const top = anchor
+                    ? SidebarLiftGeometry.resting(anchor).top
+                    : last
+                      ? SidebarLiftGeometry.resting(last).bottom + 1
+                      : list.getBoundingClientRect().top;
+                for (const element of SidebarLiftGeometry.layoutOf(page).keys()) {
+                    if (SidebarLiftGeometry.resting(element).top >= top - 0.5) room.set(element, next.room);
+                }
             }
         }
-        for (const element of this.roomy) if (!room.has(element)) SidebarLiftGeometry.shift(element, 0, instant);
-        for (const [element, slot] of room) SidebarLiftGeometry.shift(element, slot, instant);
-        this.roomy = [...room.keys()];
-    }
-
-    /** Returns shifted rows from their previous visual positions. */
-    private easeFrom(before: RowPositions, next: Lift | null): void {
-        const held = new Set(this.roomy);
-        for (const [element, at] of SidebarLiftGeometry.layoutOf(this.shownPage)) {
-            const from = before.get(element);
-            if (!from) continue;
-            SidebarLiftGeometry.shift(element, Math.abs(from.top - at.top) < 0.5 ? 0 : from.top - at.top, true);
-            held.add(element);
+        const affected = new Set([...this.roomy, ...room.keys(), ...(before?.keys() ?? [])]);
+        for (const element of affected) {
+            if (!element.isConnected || element.offsetParent === null) continue;
+            const top = before?.get(element)?.top;
+            const slot = room.get(element) ?? 0;
+            if (top === undefined) SidebarLiftGeometry.shift(element, slot);
+            else SidebarLiftGeometry.reflow(element, top, slot);
         }
-        this.roomy = [...held];
-        this.makeRoom(next);
+        this.roomy = [...room.keys()];
     }
 
     // #endregion

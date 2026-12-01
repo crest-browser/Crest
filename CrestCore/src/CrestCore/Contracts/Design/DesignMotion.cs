@@ -10,6 +10,18 @@ public sealed class DesignMotion {
     /// Starting scale for a card, preview or control that grows into view in place.
     public const double EntranceScale = 0.8;
 
+    /// Scale of a sidebar row when it lifts away from its list.
+    public const double SidebarLiftScale = 1.04;
+
+    /// Seconds between the audio visualizer's measured poses.
+    public const double EqualizerMeasureSeconds = 1.0 / 15;
+
+    /// Seconds in the audio visualizer's fallback cycle.
+    public const double EqualizerCycleSeconds = 2.4;
+
+    /// Poses in the audio visualizer's fallback cycle.
+    public const int EqualizerCyclePoses = 8;
+
     /// Reference length in milliseconds of the sidebar reveal slide against
     /// which sidebar-slide motions scale from `AppearanceNumber.SidebarSlideLength`.
     public const int SidebarSlideStandardMilliseconds = 180;

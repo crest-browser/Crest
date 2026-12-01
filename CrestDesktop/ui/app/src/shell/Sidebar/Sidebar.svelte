@@ -312,20 +312,24 @@
         {#if view.showsPins}
             <PinnedGrid
                 appearance={session.appearance}
-                className={`pinned-grid${view.gapAt(TabPlacement.pinned, null, null) ? " drop-at-end" : ""}`}
-                count={view.pinnedCount}
+                className="pinned-grid"
+                count={view.pinSlotCount}
                 data-list-section={TabPlacement.pinned.name}
                 data-list-folder=""
             >
                 {#each view.pinnedTabs as tab (tab.id)}
+                    {#if view.gapAt(TabPlacement.pinned, null, tab.id)}
+                        <div class="pin-gap" aria-hidden="true"></div>
+                    {/if}
                     {@const pageId = pagesByTab.get(tab.id) ?? null}
                     {@const loaded = view.isTabLoaded(tab.id)}
                     <!-- The card says what the tile is, where the person keeps previews. -->
                     <div
                         role="option"
                         tabindex="-1"
-                        class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(SidebarItem.tab(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}${view.gapAt(TabPlacement.pinned, null, tab.id) ? " drop-before" : ""}`}
+                        class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(SidebarItem.tab(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}`}
                         data-row={tab.id}
+                        data-motion-tab={tab.id}
                         data-before-tab={tab.id}
                         {@attach model.owner.elements.mount(SidebarItem.tab(tab.id))}
                         aria-label={tab.displayTitle}
@@ -345,6 +349,9 @@
                         <PinnedTileFace {session} {tab} {pageId} />
                     </div>
                 {/each}
+                {#if view.gapAt(TabPlacement.pinned, null, null)}
+                    <div class="pin-gap" aria-hidden="true"></div>
+                {/if}
             </PinnedGrid>
         {/if}
 
@@ -443,6 +450,8 @@
     aria-label={SidebarChromeLabel.tabs.text}
     tabindex="-1"
     class={`sidebar${practice ? " practice-sidebar" : ""}`}
+    style:--sidebar-corner-radius="{session.appearance.current.cornerRadius}px"
+    style:--sidebar-drop-room={model.lift && `${model.lift.room}px`}
 >
     {#if practice}
         <!-- The practice has one Space, and no Space strip to slide. -->
@@ -544,6 +553,7 @@
     {#if model.lift}
         <LiftPreview
             {session}
+            drag={model.input.drag}
             lift={model.lift}
             tab={model.liftedTab}
             folder={model.liftedFolder}

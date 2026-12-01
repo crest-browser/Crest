@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { TabStatusPresentation } from "./TabStatusPresentation.svelte";
 
@@ -22,9 +24,10 @@
         aria-label={status.mark.action.title}
         data-testid="tab-status-badge"
         onpointerdown={(event) => status.hold(event)}
+        onkeydown={(event) => status.keyDown(event)}
         onclick={(event) => status.press(event)}
     >
-        <SymbolIcon name={status.mark.symbol} size={8} strokeWidth={2.75} />
+        <SymbolIcon name={status.mark.symbol} role={glyphs.tabStatusMark} />
     </button>
 {/if}
 

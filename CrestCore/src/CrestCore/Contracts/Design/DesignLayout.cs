@@ -5,6 +5,17 @@ namespace CrestCore.Contracts;
 public sealed class DesignLayout {
     #region Static Variables
 
+    public const int SidebarMinimumRowHeight = 24;
+    public const int SidebarPinHeight = 47;
+    public const int SidebarMinimumPinHeight = 32;
+    public const int SidebarPointerTarget = 28;
+    public const int SidebarFaviconSize = 18;
+    public const int SidebarFaviconMinimumRadius = 2;
+    public const double SidebarFaviconRadiusRatio = 0.2;
+    public const int SidebarLiftTileSize = 52;
+    public const int SidebarLiftCardWidth = 240;
+    public const int SidebarLiftCardHeight = 160;
+
     /// Standard one-point divider or hairline stroke width.
     public static readonly DesignLayout Hairline = new(name: "hairline", points: 1);
 

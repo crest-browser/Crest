@@ -231,6 +231,8 @@ export class DesignTokens {
         menuAccessory: DesignTokens.glyph(DesignGlyph.menuAccessory),
         badge: DesignTokens.glyph(DesignGlyph.badge),
         compactControl: DesignTokens.glyph(DesignGlyph.compactControl),
+        rowClose: DesignTokens.glyph(DesignGlyph.rowClose),
+        tabStatusMark: DesignTokens.glyph(DesignGlyph.tabStatusMark),
     });
 
     /** `CrestMotion`'s starting scale for a surface that grows into view. */

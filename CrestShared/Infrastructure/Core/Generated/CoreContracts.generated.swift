@@ -22738,8 +22738,10 @@ struct DesignGlyph: Hashable, Sendable {
     static let badge = DesignGlyph(tag: 3, name: "badge", size: 10, weight: 600)
     static let compactControl = DesignGlyph(tag: 4, name: "compactControl", size: 13, weight: 600)
     static let menuAccessory = DesignGlyph(tag: 5, name: "menuAccessory", size: 12, weight: 600)
+    static let rowClose = DesignGlyph(tag: 6, name: "rowClose", size: 12, weight: 400)
+    static let tabStatusMark = DesignGlyph(tag: 7, name: "tabStatusMark", size: 7, weight: 800)
 
-    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl, menuAccessory]
+    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl, menuAccessory, rowClose, tabStatusMark]
 
     static func named(_ name: String?) -> DesignGlyph? {
         all.first { $0.name == name }
@@ -22768,6 +22770,17 @@ struct DesignGlyph: Hashable, Sendable {
 
 /// The members of the core's `DesignLayout`. A member's wire tag is its index in `all`.
 struct DesignLayout: Hashable, Sendable {
+    static let sidebarMinimumRowHeight = 24
+    static let sidebarPinHeight = 47
+    static let sidebarMinimumPinHeight = 32
+    static let sidebarPointerTarget = 28
+    static let sidebarFaviconSize = 18
+    static let sidebarFaviconMinimumRadius = 2
+    static let sidebarFaviconRadiusRatio = 0.2
+    static let sidebarLiftTileSize = 52
+    static let sidebarLiftCardWidth = 240
+    static let sidebarLiftCardHeight = 160
+
     let tag: Int
     var name: String { facts.name }
     var points: Double { facts.points }
@@ -22822,6 +22835,10 @@ struct DesignLayout: Hashable, Sendable {
 /// The members of the core's `DesignMotion`. A member's wire tag is its index in `all`.
 struct DesignMotion: Hashable, Sendable {
     static let entranceScale = 0.8
+    static let sidebarLiftScale = 1.04
+    static let equalizerMeasureSeconds = 0.06666666666666667
+    static let equalizerCycleSeconds = 2.4
+    static let equalizerCyclePoses = 8
     static let sidebarSlideStandardMilliseconds = 180
     static let spaceShortcutSidebarHoldMilliseconds = 1200
     static let previewRestMilliseconds = 500
@@ -23424,6 +23441,12 @@ struct DesignOpacity: Hashable, Sendable {
     static let selectedTabPaper = DesignOpacity(tag: 15, name: "selectedTabPaper", alpha: 0.8)
     static let selectedPinTint = DesignOpacity(tag: 16, name: "selectedPinTint", alpha: 0.3)
     static let sheetScrim = DesignOpacity(tag: 17, name: "sheetScrim", alpha: 0.55)
+    static let dropSlot = DesignOpacity(tag: 18, name: "dropSlot", alpha: 0.035)
+    static let unloadedTab = DesignOpacity(tag: 19, name: "unloadedTab", alpha: 0.5)
+    static let folderWash = DesignOpacity(tag: 20, name: "folderWash", alpha: 0.12)
+    static let folderBorder = DesignOpacity(tag: 21, name: "folderBorder", alpha: 0.5)
+    static let statusSurface = DesignOpacity(tag: 22, name: "statusSurface", alpha: 0.35)
+    static let prominentStatusSurface = DesignOpacity(tag: 23, name: "prominentStatusSurface", alpha: 0.6)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23443,7 +23466,13 @@ struct DesignOpacity: Hashable, Sendable {
         disabledControl,
         selectedTabPaper,
         selectedPinTint,
-        sheetScrim
+        sheetScrim,
+        dropSlot,
+        unloadedTab,
+        folderWash,
+        folderBorder,
+        statusSurface,
+        prominentStatusSurface
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {

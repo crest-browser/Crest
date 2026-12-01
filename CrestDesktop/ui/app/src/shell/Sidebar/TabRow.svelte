@@ -49,6 +49,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
     import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
     import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
@@ -137,6 +139,7 @@
     style={SidebarRowMotion.placement(depth, inSplit)}
     style:--status-icon-size="{model.iconSize}px"
     data-row={row?.id}
+    data-motion-tab={tab.id}
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
     {@attach elements ? elements.mount(SidebarItem.tab(tab.id)) : model.mountPreview}
@@ -153,9 +156,7 @@
     oncontextmenu={onContextMenu}
     {...(preview ?? PreviewState.shared).rowEvents(tab.id, "tab")}
 >
-    {#if selected}
-        <span class="row-selection"></span>
-    {/if}
+    <span class="row-selection" aria-hidden="true"></span>
     <TabStatusSurfaces {status} />
     <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
     {#if model.showsSavedLocation}
@@ -174,7 +175,7 @@
         title={model.closeLabel}
         onclick={(event) => model.closeClick(event)}
     >
-        <SymbolIcon name="xmark" size={12} />
+        <SymbolIcon name="xmark" role={glyphs.rowClose} />
     </button>
 </div>
 

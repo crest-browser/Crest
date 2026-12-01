@@ -114,7 +114,12 @@ export class TabRowModel {
      */
     public click(event: MouseEvent): void {
         const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
-        if (onIcon && this.faviconReturns && this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event))
+        if (
+            onIcon &&
+            this.faviconReturns &&
+            this.source.activates(event) &&
+            this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event)
+        )
             return;
         this.source.select(event);
     }

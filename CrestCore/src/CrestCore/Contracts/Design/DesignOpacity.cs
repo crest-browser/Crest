@@ -54,11 +54,30 @@ public sealed class DesignOpacity {
     /// Dims the browsing canvas behind a modal desktop sheet.
     public static readonly DesignOpacity SheetScrim = new(name: "sheetScrim", alpha: 0.55);
 
+    /// The faint fill of the slot where a dragged sidebar item would land.
+    public static readonly DesignOpacity DropSlot = new(name: "dropSlot", alpha: 0.035);
+
+    /// The icon and title of a tab whose page is unloaded.
+    public static readonly DesignOpacity UnloadedTab = new(name: "unloadedTab", alpha: 0.5);
+
+    /// A folder or group's own tint across its sidebar surface.
+    public static readonly DesignOpacity FolderWash = new(name: "folderWash", alpha: 0.12);
+
+    /// An edge drawn in a folder or group's own tint.
+    public static readonly DesignOpacity FolderBorder = new(name: "folderBorder", alpha: 0.5);
+
+    /// A status drawn behind a sidebar row's content.
+    public static readonly DesignOpacity StatusSurface = new(name: "statusSurface", alpha: 0.35);
+
+    /// A status drawn across a pinned tile's own surface.
+    public static readonly DesignOpacity ProminentStatusSurface = new(name: "prominentStatusSurface", alpha: 0.6);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
         DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
-        DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim
+        DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
+        StatusSurface, ProminentStatusSurface
     ];
 
     #endregion

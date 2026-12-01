@@ -43,12 +43,13 @@
     </span>
 {/if}
 {#if model.showsGuide}
-    <img class={model.imageClass} src={crestIcon} width={size} height={size} alt="" />
+    <img class={model.imageClass} src={crestIcon} width={size} height={size} style:--favicon-size="{size}px" alt="" />
 {/if}
 {#if model.faviconUrl}
     <img
         class={model.imageClass}
         src={model.faviconUrl}
+        style:--favicon-size="{size}px"
         width={size}
         height={size}
         alt=""

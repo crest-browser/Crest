@@ -1,9 +1,11 @@
 <script lang="ts">
-    import { type FolderState, TabPlacement, type TabState } from "@crest/contracts";
+    import type { FolderState, TabState } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { Lift } from "./SidebarLift.svelte";
+    import { LiftPreviewModel } from "./LiftPreviewModel.svelte";
+    import type { Lift, SidebarLift } from "./SidebarLift.svelte";
     import TabIcon from "./TabIcon.svelte";
 
     /**
@@ -13,49 +15,58 @@
      */
     let {
         session,
+        drag,
         lift,
         tab,
         folder,
         pageId,
     }: {
         session: Session;
+        drag: SidebarLift;
         lift: Lift;
         tab: TabState | undefined;
         folder: FolderState | undefined;
         pageId: string | null;
     } = $props();
 
-    const tile = $derived(tab?.placement === TabPlacement.pinned && lift.aim?.gap?.section === TabPlacement.pinned);
-    // Over the page area the row becomes the page card it would be, as the
-    // Mac's preview does: 240 by 160, the icon large over the title.
-    const card = $derived(!!lift.aim?.split);
-    const width = $derived(card ? 240 : tile ? 52 : Math.min(364, Math.max(220, lift.width)));
-    const height = $derived(card ? 160 : tile ? 52 : 40);
-    const left = $derived(lift.pointer.x - (card ? width / 2 : Math.min(lift.grab.x, width)));
-    const top = $derived(lift.pointer.y - (card ? height / 2 : Math.min(lift.grab.y, height)));
+    const model = new LiftPreviewModel({
+        get lift() {
+            return lift;
+        },
+        get tab() {
+            return tab;
+        },
+    });
 </script>
 
-<div
-    class={`lift-preview${tile ? " tile" : ""}${card ? " card" : ""}`}
-    style:left="{left}px"
-    style:top="{top}px"
-    style:width="{width}px"
-    style:height="{height}px"
-    aria-hidden="true"
->
-    {#if tab}
-        <TabIcon {session} {tab} {pageId} size={card ? 32 : tile ? 20 : 16} />
-    {/if}
-    {#if folder}
-        <SymbolIcon name="folder.fill" />
-    {/if}
-    {#if !tile}
-        <span class="row-title">{tab?.displayTitle ?? folder?.title}</span>
+<div style:display="contents" {@attach (element) => drag.attachPreview(element)}>
+    <div
+        class={["lift-preview", model.tile && "tile", model.card && "card"]}
+        style:translate={model.pointer}
+        style:width="{model.width}px"
+        style:height="{model.height}px"
+        {@attach (element) => model.attach(element)}
+        aria-hidden="true"
+    >
+        {#if tab}
+            <TabIcon {session} {tab} {pageId} size={model.iconSize} />
+        {/if}
+        {#if folder}
+            <SymbolIcon name={folder.displaySymbol} role={glyphs.row} />
+        {/if}
+        {#if !model.tile}
+            <span class="row-title">{tab?.displayTitle ?? folder?.title}</span>
+        {/if}
+    </div>
+    {#if lift.refusal}
+        <div
+            class="lift-refusal"
+            style:left="{lift.pointer.x + 12}px"
+            style:top="{lift.pointer.y + model.height + 12}px"
+            role="status"
+        >
+            <SymbolIcon name="nosign" role={glyphs.row} />
+            {lift.refusal}
+        </div>
     {/if}
 </div>
-{#if lift.refusal}
-    <div class="lift-refusal" style:left="{lift.pointer.x + 12}px" style:top="{top + height + 12}px" role="status">
-        <SymbolIcon name="nosign" size={12} />
-        {lift.refusal}
-    </div>
-{/if}

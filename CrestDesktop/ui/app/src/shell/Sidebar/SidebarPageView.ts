@@ -97,6 +97,11 @@ export class SidebarPageView {
     /** Count of unlifted pinned tabs for column balancing. */
     public readonly pinnedCount: number;
 
+    public get pinSlotCount(): number {
+        const gap = this.lift?.aim?.gap;
+        return this.pinnedCount + Number(!this.lift?.refusal && gap?.section.isGrid === true);
+    }
+
     /** Whether the pinned grid should render (has pins or an active drag). */
     public readonly showsPins: boolean;
 
@@ -220,7 +225,7 @@ export class SidebarPageView {
 
     /** Whether the drag lift currently aims at the insertion gap described by its coordinates. */
     public gapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        return this.live && this.host.isGapAt(section, folderId, beforeRow);
+        return this.live && !this.lift?.refusal && this.host.isGapAt(section, folderId, beforeRow);
     }
 
     /** Whether `tabId` is resident or holds a live engine page. */

@@ -1,3 +1,5 @@
+import { DesignLayout } from "@crest/contracts";
+
 /**
  * Sidebar geometry and layout calculations, matching the Mac's
  * `BrowserChromeLayout`, `TabFaviconMetrics`, `BrowserFolderLayout`, and
@@ -13,7 +15,7 @@ export class SidebarLayout {
     public static readonly widths = { minimum: 164, ideal: 289, maximum: 380 } as const;
 
     /** A row's favicon box, as the Mac's `TabFaviconMetrics.defaultSize`. */
-    public static readonly rowIconSize = 18;
+    public static readonly rowIconSize = DesignLayout.sidebarFaviconSize;
 
     private static readonly rowSurfaceInsetPerLevel = 4;
     private static readonly rowContentIndentPerLevel = 12;

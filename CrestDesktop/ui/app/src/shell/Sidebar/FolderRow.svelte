@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { FolderState } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import FolderArtwork from "../FolderArtwork.svelte";
@@ -128,7 +129,7 @@
             onpointerdown={(event) => model.closePressed(event)}
             onclick={(event) => model.closeClicked(event)}
         >
-            <SymbolIcon name={model.closing.symbol} size={12} />
+            <SymbolIcon name={model.closing.symbol} role={glyphs.rowClose} />
         </button>
     {/if}
 </div>

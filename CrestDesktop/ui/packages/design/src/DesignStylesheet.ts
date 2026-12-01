@@ -1,4 +1,4 @@
-import { DesignBrandTheme, DesignElevation, DesignLayout, DesignOpacity } from "@crest/contracts";
+import { AppearanceNumber, DesignBrandTheme, DesignElevation, DesignLayout, DesignOpacity } from "@crest/contracts";
 
 import { DesignTokens } from "./DesignTokens";
 import { DesktopMaterial } from "./DesktopMaterial";
@@ -52,6 +52,7 @@ export class DesignStylesheet {
         for (const { role, family } of this.tokens.typography.roles) {
             const prefix = `--crest-type-${DesignStylesheet.kebab(role.name)}`;
             result[prefix] = `${role.weight} ${role.size}px/${role.lineHeight}px ${family}`;
+            result[`${prefix}-size`] = `${role.size}px`;
             result[`${prefix}-tracking`] = `${role.tracking}px`;
             result[`${prefix}-digits`] = role.tabular ? "tabular-nums" : "normal";
         }
@@ -60,6 +61,17 @@ export class DesignStylesheet {
         const dragSource = SpringMotion.easing(this.tokens.motion.dragSource);
         result["--crest-drag-source-duration"] = `${dragSource.duration}ms`;
         result["--crest-drag-source-easing"] = dragSource.easing;
+        result["--crest-row-surface-duration"] = `${this.tokens.motion.surface.duration * 1000}ms`;
+        result["--crest-sidebar-row-height"] = `${this.tokens.layout.sidebarRowHeight}px`;
+        result["--crest-sidebar-row-minimum"] = `${DesignLayout.sidebarMinimumRowHeight}px`;
+        result["--crest-sidebar-pin-height"] = `${DesignLayout.sidebarPinHeight}px`;
+        result["--crest-sidebar-pin-minimum"] = `${DesignLayout.sidebarMinimumPinHeight}px`;
+        result["--crest-sidebar-pointer-target"] = `${DesignLayout.sidebarPointerTarget}px`;
+        result["--crest-sidebar-favicon-size"] = `${DesignLayout.sidebarFaviconSize}px`;
+        result["--crest-sidebar-favicon-minimum-radius"] = `${DesignLayout.sidebarFaviconMinimumRadius}px`;
+        result["--crest-sidebar-favicon-radius-ratio"] = String(DesignLayout.sidebarFaviconRadiusRatio);
+        result["--crest-sidebar-radius-default"] = `${AppearanceNumber.cornerRadius.standard}px`;
+        result["--crest-pinned-accent-border"] = `${this.tokens.layout.pinnedAccentBorderWidth}px`;
         for (const role of DesignOpacity.all) {
             result[`--crest-opacity-${DesignStylesheet.kebab(role.name)}`] = `${role.alpha}`;
         }

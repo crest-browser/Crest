@@ -6,8 +6,9 @@ import {
     SidebarTabCentre,
     TabPlacement,
 } from "@crest/contracts";
+import { motion } from "@crest/design";
 
-import { Timed } from "../../animation/Timed";
+import { SpringAnimation } from "../../animation/SpringAnimation";
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
 import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
@@ -30,6 +31,9 @@ export class SidebarLiftGeometry {
 
     private static readonly movingRows = ".sidebar-row, .split-card, .current-tabs-divider, .practice-saved-caption";
     private static readonly overshoot = 160;
+    private static readonly gaps = new WeakMap<HTMLElement, SpringAnimation>();
+    private static readonly listRows =
+        ":scope > [data-row], :scope > .sidebar-outline > [data-row], :scope > .sidebar-outline > .folder-section > [data-row]";
 
     // #endregion
 
@@ -56,8 +60,8 @@ export class SidebarLiftGeometry {
         page: Element | null | undefined,
     ): Map<HTMLElement, { readonly left: number; readonly top: number }> {
         const drawn = new Map<HTMLElement, { left: number; top: number }>();
-        for (const [element, at] of SidebarLiftGeometry.layoutOf(page))
-            drawn.set(element, { left: at.left, top: at.top + SidebarLiftGeometry.easedShift(element) });
+        for (const element of SidebarLiftGeometry.layoutOf(page).keys())
+            drawn.set(element, element.getBoundingClientRect());
         return drawn;
     }
 
@@ -78,7 +82,7 @@ export class SidebarLiftGeometry {
     }
 
     /** Where `element` rests, the room a lift made taken back out. */
-    private static resting(element: Element): DOMRect {
+    public static resting(element: Element): DOMRect {
         const box = element.getBoundingClientRect();
         const shift = SidebarLiftGeometry.shiftOf(element);
         return shift ? new DOMRect(box.x, box.y - shift, box.width, box.height) : box;
@@ -115,20 +119,34 @@ export class SidebarLiftGeometry {
         return room || height + 2;
     }
 
-    /** Shifts `element` down by `room`, or back, easing as the stylesheet's transition does unless `instant`. */
-    public static shift(element: HTMLElement, room: number, instant: boolean): void {
+    /** Shifts `element` down by `room`, or back, on the drag-source spring. */
+    public static shift(element: HTMLElement, room: number): void {
         const value = room ? `0px ${room}px` : "";
-        if (instant || Timed.reducesMotion()) {
-            // Applied even when unchanged, which stops any easing still under way.
-            element.style.transition = "none";
-            element.style.translate = value;
-            void element.offsetHeight;
-            element.style.transition = "";
-            return;
-        }
-        if (element.style.translate !== value) {
-            element.style.translate = value;
-        }
+        if (element.style.translate === value) return;
+        const spring = SidebarLiftGeometry.gaps.get(element) ?? new SpringAnimation(element);
+        const from = spring.sample();
+        const offset = SidebarLiftGeometry.easedShift(element);
+        element.style.translate = value;
+        SidebarLiftGeometry.gaps.set(element, spring);
+        spring.play(motion.dragSource, [offset], [room], ([y]) => ({ translate: `0px ${y}px` }), from?.velocity);
+    }
+
+    /** Makes room after the list reflows, picking up the gap's current velocity. */
+    public static reflow(element: HTMLElement, top: number, room: number): void {
+        const spring = SidebarLiftGeometry.gaps.get(element) ?? new SpringAnimation(element);
+        const from = spring.sample();
+        spring.cancel();
+        element.style.translate = room ? `0px ${room}px` : "";
+        const offset = top - element.getBoundingClientRect().top + room;
+        SidebarLiftGeometry.gaps.set(element, spring);
+        spring.play(motion.dragSource, [offset], [room], ([y]) => ({ translate: `0px ${y}px` }), from?.velocity);
+    }
+
+    /** The rows that belong directly to the drop list, through its accessible outline. */
+    public static rowsOf(list: Element): HTMLElement[] {
+        return [...list.querySelectorAll<HTMLElement>(SidebarLiftGeometry.listRows)].filter(
+            (row) => row.offsetParent !== null,
+        );
     }
 
     /** Resolves the innermost eligible target at the pointer's resting position. */
@@ -232,9 +250,7 @@ export class SidebarLiftGeometry {
         if (targets && !targets.lists.some((target) => target.section === section && target.folderId === listFolderId))
             return null;
 
-        const rows = [...list.querySelectorAll<HTMLElement>(":scope > [data-row]")].filter(
-            (row) => row.offsetParent !== null,
-        );
+        const rows = SidebarLiftGeometry.rowsOf(list);
         const grid = list.classList.contains("pinned-grid");
         const before =
             rows.find((row) => {

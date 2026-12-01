@@ -48,7 +48,7 @@
         width={FolderArtworkModel.width}
         height={FolderArtworkModel.height}
         viewBox={FolderArtworkModel.backViewBox}
-        style:transform={model.backTransform}
+        {@attach (face: SVGSVGElement) => model.attach(face, false)}
         style:transform-origin="0 100%"
     >
         <path d={FolderArtworkModel.backPath} fill={model.fill} />
@@ -57,7 +57,7 @@
     <span
         class="folder-face front"
         style:height="{FolderArtworkModel.frontHeight}px"
-        style:transform={model.frontTransform}
+        {@attach (face) => model.attach(face, true)}
         style:transform-origin="0 100%"
         style:color={model.ink}
     >

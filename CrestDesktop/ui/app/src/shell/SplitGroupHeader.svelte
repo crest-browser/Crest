@@ -2,7 +2,7 @@
     import { untrack } from "svelte";
 
     import type { BrandColor, SpaceState, SplitGroupState, TabState } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
+    import { entranceScale, motion as tokens } from "@crest/design";
 
     import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
@@ -118,16 +118,24 @@
             <span
                 class="split-emoji"
                 style:font-size="{glyph * 0.9}px"
-                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
-                out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
+                transition:Presence.transition={{
+                    pose: { opacity: 0, scale: entranceScale },
+                    timing: tokens.disclosure,
+                    pop: true,
+                    reduced: { opacity: 1, scale: 1 },
+                }}
             >
                 {slot.emoji}
             </span>
         {/each}
         {#each model.deckSlots as slot (slot.key)}
             <span
-                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
-                out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
+                transition:Presence.transition={{
+                    pose: { opacity: 0, scale: entranceScale },
+                    timing: tokens.disclosure,
+                    pop: true,
+                    reduced: { opacity: 1, scale: 1 },
+                }}
             >
                 <span class="split-deck" style:width="{glyph * 1.45}px" style:height="{glyph}px">
                     {#each model.deckEntries as entry (entry.member.id)}

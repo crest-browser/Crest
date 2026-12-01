@@ -12,8 +12,12 @@ public sealed class DesignGlyph {
     public static readonly DesignGlyph CompactControl = new("compactControl", 13, 600);
 
     public static readonly DesignGlyph MenuAccessory = new("menuAccessory", 12, 600);
+    public static readonly DesignGlyph RowClose = new("rowClose", 12, 400);
+    public static readonly DesignGlyph TabStatusMark = new("tabStatusMark", 7, 800);
 
-    public static IReadOnlyList<DesignGlyph> All { get; } = [Toolbar, Row, Menu, Badge, CompactControl, MenuAccessory];
+    public static IReadOnlyList<DesignGlyph> All { get; } = [
+        Toolbar, Row, Menu, Badge, CompactControl, MenuAccessory, RowClose, TabStatusMark
+    ];
 
     #endregion
 

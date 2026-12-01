@@ -33,6 +33,9 @@
         get size() {
             return size;
         },
+        get style() {
+            return style;
+        },
     });
 </script>
 
@@ -40,8 +43,7 @@
     class="split-deck-card"
     style:z-index={style.zIndex}
     style:transform-origin="50% 100%"
-    style:transform="translateX({style.x}px) translateY({style.y}px) scale({style.scale}) rotate({style.rotate}deg)"
-    style:transition={model.transition}
+    {@attach (element) => model.attach(element)}
 >
     <span bind:this={model.face} class="split-deck-face">{@render children?.()}</span>
 </span>

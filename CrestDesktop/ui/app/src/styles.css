@@ -1709,31 +1709,45 @@ button {
     min-width: 0;
 }
 
-.pinned-tile {
-    --pin-lift: 0;
+.pinned-tile,
+.pin-gap {
     position: relative;
-    height: max(32px, calc(47px * var(--tab-scale, 1)));
+    height: max(var(--crest-sidebar-pin-minimum), calc(var(--crest-sidebar-pin-height) * var(--tab-scale, 1)));
     display: grid;
     place-items: center;
-    border-radius: 13px;
-    background:
-        linear-gradient(rgb(var(--primary-rgb) / var(--pin-lift)), rgb(var(--primary-rgb) / var(--pin-lift))),
-        var(--field);
-    transition: --pin-lift 100ms ease-in-out;
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+    background: var(--field);
 }
 
-@property --pin-lift {
-    syntax: "<number>";
-    inherits: false;
-    initial-value: 0;
+.pin-gap {
+    --field: rgb(var(--primary-rgb) / var(--crest-opacity-drop-slot));
+    pointer-events: none;
 }
 
-.pinned-tile:hover {
-    --pin-lift: 0.07;
+.pinned-tile::after,
+.sidebar-row::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    corner-shape: inherit;
+    background: var(--row-hover-tint, rgb(var(--primary-rgb)));
+    opacity: 0;
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
+    pointer-events: none;
 }
 
-.pinned-tile:active {
-    --pin-lift: 0.035;
+:is(.pinned-tile, .sidebar-row):hover::after {
+    opacity: var(--crest-opacity-hover);
+}
+
+:is(.pinned-tile, .sidebar-row).unit-selected::after {
+    opacity: var(--crest-opacity-selection);
+}
+
+.pinned-tile:active::after {
+    opacity: var(--crest-opacity-selection);
 }
 
 /* The tile its window shows keeps its surface and wears a 2pt ring inside its
@@ -1742,10 +1756,10 @@ button {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 2px var(--pin-accent, var(--default-favicon));
+    corner-shape: inherit;
+    box-shadow: inset 0 0 0 var(--crest-pinned-accent-border) var(--pin-accent, var(--default-favicon));
     opacity: 0;
     pointer-events: none;
-    transition: opacity 100ms ease-in-out;
 }
 
 .pinned-tile.selected .pin-ring {
@@ -1754,7 +1768,7 @@ button {
 
 /* A tile whose tab holds no page is dimmed, as an unloaded row is. */
 .dim-unloaded .pinned-tile.unloaded .tab-icon {
-    opacity: 0.5;
+    opacity: var(--crest-opacity-unloaded-tab);
     filter: saturate(0.3);
 }
 
@@ -2042,8 +2056,19 @@ button {
    spacing (29 for a 40 row), and room under its last row before what follows,
    as measured on the Mac: 7 after a folder or group, 5 after a split. */
 .sidebar-row.folder-row {
-    min-height: 29px;
-    margin-top: 4px;
+    --folder-padding-bottom: max(
+        0px,
+        calc(var(--crest-space-extraSmall) - var(--crest-space-extraExtraSmall) * var(--sidebar-spacing, 1) / 2)
+    );
+    min-height: max(
+        calc(var(--crest-sidebar-favicon-size) * var(--tab-content-scale, 1)),
+        calc(
+            var(--sidebar-row-height) - var(--crest-space-extraSmall) - var(--folder-padding-bottom) -
+                var(--crest-space-extraExtraSmall) * 2
+        )
+    );
+    margin-top: var(--crest-space-extraSmall);
+    gap: calc(var(--crest-space-small) - var(--crest-space-extraExtraSmall) / 2);
 }
 
 .tab-section[data-list-folder]:not([data-list-folder=""]) {
@@ -2062,42 +2087,61 @@ button {
     display: flex;
     align-items: center;
     gap: 9px;
-    min-height: max(24px, calc(40px * var(--tab-scale, 1)));
-    font-size: calc(13px * var(--tab-content-scale, 1));
+    min-height: var(--sidebar-row-height);
+    font: var(--crest-type-body);
+    font-size: calc(var(--crest-type-body-size) * var(--tab-content-scale, 1));
     margin-inline: var(--row-inset, 0px);
     padding-inline: calc(9px + var(--row-indent, 0px)) 6px;
-    border-radius: max(9px, calc(13px - 4px * var(--row-depth, 0)));
+    border-radius: max(
+        var(--sidebar-radius-floor),
+        calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall) * var(--row-depth, 0))
+    );
+    corner-shape: squircle;
     text-align: start;
     color: var(--fg);
-    transition:
-        background 100ms ease-in-out,
-        box-shadow 100ms ease-in-out,
-        translate var(--crest-drag-source-duration) var(--crest-drag-source-easing);
+}
+
+:is(.sidebar, .look-preview-window) {
+    --sidebar-row-height: max(
+        var(--crest-sidebar-row-minimum),
+        calc(var(--crest-sidebar-row-height) * var(--tab-scale, 1))
+    );
+    --sidebar-capsule-radius: min(
+        calc(var(--sidebar-row-height) / 2),
+        var(--sidebar-card-radius, calc(var(--sidebar-row-height) / 2))
+    );
+    --sidebar-user-radius: var(--sidebar-corner-radius, var(--crest-sidebar-radius-default));
+    --sidebar-radius-floor: min(var(--sidebar-user-radius), var(--sidebar-capsule-radius));
+    --sidebar-layer-radius: min(
+        calc(var(--sidebar-user-radius) + min(var(--sidebar-user-radius), var(--crest-space-extraSmall))),
+        var(--sidebar-capsule-radius)
+    );
 }
 
 .row-glyph {
     flex: none;
     display: grid;
     place-items: center;
-    width: 18px;
+    width: var(--crest-sidebar-favicon-size);
 }
 
 /* A group's header is its name alone, as a caption over its tabs: small,
    semibold and secondary, where a folder's artwork would start. */
 .group-row .row-title {
-    font-size: calc(10px * var(--tab-content-scale, 1));
-    font-weight: 600;
+    font: var(--crest-type-badge);
+    font-size: calc(var(--crest-type-badge-size) * var(--tab-content-scale, 1));
     color: var(--fg-secondary);
 }
 
 /* How many tabs a folder holds, at its end in the trailing control's place. */
 .folder-count {
     flex: none;
-    width: 28px;
+    width: var(--crest-sidebar-pointer-target);
     text-align: center;
-    font-size: calc(10px * var(--tab-content-scale, 1));
+    font: var(--crest-type-compact-metadata);
+    font-size: calc(var(--crest-type-compact-metadata-size) * var(--tab-content-scale, 1));
     color: var(--fg-secondary);
-    transition: opacity 100ms ease-in-out;
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
 /* A folder or group header's close-all button, as the Mac's
@@ -2107,6 +2151,7 @@ button {
     position: absolute;
     inset-inline-end: 6px;
     top: 50%;
+    z-index: 1;
     translate: 0 -50%;
     pointer-events: none;
 }
@@ -2124,43 +2169,53 @@ button {
 
 .group-row.has-close-all:hover > .row-title,
 .group-row.has-close-all:focus-within > .row-title {
-    padding-inline-end: 28px;
-}
-
-.sidebar-row:hover {
-    background: var(--surface);
-}
-
-.sidebar-row.selected:hover {
-    background: none;
+    padding-inline-end: var(--crest-sidebar-pointer-target);
 }
 
 .row-selection {
     position: absolute;
     inset: 0;
     border-radius: inherit;
+    corner-shape: inherit;
     background: var(--selected-tab-fill, var(--surface-selected));
     box-shadow:
         inset 0 0 0 1px var(--custom-chrome-accent, var(--surface-border)),
-        0 1px 3px rgb(0 0 0 / 0.14);
+        var(--crest-elevation-control);
     z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.tab-row:is(.selected, :active) .row-selection {
+    opacity: 1;
+}
+
+.tab-row:not(.selected) .row-selection {
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
 /* CrestPaperSheet lets the resting surface show through the selected paper. */
-.paper-selection .tab-row.selected {
+.paper-selection .tab-row:is(.selected, :active) {
     --fg: var(--crest-ink);
-    --fg-secondary: rgb(23 34 56 / 0.65);
+    --fg-secondary: color-mix(in srgb, var(--crest-ink) calc(var(--crest-space-secondary-opacity) * 100%), transparent);
 }
 .paper-selection .row-selection {
     background: color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent);
-    box-shadow: 0 1px 2px rgb(23 34 56 / 0.16);
+    box-shadow: var(--crest-elevation-control);
 }
 .paper-selection .pinned-tile.selected .pin-ring {
     background: color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent);
 }
 .paper-selection.tint-selected-pins .pinned-tile.selected .pin-ring {
     background:
-        linear-gradient(color-mix(in srgb, var(--pin-accent, var(--default-favicon)) 30%, transparent) 0 0),
+        linear-gradient(
+            color-mix(
+                    in srgb,
+                    var(--pin-accent, var(--default-favicon)) calc(var(--crest-opacity-selected-pin-tint) * 100%),
+                    transparent
+                )
+                0 0
+        ),
         linear-gradient(
             color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent) 0 0
         ),
@@ -2181,16 +2236,7 @@ button {
     }
 }
 
-/* The selection shows at once, as the Mac's does (browsers switch tabs at once); only a press eases in,
-   taking the selected look on the surface's 0.1 s (CrestInteractiveSurfaceModifier). */
-.tab-row:not(.selected):active {
-    background: var(--surface-selected);
-    box-shadow:
-        inset 0 0 0 1px var(--surface-border),
-        0 1px 3px rgb(0 0 0 / 0.14);
-}
-
-.sidebar-row > :not(.row-selection) {
+.sidebar-row > :not(.row-selection, .folder-close-all) {
     position: relative;
     z-index: 1;
 }
@@ -2206,7 +2252,6 @@ button {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-weight: 400;
     text-box: trim-both cap alphabetic;
     padding-block: 4px 5px;
 }
@@ -2219,27 +2264,30 @@ button {
    28px pointer control, its glyph 12px. */
 .row-close {
     flex: none;
-    width: 28px;
-    height: min(28px, max(24px, calc(40px * var(--tab-scale, 1))));
+    width: var(--crest-sidebar-pointer-target);
+    height: min(var(--crest-sidebar-pointer-target), var(--sidebar-row-height));
     display: grid;
     place-items: center;
     border-radius: 6px;
     color: var(--fg-secondary);
     opacity: 0;
+    pointer-events: none;
     transition:
-        opacity 100ms ease-in-out,
-        background 100ms ease-in-out;
+        opacity var(--crest-row-surface-duration) ease-in-out,
+        background var(--crest-row-surface-duration) ease-in-out;
 }
 
 .tab-row:hover .row-close,
+.tab-row:focus-within .row-close,
 .tab-row.selected .row-close {
     opacity: 1;
+    pointer-events: auto;
 }
 
 /* A tab whose page isn't loaded, as the Mac's residency dims it. */
 .dim-unloaded .tab-row.unloaded > .tab-icon,
 .dim-unloaded .tab-row.unloaded > .row-title {
-    opacity: 0.5;
+    opacity: var(--crest-opacity-unloaded-tab);
     filter: saturate(0.3);
 }
 
@@ -2264,14 +2312,6 @@ button {
 
 /* What the window's selection holds for tab actions wears the row's hover,
    as on the Mac: a tile with its edge too, and a split on its card. */
-.sidebar-row.unit-selected {
-    background: var(--surface);
-}
-
-.pinned-tile.unit-selected {
-    --pin-lift: 0.13;
-}
-
 .split-card.unit-selected {
     background: var(--surface-selected);
     box-shadow: inset 0 0 0 1px var(--surface-border);
@@ -2293,91 +2333,72 @@ button {
     }
 }
 
-/* Rows a lift moves aside to make room ease there on the Mac's dragSource
-   spring (SidebarLift's makeRoom sets their translate). */
-.current-tabs-divider,
-.practice-saved-caption {
-    transition: translate var(--crest-drag-source-duration) var(--crest-drag-source-easing);
-}
-
-/* Between a list's rows the room the lift makes shows where it lands, as on
-   the Mac, so no line is drawn there; the pinned grid keeps its line. */
-.sidebar-row.drop-before::before,
-.split-card.drop-before::before,
-.tab-section.drop-at-end::after {
-    content: none;
-}
-
-/* Where a lift would land among the pinned grid's tiles: an upright 2pt line
-   between them, as the Mac's insertion line, which moves no tile. In lists
-   the rows make room instead (above). */
+/* The projected slot, as BrowserSidebarReorderGap, sits in the room the lift makes. */
 .drop-before,
 .drop-at-end,
 .split-card {
     position: relative;
 }
 
-.drop-before::before,
-.drop-at-end::after {
+:is(.sidebar-row, .split-card)::before,
+.tab-section::after {
     content: "";
     position: absolute;
-    inset-inline: 2px;
-    height: 2px;
-    border-radius: 1px;
-    background: rgb(255 250 240 / 0.72);
+    inset-inline: var(--crest-space-small);
+    height: max(
+        0px,
+        calc(var(--sidebar-drop-room, var(--crest-sidebar-row-height)) - 2 * var(--crest-space-extraSmall))
+    );
+    border-radius: var(--sidebar-layer-radius, var(--crest-sidebar-radius-default));
+    corner-shape: squircle;
+    background: rgb(var(--primary-rgb) / var(--crest-opacity-drop-slot));
+    opacity: 0;
+    transition: opacity var(--crest-drag-source-duration) var(--crest-drag-source-easing);
     pointer-events: none;
 }
 
-.drop-before::before {
-    top: -2px;
-}
-
+.drop-before::before,
 .drop-at-end::after {
-    bottom: -2px;
+    opacity: 1;
 }
 
-.pinned-tile.drop-before::before {
-    inset: 2px auto 2px -5px;
-    width: 2px;
-    height: auto;
+:is(.sidebar-row, .split-card)::before {
+    bottom: calc(100% + var(--crest-space-extraSmall));
 }
 
-.pinned-grid.drop-at-end::after {
-    inset: auto -3px 2px auto;
-    top: auto;
-    width: 2px;
-    height: 43px;
+.tab-section::after {
+    top: calc(100% + var(--crest-space-extraSmall));
 }
 
 .folder-row.drop-into,
 .tab-row.drop-nest {
-    background: rgb(255 250 240 / 0.1);
-    box-shadow: inset 0 0 0 1.5px rgb(255 250 240 / 0.72);
+    background: color-mix(in srgb, var(--crest-paper) calc(var(--crest-opacity-selection-border) * 100%), transparent);
+    box-shadow: inset 0 0 0 1.5px
+        color-mix(in srgb, var(--crest-paper) calc(var(--crest-opacity-drop-indicator) * 100%), transparent);
 }
 
 .lift-preview {
     position: fixed;
+    left: 0;
+    top: 0;
     z-index: 50;
     display: flex;
     align-items: center;
     gap: 9px;
     padding: 0 9px;
-    border-radius: calc(var(--crest-radius-compact) + 4px);
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
     color: var(--fg);
-    font: 400 13px var(--crest-font-system);
-    transform: scale(1.04);
+    font: var(--crest-type-body);
+    transform-origin: 0 0;
     box-shadow:
         inset 0 0 0 0.5px var(--surface-border),
-        0 5px 20px rgb(0 0 0 / 0.22);
+        var(--crest-elevation-dragged);
     pointer-events: none;
 }
 
-.browser-window.reads-light .lift-preview {
-    background: rgb(44 48 56 / 0.94);
-}
-
-.browser-window.reads-dark .lift-preview {
-    background: rgb(250 250 252 / 0.94);
+.lift-preview {
+    background: var(--crest-flyout);
 }
 
 .lift-preview.tile {
@@ -2394,13 +2415,6 @@ button {
     padding: 0 12px;
     border-radius: 13px;
     text-align: center;
-    transform: none;
-    transition:
-        width 140ms ease,
-        height 140ms ease,
-        border-radius 140ms ease,
-        left 140ms ease,
-        top 140ms ease;
 }
 
 .lift-preview.card .row-title {
@@ -2410,7 +2424,7 @@ button {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     white-space: normal;
-    font-weight: 500;
+    font: var(--crest-type-control-title);
 }
 
 .lift-preview .row-title {
@@ -2428,9 +2442,9 @@ button {
     max-width: 280px;
     padding: 8px;
     border-radius: 8px;
-    background: rgb(32 32 35 / 0.94);
-    color: rgb(255 255 255 / 0.92);
-    font-size: 11px;
+    background: var(--crest-flyout);
+    color: var(--crest-display-ink);
+    font: var(--crest-type-note);
     pointer-events: none;
 }
 
@@ -2445,12 +2459,12 @@ button {
     outline: none;
     background: none;
     color: var(--fg);
-    font: 400 13px var(--crest-font-system);
+    font: var(--crest-type-body);
 }
 
 .group-row .rename-field {
-    font-size: 10px;
-    font-weight: 600;
+    font: var(--crest-type-badge);
+    font-size: calc(var(--crest-type-badge-size) * var(--tab-content-scale, 1));
 }
 
 /* New Tab stays secondary, at rest and under the pointer, as the Mac's row. */
@@ -2461,6 +2475,13 @@ button {
 .tab-icon {
     flex: none;
     border-radius: 4px;
+}
+
+:is(.tab-row, .pinned-tile) > img.tab-icon {
+    border-radius: max(
+        var(--crest-sidebar-favicon-minimum-radius),
+        calc(var(--favicon-size) * var(--crest-sidebar-favicon-radius-ratio))
+    );
 }
 
 /* A tab's status badge shows in the icon's place, as the person chose. */
@@ -2496,11 +2517,11 @@ button {
     flex-direction: column;
     gap: 2px;
     padding: 4px 4px 5px;
-    border-radius: 13px;
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
     transition:
-        background 100ms ease-in-out,
-        box-shadow 100ms ease-in-out,
-        translate var(--crest-drag-source-duration) var(--crest-drag-source-easing);
+        background var(--crest-row-surface-duration) ease-in-out,
+        box-shadow var(--crest-row-surface-duration) ease-in-out;
 }
 
 .split-card:hover {
@@ -2550,13 +2571,6 @@ button {
 .split-header {
     position: relative;
     padding-inline-start: calc(12px + var(--row-indent, 0px));
-}
-
-/* Rows on a split's card sit a level in, so their corners are a level tighter;
-   its header stands at the card's own padding. */
-.split-card > .sidebar-row,
-.split-card > .sidebar-outline > .sidebar-row {
-    border-radius: 9px;
 }
 
 .split-card > .split-header {
@@ -5636,7 +5650,7 @@ embed.page-frame {
 .borders-every-tab.paper-selection .row-selection {
     box-shadow:
         inset 0 0 0 1px var(--chrome-accent),
-        0 1px 2px rgb(23 34 56 / 0.16);
+        var(--crest-elevation-control);
 }
 
 .borders-pins .pin-ring {
@@ -5668,11 +5682,10 @@ embed.page-frame {
 }
 
 .tints-hover .sidebar-row:not(.selected):hover {
-    background: color-mix(
+    --row-hover-tint: color-mix(
         in srgb,
-        color-mix(in srgb, var(--chrome-accent) calc(var(--hover-fill, 0) * 100%), rgb(var(--primary-rgb)))
-            calc(var(--crest-opacity-hover) * 100%),
-        transparent
+        var(--chrome-accent) calc(var(--hover-fill, 0) * 100%),
+        rgb(var(--primary-rgb))
     );
 }
 
@@ -5690,11 +5703,26 @@ embed.page-frame {
     position: absolute;
     inset: 0 var(--section-inset, 0px);
     z-index: -1;
-    border-radius: max(9px, calc(13px - 4px * var(--section-depth, 0)));
-    background: color-mix(in srgb, var(--folder-tint) 12%, transparent);
+    border-radius: max(
+        var(--sidebar-radius-floor),
+        calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall) * var(--section-depth, 0))
+    );
+    corner-shape: squircle;
+    background: color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 120ms ease-in-out;
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.sidebar-row, .pinned-tile, .split-card, .folder-count, .row-close, .pin-ring),
+    .tab-row:not(.selected) .row-selection,
+    :is(.sidebar-row, .pinned-tile, .folder-section)::after,
+    :is(.sidebar-row, .split-card)::before,
+    .tab-section::after,
+    .folder-section::before {
+        transition: none;
+    }
 }
 
 .folder-section:hover::before,
@@ -5705,7 +5733,8 @@ embed.page-frame {
 
 .folders-show-borders .folder-section:not(.group)::before,
 .groups-show-borders .folder-section.group::before {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--folder-tint) 50%, transparent);
+    box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-border) * 100%), transparent);
 }
 
 /* Where highlights always show, a hover washes the surface a little more. */
@@ -5713,7 +5742,7 @@ embed.page-frame {
 .groups-always-visible .folder-section.group:hover::before {
     background:
         linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0),
-        color-mix(in srgb, var(--folder-tint) 12%, transparent);
+        color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
 }
 
 /* A folder's or group's count, its tinted title and its plain icon, each as

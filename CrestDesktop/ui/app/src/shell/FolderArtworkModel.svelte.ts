@@ -1,9 +1,9 @@
 import { untrack } from "svelte";
-import { Tween } from "svelte/motion";
 
 import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
+import { SpringAnimation } from "../animation/SpringAnimation";
 import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { EmojiIcon } from "../appearance/EmojiIcon";
@@ -89,7 +89,6 @@ export class FolderArtworkModel {
     // #region Variables
 
     private readonly source: FolderArtworkSource;
-    private readonly openness: Tween<number>;
 
     /** The CSS fill color for both faces. */
     public get fill(): string {
@@ -112,36 +111,41 @@ export class FolderArtworkModel {
         return FolderArtworkModel.isDefaultSymbol(this.source.symbol) ? null : this.source.symbol;
     }
 
-    /** The 3D perspective transform for the folder's back face. */
-    public get backTransform(): string {
-        return FolderArtworkModel.faceTransform(this.openness.current, FolderArtworkModel.geometry.backAngle);
-    }
-
-    /** The 3D perspective transform for the folder's front face. */
-    public get frontTransform(): string {
-        return FolderArtworkModel.faceTransform(this.openness.current, FolderArtworkModel.geometry.frontAngle);
-    }
-
     // #endregion
 
     // #region Constructors
 
-    /** Creates the folder artwork model and animates openness as `source.expanded` changes. */
     public constructor(source: FolderArtworkSource) {
         this.source = source;
-        const { duration, easing } = Timed.of(tokens.collection);
-        this.openness = new Tween(untrack(() => this.source.expanded) ? 1 : 0, { duration, easing });
-
-        $effect(() => {
-            const target = this.source.expanded ? 1 : 0;
-            // The transition follows Reduce Motion, read as the folder changes.
-            untrack(() => void this.openness.set(target, Timed.reducesMotion() ? { duration: 0 } : undefined));
-        });
     }
 
     // #endregion
 
     // #region Actions - Geometry
+
+    /** Opens the folder face about its foot as BrowserFolderFaceProjection does. */
+    public attach(element: SVGElement | HTMLElement, front: boolean): void {
+        const spring = new SpringAnimation(element);
+        const tilt = front ? FolderArtworkModel.geometry.frontAngle : FolderArtworkModel.geometry.backAngle;
+        let last = untrack(() => Number(this.source.expanded));
+        $effect(() => {
+            const to = Number(this.source.expanded);
+            void Timed.reducesMotion();
+            const from = spring.sample();
+            element.style.transform = FolderArtworkModel.faceTransform(to, tilt);
+            spring.play(
+                tokens.collection,
+                from?.pose ?? [last],
+                [to],
+                ([value]) => ({
+                    transform: FolderArtworkModel.faceTransform(value, tilt),
+                }),
+                from?.velocity,
+            );
+            last = to;
+        });
+        $effect(() => () => spring.cancel());
+    }
 
     /** Whether `symbol` is one of the default uncustomized folder symbols. */
     public static isDefaultSymbol(symbol: string): boolean {

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x5f, 0xbd, 0x5a, 0x34, 0x3b, 0x7b, 0x59, 0xfb, 0x04, 0xc3, 0x6e, 0x3f, 0x58, 0x41, 0xe3, 0x0a, 0x76, 0x16, 0xee, 0x22, 0x8d, 0x69, 0xec, 0x23, 0xd2, 0x8e, 0xc0, 0x53, 0x3b, 0x22, 0xe9, 0x29);
+export const fingerprint = Uint8Array.of(0xa6, 0x06, 0xb6, 0x1a, 0xa1, 0x24, 0x6b, 0x96, 0x18, 0xc7, 0xfc, 0x61, 0x65, 0xdd, 0x51, 0xee, 0x27, 0xd2, 0x2b, 0xef, 0x00, 0xdc, 0x31, 0xb7, 0xb4, 0x27, 0x2b, 0xe2, 0x15, 0xdf, 0xce, 0xf3);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3619,6 +3619,8 @@ const DesignGlyph_Menu: DesignGlyph = Object.freeze({ tag: 2, name: "menu", size
 const DesignGlyph_Badge: DesignGlyph = Object.freeze({ tag: 3, name: "badge", size: 10, weight: 600 });
 const DesignGlyph_CompactControl: DesignGlyph = Object.freeze({ tag: 4, name: "compactControl", size: 13, weight: 600 });
 const DesignGlyph_MenuAccessory: DesignGlyph = Object.freeze({ tag: 5, name: "menuAccessory", size: 12, weight: 600 });
+const DesignGlyph_RowClose: DesignGlyph = Object.freeze({ tag: 6, name: "rowClose", size: 12, weight: 400 });
+const DesignGlyph_TabStatusMark: DesignGlyph = Object.freeze({ tag: 7, name: "tabStatusMark", size: 7, weight: 800 });
 export const DesignGlyph = Object.freeze({
     toolbar: DesignGlyph_Toolbar,
     row: DesignGlyph_Row,
@@ -3626,7 +3628,9 @@ export const DesignGlyph = Object.freeze({
     badge: DesignGlyph_Badge,
     compactControl: DesignGlyph_CompactControl,
     menuAccessory: DesignGlyph_MenuAccessory,
-    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory] as readonly DesignGlyph[],
+    rowClose: DesignGlyph_RowClose,
+    tabStatusMark: DesignGlyph_TabStatusMark,
+    all: [DesignGlyph_Toolbar, DesignGlyph_Row, DesignGlyph_Menu, DesignGlyph_Badge, DesignGlyph_CompactControl, DesignGlyph_MenuAccessory, DesignGlyph_RowClose, DesignGlyph_TabStatusMark] as readonly DesignGlyph[],
     named(name: string | null | undefined): DesignGlyph | undefined {
         return DesignGlyph.all.find(member => member.name === name);
     },
@@ -3647,6 +3651,16 @@ const DesignLayout_TabPreviewWidth: DesignLayout = Object.freeze({ tag: 4, name:
 const DesignLayout_SiteControlsWidth: DesignLayout = Object.freeze({ tag: 5, name: "siteControlsWidth", points: 320 });
 const DesignLayout_MenuRowHeight: DesignLayout = Object.freeze({ tag: 6, name: "menuRowHeight", points: 28 });
 export const DesignLayout = Object.freeze({
+    sidebarMinimumRowHeight: 24,
+    sidebarPinHeight: 47,
+    sidebarMinimumPinHeight: 32,
+    sidebarPointerTarget: 28,
+    sidebarFaviconSize: 18,
+    sidebarFaviconMinimumRadius: 2,
+    sidebarFaviconRadiusRatio: 0.2,
+    sidebarLiftTileSize: 52,
+    sidebarLiftCardWidth: 240,
+    sidebarLiftCardHeight: 160,
     hairline: DesignLayout_Hairline,
     focusRing: DesignLayout_FocusRing,
     pinnedAccentBorderWidth: DesignLayout_PinnedAccentBorderWidth,
@@ -3754,6 +3768,10 @@ const DesignMotion_GuideStage: DesignMotion = Object.freeze({ tag: 41, name: "gu
 const DesignMotion_SidebarRevealZonePreview: DesignMotion = Object.freeze({ tag: 42, name: "sidebarRevealZonePreview", durationMilliseconds: 2500, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: 500, scalesWithSidebarSlide: false });
 export const DesignMotion = Object.freeze({
     entranceScale: 0.8,
+    sidebarLiftScale: 1.04,
+    equalizerMeasureSeconds: 0.06666666666666667,
+    equalizerCycleSeconds: 2.4,
+    equalizerCyclePoses: 8,
     sidebarSlideStandardMilliseconds: 180,
     spaceShortcutSidebarHoldMilliseconds: 1200,
     previewRestMilliseconds: 500,
@@ -3838,6 +3856,12 @@ const DesignOpacity_DisabledControl: DesignOpacity = Object.freeze({ tag: 14, na
 const DesignOpacity_SelectedTabPaper: DesignOpacity = Object.freeze({ tag: 15, name: "selectedTabPaper", alpha: 0.8 });
 const DesignOpacity_SelectedPinTint: DesignOpacity = Object.freeze({ tag: 16, name: "selectedPinTint", alpha: 0.3 });
 const DesignOpacity_SheetScrim: DesignOpacity = Object.freeze({ tag: 17, name: "sheetScrim", alpha: 0.55 });
+const DesignOpacity_DropSlot: DesignOpacity = Object.freeze({ tag: 18, name: "dropSlot", alpha: 0.035 });
+const DesignOpacity_UnloadedTab: DesignOpacity = Object.freeze({ tag: 19, name: "unloadedTab", alpha: 0.5 });
+const DesignOpacity_FolderWash: DesignOpacity = Object.freeze({ tag: 20, name: "folderWash", alpha: 0.12 });
+const DesignOpacity_FolderBorder: DesignOpacity = Object.freeze({ tag: 21, name: "folderBorder", alpha: 0.5 });
+const DesignOpacity_StatusSurface: DesignOpacity = Object.freeze({ tag: 22, name: "statusSurface", alpha: 0.35 });
+const DesignOpacity_ProminentStatusSurface: DesignOpacity = Object.freeze({ tag: 23, name: "prominentStatusSurface", alpha: 0.6 });
 export const DesignOpacity = Object.freeze({
     brandHairline: DesignOpacity_BrandHairline,
     dropIndicator: DesignOpacity_DropIndicator,
@@ -3857,7 +3881,13 @@ export const DesignOpacity = Object.freeze({
     selectedTabPaper: DesignOpacity_SelectedTabPaper,
     selectedPinTint: DesignOpacity_SelectedPinTint,
     sheetScrim: DesignOpacity_SheetScrim,
-    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill, DesignOpacity_DisabledControl, DesignOpacity_SelectedTabPaper, DesignOpacity_SelectedPinTint, DesignOpacity_SheetScrim] as readonly DesignOpacity[],
+    dropSlot: DesignOpacity_DropSlot,
+    unloadedTab: DesignOpacity_UnloadedTab,
+    folderWash: DesignOpacity_FolderWash,
+    folderBorder: DesignOpacity_FolderBorder,
+    statusSurface: DesignOpacity_StatusSurface,
+    prominentStatusSurface: DesignOpacity_ProminentStatusSurface,
+    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill, DesignOpacity_DisabledControl, DesignOpacity_SelectedTabPaper, DesignOpacity_SelectedPinTint, DesignOpacity_SheetScrim, DesignOpacity_DropSlot, DesignOpacity_UnloadedTab, DesignOpacity_FolderWash, DesignOpacity_FolderBorder, DesignOpacity_StatusSurface, DesignOpacity_ProminentStatusSurface] as readonly DesignOpacity[],
     named(name: string | null | undefined): DesignOpacity | undefined {
         return DesignOpacity.all.find(member => member.name === name);
     },

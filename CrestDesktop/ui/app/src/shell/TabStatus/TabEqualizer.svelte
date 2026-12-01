@@ -16,13 +16,9 @@
     });
 </script>
 
-<span
-    class={["tab-equalizer", prominent && "prominent", model.stepsOnTheirOwn && "stepping"]}
-    style:--bar-color={model.color}
-    aria-hidden="true"
->
-    {#each model.heights as height, index (index)}
-        <span class="bar" style:--bar-height={height} style:--bar-index={index}></span>
+<span class={["tab-equalizer", prominent && "prominent"]} style:--bar-color={model.color} aria-hidden="true">
+    {#each TabEqualizerModel.bars as index (index)}
+        <span class="bar" {@attach (bar) => model.attach(bar, index)}></span>
     {/each}
 </span>
 
@@ -35,42 +31,18 @@
         align-items: flex-end;
         overflow: hidden;
         border-radius: inherit;
-        opacity: 0.35;
+        opacity: var(--crest-opacity-status-surface);
         pointer-events: none;
     }
 
     .tab-equalizer.prominent {
-        opacity: 0.6;
+        opacity: var(--crest-opacity-prominent-status-surface);
     }
 
     .bar {
         flex: 1 1 0;
         height: 100%;
         background: var(--bar-color);
-        transform: scaleY(var(--bar-height));
         transform-origin: bottom;
-        transition: transform 66ms linear;
-    }
-
-    /* Without a measure, each bar steps through heights of its own over a 2.4 s round. */
-    .stepping .bar {
-        animation: step 2.4s steps(8, jump-none) infinite;
-        animation-delay: calc(var(--bar-index) * -0.37s);
-    }
-
-    @keyframes step {
-        0%,
-        100% {
-            transform: scaleY(0.12);
-        }
-        25% {
-            transform: scaleY(0.5);
-        }
-        50% {
-            transform: scaleY(0.3);
-        }
-        75% {
-            transform: scaleY(0.66);
-        }
     }
 </style>
