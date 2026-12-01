@@ -339,8 +339,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.State != before) changes.Publish(new PageChanged(page.State));
     }
 
-    internal void Enter(Page page, PagePhase next, ChangeFeed changes) {
-        if (page.Enter(next)) changes.Publish(new PageChanged(page.State));
+    internal bool Enter(Page page, PagePhase next, ChangeFeed changes) {
+        if (!page.Enter(next)) return false;
+        changes.Publish(new PageChanged(page.State));
+        return true;
     }
 
     /// Applies a page's edit to the session of the workspace it lives in; a

@@ -173,6 +173,9 @@ public sealed partial class BrowserContractsTests {
         app.Send(open);
         Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
         app.Report(engine, new PageCreated(frame));
+        app.Drain();
+        app.Report(engine, new PageCreationFailed(frame));
+        Assert.Empty(app.Drain());
         app.Send(new ReleaseQuickWindowPage(frame, Guid.NewGuid()));
         Assert.NotNull(app.Pages.Hosted(frame));
         app.Report(engine, new PageClosed(frame, RestoreState: null));
