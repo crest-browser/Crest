@@ -19,8 +19,15 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
 
     private FillRequest? fill;
     private Submission? submission;
+    private RememberedUsername? rememberedUsername;
     private Timer? expiry;
     private bool disposed;
+
+    internal bool HasSaveOffer {
+        get {
+            lock (app.Gate) return submission?.Offer is not null;
+        }
+    }
 
     #endregion
 
@@ -105,13 +112,51 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
             if (!context.HasTrustedInput || !ValidForm(form) || Scope(context, CredentialUse.OfferSave) is not { } scope)
                 return LoginVaultStatus.NoOffer;
             double now = Seconds(app.Clock.Now);
-            if (new LoginPageForm(facts, scope.Origin, now).SubmittedAccount(value, out int field) is not { } descriptor)
+            var hint = UsernameHint(context, scope, now);
+            var decision = new LoginPageForm(facts, scope.Origin, now).Submitted(hint?.Hint);
+            var formReading = decision.Form;
+            if (decision.Action == CredentialCaptureAction.RememberUsername && formReading.Username is { } accountField) {
+                rememberedUsername = LoginPageForm.Username(value(accountField)) is { } account
+                    ? new(scope, context.PageId, account, new(scope.Origin, scope.Origin, now)) : null;
+                return LoginVaultStatus.Success;
+            }
+
+            if (decision.ClearsUsernameHint) rememberedUsername = null;
+            if (decision.Action != CredentialCaptureAction.CaptureCandidate || formReading.KeptPassword is not { } field)
                 return LoginVaultStatus.NoOffer;
+
+            LoginVaultEntry? matchedByPassword = null;
+            string? username = null;
+            if (decision.UsernameSource == CredentialUsernameSource.Explicit && formReading.Username is { } index)
+                username = LoginPageForm.Username(value(index));
+            if (decision.UsernameSource == CredentialUsernameSource.Hint)
+                username = hint?.Username;
+            if (decision.UsernameSource == CredentialUsernameSource.CurrentPassword && formReading.CurrentPassword is { } currentField) {
+                var currentPassword = value(currentField).ToArray();
+                try {
+                    if (!LoginVaultCipher.ValidPassword(currentPassword)) return LoginVaultStatus.BadRecord;
+                    var status = Match(scope, null, currentPassword, cancellation, out matchedByPassword);
+                    if (status != LoginVaultStatus.Success) return status;
+                    username = matchedByPassword?.Descriptor?.Username;
+                } finally {
+                    CryptographicOperations.ZeroMemory(currentPassword);
+                }
+            }
+            if (username is null) return LoginVaultStatus.NoOffer;
+            var descriptor = new LoginVaultDescriptor(scope.Origin, username, null, now, now, null, now);
             var password = value(field);
             if (!LoginVaultCipher.ValidPassword(password)) return LoginVaultStatus.BadRecord;
+            var captured = new Submission(scope, context.PageId, descriptor, password.ToArray(), matchedByPassword?.Version);
+            foreach (var confirmation in formReading.NewPasswords) {
+                if (confirmation == field) continue;
+                if (CryptographicOperations.FixedTimeEquals(captured.Password, value(confirmation))) continue;
+                CryptographicOperations.ZeroMemory(captured.Password);
+                ClearSubmission();
+                return LoginVaultStatus.NoOffer;
+            }
             ClearSubmission();
+            rememberedUsername = null;
             fill = null;
-            var captured = new Submission(scope, context.PageId, descriptor, password.ToArray());
             submission = captured;
             expiry = new Timer(_ => Expire(captured), null, TimeSpan.FromSeconds(CredentialPendingCandidate.Lifetime), Timeout.InfiniteTimeSpan);
             return LoginVaultStatus.Success;
@@ -132,15 +177,17 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                 current.Offer = null;
                 return LoginVaultStatus.NoOffer;
             }
-            bool match = false;
-            var status = vault.Visit(scope.Owners, entry => !(match = LoginVault.Matches(entry, current.Descriptor)), cancellation);
-            if (status != LoginVaultStatus.Success || match) {
+            if (current.Offer is { } shown && shown.DocumentId == context.Frame.Id) return LoginVaultStatus.NoOffer;
+            var status = PlanSave(current, cancellation, out var update);
+            if (status != LoginVaultStatus.Success) {
                 ClearSubmission();
-                return match ? LoginVaultStatus.NoOffer : status;
+                return status;
             }
             var handle = Guid.NewGuid();
-            current.Offer = (handle, context.Frame.Id);
-            offer = new(handle, scope.Origin.Spelling, AccountHint(current.Descriptor.Username), scope.Owners[0], scope.SpaceLabel);
+            current.Offer = new(handle, context.Frame.Id, update);
+            var owner = update?.Version.Owner ?? scope.Owners[0];
+            var spaceLabel = app.Workspace(scope.WorkspaceId).Current.KnownSpace(owner).Settings.Name;
+            offer = new(handle, scope.Origin.Spelling, AccountHint(current.Descriptor.Username), owner, spaceLabel, update is not null);
             return LoginVaultStatus.Success;
         }
     }
@@ -154,11 +201,68 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                     || !CurrentSubmission(context, current)
                     || !new LoginPageForm(facts, current.Scope.Origin, Seconds(app.Clock.Now)).ShowsSignIn(current.Pending))
                     return LoginVaultStatus.StaleRevision;
-                return vault.Create(current.Scope.Owners[0], current.Descriptor, current.Password, current.Scope.Owners, cancellation).Status;
+                if (offer.Update is not { Descriptor: { } saved } existing)
+                    return vault.Create(current.Scope.Owners[0], current.Descriptor, current.Password, current.Scope.Owners, cancellation).Status;
+                double now = Seconds(app.Clock.Now);
+                var updated = saved with { UpdatedAt = now, PasswordChangedAt = now };
+                return vault.Update(existing.Version, updated, current.Password, cancellation).Status;
             } finally {
                 ClearSubmission();
             }
         }
+    }
+
+    private LoginVaultStatus PlanSave(Submission current, CancellationToken cancellation, out LoginVaultEntry? update) {
+        update = null;
+        var match = current.MatchedByPassword;
+        if (match is null) {
+            var status = Match(current.Scope, current.Descriptor, null, cancellation, out var account);
+            if (status != LoginVaultStatus.Success) return status;
+            match = account?.Version;
+        }
+        if (match is not { } version) return LoginVaultStatus.Success;
+
+        CredentialStoredComparison? comparison = null;
+        LoginVaultEntry? existing = null;
+        var read = vault.Read(version, (descriptor, password) => {
+            comparison = new(version.Id, CryptographicOperations.FixedTimeEquals(current.Password, password));
+            existing = new(version, descriptor);
+            return LoginVaultStatus.Success;
+        }, cancellation);
+        if (read != LoginVaultStatus.Success) return read;
+        if (!CredentialSavePlan.For(version.Id, comparison).RequiresConfirmation) return LoginVaultStatus.NoOffer;
+        update = existing;
+        return LoginVaultStatus.Success;
+    }
+
+    private LoginVaultStatus Match(LoginPageScope scope, LoginVaultDescriptor? candidate, byte[]? password,
+        CancellationToken cancellation, out LoginVaultEntry? match) {
+        LoginVaultEntry? best = null;
+        void Consider(LoginVaultEntry entry) {
+            var account = entry.Descriptor!.Account(entry.Version.Id);
+            if (best is { Descriptor: { } prior } && !prior.Account(best.Version.Id).IsLessRecentThan(account)) return;
+            best = entry;
+        }
+
+        var status = candidate is not null
+            ? vault.Visit(scope.Owners, entry => {
+                if (LoginVault.Matches(entry, candidate)) Consider(entry);
+                return true;
+            }, cancellation)
+            : vault.VisitLogins(scope.Owners, (version, descriptor, stored) => {
+                if (descriptor?.Origin.Fills(scope.Origin) == true && CryptographicOperations.FixedTimeEquals(stored, password))
+                    Consider(new(version, descriptor));
+            }, cancellation);
+        match = best;
+        return status;
+    }
+
+    private RememberedUsername? UsernameHint(LoginPageContext context, LoginPageScope scope, double now) {
+        if (rememberedUsername is { } remembered && remembered.PageId == context.PageId
+            && remembered.Scope.SameAssignment(scope) && remembered.Hint.Applies(scope.Origin, scope.Origin, now))
+            return remembered;
+        rememberedUsername = null;
+        return null;
     }
 
     private bool CurrentSubmission(LoginPageContext context, Submission current) =>
@@ -175,6 +279,9 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     /// Checks whether a host may keep its current prompt or captured submission.
     internal bool IsCurrent(LoginPageContext context) {
         lock (app.Gate) {
+            if (rememberedUsername is not null && (Scope(context, CredentialUse.Fill) is not { } hintScope
+                    || UsernameHint(context, hintScope, Seconds(app.Clock.Now)) is null))
+                rememberedUsername = null;
             if (submission is { } candidate) return CurrentSubmission(context, candidate);
             if (fill is not { } request) return !disposed;
             return context.PageId == request.PageId && context.Frame.Id == request.DocumentId
@@ -208,6 +315,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     internal void Clear() {
         lock (app.Gate) {
             fill = null;
+            rememberedUsername = null;
             ClearSubmission();
         }
     }
@@ -216,6 +324,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
         lock (app.Gate) {
             disposed = true;
             fill = null;
+            rememberedUsername = null;
             ClearSubmission();
         }
     }
@@ -240,7 +349,11 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     private sealed record FillRequest(LoginPageScope Scope, Guid PageId, string DocumentId, LoginFormTarget Form, LoginFillFields Fields,
         IReadOnlyDictionary<Guid, LoginVaultRevision> Choices, DateTimeOffset OfferedAt);
 
-    private sealed class Submission(LoginPageScope scope, Guid pageId, LoginVaultDescriptor descriptor, byte[] password) {
+    private sealed record RememberedUsername(LoginPageScope Scope, Guid PageId, string Username, CredentialUsernameHint Hint);
+    private sealed record SaveRequest(Guid Handle, string DocumentId, LoginVaultEntry? Update);
+
+    private sealed class Submission(LoginPageScope scope, Guid pageId, LoginVaultDescriptor descriptor, byte[] password,
+        LoginVaultRevision? matchedByPassword) {
         #region Variables
 
         internal LoginPageScope Scope { get; } = scope;
@@ -248,7 +361,8 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
         internal LoginVaultDescriptor Descriptor { get; } = descriptor;
         internal byte[] Password { get; } = password;
         internal CredentialPendingCandidate Pending { get; } = new(scope.Origin, descriptor.CreatedAt);
-        internal (Guid Handle, string DocumentId)? Offer { get; set; }
+        internal LoginVaultRevision? MatchedByPassword { get; } = matchedByPassword;
+        internal SaveRequest? Offer { get; set; }
 
         #endregion
     }

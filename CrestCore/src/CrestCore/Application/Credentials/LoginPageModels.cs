@@ -18,8 +18,8 @@ public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion
     #endregion
 }
 
-/// A submitted first login that the person may choose to keep.
-public sealed record LoginSaveOffer(Guid Handle, string Origin, string AccountHint, Guid SpaceId, string SpaceLabel);
+/// A submitted login that the person may choose to save or update.
+public sealed record LoginSaveOffer(Guid Handle, string Origin, string AccountHint, Guid SpaceId, string SpaceLabel, bool Updates);
 
 /// Facts the native host attests from the live engine and application window.
 /// A frame ID must identify a specific document. The credential channel is

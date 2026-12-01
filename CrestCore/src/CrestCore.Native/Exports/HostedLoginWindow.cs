@@ -65,7 +65,8 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         }
         if (report.Facts(context.Frame) is not { } facts) return false;
         context = context with { HasTrustedInput = report.IsTrusted && context.HasTrustedInput };
-        if (facts.Event == CredentialCaptureEvent.Submit && report.Target is { } submitted) {
+        if ((facts.Event == CredentialCaptureEvent.Submit || facts.Event == CredentialCaptureEvent.Username)
+            && report.Target is { } submitted) {
             if (report.Capture(session, context, submitted, facts) != LoginVaultStatus.Success) return false;
             ForgetOffers();
             return true;
@@ -91,13 +92,15 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     private bool OfferSave(LoginPageContext context, CredentialFormFacts facts) {
         if (session.OfferSave(context, facts, out var account) != LoginVaultStatus.Success || account is null) {
-            if (save is null) return false;
+            if (save is null || session.HasSaveOffer) return false;
             ForgetOffers();
             return true;
         }
         fill = null;
         save = new(context.PageId, context.Frame.Id, facts, null);
-        Offer = new("Save password?", account.Origin, null, [new(account.Handle, $"Save in {account.SpaceLabel}", account.AccountHint)], "Not Now");
+        string action = account.Updates ? "Update" : "Save";
+        Offer = new($"{action} password?", account.Origin, null, [new(account.Handle, $"{action} in {account.SpaceLabel}", account.AccountHint)],
+            "Not Now");
         OfferRevision++;
         return true;
     }

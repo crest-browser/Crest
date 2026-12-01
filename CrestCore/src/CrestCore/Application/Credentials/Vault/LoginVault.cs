@@ -54,8 +54,8 @@ internal sealed class LoginVault {
             (database, cipher) => Visit(database, cipher, owners, visit, cancellation));
 
     /// Visits authenticated records with a borrowed password. Null descriptors mark damaged rows.
-    internal LoginVaultStatus VisitLogins(IReadOnlyList<Guid> owners, VisitLogin visit) =>
-        Access(write: false, create: false, ifMissing: LoginVaultStatus.Success, default, (database, cipher) =>
+    internal LoginVaultStatus VisitLogins(IReadOnlyList<Guid> owners, VisitLogin visit, CancellationToken cancellation = default) =>
+        Access(write: false, create: false, ifMissing: LoginVaultStatus.Success, cancellation, (database, cipher) =>
             VisitRows(database, owners, row => {
                 var status = cipher.OpenLogin(row, (descriptor, password) => {
                     visit(row.Version, descriptor, password);
@@ -63,7 +63,7 @@ internal sealed class LoginVault {
                 });
                 if (status != LoginVaultStatus.Success) visit(row.Version, null, []);
                 return true;
-            }, default));
+            }, cancellation));
 
     internal LoginVaultStatus Read(LoginVaultRevision version, OpenLogin consume, CancellationToken cancellation = default) {
         if (!ValidRevision(version)) return LoginVaultStatus.BadRecord;

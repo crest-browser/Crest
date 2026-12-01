@@ -116,6 +116,48 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void NativeSaveUpdatesTheSameAccountAfterSeparateSteps() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+        var signUp = LoginFacts(CredentialCaptureEvent.Submit) with {
+            Fields = [VaultUsername, VaultPassword with { Autocomplete = "new-password" },
+                VaultPassword with { Index = 2, Autocomplete = "new-password" }]
+        };
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, signUp,
+            field => field == 2 ? "different-confirmation"u8 : SyntheticLoginValue(field)));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, signUp, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var first));
+        Assert.False(Assert.IsType<LoginSaveOffer>(first).Updates);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, completed, first!.Handle));
+
+        var usernameStep = LoginFacts(CredentialCaptureEvent.Username) with { Fields = [VaultUsername] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, usernameStep, SyntheticLoginValue));
+        host.Session.NavigationStarted();
+        context = host.Navigate(context, VaultLoginOrigin, "password-step");
+        var passwordStep = LoginFacts(CredentialCaptureEvent.Submit) with { Fields = [VaultPassword with { Index = 0 }] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, passwordStep, _ => "invented-login-password"u8));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, completed, out _));
+
+        var change = signUp with {
+            Fields = [VaultPassword with { Index = 0 }, signUp.Fields[1], signUp.Fields[2]]
+        };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, change,
+            field => field == 0 ? "invented-login-password"u8 : "invented-changed-password"u8));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var second));
+        Assert.True(Assert.IsType<LoginSaveOffer>(second).Updates);
+        var original = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, completed, second!.Handle));
+        var updated = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(original.Version.Id, updated.Version.Id);
+        Assert.Equal(original.Version.Revision + 1, updated.Version.Revision);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Read(updated.Version, (_, password) => {
+            Assert.True(password.SequenceEqual("invented-changed-password"u8));
+            return LoginVaultStatus.Success;
+        }));
+    }
+
+    [Fact]
     public void PrivateInactiveAndLockedSpacesCannotUseThePageVault() {
         using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
         using var privateHost = new LoginPageTestHost(WorkspaceKind.Private);
