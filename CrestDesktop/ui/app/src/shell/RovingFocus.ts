@@ -41,11 +41,6 @@ export class RovingFocus {
 
     // #region Actions - Focus
 
-    /** Whether an unmodified navigation key is handled by the row's own collection. */
-    public static contains(target: Element): boolean {
-        return target.hasAttribute("data-roving-item");
-    }
-
     /** Mounts arrow and boundary navigation, including when the core replaces items in the collection. */
     public attach(): Attachment<HTMLElement> {
         return (container) => {

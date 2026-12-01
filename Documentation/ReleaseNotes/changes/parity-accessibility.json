@@ -11,6 +11,12 @@
       "category": "improved",
       "message": "See focus follow the shape of search fields in Windows contrast themes and hear the setting name when a screen reader reaches a switch.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-sidebar-arrow-selection",
+      "category": "improved",
+      "message": "Use the arrow keys to select sidebar rows so copying, duplicating, and deleting act on the row you reached.",
+      "platforms": ["windows"]
     }
   ]
 }

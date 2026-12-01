@@ -5,6 +5,7 @@ export class SidebarElements {
     // #region Variables
 
     private readonly elements: Map<string, Set<HTMLElement>>;
+    private readonly items: WeakMap<Element, string>;
 
     // #endregion
 
@@ -13,6 +14,7 @@ export class SidebarElements {
     /** Starts before any rows are mounted. */
     public constructor() {
         this.elements = new Map();
+        this.items = new WeakMap();
     }
 
     // #endregion
@@ -30,6 +32,11 @@ export class SidebarElements {
         if (!elements) return undefined;
         for (const element of elements) if (!SidebarElements.inOtherSpace(element)) return element;
         return undefined;
+    }
+
+    /** The selection item represented by a focused row. */
+    public itemAt(row: Element | null): string | undefined {
+        return row ? this.items.get(row) : undefined;
     }
 
     /** Whether an element is inside a selectable row of this sidebar. */
@@ -58,7 +65,9 @@ export class SidebarElements {
             const rows = this.elements.get(item) ?? new Set();
             rows.add(element);
             this.elements.set(item, rows);
+            this.items.set(element, item);
             return () => {
+                this.items.delete(element);
                 rows.delete(element);
                 if (!rows.size) this.elements.delete(item);
             };
