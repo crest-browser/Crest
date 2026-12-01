@@ -24,6 +24,8 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly adopt = new ShellWindowCommand("adopt");
     public static readonly reopen = new ShellWindowCommand("open");
     public static readonly focus = new ShellWindowCommand("focus");
+    /** Opens a blank window over a disposable workspace that borrows a Space and its profile. */
+    public static readonly openBlank = new ShellWindowCommand("blank");
     /** Brings the one private window forward, or opens it, with an address to open when given one. */
     public static readonly openPrivate = new ShellWindowCommand("private");
     /** Opens a Quick Window for the interface's description of what it shows. */
@@ -52,6 +54,7 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.adopt,
         ShellWindowCommand.reopen,
         ShellWindowCommand.focus,
+        ShellWindowCommand.openBlank,
         ShellWindowCommand.openPrivate,
         ShellWindowCommand.openQuick,
         ShellWindowCommand.holdClose,

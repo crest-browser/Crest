@@ -30,6 +30,14 @@ export class HostWindow {
         void this.session.shell?.window("new");
     }
 
+    /** Opens a disposable window over the given Space, as the Mac's openBlankWindow does. */
+    public openBlank(spaceId: string | null): void {
+        const { shell, core, workspaceId } = this.session;
+        if (!shell || !spaceId) return;
+        const space = core.state.space(workspaceId, spaceId);
+        if (space) void shell.openBlankWindow(space.id, space.profileId);
+    }
+
     /** Asks the window to close, as Alt+F4 does: the window tells the core before it goes. */
     public requestClose(): void {
         void this.session.shell?.window("requestClose");

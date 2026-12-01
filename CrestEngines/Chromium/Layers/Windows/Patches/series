@@ -2,3 +2,4 @@
 # host-inputs.json beside this folder records each file this layer changes
 # as the layers before it leave it and as this layer does.
 windows-branding.patch
+system-share.patch

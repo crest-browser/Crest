@@ -46,6 +46,7 @@ import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailure
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
+import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
@@ -92,6 +93,7 @@ export class QuickWindowModel {
     public readonly session: Session;
     public readonly request: QuickWindowRequest;
     public readonly shell: ShellTransport;
+    public readonly shareSources: WindowShareSources;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -231,6 +233,7 @@ export class QuickWindowModel {
         // Boot opens a Quick Window's session only with its request and inside Crest's shell.
         if (!request || !shell) throw new Error("A Quick Window opens only inside Crest, with what it shows.");
         this.session = session;
+        this.shareSources = new WindowShareSources(session);
         this.request = request;
         this.shell = shell;
         this.spaceId = request.spaceId;
@@ -271,6 +274,7 @@ export class QuickWindowModel {
         this.shell.onPresentation = (bytes) => {
             const presentation = readEnginePresentation(new WireReader(bytes));
             this.reader.respond(presentation);
+            this.shareSources.respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();

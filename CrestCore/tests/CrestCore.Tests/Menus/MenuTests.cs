@@ -481,6 +481,10 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)),
                 change => change is PlatformActionRequested { Action: StopHostTabSharing });
             Assert.Contains(DownloadDestination.RevealInExplorer, Destinations(windows));
+            Assert.Contains(DownloadDestination.Share, Destinations(windows));
+            Assert.Contains(windows.Choose(Destination(windows, DownloadDestination.Share)),
+                change => change is PlatformActionRequested { Action: BeginDownloadShare share }
+                    && share.DownloadId == windows.Finished);
             Assert.DoesNotContain(DownloadDestination.RevealInFinder, Destinations(windows));
             Assert.Empty(windows.Choose(Destination(windows, DownloadDestination.RevealInFinder)));
         }

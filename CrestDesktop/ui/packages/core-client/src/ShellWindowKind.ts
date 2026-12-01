@@ -18,10 +18,14 @@ export class ShellWindowKind {
     public static readonly quick = new ShellWindowKind("quick", false);
 
     /** Every kind of window the shell opens. */
+    /** A disposable window over a borrowed Space. */
+    public static readonly blank = new ShellWindowKind("blank", false);
+
     public static readonly all: readonly ShellWindowKind[] = [
         ShellWindowKind.browser,
         ShellWindowKind.private,
         ShellWindowKind.quick,
+        ShellWindowKind.blank,
     ];
 
     // #endregion

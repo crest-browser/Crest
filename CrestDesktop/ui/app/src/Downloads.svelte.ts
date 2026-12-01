@@ -49,6 +49,12 @@ export class Downloads {
         this.file(downloadId)?.reveal();
     }
 
+    /** Shares a finished download, as the Mac shares the saved file. */
+    public shareFile(downloadId: string): void {
+        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        if (download) this.file(downloadId)?.share(download.filename);
+    }
+
     /** The saved file of the download `downloadId`, once it has one and the shell is here to take it. */
     private file(downloadId: string): DownloadedFile | null {
         const shell = this.session.shell;

@@ -98,7 +98,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
+        this.parts.window.openBlank(action.spaceId);
     }
 
     /** A Quick Window over this window, in the Space the core names or the one the window shows. */
@@ -276,7 +276,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public shareHostPage(action: Actions.ShareHostPage): void {
-        this.neverOffered(action);
+        this.parts.documents.share(action.pageId, action.link);
     }
 
     public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
@@ -450,7 +450,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public beginDownloadShare(action: Actions.BeginDownloadShare): void {
-        this.neverOffered(action);
+        this.parts.downloads.shareFile(action.downloadId);
     }
 
     public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {

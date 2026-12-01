@@ -10,6 +10,7 @@
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
     import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
+    import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import { SurfaceFocus } from "../shell/SurfaceFocus";
@@ -117,6 +118,16 @@
         {/if}
         {#if model.failure}
             <PageFailureView subject={model.failure} passive={false} />
+        {/if}
+        {#if model.shareSources.offer}
+            {#key model.shareSources.offer.shareId}
+                <ShareSourcePicker
+                    {session}
+                    sources={model.shareSources}
+                    offer={model.shareSources.offer}
+                    shownPageId={() => model.pageId}
+                />
+            {/key}
         {/if}
     </div>
     <div class="quick-overlay">

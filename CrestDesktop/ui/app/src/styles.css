@@ -3398,6 +3398,7 @@ button {
 .notice,
 .link-hover-preview,
 .context-menu,
+.share-source-picker,
 .engine-info-bar {
     --prompt-surface: var(--crest-flyout);
     --prompt-ink: var(--crest-display-ink);

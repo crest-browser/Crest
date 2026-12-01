@@ -7,6 +7,8 @@ import {
     RefreshPageIcon,
 } from "@crest/contracts";
 
+import { Downloads } from "../Downloads.svelte";
+import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
 import { PageZoom } from "../shell/PageZoom";
 import { WindowClipboard } from "../WindowClipboard";
@@ -262,7 +264,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public beginDownloadShare(action: Actions.BeginDownloadShare): void {
-        this.neverOffered(action);
+        new Downloads(this.window.session).shareFile(action.downloadId);
     }
 
     public checkForUpdates(action: Actions.CheckForUpdates): void {
@@ -278,7 +280,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
+        new HostWindow(this.window.session).openBlank(action.spaceId);
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
@@ -298,7 +300,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public shareHostPage(action: Actions.ShareHostPage): void {
-        this.neverOffered(action);
+        this.documents.share(action.pageId, action.link);
     }
 
     public showAbout(action: Actions.ShowAbout): void {

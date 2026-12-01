@@ -5,8 +5,9 @@ import type { TabStatusSource } from "./TabStatusSource";
 /**
  * Something a tab's status mark does, as the Mac's `BrowserTabStatusAction`:
  * the action of a mark's button, with its title and symbol. Going to the
- * other tab of a sharing waits for Crest's own share picker, which Windows
- * doesn't have yet, so the marks offer only what they can do here.
+ * other tab of a sharing needs to know which tab that is, as the Mac's
+ * `sharingCounterpart` does, which the Windows tab status source doesn't
+ * report yet, so the marks offer only what they can do here.
  */
 export class TabStatusAction {
     // #region Static Variables

@@ -11,9 +11,25 @@
     "after": "0e9754825658e2c59fa01174e3a168f78135022bc0b77aab2045590962f4bb52",
     "before": "2ad48370adfcc2a4406132ca559773ec75cbc04a84e66111b5b0133cd9e1dca0"
   },
+  "chrome/browser/BUILD.gn": {
+    "after": "387494c7b883d36a6ccb680251296f9eefff9ce22d7d3d4b891b230a1a6ea2e1",
+    "before": "4315fb70ddba6073f68dec8a6c9ecf39a5978c3016c50871d41002690d2d72e9"
+  },
   "chrome/browser/extensions/external_registry_loader_win.cc": {
     "after": "6a998aafcf3adc611054f90c6450aef3cfa758afadf7ba4579d33cd6fdef20b8",
     "before": "a3668695e76ccd62a8a2ace1808b7e48c3d09e77e784e248d2f74d3c2fee7024"
+  },
+  "chrome/browser/webshare/win/share_operation.cc": {
+    "after": "fb1620498fca63d388c35232429386a19d2be8cd57cfaa5f82fbe446c5aad271",
+    "before": "c243f1735487b8a89f30f46dcda18c70b81afde1fcde93cdbaedf3f02e28fac5"
+  },
+  "chrome/browser/webshare/win/share_operation.h": {
+    "after": "06b971751cdaa2108190d474395ce4f16d44a2947e88f7f9446ce2409cc10d11",
+    "before": "22fe40b0346f59a55529ddd667240e77165416046de33723cdb673703e6315fa"
+  },
+  "chrome/browser/webshare/win/show_share_ui_for_window_operation.cc": {
+    "after": "8d0b676b56c8f28da623df86d03298407570ec93bf5e069771d5193537419ce6",
+    "before": "9901d8a47fca22e49fe3221702441c2a60a7a66349a6c2119860255322fd78d1"
   },
   "chrome/install_static/chromium_install_modes.h": {
     "after": "6b6d5a71c5ced47ccdf9bc48d6c0e1cd2b034cf3c7d6bbd265ef81e4ef497887",

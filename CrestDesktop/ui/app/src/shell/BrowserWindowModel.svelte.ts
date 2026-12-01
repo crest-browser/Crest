@@ -34,6 +34,8 @@ import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 import { ProtectedMediaNotices } from "./ProtectedMediaNotices.svelte";
 import { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
+import { ArchivedPageSharing } from "./ScreenSharing/ArchivedPageSharing.svelte";
+import { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
@@ -112,6 +114,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** The bars the engine raised over the window's pages. */
     public readonly infoBars: WindowInfoBars;
+    public readonly shareSources: WindowShareSources;
 
     /** The find sessions owned by this window. */
     public readonly finds: WindowFindPages;
@@ -287,6 +290,8 @@ export class BrowserWindowModel implements CardHost {
             untrack(() => source.menuLayer),
         );
         const infoBars = new WindowInfoBars(opened);
+        this.shareSources = new WindowShareSources(opened);
+        new ArchivedPageSharing(opened);
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a
         // Quick Window over this one; a Quick Window presents its own page's.
@@ -342,6 +347,7 @@ export class BrowserWindowModel implements CardHost {
             processFailures,
             infoBars,
             reader,
+            this.shareSources,
         ]);
         new ProtectedMediaNotices(opened, projection, windowPeek);
 

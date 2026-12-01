@@ -315,9 +315,20 @@ element, so content scrolled up beneath it cannot take back its drag area.
 
 A window plays a role for the kind the shell opened it as (`hello.kind`,
 `WindowRole`), as the Mac's `BrowserMacWindowKind`: a browser window over the
-person's own Spaces, the one private window, or a Quick Window. Only browser
-windows are the core's saved windows, and only they are in the window stack
-the core sees.
+person's own Spaces, the one private window, a blank window, or a Quick
+Window. Only browser windows are the core's saved windows, and only they are
+in the window stack the core sees.
+
+A blank window browses a disposable workspace that borrows the Space it was
+opened from and that Space's profile (`hello.blank`, `OpenBorrowedWindow`), as
+the Mac's temporary window does. The core never saves it. Closing it discards
+its pages, its window and its workspace together (`CloseBorrowedWindow`) and
+leaves the Space and profile it borrowed in use. Reloading its interface
+republishes the workspace its frame already owns, tabs included.
+
+Closing the last browser, private or blank window quits Crest. The window
+stack counts saved browser windows only, so a window asks the core whether it
+is the last one open (`WindowCloseQuits`) before it asks as quitting does.
 
 The private window opens a private workspace of its own on a Start Page,
 never saved, and opens the addresses Open Page in Private Window hands it in

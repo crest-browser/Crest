@@ -1,3 +1,5 @@
+import type { CopiedLink } from "@crest/contracts";
+
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellMenuSource } from "./ShellMenuSource";
 import type { ShellPageMediaType } from "./ShellPageMediaType";
@@ -41,6 +43,20 @@ export interface ShellFrame {
     readonly active: boolean;
 }
 
+/** The Space and profile a blank window borrows. */
+export interface ShellBlankWindow {
+    readonly spaceId: string;
+    readonly profileId: string;
+}
+
+/** Content the calling window hands to the system share sheet. */
+export interface ShellShare {
+    readonly title: string;
+    readonly text?: string;
+    readonly address?: CopiedLink;
+    readonly files?: readonly string[];
+}
+
 /** Who the shell says this interface is. */
 export interface ShellHello {
     readonly window: string;
@@ -56,6 +72,7 @@ export interface ShellHello {
     readonly opens: readonly string[];
     /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
     readonly quick: string | null;
+    readonly blank: ShellBlankWindow | null;
 }
 
 /**

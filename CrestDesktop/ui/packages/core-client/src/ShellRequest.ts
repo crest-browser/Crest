@@ -20,6 +20,7 @@ export class ShellRequest {
     public static readonly verifyOwner = new ShellRequest("verifyOwner");
     public static readonly copy = new ShellRequest("copy");
     public static readonly certificate = new ShellRequest("certificate");
+    public static readonly share = new ShellRequest("share");
     public static readonly openDownload = new ShellRequest("openDownload");
     public static readonly showDownload = new ShellRequest("showDownload");
     public static readonly launchOpens = new ShellRequest("launchOpens");
@@ -59,6 +60,7 @@ export class ShellRequest {
         ShellRequest.verifyOwner,
         ShellRequest.copy,
         ShellRequest.certificate,
+        ShellRequest.share,
         ShellRequest.openDownload,
         ShellRequest.showDownload,
         ShellRequest.launchOpens,

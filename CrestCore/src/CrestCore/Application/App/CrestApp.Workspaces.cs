@@ -120,6 +120,30 @@ public sealed partial class CrestApp {
         }
     }
 
+    /// Opens a window and its borrowed workspace in one turn. Reloading the
+    /// native frame publishes what it already owns, including its current tabs.
+    internal void OpenBorrowedWindow(Guid windowId, Guid workspaceId, Guid spaceId, Guid profileId, ChangeFeed changes) {
+        var existing = WindowWorkspace(windowId);
+        if (existing is not null) {
+            if (existing.Kind.OwnsSpaces) throw new Rejected(new WindowNotOpen(windowId));
+            Announce(new WorkspaceOpened(existing.WorkspaceId, existing.Kind, existing.Current));
+        }
+        var borrowed = existing?.WorkspaceId ?? ids.Next();
+        if (existing is null) device.Attach(Workspace(workspaceId).Borrow(spaceId, profileId), borrowed);
+        device.Handle(new OpenWindow(windowId, borrowed, Saved: false, CopyingWindowId: null, ShowingSpaceId: spaceId,
+            ShowingTabs: [], RestoresTabs: false), DeviceTurn(changes));
+        pages.RecoverShown(changes, Issue);
+    }
+
+    /// Discards the borrowed workspace and its pages and window in one turn.
+    /// The native frame's identity also works before its interface mounts.
+    internal void CloseBorrowedWindow(Guid windowId) {
+        if (WindowWorkspace(windowId) is { Kind.OwnsSpaces: false } workspace) Close(workspace.WorkspaceId);
+    }
+
+    private NativeSessionAuthority? WindowWorkspace(Guid windowId) =>
+        device.OpenWindow(windowId) is { } window ? device.Attached(window.WorkspaceId) : null;
+
     /// A borrowed workspace whose owner no longer lends its Space closes. Only
     /// an intent changes an owner's session, so the intent holds the lock here
     /// and delivers what the close issued once it lets go.

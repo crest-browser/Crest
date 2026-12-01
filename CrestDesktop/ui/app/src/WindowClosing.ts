@@ -1,4 +1,11 @@
-import { ClosePrivateWindowWorkspace, CloseWindow, ReleasePage, RememberWindowsForLaunch } from "@crest/contracts";
+import {
+    CloseBorrowedWindow,
+    ClosePrivateWindowWorkspace,
+    CloseWindow,
+    ReleasePage,
+    RememberWindowsForLaunch,
+    WindowCloseQuits,
+} from "@crest/contracts";
 import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./Session";
@@ -35,9 +42,8 @@ export class WindowClosing {
     /**
      * A browser window's pages go for good, as a closing Mac window lets its
      * tabs' pages go, so the engine never closes them by itself, which would
-     * close their tabs. Then the last browser window remembers every saved
-     * window for the next launch, as quitting the Mac app does, and any other
-     * window closes for good. The window goes either way.
+     * close their tabs. On quit the browser windows are remembered for the
+     * next launch, as quitting the Mac app does.
      */
     public throughCore(): void {
         this.shell.onCloseRequested = (last, stack, pages, reason): void => {
@@ -49,20 +55,18 @@ export class WindowClosing {
                 void this.shell.close();
                 return;
             }
-            if (this.asksToQuit(last, reason)) return;
-            this.session.closing.current = true;
-            void this.releaseWindow(last, stack, pages)
-                .catch(() => undefined)
-                .finally(() => void this.shell.close());
+            void this.closeRequested(reason, () =>
+                this.releaseWindow(last && !reason.asksPerson, stack, pages).finally(() => this.shell.close()),
+            );
         };
     }
 
-    private async releaseWindow(last: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
+    private async releaseWindow(remember: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
         // Dispatch every step even if one page's reply is lost. The host
         // processes these requests in the order the interface sends them.
         void this.releasePages(pages);
         await this.session.core.send(
-            last
+            remember
                 ? RememberWindowsForLaunch({ windowIds: stack.map((id) => id.toLowerCase()) })
                 : CloseWindow({ windowId: this.session.windowId }),
         );
@@ -78,14 +82,13 @@ export class WindowClosing {
      * window and the workspace, whose Quick Windows' pages go with it, so the
      * next private window starts afresh; the engine lets go of the profiles
      * of its Spaces once the window has gone. Nothing of it is remembered for
-     * the next launch. It is the last window only when no browser window
-     * stays open, and only then does closing it quit Crest.
+     * the next launch.
      */
     public endingPrivateBrowsing(): void {
-        this.shell.onCloseRequested = (_last, stack, _pages, reason): void => {
-            if (this.session.closing.current || this.asksToQuit(stack.length === 0, reason)) return;
-            this.session.closing.current = true;
-            void WindowClosing.endPrivateBrowsing(this.shell, this.session.core, this.session.shellWindowId);
+        this.shell.onCloseRequested = (_last, _stack, _pages, reason): void => {
+            void this.closeRequested(reason, () =>
+                WindowClosing.endPrivateBrowsing(this.shell, this.session.core, this.session.shellWindowId),
+            );
         };
     }
 
@@ -108,19 +111,66 @@ export class WindowClosing {
 
     // #endregion
 
+    // #region Actions - Blank Windows
+
+    /** Closing a blank window discards its records and leaves its borrowed profile in use. */
+    public endingBorrowedWorkspace(): void {
+        const { core, workspaceId, closing } = this.session;
+        const stop = core.state.subscribe(() => {
+            if (closing.current || core.state.workspaces.has(workspaceId)) return;
+            stop();
+            closing.current = true;
+            void this.shell.close();
+        });
+        this.shell.onCloseRequested = (_last, _stack, _pages, reason): void => {
+            void this.closeRequested(reason, () => {
+                stop();
+                return WindowClosing.endBorrowedBrowsing(this.shell, core, this.session.shellWindowId);
+            });
+        };
+    }
+
+    /** Discards what the native frame owns even when its interface is still starting. */
+    public static async endBorrowedBrowsing(
+        shell: ShellTransport,
+        core: CrestCore | null,
+        windowId: string,
+    ): Promise<void> {
+        if (core) {
+            const close = CloseBorrowedWindow({ windowId });
+            await core
+                .send(close)
+                .catch(() => core.send(close))
+                .catch(() => undefined);
+        }
+        await shell.close().catch(() => undefined);
+    }
+
+    // #endregion
+
     // #region Actions - Quitting
 
     /**
-     * When the person closed the last window, which quits Crest, the window
-     * holds its close while it asks (`Quitting`); answers whether it did.
-     * Once a quit is allowed, the closes that follow never ask again.
+     * The host's stack contains saved browser windows only. For a person's
+     * close, ask the core about every full browsing window before quitting.
+     * The closes that follow an allowed quit never ask again.
      */
-    private asksToQuit(lastWindow: boolean, reason: ShellCloseReason): boolean {
-        if (!lastWindow || !reason.asksPerson) return false;
-        void Quitting.of(this.session)
-            .closeLastWindow()
-            .catch((error: unknown) => console.error(error));
-        return true;
+    private async closeRequested(reason: ShellCloseReason, close: () => Promise<unknown>): Promise<void> {
+        const { closing, core, windowId } = this.session;
+        if (closing.current) return;
+        try {
+            if (reason.asksPerson && (await core.query(WindowCloseQuits({ windowId })))) {
+                if (!closing.current) await Quitting.of(this.session).closeLastWindow();
+                return;
+            }
+        } catch (error) {
+            await this.shell.cancelClose().catch(() => undefined);
+            console.error(error);
+            return;
+        }
+        if (closing.current) return;
+        closing.current = true;
+        await close().catch(() => undefined);
     }
 
     // #endregion

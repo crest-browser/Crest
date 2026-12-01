@@ -5070,6 +5070,10 @@ struct ClickPage: PageRequest, Equatable, Sendable {
     let modifiers: KeyModifiers
 }
 
+struct CloseBorrowedWindow: Intent, WorkspaceIntent, Equatable, Sendable {
+    let windowID: UUID
+}
+
 struct CloseHostWindow: Equatable, Sendable {
 }
 
@@ -8938,6 +8942,13 @@ struct OpenAddress: Intent, SessionIntent, Equatable, Sendable {
 
 struct OpenBlankWindow: Equatable, Sendable {
     let spaceID: UUID?
+}
+
+struct OpenBorrowedWindow: Intent, Equatable, Sendable {
+    let windowID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let profileID: UUID
 }
 
 struct OpenCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
@@ -13873,6 +13884,12 @@ struct WindowBroughtForward: CoreChange, Equatable, Sendable {
 
 struct WindowChanged: CoreChange, Equatable, Sendable {
     let window: WindowState
+}
+
+struct WindowCloseQuits: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let windowID: UUID
 }
 
 struct WindowClosed: CoreChange, Equatable, Sendable {
@@ -23979,11 +23996,11 @@ struct DevicePlatform: Hashable, Sendable {
         name: "windows",
         keepsSetupDraft: false,
         importsBrowsers: false,
-        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer, DownloadDestination.share],
         primaryDownloadDestination: DownloadDestination.open,
-        supportsBlankWindows: false,
+        supportsBlankWindows: true,
         supportsQuickWindows: true,
-        supportsSystemShare: false,
+        supportsSystemShare: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -42925,7 +42942,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.sharePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )

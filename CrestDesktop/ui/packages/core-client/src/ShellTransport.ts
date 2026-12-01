@@ -9,12 +9,14 @@ import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellFetchPurpose } from "./ShellFetchKind";
 import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
+    ShellBlankWindow,
     ShellFetched,
     ShellFileFilter,
     ShellFrame,
     ShellHello,
     ShellSavedFile,
     ShellSessionRecovery,
+    ShellShare,
     ShellShortcut,
     ShellUpdateSettings,
     ShellWheel,
@@ -36,6 +38,7 @@ interface HelloPayload {
     readonly kind?: string;
     readonly opens?: readonly string[];
     readonly quick?: string;
+    readonly blank?: ShellBlankWindow;
 }
 
 interface OpenFilesPayload {
@@ -206,6 +209,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             kind: ShellWindowKind.named(payload.kind),
             opens: payload.opens ?? [],
             quick: payload.quick ?? null,
+            blank: payload.blank ?? null,
         };
     }
 
@@ -492,6 +496,16 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         );
     }
 
+    /** Hands a title, text, an address and files to the system's share sheet over this window. */
+    public share(content: ShellShare): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.share, [
+            content.title,
+            content.text ?? "",
+            content.address?.cleanedUrl ?? "",
+            JSON.stringify(content.files ?? []),
+        ]);
+    }
+
     /** Opens a finished download's file in its app. */
     public openDownload(destination: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.openDownload, destination);
@@ -561,6 +575,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public bringAllToFront(): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.window, ShellWindowCommand.bringAllToFront.name);
+    }
+
+    /**
+     * Opens a blank window: a browser window over a disposable workspace that
+     * borrows the Space `spaceId` and its profile, as the Mac's temporary
+     * window does.
+     */
+    public openBlankWindow(spaceId: string, profileId: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
     }
 
     /**

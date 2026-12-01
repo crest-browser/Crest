@@ -20,6 +20,7 @@
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
     import QuestionSheets from "./questions/QuestionSheets.svelte";
+    import ShareSourcePicker from "./ScreenSharing/ShareSourcePicker.svelte";
     import { Sidebar } from "./Sidebar";
     import PageAddress from "./Sidebar/PageAddress.svelte";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
@@ -276,6 +277,16 @@
                     exit={windowPeek}
                 />
             {/each}
+            {#if model.shareSources.offer}
+                {#key model.shareSources.offer.shareId}
+                    <ShareSourcePicker
+                        {session}
+                        sources={model.shareSources}
+                        offer={model.shareSources.offer}
+                        shownPageId={() => projection.page?.id ?? null}
+                    />
+                {/key}
+            {/if}
         </SpaceContentStrip>
         <!-- The sidebar's edge comes after the page area, whose margin moves the
          window: Chromium lays each box's drag area over those before it. -->

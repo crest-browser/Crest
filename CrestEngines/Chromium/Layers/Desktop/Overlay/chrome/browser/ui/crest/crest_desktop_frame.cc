@@ -100,6 +100,7 @@ GURL InterfaceURL(const std::string& window, WindowKind kind) {
 // `kind`, as the Mac titles its windows.
 std::u16string TitleFor(WindowKind kind) {
   switch (kind) {
+    case WindowKind::kBlank:
     case WindowKind::kBrowser:
       return u"Crest";
     case WindowKind::kPrivate:
@@ -192,6 +193,7 @@ class DesktopFrameView : public views::FrameView {
 // static
 gfx::Size DesktopFrame::SizeFor(WindowKind kind) {
   switch (kind) {
+    case WindowKind::kBlank:
     case WindowKind::kBrowser:
       return kInitialSize;
     case WindowKind::kPrivate:

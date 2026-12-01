@@ -226,9 +226,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public beginDownloadShare(action: Actions.BeginDownloadShare): void {
-        this.neverOffered(action);
-    }
+    public beginDownloadShare(_action: Actions.BeginDownloadShare): void {}
 
     public checkForUpdates(action: Actions.CheckForUpdates): void {
         this.neverOffered(action);
@@ -242,9 +240,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
-    }
+    public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
         this.neverOffered(action);
@@ -262,9 +258,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public shareHostPage(action: Actions.ShareHostPage): void {
-        this.neverOffered(action);
-    }
+    public shareHostPage(_action: Actions.ShareHostPage): void {}
 
     public showAbout(action: Actions.ShowAbout): void {
         this.neverOffered(action);

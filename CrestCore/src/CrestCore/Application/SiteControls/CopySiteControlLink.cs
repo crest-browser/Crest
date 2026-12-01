@@ -7,10 +7,8 @@ public sealed record CopySiteControlLink(SiteControlTarget Target) : SiteControl
     #region Actions - Copying
 
     /// Dispatches the existing Copy Link command against the verified page.
-    internal override void Apply(CrestApp app, Page page, ChangeFeed changes) {
-        var context = new CommandContext(WindowId: Target.WindowId, PageId: page.Id, LayoutDirection: InterfaceLayoutDirection.LeftToRight);
-        CommandExecution.Create(app, context, changes).Perform(SiteControlAction.CopyLink);
-    }
+    internal override void Apply(CrestApp app, Page page, ChangeFeed changes) =>
+        CommandExecution.Create(app, Target.CommandContext(), changes).Perform(SiteControlAction.CopyLink);
 
     #endregion
 }
