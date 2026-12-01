@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.11.119</title>
-      <pubDate>Tue, 01 Dec 2026 13:01:16 GMT</pubDate>
-      <sparkle:version>1807</sparkle:version>
-      <sparkle:shortVersionString>0.11.119</sparkle:shortVersionString>
+      <title>0.11.120</title>
+      <pubDate>Tue, 01 Dec 2026 17:12:34 GMT</pubDate>
+      <sparkle:version>1808</sparkle:version>
+      <sparkle:shortVersionString>0.11.120</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/development-0.11.119-2026-12-01-1807-r807.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.119-2026-12-01-1807-r807.1/Installer-Crest-0.11.119-development-2026-12-01-e1cd311-windows-x64.exe" length="157727428" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="cgXUpTr3zeFhTGvc5uO7iTLus6sepiRZk67K3Hc393DXjY26qmOT3Nps7PSM7q22ljtlgrQ6RRjK91voqWE/CQ==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/development-0.11.120-2026-12-01-1808-r808.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.120-2026-12-01-1808-r808.1/Installer-Crest-0.11.120-development-2026-12-01-aa74c85-windows-x64.exe" length="157723047" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="u+ENc+JR485itPyY529kdulEabKXjGqnbFYJvwnaMbOS1K6kv6Wu8qg3vb0Dmq9fnhjwOl+wB/87jpdE9n7tCA==" />
     </item>
   </channel>
 </rss>
