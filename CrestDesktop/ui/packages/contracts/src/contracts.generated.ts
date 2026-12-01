@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x9b, 0xc8, 0xea, 0x27, 0x5e, 0xd3, 0xd3, 0x45, 0x04, 0x38, 0x49, 0x26, 0xc3, 0xd0, 0x8a, 0x0a, 0x51, 0xab, 0xf0, 0xcc, 0x76, 0x66, 0x57, 0x3c, 0x9a, 0xc5, 0xce, 0xe5, 0x76, 0x41, 0xef, 0x75);
+export const fingerprint = Uint8Array.of(0x89, 0x9b, 0x9c, 0x7d, 0x1b, 0xee, 0x1b, 0x9b, 0xb0, 0x68, 0x70, 0x64, 0x12, 0xda, 0xab, 0x1a, 0x81, 0x6f, 0x11, 0x57, 0xcf, 0x8d, 0x0e, 0xc1, 0x45, 0x38, 0x49, 0x61, 0x03, 0x3c, 0x68, 0xdd);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8861,9 +8861,9 @@ const SetupLabel_ImportNoProfiles: SetupLabel = Object.freeze({ tag: 22, name: "
 const SetupLabel_ImportReading: SetupLabel = Object.freeze({ tag: 23, name: "importReading", text: "Reading…" });
 const SetupLabel_ImportApplying: SetupLabel = Object.freeze({ tag: 24, name: "importApplying", text: "Importing…" });
 const SetupLabel_ImportRetry: SetupLabel = Object.freeze({ tag: 25, name: "importRetry", text: "Try Again" });
-const SetupLabel_ImportNewSpace: SetupLabel = Object.freeze({ tag: 26, name: "importNewSpace", text: "New Space · %lld tabs" });
-const SetupLabel_ImportJoinsSpace: SetupLabel = Object.freeze({ tag: 27, name: "importJoinsSpace", text: "Joins your %@ · %lld tabs" });
-const SetupLabel_ImportSubSpace: SetupLabel = Object.freeze({ tag: 28, name: "importSubSpace", text: "Sub-Space of %@ · %lld tabs" });
+const SetupLabel_ImportNewSpace: SetupLabel = Object.freeze({ tag: 26, name: "importNewSpace", text: "New Space · %@" });
+const SetupLabel_ImportJoinsSpace: SetupLabel = Object.freeze({ tag: 27, name: "importJoinsSpace", text: "Joins your %@ · %@" });
+const SetupLabel_ImportSubSpace: SetupLabel = Object.freeze({ tag: 28, name: "importSubSpace", text: "Sub-Space of %@ · %@" });
 const SetupLabel_ImportReady: SetupLabel = Object.freeze({ tag: 29, name: "importReady", text: "%@ · %@" });
 const SetupLabel_ImportFinished: SetupLabel = Object.freeze({ tag: 30, name: "importFinished", text: "Imported %@ and %@." });
 const SetupLabel_ImportOneSpace: SetupLabel = Object.freeze({ tag: 31, name: "importOneSpace", text: "%lld Space" });

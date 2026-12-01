@@ -87,9 +87,9 @@ public sealed class SetupLabel {
     public static readonly SetupLabel ImportReading = new(name: "importReading", text: "Reading…");
     public static readonly SetupLabel ImportApplying = new(name: "importApplying", text: "Importing…");
     public static readonly SetupLabel ImportRetry = new(name: "importRetry", text: "Try Again");
-    public static readonly SetupLabel ImportNewSpace = new(name: "importNewSpace", text: "New Space · %lld tabs");
-    public static readonly SetupLabel ImportJoinsSpace = new(name: "importJoinsSpace", text: "Joins your %@ · %lld tabs");
-    public static readonly SetupLabel ImportSubSpace = new(name: "importSubSpace", text: "Sub-Space of %@ · %lld tabs");
+    public static readonly SetupLabel ImportNewSpace = new(name: "importNewSpace", text: "New Space · %@");
+    public static readonly SetupLabel ImportJoinsSpace = new(name: "importJoinsSpace", text: "Joins your %@ · %@");
+    public static readonly SetupLabel ImportSubSpace = new(name: "importSubSpace", text: "Sub-Space of %@ · %@");
     public static readonly SetupLabel ImportReady = new(name: "importReady", text: "%@ · %@");
     public static readonly SetupLabel ImportFinished = new(name: "importFinished", text: "Imported %@ and %@.");
     public static readonly SetupLabel ImportOneSpace = new(name: "importOneSpace", text: "%lld Space");

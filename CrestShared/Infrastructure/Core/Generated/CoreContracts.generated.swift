@@ -38633,17 +38633,17 @@ struct SetupLabel: Hashable, Sendable {
     static let importNewSpace = SetupLabel(
         tag: 26,
         name: "importNewSpace",
-        text: LocalizedStringResource("New Space · %lld tabs")
+        text: LocalizedStringResource("New Space · %@")
     )
     static let importJoinsSpace = SetupLabel(
         tag: 27,
         name: "importJoinsSpace",
-        text: LocalizedStringResource("Joins your %@ · %lld tabs")
+        text: LocalizedStringResource("Joins your %@ · %@")
     )
     static let importSubSpace = SetupLabel(
         tag: 28,
         name: "importSubSpace",
-        text: LocalizedStringResource("Sub-Space of %@ · %lld tabs")
+        text: LocalizedStringResource("Sub-Space of %@ · %@")
     )
     static let importReady = SetupLabel(tag: 29, name: "importReady", text: LocalizedStringResource("%@ · %@"))
     static let importFinished = SetupLabel(

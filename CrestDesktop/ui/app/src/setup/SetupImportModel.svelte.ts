@@ -210,15 +210,18 @@ export class SetupImportModel {
     }
 
     public detail(space: SetupReviewSpace): string {
-        const tabs = space.includedTabIds.length;
+        const format = TextFormat.shared;
+        const count = space.includedTabIds.length;
+        const tabs = format.plural({ one: SetupLabel.importOneTab.text, other: SetupLabel.importTabs.text }, count, [
+            count,
+        ]);
         const destination = space.destinationId
             ? this.session.core.state.space(this.session.workspaceId, space.destinationId)
             : undefined;
-        if (destination)
-            return TextFormat.shared.format(SetupLabel.importJoinsSpace.text, [destination.settings.name, tabs]);
+        if (destination) return format.format(SetupLabel.importJoinsSpace.text, [destination.settings.name, tabs]);
         const lead = this.spaces.find((candidate) => candidate.source.id === space.source.membership?.primaryId);
-        if (lead) return TextFormat.shared.format(SetupLabel.importSubSpace.text, [lead.shownName, tabs]);
-        return TextFormat.shared.format(SetupLabel.importNewSpace.text, [tabs]);
+        if (lead) return format.format(SetupLabel.importSubSpace.text, [lead.shownName, tabs]);
+        return format.format(SetupLabel.importNewSpace.text, [tabs]);
     }
 
     public isShowing(space: SetupReviewSpace): boolean {
