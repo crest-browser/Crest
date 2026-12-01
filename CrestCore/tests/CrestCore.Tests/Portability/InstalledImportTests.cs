@@ -68,7 +68,7 @@ public sealed partial class BrowserContractsTests {
         using var fixture = new BrowserDataFolder();
         using var app = WindowsImportApp(fixture);
         fixture.Write("Local/Google/Chrome/User Data/Local State",
-            """{"profile":{"info_cache":{"..":{"name":"Outside"},"..\..\..\Other":{"name":"Elsewhere"}}}}""");
+            """{"profile":{"info_cache":{"..":{"name":"Outside"},"..\\..\\..\\Other":{"name":"Elsewhere"}}}}""");
         fixture.Write("Local/Google/Chrome/Bookmarks", Bar("outside"));
         fixture.Write("Local/Other/Bookmarks", Bar("elsewhere"));
         Assert.Equal([ImportSource.Chrome], app.Query(new InstalledImportSources()));
