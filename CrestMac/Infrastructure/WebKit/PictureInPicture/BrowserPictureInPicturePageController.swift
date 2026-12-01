@@ -27,6 +27,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     private struct AutomaticRequest {
         let id: UUID
         let candidate: FrameCandidate
+        var isCancelled = false
     }
 
     private protocol BridgeMessage: Decodable {
@@ -101,6 +102,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
     private var acceptsEvents = true
     private var automaticRequest: AutomaticRequest?
+    private(set) var automaticPresentationRequestID: UUID?
     private var completion: (@MainActor (Bool) -> Void)? {
         didSet { residencyProtectionMayHaveChanged() }
     }
@@ -131,8 +133,11 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
 
     // MARK: - Actions - Picture in Picture
 
-    func requestAutomaticEntry(for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger) {
-        coordinator.request(from: self, for: trigger)
+    func requestAutomaticEntry(
+        for trigger: BrowserAutomaticPictureInPictureCoordinator.Trigger,
+        authorize: @escaping @MainActor () -> Bool
+    ) {
+        coordinator.request(from: self, for: trigger, authorize: authorize)
     }
 
     private func residencyProtectionMayHaveChanged() {
@@ -141,8 +146,11 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         residencyProtectionChanged?()
     }
 
-    func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void) {
-        coordinator.cancel(self)
+    func returnToTab(reconcileLateEntry _: @escaping @MainActor () -> Void) {
+        coordinator.returnToSource(self)
+        // Keep the reservation until the bridge settles this request so a
+        // switch away can queue behind its return to inline playback.
+        cancelPendingAutomaticEntry()
         refreshCandidates()
     }
 
@@ -159,8 +167,13 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     func nativePresentationDidChange(isActive: Bool) {
         nativeIsActive = isActive
         if !isActive {
+            automaticPresentationRequestID = nil
             activeDocuments.removeAll()
             if completion == nil { automaticRequest = nil }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                coordinator.presentationEnded(for: self)
+            }
         }
     }
 
@@ -171,6 +184,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         candidates.removeAll()
         activeDocuments.removeAll()
         nativeIsActive = false
+        automaticPresentationRequestID = nil
     }
 
     func receive(_ message: WKScriptMessage) {
@@ -197,8 +211,16 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
 
     private func receiveRequestOutcome(documentID: String, requestID: String?, succeeded: Bool) {
-        guard requestID == automaticRequest?.id.uuidString else { return }
-        if succeeded { activeDocuments.insert(documentID) }
+        guard let request = automaticRequest, requestID == request.id.uuidString,
+            documentID == request.candidate.documentID
+        else { return }
+        if succeeded {
+            // A success already on its way back can arrive before the
+            // cancellation acknowledgement. Keep waiting for that reply.
+            guard !request.isCancelled else { return }
+            automaticPresentationRequestID = request.id
+            activeDocuments.insert(documentID)
+        }
         finish(succeeded: succeeded)
     }
 
@@ -268,14 +290,31 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
 
     func cancelAutomaticPictureInPicture() {
         if let request = automaticRequest {
-            let id = request.id.uuidString
+            // A timed-out or invalidated request cannot keep this document
+            // from accepting a new request after the reservation is released.
             webView?.evaluateJavaScript(
-                "globalThis.__crestPictureInPicture?.cancel('\(id)'); null",
+                "globalThis.__crestPictureInPicture?.retire('\(request.id.uuidString)'); null",
                 in: request.candidate.frame, in: BrowserPictureInPictureContentBridge.contentWorld
             ) { _ in }
         }
-        automaticRequest = nil
         finish(succeeded: false)
+    }
+
+    private func cancelPendingAutomaticEntry() {
+        guard let request = automaticRequest, !request.isCancelled else { return }
+        automaticRequest?.isCancelled = true
+        guard let webView else {
+            finish(succeeded: false)
+            return
+        }
+        webView.evaluateJavaScript(
+            "globalThis.__crestPictureInPicture?.cancel('\(request.id.uuidString)') ?? false",
+            in: request.candidate.frame, in: BrowserPictureInPictureContentBridge.contentWorld
+        ) { [weak self] result in
+            guard let self, automaticRequest?.id == request.id else { return }
+            if case .success(let value) = result, value as? Bool == true { return }
+            finish(succeeded: false)
+        }
     }
 
     private func finish(succeeded: Bool) {

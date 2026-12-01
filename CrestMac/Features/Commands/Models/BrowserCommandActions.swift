@@ -697,12 +697,14 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     func selectAdjacentSpace(_ direction: AdjacentDirection) {
         guard browser.selectAdjacentSpace(direction) != nil else { return }
-        pages.selectSpace(in: browser)
+        pages.selectSpace(accessController: spaceAccess)
         chrome.requestSpaceShortcutSidebar()
     }
 
     func selectSpace(_ spaceID: UUID) {
+        let previousSpaceID = browser.selectedSpaceID
         browser.selectSpace(spaceID)
-        pages.selectSpace(in: browser)
+        guard browser.selectedSpaceID != previousSpaceID else { return }
+        pages.selectSpace(accessController: spaceAccess)
     }
 }

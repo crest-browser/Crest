@@ -191,6 +191,9 @@ NSMenu* DockMenu();
 bool BeginAuthenticationSession(ASWebAuthenticationSessionRequest* request);
 bool CancelAuthenticationSession(ASWebAuthenticationSessionRequest* request);
 NSWindow* WindowForBrowser(Browser* browser);
+// A Back gesture Chromium recognized for a page with no native back entry.
+bool CanSwipeBackFromFirstPage(content::WebContents* contents);
+void CompleteBackSwipeFromFirstPage(content::WebContents* contents);
 // Crest's own rows for the link or selection a context menu was opened on.
 void AppendLinkMenuItem(NSMenu* menu, content::WebContents* contents, const GURL& url,
                         const std::u16string& selection);
