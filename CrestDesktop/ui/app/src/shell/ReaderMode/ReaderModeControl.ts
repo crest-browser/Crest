@@ -1,13 +1,22 @@
-import { InterfaceLayoutDirection, PerformCommand, ReaderModeState, ShortcutCommand } from "@crest/contracts";
+import { type CommandContext, PerformCommand, ReaderModeState, ShortcutCommand } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { WindowReaderMode } from "./WindowReaderMode.svelte";
+
+// #region Types
+
+interface PageCommandContext {
+    forPage(pageId: string): CommandContext;
+}
+
+// #endregion
 
 /** Binds the core's Reader command and its state to one displayed address or Site Controls panel. */
 export class ReaderModeControl {
     // #region Variables
 
     private readonly session: Session;
+    private readonly context: PageCommandContext;
     private readonly pageId: string;
 
     public get state(): ReaderModeState {
@@ -18,8 +27,9 @@ export class ReaderModeControl {
 
     // #region Constructors
 
-    public constructor(session: Session, pageId: string) {
+    public constructor(session: Session, context: PageCommandContext, pageId: string) {
         this.session = session;
+        this.context = context;
         this.pageId = pageId;
     }
 
@@ -28,30 +38,10 @@ export class ReaderModeControl {
     // #region Actions - Commands
 
     public toggle(): void {
-        const { state } = this;
         void this.session.core.sendQuietly(
             PerformCommand({
                 command: ShortcutCommand.toggleReaderMode,
-                context: {
-                    windowId: this.session.role.opensCoreWindow ? this.session.windowId : this.session.shellWindowId,
-                    pageId: this.pageId,
-                    layoutDirection: InterfaceLayoutDirection.leftToRight,
-                    selectionRevision: null,
-                    pageFacts: {
-                        hasDocument: Boolean(this.session.state.pages.get(this.pageId)?.live.url),
-                        currentZoom: null,
-                        canToggleReaderMode: state.canToggle,
-                        isReaderModeActive: state.isActive,
-                        canFindAgain: false,
-                        canSearchUtility: false,
-                        hasDeveloperViewport: false,
-                        isDeveloperModeEnabled: false,
-                        canCapture: false,
-                        canOpenNextExtension: false,
-                        canAddToHomeScreen: false,
-                        canHideToolbar: false,
-                    },
-                },
+                context: this.context.forPage(this.pageId),
             }),
         );
     }

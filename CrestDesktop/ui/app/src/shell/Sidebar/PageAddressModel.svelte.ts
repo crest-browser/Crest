@@ -53,7 +53,8 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     /** The Reader command belongs to the live, unlocked address this field shows. */
     public readonly reader = $derived.by(() => {
         const page = this.source.page;
-        return page && !this.shownLocked ? new ReaderModeControl(this.session, page.id) : null;
+        const context = WindowCommands.of(this.session)?.context;
+        return page && context && !this.shownLocked ? new ReaderModeControl(this.session, context, page.id) : null;
     });
 
     /** Whether the Space this address belongs to is currently locked. */

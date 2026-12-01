@@ -131,7 +131,8 @@ public sealed class DevicePlatform {
             supportsSpellChecking: true,
             supportsPictureInPictureWindow: true,
             supportsPerformanceSettings: true,
-            startsAtDefaultZoom: true));
+            startsAtDefaultZoom: true,
+            requiresReaderFacts: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -258,7 +259,8 @@ public sealed class DevicePlatform {
             supportsSpellChecking: false,
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: true));
+            startsAtDefaultZoom: true,
+            requiresReaderFacts: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of

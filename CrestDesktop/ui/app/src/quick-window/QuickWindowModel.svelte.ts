@@ -88,7 +88,7 @@ export class QuickWindowModel {
     public readonly reader: WindowReaderMode;
 
     public readonly readerControl = $derived.by(() =>
-        this.pageId ? new ReaderModeControl(this.session, this.pageId) : null,
+        this.pageId ? new ReaderModeControl(this.session, this, this.pageId) : null,
     );
 
     private readonly clock: TransientActivityClock;
@@ -299,12 +299,17 @@ export class QuickWindowModel {
 
     /** The context of a command run in the window now, which names its own window and page. */
     public current(): CommandContext {
-        const page = this.page;
+        return this.forPage(this.pageId);
+    }
+
+    /** The context for a control bound to the Quick Window's page. */
+    public forPage(pageId: string | null): CommandContext {
+        const page = pageId ? this.session.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
-        const reader = this.reader.state(this.pageId);
+        const reader = this.reader.state(pageId);
         return {
             windowId: this.session.shellWindowId,
-            pageId: this.pageId,
+            pageId,
             layoutDirection: document.documentElement.matches(":dir(rtl)")
                 ? InterfaceLayoutDirection.rightToLeft
                 : InterfaceLayoutDirection.leftToRight,

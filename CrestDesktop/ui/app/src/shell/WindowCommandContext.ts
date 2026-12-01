@@ -65,12 +65,22 @@ export class WindowCommandContext {
 
     /** The context of a command run in the window now. */
     public current(): CommandContext {
-        const pageId = this.peek.commandPageId ?? this.contents.page?.id ?? null;
+        // Reader acts on the shown tab, even when a Peek receives other page commands.
+        const shownPageId = this.contents.page?.id ?? null;
+        return this.contextFor(this.peek.commandPageId ?? shownPageId, shownPageId);
+    }
+
+    /** The context for a control bound to a specific page. */
+    public forPage(pageId: string): CommandContext {
+        return this.contextFor(pageId, pageId);
+    }
+
+    private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
         return {
             windowId: this.session.windowId,
             pageId,
             layoutDirection: this.layoutDirection,
-            pageFacts: this.facts(pageId),
+            pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
         };
     }
@@ -81,11 +91,10 @@ export class WindowCommandContext {
      * those facts are always false; the page's engine can capture it, so the
      * core may ask, and the window says it has not built capture yet.
      */
-    private facts(pageId: string | null): CommandPageFacts {
+    private facts(pageId: string | null, readerPageId: string | null): CommandPageFacts {
         const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
-        // Reader acts on the shown tab, even when a Peek receives other page commands.
-        const reader = this.reader.state(this.contents.page?.id ?? null);
+        const reader = this.reader.state(readerPageId);
         return {
             hasDocument,
             currentZoom: pageId ? this.zoom.factor(pageId) : null,

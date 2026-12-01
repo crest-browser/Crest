@@ -45,11 +45,14 @@ internal sealed partial class Device {
         var session = workspace.Current;
         WindowCommandFacts facts;
         lock (gate) facts = window.CommandFacts(session, workspace.IsPrivateBrowsing);
-        var commands = catalog.Commands.Where(entry => !entry.Command.WaitsInPaletteUntilAvailable || entry.Command.IsAvailable(facts));
-        if (!Platform.Pages.RequiresReaderFacts) return [.. commands];
-        var reader = ReaderModeState.Of(pageFacts);
-        return [.. commands.Where(entry => entry.Command != ShortcutCommand.ToggleReaderMode || pageFacts?.CanToggleReaderMode == true)
-            .Select(entry => entry.Command == ShortcutCommand.ToggleReaderMode ? entry with { Title = reader.ActionTitle } : entry)];
+        var commands = new List<PaletteCommand>();
+        foreach (var entry in catalog.Commands) {
+            if (entry.Command.WaitsInPaletteUntilAvailable && !entry.Command.IsAvailable(facts)) continue;
+            var toggle = entry.Command.PageToggle(Platform, pageFacts);
+            if (toggle?.CanRun == false) continue;
+            commands.Add(toggle is null ? entry : entry with { Title = toggle.ActionTitle });
+        }
+        return commands;
     }
 
     #endregion

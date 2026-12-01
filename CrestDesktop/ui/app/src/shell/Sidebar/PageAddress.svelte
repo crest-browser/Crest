@@ -74,6 +74,7 @@
         {space}
         popover={model.popover}
         page={model.siteControlPage}
+        reader={model.reader}
         notice={model.popupNotice}
     />
 {/if}

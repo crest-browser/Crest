@@ -37528,7 +37528,7 @@ extension SetupWalkStep {
 }
 
 /// The members of the core's `ShortcutCommand`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `perform`.
+/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `pageToggle`, `perform`.
 struct ShortcutCommand: Hashable, Sendable {
     enum Kinds: Sendable {
         case newWindow

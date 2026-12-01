@@ -16,7 +16,7 @@
 
     let source: SiteControlPanelSource = $props();
     const model = untrack(() => new SiteControlPanelModel(source));
-    const reader = $derived(model.reader.state);
+    const reader = $derived(source.reader?.state);
 </script>
 
 {#if model.content}
@@ -100,13 +100,13 @@
                                 {/each}
                             </div>
                         {/if}
-                        {#if reader.canToggle}
+                        {#if reader?.canToggle}
                             <div class="site-control-actions">
                                 <button
                                     type="button"
                                     class="site-control-action labelled"
                                     aria-pressed={reader.isActive}
-                                    onclick={() => model.reader.toggle()}
+                                    onclick={() => source.reader?.toggle()}
                                 >
                                     <SymbolIcon name={reader.symbol} size={13} />
                                     <span>{reader.siteControlsTitle}</span>

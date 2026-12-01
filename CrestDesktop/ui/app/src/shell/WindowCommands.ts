@@ -43,7 +43,7 @@ export class WindowCommands {
     // #region Variables
 
     private readonly session: Session;
-    private readonly context: WindowCommandContext;
+    public readonly context: WindowCommandContext;
     private readonly peek: WindowPeek;
     private readonly settings: WindowSettings;
     private readonly recentTabs: RecentTabHold;

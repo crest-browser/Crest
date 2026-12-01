@@ -47,7 +47,7 @@ internal sealed class PageRules {
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
         bool startsAtDefaultZoom,
-        bool requiresReaderFacts = false) {
+        bool requiresReaderFacts) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;

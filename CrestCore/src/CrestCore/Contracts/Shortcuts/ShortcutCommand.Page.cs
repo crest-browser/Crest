@@ -9,6 +9,11 @@ public sealed partial class ShortcutCommand {
         ShortcutSection.Page, title: "Show or Hide Reader", symbol: "doc.plaintext", searchTerms: "reader reading mode",
         requiredCapability: EngineCapability.Reader, actsOnPage: true,
         availableWhen: (_, page) => page?.CanToggleReaderMode ?? true,
+        pageToggle: (platform, page) => {
+            if (!platform.Pages.RequiresReaderFacts) return null;
+            var state = ReaderModeState.Of(page);
+            return new(state.ActionTitle, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
+        },
         perform: run => {
             if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Reader)
                 && run.PageAllows(facts => facts.CanToggleReaderMode,

@@ -4,6 +4,13 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
+#region Types
+
+/// The presentation and live availability of a command that toggles page state.
+internal sealed record CommandPageToggle(string ActionTitle, string Symbol, bool IsActive, bool CanRun);
+
+#endregion
+
 /// A browser command a person can reach from the menu bar, the launcher and
 /// the shortcut settings list, and bind a key combination to.
 ///
@@ -198,6 +205,8 @@ public sealed partial class ShortcutCommand {
     /// Whether a window (and optional live page facts) can run the command now.
     private readonly Func<WindowCommandFacts, CommandPageFacts?, bool> availableWhen;
 
+    private readonly Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle;
+
     /// Performs the command in one turn.
     private readonly Action<CommandExecution> perform;
 
@@ -233,7 +242,8 @@ public sealed partial class ShortcutCommand {
         Func<WindowCommandFacts, CommandPageFacts?, bool>? availableWhen = null,
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
-        AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false) {
+        AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
+        Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle = null) {
         Kind = kind;
         Name = name;
         Section = section;
@@ -257,6 +267,7 @@ public sealed partial class ShortcutCommand {
         RunsWithoutWindow = runsWithoutWindow;
         this.supportedOn = supportedOn ?? (_ => true);
         this.availableWhen = availableWhen ?? ((_, _) => true);
+        this.pageToggle = pageToggle;
         this.perform = perform;
     }
 
@@ -305,6 +316,9 @@ public sealed partial class ShortcutCommand {
         ArgumentNullException.ThrowIfNull(facts);
         return availableWhen(facts, page);
     }
+
+    /// The command's live toggle presentation, when the platform uses it.
+    internal CommandPageToggle? PageToggle(DevicePlatform platform, CommandPageFacts? page) => pageToggle?.Invoke(platform, page);
 
     /// Runs the command within `execution`.
     internal void Perform(CommandExecution execution) => perform(execution);
