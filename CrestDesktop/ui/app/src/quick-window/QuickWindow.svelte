@@ -9,6 +9,7 @@
     import EmbeddedPage from "../shell/EmbeddedPage.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
+    import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import WindowControls from "../shell/WindowControls.svelte";
@@ -106,6 +107,16 @@
     </header>
     <div class="quick-page">
         <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {#if model.shareSources.offer}
+            {#key model.shareSources.offer.shareId}
+                <ShareSourcePicker
+                    {session}
+                    sources={model.shareSources}
+                    offer={model.shareSources.offer}
+                    shownPageId={() => model.pageId}
+                />
+            {/key}
+        {/if}
     </div>
     <div class="quick-overlay">
         <Notices shell={model.shell} core={session.core} />

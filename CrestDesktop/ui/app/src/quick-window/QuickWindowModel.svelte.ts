@@ -29,6 +29,7 @@ import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -72,6 +73,7 @@ export class QuickWindowModel {
     public readonly session: Session;
     public readonly request: QuickWindowRequest;
     public readonly shell: ShellTransport;
+    public readonly shareSources: WindowShareSources;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -186,6 +188,8 @@ export class QuickWindowModel {
         // Boot opens a Quick Window's session only with its request and inside Crest's shell.
         if (!request || !shell) throw new Error("A Quick Window opens only inside Crest, with what it shows.");
         this.session = session;
+        this.shareSources = new WindowShareSources(session);
+        this.shareSources.hearQuickWindow();
         this.request = request;
         this.shell = shell;
         this.spaceId = request.spaceId;

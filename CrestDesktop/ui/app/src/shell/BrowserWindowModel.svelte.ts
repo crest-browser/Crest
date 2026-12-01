@@ -33,6 +33,7 @@ import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 import { ProtectedMediaNotices } from "./ProtectedMediaNotices.svelte";
 import { PutAwayPages } from "./PutAwayPages.svelte";
 import { WindowQuestions } from "./questions/WindowQuestions.svelte";
+import { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
@@ -111,6 +112,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** The bars the engine raised over the window's pages. */
     public readonly infoBars: WindowInfoBars;
+    public readonly shareSources: WindowShareSources;
 
     /** The find sessions owned by this window. */
     public readonly finds: WindowFindPages;
@@ -284,6 +286,7 @@ export class BrowserWindowModel implements CardHost {
         );
         const processFailures = new WindowProcessFailures(opened);
         const infoBars = new WindowInfoBars(opened);
+        this.shareSources = new WindowShareSources(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a
@@ -337,7 +340,11 @@ export class BrowserWindowModel implements CardHost {
                 );
             },
         });
-        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [processFailures, infoBars]);
+        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
+            processFailures,
+            infoBars,
+            this.shareSources,
+        ]);
         new ProtectedMediaNotices(opened, projection, windowPeek);
 
         this.downloads = downloads;
