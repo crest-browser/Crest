@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    type CommandContext,
     type CopiedLink,
     type ExtensionAction,
     PageExtensions,
@@ -18,6 +19,7 @@ import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
+import { WindowCommands } from "../WindowCommands";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteCertificate, type SiteCertificateSource } from "./SiteCertificate.svelte";
 import { SiteControlsRequests } from "./SiteControlsRequests.svelte";
@@ -282,6 +284,11 @@ export class SiteControlsPopover {
         this.qrLink = null;
     }
 
+    /** The address field's page as the window's existing page commands see it. */
+    public context(pageId: string): CommandContext | null {
+        return WindowCommands.of(this.session)?.context.forPage(pageId) ?? null;
+    }
+
     /** The query the open surface keeps current while it is mounted. */
     public question(): SiteControls | null {
         return this.pageId
@@ -289,6 +296,7 @@ export class SiteControlsPopover {
                   windowId: this.session.windowId,
                   pageId: this.pageId,
                   hasCertificate: this.certificate.hasCertificate,
+                  pageFacts: this.context(this.pageId)?.pageFacts ?? null,
               })
             : null;
     }

@@ -105,6 +105,7 @@ public sealed class SiteControlAction {
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
         symbol: "arrow.clockwise.circle", supportedOn: platform => platform.SupportsDeveloperTools,
         showsOnlyWhenAvailable: true, keepsSiteControlsOpen: true,
+        isAvailable: run => run.PageAllows(facts => facts.IsDeveloperModeEnabled, defaultWhenAbsent: false),
         perform: run => {
             if (run.PageAllows(facts => facts.IsDeveloperModeEnabled)) run.Perform(ShortcutCommand.ClearSiteCookies);
         });
@@ -197,6 +198,7 @@ public sealed class SiteControlAction {
 
     private readonly Func<DevicePlatform, bool> supportedOn;
     private readonly Action<CommandExecution> perform;
+    private readonly Func<CommandExecution, bool> isAvailable;
 
     #endregion
 
@@ -206,7 +208,7 @@ public sealed class SiteControlAction {
         ShortcutCommand? command = null, string? onTitle = null, string? onShortTitle = null, string? onSymbol = null,
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, Action<CommandExecution>? perform = null,
-        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false) {
+        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandExecution, bool>? isAvailable = null) {
         Name = name;
         Group = group;
         Title = title;
@@ -222,6 +224,7 @@ public sealed class SiteControlAction {
         Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
+        this.isAvailable = isAvailable ?? (run => run.CommandPage is { HasDocument: true });
         this.perform = perform ?? (command is not null ? run => run.Perform(command) : _ => { });
     }
 
@@ -244,6 +247,8 @@ public sealed class SiteControlAction {
             && (Command?.IsOffered(platform, supports) ?? true)
             && (RequiredCapability is not { } required || supports(required));
     }
+
+    internal bool IsAvailable(CommandExecution execution) => isAvailable(execution);
 
     /// Performs the action within `execution`.
     internal void Perform(CommandExecution execution) => perform(execution);

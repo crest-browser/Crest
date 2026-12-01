@@ -73,11 +73,59 @@ public sealed class SiteControlLabel {
     public static readonly SiteControlLabel PermissionWaiting = new(name: "permissionWaiting",
         text: "Site Controls, permission request waiting");
 
+    public static readonly SiteControlLabel Connection = new(name: "connection", text: "Connection");
+    public static readonly SiteControlLabel SiteData = new(name: "siteData", text: "Site Data");
+    public static readonly SiteControlLabel Downloads = new(name: "downloads", text: "Downloads");
+    public static readonly SiteControlLabel MoreActions = new(name: "moreActions", text: "More Actions");
+    public static readonly SiteControlLabel EditActions = new(name: "editActions", text: "Edit Actions");
+    public static readonly SiteControlLabel ResetActions = new(name: "resetActions", text: "Reset to Default");
+    public static readonly SiteControlLabel SavedOnDevice = new(name: "savedOnDevice", text: "Saved on this device.");
+    public static readonly SiteControlLabel ShowAllDownloads = new(name: "showAllDownloads", text: "Show All Downloads");
+    public static readonly SiteControlLabel DownloadsInProgress = new(name: "downloadsInProgress", text: "%@ in progress");
+    public static readonly SiteControlLabel NewDownloads = new(name: "newDownloads", text: "%@ new downloads");
+    public static readonly SiteControlLabel InSpace = new(name: "inSpace", text: "In %@");
+    public static readonly SiteControlLabel OpenThisPageIn = new(name: "openThisPageIn", text: "Open This Page in");
+    public static readonly SiteControlLabel OpenInAnotherSpace = new(name: "openInAnotherSpace", text: "Open This Page in Another Space");
+    public static readonly SiteControlLabel Zoom = new(name: "zoom", text: "Zoom");
+    public static readonly SiteControlLabel PageZoom = new(name: "pageZoom", text: "Page Zoom");
+    public static readonly SiteControlLabel Back = new(name: "back", text: "Back");
+    public static readonly SiteControlLabel SelectSlot = new(name: "selectSlot", text: "Select slot %@");
+    public static readonly SiteControlLabel InSlot = new(name: "inSlot", text: "In slot %@");
+    public static readonly SiteControlLabel PutInSlot = new(name: "putInSlot", text: "Put %@ in slot %@");
+    public static readonly SiteControlLabel RemoveAction = new(name: "removeAction", text: "Remove %@ from the top actions");
+    public static readonly SiteControlLabel BlockingLevel = new(name: "blockingLevel", text: "Blocking Level");
+    public static readonly SiteControlLabel BlockingInSpace = new(name: "blockingInSpace", text: "Saved in %@. Other Spaces decide for themselves.");
+    public static readonly SiteControlLabel ClearsSignIn = new(name: "clearsSignIn", text: "Signs you out of this site");
+
+    public static readonly SiteControlLabel Actions = new(name: "actions", text: "Actions");
+    public static readonly SiteControlLabel Edit = new(name: "edit", text: "Edit");
+    public static readonly SiteControlLabel EditTopActions = new(name: "editTopActions", text: "Edit Top Actions");
+    public static readonly SiteControlLabel EditActionsHint = new(name: "editActionsHint",
+        text: "Drag actions in, out and along the row, or choose a slot and then an action.");
+    public static readonly SiteControlLabel SpaceChip = new(name: "spaceChip", text: "%@ Space");
+    public static readonly SiteControlLabel MoveLeft = new(name: "moveLeft", text: "Move Left");
+    public static readonly SiteControlLabel MoveRight = new(name: "moveRight", text: "Move Right");
+    public static readonly SiteControlLabel RemoveFromActions = new(name: "removeFromActions", text: "Remove from Actions");
+    public static readonly SiteControlLabel ReplaceWith = new(name: "replaceWith", text: "Replace With");
+
+    public static readonly SiteControlLabel Custom = new(name: "custom", text: "Custom");
+    public static readonly SiteControlLabel HiddenByYou = new(name: "hiddenByYou", text: "Hidden by you");
+    public static readonly SiteControlLabel BlockedOn = new(name: "blockedOn", text: "Blocked on %@");
+    public static readonly SiteControlLabel AllowedOn = new(name: "allowedOn", text: "Allowed on %@");
+    public static readonly SiteControlLabel Allowed = new(name: "allowed", text: "%@ allowed");
+    public static readonly SiteControlLabel Blocked = new(name: "blocked", text: "%@ blocked");
+
+    public static readonly SiteControlLabel Done = new(name: "done", text: "Done");
+
     /// Every label in its stable wire order.
     public static IReadOnlyList<SiteControlLabel> All { get; } = [
         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
         ConnectionSecure, ConnectionNotSecure, ConnectionUnconfirmed, InstallExtension, Allow, AllowPopups, AllowPopupsHint, NoticeAndControls,
-        Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting
+        Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting, Connection, SiteData, Downloads, MoreActions,
+        EditActions, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
+        OpenInAnotherSpace, Zoom, PageZoom, Back, SelectSlot, InSlot, PutInSlot, RemoveAction, BlockingLevel, BlockingInSpace, ClearsSignIn,
+        Actions, Edit, EditTopActions, EditActionsHint, SpaceChip, MoveLeft, MoveRight, RemoveFromActions, ReplaceWith,
+        Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done
     ];
 
     #endregion

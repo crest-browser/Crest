@@ -13,7 +13,7 @@ internal sealed partial class Device {
 
     internal SiteControlTopActions SiteControlTopActions {
         get {
-            lock (gate) return chosenSiteControlTopActions ?? SiteControlTopActions.Default;
+            lock (gate) return chosenSiteControlTopActions ?? SiteControlTopActions.DefaultsFor(Platform);
         }
     }
 
@@ -25,7 +25,7 @@ internal sealed partial class Device {
     /// choice, and publishes them when they changed.
     internal void ReviseSiteControlTopActions(ChangeFeed changes, Func<SiteControlTopActions, SiteControlTopActions> revise) {
         lock (gate) {
-            var current = chosenSiteControlTopActions ?? SiteControlTopActions.Default;
+            var current = chosenSiteControlTopActions ?? SiteControlTopActions.DefaultsFor(Platform);
             var revised = revise(current);
             if (revised.Equals(current)) return;
             chosenSiteControlTopActions = revised;
@@ -41,8 +41,8 @@ internal sealed partial class Device {
             if (chosenSiteControlTopActions is not { } chosen) return;
             chosenSiteControlTopActions = null;
             storage?.EnqueueDevice(Records());
-            if (!chosen.Equals(SiteControlTopActions.Default))
-                changes.Publish(new SiteControlTopActionsChanged(SiteControlTopActions.Default));
+            if (!chosen.Equals(SiteControlTopActions.DefaultsFor(Platform)))
+                changes.Publish(new SiteControlTopActionsChanged(SiteControlTopActions.DefaultsFor(Platform)));
         }
     }
 

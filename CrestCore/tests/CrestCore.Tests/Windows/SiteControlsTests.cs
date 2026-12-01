@@ -33,6 +33,7 @@ public sealed partial class BrowserContractsTests {
             new SetPageBlocking(Target: answer.Target, Blocks: false),
             new AcceptSiteControl(Target: answer.Target),
             new CopySiteControlLink(Target: answer.Target),
+            new PerformSiteControlAction(SiteControlAction.CopyLink, context, answer.Target),
             answer.DataActions[0].Request with { RequestId = Guid.NewGuid() },
             new ChooseMenuEntry(Choice: choice, Context: context)
         ];
@@ -94,11 +95,12 @@ public sealed partial class BrowserContractsTests {
     public void WindowsSiteControlsShareTheCurrentCleanedLink() {
         using var host = new SiteControlsHost();
         host.Navigate("https://news.example/?utm_source=fixture");
-        var share = Assert.Single(host.Read().Actions.OfType<SiteControlCommitButton>()
-            .Select(button => button.Control.Action).OfType<SettingsImmediateCommit>()
-            .Select(commit => commit.Intent).OfType<PerformSiteControlAction>());
+        var panel = host.Read();
+        var share = Assert.Single(panel.Actions, row => row.Action == SiteControlAction.Share);
+        Assert.True(share.IsAvailable);
 
-        var requested = Assert.Single(host.App.Send(share).OfType<PlatformActionRequested>());
+        var requested = Assert.Single(host.App.Send(new PerformSiteControlAction(share.Action, host.Context, panel.Target))
+            .OfType<PlatformActionRequested>());
         Assert.Equal(host.Window, requested.WindowId);
         var page = Assert.IsType<ShareHostPage>(requested.Action);
         Assert.Equal(host.Page, page.PageId);
@@ -170,6 +172,59 @@ public sealed partial class BrowserContractsTests {
 
         Assert.NotEmpty(changes.OfType<PageChanged>());
         Assert.All(changes.OfType<PageChanged>(), change => Assert.Null(change.Page.SiteControlDocument));
+    }
+
+    /// Windows reads the stored order and lists the actions its engine offers.
+    [Fact]
+    public void SiteControlsReadsTheDevicesEditableActionOrder() {
+        using var host = new SiteControlsHost();
+        var defaults = host.Read();
+        Assert.Contains(defaults.Actions, row => row.Action == SiteControlAction.Share);
+        Assert.DoesNotContain(defaults.Navigation.ActionList.Editor.SelectMany(section => section.Actions),
+            row => row.Action == SiteControlAction.ShowTranslationControls);
+
+        var moved = host.App.Send(new MoveSiteControlTopAction(SiteControlAction.ShowQRCode, 0));
+        Refreshes<SiteControlTopActionsChanged>(moved);
+        var revised = host.Read();
+        Assert.Equal(SiteControlAction.ShowQRCode, revised.Actions[0].Action);
+        Assert.DoesNotContain(revised.Navigation.ActionList.More.SelectMany(section => section.Actions),
+            row => row.Action == SiteControlAction.ShowQRCode);
+        host.App.Send(new ResetSiteControlTopActions());
+        Assert.Equal(defaults.Actions, host.Read().Actions);
+    }
+
+    /// The Space menu stays bound to the document and an available Space of its workspace.
+    [Fact]
+    public void TheSpaceMenuOpensAQuickWindowForTheAcceptedDocument() {
+        using var host = new SiteControlsHost(hostsTab: true);
+        var menu = Assert.IsType<SiteControlSpaceMenu>(host.Read().Navigation.Space?.Menu);
+        var row = Assert.Single(host.App.Query(menu).Rows.OfType<MenuActionRow>());
+        var choice = Assert.IsType<SiteControlSpaceChoice>(row.Choice);
+        var changes = host.App.Send(new ChooseMenuEntry(choice, host.Context));
+        Assert.Equal(new OpenQuickWindow(choice.SpaceId, "https://news.example/"),
+            Assert.Single(changes.OfType<PlatformActionRequested>()).Action);
+
+        host.Navigate("https://news.example/next");
+        Assert.Empty(host.App.Query(menu).Rows);
+        Assert.Empty(host.App.Send(new ChooseMenuEntry(choice, host.Context)).OfType<PlatformActionRequested>());
+    }
+
+    /// One Space's Site Controls shows the downloads of its profile, newest first.
+    [Fact]
+    public void SiteControlsDoesNotReturnAnotherProfilesDownloads() {
+        using var host = new SiteControlsHost();
+        var profile = host.App.Pages.Hosted(host.Page)!.ProfileId;
+        var otherProfile = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        for (int index = 0; index < 7; index++)
+            host.App.Send(new BeginDownload(Guid.NewGuid(), profile, $"item-{index}.txt", now.AddSeconds(index), IsAcknowledged: false));
+        var foreign = Guid.NewGuid();
+        host.App.Send(new BeginDownload(foreign, otherProfile, "other.txt", now.AddSeconds(8), IsAcknowledged: false));
+
+        var downloads = host.Read().Navigation.Downloads;
+        Assert.Equal(Enumerable.Range(1, 6).Reverse().Select(index => $"item-{index}.txt"),
+            downloads.Recent.Select(download => download.Filename));
+        Assert.DoesNotContain(downloads.Recent, download => download.Id == foreign);
     }
 
     /// The first panel answer is complete and tracks real ledger and document changes.
@@ -468,7 +523,7 @@ public sealed partial class BrowserContractsTests {
 
         #region Constructors
 
-        internal SiteControlsHost(DevicePlatform? platform = null) {
+        internal SiteControlsHost(DevicePlatform? platform = null, bool hostsTab = false) {
             App = new CrestApp(new AppConfiguration(StorageDirectory: null, Platform: platform ?? DevicePlatform.Windows));
             Binding = new RecordingEngine();
             Engine = App.RegisterEngine(new EngineRegistration(Kind: EngineKind.Chromium,
@@ -480,7 +535,13 @@ public sealed partial class BrowserContractsTests {
             Page = Guid.NewGuid();
             App.Send(new OpenWindow(WindowId: Window, WorkspaceId: Workspace, Saved: false, CopyingWindowId: null,
                 ShowingSpaceId: Space, ShowingTabs: [], RestoresTabs: true));
-            App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: null, WindowId: Window));
+            Guid? tab = null;
+            if (hostsTab) {
+                tab = Guid.NewGuid();
+                App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
+                    TabPlacement.Current, AfterTabId: null, Shows: true));
+            }
+            App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));
             App.Drain();
             Navigate("https://news.example/");

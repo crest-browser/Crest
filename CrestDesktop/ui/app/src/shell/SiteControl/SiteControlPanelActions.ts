@@ -1,13 +1,16 @@
 import {
     ClearPageSiteData,
     type CopiedLink,
+    PerformCommand,
+    PerformSiteControlAction,
     ReloadPage,
+    SettingsDestination,
+    type ShortcutCommand,
     type SiteBlockingReading,
-    type SiteControlButton,
+    type SiteControlActionReading,
     type SiteControlDataAction,
     type SiteControlTarget,
     type StoreListingInstall,
-    visitSiteControlButton,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
@@ -18,7 +21,6 @@ import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
-import { SiteControlQuickAction } from "./SiteControlQuickAction";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
 /** Performs the panel's typed controls while keeping native effects on their accepted document. */
@@ -42,10 +44,27 @@ export class SiteControlPanelActions {
 
     // #region Actions - Controls
 
-    /** Runs a tile's core-selected action once the panel closes. */
-    public press(button: SiteControlButton, target: SiteControlTarget): void {
+    /** Runs a catalog action for the document which offered it. */
+    public press(reading: SiteControlActionReading, target: SiteControlTarget): void {
+        const context = this.popover.context(target.pageId);
+        if (!context || !reading.isAvailable) return;
+        if (!reading.action.keepsSiteControlsOpen) this.popover.close();
+        void this.session.core.sendQuietly(PerformSiteControlAction({ action: reading.action, context, target }));
+    }
+
+    /** Runs a command belonging to the current page's controls. */
+    public command(command: ShortcutCommand, target: SiteControlTarget, closes = false): void {
+        const core = this.session.core;
+        const context = this.popover.context(target.pageId);
+        if (!context || !new AcceptedSiteAction(core, target).isCurrent) return;
+        if (closes) this.popover.close();
+        void core.sendQuietly(PerformCommand({ command, context }));
+    }
+
+    /** Opens Settings on the existing content blocking page. */
+    public blockingSettings(): void {
         this.popover.close();
-        void visitSiteControlButton(button, new SiteControlQuickAction(this.session, target));
+        WindowSettings.of(this.session)?.openPage(SettingsDestination.adBlocking);
     }
 
     /** Changes the ledger, then reloads the exact document the switch was drawn for. */

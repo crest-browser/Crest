@@ -11,6 +11,7 @@ import { type ActionPresentation, type ExtensionActionContext, ExtensionActions 
 interface SiteExtensionContext extends ExtensionActionContext {
     readonly space: SpaceState;
     readonly hasInstall: boolean;
+    readonly expanded: boolean;
 }
 
 // #endregion
@@ -39,7 +40,9 @@ export class SiteExtensions {
 
     /** Whether some actions do not fit in the one row. */
     public get hasMore(): boolean {
-        return this.actions.onPage.length + Number(this.input.hasInstall) > SiteExtensions.columns;
+        return (
+            !this.input.expanded && this.actions.onPage.length + Number(this.input.hasInstall) > SiteExtensions.columns
+        );
     }
 
     /** How many actions remain after the preview tiles. */

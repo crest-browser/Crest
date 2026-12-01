@@ -1,3 +1,5 @@
+import { SvelteMap } from "svelte/reactivity";
+
 import { ZoomPage } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
@@ -21,7 +23,7 @@ export class PageZoom {
     // #region Variables
 
     private readonly core: CrestCore;
-    private readonly factors = new Map<string, number>();
+    private readonly factors = new SvelteMap<string, number>();
 
     // #endregion
 

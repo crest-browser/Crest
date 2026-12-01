@@ -455,7 +455,7 @@ extension SetupRoom {
 extension SiteControls {
     func isRefreshed(by change: Change) -> Bool {
         switch change {
-        case .enginesChanged, .filterListsChanged, .pageChanged, .pageRemoved, .siteContentBlockingChanged, .sitePermissionsChanged, .spaceLockChanged, .spaceSettingsChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        case .downloadUpdated, .downloadsRemoved, .enginesChanged, .filterListsChanged, .pageChanged, .pageRemoved, .shortcutsChanged, .siteContentBlockingChanged, .siteControlTopActionsChanged, .sitePermissionsChanged, .spaceLockChanged, .spaceSettingsChanged, .windowChanged, .windowClosed, .workspaceChanged: true
         default: false
         }
     }
@@ -2603,6 +2603,8 @@ enum MenuChoice: Equatable, Sendable {
     case shortcutMenuChoice(ShortcutMenuChoice)
     case shortcutPreferenceChoice(ShortcutPreferenceChoice)
     case siteControlPermissionChoice(SiteControlPermissionChoice)
+    case siteControlSlotChoice(SiteControlSlotChoice)
+    case siteControlSpaceChoice(SiteControlSpaceChoice)
     case sitePermissionChoice(SitePermissionChoice)
     case spaceMenuChoice(SpaceMenuChoice)
     case splitGroupMenuChoice(SplitGroupMenuChoice)
@@ -3269,34 +3271,6 @@ enum SidebarLandingPlace: Equatable, Sendable {
     case sidebarSpaceTile(SidebarSpaceTile)
     case sidebarSplitSlot(SidebarSplitSlot)
     case sidebarTabCentre(SidebarTabCentre)
-}
-
-/// A `SiteControlButton` value carried by the core.
-enum SiteControlButton: Sendable {
-    case siteControlCommitButton(SiteControlCommitButton)
-    case siteControlInspectButton(SiteControlInspectButton)
-    case siteControlReloadButton(SiteControlReloadButton)
-}
-
-/// Visits each case of `SiteControlButton` and returns a value, one method per member so
-/// a member added in the core fails to compile until every platform handles it.
-@MainActor
-protocol SiteControlButtonVisitor<Result> {
-    associatedtype Result
-    func siteControlCommitButton(_ value: SiteControlCommitButton) -> Result
-    func siteControlInspectButton(_ value: SiteControlInspectButton) -> Result
-    func siteControlReloadButton(_ value: SiteControlReloadButton) -> Result
-}
-
-extension SiteControlButton {
-    /// Forwards this value to the matching method on `visitor`.
-    @MainActor func visit<V: SiteControlButtonVisitor>(with visitor: V) -> V.Result {
-        switch self {
-        case .siteControlCommitButton(let value): visitor.siteControlCommitButton(value)
-        case .siteControlInspectButton(let value): visitor.siteControlInspectButton(value)
-        case .siteControlReloadButton(let value): visitor.siteControlReloadButton(value)
-        }
-    }
 }
 
 /// A `SpaceLookEdit` value carried by the core.
@@ -10037,6 +10011,7 @@ struct PerformPracticeAction: Intent, SessionIntent, Equatable, Sendable {
 struct PerformSiteControlAction: Intent, Equatable, Sendable {
     let action: SiteControlAction
     let context: CommandContext
+    let target: SiteControlTarget?
 }
 
 struct PerformStandardMenuAction: Equatable, Sendable {
@@ -12208,14 +12183,47 @@ struct SiteContentBlockingChanged: CoreChange, Equatable, Sendable {
     let sites: [SiteContentBlocking]
 }
 
-struct SiteControlCommitButton: Sendable {
-    let control: SettingsActionControl
+struct SiteControlActionList: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let more: [SiteControlActionSection]
+    let editor: [SiteControlActionSection]
+    let maximumSlots: Int
+}
+
+struct SiteControlActionReading: Equatable, Sendable {
+    let action: SiteControlAction
+    let title: String
+    let shortTitle: String
+    let symbol: String
+    let isAvailable: Bool
+    let isOn: Bool
+    let keys: KeyCombination?
+}
+
+struct SiteControlActionSection: Equatable, Sendable {
+    let group: SiteControlActionGroup
+    let actions: [SiteControlActionReading]
+}
+
+struct SiteControlBlockingBadge: Equatable, Sendable {
+    let title: String
+    let symbol: String
+    let isActive: Bool
+}
+
+struct SiteControlBlockingPage: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let detail: String
+    let level: String
+    let badges: [SiteControlBlockingBadge]
+    let actions: [SiteControlActionReading]
 }
 
 struct SiteControlDataAction: Equatable, Sendable {
     let title: String
     let symbol: String?
     let request: ClearPageSiteData
+    let subtitle: SiteControlLabel?
 }
 
 struct SiteControlDocument: Equatable, Sendable {
@@ -12228,8 +12236,35 @@ struct SiteControlDocument: Equatable, Sendable {
     let listingExtensionID: String?
 }
 
-struct SiteControlInspectButton: Sendable {
-    let control: SettingsActionControl
+struct SiteControlDownloadReading: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let filename: String
+    let phase: DownloadPhase
+    let percentage: Int?
+}
+
+struct SiteControlDownloads: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let spaceName: String
+    let recent: [SiteControlDownloadReading]
+}
+
+struct SiteControlNavigation: Equatable, Sendable {
+    let space: SiteControlSpace?
+    let connection: SiteControlPageLink?
+    let extensions: SiteControlPageLink?
+    let blocking: SiteControlBlockingPage?
+    let zoom: SiteControlZoom?
+    let rootPages: [SiteControlPageLink]
+    let downloads: SiteControlDownloads
+    let actionList: SiteControlActionList
+}
+
+struct SiteControlPageLink: Equatable, Sendable {
+    let title: SiteControlLabel
+    let symbol: String
+    let value: String?
+    let host: String?
 }
 
 struct SiteControlPermissionChoice: Equatable, Sendable {
@@ -12237,8 +12272,37 @@ struct SiteControlPermissionChoice: Equatable, Sendable {
     let choice: SitePermissionChoice
 }
 
-struct SiteControlReloadButton: Sendable {
-    let control: SettingsActionControl
+struct SiteControlSlotChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let slot: Int
+    let expected: SiteControlAction
+    let edit: SiteControlSlotEdit
+    let replacement: SiteControlAction?
+}
+
+struct SiteControlSlotMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
+    let slot: Int
+    let expected: SiteControlAction
+}
+
+struct SiteControlSpace: Equatable, Sendable {
+    let name: String
+    let icon: MenuIcon
+    let menu: SiteControlSpaceMenu?
+}
+
+struct SiteControlSpaceChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let spaceID: UUID
+}
+
+struct SiteControlSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
 }
 
 struct SiteControlTarget: Equatable, Sendable {
@@ -12262,12 +12326,20 @@ struct SiteControlTopActionsChanged: CoreChange, Equatable, Sendable {
     let topActions: SiteControlTopActions
 }
 
+struct SiteControlZoom: Equatable, Sendable {
+    let percentage: Int
+    let canZoomOut: Bool
+    let canReset: Bool
+    let canZoomIn: Bool
+}
+
 struct SiteControls: Query, Equatable, Sendable {
     typealias Answer = SiteControlsContent
 
     let windowID: UUID
     let pageID: UUID
     let hasCertificate: Bool
+    let pageFacts: CommandPageFacts?
 }
 
 struct SiteControlsContent: Sendable {
@@ -12277,10 +12349,11 @@ struct SiteControlsContent: Sendable {
     let connection: SiteConnectionReading
     let blocking: SiteBlockingReading?
     let permissions: [PanelPermissionReading]
-    let actions: [SiteControlButton]
+    let actions: [SiteControlActionReading]
     let dataActions: [SiteControlDataAction]
     let install: StoreListingInstall?
     let showsExtensions: Bool
+    let navigation: SiteControlNavigation
 }
 
 struct SiteControlsPermissionMenu: Query, Equatable, Sendable {
@@ -22894,6 +22967,9 @@ struct DesignLayout: Hashable, Sendable {
     static let peekDestinationWidth = DesignLayout(tag: 71, name: "peekDestinationWidth", points: 206)
     static let peekControlGap = DesignLayout(tag: 72, name: "peekControlGap", points: 10)
     static let peekCardRadius = DesignLayout(tag: 73, name: "peekCardRadius", points: 15)
+    static let siteControlsActionHeight = DesignLayout(tag: 74, name: "siteControlsActionHeight", points: 46)
+    static let siteControlsRowHeight = DesignLayout(tag: 75, name: "siteControlsRowHeight", points: 32)
+    static let siteControlsChipHeight = DesignLayout(tag: 76, name: "siteControlsChipHeight", points: 24)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22969,7 +23045,10 @@ struct DesignLayout: Hashable, Sendable {
         peekControlHeight,
         peekDestinationWidth,
         peekControlGap,
-        peekCardRadius
+        peekCardRadius,
+        siteControlsActionHeight,
+        siteControlsRowHeight,
+        siteControlsChipHeight
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -43319,7 +43398,7 @@ struct SidebarSpacing: Hashable, Sendable {
 }
 
 /// The members of the core's `SiteControlAction`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `supportedOn`, `perform`.
+/// Core-only behavior, not emitted: `supportedOn`, `perform`, `isAvailable`.
 struct SiteControlAction: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -44185,6 +44264,125 @@ struct SiteControlLabel: Hashable, Sendable {
         name: "permissionWaiting",
         text: LocalizedStringResource("Site Controls, permission request waiting")
     )
+    static let connection = SiteControlLabel(tag: 22, name: "connection", text: LocalizedStringResource("Connection"))
+    static let siteData = SiteControlLabel(tag: 23, name: "siteData", text: LocalizedStringResource("Site Data"))
+    static let downloads = SiteControlLabel(tag: 24, name: "downloads", text: LocalizedStringResource("Downloads"))
+    static let moreActions = SiteControlLabel(
+        tag: 25,
+        name: "moreActions",
+        text: LocalizedStringResource("More Actions")
+    )
+    static let editActions = SiteControlLabel(
+        tag: 26,
+        name: "editActions",
+        text: LocalizedStringResource("Edit Actions")
+    )
+    static let resetActions = SiteControlLabel(
+        tag: 27,
+        name: "resetActions",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let savedOnDevice = SiteControlLabel(
+        tag: 28,
+        name: "savedOnDevice",
+        text: LocalizedStringResource("Saved on this device.")
+    )
+    static let showAllDownloads = SiteControlLabel(
+        tag: 29,
+        name: "showAllDownloads",
+        text: LocalizedStringResource("Show All Downloads")
+    )
+    static let downloadsInProgress = SiteControlLabel(
+        tag: 30,
+        name: "downloadsInProgress",
+        text: LocalizedStringResource("%@ in progress")
+    )
+    static let newDownloads = SiteControlLabel(
+        tag: 31,
+        name: "newDownloads",
+        text: LocalizedStringResource("%@ new downloads")
+    )
+    static let inSpace = SiteControlLabel(tag: 32, name: "inSpace", text: LocalizedStringResource("In %@"))
+    static let openThisPageIn = SiteControlLabel(
+        tag: 33,
+        name: "openThisPageIn",
+        text: LocalizedStringResource("Open This Page in")
+    )
+    static let openInAnotherSpace = SiteControlLabel(
+        tag: 34,
+        name: "openInAnotherSpace",
+        text: LocalizedStringResource("Open This Page in Another Space")
+    )
+    static let zoom = SiteControlLabel(tag: 35, name: "zoom", text: LocalizedStringResource("Zoom"))
+    static let pageZoom = SiteControlLabel(tag: 36, name: "pageZoom", text: LocalizedStringResource("Page Zoom"))
+    static let back = SiteControlLabel(tag: 37, name: "back", text: LocalizedStringResource("Back"))
+    static let selectSlot = SiteControlLabel(
+        tag: 38,
+        name: "selectSlot",
+        text: LocalizedStringResource("Select slot %@")
+    )
+    static let inSlot = SiteControlLabel(tag: 39, name: "inSlot", text: LocalizedStringResource("In slot %@"))
+    static let putInSlot = SiteControlLabel(
+        tag: 40,
+        name: "putInSlot",
+        text: LocalizedStringResource("Put %@ in slot %@")
+    )
+    static let removeAction = SiteControlLabel(
+        tag: 41,
+        name: "removeAction",
+        text: LocalizedStringResource("Remove %@ from the top actions")
+    )
+    static let blockingLevel = SiteControlLabel(
+        tag: 42,
+        name: "blockingLevel",
+        text: LocalizedStringResource("Blocking Level")
+    )
+    static let blockingInSpace = SiteControlLabel(
+        tag: 43,
+        name: "blockingInSpace",
+        text: LocalizedStringResource("Saved in %@. Other Spaces decide for themselves.")
+    )
+    static let clearsSignIn = SiteControlLabel(
+        tag: 44,
+        name: "clearsSignIn",
+        text: LocalizedStringResource("Signs you out of this site")
+    )
+    static let actions = SiteControlLabel(tag: 45, name: "actions", text: LocalizedStringResource("Actions"))
+    static let edit = SiteControlLabel(tag: 46, name: "edit", text: LocalizedStringResource("Edit"))
+    static let editTopActions = SiteControlLabel(
+        tag: 47,
+        name: "editTopActions",
+        text: LocalizedStringResource("Edit Top Actions")
+    )
+    static let editActionsHint = SiteControlLabel(
+        tag: 48,
+        name: "editActionsHint",
+        text: LocalizedStringResource("Drag actions in, out and along the row, or choose a slot and then an action.")
+    )
+    static let spaceChip = SiteControlLabel(tag: 49, name: "spaceChip", text: LocalizedStringResource("%@ Space"))
+    static let moveLeft = SiteControlLabel(tag: 50, name: "moveLeft", text: LocalizedStringResource("Move Left"))
+    static let moveRight = SiteControlLabel(tag: 51, name: "moveRight", text: LocalizedStringResource("Move Right"))
+    static let removeFromActions = SiteControlLabel(
+        tag: 52,
+        name: "removeFromActions",
+        text: LocalizedStringResource("Remove from Actions")
+    )
+    static let replaceWith = SiteControlLabel(
+        tag: 53,
+        name: "replaceWith",
+        text: LocalizedStringResource("Replace With")
+    )
+    static let custom = SiteControlLabel(tag: 54, name: "custom", text: LocalizedStringResource("Custom"))
+    static let hiddenByYou = SiteControlLabel(
+        tag: 55,
+        name: "hiddenByYou",
+        text: LocalizedStringResource("Hidden by you")
+    )
+    static let blockedOn = SiteControlLabel(tag: 56, name: "blockedOn", text: LocalizedStringResource("Blocked on %@"))
+    static let allowedOn = SiteControlLabel(tag: 57, name: "allowedOn", text: LocalizedStringResource("Allowed on %@"))
+    static let allowed = SiteControlLabel(tag: 58, name: "allowed", text: LocalizedStringResource("%@ allowed"))
+    static let blocked = SiteControlLabel(tag: 59, name: "blocked", text: LocalizedStringResource("%@ blocked"))
+    static let done = SiteControlLabel(tag: 60, name: "done", text: LocalizedStringResource("Done"))
 
     static let all: [SiteControlLabel] = [
         controls,
@@ -44208,7 +44406,46 @@ struct SiteControlLabel: Hashable, Sendable {
         noExtensionActions,
         pinExtension,
         unpinExtension,
-        permissionWaiting
+        permissionWaiting,
+        connection,
+        siteData,
+        downloads,
+        moreActions,
+        editActions,
+        resetActions,
+        savedOnDevice,
+        showAllDownloads,
+        downloadsInProgress,
+        newDownloads,
+        inSpace,
+        openThisPageIn,
+        openInAnotherSpace,
+        zoom,
+        pageZoom,
+        back,
+        selectSlot,
+        inSlot,
+        putInSlot,
+        removeAction,
+        blockingLevel,
+        blockingInSpace,
+        clearsSignIn,
+        actions,
+        edit,
+        editTopActions,
+        editActionsHint,
+        spaceChip,
+        moveLeft,
+        moveRight,
+        removeFromActions,
+        replaceWith,
+        custom,
+        hiddenByYou,
+        blockedOn,
+        allowedOn,
+        allowed,
+        blocked,
+        done
     ]
 
     static func named(_ name: String?) -> SiteControlLabel? {
@@ -44230,6 +44467,93 @@ struct SiteControlLabel: Hashable, Sendable {
         init(name: String, text: LocalizedStringResource) {
             self.name = name
             self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SiteControlSlotEdit`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `apply`.
+struct SiteControlSlotEdit: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: SiteControlLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var opensEditor: Bool { facts.opensEditor }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: SiteControlLabel, symbol: String, opensEditor: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, opensEditor: opensEditor)
+    }
+
+    static let replace = SiteControlSlotEdit(
+        tag: 0,
+        name: "replace",
+        label: SiteControlLabel.replaceWith,
+        symbol: "arrow.left.arrow.right",
+        opensEditor: false
+    )
+    static let moveLeft = SiteControlSlotEdit(
+        tag: 1,
+        name: "moveLeft",
+        label: SiteControlLabel.moveLeft,
+        symbol: "arrow.left",
+        opensEditor: false
+    )
+    static let moveRight = SiteControlSlotEdit(
+        tag: 2,
+        name: "moveRight",
+        label: SiteControlLabel.moveRight,
+        symbol: "arrow.right",
+        opensEditor: false
+    )
+    static let remove = SiteControlSlotEdit(
+        tag: 3,
+        name: "remove",
+        label: SiteControlLabel.removeFromActions,
+        symbol: "minus.circle",
+        opensEditor: false
+    )
+    static let edit = SiteControlSlotEdit(
+        tag: 4,
+        name: "edit",
+        label: SiteControlLabel.editActions,
+        symbol: "pencil",
+        opensEditor: true
+    )
+    static let reset = SiteControlSlotEdit(
+        tag: 5,
+        name: "reset",
+        label: SiteControlLabel.resetActions,
+        symbol: "arrow.uturn.backward",
+        opensEditor: false
+    )
+
+    static let all: [SiteControlSlotEdit] = [replace, moveLeft, moveRight, remove, edit, reset]
+
+    static func named(_ name: String?) -> SiteControlSlotEdit? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SiteControlSlotEdit, rhs: SiteControlSlotEdit) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: SiteControlLabel
+        let symbol: String
+        let opensEditor: Bool
+
+        init(name: String, label: SiteControlLabel, symbol: String, opensEditor: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.opensEditor = opensEditor
         }
     }
 }

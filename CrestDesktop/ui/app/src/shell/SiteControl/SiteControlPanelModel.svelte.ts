@@ -1,16 +1,26 @@
+import { tick, untrack } from "svelte";
+
 import {
     DesignLayout,
     type PageState,
+    type SiteControlActionReading,
+    SiteControlLabel,
+    type SiteControlPageLink,
     type SiteControls,
     type SiteControlsContent,
+    SiteControlSlotMenu,
+    type SiteControlSpaceMenu,
     type SiteControlsPermissionMenu,
+    type SiteControlTarget,
     type SpaceState,
+    type TabState,
 } from "@crest/contracts";
 import { motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
@@ -19,7 +29,9 @@ import { PopoverModel } from "../pickers/PopoverModel.svelte";
 import type { PopoverArrow } from "../pickers/PopoverSide";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
+import { SurfaceFocus } from "../SurfaceFocus";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
+import { SiteControlActionStrip } from "./SiteControlActionStrip.svelte";
 import { SiteControlPanelActions } from "./SiteControlPanelActions";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
@@ -31,14 +43,13 @@ export interface SiteControlPanelSource {
     readonly menus: CoreMenuPresenter;
     readonly space: SpaceState;
     readonly page: PageState;
+    readonly tab: TabState | undefined;
     readonly reader: ReaderModeControl | null;
     readonly notice: PagePopupNotice | null;
     readonly popover: SiteControlsPopover;
 }
 
 // #endregion
-
-import { SurfaceFocus } from "../SurfaceFocus";
 
 /** Presents the prepared document's controls, aligned and focused under the address field. */
 export class SiteControlPanelModel {
@@ -52,6 +63,7 @@ export class SiteControlPanelModel {
 
     /** The actions performed when someone uses the prepared controls. */
     public readonly actions: SiteControlPanelActions;
+    public readonly strip: SiteControlActionStrip;
 
     /** The panel used to align its arrow and receive focus. */
     public element = $state<HTMLDivElement>();
@@ -68,9 +80,49 @@ export class SiteControlPanelModel {
     public topOffset = $state<string>();
 
     public rootHeight = $state(0);
+    private pageLabel = $state.raw<SiteControlLabel | null>(null);
+    private invoker = $state<string | null>(null);
+    public editing = $state(false);
+
+    public get page(): SiteControlPageLink | null {
+        const nav = this.content?.navigation;
+        if (!nav || !this.pageLabel) return null;
+        return (
+            [nav.connection, nav.extensions, nav.blocking?.link, ...nav.rootPages].find(
+                (link) => link?.title === this.pageLabel,
+            ) ?? null
+        );
+    }
+
+    public get canEditHere(): boolean {
+        return this.pageLabel === SiteControlLabel.moreActions;
+    }
+
+    public get editLabel(): string {
+        return (this.editing ? SiteControlLabel.done : SiteControlLabel.editTopActions).text;
+    }
+
+    public get editSymbol(): string {
+        return this.editing ? "checkmark" : "pencil";
+    }
+
+    public get connectionName(): string {
+        const content = this.content;
+        if (!content) return "";
+        return content.host ? `${content.connection.title}, ${content.host}` : content.connection.title;
+    }
+
+    public get extensionPageKey(): string {
+        const { page } = this.source;
+        return `${this.content?.target.documents}|${page.live.url ?? ""}|${page.live.title}`;
+    }
+
+    public get showsSubpage(): boolean {
+        return !!this.page || !!this.source.popover.qrLink;
+    }
 
     public get pageHeight(): string | undefined {
-        return this.source.popover.qrLink && this.rootHeight ? `${this.rootHeight}px` : undefined;
+        return this.showsSubpage && this.rootHeight ? `${this.rootHeight}px` : undefined;
     }
 
     public get presence(): PresenceOptions {
@@ -84,9 +136,6 @@ export class SiteControlPanelModel {
     public get subpagePresence(): PresenceOptions {
         return this.pagePresence(1);
     }
-
-    /** Whether the permission rows are disclosed. */
-    public permissionsExpanded = $state(true);
 
     /** The prepared content, while it still describes the published document. */
     public readonly content = $derived.by<SiteControlsContent | null>(() => {
@@ -106,11 +155,6 @@ export class SiteControlPanelModel {
         return Boolean(this.source.session.shell && this.content?.showsExtensions);
     }
 
-    /** Whether the panel has a connection or an error to describe. */
-    public get showsConnection(): boolean {
-        return Boolean(this.content?.connection.originName || this.source.page.siteControlDocument?.isErrorPage);
-    }
-
     // #endregion
 
     // #region Constructors
@@ -121,23 +165,146 @@ export class SiteControlPanelModel {
         const { session, popover } = source;
         this.answer = new CoreAnswer(session, () => popover.question(), popover.prepared);
         this.actions = new SiteControlPanelActions(session, popover);
+        this.strip = new SiteControlActionStrip(session, this);
         $effect(() => this.align());
         $effect(() => this.listen());
+        $effect(() => () => this.strip.cancel());
+        $effect(() => {
+            if (popover.qrLink) void this.focus("[data-site-back]");
+        });
+        $effect(() => {
+            if (popover.waiting?.promptId) untrack(() => this.showWaitingRequest());
+        });
     }
 
     // #endregion
 
     // #region Actions - Presentation
 
-    /** Opens or closes the site's permission rows. */
-    public togglePermissions(): void {
-        this.permissionsExpanded = !this.permissionsExpanded;
+    public pageTitle(link: SiteControlPageLink): string {
+        return this.editing ? SiteControlLabel.editActions.text : link.title.text;
     }
 
-    /** Returns from the QR page and keeps the keyboard in Site Controls. */
-    public showControls(): void {
+    public manageExtensions(expanded: boolean): void {
+        if (expanded) {
+            this.actions.manage();
+            return;
+        }
+        const link = this.content?.navigation.extensions;
+        if (link) this.open(link);
+    }
+
+    /** Opens a page on the navigation spring, remembering the root control for Back. */
+    public open(link: SiteControlPageLink, editing = false): void {
+        this.strip.cancel();
+        this.strip.select(0);
+        this.invoker = editing ? SiteControlLabel.editActions.name : link.title.name;
+        this.editing = editing;
+        this.pageLabel = link.title;
+        void this.focus(editing ? "[data-site-slot]" : "[data-site-back]");
+    }
+
+    public activateSlot(
+        event: MouseEvent,
+        index: number,
+        item: SiteControlActionReading | null,
+        target: SiteControlTarget,
+    ): void {
+        if (!this.strip.activates(event)) return;
+        if (this.editing) {
+            if (index <= (this.content?.actions.length ?? 0)) this.strip.select(index);
+            return;
+        }
+        if (item) this.actions.press(item, target);
+    }
+
+    /** Shows the tile menu, whose replacement and movement choices run in the core. */
+    public openSlotMenu(
+        event: MouseEvent & { currentTarget: HTMLButtonElement },
+        slot: number,
+        item: SiteControlActionReading,
+        target: SiteControlTarget,
+    ): void {
+        event.preventDefault();
+        const scope = new AcceptedSiteAction(this.source.session.core, target);
+        const anchor = event.currentTarget;
+        this.source.menus
+            .showBelow(anchor, SiteControlSlotMenu({ target, slot, expected: item.action }), 0, true, {
+                get isCurrent() {
+                    return scope.isCurrent;
+                },
+                didChoose: (choice) => {
+                    if (!("edit" in choice) || !choice.edit.opensEditor) return;
+                    this.editActions();
+                    this.strip.select(slot);
+                },
+            })
+            .catch(() => undefined);
+    }
+
+    /** Done returns to the list without discarding any saved choices. */
+    public toggleEditing(): void {
+        if (this.editing) {
+            this.strip.cancel();
+            this.strip.select(0);
+            this.editing = false;
+            return;
+        }
+        this.editActions();
+    }
+
+    /** The editor opens from the root or from More Actions. */
+    public editActions(): void {
+        const link = this.content?.navigation.actionList.link;
+        if (link && this.pageLabel === link.title) {
+            this.editing = true;
+            void this.focus("[data-site-slot]");
+            return;
+        }
+        if (link) this.open(link, true);
+    }
+
+    /** Goes back to the previous page, restoring its invoking control. */
+    public back(): void {
+        this.strip.cancel();
+        if (this.source.popover.qrLink) {
+            this.source.popover.showControls();
+            void this.focus("[data-site-slot]");
+            return;
+        }
+        this.pageLabel = null;
+        this.editing = false;
+        void this.focus(this.invoker ? `[data-site-page="${this.invoker}"]` : "");
+    }
+
+    /** Shows the core's Space destinations beneath the header chip. */
+    public openSpaceMenu(anchor: HTMLElement, question: SiteControlSpaceMenu): void {
+        const scope = new AcceptedSiteAction(this.source.session.core, question.target);
+        const { popover } = this.source;
+        void this.source.menus.showBelow(anchor, question, 0, true, {
+            get isCurrent() {
+                return scope.isCurrent;
+            },
+            didChoose: () => popover.close(),
+        });
+    }
+
+    /** A new permission request returns to the root where the person can answer it. */
+    private showWaitingRequest(): void {
+        if (!this.showsSubpage) return;
+        this.strip.cancel();
         this.source.popover.showControls();
-        this.element?.focus({ preventScroll: true });
+        this.pageLabel = null;
+        this.editing = false;
+        void this.focus("");
+    }
+
+    private async focus(selector: string): Promise<void> {
+        await tick();
+        const element = this.element;
+        if (!element) return;
+        const target = selector ? element.querySelector<HTMLElement>(selector) : null;
+        (target ?? element).focus({ preventScroll: true });
     }
 
     /** Opens the prepared row's menu for as long as that document can receive the choice. */
@@ -149,8 +316,11 @@ export class SiteControlPanelModel {
     /** Slides the root and subpage past each other at the width of the current panel. */
     private pagePresence(direction: number): PresenceOptions {
         return {
-            pose: { opacity: 0, x: direction * (this.element?.offsetWidth ?? this.preferredWidth) },
-            timing: Timed.reducesMotion() ? { duration: 0 } : motion.navigation,
+            pose: {
+                opacity: 0,
+                x: Timed.reducesMotion() ? 0 : direction * (this.element?.offsetWidth ?? this.preferredWidth),
+            },
+            timing: motion.navigation,
         };
     }
 
@@ -189,7 +359,14 @@ export class SiteControlPanelModel {
         };
         const escape = (event: KeyboardEvent): void => {
             const panel = this.element;
-            if (panel && !panel.inert && SurfaceFocus.isFront(panel)) popover.keyDown(event, menus.showsMenu);
+            if (!panel || panel.inert || !SurfaceFocus.isFront(panel) || event.defaultPrevented) return;
+            if (!menus.showsMenu && this.strip.cancelFromKey(event)) return;
+            if (this.showsSubpage && !menus.showsMenu && SpecialKey.escape.matches(event) && !event.repeat) {
+                event.preventDefault();
+                this.back();
+                return;
+            }
+            popover.keyDown(event, menus.showsMenu);
         };
         window.addEventListener("pointerdown", away, true);
         window.addEventListener("keydown", escape);

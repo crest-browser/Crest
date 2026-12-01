@@ -27,7 +27,7 @@
 </script>
 
 <div class="subpage-header">
-    <button type="button" class="back" aria-label="Back" title="Back" onclick={onBack}>
+    <button type="button" class="back" data-site-back aria-label="Back" title="Back" onclick={onBack}>
         <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
     </button>
     <div class="titles">

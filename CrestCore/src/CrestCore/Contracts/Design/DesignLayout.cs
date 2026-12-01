@@ -239,6 +239,15 @@ public sealed class DesignLayout {
     /// The rounding of the floating Peek page.
     public static readonly DesignLayout PeekCardRadius = new(name: "peekCardRadius", points: 15);
 
+    /// Height of the Mac's compact Site Controls action tile.
+    public static readonly DesignLayout SiteControlsActionHeight = new(name: "siteControlsActionHeight", points: 46);
+
+    /// Height of a row in the Mac's Site Controls popover.
+    public static readonly DesignLayout SiteControlsRowHeight = new(name: "siteControlsRowHeight", points: 32);
+
+    /// Height of the Mac's Site Controls Space chip.
+    public static readonly DesignLayout SiteControlsChipHeight = new(name: "siteControlsChipHeight", points: 24);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -254,7 +263,8 @@ public sealed class DesignLayout {
         InfoBarWidth, InfoBarBlockPadding, InfoBarControlSize, FindFieldWidth, FindStatusWidth, FindBarHeight,
         FindBarInset, LinkStatusWidth, LinkStatusRadius, DownloadFlightWidth, DownloadFlightHeight, UtilityFanButton,
         UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap,
-        PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius
+        PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius, SiteControlsActionHeight, SiteControlsRowHeight,
+        SiteControlsChipHeight
     ];
 
     #endregion

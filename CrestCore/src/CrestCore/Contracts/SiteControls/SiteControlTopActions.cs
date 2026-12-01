@@ -10,8 +10,7 @@ public sealed record SiteControlTopActions(IReadOnlyList<SiteControlAction> Acti
     /// The most actions that sit on top.
     public const int MaximumCount = 4;
 
-    /// The four of a device whose person never chose: Copy Link, Share, Pin
-    /// Tab and Find in Page, which every device offers.
+    /// The default catalog, in slot order, before applying platform offerings.
     public static SiteControlTopActions Default { get; } =
         new([SiteControlAction.CopyLink, SiteControlAction.Share, SiteControlAction.PinTab, SiteControlAction.FindInPage]);
 
@@ -19,13 +18,19 @@ public sealed record SiteControlTopActions(IReadOnlyList<SiteControlAction> Acti
 
     #region Actions - Rules
 
+    /// The defaults of a device that has no saved choice.
+    internal static SiteControlTopActions DefaultsFor(DevicePlatform platform) {
+        var offered = Default.Actions.Where(action => action.IsOffered(platform)).ToArray();
+        return offered.Length == Default.Actions.Count ? Default : new(offered);
+    }
+
     /// The actions `kept` leaves on a device on `platform`: those the device
     /// offers, first to last, each once and at most four. When none is left,
     /// as when every kept action is one this build no longer offers, the
     /// defaults.
     internal static SiteControlTopActions Restored(IEnumerable<SiteControlAction> kept, DevicePlatform platform) {
         var actions = kept.Where(action => action.IsOffered(platform)).Distinct().Take(MaximumCount).ToList();
-        return actions.Count == 0 ? Default : new(actions);
+        return actions.Count == 0 ? DefaultsFor(platform) : new(actions);
     }
 
     /// These actions with `action` in `slot`. An action already among them

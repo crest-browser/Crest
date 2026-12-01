@@ -22,6 +22,7 @@
         pageKey,
         prepared,
         hasInstall,
+        expanded = false,
         onRun,
         onManage,
     }: {
@@ -33,6 +34,7 @@
         pageKey: string;
         prepared: readonly ExtensionAction[];
         hasInstall: boolean;
+        expanded?: boolean;
         /** Puts Site Controls away before an action runs, so its popup opens over the page. */
         onRun: (run: () => void) => void;
         onManage: () => void;
@@ -54,6 +56,9 @@
                     get pageKey() {
                         return pageKey;
                     },
+                    get expanded() {
+                        return expanded;
+                    },
                     get hasInstall() {
                         return hasInstall;
                     },
@@ -70,6 +75,7 @@
         <span>{SiteControlLabel.extensions.text}</span>
         <button
             type="button"
+            data-site-page={expanded ? undefined : SiteControlLabel.extensions.name}
             class="site-extensions-manage"
             aria-label={SiteControlLabel.manageExtensions.text}
             title={SiteControlLabel.manageExtensions.text}

@@ -7,8 +7,9 @@ namespace CrestCore.Contracts;
 [RefreshedBy(
     typeof(PageChanged), typeof(PageRemoved), typeof(WindowChanged), typeof(WindowClosed),
     typeof(WorkspaceChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged), typeof(SitePermissionsChanged),
-    typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged))]
-public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate) : Query<SiteControlsContent> {
+    typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged), typeof(ShortcutsChanged),
+    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved))]
+public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate, CommandPageFacts? PageFacts = null) : Query<SiteControlsContent> {
     #region Actions - Answering
 
     /// Prepares all rows together so saved site decisions appear on the first frame.
@@ -23,17 +24,23 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             : host is { Length: > 0 } visibleHost ? new SettingsLiteralText(Text: visibleHost)
             : new SiteControlLabelText(Label: SiteControlLabel.Controls);
         bool showsExtensions = !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
+        var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts);
+        var run = CommandExecution.Create(app, context, new ChangeFeed());
+        var blocking = Blocking(app, page, target);
+        var permissions = Permissions(app, target);
+        var panel = SiteControlNavigation.Read(app, page, target, run, showsExtensions, blocking, permissions);
         return new(
             Target: target,
             Heading: heading,
             Host: host,
             Connection: page.SiteConnection(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
-            Blocking: Blocking(app, page, target),
-            Permissions: Permissions(app, target),
-            Actions: page.SiteControlShowsError ? [] : QuickActions(app.Device.Platform, page, target),
+            Blocking: blocking,
+            Permissions: permissions,
+            Actions: panel.TopActions,
             DataActions: DataActions(target),
             Install: showsExtensions ? Listing(app, page, target) : null,
-            ShowsExtensions: showsExtensions);
+            ShowsExtensions: showsExtensions,
+            Navigation: panel.Navigation);
     }
 
     /// Uses the content blocking ledger to decide whether the toggle applies and its current setting.
@@ -69,32 +76,12 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             Menu: new SiteControlsPermissionMenu(Target: target, Permission: permission));
     }
 
-    /// Supplies the window's quick actions in the order they are shown.
-    private static IReadOnlyList<SiteControlButton> QuickActions(DevicePlatform platform, Page page, SiteControlTarget target) {
-        var actions = new List<SiteControlButton> {
-            new SiteControlCommitButton(Control: Action(SiteControlAction.CopyLink, new CopySiteControlLink(Target: target), compact: true))
-        };
-        if (platform.OffersShareInSiteControlQuickActions && SiteControlAction.Share.IsOffered(platform, page.Engine.Supports))
-            actions.Add(new SiteControlCommitButton(Control: Action(SiteControlAction.Share,
-                new PerformSiteControlAction(Action: SiteControlAction.Share, Context: target.CommandContext()), compact: true)));
-        actions.Add(new SiteControlReloadButton(Control: Action(SiteControlAction.ReloadPage,
-            new AcceptSiteControl(Target: target), compact: true)));
-        if (page.Engine.Supports(EngineCapability.Inspector))
-            actions.Add(new SiteControlInspectButton(Control: Action(SiteControlAction.InspectElement,
-                new AcceptSiteControl(Target: target), compact: false)));
-        return actions;
-    }
-
-    /// Settings controls and typed commits use the action's existing title and symbol.
-    private static SettingsActionControl Action(SiteControlAction action, Intent intent, bool compact) =>
-        new(Title: compact ? new SiteControlActionShortTitle(Action: action) : new SiteControlActionTitle(Action: action),
-            Symbol: action.Symbol, IsDestructive: false, Action: new SettingsImmediateCommit(Intent: intent), StandsAtEnd: false);
-
     /// Site data is available only for a site, and uses the existing category offerings.
     private static IReadOnlyList<SiteControlDataAction> DataActions(SiteControlTarget target) =>
         target.Origin is null ? [] : [.. BrowsingDataCategory.All.Where(category => category.ClearsBySite).Select(category =>
             new SiteControlDataAction(Title: new SiteControlDataTitle(Category: category), Symbol: category.Symbol,
-                Request: new ClearPageSiteData(Target: target, Category: category, RequestId: Guid.Empty)))];
+                Request: new ClearPageSiteData(Target: target, Category: category, RequestId: Guid.Empty),
+                Subtitle: category == BrowsingDataCategory.SiteData ? SiteControlLabel.ClearsSignIn : null))];
 
     /// The existing extensions authority decides whether this Space may install.
     private static StoreListingInstall? Listing(CrestApp app, Page page, SiteControlTarget target) =>

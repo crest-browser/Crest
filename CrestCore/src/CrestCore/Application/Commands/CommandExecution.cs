@@ -137,6 +137,12 @@ internal sealed class CommandExecution {
         command.Perform(this);
     }
 
+    /// Site Controls uses the current page's engine and the command's window and page facts.
+    internal bool Allows(SiteControlAction action) =>
+        CommandPage is { } page && !page.Page.SiteControlShowsError
+        && action.IsOffered(app.Device.Platform, page.Supports)
+        && (action.Command is { } command ? Allows(command) : action.IsAvailable(this));
+
     /// Runs `action` if this platform and registered engines offer it.
     internal void Perform(SiteControlAction action) {
         var offered = app.RegisteredEngines().Offered;

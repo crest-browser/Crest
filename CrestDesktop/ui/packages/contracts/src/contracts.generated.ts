@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc7, 0xd0, 0xc3, 0xfc, 0x46, 0x65, 0x84, 0xde, 0xe8, 0x96, 0xd4, 0x62, 0x81, 0x2d, 0xbf, 0x60, 0x81, 0x73, 0x1b, 0xa0, 0xf4, 0xd9, 0xf9, 0x1b, 0x0e, 0xf3, 0x5d, 0xff, 0xd4, 0x14, 0x20, 0x69);
+export const fingerprint = Uint8Array.of(0x3b, 0xeb, 0x3c, 0x1c, 0xe6, 0x90, 0x68, 0x33, 0xf7, 0x5e, 0xa3, 0xc2, 0xcd, 0xb8, 0x48, 0xab, 0xa3, 0x8a, 0xcf, 0x1f, 0x7a, 0xb7, 0x16, 0x55, 0x57, 0x7a, 0x2b, 0xb1, 0x95, 0xc2, 0x03, 0xfd);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3737,6 +3737,9 @@ const DesignLayout_PeekControlHeight: DesignLayout = Object.freeze({ tag: 70, na
 const DesignLayout_PeekDestinationWidth: DesignLayout = Object.freeze({ tag: 71, name: "peekDestinationWidth", points: 206 });
 const DesignLayout_PeekControlGap: DesignLayout = Object.freeze({ tag: 72, name: "peekControlGap", points: 10 });
 const DesignLayout_PeekCardRadius: DesignLayout = Object.freeze({ tag: 73, name: "peekCardRadius", points: 15 });
+const DesignLayout_SiteControlsActionHeight: DesignLayout = Object.freeze({ tag: 74, name: "siteControlsActionHeight", points: 46 });
+const DesignLayout_SiteControlsRowHeight: DesignLayout = Object.freeze({ tag: 75, name: "siteControlsRowHeight", points: 32 });
+const DesignLayout_SiteControlsChipHeight: DesignLayout = Object.freeze({ tag: 76, name: "siteControlsChipHeight", points: 24 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3822,7 +3825,10 @@ export const DesignLayout = Object.freeze({
     peekDestinationWidth: DesignLayout_PeekDestinationWidth,
     peekControlGap: DesignLayout_PeekControlGap,
     peekCardRadius: DesignLayout_PeekCardRadius,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius] as readonly DesignLayout[],
+    siteControlsActionHeight: DesignLayout_SiteControlsActionHeight,
+    siteControlsRowHeight: DesignLayout_SiteControlsRowHeight,
+    siteControlsChipHeight: DesignLayout_SiteControlsChipHeight,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius, DesignLayout_SiteControlsActionHeight, DesignLayout_SiteControlsRowHeight, DesignLayout_SiteControlsChipHeight] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -9432,6 +9438,45 @@ const SiteControlLabel_NoExtensionActions: SiteControlLabel = Object.freeze({ ta
 const SiteControlLabel_PinExtension: SiteControlLabel = Object.freeze({ tag: 19, name: "pinExtension", text: "Pin Extension" });
 const SiteControlLabel_UnpinExtension: SiteControlLabel = Object.freeze({ tag: 20, name: "unpinExtension", text: "Unpin Extension" });
 const SiteControlLabel_PermissionWaiting: SiteControlLabel = Object.freeze({ tag: 21, name: "permissionWaiting", text: "Site Controls, permission request waiting" });
+const SiteControlLabel_Connection: SiteControlLabel = Object.freeze({ tag: 22, name: "connection", text: "Connection" });
+const SiteControlLabel_SiteData: SiteControlLabel = Object.freeze({ tag: 23, name: "siteData", text: "Site Data" });
+const SiteControlLabel_Downloads: SiteControlLabel = Object.freeze({ tag: 24, name: "downloads", text: "Downloads" });
+const SiteControlLabel_MoreActions: SiteControlLabel = Object.freeze({ tag: 25, name: "moreActions", text: "More Actions" });
+const SiteControlLabel_EditActions: SiteControlLabel = Object.freeze({ tag: 26, name: "editActions", text: "Edit Actions" });
+const SiteControlLabel_ResetActions: SiteControlLabel = Object.freeze({ tag: 27, name: "resetActions", text: "Reset to Default" });
+const SiteControlLabel_SavedOnDevice: SiteControlLabel = Object.freeze({ tag: 28, name: "savedOnDevice", text: "Saved on this device." });
+const SiteControlLabel_ShowAllDownloads: SiteControlLabel = Object.freeze({ tag: 29, name: "showAllDownloads", text: "Show All Downloads" });
+const SiteControlLabel_DownloadsInProgress: SiteControlLabel = Object.freeze({ tag: 30, name: "downloadsInProgress", text: "%@ in progress" });
+const SiteControlLabel_NewDownloads: SiteControlLabel = Object.freeze({ tag: 31, name: "newDownloads", text: "%@ new downloads" });
+const SiteControlLabel_InSpace: SiteControlLabel = Object.freeze({ tag: 32, name: "inSpace", text: "In %@" });
+const SiteControlLabel_OpenThisPageIn: SiteControlLabel = Object.freeze({ tag: 33, name: "openThisPageIn", text: "Open This Page in" });
+const SiteControlLabel_OpenInAnotherSpace: SiteControlLabel = Object.freeze({ tag: 34, name: "openInAnotherSpace", text: "Open This Page in Another Space" });
+const SiteControlLabel_Zoom: SiteControlLabel = Object.freeze({ tag: 35, name: "zoom", text: "Zoom" });
+const SiteControlLabel_PageZoom: SiteControlLabel = Object.freeze({ tag: 36, name: "pageZoom", text: "Page Zoom" });
+const SiteControlLabel_Back: SiteControlLabel = Object.freeze({ tag: 37, name: "back", text: "Back" });
+const SiteControlLabel_SelectSlot: SiteControlLabel = Object.freeze({ tag: 38, name: "selectSlot", text: "Select slot %@" });
+const SiteControlLabel_InSlot: SiteControlLabel = Object.freeze({ tag: 39, name: "inSlot", text: "In slot %@" });
+const SiteControlLabel_PutInSlot: SiteControlLabel = Object.freeze({ tag: 40, name: "putInSlot", text: "Put %@ in slot %@" });
+const SiteControlLabel_RemoveAction: SiteControlLabel = Object.freeze({ tag: 41, name: "removeAction", text: "Remove %@ from the top actions" });
+const SiteControlLabel_BlockingLevel: SiteControlLabel = Object.freeze({ tag: 42, name: "blockingLevel", text: "Blocking Level" });
+const SiteControlLabel_BlockingInSpace: SiteControlLabel = Object.freeze({ tag: 43, name: "blockingInSpace", text: "Saved in %@. Other Spaces decide for themselves." });
+const SiteControlLabel_ClearsSignIn: SiteControlLabel = Object.freeze({ tag: 44, name: "clearsSignIn", text: "Signs you out of this site" });
+const SiteControlLabel_Actions: SiteControlLabel = Object.freeze({ tag: 45, name: "actions", text: "Actions" });
+const SiteControlLabel_Edit: SiteControlLabel = Object.freeze({ tag: 46, name: "edit", text: "Edit" });
+const SiteControlLabel_EditTopActions: SiteControlLabel = Object.freeze({ tag: 47, name: "editTopActions", text: "Edit Top Actions" });
+const SiteControlLabel_EditActionsHint: SiteControlLabel = Object.freeze({ tag: 48, name: "editActionsHint", text: "Drag actions in, out and along the row, or choose a slot and then an action." });
+const SiteControlLabel_SpaceChip: SiteControlLabel = Object.freeze({ tag: 49, name: "spaceChip", text: "%@ Space" });
+const SiteControlLabel_MoveLeft: SiteControlLabel = Object.freeze({ tag: 50, name: "moveLeft", text: "Move Left" });
+const SiteControlLabel_MoveRight: SiteControlLabel = Object.freeze({ tag: 51, name: "moveRight", text: "Move Right" });
+const SiteControlLabel_RemoveFromActions: SiteControlLabel = Object.freeze({ tag: 52, name: "removeFromActions", text: "Remove from Actions" });
+const SiteControlLabel_ReplaceWith: SiteControlLabel = Object.freeze({ tag: 53, name: "replaceWith", text: "Replace With" });
+const SiteControlLabel_Custom: SiteControlLabel = Object.freeze({ tag: 54, name: "custom", text: "Custom" });
+const SiteControlLabel_HiddenByYou: SiteControlLabel = Object.freeze({ tag: 55, name: "hiddenByYou", text: "Hidden by you" });
+const SiteControlLabel_BlockedOn: SiteControlLabel = Object.freeze({ tag: 56, name: "blockedOn", text: "Blocked on %@" });
+const SiteControlLabel_AllowedOn: SiteControlLabel = Object.freeze({ tag: 57, name: "allowedOn", text: "Allowed on %@" });
+const SiteControlLabel_Allowed: SiteControlLabel = Object.freeze({ tag: 58, name: "allowed", text: "%@ allowed" });
+const SiteControlLabel_Blocked: SiteControlLabel = Object.freeze({ tag: 59, name: "blocked", text: "%@ blocked" });
+const SiteControlLabel_Done: SiteControlLabel = Object.freeze({ tag: 60, name: "done", text: "Done" });
 export const SiteControlLabel = Object.freeze({
     controls: SiteControlLabel_Controls,
     permissions: SiteControlLabel_Permissions,
@@ -9455,9 +9500,76 @@ export const SiteControlLabel = Object.freeze({
     pinExtension: SiteControlLabel_PinExtension,
     unpinExtension: SiteControlLabel_UnpinExtension,
     permissionWaiting: SiteControlLabel_PermissionWaiting,
-    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension, SiteControlLabel_PermissionWaiting] as readonly SiteControlLabel[],
+    connection: SiteControlLabel_Connection,
+    siteData: SiteControlLabel_SiteData,
+    downloads: SiteControlLabel_Downloads,
+    moreActions: SiteControlLabel_MoreActions,
+    editActions: SiteControlLabel_EditActions,
+    resetActions: SiteControlLabel_ResetActions,
+    savedOnDevice: SiteControlLabel_SavedOnDevice,
+    showAllDownloads: SiteControlLabel_ShowAllDownloads,
+    downloadsInProgress: SiteControlLabel_DownloadsInProgress,
+    newDownloads: SiteControlLabel_NewDownloads,
+    inSpace: SiteControlLabel_InSpace,
+    openThisPageIn: SiteControlLabel_OpenThisPageIn,
+    openInAnotherSpace: SiteControlLabel_OpenInAnotherSpace,
+    zoom: SiteControlLabel_Zoom,
+    pageZoom: SiteControlLabel_PageZoom,
+    back: SiteControlLabel_Back,
+    selectSlot: SiteControlLabel_SelectSlot,
+    inSlot: SiteControlLabel_InSlot,
+    putInSlot: SiteControlLabel_PutInSlot,
+    removeAction: SiteControlLabel_RemoveAction,
+    blockingLevel: SiteControlLabel_BlockingLevel,
+    blockingInSpace: SiteControlLabel_BlockingInSpace,
+    clearsSignIn: SiteControlLabel_ClearsSignIn,
+    actions: SiteControlLabel_Actions,
+    edit: SiteControlLabel_Edit,
+    editTopActions: SiteControlLabel_EditTopActions,
+    editActionsHint: SiteControlLabel_EditActionsHint,
+    spaceChip: SiteControlLabel_SpaceChip,
+    moveLeft: SiteControlLabel_MoveLeft,
+    moveRight: SiteControlLabel_MoveRight,
+    removeFromActions: SiteControlLabel_RemoveFromActions,
+    replaceWith: SiteControlLabel_ReplaceWith,
+    custom: SiteControlLabel_Custom,
+    hiddenByYou: SiteControlLabel_HiddenByYou,
+    blockedOn: SiteControlLabel_BlockedOn,
+    allowedOn: SiteControlLabel_AllowedOn,
+    allowed: SiteControlLabel_Allowed,
+    blocked: SiteControlLabel_Blocked,
+    done: SiteControlLabel_Done,
+    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension, SiteControlLabel_PermissionWaiting, SiteControlLabel_Connection, SiteControlLabel_SiteData, SiteControlLabel_Downloads, SiteControlLabel_MoreActions, SiteControlLabel_EditActions, SiteControlLabel_ResetActions, SiteControlLabel_SavedOnDevice, SiteControlLabel_ShowAllDownloads, SiteControlLabel_DownloadsInProgress, SiteControlLabel_NewDownloads, SiteControlLabel_InSpace, SiteControlLabel_OpenThisPageIn, SiteControlLabel_OpenInAnotherSpace, SiteControlLabel_Zoom, SiteControlLabel_PageZoom, SiteControlLabel_Back, SiteControlLabel_SelectSlot, SiteControlLabel_InSlot, SiteControlLabel_PutInSlot, SiteControlLabel_RemoveAction, SiteControlLabel_BlockingLevel, SiteControlLabel_BlockingInSpace, SiteControlLabel_ClearsSignIn, SiteControlLabel_Actions, SiteControlLabel_Edit, SiteControlLabel_EditTopActions, SiteControlLabel_EditActionsHint, SiteControlLabel_SpaceChip, SiteControlLabel_MoveLeft, SiteControlLabel_MoveRight, SiteControlLabel_RemoveFromActions, SiteControlLabel_ReplaceWith, SiteControlLabel_Custom, SiteControlLabel_HiddenByYou, SiteControlLabel_BlockedOn, SiteControlLabel_AllowedOn, SiteControlLabel_Allowed, SiteControlLabel_Blocked, SiteControlLabel_Done] as readonly SiteControlLabel[],
     named(name: string | null | undefined): SiteControlLabel | undefined {
         return SiteControlLabel.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SiteControlSlotEdit`. Its wire tag is its index in `all`. */
+export interface SiteControlSlotEdit {
+    readonly tag: number;
+    readonly name: string;
+    readonly label: SiteControlLabel;
+    readonly symbol: string;
+    readonly opensEditor: boolean;
+}
+
+const SiteControlSlotEdit_Replace: SiteControlSlotEdit = Object.freeze({ tag: 0, name: "replace", label: SiteControlLabel_ReplaceWith, symbol: "arrow.left.arrow.right", opensEditor: false });
+const SiteControlSlotEdit_MoveLeft: SiteControlSlotEdit = Object.freeze({ tag: 1, name: "moveLeft", label: SiteControlLabel_MoveLeft, symbol: "arrow.left", opensEditor: false });
+const SiteControlSlotEdit_MoveRight: SiteControlSlotEdit = Object.freeze({ tag: 2, name: "moveRight", label: SiteControlLabel_MoveRight, symbol: "arrow.right", opensEditor: false });
+const SiteControlSlotEdit_Remove: SiteControlSlotEdit = Object.freeze({ tag: 3, name: "remove", label: SiteControlLabel_RemoveFromActions, symbol: "minus.circle", opensEditor: false });
+const SiteControlSlotEdit_Edit: SiteControlSlotEdit = Object.freeze({ tag: 4, name: "edit", label: SiteControlLabel_EditActions, symbol: "pencil", opensEditor: true });
+const SiteControlSlotEdit_Reset: SiteControlSlotEdit = Object.freeze({ tag: 5, name: "reset", label: SiteControlLabel_ResetActions, symbol: "arrow.uturn.backward", opensEditor: false });
+export const SiteControlSlotEdit = Object.freeze({
+    replace: SiteControlSlotEdit_Replace,
+    moveLeft: SiteControlSlotEdit_MoveLeft,
+    moveRight: SiteControlSlotEdit_MoveRight,
+    remove: SiteControlSlotEdit_Remove,
+    edit: SiteControlSlotEdit_Edit,
+    reset: SiteControlSlotEdit_Reset,
+    all: [SiteControlSlotEdit_Replace, SiteControlSlotEdit_MoveLeft, SiteControlSlotEdit_MoveRight, SiteControlSlotEdit_Remove, SiteControlSlotEdit_Edit, SiteControlSlotEdit_Reset] as readonly SiteControlSlotEdit[],
+    named(name: string | null | undefined): SiteControlSlotEdit | undefined {
+        return SiteControlSlotEdit.all.find(member => member.name === name);
     },
 });
 
@@ -20098,6 +20210,7 @@ export interface PerformSiteControlAction {
     readonly $kind: "PerformSiteControlAction";
     readonly action: SiteControlAction;
     readonly context: CommandContext;
+    readonly target: SiteControlTarget | null;
 }
 export function PerformSiteControlAction(fields: Omit<PerformSiteControlAction, "$kind">): PerformSiteControlAction {
     return { $kind: "PerformSiteControlAction", ...fields };
@@ -23495,22 +23608,47 @@ export function SiteContentBlockingChanged(fields: Omit<SiteContentBlockingChang
     return { $kind: "SiteContentBlockingChanged", ...fields };
 }
 
-export interface SiteControlCommitButton {
-    readonly $kind: "SiteControlCommitButton";
-    readonly control: SettingsActionControl;
+export interface SiteControlActionList {
+    readonly link: SiteControlPageLink;
+    readonly more: readonly SiteControlActionSection[];
+    readonly editor: readonly SiteControlActionSection[];
+    readonly maximumSlots: number;
 }
-export function SiteControlCommitButton(fields: Omit<SiteControlCommitButton, "$kind">): SiteControlCommitButton {
-    return protectSiteControlCommitButton({ $kind: "SiteControlCommitButton", ...fields }, fields);
+
+export interface SiteControlActionReading {
+    readonly action: SiteControlAction;
+    readonly title: string;
+    readonly shortTitle: string;
+    readonly symbol: string;
+    readonly isAvailable: boolean;
+    readonly isOn: boolean;
+    readonly keys: KeyCombination | null;
 }
-function protectSiteControlCommitButton(value: SiteControlCommitButton, fields: Omit<SiteControlCommitButton, "$kind">): SiteControlCommitButton {
-    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
-    return value;
+
+export interface SiteControlActionSection {
+    readonly group: SiteControlActionGroup;
+    readonly actions: readonly SiteControlActionReading[];
+}
+
+export interface SiteControlBlockingBadge {
+    readonly title: string;
+    readonly symbol: string;
+    readonly isActive: boolean;
+}
+
+export interface SiteControlBlockingPage {
+    readonly link: SiteControlPageLink;
+    readonly detail: string;
+    readonly level: string;
+    readonly badges: readonly SiteControlBlockingBadge[];
+    readonly actions: readonly SiteControlActionReading[];
 }
 
 export interface SiteControlDataAction {
     readonly title: string;
     readonly symbol: string | null;
     readonly request: ClearPageSiteData;
+    readonly subtitle: SiteControlLabel | null;
 }
 
 export interface SiteControlDocument {
@@ -23523,16 +23661,35 @@ export interface SiteControlDocument {
     readonly listingExtensionId: string | null;
 }
 
-export interface SiteControlInspectButton {
-    readonly $kind: "SiteControlInspectButton";
-    readonly control: SettingsActionControl;
+export interface SiteControlDownloadReading {
+    readonly id: string;
+    readonly filename: string;
+    readonly phase: DownloadPhase;
+    readonly percentage: number | null;
 }
-export function SiteControlInspectButton(fields: Omit<SiteControlInspectButton, "$kind">): SiteControlInspectButton {
-    return protectSiteControlInspectButton({ $kind: "SiteControlInspectButton", ...fields }, fields);
+
+export interface SiteControlDownloads {
+    readonly link: SiteControlPageLink;
+    readonly spaceName: string;
+    readonly recent: readonly SiteControlDownloadReading[];
 }
-function protectSiteControlInspectButton(value: SiteControlInspectButton, fields: Omit<SiteControlInspectButton, "$kind">): SiteControlInspectButton {
-    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
-    return value;
+
+export interface SiteControlNavigation {
+    readonly space: SiteControlSpace | null;
+    readonly connection: SiteControlPageLink | null;
+    readonly extensions: SiteControlPageLink | null;
+    readonly blocking: SiteControlBlockingPage | null;
+    readonly zoom: SiteControlZoom | null;
+    readonly rootPages: readonly SiteControlPageLink[];
+    readonly downloads: SiteControlDownloads;
+    readonly actionList: SiteControlActionList;
+}
+
+export interface SiteControlPageLink {
+    readonly title: SiteControlLabel;
+    readonly symbol: string;
+    readonly value: string | null;
+    readonly host: string | null;
 }
 
 export interface SiteControlPermissionChoice {
@@ -23544,16 +23701,49 @@ export function SiteControlPermissionChoice(fields: Omit<SiteControlPermissionCh
     return { $kind: "SiteControlPermissionChoice", ...fields };
 }
 
-export interface SiteControlReloadButton {
-    readonly $kind: "SiteControlReloadButton";
-    readonly control: SettingsActionControl;
+export interface SiteControlSlotChoice {
+    readonly $kind: "SiteControlSlotChoice";
+    readonly target: SiteControlTarget;
+    readonly slot: number;
+    readonly expected: SiteControlAction;
+    readonly edit: SiteControlSlotEdit;
+    readonly replacement: SiteControlAction | null;
 }
-export function SiteControlReloadButton(fields: Omit<SiteControlReloadButton, "$kind">): SiteControlReloadButton {
-    return protectSiteControlReloadButton({ $kind: "SiteControlReloadButton", ...fields }, fields);
+export function SiteControlSlotChoice(fields: Omit<SiteControlSlotChoice, "$kind">): SiteControlSlotChoice {
+    return { $kind: "SiteControlSlotChoice", ...fields };
 }
-function protectSiteControlReloadButton(value: SiteControlReloadButton, fields: Omit<SiteControlReloadButton, "$kind">): SiteControlReloadButton {
-    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
-    return value;
+
+export interface SiteControlSlotMenu {
+    readonly $kind: "SiteControlSlotMenu";
+    readonly target: SiteControlTarget;
+    readonly slot: number;
+    readonly expected: SiteControlAction;
+}
+export function SiteControlSlotMenu(fields: Omit<SiteControlSlotMenu, "$kind">): SiteControlSlotMenu {
+    return { $kind: "SiteControlSlotMenu", ...fields };
+}
+
+export interface SiteControlSpace {
+    readonly name: string;
+    readonly icon: MenuIcon;
+    readonly menu: SiteControlSpaceMenu | null;
+}
+
+export interface SiteControlSpaceChoice {
+    readonly $kind: "SiteControlSpaceChoice";
+    readonly target: SiteControlTarget;
+    readonly spaceId: string;
+}
+export function SiteControlSpaceChoice(fields: Omit<SiteControlSpaceChoice, "$kind">): SiteControlSpaceChoice {
+    return { $kind: "SiteControlSpaceChoice", ...fields };
+}
+
+export interface SiteControlSpaceMenu {
+    readonly $kind: "SiteControlSpaceMenu";
+    readonly target: SiteControlTarget;
+}
+export function SiteControlSpaceMenu(fields: Omit<SiteControlSpaceMenu, "$kind">): SiteControlSpaceMenu {
+    return { $kind: "SiteControlSpaceMenu", ...fields };
 }
 
 export interface SiteControlTarget {
@@ -23580,11 +23770,19 @@ export function SiteControlTopActionsChanged(fields: Omit<SiteControlTopActionsC
     return { $kind: "SiteControlTopActionsChanged", ...fields };
 }
 
+export interface SiteControlZoom {
+    readonly percentage: number;
+    readonly canZoomOut: boolean;
+    readonly canReset: boolean;
+    readonly canZoomIn: boolean;
+}
+
 export interface SiteControls {
     readonly $kind: "SiteControls";
     readonly windowId: string;
     readonly pageId: string;
     readonly hasCertificate: boolean;
+    readonly pageFacts: CommandPageFacts | null;
 }
 export function SiteControls(fields: Omit<SiteControls, "$kind">): SiteControls {
     return { $kind: "SiteControls", ...fields };
@@ -23597,14 +23795,14 @@ export interface SiteControlsContent {
     readonly connection: SiteConnectionReading;
     readonly blocking: SiteBlockingReading | null;
     readonly permissions: readonly PanelPermissionReading[];
-    readonly actions: readonly SiteControlButton[];
+    readonly actions: readonly SiteControlActionReading[];
     readonly dataActions: readonly SiteControlDataAction[];
     readonly install: StoreListingInstall | null;
     readonly showsExtensions: boolean;
+    readonly navigation: SiteControlNavigation;
 }
 function protectSiteControlsContent(value: SiteControlsContent, fields: SiteControlsContent): SiteControlsContent {
     if (value !== fields) Object.assign(value, { blocking: (fields.blocking === null ? null : protectSiteBlockingReading({ ...fields.blocking }, fields.blocking)) });
-    if (value !== fields) Object.assign(value, { actions: fields.actions.map(item => (item.$kind === "SiteControlCommitButton" ? protectSiteControlCommitButton({ ...item }, item) : (item.$kind === "SiteControlInspectButton" ? protectSiteControlInspectButton({ ...item }, item) : (item.$kind === "SiteControlReloadButton" ? protectSiteControlReloadButton({ ...item }, item) : item)))) });
     return value;
 }
 
@@ -27432,6 +27630,8 @@ export type Query =
     | SetupSpaceMenu
     | ShortcutRowMenu
     | SidebarBackgroundMenu
+    | SiteControlSlotMenu
+    | SiteControlSpaceMenu
     | SiteControls
     | SiteControlsPermissionMenu
     | SiteDecision
@@ -27623,6 +27823,8 @@ export interface QueryAnswers {
     SetupSpaceMenu: MenuAnswer;
     ShortcutRowMenu: MenuAnswer;
     SidebarBackgroundMenu: MenuAnswer;
+    SiteControlSlotMenu: MenuAnswer;
+    SiteControlSpaceMenu: MenuAnswer;
     SiteControls: SiteControlsContent;
     SiteControlsPermissionMenu: MenuAnswer;
     SiteDecision: SitePermissionAnswer;
@@ -27818,7 +28020,9 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SetupSpaceMenu: null,
     ShortcutRowMenu: null,
     SidebarBackgroundMenu: null,
-    SiteControls: Object.freeze({ EnginesChanged: true, FilterListsChanged: true, PageChanged: true, PageRemoved: true, SiteContentBlockingChanged: true, SitePermissionsChanged: true, SpaceLockChanged: true, SpaceSettingsChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
+    SiteControlSlotMenu: null,
+    SiteControlSpaceMenu: null,
+    SiteControls: Object.freeze({ DownloadUpdated: true, DownloadsRemoved: true, EnginesChanged: true, FilterListsChanged: true, PageChanged: true, PageRemoved: true, ShortcutsChanged: true, SiteContentBlockingChanged: true, SiteControlTopActionsChanged: true, SitePermissionsChanged: true, SpaceLockChanged: true, SpaceSettingsChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
     SiteControlsPermissionMenu: null,
     SiteDecision: null,
     SitePermissionMenu: null,
@@ -28530,6 +28734,8 @@ export type MenuChoice =
     | ShortcutMenuChoice
     | ShortcutPreferenceChoice
     | SiteControlPermissionChoice
+    | SiteControlSlotChoice
+    | SiteControlSpaceChoice
     | SitePermissionChoice
     | SpaceMenuChoice
     | SplitGroupMenuChoice
@@ -29161,31 +29367,6 @@ export type SidebarLandingPlace =
     | SidebarSpaceTile
     | SidebarSplitSlot
     | SidebarTabCentre;
-
-export type SiteControlButton =
-    | SiteControlCommitButton
-    | SiteControlInspectButton
-    | SiteControlReloadButton;
-
-/** Visits each member of `SiteControlButton` and returns a value, one method per case. */
-export interface SiteControlButtonVisitor<T> {
-    siteControlCommitButton(value: SiteControlCommitButton): T;
-    siteControlInspectButton(value: SiteControlInspectButton): T;
-    siteControlReloadButton(value: SiteControlReloadButton): T;
-}
-const siteControlButtonVisitors: Readonly<{
-    [K in SiteControlButton["$kind"]]: <T>(visitor: SiteControlButtonVisitor<T>, value: Extract<SiteControlButton, { $kind: K }>) => T;
-}> = Object.freeze({
-    SiteControlCommitButton: (visitor, value) => visitor.siteControlCommitButton(value),
-    SiteControlInspectButton: (visitor, value) => visitor.siteControlInspectButton(value),
-    SiteControlReloadButton: (visitor, value) => visitor.siteControlReloadButton(value),
-});
-/** Forwards `value` to the matching method on `visitor`. */
-export function visitSiteControlButton<T>(value: SiteControlButton, visitor: SiteControlButtonVisitor<T>): T {
-    if (!Object.hasOwn(siteControlButtonVisitors, value.$kind))
-        throw new Error(`Unknown SiteControlButton kind: ${(value as { $kind: string }).$kind}.`);
-    return (siteControlButtonVisitors[value.$kind] as (visitor: SiteControlButtonVisitor<T>, value: SiteControlButton) => T)(visitor, value);
-}
 
 export type SpaceLookEdit =
     | BannerPatternEdit
@@ -31148,40 +31329,42 @@ export function readQuery(reader: WireReader): Query {
         case 152: return readSetupSpaceMenu(reader);
         case 153: return readShortcutRowMenu(reader);
         case 154: return readSidebarBackgroundMenu(reader);
-        case 155: return readSiteControls(reader);
-        case 156: return readSiteControlsPermissionMenu(reader);
-        case 157: return readSiteDecision(reader);
-        case 158: return readSitePermissionMenu(reader);
-        case 159: return readSitePermissionRecordMenu(reader);
-        case 160: return readSpaceGroupCrestMenu(reader);
-        case 161: return readSpaceHeaderMenu(reader);
-        case 162: return readSpacePageMenu(reader);
-        case 163: return readSpacePickerCrestMenu(reader);
-        case 164: return readSpaceSearch(reader);
-        case 165: return readSpaceSettingsMenu(reader);
-        case 166: return readSplitGroupContextMenu(reader);
-        case 167: return readSplitJoinCandidate(reader);
-        case 168: return readSpreadOneTimeCode(reader);
-        case 169: return readStoreListingExtension(reader);
-        case 170: return readStrongPassword(reader);
-        case 171: return readSwipeNeighbors(reader);
-        case 172: return readSystemPasswordOffer(reader);
-        case 173: return readSystemPasswordWriteThrough(reader);
-        case 174: return readTabContextMenu(reader);
-        case 175: return readTranslationChoice(reader);
-        case 176: return readUnavailableFeatureNotice(reader);
-        case 177: return readUpdateChannels(reader);
-        case 178: return readUpdateIsNewer(reader);
-        case 179: return readUtilityFilterMenu(reader);
-        case 180: return readUtilityList(reader);
-        case 181: return readUtilitySurfaceMenu(reader);
-        case 182: return readWearHouseCrest(reader);
-        case 183: return readWebsiteDataMenu(reader);
-        case 184: return readWebsiteDataRemoval(reader);
-        case 185: return readWindowCloseQuits(reader);
-        case 186: return readWindowPromptQueue(reader);
-        case 187: return readWindowToReopen(reader);
-        case 188: return readWriteCodeSetup(reader);
+        case 155: return readSiteControlSlotMenu(reader);
+        case 156: return readSiteControlSpaceMenu(reader);
+        case 157: return readSiteControls(reader);
+        case 158: return readSiteControlsPermissionMenu(reader);
+        case 159: return readSiteDecision(reader);
+        case 160: return readSitePermissionMenu(reader);
+        case 161: return readSitePermissionRecordMenu(reader);
+        case 162: return readSpaceGroupCrestMenu(reader);
+        case 163: return readSpaceHeaderMenu(reader);
+        case 164: return readSpacePageMenu(reader);
+        case 165: return readSpacePickerCrestMenu(reader);
+        case 166: return readSpaceSearch(reader);
+        case 167: return readSpaceSettingsMenu(reader);
+        case 168: return readSplitGroupContextMenu(reader);
+        case 169: return readSplitJoinCandidate(reader);
+        case 170: return readSpreadOneTimeCode(reader);
+        case 171: return readStoreListingExtension(reader);
+        case 172: return readStrongPassword(reader);
+        case 173: return readSwipeNeighbors(reader);
+        case 174: return readSystemPasswordOffer(reader);
+        case 175: return readSystemPasswordWriteThrough(reader);
+        case 176: return readTabContextMenu(reader);
+        case 177: return readTranslationChoice(reader);
+        case 178: return readUnavailableFeatureNotice(reader);
+        case 179: return readUpdateChannels(reader);
+        case 180: return readUpdateIsNewer(reader);
+        case 181: return readUtilityFilterMenu(reader);
+        case 182: return readUtilityList(reader);
+        case 183: return readUtilitySurfaceMenu(reader);
+        case 184: return readWearHouseCrest(reader);
+        case 185: return readWebsiteDataMenu(reader);
+        case 186: return readWebsiteDataRemoval(reader);
+        case 187: return readWindowCloseQuits(reader);
+        case 188: return readWindowPromptQueue(reader);
+        case 189: return readWindowToReopen(reader);
+        case 190: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -31343,40 +31526,42 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SetupSpaceMenu": writer.writeTag(152); writeSetupSpaceMenu(writer, value); break;
         case "ShortcutRowMenu": writer.writeTag(153); writeShortcutRowMenu(writer, value); break;
         case "SidebarBackgroundMenu": writer.writeTag(154); writeSidebarBackgroundMenu(writer, value); break;
-        case "SiteControls": writer.writeTag(155); writeSiteControls(writer, value); break;
-        case "SiteControlsPermissionMenu": writer.writeTag(156); writeSiteControlsPermissionMenu(writer, value); break;
-        case "SiteDecision": writer.writeTag(157); writeSiteDecision(writer, value); break;
-        case "SitePermissionMenu": writer.writeTag(158); writeSitePermissionMenu(writer, value); break;
-        case "SitePermissionRecordMenu": writer.writeTag(159); writeSitePermissionRecordMenu(writer, value); break;
-        case "SpaceGroupCrestMenu": writer.writeTag(160); writeSpaceGroupCrestMenu(writer, value); break;
-        case "SpaceHeaderMenu": writer.writeTag(161); writeSpaceHeaderMenu(writer, value); break;
-        case "SpacePageMenu": writer.writeTag(162); writeSpacePageMenu(writer, value); break;
-        case "SpacePickerCrestMenu": writer.writeTag(163); writeSpacePickerCrestMenu(writer, value); break;
-        case "SpaceSearch": writer.writeTag(164); writeSpaceSearch(writer, value); break;
-        case "SpaceSettingsMenu": writer.writeTag(165); writeSpaceSettingsMenu(writer, value); break;
-        case "SplitGroupContextMenu": writer.writeTag(166); writeSplitGroupContextMenu(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(167); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(168); writeSpreadOneTimeCode(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(169); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(170); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(171); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(172); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(173); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(174); writeTabContextMenu(writer, value); break;
-        case "TranslationChoice": writer.writeTag(175); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(176); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(177); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(178); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(179); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(180); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(181); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(182); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(183); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(184); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(185); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(186); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(187); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(188); writeWriteCodeSetup(writer, value); break;
+        case "SiteControlSlotMenu": writer.writeTag(155); writeSiteControlSlotMenu(writer, value); break;
+        case "SiteControlSpaceMenu": writer.writeTag(156); writeSiteControlSpaceMenu(writer, value); break;
+        case "SiteControls": writer.writeTag(157); writeSiteControls(writer, value); break;
+        case "SiteControlsPermissionMenu": writer.writeTag(158); writeSiteControlsPermissionMenu(writer, value); break;
+        case "SiteDecision": writer.writeTag(159); writeSiteDecision(writer, value); break;
+        case "SitePermissionMenu": writer.writeTag(160); writeSitePermissionMenu(writer, value); break;
+        case "SitePermissionRecordMenu": writer.writeTag(161); writeSitePermissionRecordMenu(writer, value); break;
+        case "SpaceGroupCrestMenu": writer.writeTag(162); writeSpaceGroupCrestMenu(writer, value); break;
+        case "SpaceHeaderMenu": writer.writeTag(163); writeSpaceHeaderMenu(writer, value); break;
+        case "SpacePageMenu": writer.writeTag(164); writeSpacePageMenu(writer, value); break;
+        case "SpacePickerCrestMenu": writer.writeTag(165); writeSpacePickerCrestMenu(writer, value); break;
+        case "SpaceSearch": writer.writeTag(166); writeSpaceSearch(writer, value); break;
+        case "SpaceSettingsMenu": writer.writeTag(167); writeSpaceSettingsMenu(writer, value); break;
+        case "SplitGroupContextMenu": writer.writeTag(168); writeSplitGroupContextMenu(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(169); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(170); writeSpreadOneTimeCode(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(171); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(172); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(173); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(174); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(175); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(176); writeTabContextMenu(writer, value); break;
+        case "TranslationChoice": writer.writeTag(177); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(178); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(179); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(180); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(181); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(182); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(183); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(184); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(185); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(186); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(187); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(188); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(189); writeWindowToReopen(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(190); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -31539,6 +31724,8 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SetupSpaceMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "ShortcutRowMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SidebarBackgroundMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "SiteControlSlotMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "SiteControlSpaceMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteControls": return (readSiteControlsContent(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteControlsPermissionMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteDecision": return (readSitePermissionAnswer(reader)) as unknown as AnswerOfQuery<Q>;
@@ -32311,6 +32498,12 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "SidebarBackgroundMenu": {
             throw new Error("SidebarBackgroundMenu answer is receive-only and cannot be written.");
+        }
+        case "SiteControlSlotMenu": {
+            throw new Error("SiteControlSlotMenu answer is receive-only and cannot be written.");
+        }
+        case "SiteControlSpaceMenu": {
+            throw new Error("SiteControlSpaceMenu answer is receive-only and cannot be written.");
         }
         case "SiteControls": {
             throw new Error("SiteControls answer is receive-only and cannot be written.");
@@ -33247,17 +33440,19 @@ export function readMenuChoice(reader: WireReader): MenuChoice {
         case 20: return readShortcutMenuChoice(reader);
         case 21: return readShortcutPreferenceChoice(reader);
         case 22: return readSiteControlPermissionChoice(reader);
-        case 23: return readSitePermissionChoice(reader);
-        case 24: return readSpaceMenuChoice(reader);
-        case 25: return readSplitGroupMenuChoice(reader);
-        case 26: return readStandardMenuChoice(reader);
-        case 27: return readSwitchSpaceChoice(reader);
-        case 28: return readTabMenuChoice(reader);
-        case 29: return readTabToFolderChoice(reader);
-        case 30: return readTabToSpaceChoice(reader);
-        case 31: return readUtilityFilterMenuChoice(reader);
-        case 32: return readUtilitySurfaceMenuChoice(reader);
-        case 33: return readWebsiteDataChoice(reader);
+        case 23: return readSiteControlSlotChoice(reader);
+        case 24: return readSiteControlSpaceChoice(reader);
+        case 25: return readSitePermissionChoice(reader);
+        case 26: return readSpaceMenuChoice(reader);
+        case 27: return readSplitGroupMenuChoice(reader);
+        case 28: return readStandardMenuChoice(reader);
+        case 29: return readSwitchSpaceChoice(reader);
+        case 30: return readTabMenuChoice(reader);
+        case 31: return readTabToFolderChoice(reader);
+        case 32: return readTabToSpaceChoice(reader);
+        case 33: return readUtilityFilterMenuChoice(reader);
+        case 34: return readUtilitySurfaceMenuChoice(reader);
+        case 35: return readWebsiteDataChoice(reader);
         default: throw new Error(`Unknown MenuChoice tag ${tag}.`);
     }
 }
@@ -33287,17 +33482,19 @@ export function writeMenuChoice(writer: WireWriter, value: MenuChoice): void {
         case "ShortcutMenuChoice": writer.writeTag(20); writeShortcutMenuChoice(writer, value); break;
         case "ShortcutPreferenceChoice": writer.writeTag(21); writeShortcutPreferenceChoice(writer, value); break;
         case "SiteControlPermissionChoice": writer.writeTag(22); writeSiteControlPermissionChoice(writer, value); break;
-        case "SitePermissionChoice": writer.writeTag(23); writeSitePermissionChoice(writer, value); break;
-        case "SpaceMenuChoice": writer.writeTag(24); writeSpaceMenuChoice(writer, value); break;
-        case "SplitGroupMenuChoice": writer.writeTag(25); writeSplitGroupMenuChoice(writer, value); break;
-        case "StandardMenuChoice": writer.writeTag(26); writeStandardMenuChoice(writer, value); break;
-        case "SwitchSpaceChoice": writer.writeTag(27); writeSwitchSpaceChoice(writer, value); break;
-        case "TabMenuChoice": writer.writeTag(28); writeTabMenuChoice(writer, value); break;
-        case "TabToFolderChoice": writer.writeTag(29); writeTabToFolderChoice(writer, value); break;
-        case "TabToSpaceChoice": writer.writeTag(30); writeTabToSpaceChoice(writer, value); break;
-        case "UtilityFilterMenuChoice": writer.writeTag(31); writeUtilityFilterMenuChoice(writer, value); break;
-        case "UtilitySurfaceMenuChoice": writer.writeTag(32); writeUtilitySurfaceMenuChoice(writer, value); break;
-        case "WebsiteDataChoice": writer.writeTag(33); writeWebsiteDataChoice(writer, value); break;
+        case "SiteControlSlotChoice": writer.writeTag(23); writeSiteControlSlotChoice(writer, value); break;
+        case "SiteControlSpaceChoice": writer.writeTag(24); writeSiteControlSpaceChoice(writer, value); break;
+        case "SitePermissionChoice": writer.writeTag(25); writeSitePermissionChoice(writer, value); break;
+        case "SpaceMenuChoice": writer.writeTag(26); writeSpaceMenuChoice(writer, value); break;
+        case "SplitGroupMenuChoice": writer.writeTag(27); writeSplitGroupMenuChoice(writer, value); break;
+        case "StandardMenuChoice": writer.writeTag(28); writeStandardMenuChoice(writer, value); break;
+        case "SwitchSpaceChoice": writer.writeTag(29); writeSwitchSpaceChoice(writer, value); break;
+        case "TabMenuChoice": writer.writeTag(30); writeTabMenuChoice(writer, value); break;
+        case "TabToFolderChoice": writer.writeTag(31); writeTabToFolderChoice(writer, value); break;
+        case "TabToSpaceChoice": writer.writeTag(32); writeTabToSpaceChoice(writer, value); break;
+        case "UtilityFilterMenuChoice": writer.writeTag(33); writeUtilityFilterMenuChoice(writer, value); break;
+        case "UtilitySurfaceMenuChoice": writer.writeTag(34); writeUtilitySurfaceMenuChoice(writer, value); break;
+        case "WebsiteDataChoice": writer.writeTag(35); writeWebsiteDataChoice(writer, value); break;
         default: throw new Error(`Not a contract MenuChoice: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -33984,16 +34181,6 @@ export function writeSidebarLandingPlace(writer: WireWriter, value: SidebarLandi
         case "SidebarSplitSlot": writer.writeTag(2); writeSidebarSplitSlot(writer, value); break;
         case "SidebarTabCentre": writer.writeTag(3); writeSidebarTabCentre(writer, value); break;
         default: throw new Error(`Not a contract SidebarLandingPlace: ${(value as { $kind: string }).$kind}.`);
-    }
-}
-
-export function readSiteControlButton(reader: WireReader): SiteControlButton {
-    const tag = reader.readTag();
-    switch (tag) {
-        case 0: return readSiteControlCommitButton(reader);
-        case 1: return readSiteControlInspectButton(reader);
-        case 2: return readSiteControlReloadButton(reader);
-        default: throw new Error(`Unknown SiteControlButton tag ${tag}.`);
     }
 }
 
@@ -47590,11 +47777,18 @@ export function writePerformPracticeAction(writer: WireWriter, value: PerformPra
 export function readPerformSiteControlAction(reader: WireReader): PerformSiteControlAction {
     const action = readSiteControlAction(reader);
     const context = readCommandContext(reader);
-    return { $kind: "PerformSiteControlAction", action, context };
+    const target = (reader.readPresence() ? readSiteControlTarget(reader) : null);
+    return { $kind: "PerformSiteControlAction", action, context, target };
 }
 export function writePerformSiteControlAction(writer: WireWriter, value: PerformSiteControlAction): void {
     writeSiteControlAction(writer, value.action);
     writeCommandContext(writer, value.context);
+    if (value.target !== null && value.target !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlTarget(writer, value.target);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readPerformStandardMenuAction(reader: WireReader): PerformStandardMenuAction {
@@ -52152,17 +52346,104 @@ export function writeSiteContentBlockingChanged(writer: WireWriter, value: SiteC
     }
 }
 
-export function readSiteControlCommitButton(reader: WireReader): SiteControlCommitButton {
-    const control = readSettingsActionControl(reader);
-    const decoded: SiteControlCommitButton = { $kind: "SiteControlCommitButton", control };
-    return protectSiteControlCommitButton(decoded, decoded);
+export function readSiteControlActionList(reader: WireReader): SiteControlActionList {
+    const link = readSiteControlPageLink(reader);
+    const more = reader.readList(() => readSiteControlActionSection(reader));
+    const editor = reader.readList(() => readSiteControlActionSection(reader));
+    const maximumSlots = reader.readInt32();
+    return { link, more, editor, maximumSlots };
+}
+export function writeSiteControlActionList(writer: WireWriter, value: SiteControlActionList): void {
+    writeSiteControlPageLink(writer, value.link);
+    writer.writeCount(value.more.length);
+    for (const moreItem of value.more) {
+        writeSiteControlActionSection(writer, moreItem);
+    }
+    writer.writeCount(value.editor.length);
+    for (const editorItem of value.editor) {
+        writeSiteControlActionSection(writer, editorItem);
+    }
+    writer.writeInt32(value.maximumSlots);
+}
+
+export function readSiteControlActionReading(reader: WireReader): SiteControlActionReading {
+    const action = readSiteControlAction(reader);
+    const title = reader.readString();
+    const shortTitle = reader.readString();
+    const symbol = reader.readString();
+    const isAvailable = reader.readBool();
+    const isOn = reader.readBool();
+    const keys = (reader.readPresence() ? readKeyCombination(reader) : null);
+    return { action, title, shortTitle, symbol, isAvailable, isOn, keys };
+}
+export function writeSiteControlActionReading(writer: WireWriter, value: SiteControlActionReading): void {
+    writeSiteControlAction(writer, value.action);
+    writer.writeString(value.title);
+    writer.writeString(value.shortTitle);
+    writer.writeString(value.symbol);
+    writer.writeBool(value.isAvailable);
+    writer.writeBool(value.isOn);
+    if (value.keys !== null && value.keys !== undefined) {
+        writer.writePresence(true);
+        writeKeyCombination(writer, value.keys);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSiteControlActionSection(reader: WireReader): SiteControlActionSection {
+    const group = readSiteControlActionGroup(reader);
+    const actions = reader.readList(() => readSiteControlActionReading(reader));
+    return { group, actions };
+}
+export function writeSiteControlActionSection(writer: WireWriter, value: SiteControlActionSection): void {
+    writeSiteControlActionGroup(writer, value.group);
+    writer.writeCount(value.actions.length);
+    for (const actionsItem of value.actions) {
+        writeSiteControlActionReading(writer, actionsItem);
+    }
+}
+
+export function readSiteControlBlockingBadge(reader: WireReader): SiteControlBlockingBadge {
+    const title = reader.readString();
+    const symbol = reader.readString();
+    const isActive = reader.readBool();
+    return { title, symbol, isActive };
+}
+export function writeSiteControlBlockingBadge(writer: WireWriter, value: SiteControlBlockingBadge): void {
+    writer.writeString(value.title);
+    writer.writeString(value.symbol);
+    writer.writeBool(value.isActive);
+}
+
+export function readSiteControlBlockingPage(reader: WireReader): SiteControlBlockingPage {
+    const link = readSiteControlPageLink(reader);
+    const detail = reader.readString();
+    const level = reader.readString();
+    const badges = reader.readList(() => readSiteControlBlockingBadge(reader));
+    const actions = reader.readList(() => readSiteControlActionReading(reader));
+    return { link, detail, level, badges, actions };
+}
+export function writeSiteControlBlockingPage(writer: WireWriter, value: SiteControlBlockingPage): void {
+    writeSiteControlPageLink(writer, value.link);
+    writer.writeString(value.detail);
+    writer.writeString(value.level);
+    writer.writeCount(value.badges.length);
+    for (const badgesItem of value.badges) {
+        writeSiteControlBlockingBadge(writer, badgesItem);
+    }
+    writer.writeCount(value.actions.length);
+    for (const actionsItem of value.actions) {
+        writeSiteControlActionReading(writer, actionsItem);
+    }
 }
 
 export function readSiteControlDataAction(reader: WireReader): SiteControlDataAction {
     const title = readSettingsText(reader);
     const symbol = (reader.readPresence() ? reader.readString() : null);
     const request = readClearPageSiteData(reader);
-    return { title, symbol, request };
+    const subtitle = (reader.readPresence() ? readSiteControlLabel(reader) : null);
+    return { title, symbol, request, subtitle };
 }
 
 export function readSiteControlDocument(reader: WireReader): SiteControlDocument {
@@ -52176,10 +52457,112 @@ export function readSiteControlDocument(reader: WireReader): SiteControlDocument
     return { windowId, revision, origin, withoutCertificate, withCertificate, isErrorPage, listingExtensionId };
 }
 
-export function readSiteControlInspectButton(reader: WireReader): SiteControlInspectButton {
-    const control = readSettingsActionControl(reader);
-    const decoded: SiteControlInspectButton = { $kind: "SiteControlInspectButton", control };
-    return protectSiteControlInspectButton(decoded, decoded);
+export function readSiteControlDownloadReading(reader: WireReader): SiteControlDownloadReading {
+    const id = reader.readGuid();
+    const filename = reader.readString();
+    const phase = readDownloadPhase(reader);
+    const percentage = (reader.readPresence() ? reader.readInt32() : null);
+    return { id, filename, phase, percentage };
+}
+export function writeSiteControlDownloadReading(writer: WireWriter, value: SiteControlDownloadReading): void {
+    writer.writeGuid(value.id);
+    writer.writeString(value.filename);
+    writeDownloadPhase(writer, value.phase);
+    if (value.percentage !== null && value.percentage !== undefined) {
+        writer.writePresence(true);
+        writer.writeInt32(value.percentage);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSiteControlDownloads(reader: WireReader): SiteControlDownloads {
+    const link = readSiteControlPageLink(reader);
+    const spaceName = reader.readString();
+    const recent = reader.readList(() => readSiteControlDownloadReading(reader));
+    return { link, spaceName, recent };
+}
+export function writeSiteControlDownloads(writer: WireWriter, value: SiteControlDownloads): void {
+    writeSiteControlPageLink(writer, value.link);
+    writer.writeString(value.spaceName);
+    writer.writeCount(value.recent.length);
+    for (const recentItem of value.recent) {
+        writeSiteControlDownloadReading(writer, recentItem);
+    }
+}
+
+export function readSiteControlNavigation(reader: WireReader): SiteControlNavigation {
+    const space = (reader.readPresence() ? readSiteControlSpace(reader) : null);
+    const connection = (reader.readPresence() ? readSiteControlPageLink(reader) : null);
+    const extensions = (reader.readPresence() ? readSiteControlPageLink(reader) : null);
+    const blocking = (reader.readPresence() ? readSiteControlBlockingPage(reader) : null);
+    const zoom = (reader.readPresence() ? readSiteControlZoom(reader) : null);
+    const rootPages = reader.readList(() => readSiteControlPageLink(reader));
+    const downloads = readSiteControlDownloads(reader);
+    const actionList = readSiteControlActionList(reader);
+    return { space, connection, extensions, blocking, zoom, rootPages, downloads, actionList };
+}
+export function writeSiteControlNavigation(writer: WireWriter, value: SiteControlNavigation): void {
+    if (value.space !== null && value.space !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlSpace(writer, value.space);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.connection !== null && value.connection !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlPageLink(writer, value.connection);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.extensions !== null && value.extensions !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlPageLink(writer, value.extensions);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.blocking !== null && value.blocking !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlBlockingPage(writer, value.blocking);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.zoom !== null && value.zoom !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlZoom(writer, value.zoom);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.rootPages.length);
+    for (const rootPagesItem of value.rootPages) {
+        writeSiteControlPageLink(writer, rootPagesItem);
+    }
+    writeSiteControlDownloads(writer, value.downloads);
+    writeSiteControlActionList(writer, value.actionList);
+}
+
+export function readSiteControlPageLink(reader: WireReader): SiteControlPageLink {
+    const title = readSiteControlLabel(reader);
+    const symbol = reader.readString();
+    const value = (reader.readPresence() ? reader.readString() : null);
+    const host = (reader.readPresence() ? reader.readString() : null);
+    return { title, symbol, value, host };
+}
+export function writeSiteControlPageLink(writer: WireWriter, value: SiteControlPageLink): void {
+    writeSiteControlLabel(writer, value.title);
+    writer.writeString(value.symbol);
+    if (value.value !== null && value.value !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.value);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.host !== null && value.host !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.host);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readSiteControlPermissionChoice(reader: WireReader): SiteControlPermissionChoice {
@@ -52192,10 +52575,72 @@ export function writeSiteControlPermissionChoice(writer: WireWriter, value: Site
     writeSitePermissionChoice(writer, value.choice);
 }
 
-export function readSiteControlReloadButton(reader: WireReader): SiteControlReloadButton {
-    const control = readSettingsActionControl(reader);
-    const decoded: SiteControlReloadButton = { $kind: "SiteControlReloadButton", control };
-    return protectSiteControlReloadButton(decoded, decoded);
+export function readSiteControlSlotChoice(reader: WireReader): SiteControlSlotChoice {
+    const target = readSiteControlTarget(reader);
+    const slot = reader.readInt32();
+    const expected = readSiteControlAction(reader);
+    const edit = readSiteControlSlotEdit(reader);
+    const replacement = (reader.readPresence() ? readSiteControlAction(reader) : null);
+    return { $kind: "SiteControlSlotChoice", target, slot, expected, edit, replacement };
+}
+export function writeSiteControlSlotChoice(writer: WireWriter, value: SiteControlSlotChoice): void {
+    writeSiteControlTarget(writer, value.target);
+    writer.writeInt32(value.slot);
+    writeSiteControlAction(writer, value.expected);
+    writeSiteControlSlotEdit(writer, value.edit);
+    if (value.replacement !== null && value.replacement !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlAction(writer, value.replacement);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSiteControlSlotMenu(reader: WireReader): SiteControlSlotMenu {
+    const target = readSiteControlTarget(reader);
+    const slot = reader.readInt32();
+    const expected = readSiteControlAction(reader);
+    return { $kind: "SiteControlSlotMenu", target, slot, expected };
+}
+export function writeSiteControlSlotMenu(writer: WireWriter, value: SiteControlSlotMenu): void {
+    writeSiteControlTarget(writer, value.target);
+    writer.writeInt32(value.slot);
+    writeSiteControlAction(writer, value.expected);
+}
+
+export function readSiteControlSpace(reader: WireReader): SiteControlSpace {
+    const name = reader.readString();
+    const icon = readMenuIcon(reader);
+    const menu = (reader.readPresence() ? readSiteControlSpaceMenu(reader) : null);
+    return { name, icon, menu };
+}
+export function writeSiteControlSpace(writer: WireWriter, value: SiteControlSpace): void {
+    writer.writeString(value.name);
+    writeMenuIcon(writer, value.icon);
+    if (value.menu !== null && value.menu !== undefined) {
+        writer.writePresence(true);
+        writeSiteControlSpaceMenu(writer, value.menu);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSiteControlSpaceChoice(reader: WireReader): SiteControlSpaceChoice {
+    const target = readSiteControlTarget(reader);
+    const spaceId = reader.readGuid();
+    return { $kind: "SiteControlSpaceChoice", target, spaceId };
+}
+export function writeSiteControlSpaceChoice(writer: WireWriter, value: SiteControlSpaceChoice): void {
+    writeSiteControlTarget(writer, value.target);
+    writer.writeGuid(value.spaceId);
+}
+
+export function readSiteControlSpaceMenu(reader: WireReader): SiteControlSpaceMenu {
+    const target = readSiteControlTarget(reader);
+    return { $kind: "SiteControlSpaceMenu", target };
+}
+export function writeSiteControlSpaceMenu(writer: WireWriter, value: SiteControlSpaceMenu): void {
+    writeSiteControlTarget(writer, value.target);
 }
 
 export function readSiteControlTarget(reader: WireReader): SiteControlTarget {
@@ -52238,16 +52683,37 @@ export function writeSiteControlTopActionsChanged(writer: WireWriter, value: Sit
     writeSiteControlTopActions(writer, value.topActions);
 }
 
+export function readSiteControlZoom(reader: WireReader): SiteControlZoom {
+    const percentage = reader.readInt32();
+    const canZoomOut = reader.readBool();
+    const canReset = reader.readBool();
+    const canZoomIn = reader.readBool();
+    return { percentage, canZoomOut, canReset, canZoomIn };
+}
+export function writeSiteControlZoom(writer: WireWriter, value: SiteControlZoom): void {
+    writer.writeInt32(value.percentage);
+    writer.writeBool(value.canZoomOut);
+    writer.writeBool(value.canReset);
+    writer.writeBool(value.canZoomIn);
+}
+
 export function readSiteControls(reader: WireReader): SiteControls {
     const windowId = reader.readGuid();
     const pageId = reader.readGuid();
     const hasCertificate = reader.readBool();
-    return { $kind: "SiteControls", windowId, pageId, hasCertificate };
+    const pageFacts = (reader.readPresence() ? readCommandPageFacts(reader) : null);
+    return { $kind: "SiteControls", windowId, pageId, hasCertificate, pageFacts };
 }
 export function writeSiteControls(writer: WireWriter, value: SiteControls): void {
     writer.writeGuid(value.windowId);
     writer.writeGuid(value.pageId);
     writer.writeBool(value.hasCertificate);
+    if (value.pageFacts !== null && value.pageFacts !== undefined) {
+        writer.writePresence(true);
+        writeCommandPageFacts(writer, value.pageFacts);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readSiteControlsContent(reader: WireReader): SiteControlsContent {
@@ -52257,11 +52723,12 @@ export function readSiteControlsContent(reader: WireReader): SiteControlsContent
     const connection = readSiteConnectionReading(reader);
     const blocking = (reader.readPresence() ? readSiteBlockingReading(reader) : null);
     const permissions = reader.readList(() => readPanelPermissionReading(reader));
-    const actions = reader.readList(() => readSiteControlButton(reader));
+    const actions = reader.readList(() => readSiteControlActionReading(reader));
     const dataActions = reader.readList(() => readSiteControlDataAction(reader));
     const install = (reader.readPresence() ? readStoreListingInstall(reader) : null);
     const showsExtensions = reader.readBool();
-    const decoded: SiteControlsContent = { target, heading, host, connection, blocking, permissions, actions, dataActions, install, showsExtensions };
+    const navigation = readSiteControlNavigation(reader);
+    const decoded: SiteControlsContent = { target, heading, host, connection, blocking, permissions, actions, dataActions, install, showsExtensions, navigation };
     return protectSiteControlsContent(decoded, decoded);
 }
 
@@ -57523,6 +57990,13 @@ export function readSiteControlLabel(reader: WireReader): SiteControlLabel {
     return SiteControlLabel.all[reader.readEnum(SiteControlLabel.all.length)]!;
 }
 export function writeSiteControlLabel(writer: WireWriter, value: SiteControlLabel): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSiteControlSlotEdit(reader: WireReader): SiteControlSlotEdit {
+    return SiteControlSlotEdit.all[reader.readEnum(SiteControlSlotEdit.all.length)]!;
+}
+export function writeSiteControlSlotEdit(writer: WireWriter, value: SiteControlSlotEdit): void {
     writer.writeEnum(value.tag);
 }
 

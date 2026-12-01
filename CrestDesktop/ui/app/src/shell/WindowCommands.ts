@@ -117,7 +117,7 @@ export class WindowCommands {
 
     /** Runs a Site Controls action on the page the window's page commands act on. */
     public performSiteControl(action: SiteControlAction): void {
-        void this.send(PerformSiteControlAction({ action, context: this.context.current() }));
+        void this.send(PerformSiteControlAction({ action, context: this.context.current(), target: null }));
     }
 
     /** Shows the shown Space's Settings, as Ctrl+, does. */

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc7, 0xd0, 0xc3, 0xfc, 0x46, 0x65, 0x84, 0xde, 0xe8, 0x96, 0xd4, 0x62, 0x81, 0x2d, 0xbf, 0x60, 0x81, 0x73, 0x1b, 0xa0, 0xf4, 0xd9, 0xf9, 0x1b, 0x0e, 0xf3, 0x5d, 0xff, 0xd4, 0x14, 0x20, 0x69
+        0x3b, 0xeb, 0x3c, 0x1c, 0xe6, 0x90, 0x68, 0x33, 0xf7, 0x5e, 0xa3, 0xc2, 0xcd, 0xb8, 0x48, 0xab, 0xa3, 0x8a, 0xcf, 0x1f, 0x7a, 0xb7, 0x16, 0x55, 0x57, 0x7a, 0x2b, 0xb1, 0x95, 0xc2, 0x03, 0xfd
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -542,40 +542,42 @@ enum CoreCodec {
         case 152: return try SetupSpaceMenu(from: &reader)
         case 153: return try ShortcutRowMenu(from: &reader)
         case 154: return try SidebarBackgroundMenu(from: &reader)
-        case 155: return try SiteControls(from: &reader)
-        case 156: return try SiteControlsPermissionMenu(from: &reader)
-        case 157: return try SiteDecision(from: &reader)
-        case 158: return try SitePermissionMenu(from: &reader)
-        case 159: return try SitePermissionRecordMenu(from: &reader)
-        case 160: return try SpaceGroupCrestMenu(from: &reader)
-        case 161: return try SpaceHeaderMenu(from: &reader)
-        case 162: return try SpacePageMenu(from: &reader)
-        case 163: return try SpacePickerCrestMenu(from: &reader)
-        case 164: return try SpaceSearch(from: &reader)
-        case 165: return try SpaceSettingsMenu(from: &reader)
-        case 166: return try SplitGroupContextMenu(from: &reader)
-        case 167: return try SplitJoinCandidate(from: &reader)
-        case 168: return try SpreadOneTimeCode(from: &reader)
-        case 169: return try StoreListingExtension(from: &reader)
-        case 170: return try StrongPassword(from: &reader)
-        case 171: return try SwipeNeighbors(from: &reader)
-        case 172: return try SystemPasswordOffer(from: &reader)
-        case 173: return try SystemPasswordWriteThrough(from: &reader)
-        case 174: return try TabContextMenu(from: &reader)
-        case 175: return try TranslationChoice(from: &reader)
-        case 176: return try UnavailableFeatureNotice(from: &reader)
-        case 177: return try UpdateChannels(from: &reader)
-        case 178: return try UpdateIsNewer(from: &reader)
-        case 179: return try UtilityFilterMenu(from: &reader)
-        case 180: return try UtilityList(from: &reader)
-        case 181: return try UtilitySurfaceMenu(from: &reader)
-        case 182: return try WearHouseCrest(from: &reader)
-        case 183: return try WebsiteDataMenu(from: &reader)
-        case 184: return try WebsiteDataRemoval(from: &reader)
-        case 185: return try WindowCloseQuits(from: &reader)
-        case 186: return try WindowPromptQueue(from: &reader)
-        case 187: return try WindowToReopen(from: &reader)
-        case 188: return try WriteCodeSetup(from: &reader)
+        case 155: return try SiteControlSlotMenu(from: &reader)
+        case 156: return try SiteControlSpaceMenu(from: &reader)
+        case 157: return try SiteControls(from: &reader)
+        case 158: return try SiteControlsPermissionMenu(from: &reader)
+        case 159: return try SiteDecision(from: &reader)
+        case 160: return try SitePermissionMenu(from: &reader)
+        case 161: return try SitePermissionRecordMenu(from: &reader)
+        case 162: return try SpaceGroupCrestMenu(from: &reader)
+        case 163: return try SpaceHeaderMenu(from: &reader)
+        case 164: return try SpacePageMenu(from: &reader)
+        case 165: return try SpacePickerCrestMenu(from: &reader)
+        case 166: return try SpaceSearch(from: &reader)
+        case 167: return try SpaceSettingsMenu(from: &reader)
+        case 168: return try SplitGroupContextMenu(from: &reader)
+        case 169: return try SplitJoinCandidate(from: &reader)
+        case 170: return try SpreadOneTimeCode(from: &reader)
+        case 171: return try StoreListingExtension(from: &reader)
+        case 172: return try StrongPassword(from: &reader)
+        case 173: return try SwipeNeighbors(from: &reader)
+        case 174: return try SystemPasswordOffer(from: &reader)
+        case 175: return try SystemPasswordWriteThrough(from: &reader)
+        case 176: return try TabContextMenu(from: &reader)
+        case 177: return try TranslationChoice(from: &reader)
+        case 178: return try UnavailableFeatureNotice(from: &reader)
+        case 179: return try UpdateChannels(from: &reader)
+        case 180: return try UpdateIsNewer(from: &reader)
+        case 181: return try UtilityFilterMenu(from: &reader)
+        case 182: return try UtilityList(from: &reader)
+        case 183: return try UtilitySurfaceMenu(from: &reader)
+        case 184: return try WearHouseCrest(from: &reader)
+        case 185: return try WebsiteDataMenu(from: &reader)
+        case 186: return try WebsiteDataRemoval(from: &reader)
+        case 187: return try WindowCloseQuits(from: &reader)
+        case 188: return try WindowPromptQueue(from: &reader)
+        case 189: return try WindowToReopen(from: &reader)
+        case 190: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -2496,17 +2498,19 @@ extension MenuChoice {
         case 20: self = .shortcutMenuChoice(try ShortcutMenuChoice(from: &reader))
         case 21: self = .shortcutPreferenceChoice(try ShortcutPreferenceChoice(from: &reader))
         case 22: self = .siteControlPermissionChoice(try SiteControlPermissionChoice(from: &reader))
-        case 23: self = .sitePermissionChoice(try SitePermissionChoice(from: &reader))
-        case 24: self = .spaceMenuChoice(try SpaceMenuChoice(from: &reader))
-        case 25: self = .splitGroupMenuChoice(try SplitGroupMenuChoice(from: &reader))
-        case 26: self = .standardMenuChoice(try StandardMenuChoice(from: &reader))
-        case 27: self = .switchSpaceChoice(try SwitchSpaceChoice(from: &reader))
-        case 28: self = .tabMenuChoice(try TabMenuChoice(from: &reader))
-        case 29: self = .tabToFolderChoice(try TabToFolderChoice(from: &reader))
-        case 30: self = .tabToSpaceChoice(try TabToSpaceChoice(from: &reader))
-        case 31: self = .utilityFilterMenuChoice(try UtilityFilterMenuChoice(from: &reader))
-        case 32: self = .utilitySurfaceMenuChoice(try UtilitySurfaceMenuChoice(from: &reader))
-        case 33: self = .websiteDataChoice(try WebsiteDataChoice(from: &reader))
+        case 23: self = .siteControlSlotChoice(try SiteControlSlotChoice(from: &reader))
+        case 24: self = .siteControlSpaceChoice(try SiteControlSpaceChoice(from: &reader))
+        case 25: self = .sitePermissionChoice(try SitePermissionChoice(from: &reader))
+        case 26: self = .spaceMenuChoice(try SpaceMenuChoice(from: &reader))
+        case 27: self = .splitGroupMenuChoice(try SplitGroupMenuChoice(from: &reader))
+        case 28: self = .standardMenuChoice(try StandardMenuChoice(from: &reader))
+        case 29: self = .switchSpaceChoice(try SwitchSpaceChoice(from: &reader))
+        case 30: self = .tabMenuChoice(try TabMenuChoice(from: &reader))
+        case 31: self = .tabToFolderChoice(try TabToFolderChoice(from: &reader))
+        case 32: self = .tabToSpaceChoice(try TabToSpaceChoice(from: &reader))
+        case 33: self = .utilityFilterMenuChoice(try UtilityFilterMenuChoice(from: &reader))
+        case 34: self = .utilitySurfaceMenuChoice(try UtilitySurfaceMenuChoice(from: &reader))
+        case 35: self = .websiteDataChoice(try WebsiteDataChoice(from: &reader))
         default: throw WireError.malformed("Unknown MenuChoice tag \(tag)")
         }
     }
@@ -2582,38 +2586,44 @@ extension MenuChoice {
         case .siteControlPermissionChoice(let value):
             writer.writeTag(22)
             value.encode(into: &writer)
-        case .sitePermissionChoice(let value):
+        case .siteControlSlotChoice(let value):
             writer.writeTag(23)
             value.encode(into: &writer)
-        case .spaceMenuChoice(let value):
+        case .siteControlSpaceChoice(let value):
             writer.writeTag(24)
             value.encode(into: &writer)
-        case .splitGroupMenuChoice(let value):
+        case .sitePermissionChoice(let value):
             writer.writeTag(25)
             value.encode(into: &writer)
-        case .standardMenuChoice(let value):
+        case .spaceMenuChoice(let value):
             writer.writeTag(26)
             value.encode(into: &writer)
-        case .switchSpaceChoice(let value):
+        case .splitGroupMenuChoice(let value):
             writer.writeTag(27)
             value.encode(into: &writer)
-        case .tabMenuChoice(let value):
+        case .standardMenuChoice(let value):
             writer.writeTag(28)
             value.encode(into: &writer)
-        case .tabToFolderChoice(let value):
+        case .switchSpaceChoice(let value):
             writer.writeTag(29)
             value.encode(into: &writer)
-        case .tabToSpaceChoice(let value):
+        case .tabMenuChoice(let value):
             writer.writeTag(30)
             value.encode(into: &writer)
-        case .utilityFilterMenuChoice(let value):
+        case .tabToFolderChoice(let value):
             writer.writeTag(31)
             value.encode(into: &writer)
-        case .utilitySurfaceMenuChoice(let value):
+        case .tabToSpaceChoice(let value):
             writer.writeTag(32)
             value.encode(into: &writer)
-        case .websiteDataChoice(let value):
+        case .utilityFilterMenuChoice(let value):
             writer.writeTag(33)
+            value.encode(into: &writer)
+        case .utilitySurfaceMenuChoice(let value):
+            writer.writeTag(34)
+            value.encode(into: &writer)
+        case .websiteDataChoice(let value):
+            writer.writeTag(35)
             value.encode(into: &writer)
         }
     }
@@ -3066,18 +3076,6 @@ extension SidebarLandingPlace {
         case .sidebarTabCentre(let value):
             writer.writeTag(3)
             value.encode(into: &writer)
-        }
-    }
-}
-
-extension SiteControlButton {
-    init(from reader: inout WireReader) throws(WireError) {
-        let tag = try reader.readTag()
-        switch tag {
-        case 0: self = .siteControlCommitButton(try SiteControlCommitButton(from: &reader))
-        case 1: self = .siteControlInspectButton(try SiteControlInspectButton(from: &reader))
-        case 2: self = .siteControlReloadButton(try SiteControlReloadButton(from: &reader))
-        default: throw WireError.malformed("Unknown SiteControlButton tag \(tag)")
         }
     }
 }
@@ -25607,12 +25605,25 @@ extension PerformSiteControlAction {
     init(from reader: inout WireReader) throws(WireError) {
         let action = try SiteControlAction(from: &reader)
         let context = try CommandContext(from: &reader)
-        self.init(action: action, context: context)
+        let target: SiteControlTarget?
+        if try reader.readPresence() {
+            let targetValue = try SiteControlTarget(from: &reader)
+            target = targetValue
+        } else {
+            target = nil
+        }
+        self.init(action: action, context: context, target: target)
     }
 
     func encode(into writer: inout WireWriter) {
         action.encode(into: &writer)
         context.encode(into: &writer)
+        if let present0 = target {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeIntent(into writer: inout WireWriter) {
@@ -33570,10 +33581,146 @@ extension SiteContentBlockingChanged {
     }
 }
 
-extension SiteControlCommitButton {
+extension SiteControlActionList {
     init(from reader: inout WireReader) throws(WireError) {
-        let control = try SettingsActionControl(from: &reader)
-        self.init(control: control)
+        let link = try SiteControlPageLink(from: &reader)
+        let moreCount = try reader.readCount()
+        var more: [SiteControlActionSection] = []
+        more.reserveCapacity(moreCount)
+        for _ in 0..<moreCount {
+            let moreElement = try SiteControlActionSection(from: &reader)
+            more.append(moreElement)
+        }
+        let editorCount = try reader.readCount()
+        var editor: [SiteControlActionSection] = []
+        editor.reserveCapacity(editorCount)
+        for _ in 0..<editorCount {
+            let editorElement = try SiteControlActionSection(from: &reader)
+            editor.append(editorElement)
+        }
+        let maximumSlots = try reader.readInt()
+        self.init(link: link, more: more, editor: editor, maximumSlots: maximumSlots)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        link.encode(into: &writer)
+        writer.writeCount(more.count)
+        for element0 in more {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(editor.count)
+        for element0 in editor {
+            element0.encode(into: &writer)
+        }
+        writer.writeInt(maximumSlots)
+    }
+}
+
+extension SiteControlActionReading {
+    init(from reader: inout WireReader) throws(WireError) {
+        let action = try SiteControlAction(from: &reader)
+        let title = try reader.readString()
+        let shortTitle = try reader.readString()
+        let symbol = try reader.readString()
+        let isAvailable = try reader.readBool()
+        let isOn = try reader.readBool()
+        let keys: KeyCombination?
+        if try reader.readPresence() {
+            let keysValue = try KeyCombination(from: &reader)
+            keys = keysValue
+        } else {
+            keys = nil
+        }
+        self.init(action: action, title: title, shortTitle: shortTitle, symbol: symbol, isAvailable: isAvailable, isOn: isOn, keys: keys)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        action.encode(into: &writer)
+        writer.writeString(title)
+        writer.writeString(shortTitle)
+        writer.writeString(symbol)
+        writer.writeBool(isAvailable)
+        writer.writeBool(isOn)
+        if let present0 = keys {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SiteControlActionSection {
+    init(from reader: inout WireReader) throws(WireError) {
+        let group = try SiteControlActionGroup(from: &reader)
+        let actionsCount = try reader.readCount()
+        var actions: [SiteControlActionReading] = []
+        actions.reserveCapacity(actionsCount)
+        for _ in 0..<actionsCount {
+            let actionsElement = try SiteControlActionReading(from: &reader)
+            actions.append(actionsElement)
+        }
+        self.init(group: group, actions: actions)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        group.encode(into: &writer)
+        writer.writeCount(actions.count)
+        for element0 in actions {
+            element0.encode(into: &writer)
+        }
+    }
+}
+
+extension SiteControlBlockingBadge {
+    init(from reader: inout WireReader) throws(WireError) {
+        let title = try reader.readString()
+        let symbol = try reader.readString()
+        let isActive = try reader.readBool()
+        self.init(title: title, symbol: symbol, isActive: isActive)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(title)
+        writer.writeString(symbol)
+        writer.writeBool(isActive)
+    }
+}
+
+extension SiteControlBlockingPage {
+    init(from reader: inout WireReader) throws(WireError) {
+        let link = try SiteControlPageLink(from: &reader)
+        let detail = try reader.readString()
+        let level = try reader.readString()
+        let badgesCount = try reader.readCount()
+        var badges: [SiteControlBlockingBadge] = []
+        badges.reserveCapacity(badgesCount)
+        for _ in 0..<badgesCount {
+            let badgesElement = try SiteControlBlockingBadge(from: &reader)
+            badges.append(badgesElement)
+        }
+        let actionsCount = try reader.readCount()
+        var actions: [SiteControlActionReading] = []
+        actions.reserveCapacity(actionsCount)
+        for _ in 0..<actionsCount {
+            let actionsElement = try SiteControlActionReading(from: &reader)
+            actions.append(actionsElement)
+        }
+        self.init(link: link, detail: detail, level: level, badges: badges, actions: actions)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        link.encode(into: &writer)
+        writer.writeString(detail)
+        writer.writeString(level)
+        writer.writeCount(badges.count)
+        for element0 in badges {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(actions.count)
+        for element0 in actions {
+            element0.encode(into: &writer)
+        }
     }
 }
 
@@ -33588,7 +33735,14 @@ extension SiteControlDataAction {
             symbol = nil
         }
         let request = try ClearPageSiteData(from: &reader)
-        self.init(title: title, symbol: symbol, request: request)
+        let subtitle: SiteControlLabel?
+        if try reader.readPresence() {
+            let subtitleValue = try SiteControlLabel(from: &reader)
+            subtitle = subtitleValue
+        } else {
+            subtitle = nil
+        }
+        self.init(title: title, symbol: symbol, request: request, subtitle: subtitle)
     }
 }
 
@@ -33617,10 +33771,183 @@ extension SiteControlDocument {
     }
 }
 
-extension SiteControlInspectButton {
+extension SiteControlDownloadReading {
     init(from reader: inout WireReader) throws(WireError) {
-        let control = try SettingsActionControl(from: &reader)
-        self.init(control: control)
+        let id = try reader.readUUID()
+        let filename = try reader.readString()
+        let phase = try DownloadPhase(from: &reader)
+        let percentage: Int?
+        if try reader.readPresence() {
+            let percentageValue = try reader.readInt()
+            percentage = percentageValue
+        } else {
+            percentage = nil
+        }
+        self.init(id: id, filename: filename, phase: phase, percentage: percentage)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(id)
+        writer.writeString(filename)
+        phase.encode(into: &writer)
+        if let present0 = percentage {
+            writer.writePresence(true)
+            writer.writeInt(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SiteControlDownloads {
+    init(from reader: inout WireReader) throws(WireError) {
+        let link = try SiteControlPageLink(from: &reader)
+        let spaceName = try reader.readString()
+        let recentCount = try reader.readCount()
+        var recent: [SiteControlDownloadReading] = []
+        recent.reserveCapacity(recentCount)
+        for _ in 0..<recentCount {
+            let recentElement = try SiteControlDownloadReading(from: &reader)
+            recent.append(recentElement)
+        }
+        self.init(link: link, spaceName: spaceName, recent: recent)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        link.encode(into: &writer)
+        writer.writeString(spaceName)
+        writer.writeCount(recent.count)
+        for element0 in recent {
+            element0.encode(into: &writer)
+        }
+    }
+}
+
+extension SiteControlNavigation {
+    init(from reader: inout WireReader) throws(WireError) {
+        let space: SiteControlSpace?
+        if try reader.readPresence() {
+            let spaceValue = try SiteControlSpace(from: &reader)
+            space = spaceValue
+        } else {
+            space = nil
+        }
+        let connection: SiteControlPageLink?
+        if try reader.readPresence() {
+            let connectionValue = try SiteControlPageLink(from: &reader)
+            connection = connectionValue
+        } else {
+            connection = nil
+        }
+        let extensions: SiteControlPageLink?
+        if try reader.readPresence() {
+            let extensionsValue = try SiteControlPageLink(from: &reader)
+            extensions = extensionsValue
+        } else {
+            extensions = nil
+        }
+        let blocking: SiteControlBlockingPage?
+        if try reader.readPresence() {
+            let blockingValue = try SiteControlBlockingPage(from: &reader)
+            blocking = blockingValue
+        } else {
+            blocking = nil
+        }
+        let zoom: SiteControlZoom?
+        if try reader.readPresence() {
+            let zoomValue = try SiteControlZoom(from: &reader)
+            zoom = zoomValue
+        } else {
+            zoom = nil
+        }
+        let rootPagesCount = try reader.readCount()
+        var rootPages: [SiteControlPageLink] = []
+        rootPages.reserveCapacity(rootPagesCount)
+        for _ in 0..<rootPagesCount {
+            let rootPagesElement = try SiteControlPageLink(from: &reader)
+            rootPages.append(rootPagesElement)
+        }
+        let downloads = try SiteControlDownloads(from: &reader)
+        let actionList = try SiteControlActionList(from: &reader)
+        self.init(space: space, connection: connection, extensions: extensions, blocking: blocking, zoom: zoom, rootPages: rootPages, downloads: downloads, actionList: actionList)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        if let present0 = space {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = connection {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = extensions {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = blocking {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = zoom {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeCount(rootPages.count)
+        for element0 in rootPages {
+            element0.encode(into: &writer)
+        }
+        downloads.encode(into: &writer)
+        actionList.encode(into: &writer)
+    }
+}
+
+extension SiteControlPageLink {
+    init(from reader: inout WireReader) throws(WireError) {
+        let title = try SiteControlLabel(from: &reader)
+        let symbol = try reader.readString()
+        let value: String?
+        if try reader.readPresence() {
+            let valueValue = try reader.readString()
+            value = valueValue
+        } else {
+            value = nil
+        }
+        let host: String?
+        if try reader.readPresence() {
+            let hostValue = try reader.readString()
+            host = hostValue
+        } else {
+            host = nil
+        }
+        self.init(title: title, symbol: symbol, value: value, host: host)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        title.encode(into: &writer)
+        writer.writeString(symbol)
+        if let present0 = value {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = host {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 
@@ -33637,10 +33964,118 @@ extension SiteControlPermissionChoice {
     }
 }
 
-extension SiteControlReloadButton {
+extension SiteControlSlotChoice {
     init(from reader: inout WireReader) throws(WireError) {
-        let control = try SettingsActionControl(from: &reader)
-        self.init(control: control)
+        let target = try SiteControlTarget(from: &reader)
+        let slot = try reader.readInt()
+        let expected = try SiteControlAction(from: &reader)
+        let edit = try SiteControlSlotEdit(from: &reader)
+        let replacement: SiteControlAction?
+        if try reader.readPresence() {
+            let replacementValue = try SiteControlAction(from: &reader)
+            replacement = replacementValue
+        } else {
+            replacement = nil
+        }
+        self.init(target: target, slot: slot, expected: expected, edit: edit, replacement: replacement)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        target.encode(into: &writer)
+        writer.writeInt(slot)
+        expected.encode(into: &writer)
+        edit.encode(into: &writer)
+        if let present0 = replacement {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SiteControlSlotMenu {
+    init(from reader: inout WireReader) throws(WireError) {
+        let target = try SiteControlTarget(from: &reader)
+        let slot = try reader.readInt()
+        let expected = try SiteControlAction(from: &reader)
+        self.init(target: target, slot: slot, expected: expected)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        target.encode(into: &writer)
+        writer.writeInt(slot)
+        expected.encode(into: &writer)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(155)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> MenuAnswer {
+        let answer = try MenuAnswer(from: &reader)
+        return answer
+    }
+}
+
+extension SiteControlSpace {
+    init(from reader: inout WireReader) throws(WireError) {
+        let name = try reader.readString()
+        let icon = try MenuIcon(from: &reader)
+        let menu: SiteControlSpaceMenu?
+        if try reader.readPresence() {
+            let menuValue = try SiteControlSpaceMenu(from: &reader)
+            menu = menuValue
+        } else {
+            menu = nil
+        }
+        self.init(name: name, icon: icon, menu: menu)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(name)
+        icon.encode(into: &writer)
+        if let present0 = menu {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SiteControlSpaceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let target = try SiteControlTarget(from: &reader)
+        let spaceID = try reader.readUUID()
+        self.init(target: target, spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        target.encode(into: &writer)
+        writer.writeUUID(spaceID)
+    }
+}
+
+extension SiteControlSpaceMenu {
+    init(from reader: inout WireReader) throws(WireError) {
+        let target = try SiteControlTarget(from: &reader)
+        self.init(target: target)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        target.encode(into: &writer)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(156)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> MenuAnswer {
+        let answer = try MenuAnswer(from: &reader)
+        return answer
     }
 }
 
@@ -33705,22 +34140,52 @@ extension SiteControlTopActionsChanged {
     }
 }
 
+extension SiteControlZoom {
+    init(from reader: inout WireReader) throws(WireError) {
+        let percentage = try reader.readInt()
+        let canZoomOut = try reader.readBool()
+        let canReset = try reader.readBool()
+        let canZoomIn = try reader.readBool()
+        self.init(percentage: percentage, canZoomOut: canZoomOut, canReset: canReset, canZoomIn: canZoomIn)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeInt(percentage)
+        writer.writeBool(canZoomOut)
+        writer.writeBool(canReset)
+        writer.writeBool(canZoomIn)
+    }
+}
+
 extension SiteControls {
     init(from reader: inout WireReader) throws(WireError) {
         let windowID = try reader.readUUID()
         let pageID = try reader.readUUID()
         let hasCertificate = try reader.readBool()
-        self.init(windowID: windowID, pageID: pageID, hasCertificate: hasCertificate)
+        let pageFacts: CommandPageFacts?
+        if try reader.readPresence() {
+            let pageFactsValue = try CommandPageFacts(from: &reader)
+            pageFacts = pageFactsValue
+        } else {
+            pageFacts = nil
+        }
+        self.init(windowID: windowID, pageID: pageID, hasCertificate: hasCertificate, pageFacts: pageFacts)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(windowID)
         writer.writeUUID(pageID)
         writer.writeBool(hasCertificate)
+        if let present0 = pageFacts {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(155)
+        writer.writeTag(157)
         encode(into: &writer)
     }
 
@@ -33757,10 +34222,10 @@ extension SiteControlsContent {
             permissions.append(permissionsElement)
         }
         let actionsCount = try reader.readCount()
-        var actions: [SiteControlButton] = []
+        var actions: [SiteControlActionReading] = []
         actions.reserveCapacity(actionsCount)
         for _ in 0..<actionsCount {
-            let actionsElement = try SiteControlButton(from: &reader)
+            let actionsElement = try SiteControlActionReading(from: &reader)
             actions.append(actionsElement)
         }
         let dataActionsCount = try reader.readCount()
@@ -33778,7 +34243,8 @@ extension SiteControlsContent {
             install = nil
         }
         let showsExtensions = try reader.readBool()
-        self.init(target: target, heading: heading, host: host, connection: connection, blocking: blocking, permissions: permissions, actions: actions, dataActions: dataActions, install: install, showsExtensions: showsExtensions)
+        let navigation = try SiteControlNavigation(from: &reader)
+        self.init(target: target, heading: heading, host: host, connection: connection, blocking: blocking, permissions: permissions, actions: actions, dataActions: dataActions, install: install, showsExtensions: showsExtensions, navigation: navigation)
     }
 }
 
@@ -33795,7 +34261,7 @@ extension SiteControlsPermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(156)
+        writer.writeTag(158)
         encode(into: &writer)
     }
 
@@ -33862,7 +34328,7 @@ extension SiteDecision {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(157)
+        writer.writeTag(159)
         encode(into: &writer)
     }
 
@@ -33967,7 +34433,7 @@ extension SitePermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(158)
+        writer.writeTag(160)
         encode(into: &writer)
     }
 
@@ -33990,7 +34456,7 @@ extension SitePermissionRecordMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(159)
+        writer.writeTag(161)
         encode(into: &writer)
     }
 
@@ -34673,7 +35139,7 @@ extension SpaceGroupCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(160)
+        writer.writeTag(162)
         encode(into: &writer)
     }
 
@@ -34702,7 +35168,7 @@ extension SpaceHeaderMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(161)
+        writer.writeTag(163)
         encode(into: &writer)
     }
 
@@ -34840,7 +35306,7 @@ extension SpacePageMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(162)
+        writer.writeTag(164)
         encode(into: &writer)
     }
 
@@ -34928,7 +35394,7 @@ extension SpacePickerCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(163)
+        writer.writeTag(165)
         encode(into: &writer)
     }
 
@@ -34962,7 +35428,7 @@ extension SpaceSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(164)
+        writer.writeTag(166)
         encode(into: &writer)
     }
 
@@ -35238,7 +35704,7 @@ extension SpaceSettingsMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(165)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 
@@ -35558,7 +36024,7 @@ extension SplitGroupContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 
@@ -35854,7 +36320,7 @@ extension SplitJoinCandidate {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 
@@ -35969,7 +36435,7 @@ extension SpreadOneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 
@@ -36353,7 +36819,7 @@ extension StoreListingExtension {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(169)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 
@@ -36451,7 +36917,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(170)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 
@@ -36603,7 +37069,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(171)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 
@@ -36753,7 +37219,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(172)
+        writer.writeTag(174)
         encode(into: &writer)
     }
 
@@ -36791,7 +37257,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(173)
+        writer.writeTag(175)
         encode(into: &writer)
     }
 
@@ -36962,7 +37428,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(174)
+        writer.writeTag(176)
         encode(into: &writer)
     }
 
@@ -38107,7 +38573,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(175)
+        writer.writeTag(177)
         encode(into: &writer)
     }
 
@@ -38232,7 +38698,7 @@ extension UnavailableFeatureNotice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(176)
+        writer.writeTag(178)
         encode(into: &writer)
     }
 
@@ -38686,7 +39152,7 @@ extension UpdateChannels {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(177)
+        writer.writeTag(179)
         encode(into: &writer)
     }
 
@@ -38737,7 +39203,7 @@ extension UpdateIsNewer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(178)
+        writer.writeTag(180)
         encode(into: &writer)
     }
 
@@ -38810,7 +39276,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(179)
+        writer.writeTag(181)
         encode(into: &writer)
     }
 
@@ -38873,7 +39339,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(180)
+        writer.writeTag(182)
         encode(into: &writer)
     }
 
@@ -38943,7 +39409,7 @@ extension UtilitySurfaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(181)
+        writer.writeTag(183)
         encode(into: &writer)
     }
 
@@ -39013,7 +39479,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(182)
+        writer.writeTag(184)
         encode(into: &writer)
     }
 
@@ -39098,7 +39564,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(183)
+        writer.writeTag(185)
         encode(into: &writer)
     }
 
@@ -39147,7 +39613,7 @@ extension WebsiteDataRemoval {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(184)
+        writer.writeTag(186)
         encode(into: &writer)
     }
 
@@ -39203,7 +39669,7 @@ extension WindowCloseQuits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(185)
+        writer.writeTag(187)
         encode(into: &writer)
     }
 
@@ -39303,7 +39769,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(186)
+        writer.writeTag(188)
         encode(into: &writer)
     }
 
@@ -39412,7 +39878,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(187)
+        writer.writeTag(189)
         encode(into: &writer)
     }
 
@@ -39507,7 +39973,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(188)
+        writer.writeTag(190)
         encode(into: &writer)
     }
 
@@ -43057,6 +43523,20 @@ extension SiteControlLabel {
     }
 }
 
+extension SiteControlSlotEdit {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SiteControlSlotEdit \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SitePermission {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -44972,6 +45452,58 @@ extension SiteControlLabel {
             return String(localized: "Unpin Extension")
         case Self.permissionWaiting.tag:
             return String(localized: "Site Controls, permission request waiting")
+        case Self.connection.tag:
+            return String(localized: "Connection")
+        case Self.siteData.tag:
+            return String(localized: "Site Data")
+        case Self.downloads.tag:
+            return String(localized: "Downloads")
+        case Self.moreActions.tag:
+            return String(localized: "More Actions")
+        case Self.editActions.tag:
+            return String(localized: "Edit Actions")
+        case Self.resetActions.tag:
+            return String(localized: "Reset to Default")
+        case Self.savedOnDevice.tag:
+            return String(localized: "Saved on this device.")
+        case Self.showAllDownloads.tag:
+            return String(localized: "Show All Downloads")
+        case Self.openThisPageIn.tag:
+            return String(localized: "Open This Page in")
+        case Self.openInAnotherSpace.tag:
+            return String(localized: "Open This Page in Another Space")
+        case Self.zoom.tag:
+            return String(localized: "Zoom")
+        case Self.pageZoom.tag:
+            return String(localized: "Page Zoom")
+        case Self.back.tag:
+            return String(localized: "Back")
+        case Self.blockingLevel.tag:
+            return String(localized: "Blocking Level")
+        case Self.clearsSignIn.tag:
+            return String(localized: "Signs you out of this site")
+        case Self.actions.tag:
+            return String(localized: "Actions")
+        case Self.edit.tag:
+            return String(localized: "Edit")
+        case Self.editTopActions.tag:
+            return String(localized: "Edit Top Actions")
+        case Self.editActionsHint.tag:
+            return String(localized: "Drag actions in, out and along the row, or choose a slot and then an action.")
+        case Self.moveLeft.tag:
+            return String(localized: "Move Left")
+        case Self.moveRight.tag:
+            return String(localized: "Move Right")
+        case Self.removeFromActions.tag:
+            return String(localized: "Remove from Actions")
+        case Self.replaceWith.tag:
+            return String(localized: "Replace With")
+        case Self.custom.tag:
+            return String(localized: "Custom")
+        case Self.hiddenByYou.tag:
+            return String(localized: "Hidden by you")
+        case Self.done.tag:
+            return String(localized: "Done")
         default:
             throw WireError.malformed("SiteControlLabel \(name) has no plain text")
         }
@@ -44987,6 +45519,30 @@ extension SiteControlLabel {
             return String(localized: "Allow automatic pop-ups for \(argument)")
         case Self.noticeAndControls.tag:
             return String(localized: "\(argument). Site Controls")
+        case Self.downloadsInProgress.tag:
+            return String(localized: "\(argument) in progress")
+        case Self.newDownloads.tag:
+            return String(localized: "\(argument) new downloads")
+        case Self.inSpace.tag:
+            return String(localized: "In \(argument)")
+        case Self.selectSlot.tag:
+            return String(localized: "Select slot \(argument)")
+        case Self.inSlot.tag:
+            return String(localized: "In slot \(argument)")
+        case Self.removeAction.tag:
+            return String(localized: "Remove \(argument) from the top actions")
+        case Self.blockingInSpace.tag:
+            return String(localized: "Saved in \(argument). Other Spaces decide for themselves.")
+        case Self.spaceChip.tag:
+            return String(localized: "\(argument) Space")
+        case Self.blockedOn.tag:
+            return String(localized: "Blocked on \(argument)")
+        case Self.allowedOn.tag:
+            return String(localized: "Allowed on \(argument)")
+        case Self.allowed.tag:
+            return String(localized: "\(argument) allowed")
+        case Self.blocked.tag:
+            return String(localized: "\(argument) blocked")
         default:
             throw WireError.malformed("SiteControlLabel \(name) does not take a text argument")
         }
@@ -44996,6 +45552,8 @@ extension SiteControlLabel {
         switch tag {
         case Self.permissionSelection.tag:
             return String(localized: "\(first): \(second)")
+        case Self.putInSlot.tag:
+            return String(localized: "Put \(first) in slot \(second)")
         default:
             throw WireError.malformed("SiteControlLabel \(name) does not take two text arguments")
         }

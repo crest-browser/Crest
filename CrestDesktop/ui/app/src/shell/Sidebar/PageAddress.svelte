@@ -72,6 +72,7 @@
         {session}
         {menus}
         {space}
+        {tab}
         popover={model.popover}
         page={model.siteControlPage}
         reader={model.reader}

@@ -27,6 +27,7 @@ export type MenuQuestion = {
 /** Whether a captured context may still send a choice. */
 export interface MenuChoiceScope {
     readonly isCurrent: boolean;
+    didChoose?(choice: MenuChoice): void;
 }
 
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */

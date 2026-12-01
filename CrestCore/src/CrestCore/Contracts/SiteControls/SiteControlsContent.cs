@@ -3,8 +3,8 @@ namespace CrestCore.Contracts;
 /// What a window can show for one page of Site Controls.
 public sealed record SiteControlsContent(SiteControlTarget Target, SettingsText Heading, string? Host,
     SiteConnectionReading Connection, SiteBlockingReading? Blocking, IReadOnlyList<PanelPermissionReading> Permissions,
-    IReadOnlyList<SiteControlButton> Actions, IReadOnlyList<SiteControlDataAction> DataActions,
-    StoreListingInstall? Install, bool ShowsExtensions);
+    IReadOnlyList<SiteControlActionReading> Actions, IReadOnlyList<SiteControlDataAction> DataActions,
+    StoreListingInstall? Install, bool ShowsExtensions, SiteControlNavigation Navigation);
 
 /// The extension ID named by the address, when it is a listing.
 public sealed record StoreListingMatch(string? ExtensionId);
@@ -21,21 +21,8 @@ public sealed record SiteBlockingReading(SettingsText Title, SettingsText Access
 public sealed record PanelPermissionReading(SitePermission Permission, SettingsText Selection,
     SettingsText AccessibilityTitle, SiteControlsPermissionMenu Menu);
 
-/// A quick action drawn as a Settings control and performed by its type.
-[ContractUnion(HasVisitor = true)]
-public abstract record SiteControlButton(SettingsActionControl Control);
-
-/// A quick action handled in the core.
-public sealed record SiteControlCommitButton(SettingsActionControl Control) : SiteControlButton(Control);
-
-/// Reloads the accepted document through the native page.
-public sealed record SiteControlReloadButton(SettingsActionControl Control) : SiteControlButton(Control);
-
-/// Opens the element inspector for the accepted document.
-public sealed record SiteControlInspectButton(SettingsActionControl Control) : SiteControlButton(Control);
-
 /// The Settings control and result labels for one site-data erasure.
-public sealed record SiteControlDataAction(SettingsText Title, string? Symbol, ClearPageSiteData Request);
+public sealed record SiteControlDataAction(SettingsText Title, string? Symbol, ClearPageSiteData Request, SiteControlLabel? Subtitle);
 
 /// An install offer for the extension this document lists.
 public sealed record StoreListingInstall(SettingsText Title, SiteControlTarget Target, string ExtensionId);
