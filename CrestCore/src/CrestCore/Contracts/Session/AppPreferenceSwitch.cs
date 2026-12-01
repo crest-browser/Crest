@@ -117,12 +117,17 @@ public sealed class AppPreferenceSwitch {
         isOn: preferences => preferences.Palette.LearnsChoices,
         setting: (preferences, on) => preferences with { Palette = preferences.Palette with { LearnsChoices = on } });
 
+    /// Whether controllable media sessions appear in the sidebar.
+    public static readonly AppPreferenceSwitch ShowsNowPlaying = new(name: "showsNowPlaying",
+        isOn: preferences => !preferences.HidesNowPlaying,
+        setting: (preferences, on) => preferences with { HidesNowPlaying = !on });
+
     public static IReadOnlyList<AppPreferenceSwitch> All { get; } = [
         OffersTranslation, AutomaticallyTranslates, ChecksSpelling, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch,
         FloatsVideoOnDesktopSwitch, FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit,
         NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs,
         SearchesSitesWithTab, ShowsPaletteTopHit, PrefersOpenTabs, ShowsPaletteReasons, PrefersSitesOverSearch, CompletesInline,
-        LearnsPaletteChoices
+        LearnsPaletteChoices, ShowsNowPlaying
     ];
 
     #endregion

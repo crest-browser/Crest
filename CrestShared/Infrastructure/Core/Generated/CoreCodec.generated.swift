@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x3b, 0xeb, 0x3c, 0x1c, 0xe6, 0x90, 0x68, 0x33, 0xf7, 0x5e, 0xa3, 0xc2, 0xcd, 0xb8, 0x48, 0xab, 0xa3, 0x8a, 0xcf, 0x1f, 0x7a, 0xb7, 0x16, 0x55, 0x57, 0x7a, 0x2b, 0xb1, 0x95, 0xc2, 0x03, 0xfd
+        0x82, 0x37, 0x8f, 0xff, 0xf3, 0x44, 0xad, 0x13, 0x4a, 0xd7, 0xaf, 0x5c, 0xe5, 0x50, 0xff, 0x7c, 0x39, 0x2a, 0xfa, 0x3b, 0x6d, 0x97, 0x11, 0x41, 0xb9, 0x7c, 0x37, 0x4b, 0x4a, 0x3b, 0x6f, 0x20
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -542,42 +542,43 @@ enum CoreCodec {
         case 152: return try SetupSpaceMenu(from: &reader)
         case 153: return try ShortcutRowMenu(from: &reader)
         case 154: return try SidebarBackgroundMenu(from: &reader)
-        case 155: return try SiteControlSlotMenu(from: &reader)
-        case 156: return try SiteControlSpaceMenu(from: &reader)
-        case 157: return try SiteControls(from: &reader)
-        case 158: return try SiteControlsPermissionMenu(from: &reader)
-        case 159: return try SiteDecision(from: &reader)
-        case 160: return try SitePermissionMenu(from: &reader)
-        case 161: return try SitePermissionRecordMenu(from: &reader)
-        case 162: return try SpaceGroupCrestMenu(from: &reader)
-        case 163: return try SpaceHeaderMenu(from: &reader)
-        case 164: return try SpacePageMenu(from: &reader)
-        case 165: return try SpacePickerCrestMenu(from: &reader)
-        case 166: return try SpaceSearch(from: &reader)
-        case 167: return try SpaceSettingsMenu(from: &reader)
-        case 168: return try SplitGroupContextMenu(from: &reader)
-        case 169: return try SplitJoinCandidate(from: &reader)
-        case 170: return try SpreadOneTimeCode(from: &reader)
-        case 171: return try StoreListingExtension(from: &reader)
-        case 172: return try StrongPassword(from: &reader)
-        case 173: return try SwipeNeighbors(from: &reader)
-        case 174: return try SystemPasswordOffer(from: &reader)
-        case 175: return try SystemPasswordWriteThrough(from: &reader)
-        case 176: return try TabContextMenu(from: &reader)
-        case 177: return try TranslationChoice(from: &reader)
-        case 178: return try UnavailableFeatureNotice(from: &reader)
-        case 179: return try UpdateChannels(from: &reader)
-        case 180: return try UpdateIsNewer(from: &reader)
-        case 181: return try UtilityFilterMenu(from: &reader)
-        case 182: return try UtilityList(from: &reader)
-        case 183: return try UtilitySurfaceMenu(from: &reader)
-        case 184: return try WearHouseCrest(from: &reader)
-        case 185: return try WebsiteDataMenu(from: &reader)
-        case 186: return try WebsiteDataRemoval(from: &reader)
-        case 187: return try WindowCloseQuits(from: &reader)
-        case 188: return try WindowPromptQueue(from: &reader)
-        case 189: return try WindowToReopen(from: &reader)
-        case 190: return try WriteCodeSetup(from: &reader)
+        case 155: return try SidebarWidgets(from: &reader)
+        case 156: return try SiteControlSlotMenu(from: &reader)
+        case 157: return try SiteControlSpaceMenu(from: &reader)
+        case 158: return try SiteControls(from: &reader)
+        case 159: return try SiteControlsPermissionMenu(from: &reader)
+        case 160: return try SiteDecision(from: &reader)
+        case 161: return try SitePermissionMenu(from: &reader)
+        case 162: return try SitePermissionRecordMenu(from: &reader)
+        case 163: return try SpaceGroupCrestMenu(from: &reader)
+        case 164: return try SpaceHeaderMenu(from: &reader)
+        case 165: return try SpacePageMenu(from: &reader)
+        case 166: return try SpacePickerCrestMenu(from: &reader)
+        case 167: return try SpaceSearch(from: &reader)
+        case 168: return try SpaceSettingsMenu(from: &reader)
+        case 169: return try SplitGroupContextMenu(from: &reader)
+        case 170: return try SplitJoinCandidate(from: &reader)
+        case 171: return try SpreadOneTimeCode(from: &reader)
+        case 172: return try StoreListingExtension(from: &reader)
+        case 173: return try StrongPassword(from: &reader)
+        case 174: return try SwipeNeighbors(from: &reader)
+        case 175: return try SystemPasswordOffer(from: &reader)
+        case 176: return try SystemPasswordWriteThrough(from: &reader)
+        case 177: return try TabContextMenu(from: &reader)
+        case 178: return try TranslationChoice(from: &reader)
+        case 179: return try UnavailableFeatureNotice(from: &reader)
+        case 180: return try UpdateChannels(from: &reader)
+        case 181: return try UpdateIsNewer(from: &reader)
+        case 182: return try UtilityFilterMenu(from: &reader)
+        case 183: return try UtilityList(from: &reader)
+        case 184: return try UtilitySurfaceMenu(from: &reader)
+        case 185: return try WearHouseCrest(from: &reader)
+        case 186: return try WebsiteDataMenu(from: &reader)
+        case 187: return try WebsiteDataRemoval(from: &reader)
+        case 188: return try WindowCloseQuits(from: &reader)
+        case 189: return try WindowPromptQueue(from: &reader)
+        case 190: return try WindowToReopen(from: &reader)
+        case 191: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -4875,7 +4876,8 @@ extension AppPreferences {
         let redocksVideoOnFocus = try reader.readBool()
         let offersTabTidying = try reader.readBool()
         let floatsMutedVideo = try reader.readBool()
-        self.init(startup: startup, offersTranslation: offersTranslation, automaticallyTranslates: automaticallyTranslates, translationRules: translationRules, checksSpelling: checksSpelling, automaticallyEntersPictureInPicture: automaticallyEntersPictureInPicture, pinnedTabClose: pinnedTabClose, savedTabClose: savedTabClose, savedTabFaviconReturnsToSavedURL: savedTabFaviconReturnsToSavedURL, unloadedSavedTabsStay: unloadedSavedTabsStay, splitFocusFollowsMouse: splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar: automaticallyShowsDeveloperToolbar, showsRecentTabs: showsRecentTabs, newTabPosition: newTabPosition, newTabsJoinFolder: newTabsJoinFolder, confirmsQuit: confirmsQuit, palette: palette, floatsVideoOnAppSwitch: floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch: floatsVideoOnDesktopSwitch, redocksVideoOnFocus: redocksVideoOnFocus, offersTabTidying: offersTabTidying, floatsMutedVideo: floatsMutedVideo)
+        let hidesNowPlaying = try reader.readBool()
+        self.init(startup: startup, offersTranslation: offersTranslation, automaticallyTranslates: automaticallyTranslates, translationRules: translationRules, checksSpelling: checksSpelling, automaticallyEntersPictureInPicture: automaticallyEntersPictureInPicture, pinnedTabClose: pinnedTabClose, savedTabClose: savedTabClose, savedTabFaviconReturnsToSavedURL: savedTabFaviconReturnsToSavedURL, unloadedSavedTabsStay: unloadedSavedTabsStay, splitFocusFollowsMouse: splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar: automaticallyShowsDeveloperToolbar, showsRecentTabs: showsRecentTabs, newTabPosition: newTabPosition, newTabsJoinFolder: newTabsJoinFolder, confirmsQuit: confirmsQuit, palette: palette, floatsVideoOnAppSwitch: floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch: floatsVideoOnDesktopSwitch, redocksVideoOnFocus: redocksVideoOnFocus, offersTabTidying: offersTabTidying, floatsMutedVideo: floatsMutedVideo, hidesNowPlaying: hidesNowPlaying)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -4904,6 +4906,7 @@ extension AppPreferences {
         writer.writeBool(redocksVideoOnFocus)
         writer.writeBool(offersTabTidying)
         writer.writeBool(floatsMutedVideo)
+        writer.writeBool(hidesNowPlaying)
     }
 }
 
@@ -7741,7 +7744,14 @@ extension ChooseUpdateCandidate {
             let candidatesElement = try UpdateCandidate(from: &reader)
             candidates.append(candidatesElement)
         }
-        self.init(platform: platform, channel: channel, runningBuild: runningBuild, runningVersion: runningVersion, candidates: candidates)
+        let skippedBuild: Int64?
+        if try reader.readPresence() {
+            let skippedBuildValue = try reader.readInt64()
+            skippedBuild = skippedBuildValue
+        } else {
+            skippedBuild = nil
+        }
+        self.init(platform: platform, channel: channel, runningBuild: runningBuild, runningVersion: runningVersion, candidates: candidates, skippedBuild: skippedBuild)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -7757,6 +7767,12 @@ extension ChooseUpdateCandidate {
         writer.writeCount(candidates.count)
         for element0 in candidates {
             element0.encode(into: &writer)
+        }
+        if let present0 = skippedBuild {
+            writer.writePresence(true)
+            writer.writeInt64(present0)
+        } else {
+            writer.writePresence(false)
         }
     }
 
@@ -21233,6 +21249,53 @@ extension NotifyCloudLocalChanges {
     }
 }
 
+extension NowPlayingWidgetCard {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pageID = try reader.readUUID()
+        let document = try reader.readString()
+        let ownerTitle = try reader.readString()
+        let title = try reader.readString()
+        let detail = try reader.readString()
+        let ownerLabel = try reader.readString()
+        let mediaLabel = try reader.readString()
+        let mute: SidebarWidgetAction?
+        if try reader.readPresence() {
+            let muteValue = try SidebarWidgetAction(from: &reader)
+            mute = muteValue
+        } else {
+            mute = nil
+        }
+        let transportCount = try reader.readCount()
+        var transport: [SidebarWidgetAction] = []
+        transport.reserveCapacity(transportCount)
+        for _ in 0..<transportCount {
+            let transportElement = try SidebarWidgetAction(from: &reader)
+            transport.append(transportElement)
+        }
+        self.init(pageID: pageID, document: document, ownerTitle: ownerTitle, title: title, detail: detail, ownerLabel: ownerLabel, mediaLabel: mediaLabel, mute: mute, transport: transport)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(pageID)
+        writer.writeString(document)
+        writer.writeString(ownerTitle)
+        writer.writeString(title)
+        writer.writeString(detail)
+        writer.writeString(ownerLabel)
+        writer.writeString(mediaLabel)
+        if let present0 = mute {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeCount(transport.count)
+        for element0 in transport {
+            element0.encode(into: &writer)
+        }
+    }
+}
+
 extension NumberedSelection {
     init(from reader: inout WireReader) throws(WireError) {
         let command = try ShortcutCommand(from: &reader)
@@ -33430,6 +33493,352 @@ extension SidebarTabCentre {
     }
 }
 
+extension SidebarWidgetCard {
+    init(from reader: inout WireReader) throws(WireError) {
+        let id = try reader.readString()
+        let label = try reader.readString()
+        let corner: SidebarWidgetAction?
+        if try reader.readPresence() {
+            let cornerValue = try SidebarWidgetAction(from: &reader)
+            corner = cornerValue
+        } else {
+            corner = nil
+        }
+        let media: NowPlayingWidgetCard?
+        if try reader.readPresence() {
+            let mediaValue = try NowPlayingWidgetCard(from: &reader)
+            media = mediaValue
+        } else {
+            media = nil
+        }
+        let update: SoftwareUpdateWidgetCard?
+        if try reader.readPresence() {
+            let updateValue = try SoftwareUpdateWidgetCard(from: &reader)
+            update = updateValue
+        } else {
+            update = nil
+        }
+        self.init(id: id, label: label, corner: corner, media: media, update: update)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(id)
+        writer.writeString(label)
+        if let present0 = corner {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = media {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = update {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SidebarWidgetDeck {
+    init(from reader: inout WireReader) throws(WireError) {
+        let cardsCount = try reader.readCount()
+        var cards: [SidebarWidgetCard] = []
+        cards.reserveCapacity(cardsCount)
+        for _ in 0..<cardsCount {
+            let cardsElement = try SidebarWidgetCard(from: &reader)
+            cards.append(cardsElement)
+        }
+        let insertionsCount = try reader.readCount()
+        var insertions: [String] = []
+        insertions.reserveCapacity(insertionsCount)
+        for _ in 0..<insertionsCount {
+            let insertionsElement = try reader.readString()
+            insertions.append(insertionsElement)
+        }
+        let selectedID: String?
+        if try reader.readPresence() {
+            let selectedIDValue = try reader.readString()
+            selectedID = selectedIDValue
+        } else {
+            selectedID = nil
+        }
+        self.init(cards: cards, insertions: insertions, selectedID: selectedID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(cards.count)
+        for element0 in cards {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(insertions.count)
+        for element0 in insertions {
+            writer.writeString(element0)
+        }
+        if let present0 = selectedID {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension SidebarWidgetMedia {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pageID = try reader.readUUID()
+        let document = try reader.readString()
+        let ordinal = try reader.readUInt64()
+        let ownerTitle: String?
+        if try reader.readPresence() {
+            let ownerTitleValue = try reader.readString()
+            ownerTitle = ownerTitleValue
+        } else {
+            ownerTitle = nil
+        }
+        let title: String?
+        if try reader.readPresence() {
+            let titleValue = try reader.readString()
+            title = titleValue
+        } else {
+            title = nil
+        }
+        let artist: String?
+        if try reader.readPresence() {
+            let artistValue = try reader.readString()
+            artist = artistValue
+        } else {
+            artist = nil
+        }
+        let album: String?
+        if try reader.readPresence() {
+            let albumValue = try reader.readString()
+            album = albumValue
+        } else {
+            album = nil
+        }
+        let playback = try MediaPlaybackState(from: &reader)
+        let muted = try reader.readBool()
+        let actionsCount = try reader.readCount()
+        var actions: [MediaSessionAction] = []
+        actions.reserveCapacity(actionsCount)
+        for _ in 0..<actionsCount {
+            let actionsElement = try MediaSessionAction(from: &reader)
+            actions.append(actionsElement)
+        }
+        let dismissed = try reader.readBool()
+        self.init(pageID: pageID, document: document, ordinal: ordinal, ownerTitle: ownerTitle, title: title, artist: artist, album: album, playback: playback, muted: muted, actions: actions, dismissed: dismissed)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(pageID)
+        writer.writeString(document)
+        writer.writeUInt64(ordinal)
+        if let present0 = ownerTitle {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = title {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = artist {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = album {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        playback.encode(into: &writer)
+        writer.writeBool(muted)
+        writer.writeCount(actions.count)
+        for element0 in actions {
+            element0.encode(into: &writer)
+        }
+        writer.writeBool(dismissed)
+    }
+}
+
+extension SidebarWidgetUpdate {
+    init(from reader: inout WireReader) throws(WireError) {
+        let step = try UpdateStep(from: &reader)
+        let title: String?
+        if try reader.readPresence() {
+            let titleValue = try reader.readString()
+            title = titleValue
+        } else {
+            title = nil
+        }
+        let version: String?
+        if try reader.readPresence() {
+            let versionValue = try reader.readString()
+            version = versionValue
+        } else {
+            version = nil
+        }
+        let build: String?
+        if try reader.readPresence() {
+            let buildValue = try reader.readString()
+            build = buildValue
+        } else {
+            build = nil
+        }
+        let message: String?
+        if try reader.readPresence() {
+            let messageValue = try reader.readString()
+            message = messageValue
+        } else {
+            message = nil
+        }
+        let progress: Double?
+        if try reader.readPresence() {
+            let progressValue = try reader.readDouble()
+            progress = progressValue
+        } else {
+            progress = nil
+        }
+        let hidden = try reader.readBool()
+        let canSkip = try reader.readBool()
+        self.init(step: step, title: title, version: version, build: build, message: message, progress: progress, hidden: hidden, canSkip: canSkip)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        step.encode(into: &writer)
+        if let present0 = title {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = version {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = build {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = message {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = progress {
+            writer.writePresence(true)
+            writer.writeDouble(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(hidden)
+        writer.writeBool(canSkip)
+    }
+}
+
+extension SidebarWidgets {
+    init(from reader: inout WireReader) throws(WireError) {
+        let platform = try DevicePlatform(from: &reader)
+        let isPrivate = try reader.readBool()
+        let preferences = try AppPreferences(from: &reader)
+        let mediaCount = try reader.readCount()
+        var media: [SidebarWidgetMedia] = []
+        media.reserveCapacity(mediaCount)
+        for _ in 0..<mediaCount {
+            let mediaElement = try SidebarWidgetMedia(from: &reader)
+            media.append(mediaElement)
+        }
+        let update: SidebarWidgetUpdate?
+        if try reader.readPresence() {
+            let updateValue = try SidebarWidgetUpdate(from: &reader)
+            update = updateValue
+        } else {
+            update = nil
+        }
+        let previousInsertionsCount = try reader.readCount()
+        var previousInsertions: [String] = []
+        previousInsertions.reserveCapacity(previousInsertionsCount)
+        for _ in 0..<previousInsertionsCount {
+            let previousInsertionsElement = try reader.readString()
+            previousInsertions.append(previousInsertionsElement)
+        }
+        let selectedID: String?
+        if try reader.readPresence() {
+            let selectedIDValue = try reader.readString()
+            selectedID = selectedIDValue
+        } else {
+            selectedID = nil
+        }
+        let requestedID: String?
+        if try reader.readPresence() {
+            let requestedIDValue = try reader.readString()
+            requestedID = requestedIDValue
+        } else {
+            requestedID = nil
+        }
+        self.init(platform: platform, isPrivate: isPrivate, preferences: preferences, media: media, update: update, previousInsertions: previousInsertions, selectedID: selectedID, requestedID: requestedID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        platform.encode(into: &writer)
+        writer.writeBool(isPrivate)
+        preferences.encode(into: &writer)
+        writer.writeCount(media.count)
+        for element0 in media {
+            element0.encode(into: &writer)
+        }
+        if let present0 = update {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeCount(previousInsertions.count)
+        for element0 in previousInsertions {
+            writer.writeString(element0)
+        }
+        if let present0 = selectedID {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = requestedID {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(155)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> SidebarWidgetDeck {
+        let answer = try SidebarWidgetDeck(from: &reader)
+        return answer
+    }
+}
+
 extension SignInForm {
     init(from reader: inout WireReader) throws(WireError) {
         let purpose = try FormPurpose(from: &reader)
@@ -34009,7 +34418,7 @@ extension SiteControlSlotMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(155)
+        writer.writeTag(156)
         encode(into: &writer)
     }
 
@@ -34069,7 +34478,7 @@ extension SiteControlSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(156)
+        writer.writeTag(157)
         encode(into: &writer)
     }
 
@@ -34185,7 +34594,7 @@ extension SiteControls {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(157)
+        writer.writeTag(158)
         encode(into: &writer)
     }
 
@@ -34261,7 +34670,7 @@ extension SiteControlsPermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(158)
+        writer.writeTag(159)
         encode(into: &writer)
     }
 
@@ -34328,7 +34737,7 @@ extension SiteDecision {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(159)
+        writer.writeTag(160)
         encode(into: &writer)
     }
 
@@ -34433,7 +34842,7 @@ extension SitePermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(160)
+        writer.writeTag(161)
         encode(into: &writer)
     }
 
@@ -34456,7 +34865,7 @@ extension SitePermissionRecordMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(161)
+        writer.writeTag(162)
         encode(into: &writer)
     }
 
@@ -34640,6 +35049,84 @@ extension SiteZoomPreference {
             writer.writeDouble(present0)
         } else {
             writer.writePresence(false)
+        }
+    }
+}
+
+extension SoftwareUpdateWidgetCard {
+    init(from reader: inout WireReader) throws(WireError) {
+        let title = try reader.readString()
+        let versionLine: String?
+        if try reader.readPresence() {
+            let versionLineValue = try reader.readString()
+            versionLine = versionLineValue
+        } else {
+            versionLine = nil
+        }
+        let status = try reader.readString()
+        let message: String?
+        if try reader.readPresence() {
+            let messageValue = try reader.readString()
+            message = messageValue
+        } else {
+            message = nil
+        }
+        let isWorking = try reader.readBool()
+        let progress: Double?
+        if try reader.readPresence() {
+            let progressValue = try reader.readDouble()
+            progress = progressValue
+        } else {
+            progress = nil
+        }
+        let releaseNotes: SidebarWidgetAction?
+        if try reader.readPresence() {
+            let releaseNotesValue = try SidebarWidgetAction(from: &reader)
+            releaseNotes = releaseNotesValue
+        } else {
+            releaseNotes = nil
+        }
+        let actionsCount = try reader.readCount()
+        var actions: [SidebarWidgetAction] = []
+        actions.reserveCapacity(actionsCount)
+        for _ in 0..<actionsCount {
+            let actionsElement = try SidebarWidgetAction(from: &reader)
+            actions.append(actionsElement)
+        }
+        self.init(title: title, versionLine: versionLine, status: status, message: message, isWorking: isWorking, progress: progress, releaseNotes: releaseNotes, actions: actions)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(title)
+        if let present0 = versionLine {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeString(status)
+        if let present0 = message {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(isWorking)
+        if let present0 = progress {
+            writer.writePresence(true)
+            writer.writeDouble(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = releaseNotes {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeCount(actions.count)
+        for element0 in actions {
+            element0.encode(into: &writer)
         }
     }
 }
@@ -35139,7 +35626,7 @@ extension SpaceGroupCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(162)
+        writer.writeTag(163)
         encode(into: &writer)
     }
 
@@ -35168,7 +35655,7 @@ extension SpaceHeaderMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(163)
+        writer.writeTag(164)
         encode(into: &writer)
     }
 
@@ -35306,7 +35793,7 @@ extension SpacePageMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(164)
+        writer.writeTag(165)
         encode(into: &writer)
     }
 
@@ -35394,7 +35881,7 @@ extension SpacePickerCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(165)
+        writer.writeTag(166)
         encode(into: &writer)
     }
 
@@ -35428,7 +35915,7 @@ extension SpaceSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 
@@ -35704,7 +36191,7 @@ extension SpaceSettingsMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 
@@ -36024,7 +36511,7 @@ extension SplitGroupContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 
@@ -36320,7 +36807,7 @@ extension SplitJoinCandidate {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(169)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 
@@ -36435,7 +36922,7 @@ extension SpreadOneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(170)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 
@@ -36819,7 +37306,7 @@ extension StoreListingExtension {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(171)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 
@@ -36917,7 +37404,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(172)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 
@@ -37069,7 +37556,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(173)
+        writer.writeTag(174)
         encode(into: &writer)
     }
 
@@ -37219,7 +37706,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(174)
+        writer.writeTag(175)
         encode(into: &writer)
     }
 
@@ -37257,7 +37744,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(175)
+        writer.writeTag(176)
         encode(into: &writer)
     }
 
@@ -37428,7 +37915,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(176)
+        writer.writeTag(177)
         encode(into: &writer)
     }
 
@@ -38573,7 +39060,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(177)
+        writer.writeTag(178)
         encode(into: &writer)
     }
 
@@ -38698,7 +39185,7 @@ extension UnavailableFeatureNotice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(178)
+        writer.writeTag(179)
         encode(into: &writer)
     }
 
@@ -39152,7 +39639,7 @@ extension UpdateChannels {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(179)
+        writer.writeTag(180)
         encode(into: &writer)
     }
 
@@ -39203,7 +39690,7 @@ extension UpdateIsNewer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(180)
+        writer.writeTag(181)
         encode(into: &writer)
     }
 
@@ -39276,7 +39763,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(181)
+        writer.writeTag(182)
         encode(into: &writer)
     }
 
@@ -39339,7 +39826,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(182)
+        writer.writeTag(183)
         encode(into: &writer)
     }
 
@@ -39409,7 +39896,7 @@ extension UtilitySurfaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(183)
+        writer.writeTag(184)
         encode(into: &writer)
     }
 
@@ -39479,7 +39966,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(184)
+        writer.writeTag(185)
         encode(into: &writer)
     }
 
@@ -39564,7 +40051,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(185)
+        writer.writeTag(186)
         encode(into: &writer)
     }
 
@@ -39613,7 +40100,7 @@ extension WebsiteDataRemoval {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(186)
+        writer.writeTag(187)
         encode(into: &writer)
     }
 
@@ -39669,7 +40156,7 @@ extension WindowCloseQuits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(187)
+        writer.writeTag(188)
         encode(into: &writer)
     }
 
@@ -39769,7 +40256,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(188)
+        writer.writeTag(189)
         encode(into: &writer)
     }
 
@@ -39878,7 +40365,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(189)
+        writer.writeTag(190)
         encode(into: &writer)
     }
 
@@ -39973,7 +40460,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(190)
+        writer.writeTag(191)
         encode(into: &writer)
     }
 
@@ -43472,6 +43959,20 @@ extension SidebarSpacing {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SidebarSpacing \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SidebarWidgetAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SidebarWidgetAction \(tag)")
         }
         self = Self.all[tag]
     }

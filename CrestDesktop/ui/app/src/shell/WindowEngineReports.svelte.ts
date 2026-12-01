@@ -115,7 +115,13 @@ export class WindowEngineReports extends EnginePresentationResponder {
         PageExports.shared.respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);
         for (const follower of this.followers) follower.respond(presentation);
-        PageMediaSessions.shared.respond(presentation, session.core);
+        // The host sends page reports to each shell. Observe media only for
+        // the pages this workspace owns, so private metadata stays there.
+        if (
+            "pageId" in presentation &&
+            session.core.state.pages.get(presentation.pageId)?.workspaceId === session.workspaceId
+        )
+            PageMediaSessions.shared.respond(presentation, session.core);
         PageTabSharing.shared.respond(presentation);
         ExtensionStore.shared.presented(session, presentation);
         void BlockedPopups.shared.respond(presentation, session);

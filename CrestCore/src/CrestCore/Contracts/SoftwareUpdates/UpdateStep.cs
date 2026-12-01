@@ -19,39 +19,49 @@ public sealed class UpdateStep {
 
     /// The feed is being read.
     public static readonly UpdateStep Checking = new(name: "checking", title: "Checking for Updates",
-        showsStatus: true, isWorking: true, isTransferring: false, offers: []);
+        showsStatus: true, isWorking: true, isTransferring: false, offers: [],
+        widgetStatus: "Checking", widgetCanHide: true, widgetShowsMessage: false);
 
     /// The feed offers a newer build.
     public static readonly UpdateStep Available = new(name: "available", title: "Update Available",
-        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Install]);
+        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Install],
+        widgetStatus: "Ready to download", widgetCanHide: true, widgetUsesReleaseTitle: true,
+        widgetAction: SidebarWidgetAction.DownloadUpdate);
 
     /// The offered build is downloading.
     public static readonly UpdateStep Downloading = new(name: "downloading", title: "Downloading Update",
-        showsStatus: true, isWorking: true, isTransferring: true, offers: []);
+        showsStatus: true, isWorking: true, isTransferring: true, offers: [],
+        widgetStatus: "Downloading", widgetCanHide: true, widgetShowsMessage: false);
 
     /// The downloaded build is being prepared.
     public static readonly UpdateStep Extracting = new(name: "extracting", title: "Preparing Update",
-        showsStatus: true, isWorking: true, isTransferring: true, offers: []);
+        showsStatus: true, isWorking: true, isTransferring: true, offers: [],
+        widgetStatus: "Preparing", widgetCanHide: true, widgetShowsMessage: false);
 
     /// The build is prepared and installs when Crest relaunches.
     public static readonly UpdateStep ReadyToInstall = new(name: "readyToInstall", title: "Ready to Install",
-        showsStatus: true, isWorking: false, isTransferring: false, offers: []);
+        showsStatus: true, isWorking: false, isTransferring: false, offers: [],
+        widgetStatus: "Ready to install", widgetCanHide: true);
 
     /// The build is installing.
     public static readonly UpdateStep Installing = new(name: "installing", title: "Installing Update",
-        showsStatus: true, isWorking: true, isTransferring: false, offers: []);
+        showsStatus: true, isWorking: true, isTransferring: false, offers: [],
+        widgetStatus: "Installing", widgetCanHide: true);
 
     /// The feed offers nothing newer.
     public static readonly UpdateStep UpToDate = new(name: "upToDate", title: "Crest Is Up to Date",
-        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss]);
+        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss],
+        widgetStatus: "Up to date", widgetAction: SidebarWidgetAction.DismissUpdate);
 
     /// The check or the install did not go through, for the reason the updater gives.
     public static readonly UpdateStep Failed = new(name: "failed", title: "Update Check Failed",
-        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss]);
+        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss],
+        widgetStatus: "Update error", widgetAction: SidebarWidgetAction.DismissUpdate);
 
     /// The new build is installed.
     public static readonly UpdateStep Installed = new(name: "installed", title: "Update Installed",
-        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss]);
+        showsStatus: true, isWorking: false, isTransferring: false, offers: [UpdateCommand.Dismiss],
+        widgetStatus: "Installed", widgetAction: SidebarWidgetAction.DismissUpdate);
 
     /// Updates cannot run in this build at all.
     public static readonly UpdateStep Unavailable = new(name: "unavailable", title: "Software Update Unavailable",
@@ -88,18 +98,30 @@ public sealed class UpdateStep {
     /// The commands the settings offer in this step, in the order they show.
     public IReadOnlyList<UpdateCommand> Offers { get; }
 
+    internal string? WidgetStatus { get; }
+    internal bool WidgetCanHide { get; }
+    internal bool WidgetShowsMessage { get; }
+    internal bool WidgetUsesReleaseTitle { get; }
+    internal SidebarWidgetAction? WidgetAction { get; }
+
     #endregion
 
     #region Constructors
 
     private UpdateStep(string name, string title, bool showsStatus, bool isWorking, bool isTransferring,
-        IReadOnlyList<UpdateCommand> offers) {
+        IReadOnlyList<UpdateCommand> offers, string? widgetStatus = null, bool widgetCanHide = false,
+        bool widgetShowsMessage = true, bool widgetUsesReleaseTitle = false, SidebarWidgetAction? widgetAction = null) {
         Name = name;
         Title = title;
         ShowsStatus = showsStatus;
         IsWorking = isWorking;
         IsTransferring = isTransferring;
         Offers = offers;
+        WidgetStatus = widgetStatus;
+        WidgetCanHide = widgetCanHide;
+        WidgetShowsMessage = widgetShowsMessage;
+        WidgetUsesReleaseTitle = widgetUsesReleaseTitle;
+        WidgetAction = widgetAction;
     }
 
     #endregion

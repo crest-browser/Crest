@@ -7,6 +7,8 @@
  * which never leaves the updater.
  */
 export interface UpdateRelease {
+    /** The title the feed gives the release card, if there is one. */
+    readonly title: string | null;
     /** The version the release shows, cleaned as plain text for the settings. */
     readonly version: string;
     /** The short version as the feed spells it, which the core's gate reads before any display cleaning. */
@@ -155,6 +157,7 @@ export class Appcast {
         const tag = this.sparkleRaw(item, "channel");
         if (tag !== null && tag.length > Appcast.maximumFieldLength) return null;
         return {
+            title: Appcast.text(item.getElementsByTagName("title")[0]?.textContent ?? ""),
             shownVersion,
             version,
             build: BigInt(build),

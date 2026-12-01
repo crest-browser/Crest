@@ -564,6 +564,9 @@ public sealed class SettingsItem {
     /// Clearing what a Space browsed within a time range, by category.
     public static readonly SettingsItem ClearBrowsingData = new(name: "clearBrowsingData", title: "Clear browsing data");
 
+    public static readonly SettingsItem ShowsNowPlaying = new(name: "showsNowPlaying", title: "Now Playing",
+        accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -592,7 +595,7 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
     ];
 
     #endregion

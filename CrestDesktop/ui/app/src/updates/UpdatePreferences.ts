@@ -14,6 +14,7 @@ export class UpdatePreferences {
     private static readonly channelKey = "crest.softwareUpdates.channel";
     private static readonly packagedKey = "crest.softwareUpdates.packagedChannel";
     private static readonly lastCheckKey = "crest.softwareUpdates.lastCheck";
+    private static readonly skippedBuildKey = "crest.softwareUpdates.skippedBuild";
     private static readonly off = "0";
     private static readonly on = "1";
 
@@ -41,6 +42,12 @@ export class UpdatePreferences {
         return Number(this.read(UpdatePreferences.lastCheckKey) ?? 0);
     }
 
+    /** The exact build the person skipped. */
+    public get skippedBuild(): bigint | null {
+        const build = this.read(UpdatePreferences.skippedBuildKey);
+        return build && /^\d+$/.test(build) ? BigInt(build) : null;
+    }
+
     // #endregion
 
     // #region Mutators
@@ -59,6 +66,10 @@ export class UpdatePreferences {
 
     public setLastCheck(time: number): void {
         this.write(UpdatePreferences.lastCheckKey, String(time));
+    }
+
+    public skip(build: bigint): void {
+        this.write(UpdatePreferences.skippedBuildKey, String(build));
     }
 
     private read(key: string): string | null {

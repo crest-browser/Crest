@@ -452,6 +452,12 @@ extension SetupRoom {
     }
 }
 
+extension SidebarWidgets {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension SiteControls {
     func isRefreshed(by change: Change) -> Bool {
         switch change {
@@ -4094,7 +4100,8 @@ struct AppPreferences: Equatable, Sendable {
         floatsVideoOnDesktopSwitch: false,
         redocksVideoOnFocus: true,
         offersTabTidying: false,
-        floatsMutedVideo: false
+        floatsMutedVideo: false,
+        hidesNowPlaying: false
     )
 
     var startup: StartupBehavior
@@ -4119,6 +4126,7 @@ struct AppPreferences: Equatable, Sendable {
     var redocksVideoOnFocus: Bool
     var offersTabTidying: Bool
     var floatsMutedVideo: Bool
+    var hidesNowPlaying: Bool
 }
 
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -4948,6 +4956,7 @@ struct ChooseUpdateCandidate: Query, Equatable, Sendable {
     let runningBuild: Int64
     let runningVersion: String?
     let candidates: [UpdateCandidate]
+    let skippedBuild: Int64?
 }
 
 struct ChooseUtilityFilter: Equatable, Sendable {
@@ -8802,6 +8811,18 @@ struct NotificationRequestAnswer: Equatable, Sendable {
 struct NotifyCloudLocalChanges: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct NowPlayingWidgetCard: Equatable, Sendable {
+    let pageID: UUID
+    let document: String
+    let ownerTitle: String
+    let title: String
+    let detail: String
+    let ownerLabel: String
+    let mediaLabel: String
+    let mute: SidebarWidgetAction?
+    let transport: [SidebarWidgetAction]
+}
+
 struct NumberedSelection: Equatable, Sendable {
     let command: ShortcutCommand
     let target: NumberedSelectionTarget
@@ -12142,6 +12163,58 @@ struct SidebarTabCentre: Equatable, Sendable {
     let tabID: UUID
 }
 
+struct SidebarWidgetCard: Equatable, Sendable, Identifiable {
+    let id: String
+    let label: String
+    let corner: SidebarWidgetAction?
+    let media: NowPlayingWidgetCard?
+    let update: SoftwareUpdateWidgetCard?
+}
+
+struct SidebarWidgetDeck: Equatable, Sendable {
+    let cards: [SidebarWidgetCard]
+    let insertions: [String]
+    let selectedID: String?
+}
+
+struct SidebarWidgetMedia: Equatable, Sendable {
+    var pageID: UUID
+    var document: String
+    var ordinal: UInt64
+    var ownerTitle: String?
+    var title: String?
+    var artist: String?
+    var album: String?
+    var playback: MediaPlaybackState
+    var muted: Bool
+    var actions: [MediaSessionAction]
+    var dismissed: Bool
+}
+
+struct SidebarWidgetUpdate: Equatable, Sendable {
+    var step: UpdateStep
+    var title: String?
+    var version: String?
+    var build: String?
+    var message: String?
+    var progress: Double?
+    var hidden: Bool
+    var canSkip: Bool
+}
+
+struct SidebarWidgets: Query, Equatable, Sendable {
+    typealias Answer = SidebarWidgetDeck
+
+    let platform: DevicePlatform
+    let isPrivate: Bool
+    let preferences: AppPreferences
+    let media: [SidebarWidgetMedia]
+    let update: SidebarWidgetUpdate?
+    let previousInsertions: [String]
+    let selectedID: String?
+    let requestedID: String?
+}
+
 struct SignInForm: Equatable, Sendable {
     let purpose: FormPurpose
     let username: Int?
@@ -12467,6 +12540,17 @@ struct SiteZoomChanged: CoreChange, Equatable, Sendable {
 struct SiteZoomPreference: Equatable, Sendable {
     let host: String?
     let factor: Double?
+}
+
+struct SoftwareUpdateWidgetCard: Equatable, Sendable {
+    let title: String
+    let versionLine: String?
+    let status: String
+    let message: String?
+    let isWorking: Bool
+    let progress: Double?
+    let releaseNotes: SidebarWidgetAction?
+    let actions: [SidebarWidgetAction]
 }
 
 struct SolidDrawnFill: Equatable, Sendable {
@@ -15097,6 +15181,7 @@ struct AppPreferenceSwitch: Hashable, Sendable {
     static let prefersSitesOverSearch = AppPreferenceSwitch(tag: 19, name: "prefersSitesOverSearch")
     static let completesInline = AppPreferenceSwitch(tag: 20, name: "completesInline")
     static let learnsPaletteChoices = AppPreferenceSwitch(tag: 21, name: "learnsPaletteChoices")
+    static let showsNowPlaying = AppPreferenceSwitch(tag: 22, name: "showsNowPlaying")
 
     static let all: [AppPreferenceSwitch] = [
         offersTranslation,
@@ -15120,7 +15205,8 @@ struct AppPreferenceSwitch: Hashable, Sendable {
         showsPaletteReasons,
         prefersSitesOverSearch,
         completesInline,
-        learnsPaletteChoices
+        learnsPaletteChoices,
+        showsNowPlaying
     ]
 
     static func named(_ name: String?) -> AppPreferenceSwitch? {
@@ -22970,6 +23056,14 @@ struct DesignLayout: Hashable, Sendable {
     static let siteControlsActionHeight = DesignLayout(tag: 74, name: "siteControlsActionHeight", points: 46)
     static let siteControlsRowHeight = DesignLayout(tag: 75, name: "siteControlsRowHeight", points: 32)
     static let siteControlsChipHeight = DesignLayout(tag: 76, name: "siteControlsChipHeight", points: 24)
+    static let sidebarWidgetArtwork = DesignLayout(tag: 77, name: "sidebarWidgetArtwork", points: 50)
+    static let sidebarWidgetBadge = DesignLayout(tag: 78, name: "sidebarWidgetBadge", points: 30)
+    static let sidebarWidgetFavicon = DesignLayout(tag: 79, name: "sidebarWidgetFavicon", points: 22)
+    static let sidebarWidgetPlayback = DesignLayout(tag: 80, name: "sidebarWidgetPlayback", points: 32)
+    static let sidebarWidgetControl = DesignLayout(tag: 81, name: "sidebarWidgetControl", points: 24)
+    static let sidebarWidgetPeek = DesignLayout(tag: 82, name: "sidebarWidgetPeek", points: 6)
+    static let sidebarWidgetDot = DesignLayout(tag: 83, name: "sidebarWidgetDot", points: 5)
+    static let sidebarWidgetDragThreshold = DesignLayout(tag: 84, name: "sidebarWidgetDragThreshold", points: 40)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -23048,7 +23142,15 @@ struct DesignLayout: Hashable, Sendable {
         peekCardRadius,
         siteControlsActionHeight,
         siteControlsRowHeight,
-        siteControlsChipHeight
+        siteControlsChipHeight,
+        sidebarWidgetArtwork,
+        sidebarWidgetBadge,
+        sidebarWidgetFavicon,
+        sidebarWidgetPlayback,
+        sidebarWidgetControl,
+        sidebarWidgetPeek,
+        sidebarWidgetDot,
+        sidebarWidgetDragThreshold
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -36723,6 +36825,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let showsNowPlaying = SettingsItem(
+        tag: 164,
+        name: "showsNowPlaying",
+        title: LocalizedStringResource("Now Playing"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -36888,7 +36997,8 @@ struct SettingsItem: Hashable, Sendable {
         savedSitePermissions,
         resetSitePermissions,
         websiteData,
-        clearBrowsingData
+        clearBrowsingData,
+        showsNowPlaying
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -43393,6 +43503,251 @@ struct SidebarSpacing: Hashable, Sendable {
             self.name = name
             self.title = title
             self.factor = factor
+        }
+    }
+}
+
+/// The members of the core's `SidebarWidgetAction`. A member's wire tag is its index in `all`.
+struct SidebarWidgetAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var accessibilityLabel: LocalizedStringResource { facts.accessibilityLabel }
+    var help: LocalizedStringResource { facts.help }
+    var isProminent: Bool { facts.isProminent }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        accessibilityLabel: LocalizedStringResource,
+        help: LocalizedStringResource,
+        isProminent: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            symbol: symbol,
+            accessibilityLabel: accessibilityLabel,
+            help: help,
+            isProminent: isProminent
+        )
+    }
+
+    static let showTab = SidebarWidgetAction(
+        tag: 0,
+        name: "showTab",
+        title: LocalizedStringResource("Show Tab"),
+        symbol: "globe",
+        accessibilityLabel: LocalizedStringResource("Show Tab"),
+        help: LocalizedStringResource("Show Tab"),
+        isProminent: false
+    )
+    static let hideNowPlaying = SidebarWidgetAction(
+        tag: 1,
+        name: "hideNowPlaying",
+        title: LocalizedStringResource("Hide Now Playing"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Hide Now Playing"),
+        help: LocalizedStringResource("Hide until this tab plays again"),
+        isProminent: false
+    )
+    static let mute = SidebarWidgetAction(
+        tag: 2,
+        name: "mute",
+        title: LocalizedStringResource("Mute"),
+        symbol: "speaker.wave.2.fill",
+        accessibilityLabel: LocalizedStringResource("Mute"),
+        help: LocalizedStringResource("Mute"),
+        isProminent: false
+    )
+    static let unmute = SidebarWidgetAction(
+        tag: 3,
+        name: "unmute",
+        title: LocalizedStringResource("Unmute"),
+        symbol: "speaker.slash.fill",
+        accessibilityLabel: LocalizedStringResource("Unmute"),
+        help: LocalizedStringResource("Unmute"),
+        isProminent: false
+    )
+    static let play = SidebarWidgetAction(
+        tag: 4,
+        name: "play",
+        title: LocalizedStringResource("Play"),
+        symbol: "play.fill",
+        accessibilityLabel: LocalizedStringResource("Play"),
+        help: LocalizedStringResource("Play"),
+        isProminent: true
+    )
+    static let pause = SidebarWidgetAction(
+        tag: 5,
+        name: "pause",
+        title: LocalizedStringResource("Pause"),
+        symbol: "pause.fill",
+        accessibilityLabel: LocalizedStringResource("Pause"),
+        help: LocalizedStringResource("Pause"),
+        isProminent: true
+    )
+    static let previousTrack = SidebarWidgetAction(
+        tag: 6,
+        name: "previousTrack",
+        title: LocalizedStringResource("Previous Track"),
+        symbol: "backward.fill",
+        accessibilityLabel: LocalizedStringResource("Previous Track"),
+        help: LocalizedStringResource("Previous Track"),
+        isProminent: false
+    )
+    static let nextTrack = SidebarWidgetAction(
+        tag: 7,
+        name: "nextTrack",
+        title: LocalizedStringResource("Next Track"),
+        symbol: "forward.fill",
+        accessibilityLabel: LocalizedStringResource("Next Track"),
+        help: LocalizedStringResource("Next Track"),
+        isProminent: false
+    )
+    static let hideUpdate = SidebarWidgetAction(
+        tag: 8,
+        name: "hideUpdate",
+        title: LocalizedStringResource("Hide Update"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Hide Update"),
+        help: LocalizedStringResource("Hide until you check for updates"),
+        isProminent: false
+    )
+    static let openReleaseNotes = SidebarWidgetAction(
+        tag: 9,
+        name: "openReleaseNotes",
+        title: LocalizedStringResource("What's New"),
+        symbol: "",
+        accessibilityLabel: LocalizedStringResource("Open the update's release notes"),
+        help: LocalizedStringResource("Open the update's release notes"),
+        isProminent: false
+    )
+    static let skipUpdate = SidebarWidgetAction(
+        tag: 10,
+        name: "skipUpdate",
+        title: LocalizedStringResource("Skip"),
+        symbol: "forward.end",
+        accessibilityLabel: LocalizedStringResource("Skip This Version"),
+        help: LocalizedStringResource("Skip This Version"),
+        isProminent: false
+    )
+    static let downloadUpdate = SidebarWidgetAction(
+        tag: 11,
+        name: "downloadUpdate",
+        title: LocalizedStringResource("Download"),
+        symbol: "arrow.down.circle",
+        accessibilityLabel: LocalizedStringResource("Download Update"),
+        help: LocalizedStringResource("Download Update"),
+        isProminent: true
+    )
+    static let dismissUpdate = SidebarWidgetAction(
+        tag: 12,
+        name: "dismissUpdate",
+        title: LocalizedStringResource("Dismiss"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Dismiss"),
+        help: LocalizedStringResource("Dismiss"),
+        isProminent: false
+    )
+
+    static let all: [SidebarWidgetAction] = [
+        showTab,
+        hideNowPlaying,
+        mute,
+        unmute,
+        play,
+        pause,
+        previousTrack,
+        nextTrack,
+        hideUpdate,
+        openReleaseNotes,
+        skipUpdate,
+        downloadUpdate,
+        dismissUpdate
+    ]
+
+    static func named(_ name: String?) -> SidebarWidgetAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarWidgetAction, rhs: SidebarWidgetAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let accessibilityLabel: LocalizedStringResource
+        let help: LocalizedStringResource
+        let isProminent: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            accessibilityLabel: LocalizedStringResource,
+            help: LocalizedStringResource,
+            isProminent: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.accessibilityLabel = accessibilityLabel
+            self.help = help
+            self.isProminent = isProminent
+        }
+    }
+}
+
+/// Visits each member of `SidebarWidgetAction` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SidebarWidgetActionVisitor<Result> {
+    associatedtype Result
+    func showTab() -> Result
+    func hideNowPlaying() -> Result
+    func mute() -> Result
+    func unmute() -> Result
+    func play() -> Result
+    func pause() -> Result
+    func previousTrack() -> Result
+    func nextTrack() -> Result
+    func hideUpdate() -> Result
+    func openReleaseNotes() -> Result
+    func skipUpdate() -> Result
+    func downloadUpdate() -> Result
+    func dismissUpdate() -> Result
+}
+
+extension SidebarWidgetAction {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SidebarWidgetActionVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.showTab.tag: visitor.showTab()
+        case Self.hideNowPlaying.tag: visitor.hideNowPlaying()
+        case Self.mute.tag: visitor.mute()
+        case Self.unmute.tag: visitor.unmute()
+        case Self.play.tag: visitor.play()
+        case Self.pause.tag: visitor.pause()
+        case Self.previousTrack.tag: visitor.previousTrack()
+        case Self.nextTrack.tag: visitor.nextTrack()
+        case Self.hideUpdate.tag: visitor.hideUpdate()
+        case Self.openReleaseNotes.tag: visitor.openReleaseNotes()
+        case Self.skipUpdate.tag: visitor.skipUpdate()
+        case Self.downloadUpdate.tag: visitor.downloadUpdate()
+        case Self.dismissUpdate.tag: visitor.dismissUpdate()
+        default: preconditionFailure("Unknown SidebarWidgetAction tag \(tag)")
         }
     }
 }

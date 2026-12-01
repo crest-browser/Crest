@@ -73,7 +73,7 @@ export class SpaceSwipe {
 
     private accepts(target: Element | null): boolean {
         // The Space switcher's wheel scrolls its own crests.
-        return !!target && this.area.contains(target) && !target.closest(".space-strip");
+        return !!target && this.area.contains(target) && !target.closest(".space-strip, .sidebar-widget-deck");
     }
 
     /**

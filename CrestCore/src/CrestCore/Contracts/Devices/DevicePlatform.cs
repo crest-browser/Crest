@@ -111,6 +111,7 @@ public sealed class DevicePlatform {
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             supportsWidgets: true,
+            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
@@ -246,6 +247,7 @@ public sealed class DevicePlatform {
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
             supportsWidgets: true,
+            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: false,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
@@ -378,7 +380,8 @@ public sealed class DevicePlatform {
             changesAppIcon: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            supportsWidgets: false,
+            supportsWidgets: true,
+            usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: false,
             shapesCorners: false,

@@ -41,7 +41,17 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
             offered: context => context.Platform.Tabs.SupportsRecentTabSwitcher),
         new(SettingsSection.Tidy, [new SurfaceRowDescription(SettingsItem.TabTidying, SettingsSurface.TabTidying)],
             offered: context => context.Platform.SupportsTabTidying),
-        new(SettingsSection.SidebarWidgets, [new SurfaceRowDescription(SettingsItem.SidebarWidgets, SettingsSurface.SidebarWidgets)],
+        new(SettingsSection.SidebarWidgets, [
+            new SurfaceRowDescription(SettingsItem.SidebarWidgets, SettingsSurface.SidebarWidgets,
+                offered: context => !context.Platform.Sidebar.UsesCoreWidgetPreferences),
+            new SwitchRowDescription(SettingsItem.ShowsNowPlaying, AppPreferenceSwitch.ShowsNowPlaying,
+                offered: context => context.Platform.Sidebar.UsesCoreWidgetPreferences) {
+                Reset = new SettingsRowReset(
+                    isDefault: context => SidebarWidgetKind.NowPlaying.IsEnabled(context.Preferences),
+                    restoring: context => new SetAppPreferenceSwitch(
+                        context.PreferencesWorkspaceId, AppPreferenceSwitch.ShowsNowPlaying, true))
+            }
+        ],
             offered: context => context.Platform.Sidebar.SupportsWidgets)
     ];
 

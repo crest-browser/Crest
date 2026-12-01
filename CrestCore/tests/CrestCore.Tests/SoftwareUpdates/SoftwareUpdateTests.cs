@@ -136,6 +136,8 @@ public sealed class SoftwareUpdateTests {
             new(1095, "0.11.95", null)));
         Assert.Equal(1, Choose(UpdateChannel.Development,
             new UpdateCandidate(1099, "0.10.1", null), new(1093, "0.11.93", null)));
+        Assert.Equal(1, Answers.Query(new ChooseUpdateCandidate(DevicePlatform.Windows, UpdateChannel.Development,
+            1090, "0.11.90", [new(1095, "0.11.95", null), new(1093, "0.11.93", null)], SkippedBuild: 1095)).Index);
         Assert.Null(Choose(UpdateChannel.Development, new UpdateCandidate(1090, "0.11.90", null), new(1080, "0.11.95", null)));
         Assert.Null(Choose(UpdateChannel.Development));
     }

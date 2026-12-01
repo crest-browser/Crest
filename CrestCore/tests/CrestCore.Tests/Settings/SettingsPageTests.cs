@@ -104,7 +104,8 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.SavedTabFaviconReturnsToSavedUrl
             ]),
             (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
-            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs])
+            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs]),
+            (SettingsSection.SidebarWidgets, [SettingsItem.ShowsNowPlaying])
         ], SettingsPage(device, SettingsDestination.Tabs));
     }
 

@@ -1,6 +1,7 @@
 import {
     ChooseUpdateCandidate,
     DevicePlatform,
+    type SidebarWidgetUpdate,
     TextFormat,
     ToastNotice,
     UpdateChannel,
@@ -87,6 +88,23 @@ export class SoftwareUpdates {
     private installed = $state.raw<InstalledUpdates | null>(null);
     /** The update status the settings present. */
     private current = $state.raw<UpdatePhase>(UpdatePhase.idle);
+    private widgetHidden = $state(false);
+
+    /** The current update as reported to the sidebar's widget query. */
+    public get widget(): SidebarWidgetUpdate | null {
+        if (!this.installed) return null;
+        const phase = this.current;
+        return {
+            step: phase.step,
+            title: phase.release?.title ?? null,
+            version: phase.release?.version ?? null,
+            build: phase.release?.build.toString() ?? null,
+            message: phase.release ? null : phase.detail,
+            progress: phase.progress,
+            hidden: this.widgetHidden,
+            canSkip: phase.offerChannel !== null,
+        };
+    }
     /** The reactive copy of the automatic-check preference. */
     private automatic = $state(true);
     /** The pending scheduled check, if any. */
@@ -240,6 +258,20 @@ export class SoftwareUpdates {
         if (this.current.step.offers.includes(UpdateCommand.dismiss)) this.current = UpdatePhase.idle;
     }
 
+    /** Keeps the current update in About while removing its card until a manual check. */
+    public hideWidget(): void {
+        this.widgetHidden = true;
+    }
+
+    /** Skips this exact offer and puts the status away. */
+    public skip(): void {
+        const { release, offerChannel } = this.current;
+        if (!release || !offerChannel) return;
+        this.preferences.skip(release.build);
+        this.turns.begin();
+        this.current = UpdatePhase.idle;
+    }
+
     /**
      * Asks the feed for an update, as the person's Check for Updates… does.
      * Answers whether it asked: none does while another check or an update is under way.
@@ -250,7 +282,10 @@ export class SoftwareUpdates {
         if (!installed || !channel || this.channelChoice || this.current.step.isWorking) return false;
         // Each check is its own turn: a newer check, another channel or an install makes this one's answers stale.
         const turn = this.turns.begin();
-        if (!automatic) this.current = UpdatePhase.checking;
+        if (!automatic) {
+            this.widgetHidden = false;
+            this.current = UpdatePhase.checking;
+        }
         this.preferences.setLastCheck(Date.now());
         const feed = await installed.shell.updateFeed(UpdateFeed.of(channel).name).catch(() => null);
         if (!this.follows(turn, channel)) return true;
@@ -373,6 +408,7 @@ export class SoftwareUpdates {
                     version: release.shownVersion,
                     tag: release.tag,
                 })),
+                skippedBuild: this.preferences.skippedBuild,
             }),
         );
         return choice.index === null ? null : (releases[choice.index] ?? null);

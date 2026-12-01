@@ -64,6 +64,7 @@
     import { RovingFocus } from "../RovingFocus";
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
     import { SidebarScrollAffordanceModel } from "../SidebarScrollAffordanceModel.svelte";
+    import SidebarWidgets from "../SidebarWidgets/SidebarWidgets.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
     import CurrentTabsDivider from "./CurrentTabsDivider.svelte";
@@ -487,6 +488,7 @@
 
     {#if model.utilities}
         {@const utilities = model.utilities}
+        <SidebarWidgets {session} />
         <SpaceSwitcher
             {spaces}
             selectedId={space.id}

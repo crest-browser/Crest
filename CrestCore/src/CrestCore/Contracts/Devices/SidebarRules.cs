@@ -13,6 +13,9 @@ internal sealed class SidebarRules {
     /// turns on or off. The core's own rule, which no platform reads.
     internal bool SupportsWidgets { get; }
 
+    /// Whether Settings uses the core-owned widget preferences.
+    internal bool UsesCoreWidgetPreferences { get; }
+
     /// Whether a shortcut that moves the window to another Space shows a
     /// hidden sidebar for a moment, as the Mac's does by choice
     /// (CrestMac's BrowserPlatformAppearanceSettingsSection.swift:116-124).
@@ -49,12 +52,14 @@ internal sealed class SidebarRules {
     internal SidebarRules(
         bool supportsCompactFloating,
         bool supportsWidgets,
+        bool usesCoreWidgetPreferences,
         bool revealsOnSpaceShortcut,
         bool drawsSurfaceMaterial,
         bool shapesCorners,
         bool holdsToPreviewTabs) {
         SupportsCompactFloating = supportsCompactFloating;
         SupportsWidgets = supportsWidgets;
+        UsesCoreWidgetPreferences = usesCoreWidgetPreferences;
         RevealsOnSpaceShortcut = revealsOnSpaceShortcut;
         DrawsSurfaceMaterial = drawsSurfaceMaterial;
         ShapesCorners = shapesCorners;

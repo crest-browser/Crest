@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x3b, 0xeb, 0x3c, 0x1c, 0xe6, 0x90, 0x68, 0x33, 0xf7, 0x5e, 0xa3, 0xc2, 0xcd, 0xb8, 0x48, 0xab, 0xa3, 0x8a, 0xcf, 0x1f, 0x7a, 0xb7, 0x16, 0x55, 0x57, 0x7a, 0x2b, 0xb1, 0x95, 0xc2, 0x03, 0xfd);
+export const fingerprint = Uint8Array.of(0x82, 0x37, 0x8f, 0xff, 0xf3, 0x44, 0xad, 0x13, 0x4a, 0xd7, 0xaf, 0x5c, 0xe5, 0x50, 0xff, 0x7c, 0x39, 0x2a, 0xfa, 0x3b, 0x6d, 0x97, 0x11, 0x41, 0xb9, 0x7c, 0x37, 0x4b, 0x4a, 0x3b, 0x6f, 0x20);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -752,6 +752,7 @@ const AppPreferenceSwitch_ShowsPaletteReasons: AppPreferenceSwitch = Object.free
 const AppPreferenceSwitch_PrefersSitesOverSearch: AppPreferenceSwitch = Object.freeze({ tag: 19, name: "prefersSitesOverSearch" });
 const AppPreferenceSwitch_CompletesInline: AppPreferenceSwitch = Object.freeze({ tag: 20, name: "completesInline" });
 const AppPreferenceSwitch_LearnsPaletteChoices: AppPreferenceSwitch = Object.freeze({ tag: 21, name: "learnsPaletteChoices" });
+const AppPreferenceSwitch_ShowsNowPlaying: AppPreferenceSwitch = Object.freeze({ tag: 22, name: "showsNowPlaying" });
 export const AppPreferenceSwitch = Object.freeze({
     offersTranslation: AppPreferenceSwitch_OffersTranslation,
     automaticallyTranslates: AppPreferenceSwitch_AutomaticallyTranslates,
@@ -775,7 +776,8 @@ export const AppPreferenceSwitch = Object.freeze({
     prefersSitesOverSearch: AppPreferenceSwitch_PrefersSitesOverSearch,
     completesInline: AppPreferenceSwitch_CompletesInline,
     learnsPaletteChoices: AppPreferenceSwitch_LearnsPaletteChoices,
-    all: [AppPreferenceSwitch_OffersTranslation, AppPreferenceSwitch_AutomaticallyTranslates, AppPreferenceSwitch_ChecksSpelling, AppPreferenceSwitch_AutomaticallyEntersPictureInPicture, AppPreferenceSwitch_FloatsVideoOnAppSwitch, AppPreferenceSwitch_FloatsVideoOnDesktopSwitch, AppPreferenceSwitch_FloatsMutedVideo, AppPreferenceSwitch_RedocksVideoOnFocus, AppPreferenceSwitch_AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch_ConfirmsQuit, AppPreferenceSwitch_NewTabsJoinFolder, AppPreferenceSwitch_UnloadedSavedTabsStay, AppPreferenceSwitch_SavedTabFaviconReturnsToSavedUrl, AppPreferenceSwitch_SplitFocusFollowsMouse, AppPreferenceSwitch_ShowsRecentTabs, AppPreferenceSwitch_SearchesSitesWithTab, AppPreferenceSwitch_ShowsPaletteTopHit, AppPreferenceSwitch_PrefersOpenTabs, AppPreferenceSwitch_ShowsPaletteReasons, AppPreferenceSwitch_PrefersSitesOverSearch, AppPreferenceSwitch_CompletesInline, AppPreferenceSwitch_LearnsPaletteChoices] as readonly AppPreferenceSwitch[],
+    showsNowPlaying: AppPreferenceSwitch_ShowsNowPlaying,
+    all: [AppPreferenceSwitch_OffersTranslation, AppPreferenceSwitch_AutomaticallyTranslates, AppPreferenceSwitch_ChecksSpelling, AppPreferenceSwitch_AutomaticallyEntersPictureInPicture, AppPreferenceSwitch_FloatsVideoOnAppSwitch, AppPreferenceSwitch_FloatsVideoOnDesktopSwitch, AppPreferenceSwitch_FloatsMutedVideo, AppPreferenceSwitch_RedocksVideoOnFocus, AppPreferenceSwitch_AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch_ConfirmsQuit, AppPreferenceSwitch_NewTabsJoinFolder, AppPreferenceSwitch_UnloadedSavedTabsStay, AppPreferenceSwitch_SavedTabFaviconReturnsToSavedUrl, AppPreferenceSwitch_SplitFocusFollowsMouse, AppPreferenceSwitch_ShowsRecentTabs, AppPreferenceSwitch_SearchesSitesWithTab, AppPreferenceSwitch_ShowsPaletteTopHit, AppPreferenceSwitch_PrefersOpenTabs, AppPreferenceSwitch_ShowsPaletteReasons, AppPreferenceSwitch_PrefersSitesOverSearch, AppPreferenceSwitch_CompletesInline, AppPreferenceSwitch_LearnsPaletteChoices, AppPreferenceSwitch_ShowsNowPlaying] as readonly AppPreferenceSwitch[],
     named(name: string | null | undefined): AppPreferenceSwitch | undefined {
         return AppPreferenceSwitch.all.find(member => member.name === name);
     },
@@ -3740,6 +3742,14 @@ const DesignLayout_PeekCardRadius: DesignLayout = Object.freeze({ tag: 73, name:
 const DesignLayout_SiteControlsActionHeight: DesignLayout = Object.freeze({ tag: 74, name: "siteControlsActionHeight", points: 46 });
 const DesignLayout_SiteControlsRowHeight: DesignLayout = Object.freeze({ tag: 75, name: "siteControlsRowHeight", points: 32 });
 const DesignLayout_SiteControlsChipHeight: DesignLayout = Object.freeze({ tag: 76, name: "siteControlsChipHeight", points: 24 });
+const DesignLayout_SidebarWidgetArtwork: DesignLayout = Object.freeze({ tag: 77, name: "sidebarWidgetArtwork", points: 50 });
+const DesignLayout_SidebarWidgetBadge: DesignLayout = Object.freeze({ tag: 78, name: "sidebarWidgetBadge", points: 30 });
+const DesignLayout_SidebarWidgetFavicon: DesignLayout = Object.freeze({ tag: 79, name: "sidebarWidgetFavicon", points: 22 });
+const DesignLayout_SidebarWidgetPlayback: DesignLayout = Object.freeze({ tag: 80, name: "sidebarWidgetPlayback", points: 32 });
+const DesignLayout_SidebarWidgetControl: DesignLayout = Object.freeze({ tag: 81, name: "sidebarWidgetControl", points: 24 });
+const DesignLayout_SidebarWidgetPeek: DesignLayout = Object.freeze({ tag: 82, name: "sidebarWidgetPeek", points: 6 });
+const DesignLayout_SidebarWidgetDot: DesignLayout = Object.freeze({ tag: 83, name: "sidebarWidgetDot", points: 5 });
+const DesignLayout_SidebarWidgetDragThreshold: DesignLayout = Object.freeze({ tag: 84, name: "sidebarWidgetDragThreshold", points: 40 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3828,7 +3838,15 @@ export const DesignLayout = Object.freeze({
     siteControlsActionHeight: DesignLayout_SiteControlsActionHeight,
     siteControlsRowHeight: DesignLayout_SiteControlsRowHeight,
     siteControlsChipHeight: DesignLayout_SiteControlsChipHeight,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius, DesignLayout_SiteControlsActionHeight, DesignLayout_SiteControlsRowHeight, DesignLayout_SiteControlsChipHeight] as readonly DesignLayout[],
+    sidebarWidgetArtwork: DesignLayout_SidebarWidgetArtwork,
+    sidebarWidgetBadge: DesignLayout_SidebarWidgetBadge,
+    sidebarWidgetFavicon: DesignLayout_SidebarWidgetFavicon,
+    sidebarWidgetPlayback: DesignLayout_SidebarWidgetPlayback,
+    sidebarWidgetControl: DesignLayout_SidebarWidgetControl,
+    sidebarWidgetPeek: DesignLayout_SidebarWidgetPeek,
+    sidebarWidgetDot: DesignLayout_SidebarWidgetDot,
+    sidebarWidgetDragThreshold: DesignLayout_SidebarWidgetDragThreshold,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius, DesignLayout_SiteControlsActionHeight, DesignLayout_SiteControlsRowHeight, DesignLayout_SiteControlsChipHeight, DesignLayout_SidebarWidgetArtwork, DesignLayout_SidebarWidgetBadge, DesignLayout_SidebarWidgetFavicon, DesignLayout_SidebarWidgetPlayback, DesignLayout_SidebarWidgetControl, DesignLayout_SidebarWidgetPeek, DesignLayout_SidebarWidgetDot, DesignLayout_SidebarWidgetDragThreshold] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -7918,6 +7936,7 @@ const SettingsItem_SavedSitePermissions: SettingsItem = Object.freeze({ tag: 160
 const SettingsItem_ResetSitePermissions: SettingsItem = Object.freeze({ tag: 161, name: "resetSitePermissions", title: "Reset All…", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_WebsiteData: SettingsItem = Object.freeze({ tag: 162, name: "websiteData", title: "Website data", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_ClearBrowsingData: SettingsItem = Object.freeze({ tag: 163, name: "clearBrowsingData", title: "Clear browsing data", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_ShowsNowPlaying: SettingsItem = Object.freeze({ tag: 164, name: "showsNowPlaying", title: "Now Playing", subtitle: null, accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle" });
 export const SettingsItem = Object.freeze({
     defaultBrowser: SettingsItem_DefaultBrowser,
     startupBehavior: SettingsItem_StartupBehavior,
@@ -8083,7 +8102,8 @@ export const SettingsItem = Object.freeze({
     resetSitePermissions: SettingsItem_ResetSitePermissions,
     websiteData: SettingsItem_WebsiteData,
     clearBrowsingData: SettingsItem_ClearBrowsingData,
-    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders, SettingsItem_SpaceSearch, SettingsItem_SpaceSearchSuggestions, SettingsItem_CurrentTabCleanup, SettingsItem_ArchiveCurrentTabsNow, SettingsItem_SpaceAutofill, SettingsItem_SeparatePinnedTabs, SettingsItem_AsksWhereToSaveDownloads, SettingsItem_DownloadLocation, SettingsItem_SpaceLock, SettingsItem_KeepsHistory, SettingsItem_KeepsArchivedTabs, SettingsItem_KeepsDownloadRecords, SettingsItem_SystemPermissions, SettingsItem_SpacePrivacyLinks, SettingsItem_ChosenSpacePrivacy, SettingsItem_SpaceExtensions, SettingsItem_SavedSitePermissions, SettingsItem_ResetSitePermissions, SettingsItem_WebsiteData, SettingsItem_ClearBrowsingData] as readonly SettingsItem[],
+    showsNowPlaying: SettingsItem_ShowsNowPlaying,
+    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders, SettingsItem_SpaceSearch, SettingsItem_SpaceSearchSuggestions, SettingsItem_CurrentTabCleanup, SettingsItem_ArchiveCurrentTabsNow, SettingsItem_SpaceAutofill, SettingsItem_SeparatePinnedTabs, SettingsItem_AsksWhereToSaveDownloads, SettingsItem_DownloadLocation, SettingsItem_SpaceLock, SettingsItem_KeepsHistory, SettingsItem_KeepsArchivedTabs, SettingsItem_KeepsDownloadRecords, SettingsItem_SystemPermissions, SettingsItem_SpacePrivacyLinks, SettingsItem_ChosenSpacePrivacy, SettingsItem_SpaceExtensions, SettingsItem_SavedSitePermissions, SettingsItem_ResetSitePermissions, SettingsItem_WebsiteData, SettingsItem_ClearBrowsingData, SettingsItem_ShowsNowPlaying] as readonly SettingsItem[],
     named(name: string | null | undefined): SettingsItem | undefined {
         return SettingsItem.all.find(member => member.name === name);
     },
@@ -9288,6 +9308,89 @@ export const SidebarSpacing = Object.freeze({
         return SidebarSpacing.all.find(member => member.name === name);
     },
 });
+
+/** A member of the core's `SidebarWidgetAction`. Its wire tag is its index in `all`. */
+export interface SidebarWidgetAction {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+    readonly symbol: string;
+    readonly accessibilityLabel: string;
+    readonly help: string;
+    readonly isProminent: boolean;
+}
+
+const SidebarWidgetAction_ShowTab: SidebarWidgetAction = Object.freeze({ tag: 0, name: "showTab", title: "Show Tab", symbol: "globe", accessibilityLabel: "Show Tab", help: "Show Tab", isProminent: false });
+const SidebarWidgetAction_HideNowPlaying: SidebarWidgetAction = Object.freeze({ tag: 1, name: "hideNowPlaying", title: "Hide Now Playing", symbol: "xmark", accessibilityLabel: "Hide Now Playing", help: "Hide until this tab plays again", isProminent: false });
+const SidebarWidgetAction_Mute: SidebarWidgetAction = Object.freeze({ tag: 2, name: "mute", title: "Mute", symbol: "speaker.wave.2.fill", accessibilityLabel: "Mute", help: "Mute", isProminent: false });
+const SidebarWidgetAction_Unmute: SidebarWidgetAction = Object.freeze({ tag: 3, name: "unmute", title: "Unmute", symbol: "speaker.slash.fill", accessibilityLabel: "Unmute", help: "Unmute", isProminent: false });
+const SidebarWidgetAction_Play: SidebarWidgetAction = Object.freeze({ tag: 4, name: "play", title: "Play", symbol: "play.fill", accessibilityLabel: "Play", help: "Play", isProminent: true });
+const SidebarWidgetAction_Pause: SidebarWidgetAction = Object.freeze({ tag: 5, name: "pause", title: "Pause", symbol: "pause.fill", accessibilityLabel: "Pause", help: "Pause", isProminent: true });
+const SidebarWidgetAction_PreviousTrack: SidebarWidgetAction = Object.freeze({ tag: 6, name: "previousTrack", title: "Previous Track", symbol: "backward.fill", accessibilityLabel: "Previous Track", help: "Previous Track", isProminent: false });
+const SidebarWidgetAction_NextTrack: SidebarWidgetAction = Object.freeze({ tag: 7, name: "nextTrack", title: "Next Track", symbol: "forward.fill", accessibilityLabel: "Next Track", help: "Next Track", isProminent: false });
+const SidebarWidgetAction_HideUpdate: SidebarWidgetAction = Object.freeze({ tag: 8, name: "hideUpdate", title: "Hide Update", symbol: "xmark", accessibilityLabel: "Hide Update", help: "Hide until you check for updates", isProminent: false });
+const SidebarWidgetAction_OpenReleaseNotes: SidebarWidgetAction = Object.freeze({ tag: 9, name: "openReleaseNotes", title: "What's New", symbol: "", accessibilityLabel: "Open the update's release notes", help: "Open the update's release notes", isProminent: false });
+const SidebarWidgetAction_SkipUpdate: SidebarWidgetAction = Object.freeze({ tag: 10, name: "skipUpdate", title: "Skip", symbol: "forward.end", accessibilityLabel: "Skip This Version", help: "Skip This Version", isProminent: false });
+const SidebarWidgetAction_DownloadUpdate: SidebarWidgetAction = Object.freeze({ tag: 11, name: "downloadUpdate", title: "Download", symbol: "arrow.down.circle", accessibilityLabel: "Download Update", help: "Download Update", isProminent: true });
+const SidebarWidgetAction_DismissUpdate: SidebarWidgetAction = Object.freeze({ tag: 12, name: "dismissUpdate", title: "Dismiss", symbol: "xmark", accessibilityLabel: "Dismiss", help: "Dismiss", isProminent: false });
+export const SidebarWidgetAction = Object.freeze({
+    showTab: SidebarWidgetAction_ShowTab,
+    hideNowPlaying: SidebarWidgetAction_HideNowPlaying,
+    mute: SidebarWidgetAction_Mute,
+    unmute: SidebarWidgetAction_Unmute,
+    play: SidebarWidgetAction_Play,
+    pause: SidebarWidgetAction_Pause,
+    previousTrack: SidebarWidgetAction_PreviousTrack,
+    nextTrack: SidebarWidgetAction_NextTrack,
+    hideUpdate: SidebarWidgetAction_HideUpdate,
+    openReleaseNotes: SidebarWidgetAction_OpenReleaseNotes,
+    skipUpdate: SidebarWidgetAction_SkipUpdate,
+    downloadUpdate: SidebarWidgetAction_DownloadUpdate,
+    dismissUpdate: SidebarWidgetAction_DismissUpdate,
+    all: [SidebarWidgetAction_ShowTab, SidebarWidgetAction_HideNowPlaying, SidebarWidgetAction_Mute, SidebarWidgetAction_Unmute, SidebarWidgetAction_Play, SidebarWidgetAction_Pause, SidebarWidgetAction_PreviousTrack, SidebarWidgetAction_NextTrack, SidebarWidgetAction_HideUpdate, SidebarWidgetAction_OpenReleaseNotes, SidebarWidgetAction_SkipUpdate, SidebarWidgetAction_DownloadUpdate, SidebarWidgetAction_DismissUpdate] as readonly SidebarWidgetAction[],
+    named(name: string | null | undefined): SidebarWidgetAction | undefined {
+        return SidebarWidgetAction.all.find(member => member.name === name);
+    },
+});
+
+/** Visits each member of `SidebarWidgetAction` and returns a value, one method per member. */
+export interface SidebarWidgetActionVisitor<T> {
+    showTab(): T;
+    hideNowPlaying(): T;
+    mute(): T;
+    unmute(): T;
+    play(): T;
+    pause(): T;
+    previousTrack(): T;
+    nextTrack(): T;
+    hideUpdate(): T;
+    openReleaseNotes(): T;
+    skipUpdate(): T;
+    downloadUpdate(): T;
+    dismissUpdate(): T;
+}
+const sidebarWidgetActionVisitors: readonly (<T>(visitor: SidebarWidgetActionVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.showTab(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.hideNowPlaying(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.mute(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.unmute(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.play(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.pause(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.previousTrack(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.nextTrack(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.hideUpdate(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.openReleaseNotes(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.skipUpdate(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.downloadUpdate(),
+    <T>(visitor: SidebarWidgetActionVisitor<T>): T => visitor.dismissUpdate(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitSidebarWidgetAction<T>(value: SidebarWidgetAction, visitor: SidebarWidgetActionVisitor<T>): T {
+    const handler = sidebarWidgetActionVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown SidebarWidgetAction tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 /** A member of the core's `SiteControlActionGroup`. Its wire tag is its index in `all`. */
 export interface SiteControlActionGroup {
@@ -12145,9 +12248,10 @@ export interface AppPreferences {
     readonly redocksVideoOnFocus: boolean;
     readonly offersTabTidying: boolean;
     readonly floatsMutedVideo: boolean;
+    readonly hidesNowPlaying: boolean;
 }
 export const AppPreferencesStatics = Object.freeze({
-    default: Object.freeze({ startup: StartupBehavior_ShowStartPage, offersTranslation: true, automaticallyTranslates: false, translationRules: Object.freeze([]), checksSpelling: false, automaticallyEntersPictureInPicture: true, pinnedTabClose: SavedTabClosePolicy_ResumeLastLocation, savedTabClose: SavedTabClosePolicy_ResumeLastLocation, savedTabFaviconReturnsToSavedUrl: false, unloadedSavedTabsStay: true, splitFocusFollowsMouse: false, automaticallyShowsDeveloperToolbar: true, showsRecentTabs: true, newTabPosition: NewTabPosition_Top, newTabsJoinFolder: false, confirmsQuit: false, palette: Object.freeze({ layout: PaletteLayout_Sections, sources: Object.freeze([Object.freeze({ source: PaletteSource_RecentTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_OpenTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Saved, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_History, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Actions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Spaces, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_ArchivedTabs, isEnabled: false, limit: null }), Object.freeze({ source: PaletteSource_Suggestions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_SettingsPages, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Scopes, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Calculator, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_PasteAndGo, isEnabled: false, limit: null })]), showsTopHit: true, prefersOpenTabs: true, completesInline: true, learnsChoices: true, searchesSitesWithTab: true, showsReasons: false, providerSpaceTrigger: SearchProviderSpaceTrigger_PrefixedShortcut, prefersSitesOverSearch: false }), floatsVideoOnAppSwitch: false, floatsVideoOnDesktopSwitch: false, redocksVideoOnFocus: true, offersTabTidying: false, floatsMutedVideo: false }),
+    default: Object.freeze({ startup: StartupBehavior_ShowStartPage, offersTranslation: true, automaticallyTranslates: false, translationRules: Object.freeze([]), checksSpelling: false, automaticallyEntersPictureInPicture: true, pinnedTabClose: SavedTabClosePolicy_ResumeLastLocation, savedTabClose: SavedTabClosePolicy_ResumeLastLocation, savedTabFaviconReturnsToSavedUrl: false, unloadedSavedTabsStay: true, splitFocusFollowsMouse: false, automaticallyShowsDeveloperToolbar: true, showsRecentTabs: true, newTabPosition: NewTabPosition_Top, newTabsJoinFolder: false, confirmsQuit: false, palette: Object.freeze({ layout: PaletteLayout_Sections, sources: Object.freeze([Object.freeze({ source: PaletteSource_RecentTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_OpenTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Saved, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_History, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Actions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Spaces, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_ArchivedTabs, isEnabled: false, limit: null }), Object.freeze({ source: PaletteSource_Suggestions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_SettingsPages, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Scopes, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Calculator, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_PasteAndGo, isEnabled: false, limit: null })]), showsTopHit: true, prefersOpenTabs: true, completesInline: true, learnsChoices: true, searchesSitesWithTab: true, showsReasons: false, providerSpaceTrigger: SearchProviderSpaceTrigger_PrefixedShortcut, prefersSitesOverSearch: false }), floatsVideoOnAppSwitch: false, floatsVideoOnDesktopSwitch: false, redocksVideoOnFocus: true, offersTabTidying: false, floatsMutedVideo: false, hidesNowPlaying: false }),
 });
 
 export interface AppPreferencesChanged {
@@ -13395,6 +13499,7 @@ export interface ChooseUpdateCandidate {
     readonly runningBuild: bigint;
     readonly runningVersion: string | null;
     readonly candidates: readonly UpdateCandidate[];
+    readonly skippedBuild: bigint | null;
 }
 export function ChooseUpdateCandidate(fields: Omit<ChooseUpdateCandidate, "$kind">): ChooseUpdateCandidate {
     return { $kind: "ChooseUpdateCandidate", ...fields };
@@ -18584,6 +18689,18 @@ export function NotifyCloudLocalChanges(): NotifyCloudLocalChanges {
     return { $kind: "NotifyCloudLocalChanges" };
 }
 
+export interface NowPlayingWidgetCard {
+    readonly pageId: string;
+    readonly document: string;
+    readonly ownerTitle: string;
+    readonly title: string;
+    readonly detail: string;
+    readonly ownerLabel: string;
+    readonly mediaLabel: string;
+    readonly mute: SidebarWidgetAction | null;
+    readonly transport: readonly SidebarWidgetAction[];
+}
+
 export interface NumberedSelection {
     readonly command: ShortcutCommand;
     readonly target: NumberedSelectionTarget;
@@ -23551,6 +23668,60 @@ export function SidebarTabCentre(fields: Omit<SidebarTabCentre, "$kind">): Sideb
     return { $kind: "SidebarTabCentre", ...fields };
 }
 
+export interface SidebarWidgetCard {
+    readonly id: string;
+    readonly label: string;
+    readonly corner: SidebarWidgetAction | null;
+    readonly media: NowPlayingWidgetCard | null;
+    readonly update: SoftwareUpdateWidgetCard | null;
+}
+
+export interface SidebarWidgetDeck {
+    readonly cards: readonly SidebarWidgetCard[];
+    readonly insertions: readonly string[];
+    readonly selectedId: string | null;
+}
+
+export interface SidebarWidgetMedia {
+    readonly pageId: string;
+    readonly document: string;
+    readonly ordinal: bigint;
+    readonly ownerTitle: string | null;
+    readonly title: string | null;
+    readonly artist: string | null;
+    readonly album: string | null;
+    readonly playback: MediaPlaybackState;
+    readonly muted: boolean;
+    readonly actions: readonly MediaSessionAction[];
+    readonly dismissed: boolean;
+}
+
+export interface SidebarWidgetUpdate {
+    readonly step: UpdateStep;
+    readonly title: string | null;
+    readonly version: string | null;
+    readonly build: string | null;
+    readonly message: string | null;
+    readonly progress: number | null;
+    readonly hidden: boolean;
+    readonly canSkip: boolean;
+}
+
+export interface SidebarWidgets {
+    readonly $kind: "SidebarWidgets";
+    readonly platform: DevicePlatform;
+    readonly isPrivate: boolean;
+    readonly preferences: AppPreferences;
+    readonly media: readonly SidebarWidgetMedia[];
+    readonly update: SidebarWidgetUpdate | null;
+    readonly previousInsertions: readonly string[];
+    readonly selectedId: string | null;
+    readonly requestedId: string | null;
+}
+export function SidebarWidgets(fields: Omit<SidebarWidgets, "$kind">): SidebarWidgets {
+    return { $kind: "SidebarWidgets", ...fields };
+}
+
 export interface SignInForm {
     readonly purpose: FormPurpose;
     readonly username: number | null;
@@ -23938,6 +24109,17 @@ export function SiteZoomChanged(fields: Omit<SiteZoomChanged, "$kind">): SiteZoo
 export interface SiteZoomPreference {
     readonly host: string | null;
     readonly factor: number | null;
+}
+
+export interface SoftwareUpdateWidgetCard {
+    readonly title: string;
+    readonly versionLine: string | null;
+    readonly status: string;
+    readonly message: string | null;
+    readonly isWorking: boolean;
+    readonly progress: number | null;
+    readonly releaseNotes: SidebarWidgetAction | null;
+    readonly actions: readonly SidebarWidgetAction[];
 }
 
 export interface SolidDrawnFill {
@@ -27630,6 +27812,7 @@ export type Query =
     | SetupSpaceMenu
     | ShortcutRowMenu
     | SidebarBackgroundMenu
+    | SidebarWidgets
     | SiteControlSlotMenu
     | SiteControlSpaceMenu
     | SiteControls
@@ -27823,6 +28006,7 @@ export interface QueryAnswers {
     SetupSpaceMenu: MenuAnswer;
     ShortcutRowMenu: MenuAnswer;
     SidebarBackgroundMenu: MenuAnswer;
+    SidebarWidgets: SidebarWidgetDeck;
     SiteControlSlotMenu: MenuAnswer;
     SiteControlSpaceMenu: MenuAnswer;
     SiteControls: SiteControlsContent;
@@ -28020,6 +28204,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SetupSpaceMenu: null,
     ShortcutRowMenu: null,
     SidebarBackgroundMenu: null,
+    SidebarWidgets: noQueryRefreshChanges,
     SiteControlSlotMenu: null,
     SiteControlSpaceMenu: null,
     SiteControls: Object.freeze({ DownloadUpdated: true, DownloadsRemoved: true, EnginesChanged: true, FilterListsChanged: true, PageChanged: true, PageRemoved: true, ShortcutsChanged: true, SiteContentBlockingChanged: true, SiteControlTopActionsChanged: true, SitePermissionsChanged: true, SpaceLockChanged: true, SpaceSettingsChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
@@ -31329,42 +31514,43 @@ export function readQuery(reader: WireReader): Query {
         case 152: return readSetupSpaceMenu(reader);
         case 153: return readShortcutRowMenu(reader);
         case 154: return readSidebarBackgroundMenu(reader);
-        case 155: return readSiteControlSlotMenu(reader);
-        case 156: return readSiteControlSpaceMenu(reader);
-        case 157: return readSiteControls(reader);
-        case 158: return readSiteControlsPermissionMenu(reader);
-        case 159: return readSiteDecision(reader);
-        case 160: return readSitePermissionMenu(reader);
-        case 161: return readSitePermissionRecordMenu(reader);
-        case 162: return readSpaceGroupCrestMenu(reader);
-        case 163: return readSpaceHeaderMenu(reader);
-        case 164: return readSpacePageMenu(reader);
-        case 165: return readSpacePickerCrestMenu(reader);
-        case 166: return readSpaceSearch(reader);
-        case 167: return readSpaceSettingsMenu(reader);
-        case 168: return readSplitGroupContextMenu(reader);
-        case 169: return readSplitJoinCandidate(reader);
-        case 170: return readSpreadOneTimeCode(reader);
-        case 171: return readStoreListingExtension(reader);
-        case 172: return readStrongPassword(reader);
-        case 173: return readSwipeNeighbors(reader);
-        case 174: return readSystemPasswordOffer(reader);
-        case 175: return readSystemPasswordWriteThrough(reader);
-        case 176: return readTabContextMenu(reader);
-        case 177: return readTranslationChoice(reader);
-        case 178: return readUnavailableFeatureNotice(reader);
-        case 179: return readUpdateChannels(reader);
-        case 180: return readUpdateIsNewer(reader);
-        case 181: return readUtilityFilterMenu(reader);
-        case 182: return readUtilityList(reader);
-        case 183: return readUtilitySurfaceMenu(reader);
-        case 184: return readWearHouseCrest(reader);
-        case 185: return readWebsiteDataMenu(reader);
-        case 186: return readWebsiteDataRemoval(reader);
-        case 187: return readWindowCloseQuits(reader);
-        case 188: return readWindowPromptQueue(reader);
-        case 189: return readWindowToReopen(reader);
-        case 190: return readWriteCodeSetup(reader);
+        case 155: return readSidebarWidgets(reader);
+        case 156: return readSiteControlSlotMenu(reader);
+        case 157: return readSiteControlSpaceMenu(reader);
+        case 158: return readSiteControls(reader);
+        case 159: return readSiteControlsPermissionMenu(reader);
+        case 160: return readSiteDecision(reader);
+        case 161: return readSitePermissionMenu(reader);
+        case 162: return readSitePermissionRecordMenu(reader);
+        case 163: return readSpaceGroupCrestMenu(reader);
+        case 164: return readSpaceHeaderMenu(reader);
+        case 165: return readSpacePageMenu(reader);
+        case 166: return readSpacePickerCrestMenu(reader);
+        case 167: return readSpaceSearch(reader);
+        case 168: return readSpaceSettingsMenu(reader);
+        case 169: return readSplitGroupContextMenu(reader);
+        case 170: return readSplitJoinCandidate(reader);
+        case 171: return readSpreadOneTimeCode(reader);
+        case 172: return readStoreListingExtension(reader);
+        case 173: return readStrongPassword(reader);
+        case 174: return readSwipeNeighbors(reader);
+        case 175: return readSystemPasswordOffer(reader);
+        case 176: return readSystemPasswordWriteThrough(reader);
+        case 177: return readTabContextMenu(reader);
+        case 178: return readTranslationChoice(reader);
+        case 179: return readUnavailableFeatureNotice(reader);
+        case 180: return readUpdateChannels(reader);
+        case 181: return readUpdateIsNewer(reader);
+        case 182: return readUtilityFilterMenu(reader);
+        case 183: return readUtilityList(reader);
+        case 184: return readUtilitySurfaceMenu(reader);
+        case 185: return readWearHouseCrest(reader);
+        case 186: return readWebsiteDataMenu(reader);
+        case 187: return readWebsiteDataRemoval(reader);
+        case 188: return readWindowCloseQuits(reader);
+        case 189: return readWindowPromptQueue(reader);
+        case 190: return readWindowToReopen(reader);
+        case 191: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -31526,42 +31712,43 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SetupSpaceMenu": writer.writeTag(152); writeSetupSpaceMenu(writer, value); break;
         case "ShortcutRowMenu": writer.writeTag(153); writeShortcutRowMenu(writer, value); break;
         case "SidebarBackgroundMenu": writer.writeTag(154); writeSidebarBackgroundMenu(writer, value); break;
-        case "SiteControlSlotMenu": writer.writeTag(155); writeSiteControlSlotMenu(writer, value); break;
-        case "SiteControlSpaceMenu": writer.writeTag(156); writeSiteControlSpaceMenu(writer, value); break;
-        case "SiteControls": writer.writeTag(157); writeSiteControls(writer, value); break;
-        case "SiteControlsPermissionMenu": writer.writeTag(158); writeSiteControlsPermissionMenu(writer, value); break;
-        case "SiteDecision": writer.writeTag(159); writeSiteDecision(writer, value); break;
-        case "SitePermissionMenu": writer.writeTag(160); writeSitePermissionMenu(writer, value); break;
-        case "SitePermissionRecordMenu": writer.writeTag(161); writeSitePermissionRecordMenu(writer, value); break;
-        case "SpaceGroupCrestMenu": writer.writeTag(162); writeSpaceGroupCrestMenu(writer, value); break;
-        case "SpaceHeaderMenu": writer.writeTag(163); writeSpaceHeaderMenu(writer, value); break;
-        case "SpacePageMenu": writer.writeTag(164); writeSpacePageMenu(writer, value); break;
-        case "SpacePickerCrestMenu": writer.writeTag(165); writeSpacePickerCrestMenu(writer, value); break;
-        case "SpaceSearch": writer.writeTag(166); writeSpaceSearch(writer, value); break;
-        case "SpaceSettingsMenu": writer.writeTag(167); writeSpaceSettingsMenu(writer, value); break;
-        case "SplitGroupContextMenu": writer.writeTag(168); writeSplitGroupContextMenu(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(169); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(170); writeSpreadOneTimeCode(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(171); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(172); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(173); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(174); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(175); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(176); writeTabContextMenu(writer, value); break;
-        case "TranslationChoice": writer.writeTag(177); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(178); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(179); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(180); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(181); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(182); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(183); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(184); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(185); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(186); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(187); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(188); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(189); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(190); writeWriteCodeSetup(writer, value); break;
+        case "SidebarWidgets": writer.writeTag(155); writeSidebarWidgets(writer, value); break;
+        case "SiteControlSlotMenu": writer.writeTag(156); writeSiteControlSlotMenu(writer, value); break;
+        case "SiteControlSpaceMenu": writer.writeTag(157); writeSiteControlSpaceMenu(writer, value); break;
+        case "SiteControls": writer.writeTag(158); writeSiteControls(writer, value); break;
+        case "SiteControlsPermissionMenu": writer.writeTag(159); writeSiteControlsPermissionMenu(writer, value); break;
+        case "SiteDecision": writer.writeTag(160); writeSiteDecision(writer, value); break;
+        case "SitePermissionMenu": writer.writeTag(161); writeSitePermissionMenu(writer, value); break;
+        case "SitePermissionRecordMenu": writer.writeTag(162); writeSitePermissionRecordMenu(writer, value); break;
+        case "SpaceGroupCrestMenu": writer.writeTag(163); writeSpaceGroupCrestMenu(writer, value); break;
+        case "SpaceHeaderMenu": writer.writeTag(164); writeSpaceHeaderMenu(writer, value); break;
+        case "SpacePageMenu": writer.writeTag(165); writeSpacePageMenu(writer, value); break;
+        case "SpacePickerCrestMenu": writer.writeTag(166); writeSpacePickerCrestMenu(writer, value); break;
+        case "SpaceSearch": writer.writeTag(167); writeSpaceSearch(writer, value); break;
+        case "SpaceSettingsMenu": writer.writeTag(168); writeSpaceSettingsMenu(writer, value); break;
+        case "SplitGroupContextMenu": writer.writeTag(169); writeSplitGroupContextMenu(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(170); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(171); writeSpreadOneTimeCode(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(172); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(173); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(174); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(175); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(176); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(177); writeTabContextMenu(writer, value); break;
+        case "TranslationChoice": writer.writeTag(178); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(179); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(180); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(181); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(182); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(183); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(184); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(185); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(186); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(187); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(188); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(189); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(190); writeWindowToReopen(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(191); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -31724,6 +31911,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SetupSpaceMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "ShortcutRowMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SidebarBackgroundMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "SidebarWidgets": return (readSidebarWidgetDeck(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteControlSlotMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteControlSpaceMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SiteControls": return (readSiteControlsContent(reader)) as unknown as AnswerOfQuery<Q>;
@@ -32498,6 +32686,11 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "SidebarBackgroundMenu": {
             throw new Error("SidebarBackgroundMenu answer is receive-only and cannot be written.");
+        }
+        case "SidebarWidgets": {
+            const answer = value as QueryAnswers["SidebarWidgets"];
+            writeSidebarWidgetDeck(writer, answer);
+            break;
         }
         case "SiteControlSlotMenu": {
             throw new Error("SiteControlSlotMenu answer is receive-only and cannot be written.");
@@ -35482,7 +35675,8 @@ export function readAppPreferences(reader: WireReader): AppPreferences {
     const redocksVideoOnFocus = reader.readBool();
     const offersTabTidying = reader.readBool();
     const floatsMutedVideo = reader.readBool();
-    return { startup, offersTranslation, automaticallyTranslates, translationRules, checksSpelling, automaticallyEntersPictureInPicture, pinnedTabClose, savedTabClose, savedTabFaviconReturnsToSavedUrl, unloadedSavedTabsStay, splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar, showsRecentTabs, newTabPosition, newTabsJoinFolder, confirmsQuit, palette, floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch, redocksVideoOnFocus, offersTabTidying, floatsMutedVideo };
+    const hidesNowPlaying = reader.readBool();
+    return { startup, offersTranslation, automaticallyTranslates, translationRules, checksSpelling, automaticallyEntersPictureInPicture, pinnedTabClose, savedTabClose, savedTabFaviconReturnsToSavedUrl, unloadedSavedTabsStay, splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar, showsRecentTabs, newTabPosition, newTabsJoinFolder, confirmsQuit, palette, floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch, redocksVideoOnFocus, offersTabTidying, floatsMutedVideo, hidesNowPlaying };
 }
 export function writeAppPreferences(writer: WireWriter, value: AppPreferences): void {
     writeStartupBehavior(writer, value.startup);
@@ -35510,6 +35704,7 @@ export function writeAppPreferences(writer: WireWriter, value: AppPreferences): 
     writer.writeBool(value.redocksVideoOnFocus);
     writer.writeBool(value.offersTabTidying);
     writer.writeBool(value.floatsMutedVideo);
+    writer.writeBool(value.hidesNowPlaying);
 }
 
 export function readAppPreferencesChanged(reader: WireReader): AppPreferencesChanged {
@@ -37139,7 +37334,8 @@ export function readChooseUpdateCandidate(reader: WireReader): ChooseUpdateCandi
     const runningBuild = reader.readInt64();
     const runningVersion = (reader.readPresence() ? reader.readString() : null);
     const candidates = reader.readList(() => readUpdateCandidate(reader));
-    return { $kind: "ChooseUpdateCandidate", platform, channel, runningBuild, runningVersion, candidates };
+    const skippedBuild = (reader.readPresence() ? reader.readInt64() : null);
+    return { $kind: "ChooseUpdateCandidate", platform, channel, runningBuild, runningVersion, candidates, skippedBuild };
 }
 export function writeChooseUpdateCandidate(writer: WireWriter, value: ChooseUpdateCandidate): void {
     writeDevicePlatform(writer, value.platform);
@@ -37154,6 +37350,12 @@ export function writeChooseUpdateCandidate(writer: WireWriter, value: ChooseUpda
     writer.writeCount(value.candidates.length);
     for (const candidatesItem of value.candidates) {
         writeUpdateCandidate(writer, candidatesItem);
+    }
+    if (value.skippedBuild !== null && value.skippedBuild !== undefined) {
+        writer.writePresence(true);
+        writer.writeInt64(value.skippedBuild);
+    } else {
+        writer.writePresence(false);
     }
 }
 
@@ -45164,6 +45366,38 @@ export function readNotifyCloudLocalChanges(reader: WireReader): NotifyCloudLoca
 export function writeNotifyCloudLocalChanges(writer: WireWriter, _value: NotifyCloudLocalChanges): void {
 }
 
+export function readNowPlayingWidgetCard(reader: WireReader): NowPlayingWidgetCard {
+    const pageId = reader.readGuid();
+    const document = reader.readString();
+    const ownerTitle = reader.readString();
+    const title = reader.readString();
+    const detail = reader.readString();
+    const ownerLabel = reader.readString();
+    const mediaLabel = reader.readString();
+    const mute = (reader.readPresence() ? readSidebarWidgetAction(reader) : null);
+    const transport = reader.readList(() => readSidebarWidgetAction(reader));
+    return { pageId, document, ownerTitle, title, detail, ownerLabel, mediaLabel, mute, transport };
+}
+export function writeNowPlayingWidgetCard(writer: WireWriter, value: NowPlayingWidgetCard): void {
+    writer.writeGuid(value.pageId);
+    writer.writeString(value.document);
+    writer.writeString(value.ownerTitle);
+    writer.writeString(value.title);
+    writer.writeString(value.detail);
+    writer.writeString(value.ownerLabel);
+    writer.writeString(value.mediaLabel);
+    if (value.mute !== null && value.mute !== undefined) {
+        writer.writePresence(true);
+        writeSidebarWidgetAction(writer, value.mute);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.transport.length);
+    for (const transportItem of value.transport) {
+        writeSidebarWidgetAction(writer, transportItem);
+    }
+}
+
 export function readNumberedSelection(reader: WireReader): NumberedSelection {
     const command = readShortcutCommand(reader);
     const target = readNumberedSelectionTarget(reader);
@@ -52262,6 +52496,201 @@ export function writeSidebarTabCentre(writer: WireWriter, value: SidebarTabCentr
     writer.writeGuid(value.tabId);
 }
 
+export function readSidebarWidgetCard(reader: WireReader): SidebarWidgetCard {
+    const id = reader.readString();
+    const label = reader.readString();
+    const corner = (reader.readPresence() ? readSidebarWidgetAction(reader) : null);
+    const media = (reader.readPresence() ? readNowPlayingWidgetCard(reader) : null);
+    const update = (reader.readPresence() ? readSoftwareUpdateWidgetCard(reader) : null);
+    return { id, label, corner, media, update };
+}
+export function writeSidebarWidgetCard(writer: WireWriter, value: SidebarWidgetCard): void {
+    writer.writeString(value.id);
+    writer.writeString(value.label);
+    if (value.corner !== null && value.corner !== undefined) {
+        writer.writePresence(true);
+        writeSidebarWidgetAction(writer, value.corner);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.media !== null && value.media !== undefined) {
+        writer.writePresence(true);
+        writeNowPlayingWidgetCard(writer, value.media);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.update !== null && value.update !== undefined) {
+        writer.writePresence(true);
+        writeSoftwareUpdateWidgetCard(writer, value.update);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSidebarWidgetDeck(reader: WireReader): SidebarWidgetDeck {
+    const cards = reader.readList(() => readSidebarWidgetCard(reader));
+    const insertions = reader.readList(() => reader.readString());
+    const selectedId = (reader.readPresence() ? reader.readString() : null);
+    return { cards, insertions, selectedId };
+}
+export function writeSidebarWidgetDeck(writer: WireWriter, value: SidebarWidgetDeck): void {
+    writer.writeCount(value.cards.length);
+    for (const cardsItem of value.cards) {
+        writeSidebarWidgetCard(writer, cardsItem);
+    }
+    writer.writeCount(value.insertions.length);
+    for (const insertionsItem of value.insertions) {
+        writer.writeString(insertionsItem);
+    }
+    if (value.selectedId !== null && value.selectedId !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.selectedId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSidebarWidgetMedia(reader: WireReader): SidebarWidgetMedia {
+    const pageId = reader.readGuid();
+    const document = reader.readString();
+    const ordinal = reader.readUInt64();
+    const ownerTitle = (reader.readPresence() ? reader.readString() : null);
+    const title = (reader.readPresence() ? reader.readString() : null);
+    const artist = (reader.readPresence() ? reader.readString() : null);
+    const album = (reader.readPresence() ? reader.readString() : null);
+    const playback = readMediaPlaybackState(reader);
+    const muted = reader.readBool();
+    const actions = reader.readList(() => readMediaSessionAction(reader));
+    const dismissed = reader.readBool();
+    return { pageId, document, ordinal, ownerTitle, title, artist, album, playback, muted, actions, dismissed };
+}
+export function writeSidebarWidgetMedia(writer: WireWriter, value: SidebarWidgetMedia): void {
+    writer.writeGuid(value.pageId);
+    writer.writeString(value.document);
+    writer.writeUInt64(value.ordinal);
+    if (value.ownerTitle !== null && value.ownerTitle !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.ownerTitle);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.title !== null && value.title !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.title);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.artist !== null && value.artist !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.artist);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.album !== null && value.album !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.album);
+    } else {
+        writer.writePresence(false);
+    }
+    writeMediaPlaybackState(writer, value.playback);
+    writer.writeBool(value.muted);
+    writer.writeCount(value.actions.length);
+    for (const actionsItem of value.actions) {
+        writeMediaSessionAction(writer, actionsItem);
+    }
+    writer.writeBool(value.dismissed);
+}
+
+export function readSidebarWidgetUpdate(reader: WireReader): SidebarWidgetUpdate {
+    const step = readUpdateStep(reader);
+    const title = (reader.readPresence() ? reader.readString() : null);
+    const version = (reader.readPresence() ? reader.readString() : null);
+    const build = (reader.readPresence() ? reader.readString() : null);
+    const message = (reader.readPresence() ? reader.readString() : null);
+    const progress = (reader.readPresence() ? reader.readDouble() : null);
+    const hidden = reader.readBool();
+    const canSkip = reader.readBool();
+    return { step, title, version, build, message, progress, hidden, canSkip };
+}
+export function writeSidebarWidgetUpdate(writer: WireWriter, value: SidebarWidgetUpdate): void {
+    writeUpdateStep(writer, value.step);
+    if (value.title !== null && value.title !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.title);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.version !== null && value.version !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.version);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.build !== null && value.build !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.build);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.message !== null && value.message !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.message);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.progress !== null && value.progress !== undefined) {
+        writer.writePresence(true);
+        writer.writeDouble(value.progress);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.hidden);
+    writer.writeBool(value.canSkip);
+}
+
+export function readSidebarWidgets(reader: WireReader): SidebarWidgets {
+    const platform = readDevicePlatform(reader);
+    const isPrivate = reader.readBool();
+    const preferences = readAppPreferences(reader);
+    const media = reader.readList(() => readSidebarWidgetMedia(reader));
+    const update = (reader.readPresence() ? readSidebarWidgetUpdate(reader) : null);
+    const previousInsertions = reader.readList(() => reader.readString());
+    const selectedId = (reader.readPresence() ? reader.readString() : null);
+    const requestedId = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "SidebarWidgets", platform, isPrivate, preferences, media, update, previousInsertions, selectedId, requestedId };
+}
+export function writeSidebarWidgets(writer: WireWriter, value: SidebarWidgets): void {
+    writeDevicePlatform(writer, value.platform);
+    writer.writeBool(value.isPrivate);
+    writeAppPreferences(writer, value.preferences);
+    writer.writeCount(value.media.length);
+    for (const mediaItem of value.media) {
+        writeSidebarWidgetMedia(writer, mediaItem);
+    }
+    if (value.update !== null && value.update !== undefined) {
+        writer.writePresence(true);
+        writeSidebarWidgetUpdate(writer, value.update);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.previousInsertions.length);
+    for (const previousInsertionsItem of value.previousInsertions) {
+        writer.writeString(previousInsertionsItem);
+    }
+    if (value.selectedId !== null && value.selectedId !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.selectedId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.requestedId !== null && value.requestedId !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.requestedId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readSignInForm(reader: WireReader): SignInForm {
     const purpose = readFormPurpose(reader);
     const username = (reader.readPresence() ? reader.readInt32() : null);
@@ -52963,6 +53392,51 @@ export function writeSiteZoomPreference(writer: WireWriter, value: SiteZoomPrefe
         writer.writeDouble(value.factor);
     } else {
         writer.writePresence(false);
+    }
+}
+
+export function readSoftwareUpdateWidgetCard(reader: WireReader): SoftwareUpdateWidgetCard {
+    const title = reader.readString();
+    const versionLine = (reader.readPresence() ? reader.readString() : null);
+    const status = reader.readString();
+    const message = (reader.readPresence() ? reader.readString() : null);
+    const isWorking = reader.readBool();
+    const progress = (reader.readPresence() ? reader.readDouble() : null);
+    const releaseNotes = (reader.readPresence() ? readSidebarWidgetAction(reader) : null);
+    const actions = reader.readList(() => readSidebarWidgetAction(reader));
+    return { title, versionLine, status, message, isWorking, progress, releaseNotes, actions };
+}
+export function writeSoftwareUpdateWidgetCard(writer: WireWriter, value: SoftwareUpdateWidgetCard): void {
+    writer.writeString(value.title);
+    if (value.versionLine !== null && value.versionLine !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.versionLine);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeString(value.status);
+    if (value.message !== null && value.message !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.message);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.isWorking);
+    if (value.progress !== null && value.progress !== undefined) {
+        writer.writePresence(true);
+        writer.writeDouble(value.progress);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.releaseNotes !== null && value.releaseNotes !== undefined) {
+        writer.writePresence(true);
+        writeSidebarWidgetAction(writer, value.releaseNotes);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.actions.length);
+    for (const actionsItem of value.actions) {
+        writeSidebarWidgetAction(writer, actionsItem);
     }
 }
 
@@ -57969,6 +58443,13 @@ export function readSidebarSpacing(reader: WireReader): SidebarSpacing {
     return SidebarSpacing.all[reader.readEnum(SidebarSpacing.all.length)]!;
 }
 export function writeSidebarSpacing(writer: WireWriter, value: SidebarSpacing): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSidebarWidgetAction(reader: WireReader): SidebarWidgetAction {
+    return SidebarWidgetAction.all[reader.readEnum(SidebarWidgetAction.all.length)]!;
+}
+export function writeSidebarWidgetAction(writer: WireWriter, value: SidebarWidgetAction): void {
     writer.writeEnum(value.tag);
 }
 

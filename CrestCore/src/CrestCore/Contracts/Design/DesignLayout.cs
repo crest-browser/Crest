@@ -248,6 +248,30 @@ public sealed class DesignLayout {
     /// Height of the Mac's Site Controls Space chip.
     public static readonly DesignLayout SiteControlsChipHeight = new(name: "siteControlsChipHeight", points: 24);
 
+    /// Size of Now Playing artwork on desktop.
+    public static readonly DesignLayout SidebarWidgetArtwork = new(name: "sidebarWidgetArtwork", points: 50);
+
+    /// Size of the application's badge in the software update card.
+    public static readonly DesignLayout SidebarWidgetBadge = new(name: "sidebarWidgetBadge", points: 30);
+
+    /// Size of the controlling tab's favicon.
+    public static readonly DesignLayout SidebarWidgetFavicon = new(name: "sidebarWidgetFavicon", points: 22);
+
+    /// Diameter of the centered transport button.
+    public static readonly DesignLayout SidebarWidgetPlayback = new(name: "sidebarWidgetPlayback", points: 32);
+
+    /// Quiet button diameter and stepper hit width.
+    public static readonly DesignLayout SidebarWidgetControl = new(name: "sidebarWidgetControl", points: 24);
+
+    /// Depth exposed beneath the front card.
+    public static readonly DesignLayout SidebarWidgetPeek = new(name: "sidebarWidgetPeek", points: 6);
+
+    /// Diameter of a deck stepper dot.
+    public static readonly DesignLayout SidebarWidgetDot = new(name: "sidebarWidgetDot", points: 5);
+
+    /// Distance a drag must travel to flip the card.
+    public static readonly DesignLayout SidebarWidgetDragThreshold = new(name: "sidebarWidgetDragThreshold", points: 40);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -263,8 +287,9 @@ public sealed class DesignLayout {
         InfoBarWidth, InfoBarBlockPadding, InfoBarControlSize, FindFieldWidth, FindStatusWidth, FindBarHeight,
         FindBarInset, LinkStatusWidth, LinkStatusRadius, DownloadFlightWidth, DownloadFlightHeight, UtilityFanButton,
         UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap,
-        PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius, SiteControlsActionHeight, SiteControlsRowHeight,
-        SiteControlsChipHeight
+        PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius, SiteControlsActionHeight,
+        SiteControlsRowHeight, SiteControlsChipHeight, SidebarWidgetArtwork, SidebarWidgetBadge, SidebarWidgetFavicon,
+        SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold
     ];
 
     #endregion
