@@ -406,7 +406,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     public reveal(direction: SpacePickerOverflow): void {
         const element = this.lane;
         const target = direction.target(this.edges);
-        if (!element || target === null) return;
+        if (!element || target === null || this.reordering.isDragging) return;
         const shape = this.geometry;
         const { trackPadding, segmentWidth } = shape.metrics;
         const start = shape.offset + trackPadding + target * segmentWidth;
@@ -417,7 +417,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         const from = element.scrollLeft;
         const to = Math.min(limit, Math.max(0, goal));
         const { duration, easing } = Timed.of(tokens.scrollAlignment);
-        if (this.scrolling !== null) cancelAnimationFrame(this.scrolling);
+        this.cancelReveal();
         let began: number | null = null;
         const step = (now: number): void => {
             began ??= now;
@@ -433,6 +433,13 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         this.scrolling = requestAnimationFrame(step);
     }
 
+    /** Stops a reveal before a drag reads the lane's geometry. */
+    public cancelReveal(): void {
+        if (this.scrolling === null) return;
+        cancelAnimationFrame(this.scrolling);
+        this.scrolling = null;
+    }
+
     private centre(): void {
         const element = this.lane;
         if (!element || this.reordering.isDragging) return;
@@ -441,10 +448,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         const key = `${position} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
         if (element.dataset.centred === key) return;
         element.dataset.centred = key;
-        if (this.scrolling !== null) {
-            cancelAnimationFrame(this.scrolling);
-            this.scrolling = null;
-        }
+        this.cancelReveal();
         // Leave a fitting lane where it is, without forcing layout on a moving frame.
         if (!this.overflows) {
             if (this.edges.previous !== null || this.edges.next !== null) this.edges = { previous: null, next: null };

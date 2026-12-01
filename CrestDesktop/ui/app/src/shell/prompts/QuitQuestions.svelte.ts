@@ -1,6 +1,7 @@
 import {
     AnswerQuitWithDownloads,
     AnswerWindowPrompt,
+    AppPreferenceOwnerOf,
     AppPreferenceSwitch,
     type QuitWithDownloadsAsked,
     SetAppPreferenceSwitch,
@@ -55,17 +56,21 @@ export class QuitQuestions {
      * The person answered `question`: Crest quits when `quits`, and stops
      * asking from now on when `stopsAsking`, as Don't Ask Again does.
      */
-    public confirmed(question: QuitConfirmation, quits: boolean, stopsAsking: boolean): void {
+    public async confirmed(question: QuitConfirmation, quits: boolean, stopsAsking: boolean): Promise<void> {
         if (this.asked !== question) return;
         this.asked = null;
-        const { core, workspaceId } = this.session;
-        if (stopsAsking)
-            void core.sendQuietly(
-                SetAppPreferenceSwitch({ workspaceId, choice: AppPreferenceSwitch.confirmsQuit, isOn: false }),
-            );
         const confirming = this.confirming;
         this.confirming = null;
+        if (stopsAsking) await this.stopConfirming().catch((error: unknown) => console.error(error));
         confirming?.(quits);
+    }
+
+    private async stopConfirming(): Promise<void> {
+        const { core, workspaceId } = this.session;
+        const owner = await core.query(AppPreferenceOwnerOf({ workspaceId }));
+        await core.sendQuietly(
+            SetAppPreferenceSwitch({ workspaceId: owner, choice: AppPreferenceSwitch.confirmsQuit, isOn: false }),
+        );
     }
 
     // #endregion

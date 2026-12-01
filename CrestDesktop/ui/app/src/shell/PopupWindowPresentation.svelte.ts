@@ -59,7 +59,7 @@ export class PopupWindowPresentation {
             pageId: adopted.pageId,
             input: adopted.url,
         });
-        if (shell && (await request.open(shell))) return;
+        if (shell && (await request.open(shell).catch(() => false))) return;
         await core.send(ReleasePage({ pageId: adopted.pageId, keepsState: false })).catch(() => undefined);
     }
 

@@ -166,6 +166,29 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void APreparedCloseCanAskAboutAHiddenTabOnlyInItsOwningWindow() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var request = Guid.NewGuid();
+        var alert = Guid.NewGuid();
+        var leave = Guid.NewGuid();
+        desk.App.Send(new PrepareToClosePages(request, [desk.Hidden]));
+        Assert.Equal(new CheckBeforeUnload(desk.Hidden), desk.Binding.Commands[^1]);
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(alert, desk.Hidden, Dialog(JavaScriptDialogKind.Alert)));
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(leave, desk.Hidden, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Drain();
+
+        Assert.Equal([leave], desk.Waiting(desk.Window));
+        Assert.Empty(desk.Waiting(desk.Other));
+        var answer = new AnswerScriptDialog(leave, Accepted: false, Text: null);
+        Assert.Equal(new PromptNotInWindow(leave, desk.Other), Refusal(desk.App, new AnswerWindowPrompt(desk.Other, answer)));
+        Assert.Contains(new PromptSettled(leave), desk.App.Send(new AnswerWindowPrompt(desk.Window, answer)));
+        Assert.Equal(new SettleScriptDialog(leave, Accepted: false, Text: null), desk.Binding.Commands[^1]);
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Hidden, Proceeds: false));
+        Assert.Contains(new CloseReady(request, Allowed: false), desk.App.Drain());
+        Assert.Empty(desk.Waiting(desk.Window));
+    }
+
+    [Fact]
     public void AHiddenPageCanPrepareItsOwnQuestionButAnotherPageCannotReadIt() {
         using var desk = Desk();
         var prompt = Guid.NewGuid();

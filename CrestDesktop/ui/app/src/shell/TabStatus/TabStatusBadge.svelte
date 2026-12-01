@@ -14,7 +14,7 @@
 {#if status.mark}
     <span
         role="button"
-        tabindex="-1"
+        tabindex="0"
         class={["tab-status-badge", onTile && "on-tile", status.replacesIcon && "replaces-icon"]}
         style:--status-tint={status.mark.tint}
         title={status.mark.title}
@@ -22,7 +22,7 @@
         data-testid="tab-status-badge"
         onpointerdown={(event) => status.hold(event)}
         onclick={(event) => status.press(event)}
-        onkeydown={(event) => status.hold(event)}
+        onkeydown={(event) => status.keyDown(event)}
     >
         <SymbolIcon name={status.mark.symbol} size={8} strokeWidth={2.75} />
     </span>
