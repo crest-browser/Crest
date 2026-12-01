@@ -39,6 +39,7 @@ import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
+import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowNotices } from "../WindowNotices";
@@ -118,6 +119,19 @@ export class QuickWindowModel {
     );
 
     private readonly backdrop: readonly SpaceState[] = $derived(this.space ? [this.space] : []);
+
+    /** The failure the page surface shows, as the Mac's Quick Window does through BrowserWebContentView. */
+    public readonly failure = $derived.by(() => {
+        const page = this.page;
+        const failure = page?.live.failure;
+        return page && failure ? new NavigationFailureSubject(this.session.core, page, failure) : null;
+    });
+
+    /** Whether the failed load left a document to show behind the failure. */
+    public get failureReplacesPage(): boolean {
+        const failure = this.failure?.failure;
+        return !!failure && (failure.replacedDocument || !this.page?.live.url);
+    }
 
     /** A page that closed itself, or that its engine closed, which takes the window with it. */
     private readonly pageGone: boolean = $derived.by(() => {
@@ -490,19 +504,18 @@ export class QuickWindowModel {
                         if (held.status !== CoreStatus.ok)
                             throw new CoreFailure(held.status, "Holding the closing window");
                     }
-                    await core.send(
-                        ReleaseQuickWindowPage({ pageId, shellWindowId, archives: true }),
-                        AbortSignal.timeout(QuickWindowModel.handoffTimeout),
-                    );
+                    await this.archive(pageId);
                 } catch (error) {
-                    if (!how.nativeReason || how.nativeReason.asksPerson) {
+                    if ((!how.nativeReason || how.nativeReason.asksPerson) && !this.pageGone) {
                         await this.shell.cancelClose().catch(() => undefined);
-                        this.closing = false;
-                        this.session.closing.current = false;
-                        this.clock.recordActivity();
-                        const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
-                        if (message) WindowNotices.shared.postFailure(message);
-                        return;
+                        if (!this.pageGone) {
+                            this.closing = false;
+                            this.session.closing.current = false;
+                            this.clock.recordActivity();
+                            const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
+                            if (message) WindowNotices.shared.postFailure(message);
+                            return;
+                        }
                     }
                 }
             } else {
@@ -511,6 +524,20 @@ export class QuickWindowModel {
         }
         this.clock.stop();
         await this.shell.close({ returnsFocus: how.returnsFocus }).catch(() => undefined);
+    }
+
+    private async archive(pageId: string): Promise<void> {
+        const { core, shellWindowId } = this.session;
+        const intent = ReleaseQuickWindowPage({ pageId, shellWindowId, archives: true });
+        try {
+            await core.send(intent, AbortSignal.timeout(QuickWindowModel.handoffTimeout));
+        } catch (error) {
+            if (this.pageGone) return;
+            if (error instanceof CoreRejection) throw error;
+            // This frame may have missed the only reply carrying the removal.
+            // Releasing an already archived page is a no-op in the core.
+            await core.send(intent, AbortSignal.timeout(QuickWindowModel.handoffTimeout));
+        }
     }
 
     private async release(pageId: string): Promise<void> {

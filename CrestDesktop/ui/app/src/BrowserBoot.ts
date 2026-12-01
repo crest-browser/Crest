@@ -294,9 +294,8 @@ export class BrowserBoot {
                 binding,
             );
         }
-        const privateQuick = quick?.isPrivate
-            ? await core.query(CatchUp({ privateWorkspaceId: quick.workspaceId }))
-            : null;
+        const privateWorkspaceId = quick?.isPrivate ? quick.workspaceId : null;
+        const privateQuick = privateWorkspaceId ? await core.query(CatchUp({ privateWorkspaceId })) : null;
         const { changes: opened, created } = await (privateQuick
             ? Promise.resolve({ changes: privateQuick.changes, created: false })
             : this.startupPrivateCore
@@ -321,14 +320,13 @@ export class BrowserBoot {
             const locale = new Intl.Locale(navigator.language);
             await core.send(RestoreSearchCatalog({ language: locale.language, region: locale.region ?? null }));
         }
-        // These questions read the core after the startup intents. Apply the
-        // catch-up batch before the two blocking snapshots, as on a serial read.
-        const [catchUp, lists, sites] = await Promise.all([
-            privateQuick ?? core.query(CatchUp({ privateWorkspaceId: null })),
+        // Read again after the startup intents. Apply catch-up as soon as it
+        // answers so a later change can take effect while the other reads finish.
+        const [, lists, sites] = await Promise.all([
+            core.query(CatchUp({ privateWorkspaceId })).then(({ changes }) => core.state.apply(changes)),
             core.query(GetFilterLists()),
             core.query(GetSiteContentBlocking()),
         ]);
-        core.state.apply(catchUp.changes);
         core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
         // Settings and Setup each present their catalogs whole. An ordinary
         // browsing window has no use for these answers until one of them opens.
