@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { MovePage, MovePageToWindow, PagePhase, type PageState } from "@crest/contracts";
+import { MovePage, MovePageToWindow, PagePhase, type PageState, ReleasePage } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
@@ -74,17 +74,20 @@ export class WindowPagePlacement {
             .catch(() => undefined);
     }
 
-    /** Before a frame closes, hand its live page to the most recently active window still showing its tab. */
-    public static async handBack(session: Session, pageId: string, stack: readonly string[]): Promise<boolean> {
-        return navigator.locks.request(pageId, async () => {
-            const page = session.core.state.pages.get(pageId);
-            if (page?.phase !== PagePhase.live || !page.tabId || page.workspaceId !== session.workspaceId) return false;
-            if (page.windowId !== session.windowId) return page.windowId !== null;
-            for (const windowId of stack) {
-                if (windowId !== session.windowId && (await WindowPagePlacement.move(session, page, windowId)))
-                    return true;
+    /** Hands back a page or releases it under the same ownership lock a competing claimant needs. */
+    public static async releaseOnClose(session: Session, pageId: string, stack: readonly string[]): Promise<void> {
+        const { core, windowId } = session;
+        await navigator.locks.request(pageId, async () => {
+            const page = core.state.pages.get(pageId);
+            if (page?.windowId !== windowId) return;
+            if (page.phase === PagePhase.live && page.tabId && page.workspaceId === session.workspaceId) {
+                for (const destination of stack) {
+                    if (destination !== windowId && (await WindowPagePlacement.move(session, page, destination)))
+                        return;
+                }
             }
-            return false;
+            if (core.state.pages.get(pageId)?.windowId === windowId)
+                await core.send(ReleasePage({ pageId, keepsState: false }));
         });
     }
 
@@ -108,8 +111,8 @@ export class WindowPagePlacement {
         const spaceId = WindowPagePlacement.destination(session, page, windowId);
         if (!spaceId || page.phase !== PagePhase.live) return false;
         const { core } = session;
-        if (!(await core.request(MovePageToWindow({ pageId: page.id, windowId })))) return false;
         try {
+            if (!(await core.request(MovePageToWindow({ pageId: page.id, windowId })))) return false;
             await core.send(
                 MovePage({
                     pageId: page.id,
