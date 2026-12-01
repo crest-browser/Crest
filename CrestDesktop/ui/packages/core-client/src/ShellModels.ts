@@ -61,6 +61,13 @@ export interface ShellShare {
     readonly files?: readonly string[];
 }
 
+/** The pending opens held while the launch chooses whether to show a browser window. */
+export interface ShellDeferredLaunch {
+    readonly urls: readonly string[];
+    readonly stack: readonly string[];
+    readonly opensQuickWindow: boolean;
+}
+
 /** Who the shell says this interface is. */
 export interface ShellHello {
     readonly window: string;
@@ -68,6 +75,7 @@ export interface ShellHello {
     readonly frame?: ShellFrame;
     /** Whether this is the window a launch opens before the core names the saved window it is. */
     readonly launch?: boolean;
+    readonly defersBrowser?: boolean;
     /** Whether a precision touchpad's phases arrive (`onWheel`), as an engine that predates them never says. */
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;

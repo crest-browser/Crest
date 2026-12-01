@@ -9228,7 +9228,7 @@ struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
     let shellWindowID: UUID
     let workspaceID: UUID
     let spaceID: UUID
-    let windowID: UUID
+    let windowID: UUID?
 }
 
 struct OpenSettings: Equatable, Sendable {
@@ -13422,6 +13422,15 @@ struct StaleCredentialComparison: Equatable, Sendable {
 
 struct StaleUnlockRequest: Equatable, Sendable {
     let requestID: UUID
+}
+
+struct StandaloneQuickWindowDestination: Equatable, Sendable {
+    let spaceID: UUID?
+}
+
+struct StandaloneQuickWindowSpace: Query, Equatable, Sendable {
+    typealias Answer = StandaloneQuickWindowDestination
+
 }
 
 struct StandardMenuChoice: Equatable, Sendable {

@@ -95,7 +95,8 @@ export class AppModel implements SessionLaunch {
     }
 
     /** Takes the booted session, showing the Setup its launch holds for. */
-    private started(session: Session): void {
+    private started(session: Session | null): void {
+        if (!session) return;
         // Development builds expose the session for inspection from the console.
         if (import.meta.env.DEV) Object.assign(window, { crest: session });
         this.launcher.holdLaunch(session.setup.current?.entry ?? null);

@@ -228,7 +228,11 @@ class DesktopHost : public EngineBinding::Shell {
   // Takes the links and documents launches brought before `bridge`'s window
   // could open them, as {"urls", "stack"}, the windows front first. From then
   // on that window hears the next ones while it is the window in use.
+  base::ListValue WindowStack() const;
   base::DictValue TakeLaunchOpens(DesktopBridge* bridge);
+  base::DictValue DeferredLaunchRequests();
+  void FinishDeferredLaunch(DesktopFrame* frame);
+  void ShowDeferredBrowser(DesktopFrame* frame);
   // Handles a taskbar launch, holding a Quick Window for its regular context.
   bool OpenJumpTask(std::string command);
   void DeliverJumpTasks();
@@ -453,10 +457,11 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetKeptPress();
   // The browser windows' identities, front first: the windows the core knows,
   // never the private window or a Quick Window.
-  base::ListValue WindowStack() const;
   // Hands the launches' links and documents to the window in use once its
   // interface takes them.
   void DeliverLaunchOpens();
+  void DeferBrowserForLaunch();
+  bool HasDeferredBrowser() const;
 
   bool started_ = false;
   base::FilePath interface_directory_;
@@ -513,7 +518,9 @@ class DesktopHost : public EngineBinding::Shell {
   std::vector<std::string> launch_opens_;
   // The interfaces that took the launches' opens, which hear the next ones.
   std::set<raw_ptr<DesktopBridge>> open_receivers_;
-  std::vector<std::string> jump_tasks_;
+  bool pending_quick_window_ = false;
+  size_t deferred_urls_ = 0;
+  bool deferred_quick_window_ = false;
   bool jump_list_written_ = false;
   bool launches_private_ = false;
   bool has_opened_regular_window_ = false;

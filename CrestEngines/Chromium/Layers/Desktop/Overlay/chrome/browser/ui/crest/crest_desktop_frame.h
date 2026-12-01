@@ -88,6 +88,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }
   bool launches() const { return launches_; }
+  bool defers_browser() const { return defers_browser_; }
+  void set_defers_browser(bool defers) { defers_browser_ = defers; }
   // What a Quick Window shows, as its interface asked for it; empty for any
   // other window.
   const std::string& quick_request() const { return quick_request_; }
@@ -229,6 +231,7 @@ class DesktopFrame : public views::WidgetDelegate,
   std::string window_;
   const WindowKind kind_;
   bool launches_;
+  bool defers_browser_ = false;
   const std::string quick_request_;
   std::string borrowed_space_;
   std::string borrowed_profile_;

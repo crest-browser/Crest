@@ -23,6 +23,10 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly close = new ShellWindowCommand("close");
     public static readonly adopt = new ShellWindowCommand("adopt");
     public static readonly reopen = new ShellWindowCommand("open");
+    public static readonly browserStack = new ShellWindowCommand("browserStack");
+    public static readonly deferredLaunch = new ShellWindowCommand("deferredLaunch");
+    public static readonly finishDeferredLaunch = new ShellWindowCommand("finishDeferredLaunch");
+    public static readonly showDeferredBrowser = new ShellWindowCommand("showDeferredBrowser");
     public static readonly focus = new ShellWindowCommand("focus");
     /** Opens a blank window over a disposable workspace that borrows a Space and its profile. */
     public static readonly openBlank = new ShellWindowCommand("blank");
@@ -60,6 +64,10 @@ export class ShellWindowCommand<Name extends string = string> {
         ...ShellWindowCommand.actions,
         ShellWindowCommand.adopt,
         ShellWindowCommand.reopen,
+        ShellWindowCommand.browserStack,
+        ShellWindowCommand.deferredLaunch,
+        ShellWindowCommand.finishDeferredLaunch,
+        ShellWindowCommand.showDeferredBrowser,
         ShellWindowCommand.focus,
         ShellWindowCommand.openBlank,
         ShellWindowCommand.linkPullPreference,

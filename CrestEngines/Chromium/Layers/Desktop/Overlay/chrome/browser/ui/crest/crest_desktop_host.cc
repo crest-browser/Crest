@@ -1031,13 +1031,18 @@ void DesktopHost::Start(Browser* bootstrap) {
     OpenPrivateWindow(std::nullopt);
     return;
   }
-  OpenWindow(std::nullopt, /*activates=*/jump_tasks_.empty(), /*launches=*/true);
+  if (!launch_opens_.empty() || pending_quick_window_) {
+    DeferBrowserForLaunch();
+    return;
+  }
+  OpenWindow(std::nullopt, /*activates=*/true, /*launches=*/true);
 }
 
 DesktopFrame* DesktopHost::OpenWindow(std::optional<std::string> window, bool activates, bool launches) {
   // A private jump task can start the process without opening regular
   // sessions. The first regular window still runs their normal launch.
-  launches |= !std::exchange(has_opened_regular_window_, true);
+  const bool first = !std::exchange(has_opened_regular_window_, true);
+  launches |= first && !window;
   std::string name = window ? base::ToUpperASCII(*window) : NewWindowName();
   return AddFrame(
       std::make_unique<DesktopFrame>(std::move(name), interface_profile_.get(), WindowKind::kBrowser, launches),
@@ -1121,6 +1126,7 @@ DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
 DesktopFrame* DesktopHost::OpenQuickWindow(std::string request, DesktopFrame* requester, bool from_app) {
   // A link from another app opens over the window the person was in there,
   // which the launch kept; that window is used once.
+  if (requester && requester->defers_browser()) requester = nullptr;
   const gfx::AcceleratedWidget source = from_app ? std::exchange(launch_source_, gfx::kNullAcceleratedWidget)
                                                  : gfx::kNullAcceleratedWidget;
   auto opening =
@@ -1206,7 +1212,7 @@ DesktopFrame* DesktopHost::FrameInUse() const {
 DesktopFrame* DesktopHost::BrowsingFrameInUse() const {
   DesktopFrame* latest = nullptr;
   for (const auto& frame : frames_) {
-    if (frame->kind() != WindowKind::kBrowser) continue;
+    if (frame->kind() != WindowKind::kBrowser || frame->defers_browser() || frame->finishing()) continue;
     if (!latest || frame->activation() > latest->activation()) latest = frame.get();
   }
   return latest;
@@ -1267,7 +1273,7 @@ void DesktopHost::FrameClosed(DesktopFrame* frame) {
 base::ListValue DesktopHost::WindowStack() const {
   std::vector<DesktopFrame*> stacked;
   for (const auto& open : frames_) {
-    if (open->kind() == WindowKind::kBrowser) stacked.push_back(open.get());
+    if (open->kind() == WindowKind::kBrowser && !open->defers_browser()) stacked.push_back(open.get());
   }
   std::ranges::sort(stacked, std::ranges::greater(), &DesktopFrame::activation);
   base::ListValue stack;
@@ -1295,7 +1301,7 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
   // Windows are never remembered.
   const bool browsing = frame->kind() == WindowKind::kBrowser;
   const bool last = browsing && (quitting_ || std::ranges::none_of(frames_, [frame](const auto& open) {
-                                   return open.get() != frame && open->kind() == WindowKind::kBrowser;
+                                   return open.get() != frame && open->kind() == WindowKind::kBrowser && !open->defers_browser();
                                  }));
   bridge->CloseRequested(last, std::move(stack), std::move(pages),
                          CloseReasonName(quitting_.value_or(CloseReason::kWindow)));
@@ -1321,7 +1327,7 @@ void DesktopHost::BringForward(DesktopFrame* frame) {
 void DesktopHost::BringAllForward(DesktopFrame* front) {
   std::vector<DesktopFrame*> order;
   for (const auto& frame : frames_) {
-    if (frame.get() != front && !frame->widget()->IsMinimized()) order.push_back(frame.get());
+    if (frame.get() != front && !frame->defers_browser() && !frame->widget()->IsMinimized()) order.push_back(frame.get());
   }
   // The window used longest ago goes up first, so each one used since lands
   // above it.
@@ -1369,16 +1375,12 @@ bool DesktopHost::OpenJumpTask(std::string command) {
     if (started_) OpenWindow();
     return started_;
   }
-  // A Quick Window uses a regular window's Space. Run the core's command
-  // once a regular interface can place it, opening that context in the
-  // background if it has yet to start.
-  jump_tasks_.push_back(std::move(command));
+  // Chromium can replay a startup switch for each of its saved profiles.
+  // One pending task opens one Quick Window when Crest's interface is ready.
+  pending_quick_window_ = true;
   if (!started_) return false;
-  const bool has_browser_window = std::ranges::any_of(frames_, [](const auto& frame) {
-    return frame->kind() == WindowKind::kBrowser && !frame->finishing();
-  });
-  if (!has_browser_window) OpenWindow(std::nullopt, /*activates=*/false);
-  DeliverJumpTasks();
+  if (BrowsingFrameInUse()) DeliverJumpTasks();
+  else DeferBrowserForLaunch();
   return true;
 #else
   return false;
@@ -1386,17 +1388,20 @@ bool DesktopHost::OpenJumpTask(std::string command) {
 }
 
 void DesktopHost::DeliverJumpTasks() {
-  if (quitting_ || jump_tasks_.empty()) return;
+#if BUILDFLAG(IS_WIN)
+  if (quitting_ || !pending_quick_window_ || HasDeferredBrowser()) return;
   DesktopFrame* target = nullptr;
   for (const auto& frame : frames_) {
-    if (frame->kind() != WindowKind::kBrowser || frame->finishing()) continue;
+    if (frame->kind() != WindowKind::kBrowser || frame->defers_browser() || frame->finishing()) continue;
     DesktopBridge* bridge = BridgeFor(frame.get());
     if (!bridge || !bridge->receives_taskbar_commands() || !bridge->IsJavascriptAllowed()) continue;
     if (!target || frame->activation() > target->activation()) target = frame.get();
   }
   if (!target) return;
   DesktopBridge* bridge = BridgeFor(target);
-  for (const auto& command : std::exchange(jump_tasks_, {})) bridge->RunCommand(command);
+  pending_quick_window_ = false;
+  bridge->RunCommand(kJumpNewQuickWindow);
+#endif
 }
 
 bool DesktopHost::OfferJumpTasks(const base::ListValue& choices) {
@@ -1445,12 +1450,14 @@ bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
   }
   // Crest closing its windows to quit has nowhere to open them.
   if (quitting_) return true;
-  launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
+  const bool routing = HasDeferredBrowser();
+  for (auto& url : urls) {
+    if (!routing || !std::ranges::contains(launch_opens_, url)) launch_opens_.push_back(std::move(url));
+  }
   DesktopFrame* frame = BrowsingFrameInUse();
   if (!frame) {
-    // Only the private window or a Quick Window is open: a browser window
-    // opens, and takes the launch's links once its interface starts.
-    OpenWindow();
+    if (launch_opens_.empty()) OpenWindow();
+    else DeferBrowserForLaunch();
     return true;
   }
   if (urls.empty()) {
@@ -1465,11 +1472,59 @@ bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
   return true;
 }
 
+// Start just the routing interface. It can show this browser frame if a
+// launch needs one, or open Quick Windows and discard it before it is shown.
+void DesktopHost::DeferBrowserForLaunch() {
+  if (HasDeferredBrowser()) return;
+  auto frame = std::make_unique<DesktopFrame>(NewWindowName(), interface_profile_.get(),
+                                               WindowKind::kBrowser, !has_opened_regular_window_);
+  frame->set_defers_browser(true);
+  frames_.push_back(std::move(frame));
+}
+
+bool DesktopHost::HasDeferredBrowser() const {
+  return std::ranges::any_of(frames_, [](const auto& frame) { return frame->defers_browser() && !frame->finishing(); });
+}
+
+base::DictValue DesktopHost::DeferredLaunchRequests() {
+  base::ListValue urls;
+  for (const auto& url : launch_opens_) urls.Append(url);
+  deferred_urls_ = launch_opens_.size();
+  deferred_quick_window_ = pending_quick_window_;
+  return base::DictValue().Set("urls", std::move(urls)).Set("stack", WindowStack())
+      .Set("opensQuickWindow", deferred_quick_window_);
+}
+
+void DesktopHost::FinishDeferredLaunch(DesktopFrame* frame) {
+  // A launch that arrived after the routing interface took its snapshot
+  // still needs a window of its own or a turn on the new browser window.
+  const size_t urls = std::min(std::exchange(deferred_urls_, 0), launch_opens_.size());
+  if (std::exchange(deferred_quick_window_, false)) pending_quick_window_ = false;
+  launch_opens_.erase(launch_opens_.begin(), launch_opens_.begin() + urls);
+  frame->Finish();
+  if (quitting_ || (launch_opens_.empty() && !pending_quick_window_)) return;
+  if (BrowsingFrameInUse()) {
+    DeliverLaunchOpens();
+    DeliverJumpTasks();
+  } else {
+    DeferBrowserForLaunch();
+  }
+}
+
+void DesktopHost::ShowDeferredBrowser(DesktopFrame* frame) {
+  frame->set_defers_browser(false);
+  has_opened_regular_window_ = true;
+  deferred_urls_ = 0;
+  deferred_quick_window_ = false;
+  frame->Show(true);
+}
+
 base::DictValue DesktopHost::TakeLaunchOpens(DesktopBridge* bridge) {
   open_receivers_.insert(bridge);
   base::ListValue urls;
-  for (std::string& url : launch_opens_) urls.Append(std::move(url));
-  launch_opens_.clear();
+  if (!HasDeferredBrowser()) {
+    for (std::string& url : std::exchange(launch_opens_, {})) urls.Append(std::move(url));
+  }
   return base::DictValue().Set("urls", std::move(urls)).Set("stack", WindowStack());
 }
 
@@ -1478,7 +1533,8 @@ void DesktopHost::DeliverLaunchOpens() {
   DesktopBridge* bridge = frame ? BridgeFor(frame) : nullptr;
   // A window whose interface hasn't taken a launch's opens yet still boots;
   // it takes these with them.
-  if (launch_opens_.empty() || !bridge || !open_receivers_.contains(bridge) || !bridge->IsJavascriptAllowed()) return;
+  if (launch_opens_.empty() || HasDeferredBrowser() || !bridge || !open_receivers_.contains(bridge) ||
+      !bridge->IsJavascriptAllowed()) return;
   base::DictValue opens = TakeLaunchOpens(bridge);
   bridge->OpenExternal(std::move(*opens.FindList("urls")), std::move(*opens.FindList("stack")));
 }
@@ -2933,19 +2989,23 @@ bool IsEnabled() {
 }
 
 bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, const base::FilePath& cur_dir) {
+  DesktopHost& host = DesktopHost::Get();
+  // Profile restore can start with a copy that omits the launch's addresses.
+  // Crest's first frame belongs to the process launch, not that profile.
+  const auto& launch = host.started() ? command_line : *base::CommandLine::ForCurrentProcess();
 #if BUILDFLAG(IS_WIN)
-  auto task = command_line.GetSwitchValueASCII(kJumpTaskSwitch);
-  if (IsJumpTask(task)) return DesktopHost::Get().OpenJumpTask(std::move(task));
+  auto task = launch.GetSwitchValueASCII(kJumpTaskSwitch);
+  if (IsJumpTask(task)) return host.OpenJumpTask(std::move(task));
 #endif
   // Chromium reads the links and documents as it reads its own launches:
   // the argument after --single-argument whole, a path made a file address
   // against the folder the launch ran in. A tab only an unregistered direct
   // launch scheme would bring is no launch of Crest's.
   std::vector<std::string> urls;
-  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(command_line, cur_dir, profile)) {
+  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(launch, cur_dir, profile)) {
     if (tab.url.is_valid() && !tab.is_untrusted_launch) urls.push_back(tab.url.spec());
   }
-  return DesktopHost::Get().OpenLaunch(std::move(urls));
+  return host.OpenLaunch(std::move(urls));
 }
 
 void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {

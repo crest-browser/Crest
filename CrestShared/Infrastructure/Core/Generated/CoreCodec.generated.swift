@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x70, 0xbd, 0xcc, 0x99, 0x35, 0xca, 0x42, 0x32, 0xf1, 0xae, 0x71, 0x2a, 0x9c, 0x2e, 0x9d, 0xb3, 0xcc, 0xa1, 0xdc, 0x34, 0x82, 0xc4, 0xe6, 0x56, 0xf8, 0x30, 0x2b, 0xc1, 0x1a, 0x5a, 0xf2, 0x99
+        0x02, 0xf9, 0xa6, 0x4b, 0x88, 0xf8, 0xea, 0x30, 0x7b, 0x3f, 0xad, 0x0c, 0x26, 0x37, 0x7d, 0xfa, 0xa6, 0x0f, 0xbb, 0xd1, 0xc2, 0x80, 0xfd, 0x0b, 0x2e, 0xe3, 0x78, 0x2b, 0x4d, 0x22, 0xfa, 0xb5
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -576,29 +576,30 @@ enum CoreCodec {
         case 184: return try SplitGroupContextMenu(from: &reader)
         case 185: return try SplitJoinCandidate(from: &reader)
         case 186: return try SpreadOneTimeCode(from: &reader)
-        case 187: return try StoreListingExtension(from: &reader)
-        case 188: return try StrongPassword(from: &reader)
-        case 189: return try SwipeNeighbors(from: &reader)
-        case 190: return try SystemPasswordOffer(from: &reader)
-        case 191: return try SystemPasswordWriteThrough(from: &reader)
-        case 192: return try TabContextMenu(from: &reader)
-        case 193: return try TaskbarCommands(from: &reader)
-        case 194: return try TaskbarDownloads(from: &reader)
-        case 195: return try TranslationChoice(from: &reader)
-        case 196: return try UnavailableFeatureNotice(from: &reader)
-        case 197: return try UpdateChannels(from: &reader)
-        case 198: return try UpdateIsNewer(from: &reader)
-        case 199: return try UtilityFilterMenu(from: &reader)
-        case 200: return try UtilityList(from: &reader)
-        case 201: return try UtilitySurfaceMenu(from: &reader)
-        case 202: return try WearHouseCrest(from: &reader)
-        case 203: return try WebsiteDataMenu(from: &reader)
-        case 204: return try WebsiteDataRemoval(from: &reader)
-        case 205: return try WindowCloseQuits(from: &reader)
-        case 206: return try WindowPromptQueue(from: &reader)
-        case 207: return try WindowToReopen(from: &reader)
-        case 208: return try WorkspaceAllowsProtectedExport(from: &reader)
-        case 209: return try WriteCodeSetup(from: &reader)
+        case 187: return try StandaloneQuickWindowSpace(from: &reader)
+        case 188: return try StoreListingExtension(from: &reader)
+        case 189: return try StrongPassword(from: &reader)
+        case 190: return try SwipeNeighbors(from: &reader)
+        case 191: return try SystemPasswordOffer(from: &reader)
+        case 192: return try SystemPasswordWriteThrough(from: &reader)
+        case 193: return try TabContextMenu(from: &reader)
+        case 194: return try TaskbarCommands(from: &reader)
+        case 195: return try TaskbarDownloads(from: &reader)
+        case 196: return try TranslationChoice(from: &reader)
+        case 197: return try UnavailableFeatureNotice(from: &reader)
+        case 198: return try UpdateChannels(from: &reader)
+        case 199: return try UpdateIsNewer(from: &reader)
+        case 200: return try UtilityFilterMenu(from: &reader)
+        case 201: return try UtilityList(from: &reader)
+        case 202: return try UtilitySurfaceMenu(from: &reader)
+        case 203: return try WearHouseCrest(from: &reader)
+        case 204: return try WebsiteDataMenu(from: &reader)
+        case 205: return try WebsiteDataRemoval(from: &reader)
+        case 206: return try WindowCloseQuits(from: &reader)
+        case 207: return try WindowPromptQueue(from: &reader)
+        case 208: return try WindowToReopen(from: &reader)
+        case 209: return try WorkspaceAllowsProtectedExport(from: &reader)
+        case 210: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -22677,7 +22678,13 @@ extension OpenQuickWindowPage {
         let shellWindowID = try reader.readUUID()
         let workspaceID = try reader.readUUID()
         let spaceID = try reader.readUUID()
-        let windowID = try reader.readUUID()
+        let windowID: UUID?
+        if try reader.readPresence() {
+            let windowIDValue = try reader.readUUID()
+            windowID = windowIDValue
+        } else {
+            windowID = nil
+        }
         self.init(shellWindowID: shellWindowID, workspaceID: workspaceID, spaceID: spaceID, windowID: windowID)
     }
 
@@ -22685,7 +22692,12 @@ extension OpenQuickWindowPage {
         writer.writeUUID(shellWindowID)
         writer.writeUUID(workspaceID)
         writer.writeUUID(spaceID)
-        writer.writeUUID(windowID)
+        if let present0 = windowID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeIntent(into writer: inout WireWriter) {
@@ -37938,6 +37950,47 @@ extension StaleUnlockRequest {
     }
 }
 
+extension StandaloneQuickWindowDestination {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID: UUID?
+        if try reader.readPresence() {
+            let spaceIDValue = try reader.readUUID()
+            spaceID = spaceIDValue
+        } else {
+            spaceID = nil
+        }
+        self.init(spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        if let present0 = spaceID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension StandaloneQuickWindowSpace {
+    init(from reader: inout WireReader) throws(WireError) {
+        self.init()
+    }
+
+    func encode(into writer: inout WireWriter) {
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(187)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> StandaloneQuickWindowDestination {
+        let answer = try StandaloneQuickWindowDestination(from: &reader)
+        return answer
+    }
+}
+
 extension StandardMenuChoice {
     init(from reader: inout WireReader) throws(WireError) {
         let action = try StandardMenuAction(from: &reader)
@@ -38226,7 +38279,7 @@ extension StoreListingExtension {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(187)
+        writer.writeTag(188)
         encode(into: &writer)
     }
 
@@ -38324,7 +38377,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(188)
+        writer.writeTag(189)
         encode(into: &writer)
     }
 
@@ -38476,7 +38529,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(189)
+        writer.writeTag(190)
         encode(into: &writer)
     }
 
@@ -38626,7 +38679,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(190)
+        writer.writeTag(191)
         encode(into: &writer)
     }
 
@@ -38664,7 +38717,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(191)
+        writer.writeTag(192)
         encode(into: &writer)
     }
 
@@ -38837,7 +38890,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(192)
+        writer.writeTag(193)
         encode(into: &writer)
     }
 
@@ -39678,7 +39731,7 @@ extension TaskbarCommands {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(193)
+        writer.writeTag(194)
         encode(into: &writer)
     }
 
@@ -39727,7 +39780,7 @@ extension TaskbarDownloads {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(194)
+        writer.writeTag(195)
         encode(into: &writer)
     }
 
@@ -40065,7 +40118,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(195)
+        writer.writeTag(196)
         encode(into: &writer)
     }
 
@@ -40190,7 +40243,7 @@ extension UnavailableFeatureNotice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(196)
+        writer.writeTag(197)
         encode(into: &writer)
     }
 
@@ -40644,7 +40697,7 @@ extension UpdateChannels {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(197)
+        writer.writeTag(198)
         encode(into: &writer)
     }
 
@@ -40695,7 +40748,7 @@ extension UpdateIsNewer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(198)
+        writer.writeTag(199)
         encode(into: &writer)
     }
 
@@ -40768,7 +40821,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(199)
+        writer.writeTag(200)
         encode(into: &writer)
     }
 
@@ -40831,7 +40884,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(200)
+        writer.writeTag(201)
         encode(into: &writer)
     }
 
@@ -40901,7 +40954,7 @@ extension UtilitySurfaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(201)
+        writer.writeTag(202)
         encode(into: &writer)
     }
 
@@ -40971,7 +41024,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(202)
+        writer.writeTag(203)
         encode(into: &writer)
     }
 
@@ -41056,7 +41109,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(203)
+        writer.writeTag(204)
         encode(into: &writer)
     }
 
@@ -41105,7 +41158,7 @@ extension WebsiteDataRemoval {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(204)
+        writer.writeTag(205)
         encode(into: &writer)
     }
 
@@ -41161,7 +41214,7 @@ extension WindowCloseQuits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(205)
+        writer.writeTag(206)
         encode(into: &writer)
     }
 
@@ -41261,7 +41314,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(206)
+        writer.writeTag(207)
         encode(into: &writer)
     }
 
@@ -41370,7 +41423,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(207)
+        writer.writeTag(208)
         encode(into: &writer)
     }
 
@@ -41391,7 +41444,7 @@ extension WorkspaceAllowsProtectedExport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(208)
+        writer.writeTag(209)
         encode(into: &writer)
     }
 
@@ -41486,7 +41539,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(209)
+        writer.writeTag(210)
         encode(into: &writer)
     }
 

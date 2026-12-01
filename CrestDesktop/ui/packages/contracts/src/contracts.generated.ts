@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x70, 0xbd, 0xcc, 0x99, 0x35, 0xca, 0x42, 0x32, 0xf1, 0xae, 0x71, 0x2a, 0x9c, 0x2e, 0x9d, 0xb3, 0xcc, 0xa1, 0xdc, 0x34, 0x82, 0xc4, 0xe6, 0x56, 0xf8, 0x30, 0x2b, 0xc1, 0x1a, 0x5a, 0xf2, 0x99);
+export const fingerprint = Uint8Array.of(0x02, 0xf9, 0xa6, 0x4b, 0x88, 0xf8, 0xea, 0x30, 0x7b, 0x3f, 0xad, 0x0c, 0x26, 0x37, 0x7d, 0xfa, 0xa6, 0x0f, 0xbb, 0xd1, 0xc2, 0x80, 0xfd, 0x0b, 0x2e, 0xe3, 0x78, 0x2b, 0x4d, 0x22, 0xfa, 0xb5);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -19357,7 +19357,7 @@ export interface OpenQuickWindowPage {
     readonly shellWindowId: string;
     readonly workspaceId: string;
     readonly spaceId: string;
-    readonly windowId: string;
+    readonly windowId: string | null;
 }
 export function OpenQuickWindowPage(fields: Omit<OpenQuickWindowPage, "$kind">): OpenQuickWindowPage {
     return { $kind: "OpenQuickWindowPage", ...fields };
@@ -25167,6 +25167,17 @@ export function StaleUnlockRequest(fields: Omit<StaleUnlockRequest, "$kind">): S
     return { $kind: "StaleUnlockRequest", ...fields };
 }
 
+export interface StandaloneQuickWindowDestination {
+    readonly spaceId: string | null;
+}
+
+export interface StandaloneQuickWindowSpace {
+    readonly $kind: "StandaloneQuickWindowSpace";
+}
+export function StandaloneQuickWindowSpace(): StandaloneQuickWindowSpace {
+    return { $kind: "StandaloneQuickWindowSpace" };
+}
+
 export interface StandardMenuChoice {
     readonly $kind: "StandardMenuChoice";
     readonly action: StandardMenuAction;
@@ -28328,6 +28339,7 @@ export type Query =
     | SplitGroupContextMenu
     | SplitJoinCandidate
     | SpreadOneTimeCode
+    | StandaloneQuickWindowSpace
     | StoreListingExtension
     | StrongPassword
     | SwipeNeighbors
@@ -28540,6 +28552,7 @@ export interface QueryAnswers {
     SplitGroupContextMenu: MenuAnswer;
     SplitJoinCandidate: SplitJoinCandidateTab;
     SpreadOneTimeCode: OneTimeCodeFill;
+    StandaloneQuickWindowSpace: StandaloneQuickWindowDestination;
     StoreListingExtension: StoreListingMatch;
     StrongPassword: StrongPasswordRecipe;
     SwipeNeighbors: SwipeNeighborTabs;
@@ -28756,6 +28769,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SplitGroupContextMenu: null,
     SplitJoinCandidate: null,
     SpreadOneTimeCode: null,
+    StandaloneQuickWindowSpace: null,
     StoreListingExtension: noQueryRefreshChanges,
     StrongPassword: null,
     SwipeNeighbors: null,
@@ -32107,29 +32121,30 @@ export function readQuery(reader: WireReader): Query {
         case 184: return readSplitGroupContextMenu(reader);
         case 185: return readSplitJoinCandidate(reader);
         case 186: return readSpreadOneTimeCode(reader);
-        case 187: return readStoreListingExtension(reader);
-        case 188: return readStrongPassword(reader);
-        case 189: return readSwipeNeighbors(reader);
-        case 190: return readSystemPasswordOffer(reader);
-        case 191: return readSystemPasswordWriteThrough(reader);
-        case 192: return readTabContextMenu(reader);
-        case 193: return readTaskbarCommands(reader);
-        case 194: return readTaskbarDownloads(reader);
-        case 195: return readTranslationChoice(reader);
-        case 196: return readUnavailableFeatureNotice(reader);
-        case 197: return readUpdateChannels(reader);
-        case 198: return readUpdateIsNewer(reader);
-        case 199: return readUtilityFilterMenu(reader);
-        case 200: return readUtilityList(reader);
-        case 201: return readUtilitySurfaceMenu(reader);
-        case 202: return readWearHouseCrest(reader);
-        case 203: return readWebsiteDataMenu(reader);
-        case 204: return readWebsiteDataRemoval(reader);
-        case 205: return readWindowCloseQuits(reader);
-        case 206: return readWindowPromptQueue(reader);
-        case 207: return readWindowToReopen(reader);
-        case 208: return readWorkspaceAllowsProtectedExport(reader);
-        case 209: return readWriteCodeSetup(reader);
+        case 187: return readStandaloneQuickWindowSpace(reader);
+        case 188: return readStoreListingExtension(reader);
+        case 189: return readStrongPassword(reader);
+        case 190: return readSwipeNeighbors(reader);
+        case 191: return readSystemPasswordOffer(reader);
+        case 192: return readSystemPasswordWriteThrough(reader);
+        case 193: return readTabContextMenu(reader);
+        case 194: return readTaskbarCommands(reader);
+        case 195: return readTaskbarDownloads(reader);
+        case 196: return readTranslationChoice(reader);
+        case 197: return readUnavailableFeatureNotice(reader);
+        case 198: return readUpdateChannels(reader);
+        case 199: return readUpdateIsNewer(reader);
+        case 200: return readUtilityFilterMenu(reader);
+        case 201: return readUtilityList(reader);
+        case 202: return readUtilitySurfaceMenu(reader);
+        case 203: return readWearHouseCrest(reader);
+        case 204: return readWebsiteDataMenu(reader);
+        case 205: return readWebsiteDataRemoval(reader);
+        case 206: return readWindowCloseQuits(reader);
+        case 207: return readWindowPromptQueue(reader);
+        case 208: return readWindowToReopen(reader);
+        case 209: return readWorkspaceAllowsProtectedExport(reader);
+        case 210: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -32323,29 +32338,30 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SplitGroupContextMenu": writer.writeTag(184); writeSplitGroupContextMenu(writer, value); break;
         case "SplitJoinCandidate": writer.writeTag(185); writeSplitJoinCandidate(writer, value); break;
         case "SpreadOneTimeCode": writer.writeTag(186); writeSpreadOneTimeCode(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(187); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(188); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(189); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(190); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(191); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(192); writeTabContextMenu(writer, value); break;
-        case "TaskbarCommands": writer.writeTag(193); writeTaskbarCommands(writer, value); break;
-        case "TaskbarDownloads": writer.writeTag(194); writeTaskbarDownloads(writer, value); break;
-        case "TranslationChoice": writer.writeTag(195); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(196); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(197); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(198); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(199); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(200); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(201); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(202); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(203); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(204); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(205); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(206); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(207); writeWindowToReopen(writer, value); break;
-        case "WorkspaceAllowsProtectedExport": writer.writeTag(208); writeWorkspaceAllowsProtectedExport(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(209); writeWriteCodeSetup(writer, value); break;
+        case "StandaloneQuickWindowSpace": writer.writeTag(187); writeStandaloneQuickWindowSpace(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(188); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(189); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(190); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(191); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(192); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(193); writeTabContextMenu(writer, value); break;
+        case "TaskbarCommands": writer.writeTag(194); writeTaskbarCommands(writer, value); break;
+        case "TaskbarDownloads": writer.writeTag(195); writeTaskbarDownloads(writer, value); break;
+        case "TranslationChoice": writer.writeTag(196); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(197); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(198); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(199); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(200); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(201); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(202); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(203); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(204); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(205); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(206); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(207); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(208); writeWindowToReopen(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(209); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(210); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32540,6 +32556,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SplitGroupContextMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SplitJoinCandidate": return (readSplitJoinCandidateTab(reader)) as unknown as AnswerOfQuery<Q>;
         case "SpreadOneTimeCode": return (readOneTimeCodeFill(reader)) as unknown as AnswerOfQuery<Q>;
+        case "StandaloneQuickWindowSpace": return (readStandaloneQuickWindowDestination(reader)) as unknown as AnswerOfQuery<Q>;
         case "StoreListingExtension": return (readStoreListingMatch(reader)) as unknown as AnswerOfQuery<Q>;
         case "StrongPassword": return (readStrongPasswordRecipe(reader)) as unknown as AnswerOfQuery<Q>;
         case "SwipeNeighbors": return (readSwipeNeighborTabs(reader)) as unknown as AnswerOfQuery<Q>;
@@ -33442,6 +33459,11 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "SpreadOneTimeCode": {
             const answer = value as QueryAnswers["SpreadOneTimeCode"];
             writeOneTimeCodeFill(writer, answer);
+            break;
+        }
+        case "StandaloneQuickWindowSpace": {
+            const answer = value as QueryAnswers["StandaloneQuickWindowSpace"];
+            writeStandaloneQuickWindowDestination(writer, answer);
             break;
         }
         case "StoreListingExtension": {
@@ -46890,14 +46912,19 @@ export function readOpenQuickWindowPage(reader: WireReader): OpenQuickWindowPage
     const shellWindowId = reader.readGuid();
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
-    const windowId = reader.readGuid();
+    const windowId = (reader.readPresence() ? reader.readGuid() : null);
     return { $kind: "OpenQuickWindowPage", shellWindowId, workspaceId, spaceId, windowId };
 }
 export function writeOpenQuickWindowPage(writer: WireWriter, value: OpenQuickWindowPage): void {
     writer.writeGuid(value.shellWindowId);
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
-    writer.writeGuid(value.windowId);
+    if (value.windowId !== null && value.windowId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.windowId);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readOpenSettings(reader: WireReader): OpenSettings {
@@ -55781,6 +55808,25 @@ export function readStaleUnlockRequest(reader: WireReader): StaleUnlockRequest {
 }
 export function writeStaleUnlockRequest(writer: WireWriter, value: StaleUnlockRequest): void {
     writer.writeGuid(value.requestId);
+}
+
+export function readStandaloneQuickWindowDestination(reader: WireReader): StandaloneQuickWindowDestination {
+    const spaceId = (reader.readPresence() ? reader.readGuid() : null);
+    return { spaceId };
+}
+export function writeStandaloneQuickWindowDestination(writer: WireWriter, value: StandaloneQuickWindowDestination): void {
+    if (value.spaceId !== null && value.spaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.spaceId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readStandaloneQuickWindowSpace(reader: WireReader): StandaloneQuickWindowSpace {
+    return { $kind: "StandaloneQuickWindowSpace" };
+}
+export function writeStandaloneQuickWindowSpace(writer: WireWriter, _value: StandaloneQuickWindowSpace): void {
 }
 
 export function readStandardMenuChoice(reader: WireReader): StandardMenuChoice {

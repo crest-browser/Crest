@@ -1361,6 +1361,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       hello.Set("passwordManagement", frame->kind() == WindowKind::kBrowser && host.LoginManagementEnabled());
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
+      hello.Set("defersBrowser", frame->defers_browser());
       hello.Set("kind", WindowKindName(frame->kind()));
       if (frame->kind() == WindowKind::kQuick) hello.Set("quick", frame->quick_request());
       if (frame->kind() == WindowKind::kBlank) {
@@ -1677,6 +1678,14 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       if (!base::JSONReader::ReadDict(request, base::JSON_PARSE_RFC)) return {CREST_INVALID_ARGUMENT, {}};
       DesktopFrame* quick = host.OpenQuickWindow(std::move(request), frame, StringAt(arguments, 4) == "app");
       return Text(base::WriteJson(base::DictValue().Set("window", quick->window())).value_or("{}"));
+    } else if (frame && action == "browserStack") {
+      return Text(base::WriteJson(base::DictValue().Set("stack", host.WindowStack())).value_or("{}"));
+    } else if (frame && frame->defers_browser() && action == "deferredLaunch") {
+      return Text(base::WriteJson(host.DeferredLaunchRequests()).value_or("{}"));
+    } else if (frame && frame->defers_browser() && action == "finishDeferredLaunch") {
+      host.FinishDeferredLaunch(frame);
+    } else if (frame && frame->defers_browser() && action == "showDeferredBrowser") {
+      host.ShowDeferredBrowser(frame);
     } else if (action == "open" && names_free_window) {
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {

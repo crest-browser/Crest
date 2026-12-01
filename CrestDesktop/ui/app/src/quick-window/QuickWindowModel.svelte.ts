@@ -25,6 +25,7 @@ import {
     SpaceWell,
     TabPlacement,
     TextFormat,
+    WindowToReopen,
     WireReader,
 } from "@crest/contracts";
 import {
@@ -377,7 +378,8 @@ export class QuickWindowModel {
 
     /** Opens the window's own page, which loads what the person asked for, or starts in its address when empty. */
     private async openOwnPage(): Promise<void> {
-        const { core, workspaceId, windowId, shellWindowId } = this.session;
+        const { core, workspaceId, shellWindowId } = this.session;
+        const { windowId } = this.request;
         const restoresPage = core.state.pages.has(shellWindowId);
         this.ownedPageId = shellWindowId;
         try {
@@ -489,12 +491,13 @@ export class QuickWindowModel {
         const pageId = this.pageId;
         if (!pageId || this.promoting || this.closing) return;
         this.promoting = true;
-        const { core, windowId } = this.session;
-        const workspaceId = this.request.workspaceId;
+        const { core, workspaceId } = this.session;
         const url = this.page?.live.url ?? null;
         try {
             await this.still.hold(pageId, this.pageHost);
             if (this.closing) return;
+            const windowId = await this.browserForPromotion();
+            if (!windowId || this.closing) return;
             await core.send(
                 PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
             );
@@ -524,6 +527,36 @@ export class QuickWindowModel {
                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
             }
         }
+    }
+
+    /** Finds or opens the browser window that will show a standalone Quick Window's new tab. */
+    private async browserForPromotion(): Promise<string | null> {
+        const { core } = this.session;
+        const { windowId } = this.request;
+        if (windowId && core.state.windows.has(windowId)) return windowId;
+        if (this.request.isPrivate) return null;
+        const stack = await this.shell.browserWindowStack();
+        const target = await core.query(WindowToReopen({ windowIds: stack.map((id) => id.toLowerCase()) }));
+        if (!target.opensWindow) return target.windowId;
+        const opened = await this.shell.reopenWindow(target.windowId);
+        return opened.status === CoreStatus.ok ? this.waitForBrowser(target.windowId) : null;
+    }
+
+    private async waitForBrowser(windowId: string): Promise<string | null> {
+        const { state } = this.session.core;
+        return new Promise((resolve) => {
+            const finish = (found: string | null): void => {
+                stop();
+                clearTimeout(timeout);
+                resolve(found);
+            };
+            const found = (): void => {
+                if (state.windows.has(windowId)) finish(windowId);
+            };
+            const stop = state.subscribe(found);
+            const timeout = setTimeout(() => finish(null), QuickWindowModel.handoffTimeout);
+            found();
+        });
     }
 
     private async moveToTab(

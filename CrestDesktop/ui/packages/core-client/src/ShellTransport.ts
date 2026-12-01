@@ -11,6 +11,7 @@ import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
     ShellBlankWindow,
+    ShellDeferredLaunch,
     ShellFetched,
     ShellFileFilter,
     ShellFrame,
@@ -49,6 +50,7 @@ interface HelloPayload {
     readonly userData: string;
     readonly frame?: ShellFrame;
     readonly launch?: boolean;
+    readonly defersBrowser?: boolean;
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;
     readonly kind?: string;
@@ -847,6 +849,36 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return null;
         return this.channel.decodeJson<QuickWindowPayload>(reply.bytes).window ?? null;
+    }
+
+    /** Browser windows in their native stacking order, front first. */
+    public async browserWindowStack(): Promise<readonly string[]> {
+        const command = ShellWindowCommand.browserStack.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+        return this.channel.decodeJson<LaunchOpensPayload>(reply.bytes).stack ?? [];
+    }
+
+    /** Reads the opens the launch's hidden routing interface is preparing. */
+    public async deferredLaunch(): Promise<ShellDeferredLaunch> {
+        const command = ShellWindowCommand.deferredLaunch.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+        return this.channel.decodeJson<ShellDeferredLaunch>(reply.bytes);
+    }
+
+    /** Consumes the opens the routing interface read and closes its frame. */
+    public async finishDeferredLaunch(): Promise<void> {
+        const command = ShellWindowCommand.finishDeferredLaunch.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
+    }
+
+    /** Shows the routing interface's frame as a browser window. Its pending opens stay queued. */
+    public async showDeferredBrowser(): Promise<void> {
+        const command = ShellWindowCommand.showDeferredBrowser.name;
+        const reply = await this.channel.callTwo(ShellRequest.window, command, "");
+        ReplyStatus.from(reply.status).verifyOk(reply, command);
     }
 
     /** Makes this launch's first window the saved window `window`. */

@@ -184,6 +184,26 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void AStandaloneQuickWindowDoesNotNeedAnOpenBrowserWindow() {
+        var session = SavedSession().Document["session"]!;
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new CloseWindow(window));
+        var frame = Guid.NewGuid();
+        var space = Assert.IsType<Guid>(app.Query(new StandaloneQuickWindowSpace()).SpaceId);
+
+        var opened = app.Send(new OpenQuickWindowPage(frame, workspace, space, WindowId: null));
+
+        Assert.Equal(frame, Assert.Single(opened.OfType<PageOpened>()).Page.WindowId);
+        Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
+        Assert.True(app.Query(new WindowToReopen([frame])).OpensWindow);
+
+        app.Report(engine, new PageCreated(frame));
+        app.Send(new ReleaseQuickWindowPage(frame, frame));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
+    }
+
+    [Fact]
     public void ARefusedQuickWindowArchiveKeepsThePageForAnotherClose() {
         var session = GuardedSession(withOpenSecondSpace: true);
         var guarded = Identity(session);

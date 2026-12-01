@@ -71,6 +71,12 @@
       "category": "improved",
       "message": "Hover over Crest's maximize button to choose a Snap Layout on Windows 11.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-quick-window-from-cold-start",
+      "category": "improved",
+      "message": "A Quick Window can open on Windows while no regular Crest window is open.",
+      "platforms": ["windows"]
     }
   ]
 }
