@@ -57,9 +57,13 @@ public sealed class DesignBrandTheme {
     public static readonly DesignBrandTheme Line = new(
         "line", DesignBrandPalette.Hairline.Color, DesignBrandPalette.Paper.Color, darkAlpha: 0.22);
 
+    /// The scheme-independent light quiet zone and dark modules of a scannable code.
+    public static readonly DesignBrandTheme QrSurface = new("qrSurface", new(255, 255, 255), new(255, 255, 255));
+    public static readonly DesignBrandTheme QrInk = new("qrInk", new(0, 0, 0), new(0, 0, 0));
+
     /// Every brand theme role, in wire tag order.
     public static IReadOnlyList<DesignBrandTheme> All { get; } = [
-        Accent, AccentText, Action, Canvas, Surface, Label, Flyout, TextDisplay, TextSecondary, Line
+        Accent, AccentText, Action, Canvas, Surface, Label, Flyout, TextDisplay, TextSecondary, Line, QrSurface, QrInk
     ];
 
     #endregion

@@ -6,7 +6,6 @@ export class PresentationPickup {
     // #region Static Variables
 
     public static readonly pointer = 28;
-    public static readonly tabPreview = 65;
     public static readonly palette = 65;
     public static readonly dropdown = 125;
     public static readonly peekShortcut = 28;

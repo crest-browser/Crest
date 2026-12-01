@@ -22458,6 +22458,22 @@ struct DesignBrandTheme: Hashable, Sendable {
         lightAlpha: 1,
         darkAlpha: 0.22
     )
+    static let qrSurface = DesignBrandTheme(
+        tag: 10,
+        name: "qrSurface",
+        light: DesignRgb(red: 255, green: 255, blue: 255),
+        dark: DesignRgb(red: 255, green: 255, blue: 255),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let qrInk = DesignBrandTheme(
+        tag: 11,
+        name: "qrInk",
+        light: DesignRgb(red: 0, green: 0, blue: 0),
+        dark: DesignRgb(red: 0, green: 0, blue: 0),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
 
     static let all: [DesignBrandTheme] = [
         accent,
@@ -22469,7 +22485,9 @@ struct DesignBrandTheme: Hashable, Sendable {
         flyout,
         textDisplay,
         textSecondary,
-        line
+        line,
+        qrSurface,
+        qrInk
     ]
 
     static func named(_ name: String?) -> DesignBrandTheme? {
@@ -22719,8 +22737,9 @@ struct DesignGlyph: Hashable, Sendable {
     static let menu = DesignGlyph(tag: 2, name: "menu", size: 14, weight: 400)
     static let badge = DesignGlyph(tag: 3, name: "badge", size: 10, weight: 600)
     static let compactControl = DesignGlyph(tag: 4, name: "compactControl", size: 13, weight: 600)
+    static let menuAccessory = DesignGlyph(tag: 5, name: "menuAccessory", size: 12, weight: 600)
 
-    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl]
+    static let all: [DesignGlyph] = [toolbar, row, menu, badge, compactControl, menuAccessory]
 
     static func named(_ name: String?) -> DesignGlyph? {
         all.first { $0.name == name }
@@ -22763,8 +22782,19 @@ struct DesignLayout: Hashable, Sendable {
     static let focusRing = DesignLayout(tag: 1, name: "focusRing", points: 3)
     static let pinnedAccentBorderWidth = DesignLayout(tag: 2, name: "pinnedAccentBorderWidth", points: 2)
     static let sidebarRowHeight = DesignLayout(tag: 3, name: "sidebarRowHeight", points: 40)
+    static let tabPreviewWidth = DesignLayout(tag: 4, name: "tabPreviewWidth", points: 280)
+    static let siteControlsWidth = DesignLayout(tag: 5, name: "siteControlsWidth", points: 320)
+    static let menuRowHeight = DesignLayout(tag: 6, name: "menuRowHeight", points: 28)
 
-    static let all: [DesignLayout] = [hairline, focusRing, pinnedAccentBorderWidth, sidebarRowHeight]
+    static let all: [DesignLayout] = [
+        hairline,
+        focusRing,
+        pinnedAccentBorderWidth,
+        sidebarRowHeight,
+        tabPreviewWidth,
+        siteControlsWidth,
+        menuRowHeight
+    ]
 
     static func named(_ name: String?) -> DesignLayout? {
         all.first { $0.name == name }
@@ -22794,6 +22824,12 @@ struct DesignMotion: Hashable, Sendable {
     static let entranceScale = 0.8
     static let sidebarSlideStandardMilliseconds = 180
     static let spaceShortcutSidebarHoldMilliseconds = 1200
+    static let previewRestMilliseconds = 500
+    static let previewMoveMilliseconds = 120
+    static let previewAimMilliseconds = 350
+    static let previewLeaveMilliseconds = 150
+    static let submenuRestMilliseconds = 180
+    static let submenuAimMilliseconds = 350
     static let snappyBounce = 0.15
     static let smoothBounce = 0
 
@@ -23387,6 +23423,7 @@ struct DesignOpacity: Hashable, Sendable {
     static let disabledControl = DesignOpacity(tag: 14, name: "disabledControl", alpha: 0.42)
     static let selectedTabPaper = DesignOpacity(tag: 15, name: "selectedTabPaper", alpha: 0.8)
     static let selectedPinTint = DesignOpacity(tag: 16, name: "selectedPinTint", alpha: 0.3)
+    static let sheetScrim = DesignOpacity(tag: 17, name: "sheetScrim", alpha: 0.55)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23405,7 +23442,8 @@ struct DesignOpacity: Hashable, Sendable {
         statusFill,
         disabledControl,
         selectedTabPaper,
-        selectedPinTint
+        selectedPinTint,
+        sheetScrim
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {

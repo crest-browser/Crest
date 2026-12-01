@@ -1,8 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
-    import { motion as tokens } from "@crest/design";
-
     import { Presence } from "../../../animation/Presence";
     import { SheetModel } from "./SheetModel.svelte";
 
@@ -57,8 +55,7 @@
     role="alertdialog"
     aria-modal="true"
     aria-label={title}
-    in:Presence.transition|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
-    out:Presence.transition={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
+    transition:Presence.surface|global={SheetModel.presence}
 >
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <form

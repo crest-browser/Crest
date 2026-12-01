@@ -14,6 +14,6 @@
     <span class="context-menu-icon" aria-hidden="true"><SymbolIcon name={row.symbol} role={glyphs.menu} /></span>
     <span class="context-menu-title">{row.title}</span>
     <span class="context-menu-chevron" aria-hidden="true">
-        <SymbolIcon name="chevron.right" size={12} strokeWidth={2} />
+        <SymbolIcon name="chevron.right" role={glyphs.menuAccessory} />
     </span>
 </MenuItemRow>

@@ -17,8 +17,19 @@ public sealed class DesignLayout {
     /// Standard desktop sidebar row height (Mac and Windows).
     public static readonly DesignLayout SidebarRowHeight = new(name: "sidebarRowHeight", points: 40);
 
+    /// Standard width of a hover preview beside a sidebar row.
+    public static readonly DesignLayout TabPreviewWidth = new(name: "tabPreviewWidth", points: 280);
+
+    /// Width of the desktop Site Controls popover before it meets the window edges.
+    public static readonly DesignLayout SiteControlsWidth = new(name: "siteControlsWidth", points: 320);
+
+    /// The height of an actionable row in the desktop menu presenter.
+    public static readonly DesignLayout MenuRowHeight = new(name: "menuRowHeight", points: 28);
+
     /// Every layout token, in wire tag order.
-    public static IReadOnlyList<DesignLayout> All { get; } = [Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight];
+    public static IReadOnlyList<DesignLayout> All { get; } = [
+        Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight
+    ];
 
     #endregion
 

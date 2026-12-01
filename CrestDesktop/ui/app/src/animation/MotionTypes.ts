@@ -45,6 +45,8 @@ export interface PresenceOptions {
     readonly pop?: boolean;
     /** Where its scale grows from, as CSS's `transform-origin`. */
     readonly origin?: string;
+    /** Holds the current transform while an interrupted entrance fades out. */
+    readonly freezeTransform?: boolean;
     /** The pose when the person asked for less motion; by default the pose's opacity alone. */
     readonly reduced?: Pose;
 }

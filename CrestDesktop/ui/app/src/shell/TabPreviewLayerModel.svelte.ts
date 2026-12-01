@@ -181,7 +181,11 @@ export class TabPreviewLayerModel {
 
     /** Uses the outer card's near edge to place a preview inside the folder. */
     public nestedEdge(row: DOMRect): number {
-        return this.near(this.outer.card?.getBoundingClientRect() ?? row);
+        const card = this.outer.card;
+        if (!card) return this.near(row);
+        return this.sidebar.session.appearance.current.sidebarOnRight
+            ? card.offsetLeft
+            : card.offsetLeft + card.offsetWidth;
     }
 
     private near(rect: DOMRect): number {

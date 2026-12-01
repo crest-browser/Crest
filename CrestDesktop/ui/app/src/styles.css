@@ -71,10 +71,46 @@ body,
 
     .palette-card.embedded,
     .palette-glass,
-    .site-control-panel,
-    .context-menu {
+    :root :is(.site-control-panel, .context-menu, .tab-preview, .crest-popover, .sheet) {
         outline: 1px solid CanvasText;
         outline-offset: -1px;
+    }
+
+    .context-menu-item.highlighted {
+        forced-color-adjust: none;
+        --prompt-ink: HighlightText;
+        --prompt-ink-secondary: HighlightText;
+        --site-tile-hover: Highlight;
+        color: HighlightText;
+    }
+
+    .sheet-field,
+    .sheet-button {
+        border: 1px solid ButtonText;
+    }
+
+    .folder-preview-search,
+    .emoji-field {
+        border: 1px solid FieldText;
+    }
+
+    .color-swatch > span {
+        forced-color-adjust: none;
+        border: 1px solid CanvasText;
+    }
+
+    .color-swatch.chosen,
+    .emoji-choice.chosen {
+        outline: 1px solid Highlight;
+        outline-offset: -1px;
+    }
+
+    .site-blocking-switch {
+        border: 1px solid ButtonText;
+    }
+
+    .site-blocking-knob {
+        border: 1px solid ButtonText;
     }
 }
 
@@ -632,8 +668,7 @@ button {
     white-space: nowrap;
 }
 
-/* The card of the tab the pointer rests on, as the Mac's floating flyout:
-   dark glass, 280 wide, the tab's icon, title and site over its picture. */
+/* The card of the tab the pointer rests on, on the window's opaque flyout. */
 .tab-preview-layer {
     position: absolute;
     inset: 0;
@@ -647,20 +682,22 @@ button {
 }
 
 .tab-preview {
+    --fg: var(--prompt-ink);
+    --fg-secondary: var(--prompt-ink-secondary);
+    --surface: var(--site-tile-hover);
     position: fixed;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    width: 280px;
+    gap: var(--crest-space-extraSmall);
+    width: min(var(--preview-width), calc(100dvw - 2 * var(--crest-space-small)));
     box-sizing: border-box;
-    padding: 8px;
-    border-radius: 22px;
-    background: rgb(30 30 32 / 0.84);
-    color: rgb(255 255 255 / 0.95);
+    padding: var(--crest-space-small);
+    border-radius: var(--crest-radius-panel);
+    background: var(--prompt-surface);
+    color: var(--prompt-ink);
     box-shadow:
-        inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
-        0 6px 28px rgb(0 0 0 / 0.16);
-    backdrop-filter: blur(30px) saturate(1.6);
+        inset 0 0 0 0.5px var(--prompt-border),
+        var(--crest-elevation-panel);
     pointer-events: auto;
 }
 
@@ -687,33 +724,24 @@ button {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.3;
+    font: var(--crest-type-label);
 }
 
 .tab-preview-site {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 11px;
-    color: rgb(255 255 255 / 0.6);
+    font: var(--crest-type-note);
+    color: var(--prompt-ink-secondary);
 }
 
 .tab-preview-picture {
     display: block;
-    width: 264px;
+    width: 100%;
     object-fit: cover;
     object-position: top;
-    border-radius: 14px;
-    box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.16);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .tab-preview {
-        background: rgb(30 30 32);
-        backdrop-filter: none;
-    }
+    border-radius: var(--crest-radius-control);
+    box-shadow: 0 0 0 0.5px var(--prompt-border);
 }
 
 /* A download starting flies as a file into the lists button, or says it started. */
@@ -2599,6 +2627,10 @@ button {
     background: rgb(var(--primary-rgb) / 0.08);
 }
 
+[data-presence-surface][inert] {
+    opacity: 0;
+}
+
 /* A popover beside what it changes, such as a split's colour or icon. */
 .crest-popover {
     position: fixed;
@@ -2607,9 +2639,15 @@ button {
     background: var(--prompt-surface);
     color: var(--prompt-ink);
     box-shadow:
-        0 0 0 1px var(--prompt-border),
-        0 16px 40px rgb(0 0 0 / 0.3);
-    transform-origin: left center;
+        0 0 0 0.5px var(--prompt-border),
+        var(--crest-elevation-panel);
+}
+
+.crest-popover-content {
+    max-width: calc(100dvw - 2 * var(--crest-space-small));
+    max-height: calc(100dvh - 2 * var(--crest-space-small));
+    border-radius: inherit;
+    overflow: auto;
 }
 
 /* A hanging popover's arrow, pointing at what it hangs from; the popover places it. */
@@ -2627,22 +2665,29 @@ button {
     position: fixed;
     inset: 0;
     z-index: 80;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+.context-menu-layer:has(.context-menu:not([inert])) {
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
 }
 
 .context-menu {
     position: fixed;
-    min-width: 220px;
-    max-width: 340px;
-    padding: 5px;
+    min-width: min(220px, calc(100dvw - 2 * var(--crest-space-small)));
+    max-width: min(340px, calc(100dvw - 2 * var(--crest-space-small)));
+    padding: var(--crest-space-extraSmall);
     box-sizing: border-box;
     overflow-y: auto;
-    border-radius: 12px;
+    border-radius: var(--crest-radius-control);
     background: var(--prompt-surface);
     color: var(--prompt-ink);
     box-shadow:
-        0 0 0 0.5px var(--flyout-edge),
+        0 0 0 0.5px var(--prompt-border),
         var(--crest-elevation-panel);
-    font-size: 13px;
+    font: var(--crest-type-body);
     outline: none;
     user-select: none;
 }
@@ -2650,12 +2695,11 @@ button {
 .context-menu-item {
     display: flex;
     align-items: center;
-    gap: 9px;
-    height: 28px;
-    padding: 0 9px 0 8px;
-    border-radius: 7px;
+    gap: var(--crest-space-small);
+    height: var(--crest-menu-row-height);
+    padding-inline: var(--crest-space-small);
+    border-radius: var(--crest-radius-compact);
     cursor: default;
-    transition: background-color 100ms ease-in-out;
 }
 
 .context-menu-item.highlighted {
@@ -2663,7 +2707,11 @@ button {
 }
 
 .context-menu-item.highlighted:active {
-    background: color-mix(in srgb, var(--site-tile-hover), var(--prompt-ink) 6%);
+    background: color-mix(
+        in srgb,
+        var(--site-tile-hover),
+        var(--prompt-ink) calc(100% * var(--crest-opacity-chrome-surface))
+    );
 }
 
 .context-menu-item.disabled {
@@ -2676,13 +2724,13 @@ button {
     display: grid;
     flex: none;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: var(--crest-space-large);
+    height: var(--crest-space-large);
 }
 
 .context-menu-check {
-    width: 12px;
-    margin-right: -3px;
+    width: var(--crest-space-medium);
+    margin-right: calc(-1 * var(--crest-space-extraExtraSmall));
 }
 
 .context-menu-tinted {
@@ -2699,29 +2747,29 @@ button {
 
 .context-menu-keys {
     flex: none;
-    margin-left: 18px;
+    margin-left: var(--crest-space-large);
+    text-align: end;
     color: var(--prompt-ink-secondary);
-    font-size: 12px;
+    font: var(--crest-type-note);
 }
 
 .context-menu-chevron {
     display: grid;
     flex: none;
-    margin-left: 12px;
+    margin-left: var(--crest-space-medium);
     color: var(--prompt-ink-secondary);
 }
 
 .context-menu-separator {
     height: 1px;
-    margin: 5px 9px;
+    margin: var(--crest-space-extraSmall) var(--crest-space-small);
     background: var(--prompt-border);
 }
 
 .context-menu-section-header {
     padding: 6px 9px 2px 8px;
     color: var(--prompt-ink-secondary);
-    font-size: 11px;
-    font-weight: 600;
+    font: var(--crest-type-badge);
 }
 
 .color-picker,
@@ -2742,8 +2790,7 @@ button {
 
 .picker-title {
     flex: 1;
-    font-weight: 600;
-    font-size: 13px;
+    font: var(--crest-type-label);
 }
 
 .picker-reset {
@@ -2755,12 +2802,12 @@ button {
     border-radius: var(--crest-radius-compact);
     background: transparent;
     color: var(--prompt-ink-secondary);
-    opacity: 0.7;
+    opacity: var(--crest-opacity-unfocused-chrome);
 }
 
 .picker-reset:hover {
     opacity: 1;
-    background: rgb(127 127 127 / 0.14);
+    background: var(--site-tile-hover);
 }
 
 .color-swatches {
@@ -2782,30 +2829,30 @@ button {
 }
 
 .color-swatch:hover {
-    background: rgb(127 127 127 / 0.14);
+    background: var(--site-tile-hover);
 }
 
 .color-swatch.chosen {
-    box-shadow: inset 0 0 0 2px rgb(127 127 127 / 0.55);
+    box-shadow: inset 0 0 0 2px var(--site-accent);
 }
 
 .color-swatch > span {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+    box-shadow: inset 0 0 0 0.5px var(--prompt-border);
 }
 
 .picker-divider {
     height: 1px;
-    background: rgb(127 127 127 / 0.24);
+    background: var(--prompt-border);
 }
 
 .custom-color {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 13px;
+    font: var(--crest-type-body);
 }
 
 .custom-color input {
@@ -2819,7 +2866,7 @@ button {
 .emoji-field {
     height: 30px;
     padding: 0 10px;
-    border: 1px solid rgb(127 127 127 / 0.35);
+    border: 1px solid var(--prompt-border);
     border-radius: var(--crest-radius-compact);
     background: transparent;
     color: inherit;
@@ -2840,9 +2887,12 @@ button {
     font-size: 18px;
 }
 
-.emoji-choice:hover,
+.emoji-choice:hover {
+    background: var(--site-tile-hover);
+}
+
 .emoji-choice.chosen {
-    background: rgb(127 127 127 / 0.16);
+    background: var(--site-tile);
 }
 
 /* The Space pager: the sidebar's Space pages side by side across its whole
@@ -3080,49 +3130,50 @@ button {
    its buttons centred at their own width. It takes the Space look's scheme,
    as the Mac's prompts do. */
 .sheet-backdrop {
+    --sheet-dim: rgb(0 0 0 / var(--crest-opacity-sheet-scrim));
     position: absolute;
     inset: 0;
     z-index: 5;
     display: grid;
     place-items: center;
-    padding: 24px;
-    background: rgb(0 0 0 / 0.55);
+    padding: var(--crest-space-extraExtraLarge);
+    background: var(--sheet-dim);
 }
 
-/* The Mac's alert is a translucent material: rgb(52 51 51) at two thirds
-   over what it covers, which reads #484747 over a light page (I02) and
-   #2c2b2b over a dark one (I05, I06); nearly opaque paper in light. */
+.sheet-backdrop:has(> .sheet-scrim) {
+    background: transparent;
+}
+
+.sheet-backdrop:has(> .sheet-scrim[inert]) {
+    pointer-events: none;
+}
+
+.sheet-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--sheet-dim);
+}
+
+/* The Mac's alert uses a translucent material over the browsing canvas. */
 .sheet {
-    --alert-surface: rgb(52 51 51 / 0.66);
-    --alert-ink: rgb(255 255 255 / 0.9);
-    --alert-secondary: rgb(255 255 255 / 0.82);
-    --alert-edge: rgb(255 255 255 / 0.12);
-    --alert-button: rgb(255 255 255 / 0.1);
-    --alert-field: rgb(30 30 29);
+    --alert-ink: var(--crest-display-ink);
+    --alert-secondary: var(--crest-secondary-ink);
+    --alert-button: color-mix(in srgb, var(--alert-ink) calc(100% * var(--crest-opacity-chrome-surface)), transparent);
+    position: relative;
     width: min(260px, 100%);
-    border-radius: 22px;
+    border-radius: var(--crest-radius-panel);
     overflow: hidden;
-    background: var(--alert-surface);
+    background: light-dark(var(--crest-material-regular-light), var(--crest-material-regular-dark));
     color: var(--alert-ink);
     box-shadow:
-        inset 0 0 0 0.5px var(--alert-edge),
-        0 20px 50px rgb(0 0 0 / 0.35);
-    -webkit-backdrop-filter: blur(24px);
-    backdrop-filter: blur(24px);
+        inset 0 0 0 0.5px var(--crest-divider),
+        var(--crest-elevation-floating-page);
+    backdrop-filter: var(--crest-material-regular-filter);
     text-align: center;
 }
 
 .sheet.wraps {
     text-align: start;
-}
-
-.browser-window.reads-dark .sheet {
-    --alert-surface: rgb(248 248 248 / 0.83);
-    --alert-ink: rgb(0 0 0 / 0.85);
-    --alert-secondary: rgb(0 0 0 / 0.75);
-    --alert-edge: rgb(0 0 0 / 0.1);
-    --alert-button: rgb(0 0 0 / 0.07);
-    --alert-field: rgb(255 255 255);
 }
 
 .sheet:has(.sheet-field) {
@@ -3137,13 +3188,13 @@ button {
 .sheet-body {
     display: flex;
     flex-direction: column;
-    gap: 9px;
-    padding: 18px 16px 0;
+    gap: var(--crest-space-small);
+    padding: var(--crest-space-extraLarge) var(--crest-space-large) 0;
 }
 
 .sheet-title {
     margin: 0;
-    font: 700 13px/16px var(--crest-font-system);
+    font: var(--crest-type-label);
     overflow-wrap: anywhere;
 }
 
@@ -3151,8 +3202,7 @@ button {
     margin: 0;
     max-height: 40vh;
     overflow: auto;
-    font-size: 13px;
-    line-height: 16px;
+    font: var(--crest-type-body);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--alert-secondary);
@@ -3163,9 +3213,9 @@ button {
     margin-top: 9px;
     padding: 0 6px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--crest-radius-compact);
     outline: none;
-    background: var(--alert-field);
+    background: var(--crest-flyout);
     color: var(--alert-ink);
     font: inherit;
     transition: box-shadow 100ms ease-in-out;
@@ -3197,7 +3247,7 @@ button {
 }
 
 .sheet-field:focus {
-    box-shadow: 0 0 0 3px rgb(10 132 255 / 0.5);
+    outline: 2px solid light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
 }
 
 .sheet-actions {
@@ -3213,10 +3263,10 @@ button {
     min-width: 110px;
     height: 28px;
     padding: 0 14px;
-    border-radius: 14px;
+    border-radius: 100vmax;
     background: var(--alert-button);
     color: var(--alert-ink);
-    font: 400 13px var(--crest-font-system);
+    font: var(--crest-type-body);
     transition: filter 100ms ease-in-out;
 }
 
@@ -3238,8 +3288,7 @@ button {
 .sheet-credits {
     max-height: 260px;
     overflow: auto;
-    font-size: 12px;
-    line-height: 16px;
+    font: var(--crest-type-note);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
@@ -3259,26 +3308,20 @@ button {
 }
 
 .sheet-button.primary {
-    background: rgb(0 122 255);
-    color: rgb(255 255 255);
+    background: rgb(var(--crest-action-light));
+    color: var(--crest-paper);
 }
 
-/* A button that deletes or clears, as the Mac's alert draws one (I06): its
-   red on a tint of it, never the blue default. The red keeps its hue but
-   reads at 4.5:1 against its tint, in each appearance. */
+/* The flyout under the alert's destructive tint keeps the label readable
+   over pages of any color. */
 .sheet-button.primary.destructive {
-    background: rgb(99 51 52);
-    color: rgb(248 143 138);
-}
-
-.browser-window.reads-dark .sheet-button.primary.destructive {
-    background: rgb(244 194 195);
-    color: rgb(181 0 4);
+    background: color-mix(in srgb, currentColor calc(100% * var(--crest-opacity-chrome-surface)), var(--crest-flyout));
+    color: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
 /* The default button, which Return presses, wears no ring, as the Mac's. */
 .sheet-button:not(.primary):focus-visible {
-    outline: 2px solid rgb(10 132 255 / 0.6);
+    outline: 2px solid light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
     outline-offset: 2px;
 }
 
@@ -3340,7 +3383,7 @@ button {
     color: var(--prompt-ink);
     box-shadow:
         0 0 0 1px var(--prompt-border),
-        0 16px 40px rgb(0 0 0 / 0.3);
+        var(--crest-elevation-panel);
     transform-origin: top right;
 }
 
@@ -3363,26 +3406,18 @@ button {
     gap: 10px;
 }
 
-/* Site Controls, below the address field where the permission prompt opens:
-   the Mac's popover sizes, on the prompts' paper and ink. It lines its
-   trailing edge up with the field's, as wide as the Mac's. */
-/* Site Controls, as the Mac's crestPopover: a neutral flyout in the window's
-   scheme, centred under its trigger with an arrow at the trigger and
-   reaching over the card within the available window height. */
+/* Site Controls: the window's flyout, attached to the site control button. */
 .site-control-panel {
     position: absolute;
-    top: calc(100% + 9px);
-    /* Centred on the trigger, 23 in from the field's end, unless that would
-     cross the window's edge. */
-    left: var(--site-control-left, max(-4px, calc(100% - 23px - 144.5px)));
-    width: min(289px, calc(100dvw - 8px));
-    border-radius: 18px;
+    top: var(--site-control-top, 100%);
+    left: var(--site-control-left, 0px);
+    width: min(var(--site-control-width), calc(100dvw - 2 * var(--crest-space-small)));
+    border-radius: var(--crest-radius-card);
     background: var(--prompt-surface);
     color: var(--prompt-ink);
     box-shadow:
-        0 0 0 0.5px var(--flyout-edge),
+        0 0 0 0.5px var(--prompt-border),
         var(--crest-elevation-panel);
-    transform-origin: var(--arrow-x, 50%) -10px;
     outline: none;
 }
 
@@ -3393,6 +3428,8 @@ button {
     --prompt-button: var(--site-tile);
 }
 
+.crest-popover,
+.tab-preview,
 .site-control-panel,
 .permission-prompt,
 .notice,
@@ -3404,9 +3441,6 @@ button {
     --prompt-ink: var(--crest-display-ink);
     --prompt-ink-secondary: var(--crest-secondary-ink);
     --prompt-border: var(--crest-divider);
-    --flyout-edge: var(--crest-divider);
-    --site-qr-surface: white;
-    --site-qr-ink: black;
     --site-tile: light-dark(
         rgb(0 0 0 / var(--crest-opacity-chrome-surface)),
         rgb(255 255 255 / var(--crest-opacity-selection))
@@ -3422,16 +3456,14 @@ button {
 }
 
 .site-control-frame {
-    display: flex;
-    max-height: calc(100dvh - var(--site-control-top, 0px) - var(--crest-space-medium));
+    display: grid;
+    max-height: calc(100dvh - 2 * var(--crest-space-small));
     border-radius: inherit;
     overflow: hidden;
 }
 
 .site-control-arrow {
     position: absolute;
-    top: -10.5px;
-    left: calc(var(--arrow-x, 50%) - 14px);
     color: var(--prompt-surface);
     pointer-events: none;
 }
@@ -3440,14 +3472,18 @@ button {
 .site-control-scroll {
     display: flex;
     flex-direction: column;
-    gap: var(--crest-space-medium);
+    gap: calc(var(--crest-space-extraSmall) + var(--crest-space-extraExtraSmall));
     min-height: 0;
 }
 
 .site-control-content {
-    flex: 1;
+    grid-area: 1 / 1;
     min-width: 0;
     padding: var(--crest-space-medium);
+}
+
+.site-control-content.subpage {
+    overflow: auto;
 }
 
 .site-control-scroll {
@@ -3478,12 +3514,11 @@ button {
 }
 
 .site-control-title {
-    font-size: 13px;
-    font-weight: 600;
+    font: var(--crest-type-label);
 }
 
 .site-control-host {
-    font-size: 10px;
+    font: var(--crest-type-metadata);
     color: var(--prompt-ink-secondary);
 }
 
@@ -3500,8 +3535,8 @@ button {
     gap: var(--crest-space-small);
     padding: var(--crest-space-small);
     border-radius: var(--crest-radius-control);
-    background: color-mix(in srgb, var(--prompt-ink) 7%, transparent);
-    font-size: 11px;
+    background: var(--site-tile);
+    font: var(--crest-type-note);
 }
 
 .site-popup-title {
@@ -3541,8 +3576,7 @@ button {
 }
 
 .site-control-action.labelled {
-    font-size: 11px;
-    font-weight: 500;
+    font: var(--crest-type-note);
     white-space: nowrap;
 }
 
@@ -3560,7 +3594,7 @@ button {
     display: flex;
     flex-direction: column;
     gap: var(--crest-space-small);
-    font-size: 11px;
+    font: var(--crest-type-note);
 }
 
 .site-security-origin {
@@ -3571,8 +3605,7 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 10px;
-    font-weight: 600;
+    font: var(--crest-type-badge);
 }
 
 .site-security-label.success {
@@ -3609,7 +3642,7 @@ button {
     display: flex;
     flex-direction: column;
     gap: var(--crest-space-medium);
-    font-size: 10px;
+    font: var(--crest-type-metadata);
 }
 
 .site-permissions-toggle {
@@ -3646,21 +3679,21 @@ button {
     padding: 2px;
     border: 0;
     border-radius: 9px;
-    background: color-mix(in srgb, var(--prompt-ink) 22%, transparent);
+    background: var(--crest-divider);
     transition: background-color 100ms ease-in-out;
 }
 
 .site-blocking-switch.on {
     justify-content: flex-end;
-    background: rgb(0 103 192);
+    background: rgb(var(--crest-action-light));
 }
 
 .site-blocking-knob {
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: white;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+    background: var(--crest-paper);
+    box-shadow: var(--crest-elevation-control);
 }
 
 /* A permission as the Mac lists it: its name in caption size, and its
@@ -3670,7 +3703,7 @@ button {
     align-items: center;
     gap: 6px;
     min-width: 0;
-    font-size: 10px;
+    font: var(--crest-type-metadata);
 }
 
 .site-permission-choice {
@@ -3680,12 +3713,11 @@ button {
     gap: 4px;
     padding: 0;
     color: var(--site-accent);
-    font-size: 13px;
-    line-height: 16px;
+    font: var(--crest-type-body);
 }
 
 .site-permission-choice:active {
-    opacity: 0.6;
+    background: var(--site-tile-hover);
 }
 
 .permission-symbol {
@@ -3778,7 +3810,7 @@ button {
     font-size: 12px;
     font-weight: 600;
     box-shadow:
-        0 0 0 0.5px var(--flyout-edge),
+        0 0 0 0.5px var(--prompt-border),
         0 8px 32px rgb(0 0 0 / 0.16);
 }
 
@@ -4026,7 +4058,7 @@ embed.page-frame {
     background: var(--prompt-surface);
     color: var(--prompt-ink);
     box-shadow:
-        0 0 0 0.5px var(--flyout-edge),
+        0 0 0 0.5px var(--prompt-border),
         0 8px 32px rgb(0 0 0 / 0.16);
     font: 400 11px/1.35 var(--crest-font-system);
     direction: ltr;
@@ -5563,8 +5595,13 @@ embed.page-frame {
     padding: 6px 8px;
     margin-bottom: 6px;
     border-radius: 8px;
-    background: rgb(var(--primary-rgb) / 0.08);
+    background: var(--site-tile);
 }
+.folder-preview-search:focus-within {
+    outline: 2px solid var(--site-accent);
+    outline-offset: -2px;
+}
+
 .folder-preview-search input {
     width: 100%;
     border: 0;
@@ -5583,7 +5620,7 @@ embed.page-frame {
 .folder-preview-empty {
     display: block;
     padding: 8px;
-    opacity: 0.65;
+    color: var(--prompt-ink-secondary);
 }
 
 /* The tab and pin treatments the person chooses in Appearance, as the Mac's

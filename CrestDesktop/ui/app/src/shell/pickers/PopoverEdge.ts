@@ -5,10 +5,15 @@ export class PopoverEdge {
     // #region Static Variables
 
     /** A panel aligned by the center of its anchor on the trailing edge. */
-    public static readonly trailing = new PopoverEdge("trailing", false);
+    public static readonly trailing = new PopoverEdge("trailing", [
+        PopoverSide.after,
+        PopoverSide.before,
+        PopoverSide.below,
+        PopoverSide.above,
+    ]);
 
     /** A panel that tries to hang below its anchor, with an arrow. */
-    public static readonly bottom = new PopoverEdge("bottom", true);
+    public static readonly bottom = new PopoverEdge("bottom", PopoverSide.all);
 
     /** The edges supported by the popover component's prop. */
     public static readonly all = [PopoverEdge.trailing, PopoverEdge.bottom];
@@ -18,15 +23,15 @@ export class PopoverEdge {
     // #region Variables
 
     private readonly name: string;
-    private readonly hangs: boolean;
+    private readonly sides: readonly PopoverSide[];
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(name: string, hangs: boolean) {
+    private constructor(name: string, sides: readonly PopoverSide[]) {
         this.name = name;
-        this.hangs = hangs;
+        this.sides = sides;
     }
 
     // #endregion
@@ -45,7 +50,6 @@ export class PopoverEdge {
         const margin = PopoverSide.margin;
         const middleY = anchor.top + anchor.height / 2;
         const top = this.clamp(middleY - height / 2, margin, innerHeight - height - margin);
-        if (!this.hangs) return { left: anchor.right + 10, top };
         const middleX = anchor.left + anchor.width / 2;
         const left = this.clamp(middleX - width / 2, margin, innerWidth - width - margin);
         const end = PopoverSide.arrowWidth / 2 + 16;
@@ -60,16 +64,11 @@ export class PopoverEdge {
             windowWidth: innerWidth,
             windowHeight: innerHeight,
         };
-        for (const side of PopoverSide.all) {
+        for (const side of this.sides) {
             const fit = side.fit(room);
             if (fit) return fit;
         }
-        return {
-            left,
-            top: Math.min(anchor.bottom + PopoverSide.reach, innerHeight - height - margin),
-            side: PopoverSide.below,
-            along: room.arrowX,
-        };
+        return { left, top };
     }
 
     private clamp(value: number, low: number, high: number): number {

@@ -1,6 +1,6 @@
-import { entranceScale } from "@crest/design";
+import { motion, spacing } from "@crest/design";
 
-import type { Pose } from "../../animation/MotionTypes";
+import type { PresenceOptions } from "../../animation/MotionTypes";
 import type { MenuLayer, MenuPoint } from "./MenuLayer.svelte";
 import type { MenuLine } from "./MenuLine";
 
@@ -15,17 +15,19 @@ export class MenuPanel {
     // #region Static Variables
 
     /** How far a panel keeps from the window's edges. */
-    private static readonly margin = 6;
+    public static readonly margin = spacing.small;
 
     /** How far a submenu tucks under the panel it opens from, and rises above its row. */
-    private static readonly overlap = 3;
-    private static readonly rise = 5;
+    private static readonly overlap = spacing.extraSmall;
+    private static readonly rise = spacing.extraSmall;
 
     // #endregion
 
     // #region Variables
 
     private readonly layer: MenuLayer;
+    private aimOrigin: MenuPoint | null = null;
+    private opensRight = true;
 
     /** Which panel this is, so a submenu opened from another row is placed anew. */
     public readonly key: number;
@@ -61,10 +63,8 @@ export class MenuPanel {
         return `crest-menu-panel-${this.key}`;
     }
 
-    /** The menu grows in from where it was asked for; a submenu only appears. */
-    public get entrancePose(): Pose {
-        return this.from === null ? { opacity: 0, scale: entranceScale } : { opacity: 1 };
-    }
+    /** The native menu's compositor fade, approximated with Crest's content reveal timing. */
+    public readonly presence: PresenceOptions = { pose: { opacity: 0 }, timing: motion.contentReveal };
 
     // #endregion
 
@@ -93,7 +93,7 @@ export class MenuPanel {
 
     /** The id of row `index`, which a submenu finds its row by. */
     public rowId(index: number): string {
-        return `crest-menu-${this.depth}-${index}`;
+        return `${this.elementId}-row-${index}`;
     }
 
     public highlights(index: number): boolean {
@@ -160,8 +160,33 @@ export class MenuPanel {
 
     // #region Actions - Pointer and Choosing
 
-    public hover(index: number): void {
-        this.layer.hover(this, index);
+    public hover(index: number, event: PointerEvent): void {
+        this.layer.hover(this, index, event);
+        this.track(event);
+    }
+
+    /** Remembers where the pointer was on the row that owns the open submenu. */
+    public track(event: PointerEvent): void {
+        const from = this.layer.panelAfter(this)?.from;
+        if (from === null || from === undefined || !(event.target instanceof Element)) return;
+        const row = document.getElementById(this.rowId(from));
+        if (row?.contains(event.target)) this.aimOrigin = { clientX: event.clientX, clientY: event.clientY };
+    }
+
+    /** Extends dwell while crossing rows along the path to a submenu's near edge. */
+    public aimsAt(submenu: MenuPanel | undefined, pointer: PointerEvent): boolean {
+        const origin = this.aimOrigin;
+        const panel = submenu?.element;
+        if (!origin || !panel || !submenu) return false;
+        const edge = submenu.opensRight ? panel.offsetLeft : panel.offsetLeft + panel.offsetWidth;
+        const run = edge - origin.clientX;
+        if (run === 0) return false;
+        const progress = (pointer.clientX - origin.clientX) / run;
+        if (progress <= 0 || progress > 1) return false;
+        const top = panel.offsetTop - spacing.small;
+        const bottom = panel.offsetTop + panel.offsetHeight + spacing.small;
+        const offset = pointer.clientY - origin.clientY;
+        return offset >= (top - origin.clientY) * progress && offset <= (bottom - origin.clientY) * progress;
     }
 
     public choose(index: number): void {
@@ -202,8 +227,8 @@ export class MenuPanel {
         const margin = MenuPanel.margin;
         const width = panel.offsetWidth;
         const room = innerHeight - margin * 2;
-        const height = Math.min(panel.scrollHeight, room);
-        if (panel.scrollHeight > room) panel.style.maxHeight = `${room}px`;
+        const height = Math.min(panel.offsetHeight, room);
+        if (panel.offsetHeight > room) panel.style.maxHeight = `${room}px`;
         const row = parent && this.from !== null ? document.getElementById(parent.rowId(this.from)) : null;
         const place =
             parent?.element && row
@@ -213,7 +238,6 @@ export class MenuPanel {
         const top = Math.max(margin, Math.min(place.top, innerHeight - height - margin));
         panel.style.left = `${left}px`;
         panel.style.top = `${top}px`;
-        if (this.from === null) panel.style.transformOrigin = `${origin.clientX - left}px ${origin.clientY - top}px`;
         panel.focus({ preventScroll: true });
     }
 
@@ -234,11 +258,9 @@ export class MenuPanel {
     /** Where a submenu opens beside its row: after its panel, or before it where the window ends. */
     private besideRow(parent: DOMRect, row: DOMRect, width: number): { left: number; top: number } {
         const overlap = MenuPanel.overlap;
+        this.opensRight = parent.right + width - overlap <= innerWidth - MenuPanel.margin;
         return {
-            left:
-                parent.right + width - overlap <= innerWidth - MenuPanel.margin
-                    ? parent.right - overlap
-                    : parent.left - width + overlap,
+            left: this.opensRight ? parent.right - overlap : parent.left - width + overlap,
             top: row.top - MenuPanel.rise,
         };
     }

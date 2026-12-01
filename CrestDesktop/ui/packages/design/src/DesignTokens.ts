@@ -114,6 +114,8 @@ export interface BrandThemeTokens {
     readonly surface: ColorPair;
     readonly label: ColorPair;
     readonly flyout: ColorPair;
+    readonly qrSurface: ColorPair;
+    readonly qrInk: ColorPair;
     readonly textDisplay: ColorPair;
     readonly textSecondary: ColorPair;
 }
@@ -226,6 +228,7 @@ export class DesignTokens {
         toolbar: DesignTokens.glyph(DesignGlyph.toolbar),
         row: DesignTokens.glyph(DesignGlyph.row),
         menu: DesignTokens.glyph(DesignGlyph.menu),
+        menuAccessory: DesignTokens.glyph(DesignGlyph.menuAccessory),
         badge: DesignTokens.glyph(DesignGlyph.badge),
         compactControl: DesignTokens.glyph(DesignGlyph.compactControl),
     });
@@ -320,6 +323,8 @@ export class DesignTokens {
             surface: DesignTokens.pair(DesignBrandTheme.surface),
             label: DesignTokens.pair(DesignBrandTheme.label),
             flyout: DesignTokens.pair(DesignBrandTheme.flyout),
+            qrSurface: DesignTokens.pair(DesignBrandTheme.qrSurface),
+            qrInk: DesignTokens.pair(DesignBrandTheme.qrInk),
             textDisplay: DesignTokens.pair(DesignBrandTheme.textDisplay),
             textSecondary: DesignTokens.pair(DesignBrandTheme.textSecondary),
         });

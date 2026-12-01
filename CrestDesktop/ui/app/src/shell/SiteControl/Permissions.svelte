@@ -1,5 +1,6 @@
 <script lang="ts">
     import { type PanelPermissionReading, SiteControlLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { SiteControlPanelModel } from "./SiteControlPanelModel.svelte";
@@ -21,13 +22,13 @@
 <div class="site-permissions">
     <button type="button" class="site-permissions-toggle" aria-expanded={expanded} onclick={onToggle}>
         <span>{SiteControlLabel.permissions.text}</span>
-        <SymbolIcon name={expanded ? "chevron.down" : "chevron.right"} size={9} />
+        <SymbolIcon name={expanded ? "chevron.down" : "chevron.right"} role={glyphs.badge} />
     </button>
     {#if expanded}
         {#each rows as row (row.permission.name)}
             <div class="site-permission">
                 <span class="site-permission-label">
-                    <SymbolIcon name={row.permission.symbol} size={12} />
+                    <SymbolIcon name={row.permission.symbol} role={glyphs.row} />
                     {row.permission.title}
                 </span>
                 <button
@@ -37,7 +38,7 @@
                     onclick={(event) => panel.openPermissionMenu(event.currentTarget, row.menu)}
                 >
                     {row.selection}
-                    <SymbolIcon name="chevron.down" size={8} strokeWidth={3} />
+                    <SymbolIcon name="chevron.down" role={glyphs.badge} />
                 </button>
             </div>
         {/each}

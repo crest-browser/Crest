@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { SiteBlockingReading } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import { Switch } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -11,7 +12,7 @@
 <div class="site-control-divider"></div>
 <div class="site-blocking">
     <span class="site-permission-label">
-        <SymbolIcon name="shield" size={12} />
+        <SymbolIcon name="shield" role={glyphs.row} />
         {reading.title}
     </span>
     <Switch

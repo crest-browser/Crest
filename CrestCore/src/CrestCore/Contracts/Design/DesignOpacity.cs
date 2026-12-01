@@ -51,11 +51,14 @@ public sealed class DesignOpacity {
     public static readonly DesignOpacity SelectedTabPaper = new(name: "selectedTabPaper", alpha: 0.8);
     public static readonly DesignOpacity SelectedPinTint = new(name: "selectedPinTint", alpha: 0.3);
 
+    /// Dims the browsing canvas behind a modal desktop sheet.
+    public static readonly DesignOpacity SheetScrim = new(name: "sheetScrim", alpha: 0.55);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
         DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
-        DisabledControl, SelectedTabPaper, SelectedPinTint
+        DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim
     ];
 
     #endregion

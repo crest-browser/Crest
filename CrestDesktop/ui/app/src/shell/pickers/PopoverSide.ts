@@ -1,3 +1,5 @@
+import { spacing } from "@crest/design";
+
 // #region Types
 
 /** The arrow's CSS offset and orientation on the popover. */
@@ -43,7 +45,7 @@ export class PopoverSide {
     public static readonly reach = 13;
 
     /** The minimum spacing between the popover and the window's edge. */
-    public static readonly margin = 8;
+    public static readonly margin = spacing.small;
 
     /** The panel sits under the anchor. */
     public static readonly below = new PopoverSide(true, true, undefined);

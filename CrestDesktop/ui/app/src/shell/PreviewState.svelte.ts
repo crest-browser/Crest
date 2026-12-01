@@ -1,3 +1,5 @@
+import { DesignMotion } from "@crest/contracts";
+
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { PreviewSubject } from "./PreviewSubject";
 
@@ -14,6 +16,7 @@ type Point = { readonly x: number; readonly y: number };
 
 interface RowEvents {
     onpointerenter(event: PointerEvent & { currentTarget: EventTarget & HTMLElement }): void;
+    onpointermove(event: PointerEvent): void;
     onpointerleave(event: PointerEvent): void;
 }
 
@@ -32,8 +35,6 @@ export class PreviewState {
 
     /** The preview shared by the window's sidebar and page area. */
     public static readonly shared = new PreviewState();
-
-    private static readonly timing = { rest: 500, move: 120, aim: 350, leave: 150 };
 
     // #endregion
 
@@ -59,6 +60,8 @@ export class PreviewState {
     private onPage: boolean;
     /** Where the pointer left the shown row, for telling a crossing on the way into the card. */
     private leftAt: Point | null;
+    /** The last pointer sample inside the row, before a leave event reports the next hit. */
+    private restingPoint: Point | null;
 
     /** The target beside whose row the preview stands. */
     public get shown(): ShownPreview | null {
@@ -81,6 +84,7 @@ export class PreviewState {
         this.onCard = false;
         this.onPage = false;
         this.leftAt = null;
+        this.restingPoint = null;
     }
 
     // #endregion
@@ -93,6 +97,7 @@ export class PreviewState {
         return {
             onpointerenter: (event) =>
                 this.rest(subject, id, event.currentTarget, { x: event.clientX, y: event.clientY }),
+            onpointermove: (event) => this.track(id, event),
             onpointerleave: (event) => this.leave(id, { x: event.clientX, y: event.clientY }),
         };
     }
@@ -120,13 +125,18 @@ export class PreviewState {
         if (!this.enabled || this.held || !allowed) return;
         if (this.resting === id) return;
         this.resting = id;
+        this.restingPoint = pointer;
         this.onPage = false;
         clearTimeout(this.timer);
+        if (this.visible?.id === id) {
+            this.show({ subject, id, row: row.getBoundingClientRect() });
+            return;
+        }
         const delay = !this.visible
-            ? PreviewState.timing.rest
+            ? DesignMotion.previewRestMilliseconds
             : this.aimsAtCard(pointer)
-              ? PreviewState.timing.aim
-              : PreviewState.timing.move;
+              ? DesignMotion.previewAimMilliseconds
+              : DesignMotion.previewMoveMilliseconds;
         this.timer = window.setTimeout(() => {
             if (this.resting !== id || !row.isConnected) return;
             this.show({ subject, id, row: row.getBoundingClientRect() });
@@ -135,9 +145,16 @@ export class PreviewState {
 
     /** The pointer left a tab's row. */
     private leave(id: string, pointer: Point): void {
-        if (this.resting === id) this.resting = null;
-        if (this.visible?.id === id) this.leftAt = pointer;
+        if (this.resting === id) {
+            if (this.visible?.id === id) this.leftAt = this.restingPoint ?? pointer;
+            this.resting = null;
+            this.restingPoint = null;
+        }
         this.scheduleLeave();
+    }
+
+    private track(id: string, event: PointerEvent): void {
+        if (this.resting === id) this.restingPoint = { x: event.clientX, y: event.clientY };
     }
 
     /** Keeps the card open while the pointer is over its content. */
@@ -164,6 +181,7 @@ export class PreviewState {
     public dismiss(): void {
         if (!this.visible && !this.resting) return;
         this.resting = null;
+        this.restingPoint = null;
         clearTimeout(this.timer);
         this.show(null);
     }
@@ -172,10 +190,11 @@ export class PreviewState {
         clearTimeout(this.timer);
         this.timer = window.setTimeout(() => {
             if (!this.held && !this.onCard && !this.resting) this.show(null);
-        }, PreviewState.timing.leave);
+        }, DesignMotion.previewLeaveMilliseconds);
     }
 
     private show(next: ShownPreview | null): void {
+        this.leftAt = null;
         if (next === null) {
             this.onCard = false;
             this.onPage = false;
@@ -189,18 +208,11 @@ export class PreviewState {
         const card = this.card?.getBoundingClientRect();
         const from = this.leftAt;
         if (!card || !from) return false;
-        const a = from;
         const edge = from.x > card.right ? card.right : card.left;
-        const b = { x: edge, y: card.top };
-        const c = { x: edge, y: card.bottom };
-        const d1 = this.side(pointer, a, b);
-        const d2 = this.side(pointer, b, c);
-        const d3 = this.side(pointer, c, a);
-        return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    }
-
-    private side(p: Point, q: Point, r: Point): number {
-        return (p.x - r.x) * (q.y - r.y) - (q.x - r.x) * (p.y - r.y);
+        const progress = (pointer.x - from.x) / (edge - from.x);
+        if (!(progress > 0 && progress < 1)) return false;
+        const offset = pointer.y - from.y;
+        return offset >= (card.top - from.y) * progress && offset <= (card.bottom - from.y) * progress;
     }
 
     // #endregion

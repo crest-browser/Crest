@@ -1,4 +1,4 @@
-import { DesignBrandTheme, DesignElevation, DesignOpacity } from "@crest/contracts";
+import { DesignBrandTheme, DesignElevation, DesignLayout, DesignOpacity } from "@crest/contracts";
 
 import { DesignTokens } from "./DesignTokens";
 import { DesktopMaterial } from "./DesktopMaterial";
@@ -45,6 +45,7 @@ export class DesignStylesheet {
             result[`--crest-${DesignStylesheet.kebab(name)}-light`] = `${light.join(" ")}`;
             result[`--crest-${DesignStylesheet.kebab(name)}-dark`] = `${dark.join(" ")}`;
         }
+        result["--crest-menu-row-height"] = `${DesignLayout.menuRowHeight.points}px`;
         result["--crest-font-system"] = this.tokens.typography.system;
         result["--crest-font-display"] = this.tokens.typography.display;
         result["--crest-font-display-weight"] = `${this.tokens.typography.displayWeight}`;

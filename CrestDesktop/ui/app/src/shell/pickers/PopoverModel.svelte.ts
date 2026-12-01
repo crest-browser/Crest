@@ -1,5 +1,9 @@
-import { type Snippet, untrack } from "svelte";
+import type { Snippet } from "svelte";
 
+import { entranceScale, motion } from "@crest/design";
+
+import type { PresenceOptions } from "../../animation/MotionTypes";
+import { Timed } from "../../animation/Timed";
 import { SpecialKey } from "../../core/SpecialKey";
 import { Portal } from "../../Portal";
 import { SurfaceFocus } from "../SurfaceFocus";
@@ -23,6 +27,26 @@ export interface PopoverProps {
 
 /** Measures and dismisses a floating panel in the window, as the Mac's crestPopover does. */
 export class PopoverModel {
+    // #region Static Variables
+
+    /** The anchored appearance shared by popovers whose native timing is system-owned. */
+    public static get presence(): PresenceOptions {
+        return {
+            pose: { opacity: 0, scale: entranceScale },
+            timing: Timed.reducesMotion() ? motion.hover : motion.floatingPane,
+        };
+    }
+
+    /** The reset control in BrowserIconPickerHeader comes and goes on the collection spring. */
+    public static get resetPresence(): PresenceOptions {
+        return {
+            pose: { opacity: 0, scale: entranceScale },
+            timing: Timed.reducesMotion() ? { duration: 0 } : motion.collection,
+        };
+    }
+
+    // #endregion
+
     // #region Variables
 
     private readonly presentation: PopoverProps;
@@ -40,6 +64,10 @@ export class PopoverModel {
     /** Mounts the popover above window chrome and clipping. */
     public readonly mount: ReturnType<typeof Portal.to>;
 
+    public get presence(): PresenceOptions {
+        return PopoverModel.presence;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -48,22 +76,37 @@ export class PopoverModel {
     public constructor(presentation: PopoverProps) {
         this.presentation = presentation;
         this.panel = $state<HTMLDivElement>();
-        const anchor = untrack(() => presentation.anchor);
-        this.place = $state.raw<PopoverPlacement>({ left: anchor.right + 10, top: anchor.top });
+        this.place = $state.raw<PopoverPlacement>({ left: 0, top: 0 });
         this.edge = $derived(PopoverEdge.named(this.presentation.edge));
         this.arrow = $derived.by(() => {
             const { side, along } = this.place;
             return side && along !== undefined ? side.arrow(along, this.panel?.offsetWidth ?? 0) : null;
         });
         this.mount = Portal.to(() => document.querySelector(".browser-window") ?? document.body);
-        $effect(() => {
-            const anchor = this.presentation.anchor;
-            const edge = this.edge;
-            untrack(() => {
-                if (this.panel) this.place = edge.place(anchor, this.panel);
-            });
-        });
+        $effect(() => this.align());
         $effect(() => this.listen());
+    }
+
+    // #endregion
+
+    // #region Actions - Placement
+
+    private align(): (() => void) | undefined {
+        const panel = this.panel;
+        const anchor = this.presentation.anchor;
+        const edge = this.edge;
+        if (!panel) return;
+        const place = (): void => {
+            this.place = edge.place(anchor, panel);
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(panel);
+        window.addEventListener("resize", place);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", place);
+        };
     }
 
     // #endregion
@@ -74,7 +117,8 @@ export class PopoverModel {
         const close = this.presentation.onClose;
         const ignore = this.presentation.ignore;
         const away = (event: PointerEvent): void => {
-            if (event.target instanceof Node && (this.panel?.contains(event.target) || ignore?.contains(event.target)))
+            if (!this.panel || this.panel.inert) return;
+            if (event.target instanceof Node && (this.panel.contains(event.target) || ignore?.contains(event.target)))
                 return;
             close();
         };
@@ -83,6 +127,7 @@ export class PopoverModel {
                 event.defaultPrevented ||
                 !SpecialKey.escape.matches(event) ||
                 !this.panel ||
+                this.panel.inert ||
                 !SurfaceFocus.isFront(this.panel)
             )
                 return;

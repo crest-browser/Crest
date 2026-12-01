@@ -13,6 +13,7 @@
     bind:this={model.element}
     bind:offsetHeight={model.height}
     class="tab-preview"
+    style:--preview-width="{model.preferredWidth}px"
     style:left="{model.left}px"
     style:top="{model.top}px"
     style:transform-origin={model.origin}

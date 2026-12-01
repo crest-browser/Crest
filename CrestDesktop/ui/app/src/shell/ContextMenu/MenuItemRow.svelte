@@ -1,6 +1,8 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { glyphs } from "@crest/design";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { MenuPanel } from "./MenuPanel.svelte";
 
@@ -48,12 +50,12 @@
     aria-expanded={opensSubmenu ? panel.opens(index) : undefined}
     aria-controls={opensSubmenu ? panel.submenuId(index) : undefined}
     aria-keyshortcuts={keyShortcuts}
-    onpointerenter={() => panel.hover(index)}
+    onpointerenter={(event) => panel.hover(index, event)}
     onclick={() => panel.choose(index)}
 >
     {#if panel.showsChecks}
         <span class="context-menu-check" aria-hidden="true">
-            {#if checked}<SymbolIcon name="checkmark" size={12} strokeWidth={2.25} />{/if}
+            {#if checked}<SymbolIcon name="checkmark" role={glyphs.menuAccessory} />{/if}
         </span>
     {/if}
     {@render children()}

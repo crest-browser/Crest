@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Presence } from "../../animation/Presence";
+    import { SheetModel } from "../prompts/PromptSheet/SheetModel.svelte";
     import type { WindowQuestions } from "./WindowQuestions.svelte";
 
     /**
@@ -10,17 +11,11 @@
      * again keeps its sheet.
      */
     let { questions }: { questions: WindowQuestions } = $props();
-
-    /** Motion's own fade for opacity, which every question's backdrop came and went on. */
-    const fade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
 </script>
 
 {#each questions.view ? [questions.view] : [] as view (view.key)}
-    <div
-        class="sheet-backdrop"
-        in:Presence.transition={{ pose: { opacity: 0 }, timing: fade }}
-        out:Presence.transition={{ pose: { opacity: 0 }, timing: fade }}
-    >
+    <div class="sheet-backdrop">
+        <div class="sheet-scrim" transition:Presence.surface|global={SheetModel.backdrop}></div>
         <view.component {...view.props} />
     </div>
 {/each}

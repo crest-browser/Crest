@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { CopiedLink } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageQrCode } from "./PageQrCode";
@@ -27,7 +28,7 @@
 
 <div class="subpage-header">
     <button type="button" class="back" aria-label="Back" title="Back" onclick={onBack}>
-        <SymbolIcon name="chevron.left" size={13} />
+        <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
     </button>
     <div class="titles">
         <span class="site-control-title">QR Code</span>
@@ -103,8 +104,9 @@
         place-items: center;
         padding: var(--crest-space-medium);
         border-radius: var(--crest-radius-control);
-        background: var(--site-qr-surface);
-        color: var(--site-qr-ink);
+        forced-color-adjust: none;
+        background: rgb(var(--crest-qr-surface-light));
+        color: rgb(var(--crest-qr-ink-light));
     }
 
     .card svg {
@@ -115,8 +117,7 @@
         padding: 2px 8px;
         min-height: 22px;
         border-radius: var(--crest-radius-compact);
-        font-size: 11px;
-        font-weight: 600;
+        font: var(--crest-type-label);
         color: var(--site-accent);
     }
 
@@ -125,12 +126,12 @@
     }
 
     .text-button:active {
-        opacity: 0.6;
+        background: var(--site-tile-hover);
     }
 
     .empty {
         margin: 0;
-        font-size: 12px;
+        font: var(--crest-type-note);
         color: var(--prompt-ink-secondary);
         text-align: center;
     }

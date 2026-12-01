@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { MenuSubmenuRow } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import MenuIconView from "./MenuIconView.svelte";
@@ -14,6 +15,6 @@
     <MenuIconView icon={row.icon} />
     <span class="context-menu-title">{row.title}</span>
     <span class="context-menu-chevron" aria-hidden="true">
-        <SymbolIcon name="chevron.right" size={12} strokeWidth={2} />
+        <SymbolIcon name="chevron.right" role={glyphs.menuAccessory} />
     </span>
 </MenuItemRow>

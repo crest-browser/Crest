@@ -17,6 +17,24 @@ public sealed class DesignMotion {
     /// The hold before a keyboard Space change lets an undocked sidebar retreat.
     public const int SpaceShortcutSidebarHoldMilliseconds = 1200;
 
+    /// How long the pointer rests on a row before the first preview appears.
+    public const int PreviewRestMilliseconds = 500;
+
+    /// How long the pointer rests on the next row before a visible preview moves.
+    public const int PreviewMoveMilliseconds = 120;
+
+    /// How long a visible preview waits while the pointer aims to enter it.
+    public const int PreviewAimMilliseconds = 350;
+
+    /// How long a preview stays after the pointer leaves its row and card.
+    public const int PreviewLeaveMilliseconds = 150;
+
+    /// Desktop pointer dwell before opening a submenu.
+    public const int SubmenuRestMilliseconds = 180;
+
+    /// Desktop pointer dwell while crossing rows toward an open submenu.
+    public const int SubmenuAimMilliseconds = 350;
+
     /// Default bounce of SwiftUI's snappy spring preset.
     public const double SnappyBounce = 0.15;
 

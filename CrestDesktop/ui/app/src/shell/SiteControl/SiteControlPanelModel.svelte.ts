@@ -1,15 +1,22 @@
 import {
+    DesignLayout,
     type PageState,
     type SiteControls,
     type SiteControlsContent,
     type SiteControlsPermissionMenu,
     type SpaceState,
 } from "@crest/contracts";
+import { motion } from "@crest/design";
 
+import type { PresenceOptions } from "../../animation/MotionTypes";
+import { Timed } from "../../animation/Timed";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import { PopoverEdge } from "../pickers/PopoverEdge";
+import { PopoverModel } from "../pickers/PopoverModel.svelte";
+import type { PopoverArrow } from "../pickers/PopoverSide";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
@@ -35,13 +42,6 @@ import { SurfaceFocus } from "../SurfaceFocus";
 
 /** Presents the prepared document's controls, aligned and focused under the address field. */
 export class SiteControlPanelModel {
-    // #region Static Variables
-
-    /** The space left between a flyout and the viewport edge. */
-    private static readonly edgeInset = 4;
-
-    // #endregion
-
     // #region Variables
 
     /** The live inputs for this presentation. */
@@ -56,14 +56,34 @@ export class SiteControlPanelModel {
     /** The panel used to align its arrow and receive focus. */
     public element = $state<HTMLDivElement>();
 
-    /** The arrow's horizontal offset from the panel's leading edge. */
-    public arrowOffset = $state<string>();
+    public readonly preferredWidth = DesignLayout.siteControlsWidth.points;
+
+    /** The arrow on the panel's measured attachment edge. */
+    public arrow = $state.raw<PopoverArrow | null>(null);
 
     /** The panel's left edge in its address area's coordinates. */
     public leftOffset = $state<string>();
 
-    /** The panel's top edge in viewport pixels, measured without its entrance transform. */
+    /** The panel's top edge in its address area's coordinates. */
     public topOffset = $state<string>();
+
+    public rootHeight = $state(0);
+
+    public get pageHeight(): string | undefined {
+        return this.source.popover.qrLink && this.rootHeight ? `${this.rootHeight}px` : undefined;
+    }
+
+    public get presence(): PresenceOptions {
+        return PopoverModel.presence;
+    }
+
+    public get rootPresence(): PresenceOptions {
+        return this.pagePresence(-1);
+    }
+
+    public get subpagePresence(): PresenceOptions {
+        return this.pagePresence(1);
+    }
 
     /** Whether the permission rows are disclosed. */
     public permissionsExpanded = $state(true);
@@ -114,10 +134,24 @@ export class SiteControlPanelModel {
         this.permissionsExpanded = !this.permissionsExpanded;
     }
 
+    /** Returns from the QR page and keeps the keyboard in Site Controls. */
+    public showControls(): void {
+        this.source.popover.showControls();
+        this.element?.focus({ preventScroll: true });
+    }
+
     /** Opens the prepared row's menu for as long as that document can receive the choice. */
     public openPermissionMenu(anchor: HTMLElement, menu: SiteControlsPermissionMenu): void {
         const scope = new AcceptedSiteAction(this.source.session.core, menu.target);
         this.source.menus.openBelow(anchor, menu, 0, scope);
+    }
+
+    /** Slides the root and subpage past each other at the width of the current panel. */
+    private pagePresence(direction: number): PresenceOptions {
+        return {
+            pose: { opacity: 0, x: direction * (this.element?.offsetWidth ?? this.preferredWidth) },
+            timing: Timed.reducesMotion() ? { duration: 0 } : motion.navigation,
+        };
     }
 
     /** Positions the flyout while its address area is mounted and sized. */
@@ -130,6 +164,7 @@ export class SiteControlPanelModel {
         place();
         const observer = new ResizeObserver(place);
         observer.observe(area);
+        observer.observe(element);
         window.addEventListener("resize", place);
         return () => {
             observer.disconnect();
@@ -137,27 +172,24 @@ export class SiteControlPanelModel {
         };
     }
 
-    /** Clamps the panel to both edges while keeping its arrow over the trigger. */
+    /** Uses the popover's top attachment first and picks another edge when it would clip. */
     private place(element: HTMLElement, area: Element, trigger: Element): void {
-        const bounds = trigger.getBoundingClientRect();
-        const anchor = area.getBoundingClientRect();
-        const center = bounds.left + bounds.width / 2;
-        const width = element.offsetWidth;
-        const inset = SiteControlPanelModel.edgeInset;
-        const preferred = Math.max(anchor.left - inset, center - width / 2);
-        const left = Math.max(inset, Math.min(preferred, document.documentElement.clientWidth - inset - width));
-        this.leftOffset = `${left - anchor.left}px`;
-        this.arrowOffset = `${center - left}px`;
-        this.topOffset = `${anchor.top + element.offsetTop}px`;
+        const areaBounds = area.getBoundingClientRect();
+        const { top, left, side, along } = PopoverEdge.bottom.place(trigger.getBoundingClientRect(), element);
+        this.leftOffset = `${left - areaBounds.left}px`;
+        this.topOffset = `${top - areaBounds.top}px`;
+        this.arrow = side && along !== undefined ? side.arrow(along, element.offsetWidth) : null;
     }
 
     /** Routes outside presses and Escape to the popover while it is mounted. */
     private listen(): () => void {
         const { popover, menus } = this.source;
-        const away = (event: PointerEvent): void => popover.clickAway(event, menus.showsMenu);
+        const away = (event: PointerEvent): void => {
+            if (this.element && !this.element.inert) popover.clickAway(event, menus.showsMenu);
+        };
         const escape = (event: KeyboardEvent): void => {
             const panel = this.element;
-            if (panel && SurfaceFocus.isFront(panel)) popover.keyDown(event, menus.showsMenu);
+            if (panel && !panel.inert && SurfaceFocus.isFront(panel)) popover.keyDown(event, menus.showsMenu);
         };
         window.addEventListener("pointerdown", away, true);
         window.addEventListener("keydown", escape);

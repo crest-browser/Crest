@@ -1,5 +1,9 @@
 import type { Attachment } from "svelte/attachments";
 
+import { motion, spacing } from "@crest/design";
+
+import type { PresenceOptions } from "../../../animation/MotionTypes";
+import { Timed } from "../../../animation/Timed";
 import { SpecialKey } from "../../../core/SpecialKey";
 import { SurfaceFocus } from "../../SurfaceFocus";
 
@@ -24,6 +28,20 @@ export interface SheetActions {
  * which turns them to read from the leading edge, as a longer alert does.
  */
 export class SheetModel {
+    // #region Static Variables
+
+    /** The system sheet's descent, approximated using Crest's floating pane motion. */
+    public static get presence(): PresenceOptions {
+        return {
+            pose: { opacity: 0, y: -spacing.medium },
+            timing: Timed.reducesMotion() ? motion.hover : motion.floatingPane,
+        };
+    }
+
+    public static readonly backdrop: PresenceOptions = { pose: { opacity: 0 }, timing: motion.hover };
+
+    // #endregion
+
     // #region Variables
 
     private readonly actions: SheetActions;

@@ -1,6 +1,4 @@
 <script lang="ts">
-    import { motion as tokens } from "@crest/design";
-
     import { Presence } from "../../animation/Presence";
     import { Portal } from "../../Portal";
     import type { MenuLayer } from "./MenuLayer.svelte";
@@ -10,7 +8,6 @@
 </script>
 
 {#if layer.isOpen}
-    <!-- Over Setup while it shows, as Setup lies over the window; last in it, so the title bar's drag area is under it. -->
     <div
         class="context-menu-layer"
         role="presentation"
@@ -28,8 +25,9 @@
                 tabindex="-1"
                 aria-activedescendant={panel.activeRowId}
                 onpointerleave={() => panel.leave()}
+                onpointermove={(event) => panel.track(event)}
                 {@attach layer.place(panel)}
-                in:Presence.transition={{ pose: panel.entrancePose, timing: tokens.floatingPane }}
+                transition:Presence.surface|global={panel.presence}
             >
                 {#each panel.lines as line, index (index)}
                     <line.view.component {...line.view.props} {panel} {index} />

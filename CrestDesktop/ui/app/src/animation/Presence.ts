@@ -35,20 +35,27 @@ export class Presence {
         return new Presence(node as HTMLElement, options).config();
     }
 
+    /** A reversible, fully opaque surface. The inert fallback covers a reversal before the first keyframe. */
+    public static surface(node: Element, options: PresenceOptions): TransitionConfig {
+        node.setAttribute("data-presence-surface", "");
+        return new Presence(node as HTMLElement, options).config(1);
+    }
+
     /** The transition, read from where the element stands now, and lifted out of the layout first when it pops. */
-    private config(): TransitionConfig {
+    private config(restingOpacity?: number): TransitionConfig {
         const { element, options } = this;
         const pose = Timed.reducesMotion() ? (options.reduced ?? { opacity: options.pose.opacity }) : options.pose;
         const { duration, delay, easing } = Timed.of(options.timing);
         const resting = new RestingStyle(element);
         if (options.pop && element.isConnected && !resting.isOutOfFlow) this.pop();
-        const drawn = new PoseStyle(pose, resting.opacity, resting.transform);
+        const drawn = new PoseStyle(pose, restingOpacity ?? resting.opacity, resting.transform);
+        const frozen = options.freezeTransform ? `; transform: ${resting.transform || "none"}` : "";
         if (options.origin) element.style.transformOrigin = options.origin;
         return {
             duration,
             delay,
             easing,
-            css: (t) => drawn.at(t),
+            css: (t) => drawn.at(t) + frozen,
         };
     }
 

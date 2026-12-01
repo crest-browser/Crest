@@ -2,6 +2,7 @@
     import { type Snippet, untrack } from "svelte";
 
     import { TabPreviewLabel, type TabState } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { FolderPreviewModel } from "./FolderPreviewModel.svelte";
@@ -15,7 +16,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="folder-preview" onpointerenter={() => model.focus()}>
     <label class="folder-preview-search">
-        <SymbolIcon name="magnifyingglass" size={14} />
+        <SymbolIcon name="magnifyingglass" role={glyphs.menu} />
         <input
             bind:this={model.search}
             bind:value={model.query}

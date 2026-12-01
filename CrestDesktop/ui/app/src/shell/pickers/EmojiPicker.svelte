@@ -2,9 +2,12 @@
     import { untrack } from "svelte";
 
     import { CrestChargeKind, PickerLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
+    import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { EmojiPickerModel, type EmojiPickerProps } from "./EmojiPickerModel.svelte";
+    import { PopoverModel } from "./PopoverModel.svelte";
 
     const props: EmojiPickerProps = $props();
     const model = new EmojiPickerModel(untrack(() => props));
@@ -19,9 +22,10 @@
                 class="picker-reset"
                 aria-label={props.resetTitle}
                 title={props.resetTitle}
+                transition:Presence.transition={PopoverModel.resetPresence}
                 onclick={() => model.reset()}
             >
-                <SymbolIcon name="trash" size={14} />
+                <SymbolIcon name="trash" role={glyphs.menu} />
             </button>
         {/if}
     </div>

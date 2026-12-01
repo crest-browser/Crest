@@ -2,7 +2,7 @@
     import { untrack } from "svelte";
 
     import { SiteControlLabel } from "@crest/contracts";
-    import { entranceScale, motion as tokens } from "@crest/design";
+    import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
     import { Button } from "../../settings/controls";
@@ -23,6 +23,7 @@
 {#if model.content}
     {@const content = model.content}
     {@const waiting = model.waiting}
+    {@const arrow = model.arrow}
     {@const qrLink = source.popover.qrLink}
     <div
         bind:this={model.element}
@@ -32,29 +33,45 @@
         {@attach SurfaceFocus.hold(false)}
         tabindex="-1"
         style:--site-control-left={model.leftOffset}
-        style:--arrow-x={model.arrowOffset}
         style:--site-control-top={model.topOffset}
-        in:Presence.transition|global={{
-            pose: { opacity: 0, y: -6, scale: entranceScale },
-            timing: tokens.floatingPane,
-        }}
+        style:--site-control-width="{model.preferredWidth}px"
+        style:transform-origin={arrow?.origin}
+        transition:Presence.surface|global={model.presence}
     >
-        <svg class="site-control-arrow" width="28" height="11" viewBox="0 0 28 11" aria-hidden="true">
-            <path
-                d="M0 11c4 0 6.5-1.6 8.6-3.7l3.6-3.6a2.5 2.5 0 0 1 3.6 0l3.6 3.6C21.5 9.4 24 11 28 11z"
-                fill="currentColor"
-            />
-        </svg>
-        <div class="site-control-frame">
-            <div class="site-control-content">
-                {#if qrLink}
+        {#if arrow}
+            <svg
+                class="site-control-arrow"
+                width="28"
+                height="11"
+                viewBox="0 0 28 11"
+                style:left={arrow.left}
+                style:top={arrow.top}
+                style:bottom={arrow.bottom}
+                style:transform={arrow.transform}
+                aria-hidden="true"
+            >
+                <path
+                    d="M0 11c4 0 6.5-1.6 8.6-3.7l3.6-3.6a2.5 2.5 0 0 1 3.6 0l3.6 3.6C21.5 9.4 24 11 28 11z"
+                    fill="currentColor"
+                />
+            </svg>
+        {/if}
+        <div class="site-control-frame" style:height={model.pageHeight}>
+            {#if qrLink}
+                <div class="site-control-content subpage" transition:Presence.surface={model.subpagePresence}>
                     <SiteControlQrPage
                         link={qrLink}
                         host={content.host}
-                        onBack={() => source.popover.showControls()}
+                        onBack={() => model.showControls()}
                         onCopy={() => model.actions.copyLink(qrLink)}
                     />
-                {:else}
+                </div>
+            {:else}
+                <div
+                    class="site-control-content"
+                    bind:offsetHeight={model.rootHeight}
+                    transition:Presence.surface={model.rootPresence}
+                >
                     <div class="site-control-header">
                         <span class="site-control-title">{content.heading}</span>
                         {#if content.host}<span class="site-control-host">{content.host}</span>{/if}
@@ -70,7 +87,7 @@
                             {@const cue = shownNotice.presentation}
                             <div class="site-popup-notice" role="group" aria-label={cue.title}>
                                 <span class="site-popup-title">
-                                    <SymbolIcon name={cue.symbol} size={12} />
+                                    <SymbolIcon name={cue.symbol} role={glyphs.row} />
                                     {cue.title}
                                 </span>
                                 <span class="site-popup-guidance">{cue.guidance}</span>
@@ -97,7 +114,7 @@
                                     >
                                         {#if button.control.symbol}<SymbolIcon
                                                 name={button.control.symbol}
-                                                size={13}
+                                                role={glyphs.row}
                                             />{/if}
                                     </Button>
                                 {/each}
@@ -111,7 +128,7 @@
                                     aria-pressed={reader.isActive}
                                     onclick={() => source.reader?.toggle()}
                                 >
-                                    <SymbolIcon name={reader.symbol} size={13} />
+                                    <SymbolIcon name={reader.symbol} role={glyphs.row} />
                                     <span>{reader.siteControlsTitle}</span>
                                     <span class="site-reader-status">{reader.siteControlsStatus}</span>
                                 </button>
@@ -136,7 +153,7 @@
                                     classes="site-control-action labelled"
                                     onClick={() => model.actions.install(offer)}
                                 >
-                                    <SymbolIcon name="plus.app" size={12} />
+                                    <SymbolIcon name="plus.app" role={glyphs.row} />
                                     <span>{offer.title}</span>
                                 </Button>
                             {/if}
@@ -149,12 +166,12 @@
                                     <span class="site-security-origin">{connection.originName}</span>
                                 {/if}
                                 <span class={["site-security-label", connection.tone?.name ?? "quiet"]}>
-                                    <SymbolIcon name={connection.symbol} size={12} />
+                                    <SymbolIcon name={connection.symbol} role={glyphs.row} />
                                     {connection.title}
                                 </span>
                                 {#if connection.reviewTitle}
                                     <Button classes="site-security-review" onClick={() => model.actions.review()}>
-                                        <SymbolIcon name="checkmark.seal" size={12} />
+                                        <SymbolIcon name="checkmark.seal" role={glyphs.row} />
                                         {connection.reviewTitle}
                                     </Button>
                                 {/if}
@@ -187,15 +204,15 @@
                                         classes="site-control-action labelled"
                                         onClick={() => void model.actions.clear(row)}
                                     >
-                                        {#if row.symbol}<SymbolIcon name={row.symbol} size={12} />{/if}
+                                        {#if row.symbol}<SymbolIcon name={row.symbol} role={glyphs.row} />{/if}
                                         <span>{row.title}</span>
                                     </Button>
                                 {/each}
                             </div>
                         {/if}
                     </div>
-                {/if}
-            </div>
+                </div>
+            {/if}
         </div>
     </div>
 {/if}

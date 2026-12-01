@@ -1,9 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { motion as tokens } from "@crest/design";
-
     import { Presence } from "../../animation/Presence";
+    import { SheetModel } from "../prompts/PromptSheet/SheetModel.svelte";
     import { QuestionSheetModel } from "./QuestionSheetModel.svelte";
     import type { WindowQuestion } from "./WindowQuestion";
     import type { WindowQuestions } from "./WindowQuestions.svelte";
@@ -32,8 +31,7 @@
     inert={!sheet.isAsked}
     onkeydown={(event) => sheet.press(event)}
     {@attach sheet.hold()}
-    in:Presence.transition|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
-    out:Presence.transition={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
+    transition:Presence.surface|global={SheetModel.presence}
 >
     <div class="sheet-body" {@attach sheet.measure()}>
         <h2 class="sheet-title" id={sheet.titleId}>{question.title}</h2>
