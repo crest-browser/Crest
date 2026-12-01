@@ -47,6 +47,12 @@
       "category": "improved",
       "message": "Copy a full-page PNG or save a framed portrait capture from the Windows developer toolbar.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-unloaded-tab-page-state",
+      "category": "improved",
+      "message": "Unloaded tabs on Windows reopen where you left off, with your scroll position and unsent form entries restored.",
+      "platforms": ["windows"]
     }
   ]
 }
