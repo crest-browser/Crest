@@ -382,7 +382,9 @@ export class SpaceCardModel {
             this.showsStartPage &&
             document.activeElement instanceof HTMLEmbedElement
         ) {
-            requestAnimationFrame(ShownPage.focus);
+            requestAnimationFrame(() => {
+                if (document.activeElement instanceof HTMLEmbedElement) ShownPage.focus();
+            });
         }
     }
 

@@ -8,8 +8,8 @@ import { SpecialKey } from "../core/SpecialKey";
 export class RovingFocus {
     // #region Static Variables
 
-    public static readonly tree = new RovingFocus('[role="treeitem"]', true, true);
-    public static readonly pins = new RovingFocus('[role="option"]', false, false, "--pin-columns");
+    public static readonly tree = new RovingFocus('[role="treeitem"]', true, true, undefined, true);
+    public static readonly pins = new RovingFocus('[role="option"]', false, false, "--pin-columns", true);
     public static readonly spaces = new RovingFocus('[role="tab"]');
     public static readonly toolbar = new RovingFocus("button");
     public static readonly settings = new RovingFocus(".settings-nav-row", true);
@@ -25,16 +25,24 @@ export class RovingFocus {
     private readonly vertical: boolean;
     private readonly hierarchical: boolean;
     private readonly columns: string | undefined;
+    private readonly recoversRemovedFocus: boolean;
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(selector: string, vertical = false, hierarchical = false, columns?: string) {
+    private constructor(
+        selector: string,
+        vertical = false,
+        hierarchical = false,
+        columns?: string,
+        recoversRemovedFocus = false,
+    ) {
         this.selector = selector;
         this.vertical = vertical;
         this.hierarchical = hierarchical;
         this.columns = columns;
+        this.recoversRemovedFocus = recoversRemovedFocus;
     }
 
     // #endregion
@@ -45,8 +53,21 @@ export class RovingFocus {
     public attach(): Attachment<HTMLElement> {
         return (container) => {
             let current: HTMLElement | undefined;
+            let focusedItem: HTMLElement | null = null;
+            let previousItems: readonly HTMLElement[] = [];
             const refresh = (): void => {
                 const items = this.items(container);
+                const removed = focusedItem && !focusedItem.isConnected ? previousItems.indexOf(focusedItem) : -1;
+                const active = document.activeElement;
+                const recovers =
+                    this.recoversRemovedFocus &&
+                    removed >= 0 &&
+                    (active === document.body || active instanceof HTMLEmbedElement);
+                previousItems = items;
+                if (recovers) {
+                    focusedItem = null;
+                    current = items[Math.min(removed, items.length - 1)];
+                }
                 if (!current || !items.includes(current))
                     current =
                         items.find((item) =>
@@ -60,11 +81,23 @@ export class RovingFocus {
                     for (const action of item.querySelectorAll<HTMLElement>("[data-roving-action]"))
                         action.tabIndex = item === current ? 0 : -1;
                 }
+                if (recovers) this.reach(current ?? container.closest("aside") ?? undefined);
             };
             const focused = (event: FocusEvent): void => {
-                if (!(event.target instanceof HTMLElement) || !event.target.matches(this.selector)) return;
-                current = event.target;
+                if (!(event.target instanceof HTMLElement)) return;
+                const item = event.target.closest<HTMLElement>(this.selector);
+                if (!item || !container.contains(item)) return;
+                focusedItem = item;
+                current = item;
                 refresh();
+            };
+            const blurred = (event: FocusEvent): void => {
+                if (event.relatedTarget instanceof Node && container.contains(event.relatedTarget)) return;
+                const item = focusedItem;
+                queueMicrotask(() => {
+                    if (focusedItem === item && item?.isConnected && !item.contains(document.activeElement))
+                        focusedItem = null;
+                });
             };
             const keydown = (event: KeyboardEvent): void => {
                 if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -107,11 +140,13 @@ export class RovingFocus {
                 attributeFilter: ["disabled", "aria-selected", "aria-current", "aria-checked"],
             });
             container.addEventListener("focusin", focused);
+            if (this.recoversRemovedFocus) container.addEventListener("focusout", blurred);
             container.addEventListener("keydown", keydown);
             refresh();
             return () => {
                 changes.disconnect();
                 container.removeEventListener("focusin", focused);
+                container.removeEventListener("focusout", blurred);
                 container.removeEventListener("keydown", keydown);
             };
         };

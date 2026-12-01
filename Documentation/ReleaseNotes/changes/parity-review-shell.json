@@ -47,6 +47,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-sidebar-focus-after-row-removal",
+      "category": "fixed",
+      "message": "Keyboard focus stays in the sidebar after you remove the focused row.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

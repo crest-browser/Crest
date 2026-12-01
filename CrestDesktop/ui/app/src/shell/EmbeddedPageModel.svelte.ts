@@ -112,7 +112,9 @@ export class EmbeddedPageModel {
         untrack(() => {
             const active = document.activeElement;
             if (!active || active === document.body) {
-                ShownPage.focus();
+                requestAnimationFrame(() => {
+                    if (this.shownPageId && document.activeElement === document.body) ShownPage.focus();
+                });
                 return;
             }
             if (active instanceof HTMLEmbedElement && active !== embed) embed?.focus();
