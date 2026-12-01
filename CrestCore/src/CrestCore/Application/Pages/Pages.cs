@@ -595,7 +595,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The core hosts `page` from now on.
     internal void Add(Page page) {
         page.PublishesSiteControlDocument = device.Platform.PublishesSiteControlDocuments;
-        page.RenewsCrashBudgetOnLoadFinish = device.Platform.Pages.RenewsCrashBudgetOnLoadFinish;
         open[page.Id] = page;
     }
 
