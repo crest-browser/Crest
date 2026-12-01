@@ -5,7 +5,7 @@ namespace CrestCore.Application;
 
 /// One connection to a session file and its `checkpoint(part, data)` table.
 /// Not thread-safe: its owner serializes every call.
-internal sealed class SqliteConnection : IDisposable {
+internal sealed partial class SqliteConnection : IDisposable {
     #region Static Variables
 
     /// A part is never empty and never larger than a session input may be.

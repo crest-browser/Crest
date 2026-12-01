@@ -36,8 +36,8 @@ export interface SidebarDialog {
 export interface SidebarMotion {
     /** The sidebar's own button: floats a docked sidebar, and docks a floating or hidden one. */
     toggle(): void;
-    /** Ctrl+S: hides a docked sidebar, and docks a floating or hidden one. */
-    toggleFromShortcut(): void;
+    /** Shows the sidebar after switching Spaces with a keyboard shortcut. */
+    revealForSpaceShortcut(): void;
 }
 
 /** A folder whose icon or colour is being chosen, in a popover beside its row. */
@@ -173,7 +173,12 @@ export class WindowSidebar {
 
     /** Hides a docked sidebar, or docks a floating or hidden one, as Ctrl+S does. */
     public togglePresentation(): void {
-        this.morph.current?.toggleFromShortcut();
+        this.morph.current?.toggle();
+    }
+
+    /** Shows the sidebar temporarily after a Space shortcut, if enabled. */
+    public revealForSpaceShortcut(): void {
+        this.morph.current?.revealForSpaceShortcut();
     }
 
     // #endregion

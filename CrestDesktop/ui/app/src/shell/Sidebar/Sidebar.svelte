@@ -54,6 +54,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { CommonListsButton, UtilityFan } from "../../utilities/CommonLists";
     import UtilityList from "../../utilities/UtilityList.svelte";
+    import { ChromeBarTransition } from "../ChromeBarTransition";
     import ChromeButton from "../ChromeButton.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
     import NavigationButtons from "../NavigationButtons.svelte";
@@ -448,13 +449,13 @@
         <div class="space-pages"><div class="space-page">{@render renderPage(space, true)}</div></div>
     {/if}
     {#if !practice && showsNavigation}
-        <div class="sidebar-toolbar">
+        <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
             <span class="window-drag"></span>
             <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
         </div>
     {/if}
     {#if !practice && addressInSidebar && !model.utilities?.surface}
-        <div class="address-area">
+        <div class="address-area" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
             <PageAddress {session} menus={model.menus.presenter} {browsing} {space} {page} tab={model.shownTab} />
         </div>
     {/if}

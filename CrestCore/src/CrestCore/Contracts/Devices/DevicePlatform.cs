@@ -363,7 +363,7 @@ public sealed class DevicePlatform {
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
             supportsWidgets: false,
-            revealsOnSpaceShortcut: false,
+            revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: false,
             shapesCorners: false,
             holdsToPreviewTabs: false),

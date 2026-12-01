@@ -55,17 +55,6 @@ export class DesignStylesheet {
             result[`${prefix}-digits`] = role.tabular ? "tabular-nums" : "normal";
         }
         this.surfaceVariables(result);
-        // The floating sidebar's slides, which its stylesheet runs as transitions.
-        for (const [name, spring] of [
-            ["reveal", this.tokens.motion.sidebarReveal],
-            ["retreat", this.tokens.motion.sidebarRetreat],
-        ] as const) {
-            const { duration, easing } = SpringMotion.easing(spring);
-            result[`--crest-sidebar-${name}-duration`] = `${duration}ms`;
-            result[`--crest-sidebar-${name}-easing`] = easing;
-        }
-        result["--crest-sidebar-dressing-in"] = `${this.tokens.motion.sidebarDrawer.visualDuration * 1000}ms`;
-        result["--crest-sidebar-dressing-out"] = `${this.tokens.motion.sidebarDockAttachment.visualDuration * 1000}ms`;
         // Rows making room for a lift, which the stylesheet runs as transitions.
         const dragSource = SpringMotion.easing(this.tokens.motion.dragSource);
         result["--crest-drag-source-duration"] = `${dragSource.duration}ms`;

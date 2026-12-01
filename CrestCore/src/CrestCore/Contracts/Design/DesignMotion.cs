@@ -14,6 +14,9 @@ public sealed class DesignMotion {
     /// which sidebar-slide motions scale from `AppearanceNumber.SidebarSlideLength`.
     public const int SidebarSlideStandardMilliseconds = 180;
 
+    /// The hold before a keyboard Space change lets an undocked sidebar retreat.
+    public const int SpaceShortcutSidebarHoldMilliseconds = 1200;
+
     /// Default bounce of SwiftUI's snappy spring preset.
     public const double SnappyBounce = 0.15;
 
@@ -188,6 +191,11 @@ public sealed class DesignMotion {
     public static readonly DesignMotion GuideStage = new(
         name: "guideStage", durationMilliseconds: 550, bounce: 0.1);
 
+    /// The edge strip stays visible briefly while its width is adjusted, then fades.
+    public static readonly DesignMotion SidebarRevealZonePreview = new(
+        name: "sidebarRevealZonePreview", durationMilliseconds: 2500, ease: DesignMotionEase.EaseOut,
+        delayMilliseconds: 500);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -195,7 +203,7 @@ public sealed class DesignMotion {
         SidebarRetreat, TabPreview, Toolbar, FeedbackPresentation, Dismissal, Disclosure, SpaceSwipe, ScrollAlignment,
         StyleChange, PeekEntrance, DesktopPeekEntrance, PeekDismissal, Palette, ContentReveal, AddressSwapOut,
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
-        OnboardingHandOver, SetupChips, GuideChapter, GuideStage
+        OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview
     ];
 
     #endregion

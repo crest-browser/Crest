@@ -63,8 +63,8 @@
     onpointerdown={(event) => model.begin(event)}
     onpointermove={(event) => model.move(event)}
     onpointerup={(event) => model.finish(event)}
-    onpointercancel={(event) => model.finish(event)}
-    onlostpointercapture={(event) => model.finish(event)}
+    onpointercancel={(event) => model.cancel(event)}
+    onlostpointercapture={(event) => model.cancel(event)}
     onkeydown={(event) => model.keyDown(event)}
     onmouseleave={onLeave}
 >

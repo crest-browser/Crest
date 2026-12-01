@@ -22697,6 +22697,7 @@ struct DesignLayout: Hashable, Sendable {
 struct DesignMotion: Hashable, Sendable {
     static let entranceScale = 0.8
     static let sidebarSlideStandardMilliseconds = 180
+    static let spaceShortcutSidebarHoldMilliseconds = 1200
     static let snappyBounce = 0.15
     static let smoothBounce = 0
 
@@ -23107,6 +23108,15 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let sidebarRevealZonePreview = DesignMotion(
+        tag: 42,
+        name: "sidebarRevealZonePreview",
+        durationMilliseconds: 2500,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: 500,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23150,7 +23160,8 @@ struct DesignMotion: Hashable, Sendable {
         onboardingHandOver,
         setupChips,
         guideChapter,
-        guideStage
+        guideStage,
+        sidebarRevealZonePreview
     ]
 
     static func named(_ name: String?) -> DesignMotion? {

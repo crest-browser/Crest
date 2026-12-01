@@ -2,9 +2,8 @@ import { FollowedStore } from "../core/FollowedStore";
 
 /**
  * Coordinates when page cards take changes of size at once rather than
- * animating into them. As the sidebar takes its seat or leaves it, the page's
- * edge follows the sidebar's each frame, so a card's own layout animation stays
- * out of it until the frame after next once released.
+ * animating into them. The page's own layout animation stays out of the
+ * sidebar's reservation changes until the frame after next once released.
  */
 export class CardSnapHold {
     // #region Static Variables

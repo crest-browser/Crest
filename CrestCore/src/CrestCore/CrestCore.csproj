@@ -7,6 +7,7 @@
     <!-- Storage tests read and fault the session file through the core's own
          connection, and history tests walk visits against a small history limit. -->
     <InternalsVisibleTo Include="CrestCore.Tests" />
+    <InternalsVisibleTo Include="CrestCore.Native" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\ContentBridges\*.js" LogicalName="CrestCore.Resources.ContentBridges.%(Filename)%(Extension)" />

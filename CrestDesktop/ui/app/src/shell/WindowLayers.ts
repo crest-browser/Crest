@@ -53,7 +53,12 @@ export class WindowLayers {
 
     /** Whether one toolbar serves this Space's entire page area. */
     public get showsPageToolbar(): boolean {
-        return this.layout.topAddress && this.projection.cards.tabIds.length < 2 && !this.peek.coversToolbar;
+        return this.hasWindowAddress && !this.peek.coversToolbar;
+    }
+
+    /** Whether the top address bar shares the title band with the window controls. */
+    public get hasWindowAddress(): boolean {
+        return this.layout.topAddress && this.projection.cards.tabIds.length < 2;
     }
 
     // #endregion

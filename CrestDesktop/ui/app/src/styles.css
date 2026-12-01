@@ -24,10 +24,7 @@
     --crest-secondary-ink: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
     --crest-divider: light-dark(var(--crest-line-light), var(--crest-line-dark));
     --crest-space-secondary-opacity: 0.85;
-    /* The page card as the Mac frames it: an 8-point frame and a 1.5-point
-     seam around the page, so the page stands 9.5 from the window's edges
-     and the seam alone from a docked sidebar. Its corner is the window's
-     corner less the frame, and the seam less again: 6.5 on the Mac. */
+    /* BrowserChromeAppearance's frame plus the page's brand seam. */
     --window-inset: 9.5px;
     --sidebar-gap: 1.5px;
     --page-seam: 1.5px;
@@ -103,19 +100,30 @@ button {
 
 /* The window: the Space's banner behind the sidebar and the page card. */
 .browser-window {
+    --sidebar-card-inset: 7px;
+    --sidebar-card-radius: 18px;
+    --sidebar-card-top: var(--sidebar-card-inset);
     position: relative;
     isolation: isolate;
     height: 100%;
     display: grid;
-    grid-template-columns: var(--sidebar-width) 1fr;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     gap: var(--window-inset) var(--sidebar-gap);
     padding: var(--window-inset) var(--window-inset) var(--window-inset) 0;
 }
 
-/* A maximized or full-screen window has no corner for the card to follow,
-   so the card keeps Crest's own 13, less the seam, as the Mac's does. */
-.browser-window.cornerless {
-    --page-corner: 11.5px;
+.browser-window.main-chrome {
+    --page-inner-corner: max(0px, calc(var(--page-corner) - var(--page-seam)));
+    --sidebar-retreat-edge: max(
+        0px,
+        calc(var(--sidebar-card-inset) + var(--sidebar-width) + var(--sidebar-retreat-margin) - var(--window-inset))
+    );
+    --sidebar-retreat-left: var(--sidebar-retreat-edge);
+    --sidebar-retreat-right: 0px;
+}
+
+.browser-window.main-chrome.top-address {
+    --sidebar-card-top: 52px;
 }
 
 /* The title bar is the interface's: the window's banner around the sidebar
@@ -295,7 +303,7 @@ button {
     position: absolute;
     inset: 0;
     display: grid;
-    padding: 0 var(--window-inset) var(--window-inset);
+    padding: var(--page-seam) var(--window-inset) var(--window-inset);
 }
 
 .browser-window:not(.with-title-bar) .space-content-page {
@@ -764,8 +772,8 @@ button {
     padding-top: var(--overlay-frame);
 }
 
-.browser-window.top-address .space-content-page:not(:has(.page-columns.several)),
-.browser-window.top-address:has(.page-address-toolbar:not(.split-address-toolbar)) .space-content-overlay {
+.browser-window.window-address:not(.with-title-bar) .space-content-page:not(:has(.page-columns.several)),
+.browser-window.window-address:not(.with-title-bar) .space-content-overlay {
     padding-top: 52px;
 }
 
@@ -994,191 +1002,106 @@ button {
     }
 }
 
-.browser-window.sidebar-floating,
-.browser-window.sidebar-collapsed {
-    grid-template-columns: 0 1fr;
+.browser-window.main-chrome:not(.sidebar-reserved) {
+    grid-template-columns: 0 minmax(0, 1fr);
     column-gap: 0;
     padding-left: var(--window-inset);
 }
 
-.sidebar-slot.floating,
-.sidebar-slot.collapsed {
-    position: absolute;
-    z-index: 4;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: 7px;
-    width: var(--sidebar-width);
-    padding-top: var(--crest-space-small);
-    border-radius: 18px;
-    overflow: hidden;
-    isolation: isolate;
-    /* Out over the page on the Mac's spring for it, and back on its retreat's
-     (D02). */
-    transition: transform calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1))
-        var(--crest-sidebar-reveal-easing) var(--sidebar-hover-pickup);
+.sidebar-slot.docked {
+    grid-column: 1;
+    grid-row: -2;
+    margin-top: calc(-1 * var(--title-bar-height, var(--window-inset)));
+    padding-top: var(--title-bar-height, var(--window-inset));
 }
 
-.sidebar-slot.collapsed {
-    transform: translateX(calc(-100% - 21px));
-    transition: transform calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1))
-        var(--crest-sidebar-retreat-easing) var(--sidebar-hover-pickup);
-}
-
-/* The floating card's shadow, beside the card rather than on it, since the
-   card clips what it holds: on a layer of its own it slides with the card,
-   and fades as the card retreats, and as the sidebar leaves its seat or
-   takes it, without the card painting again. */
+.sidebar-slot:is(.floating, .collapsed),
 .sidebar-card-shadow {
     position: absolute;
-    z-index: 3;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: 7px;
+    top: var(--sidebar-card-top);
+    bottom: var(--sidebar-card-inset);
+    left: var(--sidebar-card-inset);
     width: var(--sidebar-width);
-    border-radius: 18px;
+    border-radius: var(--sidebar-card-radius);
+}
+
+.sidebar-slot:is(.floating, .collapsed) {
+    z-index: 4;
+    padding-top: max(0px, calc(var(--title-bar-height, 0px) - var(--sidebar-card-top)));
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.sidebar-slot.collapsed,
+.sidebar-card-shadow.collapsed {
+    transform: translateX(calc(-100% - 2 * var(--sidebar-card-inset)));
+}
+
+.sidebar-card-shadow {
+    z-index: 3;
     box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
     pointer-events: none;
     -webkit-app-region: initial;
-    will-change: transform, opacity;
-    transition:
-        transform calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1))
-            var(--crest-sidebar-reveal-easing) var(--sidebar-hover-pickup),
-        opacity calc(var(--crest-sidebar-reveal-duration) * var(--sidebar-motion-factor, 1)) ease-out
-            var(--sidebar-hover-pickup);
 }
 
-.sidebar-card-shadow.collapsed {
-    transform: translateX(calc(-100% - 21px));
-    opacity: 0;
-    transition:
-        transform calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1))
-            var(--crest-sidebar-retreat-easing) var(--sidebar-hover-pickup),
-        opacity calc(var(--crest-sidebar-retreat-duration) * var(--sidebar-motion-factor, 1)) ease-out
-            var(--sidebar-hover-pickup);
+.sidebar-card-shadow.docked {
+    top: 0;
+    bottom: var(--window-inset);
+    left: 0;
 }
 
-/* Leaving its seat, the sidebar becomes the card where it stands: the card's
-   shadow, backdrop, sheen and edge come in over the morph. Taking its seat,
-   they go over the last step into the column. Coming in, nothing holds the
-   last frame, which would hold the shadow over the card's own fade as it
-   retreats. */
-.sidebar-card-shadow.dressing-in,
-.sidebar-slot.dressing-in > .space-banner,
-.sidebar-slot.dressing-in > .sidebar-card-sheen,
-.sidebar-slot.dressing-in::after {
-    animation: sidebar-dressing-in calc(var(--crest-sidebar-dressing-in) * var(--sidebar-motion-factor, 1)) ease-out
-        backwards;
-}
-
-.sidebar-card-shadow.dressing-out,
-.sidebar-slot.dressing-out > .space-banner,
-.sidebar-slot.dressing-out > .sidebar-card-sheen {
-    animation: sidebar-dressing-out calc(var(--crest-sidebar-dressing-out) * var(--sidebar-motion-factor, 1)) ease-out
-        forwards;
-}
-
-.sidebar-slot.docked.dressing-out {
-    border-radius: 18px;
-    overflow: hidden;
+.sidebar-slot.morphing {
+    z-index: 4;
     isolation: isolate;
 }
 
-/* Taking its seat, the card's edge goes with the rest of its dressing. */
-.sidebar-slot.docked.dressing-out::after {
-    content: "";
+.sidebar-card-dressing,
+.sidebar-card-border {
     position: absolute;
     inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 0.75px var(--surface-border);
+    border-radius: var(--sidebar-card-radius);
     pointer-events: none;
-    animation: sidebar-dressing-out calc(var(--crest-sidebar-dressing-out) * var(--sidebar-motion-factor, 1)) ease-out
-        forwards;
 }
 
-/* While it morphs, the sidebar stands over the page, which moves beside it
-   or beneath it (SidebarSlot.svelte). */
-.sidebar-slot.morphing {
-    z-index: 4;
+.sidebar-card-dressing {
+    z-index: -1;
+    isolation: isolate;
+    overflow: hidden;
+    background: light-dark(var(--crest-cream), var(--crest-cinder));
 }
 
-/* Docked, the card's dressing waits unseen on layers of its own, which the
-   compositor keeps drawn. */
-.sidebar-slot > .space-banner,
-.sidebar-slot > .sidebar-card-sheen {
-    will-change: opacity;
+.sidebar-card-border {
+    z-index: 1;
+    box-shadow: inset 0 0 0 0.75px rgb(var(--primary-rgb) / 0.2);
 }
 
-.sidebar-slot.docked > .space-banner,
-.sidebar-slot.docked > .sidebar-card-sheen,
-.sidebar-card-shadow.docked {
+.sidebar-slot.docked > .sidebar-card-dressing,
+.sidebar-slot.docked > .sidebar-card-border,
+.sidebar-card-shadow.docked,
+.sidebar-card-shadow.collapsed {
     opacity: 0;
-}
-
-@keyframes sidebar-dressing-in {
-    from {
-        opacity: 0;
-    }
-}
-
-@keyframes sidebar-dressing-out {
-    from {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
-    }
-}
-
-/* The card's edge, drawn over what it holds. */
-.sidebar-slot.floating::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 0.75px var(--surface-border);
-    pointer-events: none;
-}
-
-.browser-window.reads-light .sidebar-slot.floating::after,
-.browser-window.reads-light .sidebar-slot.docked.dressing-out::after {
-    box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 0.2);
-}
-
-.browser-window.reads-dark .sidebar-slot.floating::after,
-.browser-window.reads-dark .sidebar-slot.docked.dressing-out::after {
-    box-shadow: inset 0 0 0 0.75px rgb(0 0 0 / 0.2);
 }
 
 /* Light from the top leading corner and shade toward the bottom trailing one. */
 .sidebar-card-sheen {
     position: absolute;
     inset: 0;
-    z-index: -1;
     background: linear-gradient(135deg, rgb(255 255 255 / 0.055), transparent 50%, rgb(0 0 0 / 0.09));
 }
 
-/* Beside a floating card on the page's side: the pointer may stray this far
-   before the card goes. */
-.sidebar-retreat-margin {
+/* The embedded page gets mouse movement in its own renderer. Catch the
+   first move past the card within the page row, under the row's notices. */
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
+        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
+    )
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
+    content: "";
     position: absolute;
-    z-index: 4;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
-    left: calc(7px + var(--sidebar-width));
-    -webkit-app-region: no-drag;
-}
-
-.sidebar-retreat-zone {
-    left: var(--retreat-edge);
-    position: absolute;
-    z-index: 3;
-    top: var(--title-bar-height, 0px);
-    right: 0;
-    bottom: 0;
-    -webkit-app-region: no-drag;
+    z-index: 2;
+    inset: 0 var(--sidebar-retreat-right) 0 var(--sidebar-retreat-left);
+    -webkit-app-region: initial;
 }
 
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
@@ -1198,8 +1121,8 @@ button {
 
 .sidebar-resize-handle.floating {
     z-index: 5;
-    top: var(--title-bar-height, 7px);
-    bottom: 7px;
+    top: var(--sidebar-card-top);
+    bottom: var(--sidebar-card-inset);
 }
 
 .sidebar-resize-indicator {
@@ -1208,7 +1131,6 @@ button {
     border-radius: 1px;
     background: var(--fg);
     opacity: 0;
-    transition: opacity 100ms ease-in-out;
 }
 
 .sidebar-resize-handle.active .sidebar-resize-indicator,
@@ -1250,24 +1172,25 @@ button {
     -webkit-app-region: no-drag;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .sidebar-slot.floating,
-    .sidebar-slot.collapsed,
-    .sidebar-card-shadow,
-    .sidebar-card-shadow.collapsed {
-        transition: none;
-    }
+.sidebar-reveal-preview {
+    z-index: 4;
+    opacity: 0;
+    pointer-events: none;
+    -webkit-app-region: initial;
+    background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
 }
 
 /* The contents keep their reading order on either side. Only the drawer, its
    hit regions, and the grid column it gives the page change edges. */
 .browser-window.sidebar-right {
+    --sidebar-retreat-left: 0px;
+    --sidebar-retreat-right: var(--sidebar-retreat-edge);
     grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
     padding-left: var(--window-inset);
     padding-right: 0;
 }
 
-.browser-window.sidebar-right:is(.sidebar-floating, .sidebar-collapsed) {
+.browser-window.main-chrome.sidebar-right:not(.sidebar-reserved) {
     grid-template-columns: minmax(0, 1fr) 0;
     padding-right: var(--window-inset);
 }
@@ -1283,19 +1206,15 @@ button {
 .sidebar-right .sidebar-slot:is(.floating, .collapsed),
 .sidebar-right .sidebar-card-shadow {
     left: auto;
-    right: 7px;
+    right: var(--sidebar-card-inset);
+}
+.sidebar-right .sidebar-card-shadow.docked {
+    left: auto;
+    right: 0;
 }
 .sidebar-right .sidebar-slot.collapsed,
 .sidebar-right .sidebar-card-shadow.collapsed {
-    transform: translateX(calc(100% + 21px));
-}
-.sidebar-right .sidebar-retreat-margin {
-    left: auto;
-    right: calc(7px + var(--sidebar-width));
-}
-.sidebar-right .sidebar-retreat-zone {
-    left: 0;
-    right: var(--retreat-edge);
+    transform: translateX(calc(100% + 2 * var(--sidebar-card-inset)));
 }
 .sidebar-right .sidebar-edge,
 .sidebar-right .sidebar-card-region {
@@ -1346,6 +1265,18 @@ button {
     padding-top: 0;
 }
 
+.browser-window.main-chrome.with-title-bar {
+    --title-bar-height: 48px;
+}
+
+.browser-window.main-chrome.with-title-bar.window-address {
+    --title-bar-height: 52px;
+}
+
+.main-chrome .title-bar {
+    position: relative;
+}
+
 .title-bar {
     grid-column: 1 / -1;
     grid-row: 1;
@@ -1359,8 +1290,47 @@ button {
 
 /* A sidebar docked on the right takes the window's right inset away, so the
    title bar already reaches the corner. */
-.browser-window.sidebar-right.sidebar-docked .title-bar {
+.browser-window.sidebar-right.sidebar-reserved .title-bar {
     margin-inline-end: 0;
+}
+
+.main-chrome:not(.sidebar-reserved) .title-bar,
+.main-chrome.sidebar-right .title-bar {
+    margin-inline-start: calc(-1 * var(--window-inset));
+}
+
+.main-chrome .title-bar-navigation {
+    width: calc(var(--sidebar-width) - var(--crest-space-small) - 28px);
+}
+
+.main-chrome.sidebar-right .title-bar-navigation {
+    order: 1;
+    width: auto;
+}
+
+.main-chrome .title-bar-leading {
+    margin-inline-end: 0;
+}
+
+.main-chrome .title-bar-leading,
+.title-bar-navigation-buttons {
+    position: relative;
+    z-index: 5;
+}
+
+.title-bar-navigation-buttons {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+}
+
+.title-bar .window-controls {
+    order: 2;
+}
+
+.title-bar .window-address-toolbar {
+    inset-inline: calc(28px + var(--crest-space-small)) calc(3 * 46px);
+    z-index: 5;
 }
 
 .title-bar button {
@@ -3962,7 +3932,7 @@ button {
 .page-card {
     position: relative;
     min-width: 0;
-    border-radius: var(--page-corner);
+    border-radius: var(--page-inner-corner, var(--page-corner));
     overflow: hidden;
     isolation: isolate;
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
@@ -3971,6 +3941,25 @@ button {
     outline-offset: calc(var(--page-seam) - 0.5px);
     box-shadow: 0 2px 14px var(--page-seam) rgb(0 0 0 / 0.11);
     transition: outline-color 100ms ease-in-out;
+}
+
+.browser-window.borderless .page-card {
+    box-shadow: none;
+}
+
+.browser-window.borderless .page-columns:not(.several) .page-card {
+    outline: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .browser-window .page-card,
+    .sidebar-card-shadow {
+        box-shadow: none;
+    }
+
+    .sidebar-card-sheen {
+        visibility: hidden;
+    }
 }
 
 /* In a Split View the card the window's chrome speaks for wears a 2-point
@@ -3990,7 +3979,7 @@ button {
     position: absolute;
     inset: 1px;
     z-index: -1;
-    border-radius: calc(var(--page-corner) - 1px);
+    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
     background: rgb(255 255 255);
 }
 

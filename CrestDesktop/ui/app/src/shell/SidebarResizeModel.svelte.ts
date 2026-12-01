@@ -2,6 +2,7 @@ import { SidebarChromeLabel } from "@crest/contracts";
 
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { SpecialKey } from "../core/SpecialKey";
+import { CardSnapHold } from "./CardSnapHold";
 import { PageResizeHold } from "./PageResizeHold";
 import { PointerHold } from "./PointerHold";
 import { SidebarLayout } from "./SidebarLayout";
@@ -107,16 +108,33 @@ export class SidebarResizeModel {
     /** Updates the sidebar width as the captured pointer moves. */
     public move(event: PointerEvent): void {
         if (this.draggingPointerId === null || event.pointerId !== this.draggingPointerId) return;
-        const direction = this.appearance.current.sidebarOnRight ? -1 : 1;
-        this.resize(this.dragStartWidth + (event.clientX - this.dragStartX) * direction);
+        this.resizeAt(event.clientX);
     }
 
-    /** Ends the active drag when the capturing pointer lifts, cancels, or loses capture. */
+    private resizeAt(x: number): void {
+        const direction = this.appearance.current.sidebarOnRight ? -1 : 1;
+        this.resize(this.dragStartWidth + (x - this.dragStartX) * direction);
+    }
+
+    /** Takes the pointer's final position before saving the width. */
     public finish(event: PointerEvent): void {
         if (this.draggingPointerId === null || event.pointerId !== this.draggingPointerId) return;
+        this.resizeAt(event.clientX);
+        this.endDrag();
+    }
+
+    /** Settles the last width when the system cancels or takes pointer capture away. */
+    public cancel(event: PointerEvent): void {
+        if (this.draggingPointerId === null || event.pointerId !== this.draggingPointerId) return;
+        this.endDrag();
+    }
+
+    private endDrag(): void {
+        const releaseCards = CardSnapHold.shared.take();
         this.releaseDrag();
         this.active = false;
         this.target.end(this.latest);
+        releaseCards();
     }
 
     /** Steps the sidebar width on left or right arrow keys. */
@@ -151,8 +169,7 @@ export class SidebarResizeModel {
 
     private dispose(): void {
         if (this.draggingPointerId === null) return;
-        this.releaseDrag();
-        this.target.end(this.latest);
+        this.endDrag();
     }
 
     // #endregion
