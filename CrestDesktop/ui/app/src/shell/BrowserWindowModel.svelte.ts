@@ -235,7 +235,7 @@ export class BrowserWindowModel implements CardHost {
         const clearUndo = new ClearUndo(opened);
         const modifiers = new HeldModifiers();
         const windowQuestions = new WindowQuestions(opened);
-        const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions, clearUndo);
+        const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
         const utilities = new UtilityPresentation(opened);
         const windowSettings = new WindowSettings(opened, contents);
         const windowPeek = new WindowPeek(opened, contents);

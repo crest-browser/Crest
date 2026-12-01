@@ -65,18 +65,10 @@ export class Quitting {
      */
     public async closeLastWindow(): Promise<void> {
         const shell = this.session.shell;
-        if (!shell || this.underway) return;
-        this.underway = true;
-        void shell.holdClose();
-        const holding = setInterval(() => void shell.holdClose(), Quitting.holdInterval);
-        let allowed = false;
-        try {
-            allowed = await this.ask();
-        } finally {
-            clearInterval(holding);
-            this.underway = false;
-        }
-        await (allowed ? shell.quit() : shell.cancelClose());
+        if (!shell) return;
+        // The shell has a close to hold only after the native close arrives.
+        await shell.holdClose();
+        await this.quit();
     }
 
     /**
@@ -88,13 +80,21 @@ export class Quitting {
         const shell = this.session.shell;
         if (!shell || this.underway) return;
         this.underway = true;
-        let allowed = false;
+        const holding = setInterval(() => void shell.holdClose().catch(() => undefined), Quitting.holdInterval);
+        let quitSent = false;
         try {
-            allowed = await this.ask();
+            if (await this.ask()) {
+                await shell.quit();
+                quitSent = true;
+            }
         } finally {
-            this.underway = false;
+            clearInterval(holding);
+            try {
+                if (!quitSent) await shell.cancelClose();
+            } finally {
+                this.underway = false;
+            }
         }
-        if (allowed) await shell.quit();
     }
 
     /** Asks the person where they chose to be asked, then the core; answers whether Crest may quit. */

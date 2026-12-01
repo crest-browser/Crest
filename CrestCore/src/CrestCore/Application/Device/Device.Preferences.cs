@@ -52,6 +52,20 @@ internal sealed partial class Device {
         }
     }
 
+    /// The workspace that owns the app preferences followed by `workspace`.
+    internal Guid AppPreferenceOwner(NativeSessionAuthority workspace) {
+        lock (gate) return workspace.Kind.KeepsAppPreferences ? workspace.WorkspaceId : persistentWorkspace ?? workspace.WorkspaceId;
+    }
+
+    /// Keeps the Space's download folder while preserving its current prompt setting.
+    internal void KeepDownloadFolder(Guid spaceId, DownloadFolder? folder, ChangeFeed changes) {
+        lock (gate) {
+            var preferences = downloads.Find(space => space.SpaceId == spaceId) ?? new(spaceId, AsksWhereToSave: false, Folder: null);
+            var revised = preferences with { Folder = folder };
+            ReviseDownloads(spaceId, revised.IsStandard ? null : revised, changes);
+        }
+    }
+
     /// Keeps where the downloads of the Space `preferences` names go, and
     /// publishes every Space's when they changed. A Space that keeps the
     /// device's Downloads folder is kept as none.

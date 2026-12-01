@@ -39,7 +39,23 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
 
     /// Commits the intent to the session of the workspace it names. An intent
     /// that asks more of the device first or afterwards adds to it.
-    internal virtual void Commit(CrestApp app, ChangeFeed changes) =>
+    internal virtual void Commit(CrestApp app, ChangeFeed changes) => CommitToWorkspace(app);
+
+    /// Commits a tab dismissal after the pages agree where the core owns
+    /// that check, and after the native authorizer elsewhere.
+    internal void CommitDismissing(CrestApp app, ChangeFeed changes, Guid windowId,
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, PlatformAction? afterDismissal = null) {
+        if (!app.Device.Platform.Tabs.PreparesTabDismissal) {
+            CommitToWorkspace(app);
+            return;
+        }
+        app.ClosePreparations.DismissTabs(app, this, windowId, targets, changes, answer => {
+            CommitToWorkspace(app);
+            if (afterDismissal is not null) answer.Publish(new PlatformActionRequested(windowId, afterDismissal));
+        });
+    }
+
+    private void CommitToWorkspace(CrestApp app) =>
         app.Device.Workspace(WorkspaceId).Handle(this, app.Clock.Now, app.Ids, app.Pages);
 
     #endregion
