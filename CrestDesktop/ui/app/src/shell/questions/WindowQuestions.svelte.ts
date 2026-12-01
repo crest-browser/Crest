@@ -9,6 +9,7 @@ import type { WindowQuestion } from "./WindowQuestion";
 
 /** What the core asks in the window's sheet (`WindowPrompts`): the question it shows there now, or null. */
 export interface PromptedQuestions {
+    readonly prioritySheet: SheetQuestion | null;
     readonly sheet: SheetQuestion | null;
 }
 
@@ -49,6 +50,8 @@ export class WindowQuestions {
 
     /** The question the sheet shows, or null while none waits or the one asked no longer applies. */
     public get current(): SheetQuestion | null {
+        const priority = this.prompted?.prioritySheet;
+        if (priority) return priority;
         const asked = this.asked;
         if (asked && !asked.isMoot) return asked;
         return this.prompted?.sheet ?? null;
@@ -93,7 +96,7 @@ export class WindowQuestions {
 
     /** Shows `question`, in place of any question showing. */
     public ask(question: WindowQuestion): void {
-        if (!question.isMoot) this.transfer(question);
+        if (!question.isMoot && !this.prompted?.prioritySheet) this.transfer(question);
         this.asked = question;
     }
 

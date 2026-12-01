@@ -76,14 +76,17 @@ export class WindowPrompts implements PromptedQuestions {
         return this.places.reviews[0] ?? null;
     }
 
+    /** The quit question, which can interrupt a sheet the person opened. */
+    public get prioritySheet(): SheetQuestion | null {
+        return this.quitting.sheet;
+    }
+
     /**
      * The question the window's sheet asks now: one quitting asks, an
      * extension's removal the person asked for, or else the oldest listed
      * prompt, either of the last not already answered here.
      */
     public get sheet(): SheetQuestion | null {
-        const quitting = this.quitting.sheet;
-        if (quitting) return quitting;
         const removal = this.removal.sheet;
         if (removal && !this.answering.has(removal.key)) return removal;
         return this.places.sheets.find((question) => !this.answering.has(question.key)) ?? null;

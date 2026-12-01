@@ -122,7 +122,7 @@ export class Quitting {
     private async confirms(): Promise<boolean> {
         const { core, workspaceId } = this.session;
         const preferences = await core.query(AppPreferencesOf({ workspaceId })).catch(() => null);
-        return preferences?.confirmsQuit ?? false;
+        return preferences?.confirmsQuit ?? true;
     }
 
     // #endregion
