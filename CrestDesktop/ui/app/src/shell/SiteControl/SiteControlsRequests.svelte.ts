@@ -1,4 +1,4 @@
-import type { CopiedLink } from "@crest/contracts";
+import type { CopiedLink, SiteControlTarget } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 
@@ -6,7 +6,7 @@ import type { Session } from "../../Session";
 
 /** Site Controls asked to open on a page's QR code. */
 export interface QrCodeRequest {
-    readonly pageId: string;
+    readonly target: SiteControlTarget;
     readonly link: CopiedLink;
 }
 
@@ -47,17 +47,17 @@ export class SiteControlsRequests {
 
     // #region Actions - Requests
 
-    /** Asks the Site Controls of the page `pageId` names to show `link` as a QR code. */
-    public showQrCode(pageId: string, link: CopiedLink): void {
-        this.qrCode = { pageId, link };
+    /** Asks Site Controls to show the captured document's link as a QR code. */
+    public showQrCode(target: SiteControlTarget, link: CopiedLink): void {
+        this.qrCode = { target, link };
     }
 
     /** The QR code asked for the page `pageId` names, which this takes, or null. */
-    public takeQrCode(pageId: string): CopiedLink | null {
+    public takeQrCode(pageId: string): QrCodeRequest | null {
         const request = this.qrCode;
-        if (request?.pageId !== pageId) return null;
+        if (request?.target.pageId !== pageId) return null;
         this.qrCode = null;
-        return request.link;
+        return request;
     }
 
     // #endregion

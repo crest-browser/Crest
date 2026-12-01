@@ -39,7 +39,7 @@
     {#if code}
         <div class="card">
             <svg
-                viewBox="0 0 {code.size} {code.size}"
+                viewBox="-4 -4 {code.size + 8} {code.size + 8}"
                 width="180"
                 height="180"
                 role="img"

@@ -23,6 +23,7 @@ import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -296,7 +297,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
-        this.parts.siteControls.showQrCode(action.pageId, action.link);
+        const page = this.session.core.state.pages.get(action.pageId);
+        const target = page && AcceptedSiteAction.targetFor(page);
+        if (target) this.parts.siteControls.showQrCode(target, action.link);
     }
 
     public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {

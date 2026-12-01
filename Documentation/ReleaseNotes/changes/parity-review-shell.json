@@ -95,6 +95,22 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-site-controls-qr-margin",
+      "category": "fixed",
+      "message": "QR codes in Site Controls have a clear margin to help a camera scan them.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-site-controls-current-qr",
+      "category": "fixed",
+      "message": "Site Controls displays the QR code for the document you asked to share and clears it after navigation.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }
