@@ -31,6 +31,21 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([new CloseReady(request, Allowed: false)], app.Drain());
     }
 
+    [Fact]
+    public void CancelingAWindowQuitDoesNotLetAnOldEngineReplyApproveTheNextQuit() {
+        var (app, engine, _, page, _, window, _, _) = LivePage();
+        using var disposal = app;
+        app.Send(new PrepareToQuit(window));
+        Assert.Equal([new CloseReady(window, Allowed: false)], app.Send(new CancelQuitPreparation(window)));
+        Assert.Equal(new ClosePreparationUnderway(window), Refusal(app, new PrepareToQuit(window)));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Empty(app.Drain());
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Equal([new CloseReady(window, Allowed: true)], app.Drain());
+    }
+
     /// Where questions are answered only through windows, as on Windows,
     /// whether to quit with downloads in progress is the device's question:
     /// a bare answer is refused, and any open window answers it.

@@ -4627,6 +4627,10 @@ struct CancelExtensionReview: Intent, Equatable, Sendable {
 struct CancelImportRead: Intent, SetupFlowIntent, Equatable, Sendable {
 }
 
+struct CancelQuitPreparation: Intent, CloseIntent, Equatable, Sendable {
+    let requestID: UUID
+}
+
 struct CannotBecomeGroup: Equatable, Sendable {
     let folderID: UUID
 }
@@ -5059,6 +5063,10 @@ struct ClosePrivateBrowsing: Equatable, Sendable {
     let workspaceID: UUID
 }
 
+struct ClosePrivateWindowWorkspace: Intent, Equatable, Sendable {
+    let windowID: UUID
+}
+
 struct CloseReady: CoreChange, Equatable, Sendable {
     let requestID: UUID
     let allowed: Bool
@@ -5293,6 +5301,11 @@ struct CommitPalettePick: Intent, Equatable, Sendable {
     let target: PalettePickTarget
     let opening: PaletteOpening
     let remember: RememberPalettePick?
+}
+
+struct CompleteOfferedWindow: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
 }
 
 struct ConfigureCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
@@ -8971,9 +8984,20 @@ struct OpenPrivateWindow: Equatable, Sendable {
     let initialURL: String?
 }
 
+struct OpenPrivateWindowWorkspace: Intent, Equatable, Sendable {
+    let windowID: UUID
+}
+
 struct OpenQuickWindow: Equatable, Sendable {
     let spaceID: UUID?
     let initialURL: String?
+}
+
+struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
+    let shellWindowID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let windowID: UUID
 }
 
 struct OpenSettings: Equatable, Sendable {
@@ -10485,6 +10509,11 @@ struct ReleaseNotesDue: CoreChange, Equatable, Sendable {
 struct ReleasePage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let keepsState: Bool
+}
+
+struct ReleaseQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
 }
 
 struct ReloadHostPage: Equatable, Sendable {

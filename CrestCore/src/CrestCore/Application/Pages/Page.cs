@@ -47,6 +47,10 @@ internal sealed class Page {
     /// The desktop shell's handoff for this page, while the Quick Window
     /// owns it or is waiting for it. Shared read models handle adoption directly.
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
+    internal Guid? QuickWindowFrameId { get; set; }
+    internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
+    internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
+    internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
 
     /// Whether another page opened this one: a script's window, a link to a
     /// new tab or window, a link the person followed into a new tab, Peek or
