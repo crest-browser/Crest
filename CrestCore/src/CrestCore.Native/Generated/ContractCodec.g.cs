@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x7f, 0x44, 0x3c, 0xbd, 0xac, 0xf9, 0x56, 0xa0, 0x31, 0x1e, 0x34, 0x0c, 0x0b, 0xa3, 0x86, 0x2f, 0xc9, 0x05, 0x27, 0x4e, 0xe7, 0x6b, 0x49, 0xf6, 0xc8, 0x3a, 0x0f, 0x5f, 0xf5, 0x85, 0xef, 0x27
+        0x8c, 0x21, 0xc2, 0x05, 0x11, 0x74, 0xa8, 0xe9, 0xa5, 0xa1, 0xd5, 0x34, 0x7e, 0xc8, 0x2f, 0x85, 0x50, 0xfd, 0x4f, 0xd3, 0xb7, 0x6c, 0xd9, 0x2a, 0x6f, 0xf7, 0x01, 0x25, 0x54, 0x29, 0xcd, 0x30
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -36376,6 +36376,28 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(DesignBrandTheme.All, value));
+    }
+
+    public static DesignElevation ReadDesignElevation(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignElevation.All[reader.ReadEnum(DesignElevation.All.Count)];
+    }
+
+    public static void WriteDesignElevation(WireWriter writer, DesignElevation value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignElevation.All, value));
+    }
+
+    public static DesignGlyph ReadDesignGlyph(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignGlyph.All[reader.ReadEnum(DesignGlyph.All.Count)];
+    }
+
+    public static void WriteDesignGlyph(WireWriter writer, DesignGlyph value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignGlyph.All, value));
     }
 
     public static DesignLayout ReadDesignLayout(WireReader reader) {

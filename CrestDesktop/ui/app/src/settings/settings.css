@@ -2,36 +2,29 @@
    sidebar of its pages and the Spaces, a divider, then the chosen page's
    title over one centred column of grouped settings. */
 .settings {
-    --settings-canvas: rgb(var(--crest-canvas-light));
-    --settings-card: color-mix(in srgb, var(--settings-canvas) 97%, black);
-    --settings-ink: rgb(0 0 0 / 0.86);
-    --settings-secondary: rgb(0 0 0 / 0.5);
-    --settings-primary: 0 0 0;
-    --settings-hairline: rgb(0 0 0 / 0.1);
-    --settings-accent: rgb(var(--crest-accent-light));
-    --settings-success: rgb(47 112 66);
-    --settings-warning: rgb(138 90 8);
+    --settings-canvas: var(--crest-canvas);
+    --settings-card: var(--crest-raised-surface);
+    --settings-ink: var(--crest-display-ink);
+    --settings-secondary: var(--crest-secondary-ink);
+    --settings-primary: var(--crest-text-display-light);
+    --settings-hairline: var(--crest-divider);
+    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --settings-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
+    --settings-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
     position: absolute;
     inset: 0;
     z-index: 1;
     display: flex;
     background: var(--settings-canvas);
     color: var(--settings-ink);
-    font: 13px var(--crest-font-system);
+    font: var(--crest-type-body);
+    line-height: normal;
     text-align: start;
 }
 
 :where(:root[data-appearance="dark"]) {
     .settings {
-        --settings-canvas: rgb(var(--crest-canvas-dark));
-        --settings-card: color-mix(in srgb, var(--settings-canvas) 97%, white);
-        --settings-ink: rgb(255 255 255 / 0.9);
-        --settings-secondary: rgb(255 255 255 / 0.55);
-        --settings-primary: 255 255 255;
-        --settings-hairline: rgb(255 255 255 / 0.1);
-        --settings-accent: rgb(var(--crest-accent-dark));
-        --settings-success: rgb(134 196 142);
-        --settings-warning: rgb(236 190 92);
+        --settings-primary: var(--crest-text-display-dark);
     }
 }
 
@@ -208,9 +201,7 @@
 
 .settings-page-header h2 {
     margin: 0;
-    font-family: var(--crest-font-display);
-    font-size: 20px;
-    font-weight: var(--crest-font-display-weight);
+    font: var(--crest-type-settings-page-title);
 }
 
 .settings-page-header.space {
@@ -273,7 +264,7 @@
 }
 
 .settings-group.disabled {
-    opacity: 0.45;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 .settings-group.disabled .settings-switch:disabled,
@@ -446,7 +437,7 @@
 }
 
 .settings-switch:disabled {
-    opacity: 0.5;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 .settings-switch-knob {
@@ -573,7 +564,7 @@
 }
 
 .settings-button:disabled {
-    opacity: 0.45;
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 .settings-order {
