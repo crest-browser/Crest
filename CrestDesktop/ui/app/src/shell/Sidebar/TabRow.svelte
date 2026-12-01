@@ -173,11 +173,19 @@
             <SymbolIcon name={action.symbol} role={glyphs.rowClose} />
         </button>
     {:else}
-        <span class="row-close" aria-hidden="true"></span>
+        <span
+            class="row-close row-close-space"
+            aria-hidden="true"
+            onpointerdown={(event) => model.stopRowGesture(event)}
+        ></span>
     {/if}
 </div>
 
 <style>
+    .row-close-space {
+        pointer-events: auto;
+    }
+
     .saved-location-indicator {
         color: var(--fg-secondary);
     }

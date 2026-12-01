@@ -32,6 +32,7 @@ export class TabRowModel {
 
     /** The tab's icon in its row. */
     private static readonly iconSelector = ".tab-icon";
+    private static readonly trailingSlotSelector = ".row-close";
 
     // #endregion
 
@@ -118,6 +119,7 @@ export class TabRowModel {
      * `BrowserSidebarTabActivationButton.faviconPrimaryClick` does.
      */
     public click(event: MouseEvent): void {
+        if (this.ignoresTrailingClick(event)) return;
         const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
         if (
             onIcon &&
@@ -131,7 +133,15 @@ export class TabRowModel {
 
     /** A double-click on a saved row returns it even when its icon only selects it. */
     public doubleClick(event: MouseEvent): void {
-        if (this.showsSavedLocation) this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event);
+        if (!this.ignoresTrailingClick(event) && this.showsSavedLocation)
+            this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event);
+    }
+
+    private ignoresTrailingClick(event: MouseEvent): boolean {
+        const inSlot =
+            event.target instanceof Element && event.target.closest(TabRowModel.trailingSlotSelector) !== null;
+        const followsUnload = event.detail > 1 && this.source.sidebar?.tabControls.holdsDelete(this.source.tab.id);
+        return inSlot || !!followsUnload;
     }
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */
@@ -153,7 +163,8 @@ export class TabRowModel {
     public actionClick(event: MouseEvent, action: SidebarTabAction): void {
         this.stopRowGesture(event);
         const button = event.currentTarget;
-        if (button instanceof HTMLElement && document.activeElement === button) button.parentElement?.focus();
+        if (button instanceof HTMLElement && document.activeElement === button)
+            button.parentElement?.focus({ preventScroll: true });
         this.source.sidebar?.tabControls.press(this.source.tab.id, action);
     }
 

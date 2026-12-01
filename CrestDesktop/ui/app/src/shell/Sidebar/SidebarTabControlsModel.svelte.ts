@@ -72,7 +72,12 @@ export class SidebarTabControlsModel {
     /** The button now shown for this tab, after any hold following an unload. */
     public button(tabId: string): SidebarTabAction | null {
         const action = this.control(tabId)?.button ?? null;
-        return action === SidebarTabAction.delete && this.deleteTimers.has(tabId) ? null : action;
+        return action === SidebarTabAction.delete && this.holdsDelete(tabId) ? null : action;
+    }
+
+    /** Whether the row is still guarding the completed unload against a double-click. */
+    public holdsDelete(tabId: string): boolean {
+        return this.deleteTimers.has(tabId);
     }
 
     /** Runs the action the person saw on the button. */
