@@ -65,6 +65,24 @@ export class SidebarLiftGeometry {
         return drawn;
     }
 
+    /** Measures a folder or Space button before the core can change which Space is shown. */
+    public static joinFrame(aim: SidebarLiftAim, scope: SidebarLiftScope): DOMRect | null {
+        if (aim.spaceId)
+            return scope.sidebar?.querySelector(`[data-space="${aim.spaceId}"]`)?.getBoundingClientRect() ?? null;
+        if (aim.folderId && scope.sidebar) {
+            const page = scope.sidebar.querySelector(".space-page:not([aria-hidden])") ?? scope.sidebar;
+            const folder = SidebarLiftGeometry.landedRow(page, aim.folderId);
+            if (folder) return SidebarLiftGeometry.resting(folder);
+        }
+        return null;
+    }
+
+    /** The drawn row, including a pinned tile or an unwrapped member of a split. */
+    public static landedRow(page: Element | null, rowId: string): HTMLElement | null {
+        const row = page?.querySelector<HTMLElement>(`[data-motion-tab="${rowId}"], [data-folder="${rowId}"]`);
+        return row?.offsetParent ? row : null;
+    }
+
     /** How far `element` is drawn from its layout now by its translate, eased as far as it has. */
     private static easedShift(element: Element): number {
         const translate = getComputedStyle(element).translate;

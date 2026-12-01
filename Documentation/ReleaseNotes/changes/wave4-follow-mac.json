@@ -5,6 +5,12 @@
       "category": "improved",
       "message": "Pages that take a moment to open show a subtle Space-tinted shimmer in tabs, Quick Window, and Peek.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-sidebar-drops-glide",
+      "category": "improved",
+      "message": "Tabs, selections, and folders start moving into place as soon as you drop them in the sidebar.",
+      "platforms": ["windows"]
     }
   ]
 }

@@ -23404,6 +23404,10 @@ struct DesignMotion: Hashable, Sendable {
     static let pageLoadingCueMilliseconds = 180
     static let pageLoadingShimmerMilliseconds = 1320
     static let pageFirstPaintWaitMilliseconds = 800
+    static let sidebarLandingFirstControlX = 0.16
+    static let sidebarLandingFirstControlY = 0.72
+    static let sidebarLandingSecondControlX = 0.28
+    static let sidebarLandingSecondControlY = 1
     static let completionHoldMilliseconds = 2400
     static let completionSweepMilliseconds = 1600
     static let downloadProgressRevolutionMilliseconds = 1000
