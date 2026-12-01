@@ -22,6 +22,7 @@
 {#if model.content}
     {@const content = model.content}
     {@const waiting = model.waiting}
+    {@const qrLink = source.popover.qrLink}
     <div
         bind:this={model.element}
         class="site-control-panel"
@@ -45,12 +46,12 @@
         </svg>
         <div class="site-control-frame">
             <div class="site-control-content">
-                {#if source.popover.qrLink}
+                {#if qrLink}
                     <SiteControlQrPage
-                        link={source.popover.qrLink}
+                        link={qrLink}
                         host={content.host}
                         onBack={() => source.popover.showControls()}
-                        onCopy={() => model.actions.copyLink()}
+                        onCopy={() => model.actions.copyLink(qrLink)}
                     />
                 {:else}
                     <div class="site-control-header">

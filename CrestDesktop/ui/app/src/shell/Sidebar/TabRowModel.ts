@@ -18,6 +18,7 @@ export interface TabRowSource {
     readonly pageId: string | null;
     readonly resident: boolean;
     readonly renaming: boolean;
+    activates(event: MouseEvent): boolean;
     select(event: MouseEvent | KeyboardEvent): void;
     close(): void;
     middleClick(): void;
@@ -103,7 +104,7 @@ export class TabRowModel {
      */
     public click(event: MouseEvent): void {
         const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
-        if (onIcon && this.returnsToSavedAddress()) return;
+        if (onIcon && this.source.activates(event) && this.returnsToSavedAddress()) return;
         this.source.select(event);
     }
 

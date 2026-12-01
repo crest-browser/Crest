@@ -1,6 +1,7 @@
 import { SidebarChromeLabel } from "@crest/contracts";
 
 import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import { TabStatus } from "./TabStatus";
 import type { TabStatusMark } from "./TabStatusMark";
@@ -102,10 +103,21 @@ export class TabStatusPresentation {
     // #region Actions - Pressing
 
     /** Runs the badge's action, and keeps the press from the row or tile beneath it. */
-    public press(event: MouseEvent): void {
+    public press(event: Event): void {
         event.stopPropagation();
         event.preventDefault();
         if (this.mark && this.source) this.mark.action.run(this.source);
+    }
+
+    /** Activates the badge with the same keys as the containing row. */
+    public keyDown(event: KeyboardEvent): void {
+        if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
+        if (event.repeat) {
+            this.hold(event);
+            event.preventDefault();
+            return;
+        }
+        this.press(event);
     }
 
     /** Keeps a press on the badge from starting the row's or tile's own press. */

@@ -1,4 +1,4 @@
-import { SvelteSet } from "svelte/reactivity";
+import { SvelteMap } from "svelte/reactivity";
 
 import {
     EnginePresentationResponder,
@@ -16,13 +16,13 @@ import type { Session } from "../../Session";
  * `BrowserPage.webContentFailureMessage` keeps them after
  * `BrowserPageCreationFailed`: a page shows its process failure from then
  * until its view is ready, it commits a navigation, it closes, or the person
- * tries again.
+ * successfully retries.
  */
 export class WindowProcessFailures extends EnginePresentationResponder {
     // #region Variables
 
     private readonly browsing: Browsing;
-    private readonly failed: SvelteSet<string>;
+    private readonly failed = new SvelteMap<string, PageViewUnavailable>();
 
     // #endregion
 
@@ -32,7 +32,6 @@ export class WindowProcessFailures extends EnginePresentationResponder {
     public constructor(session: Session) {
         super();
         this.browsing = new Browsing(session);
-        this.failed = new SvelteSet();
     }
 
     // #endregion
@@ -49,9 +48,11 @@ export class WindowProcessFailures extends EnginePresentationResponder {
     // #region Actions - Retrying
 
     /** Tries again to show the page, as the Mac's `BrowserPage.retryAfterProcessFailure` does. */
-    public retry(pageId: string): void {
-        this.failed.delete(pageId);
-        void this.browsing.reload(pageId);
+    public async retry(pageId: string): Promise<void> {
+        const failure = this.failed.get(pageId);
+        if (!failure) return;
+        const reloaded = await this.browsing.reload(pageId).catch(() => false);
+        if (reloaded && this.failed.get(pageId) === failure) this.failed.delete(pageId);
     }
 
     // #endregion
@@ -59,7 +60,7 @@ export class WindowProcessFailures extends EnginePresentationResponder {
     // #region Actions - Engine reports
 
     public override pageViewUnavailable(report: PageViewUnavailable): void {
-        this.failed.add(report.pageId);
+        this.failed.set(report.pageId, report);
     }
 
     public override pageViewReady(report: PageViewReady): void {

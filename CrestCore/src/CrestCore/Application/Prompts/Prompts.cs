@@ -20,7 +20,7 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// refuses it, how it is described in its window, and the address of the
     /// page that asked it. `Arrival` orders it among every prompt waiting.
     internal sealed record Waiting(Engine Engine, Guid? PageId, PromptQuestion Question, PromptOwner? Owner, EngineCommand Declining,
-        Func<PromptContext, PromptSurface> Describe, string? Address) {
+        Func<PromptContext, PromptSurface> Describe, string? Address, bool AsksToLeavePage) {
         public long Arrival { get; } = NextArrival();
     }
 
@@ -59,7 +59,7 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// window describes it with `describe`.
     internal bool Raised(Engine engine, Guid promptId, Guid? pageId, PromptQuestion question, EngineCommand declining,
         Action<Engine, EngineCommand> issue, Func<PromptContext, PromptSurface> describe, Func<Page, EngineCommand?>? answered = null,
-        PromptOwner? owner = null) {
+        PromptOwner? owner = null, bool asksToLeavePage = false) {
         if (waiting.ContainsKey(promptId)) return false;
         var page = Asking(pageId);
         if (pageId is not null && (page is null || !ReferenceEquals(page.Engine, engine))) {
@@ -71,8 +71,8 @@ internal sealed class Prompts(Device device, Pages pages) {
             return false;
         }
         waiting[promptId] = page is null
-            ? new(engine, pageId, question, owner, declining, describe, Address: null)
-            : new(engine, pageId, question, PromptOwner.Of(page), declining, describe, page.DocumentAddress ?? page.Live.Url);
+            ? new(engine, pageId, question, owner, declining, describe, Address: null, asksToLeavePage)
+            : new(engine, pageId, question, PromptOwner.Of(page), declining, describe, page.DocumentAddress ?? page.Live.Url, asksToLeavePage);
         return true;
     }
 
@@ -151,7 +151,7 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// The prompts waiting in `window`, each with its place among every
     /// prompt asked.
     internal IEnumerable<(long Arrival, RoutedPrompt Prompt)> Routed(PromptWindow window) =>
-        waiting.Where(entry => entry.Value.Owner is { } owner && window.Lists(owner))
+        waiting.Where(entry => window.Lists(entry.Value))
             .Select(entry => (entry.Value.Arrival,
                 window.Route(entry.Key, entry.Value.Owner!, entry.Value.Address, entry.Value.Describe)));
 

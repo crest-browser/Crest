@@ -128,7 +128,7 @@ internal sealed class SettingsPageContext {
         var device = app.Device;
         var workspace = device.Workspace(workspaceId);
         var session = workspace.Current;
-        Guid owner = workspace.Kind.KeepsAppPreferences ? workspaceId : device.PersistentWorkspace ?? workspaceId;
+        Guid owner = device.AppPreferenceOwner(workspace);
         var engines = app.RegisteredEngines();
         var defaultEngine = engines.Engines.FirstOrDefault(engine => engine.IsDefault)?.Kind;
         var space = spaceId is { } id ? session.Space(id) ?? throw new Rejected(new UnknownSpace(id)) : null;

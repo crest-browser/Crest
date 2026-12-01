@@ -7,6 +7,7 @@ import {
     type SiteConnectionReading,
     SiteControls,
     type SiteControlsContent,
+    ToastNotice,
 } from "@crest/contracts";
 import { CoreFailure, CoreRejection } from "@crest/core-client";
 
@@ -14,6 +15,7 @@ import { PointerPress } from "../../core/PointerPress";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
@@ -199,6 +201,10 @@ export class SiteControlsPopover {
 
     /** Puts the panel away only if its current request was visible when the gesture began. */
     private dismiss(request: string | null): void {
+        if (this.qrLink && request === null) {
+            this.close();
+            return;
+        }
         const waiting = this.waiting;
         if (waiting && waiting.promptId !== request) return;
         if (this.source.canOpen && waiting && this.session.core.state.prompts.has(waiting.promptId)) waiting.dismiss();
@@ -323,7 +329,9 @@ export class SiteControlsPopover {
                 return;
             }
         } catch (error) {
-            if (!(error instanceof CoreRejection)) throw error;
+            if (this.generation !== generation) return;
+            this.close();
+            if (!(error instanceof CoreRejection)) WindowNotices.shared.postFailure(ToastNotice.unavailable.text);
         } finally {
             if (this.generation === generation) this.opening = false;
         }
