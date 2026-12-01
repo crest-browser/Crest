@@ -6,11 +6,13 @@ import {
     ExpandSavedTabs,
     FolderMenuChoice,
     type FolderState,
+    messageOfRejection,
     PagePhase,
     type PageState,
     ReorderSpaces,
     SetFolderColor,
     SetFolderSymbol,
+    SetupLabel,
     ShortcutCommand,
     SidebarChromeLabel,
     type SpaceState,
@@ -21,6 +23,7 @@ import {
     type TabState,
     TextFormat,
 } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Browsing } from "../../core/Browsing";
@@ -32,6 +35,7 @@ import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
 import { SpacePager } from "../../spaces/SpacePager";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
+import { WindowNotices } from "../../WindowNotices";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
 import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
@@ -491,8 +495,11 @@ export class SidebarModel implements SidebarPageHost {
         const included = new Set(spaceIds);
         const fullOrder = [...spaceIds, ...workspaceOrder.filter((id) => !included.has(id))];
         void this.session.core
-            .sendQuietly(ReorderSpaces({ workspaceId: this.session.workspaceId, spaceIds: fullOrder }))
-            .catch(() => undefined);
+            .send(ReorderSpaces({ workspaceId: this.session.workspaceId, spaceIds: fullOrder }))
+            .catch((error: unknown) => {
+                const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
+                WindowNotices.shared.postFailure(message ?? SetupLabel.unexplained.text);
+            });
     }
 
     /** Opens the Move Left / Move Right menu for a Space crest in the switcher. */

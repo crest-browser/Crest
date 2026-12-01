@@ -63,6 +63,22 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-space-picker-drop-location",
+      "category": "fixed",
+      "message": "Dragged Spaces stay within the picker and reorder only when you release them in the drop area.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-space-picker-reorder-failure",
+      "category": "fixed",
+      "message": "Crest tells you when a Space could not be reordered.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

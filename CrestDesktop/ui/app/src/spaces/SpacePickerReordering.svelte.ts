@@ -172,14 +172,15 @@ export class SpacePickerReordering {
             const sourceBox = boxes.get(sourceId);
             if (!sourceBox) return;
             const viewport = this.host.overflows && this.host.lane ? this.host.lane.getBoundingClientRect() : null;
-            const visibleX =
+            const proposedCenter = sourceBox.midX + pointerX - startX - scrollTranslation;
+            const visibleCenter =
                 viewport && viewport.width > 0
                     ? Math.min(
-                          Math.max(pointerX, viewport.left + sourceBox.width / 2),
+                          Math.max(proposedCenter, viewport.left + sourceBox.width / 2),
                           viewport.right - sourceBox.width / 2,
                       )
-                    : pointerX;
-            const tx = visibleX - startX - scrollTranslation;
+                    : proposedCenter;
+            const tx = visibleCenter - sourceBox.midX;
             const ty = pointerY - startY;
             const canDrop =
                 pointerY >= sourceBox.minY - SpacePickerReordering.verticalDropTolerance &&
@@ -190,7 +191,7 @@ export class SpacePickerReordering {
                 for (const candidate of this.host.spaces) {
                     const box = boxes.get(candidate.id);
                     if (!box) continue;
-                    const distance = Math.abs(box.midX - visibleX);
+                    const distance = Math.abs(box.midX - visibleCenter);
                     if (distance < bestDistance) {
                         bestDistance = distance;
                         targetId = candidate.id;
@@ -253,7 +254,13 @@ export class SpacePickerReordering {
         };
 
         const onUp = (up: PointerEvent): void => {
-            if (up.pointerId === pointerId) finish(true);
+            if (up.pointerId !== pointerId) return;
+            if (lifted) {
+                pointerX = up.clientX;
+                pointerY = up.clientY;
+                update();
+            }
+            finish(true);
         };
         const onCancel = (cancel: PointerEvent): void => {
             if (cancel.pointerId === pointerId) finish(false);

@@ -205,6 +205,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         });
 
         $effect(() => {
+            if (this.reordering.isDragging) return;
             void [this.frame, this.position, this.laneWidth, this.overflows, this.geometry];
             untrack(() => this.centre());
         });
