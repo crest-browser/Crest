@@ -15,12 +15,15 @@ import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelt
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
 import type { ClearUndo } from "./ClearUndo";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
+import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
-import type { PageZoom } from "./PageZoom";
+import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
@@ -49,6 +52,8 @@ export interface WindowParts {
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
+    readonly extensionPanels: WindowExtensionPanels;
+    readonly extensionPopups: WindowExtensionPopups;
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
     readonly files: LocalDocuments;
@@ -162,7 +167,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - App and Space Services
 
     public showPasswords(action: Actions.ShowPasswords): void {
-        this.neverOffered(action);
+        this.parts.settings.openPasswords(action.spaceId);
     }
 
     public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
@@ -265,7 +270,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggle(action.pageId);
+    }
+
+    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
+        DeveloperTools.of(this.session).selectViewport(action);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
@@ -292,8 +301,16 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.documents.print(action.pageId);
     }
 
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.session).savePortrait(action);
+    }
+
     public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.session).toggleCapture(action.pageId);
     }
 
     public showPageQrCode(action: Actions.ShowPageQrCode): void {
@@ -310,8 +327,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.parts.extensionPopups.openNext();
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
@@ -477,7 +494,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
-        this.neverOffered(action);
+        this.parts.extensionPanels.open(action);
     }
 
     // #endregion

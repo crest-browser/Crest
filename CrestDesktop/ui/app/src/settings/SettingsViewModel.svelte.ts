@@ -33,6 +33,7 @@ export interface SettingsViewSource {
     readonly tabId: string;
     readonly spaces: readonly SpaceState[];
     readonly shownSpace: SpaceState;
+    readonly acceptsPasswordActions: boolean;
 }
 
 // #endregion
@@ -69,7 +70,9 @@ export class SettingsViewModel {
     private readonly query = $derived(new SettingsSearch(this.search));
 
     /** The catalog pages shown above the Spaces. */
-    public readonly leading = $derived.by(() => this.destinations.leading(this.query));
+    public readonly leading = $derived.by(() =>
+        this.destinations.leading(this.query).filter((destination) => this.offers(destination)),
+    );
 
     /** The catalog pages shown below the Spaces. */
     public readonly trailing = $derived.by(() => this.destinations.trailing(this.query));
@@ -91,6 +94,13 @@ export class SettingsViewModel {
         return "destination" in selection ? selection.destination : null;
     });
 
+    /** The development session draws the redacted Autofill surface supplied by its native host. */
+    public readonly showsPasswords = $derived.by(
+        () =>
+            this.destination === SettingsDestination.passwords &&
+            this.source.session.shell?.supportsPasswordManagement === true,
+    );
+
     /** The Space whose own Settings page is selected, if it is still present. */
     public readonly selectedSpace = $derived.by(() => {
         const selection = this.navigation.selection;
@@ -104,7 +114,9 @@ export class SettingsViewModel {
 
     /** The query for the catalog page currently shown. */
     public readonly question: SettingsPageQuestion | null = $derived.by(() =>
-        this.destination ? SettingsPageModel.destinationQuestion(this.source.session, this.destination) : null,
+        this.destination && this.destination !== SettingsDestination.passwords
+            ? SettingsPageModel.destinationQuestion(this.source.session, this.destination)
+            : null,
     );
 
     /** Labels shared with the core's Settings surfaces. */
@@ -161,6 +173,14 @@ export class SettingsViewModel {
     // #endregion
 
     // #region Actions - Sidebar navigation
+
+    /** Autofill also needs the native vault in this window. */
+    private offers(destination: SettingsDestination): boolean {
+        return (
+            destination !== SettingsDestination.passwords ||
+            this.source.session.shell?.supportsPasswordManagement === true
+        );
+    }
 
     /** Whether the sidebar row represents the current catalog page or its parent. */
     public selectsPage(destination: SettingsDestination): boolean {

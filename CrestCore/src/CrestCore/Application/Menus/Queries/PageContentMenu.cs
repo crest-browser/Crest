@@ -8,10 +8,12 @@ namespace CrestCore.Contracts;
 /// places them around the engine's own rows. Ahead of them: Open Link in
 /// Peek, Open Link in Split View, the other Spaces under Open Link in, and
 /// Search with the Space's engine, or, on a page without a tab, Open Link in
-/// New Quick Window. After them: Block Element. The engine's row that opens
+/// New Quick Window. After them: spelling in an editable field the engine
+/// identifies with `CanCheckSpelling`, then Block Element. The engine's row that opens
 /// the link in a new tab leads the menu wherever the engine put it, on a page
 /// with a tab. A page the core doesn't host gets no rows.
-public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUrl, string? SelectionText, bool IsMainFrame)
+public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUrl, string? SelectionText, bool IsMainFrame,
+    bool CanCheckSpelling = false)
     : Query<PageContentMenuAnswer> {
     #region Actions - Answering
 
@@ -25,6 +27,11 @@ public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUr
             .Add(PageContentMenuAction.QuickWindow.Row(subject))
             .Build();
         var trailing = new MenuBuilder();
+        if (CanCheckSpelling) {
+            trailing.Submenu(MenuLabel.Spelling, "textformat.abc",
+                spelling => spelling.Add(PageContentMenuAction.CheckSpelling.Row(subject)));
+            trailing.Separator();
+        }
         if (IsMainFrame || !subject.Platform.Pages.RequiresMainFrameForElementPicker)
             trailing.Add(PageContentMenuAction.BlockElement.Row(subject));
         return new(leading.Rows, trailing.Build().Rows, subject.HasTab);

@@ -13,11 +13,12 @@ internal sealed class PageRules {
     /// choice. The core's own rule, which no platform reads.
     internal bool SupportsSpellChecking { get; }
 
-    /// Whether Crest floats a playing video in a picture-in-picture window of
-    /// its own, which wears the window border and opens when the person
-    /// leaves the video's tab, the app or Crest's desktop. The core's own
-    /// rule, which no platform reads.
-    internal bool SupportsPictureInPictureWindow { get; }
+    /// Whether leaving a tab can automatically float its video.
+    internal bool SupportsAutomaticPictureInPicture { get; }
+
+    /// Whether the picture-in-picture window has Crest's appearance and can
+    /// float when the person leaves the app or switches desktops.
+    internal bool UsesCustomPictureInPictureWindow { get; }
 
     /// Whether Feature Flags offers the WebKit performance settings (background
     /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
@@ -40,11 +41,17 @@ internal sealed class PageRules {
     /// the opener's interface hands it over.
     internal bool TracksOfferedWindowHandoffs { get; }
 
-    /// Whether finishing a load renews the renderer's automatic recovery budget.
-    internal bool RenewsCrashBudgetOnLoadFinish { get; }
-
     /// Whether an element picker opened from a context menu can reach only the main frame.
     internal bool RequiresMainFrameForElementPicker { get; }
+
+    /// Whether the inspector can open directly on its Network panel.
+    internal bool OpensInspectorNetworkPanel { get; }
+
+    /// Whether the developer toolbar offers full-page image capture.
+    internal bool SupportsFullPageCapture { get; }
+
+    /// Whether the platform can capture the navigation failure view it draws over the page.
+    internal bool SupportsFailureCapture { get; }
 
     #endregion
 
@@ -54,22 +61,28 @@ internal sealed class PageRules {
     internal PageRules(
         bool supportsTranslation,
         bool supportsSpellChecking,
-        bool supportsPictureInPictureWindow,
+        bool supportsAutomaticPictureInPicture,
+        bool usesCustomPictureInPictureWindow,
         bool supportsPerformanceSettings,
         bool startsAtDefaultZoom,
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
-        bool renewsCrashBudgetOnLoadFinish,
-        bool requiresMainFrameForElementPicker) {
+        bool requiresMainFrameForElementPicker,
+        bool opensInspectorNetworkPanel,
+        bool supportsFullPageCapture,
+        bool supportsFailureCapture) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
-        SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
+        SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
+        UsesCustomPictureInPictureWindow = usesCustomPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
-        RenewsCrashBudgetOnLoadFinish = renewsCrashBudgetOnLoadFinish;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
+        OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
+        SupportsFullPageCapture = supportsFullPageCapture;
+        SupportsFailureCapture = supportsFailureCapture;
     }
 
     #endregion

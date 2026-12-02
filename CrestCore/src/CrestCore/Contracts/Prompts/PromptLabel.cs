@@ -137,13 +137,32 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RemovedFromSpace =
         new(name: "removedFromSpace", text: "%@ and its data are removed from this Space only.");
 
+    /// The external scheme the site asks the system to open.
+    public static readonly PromptLabel ExternalApplicationQuestion =
+        new(name: "externalApplicationQuestion", text: "Open this “%@” link in another app?");
+
+    /// The source and destination of the hand-off.
+    public static readonly PromptLabel ExternalApplicationDestination =
+        new(name: "externalApplicationDestination", text: "%@ wants to leave Crest and open %@.");
+
+    /// Where the person can inspect the choice.
+    public static readonly PromptLabel ExternalApplicationScope = new(name: "externalApplicationScope",
+        text: "%@ The choice belongs only to the %@ Space and can be changed in Settings > Site Permissions.");
+
+    public static readonly PromptLabel OpenExternalApplication = new(name: "openExternalApplication", text: "Open");
+
+    public static readonly PromptLabel RememberExternalApplication =
+        new(name: "rememberExternalApplication", text: "Always Allow in %@");
+
     /// Every label, in wire order.
     public static IReadOnlyList<PromptLabel> All { get; } = [
         Product, ScriptSource, Okay, Cancel, LeavePageQuestion, UnsavedChanges, LeavePage, StayOnPage,
         SignInSource, Realm, SignInKept, SignInNotKept, SignInScope, CredentialsRejected, InsecureSignIn, SignIn, Username, Password,
         PermissionFrame, Deny, Allow, DenyPermission, AllowPermission, RememberPermission,
         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
-        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace
+        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace,
+        ExternalApplicationQuestion, ExternalApplicationDestination, ExternalApplicationScope, OpenExternalApplication,
+        RememberExternalApplication
     ];
 
     #endregion

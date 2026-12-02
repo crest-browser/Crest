@@ -14,7 +14,7 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
     internal const int TagBytes = 16;
     internal const int Schema = 1;
     internal const int MaximumPasswordBytes = 64 * 1024;
-    internal const int MaximumEnvelopeBytes = 128 * 1024;
+    internal const int MaximumEnvelopeBytes = 192 * 1024;
 
     private static readonly LoginVaultRevision KeyCheck = new(Guid.Empty, Guid.Empty, 0);
 

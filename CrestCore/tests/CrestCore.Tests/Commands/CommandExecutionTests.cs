@@ -13,6 +13,80 @@ namespace CrestCore.Tests;
 /// capability gating.
 public sealed partial class BrowserContractsTests {
     [Fact]
+    public void DeveloperToolbarRespectsThePageOverrideBeforeAutomaticModeAndViewport() {
+        var local = new DeveloperToolbarVisibility(AutomaticallyShows: true, Override: null, HasViewport: false,
+            Scheme: "http", Host: "127.0.0.1");
+        var shown = local.Read(DevicePlatform.Windows);
+        Assert.True(shown.IsAutomatic);
+        Assert.True(shown.IsVisible);
+        Assert.False((local with { Override = false, HasViewport = true }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.False((local with { AutomaticallyShows = false }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.True((local with { AutomaticallyShows = false, HasViewport = true }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.False((local with { Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.True((local with { Override = true, Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
+    }
+
+    [Theory]
+    [InlineData("windows", true, false, true)]
+    [InlineData("windows", false, false, false)]
+    [InlineData("mobile", true, false, false)]
+    [InlineData("windows", true, true, true)]
+    [InlineData("windows", false, true, false)]
+    [InlineData("mobile", true, true, false)]
+    public void DeveloperCaptureRequiresPlatformAndEngineSupport(string platform, bool engineCaptures,
+        bool showsFailure, bool canCapture) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Named(platform));
+        device.Register(EngineKind.Chromium, engineCaptures ? [EngineCapability.FullPageCapture] : []);
+        var spaceId = SpaceId(session["spaces"]![0]!);
+        var tabId = TabId(session["spaces"]![0]!, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        const string address = "https://example.com/";
+        var pageId = device.ShowPage(window, spaceId, tabId, new PageSnapshot(showsFailure ? null : address, null,
+            "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        if (showsFailure) {
+            device.Report(new NavigationFailed(pageId,
+                new PageFailure(NavigationError.CannotFindServer, address, ReplacedDocument: true, "net", -105)));
+        }
+        var context = ContextFor(window, pageId, pageFacts: new CommandPageFacts(HasDocument: !showsFailure));
+
+        var rows = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: true)).Rows.OfType<MenuActionRow>();
+        Assert.Equal(canCapture, rows.Any(row => row.IsEnabled));
+        var withoutClipboard = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: false));
+        Assert.DoesNotContain(withoutClipboard.Rows.OfType<MenuActionRow>(),
+            row => row.Choice == new DeveloperCaptureChoice(DeveloperCaptureAction.Copy));
+
+        var save = new DeveloperCaptureChoice(DeveloperCaptureAction.Portrait);
+        var copy = new DeveloperCaptureChoice(DeveloperCaptureAction.Copy);
+        var saveActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(save, context)));
+        var copyActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(copy, context)));
+        Assert.Equal(canCapture ? [new SavePortraitCapture(pageId, 720)] : [], saveActions);
+        Assert.Equal(canCapture ? [new CopyFullPageCapture(pageId)] : [], copyActions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WindowsNetworkPanelRequiresAnInspectorForTheShownPage(bool canInspect) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, canInspect ? [EngineCapability.Inspector] : []);
+        var space = session["spaces"]![0]!;
+        var spaceId = SpaceId(space);
+        var tabId = TabId(space, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        var pageId = device.ShowPage(window, spaceId, tabId,
+            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        var context = ContextFor(window, pageId);
+        var choice = new DeveloperInspectorChoice(SiteControlAction.ToggleNetworkPanel);
+
+        var rows = device.Query(new DeveloperToolsMenu(context, OffersImageClipboard: false)).Rows;
+        Assert.Equal(canInspect, rows.OfType<MenuActionRow>().Any(row => row.Choice == choice && row.IsEnabled));
+        var actions = PlatformActionsIn(device.Send(new ChooseMenuEntry(choice, context)));
+        Assert.Equal(canInspect ? [new ShowWebInspectorPanel(pageId, InspectorPanel.Network)] : [], actions);
+    }
+
+    [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
         double? Target(PageZoomStep step, double current) =>
@@ -23,6 +97,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(Target(PageZoomStep.In, 3.0));
         Assert.Null(Target(PageZoomStep.Out, 0.5));
         Assert.Equal(1.25, Target(PageZoomStep.Reset, 1.25));
+    }
+
+    [Fact]
+    public void ExtensionPopupCycleUsesLivePinStateAndClosesAfterTheLastPageAction() {
+        var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
+        ExtensionAction Popup(string id, bool enabled = true) => new(id, id, "", null, false, enabled, true);
+        ExtensionAction[] pinned = [Popup("second"), Popup("first"), Popup("disabled")];
+        ExtensionAction[] page = [Popup("first"), Popup("other"), Popup("disabled", enabled: false), Popup("second")];
+
+        ExtensionPopupStep Step(string? showing) => new NextExtensionPopup(pinned, page, showing).AnswerWithoutApp(context);
+
+        Assert.Equal(new ExtensionPopupStep("second", false), Step(null));
+        Assert.Equal(new ExtensionPopupStep("second", false), Step("outside-cycle"));
+        Assert.Equal(new ExtensionPopupStep("first", false), Step("second"));
+        Assert.Equal(new ExtensionPopupStep("other", false), Step("first"));
+        Assert.Equal(new ExtensionPopupStep(null, true), Step("other"));
+        Assert.Equal(new ExtensionPopupStep(null, false), new NextExtensionPopup([], [], null).AnswerWithoutApp(context));
     }
 
     private static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
@@ -331,30 +422,24 @@ public sealed partial class BrowserContractsTests {
             return (app, windowId, pageId);
         }
 
-        IReadOnlyList<ShortcutCommand> windowsUngatedOnMac = [
-            ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
-        ];
         IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
-            SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
-            SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
+            SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine
         ];
         // The page and file commands the Windows window performs, as the Mac does.
         IReadOnlyList<ShortcutCommand> builtOnWindows = [
             ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
             ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
-            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage
+            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage, ShortcutCommand.ToggleDeveloperToolbar,
+            ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
-            SiteControlAction.Print, SiteControlAction.ShowQRCode, SiteControlAction.Share
+            SiteControlAction.Print, SiteControlAction.ShowQRCode, SiteControlAction.Share,
+            SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
         ];
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
         using (windowsApp) {
-            foreach (var command in windowsUngatedOnMac) {
-                Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
-                Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));
-            }
             foreach (var action in windowsSiteActionsGated) {
                 Assert.False(action.IsOffered(DevicePlatform.Windows));
                 Assert.Empty(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId))));
@@ -381,6 +466,12 @@ public sealed partial class BrowserContractsTests {
             var inspectChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ShowWebInspector, ContextFor(window, pageId)));
             Assert.Equal([new ShowWebInspector(pageId)], PlatformActionsIn(inspectChanges));
 
+            var developerContext = ContextFor(window, pageId, pageFacts: new(HasDocument: true, CanCapture: true));
+            Assert.Equal([new ToggleDeveloperToolbar(pageId)], PlatformActionsIn(
+                windowsApp.Send(new PerformCommand(ShortcutCommand.ToggleDeveloperToolbar, developerContext))));
+            Assert.Equal([new TogglePageCapture(pageId)], PlatformActionsIn(
+                windowsApp.Send(new PerformCommand(ShortcutCommand.CapturePage, developerContext))));
+
             // Windows opens Quick and private windows as the Mac does: an empty Quick Window in the
             // shown Space, and the shown page's address in the private window.
             var quickChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.NewQuickWindow, ContextFor(window, pageId)));
@@ -389,13 +480,9 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal([new OpenPrivateWindow(trackedAddress)], PlatformActionsIn(privateChanges));
         }
 
-        // The Mac offers every one of the commands and Site Controls actions gated off on Windows.
+        // The Mac offers the remaining Site Controls actions gated off on Windows.
         var (macApp, macWindow, macPageId) = OpenPageOn(DevicePlatform.Desktop);
         using (macApp) {
-            foreach (var command in windowsUngatedOnMac) {
-                Assert.True(command.SupportsPlatform(DevicePlatform.Desktop));
-                Assert.NotEmpty(PlatformActionsIn(macApp.Send(new PerformCommand(command, ContextFor(macWindow, macPageId)))));
-            }
             foreach (var action in windowsSiteActionsGated.Where(candidate => candidate != SiteControlAction.AddToHomeScreen
                 && candidate != SiteControlAction.OpenInOtherEngine)) {
                 Assert.True(action.IsOffered(DevicePlatform.Desktop));

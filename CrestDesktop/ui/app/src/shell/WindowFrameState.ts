@@ -96,6 +96,22 @@ export class WindowFrameState {
         return frame.maximized || frame.fullscreen;
     }
 
+    /** Keeps the host's maximize hit target aligned with the drawn button. */
+    public followMaximize(button: HTMLButtonElement): () => void {
+        const shell = this.readShell();
+        const report = (): void => {
+            void shell.maximizeButtonBounds(button.getBoundingClientRect()).catch(() => undefined);
+        };
+        const size = new ResizeObserver(report);
+        size.observe(button);
+        window.addEventListener("resize", report);
+        return (): void => {
+            size.disconnect();
+            window.removeEventListener("resize", report);
+            void shell.maximizeButtonBounds(null).catch(() => undefined);
+        };
+    }
+
     /** Minimizes the window. */
     public minimize(): void {
         void this.readShell().window("minimize");

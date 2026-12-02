@@ -97,6 +97,13 @@ public sealed record SpaceState(
 
     private ResolvedSidebar? sidebar;
 
+    /// The complete sidebar and tabs a Sub-Space shows when it shares its
+    /// primary's pins. Sent with read-model snapshots, never stored.
+    [Resolved]
+    public SharedPinSidebar? SharedPins => PublishedSharedPins;
+
+    internal SharedPinSidebar? PublishedSharedPins { get; init; }
+
     #endregion
 
     #region Actions - Sidebar

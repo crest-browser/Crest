@@ -96,6 +96,14 @@ public sealed partial class SelectionMenuAction {
     #endregion
 
     #region Actions - Catalog
+    /// A row that clears the captured selection only after its dismissal commits.
+    private static SelectionMenuAction Dismissing(string name, MenuLabel label, string symbol,
+        Func<SelectionMenuSubject, SessionIntent> intent, bool isDestructive) =>
+        new(name, label, symbol, HoldsTabsAlone, subject => subject.Scope.Allows(intent(subject)), (subject, turn) => {
+            var followUp = new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision);
+            turn.TryCommit(intent(subject) with { AfterDismissal = followUp }, announces: true);
+        }, isDestructive, hasShortcut: true);
+
 
     /// A row that commits the intent `intent` makes and then has the window
     /// select what `reselection` leaves, enabled when the session would take

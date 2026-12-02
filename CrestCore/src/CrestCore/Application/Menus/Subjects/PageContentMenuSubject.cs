@@ -57,6 +57,17 @@ internal sealed class PageContentMenuSubject {
     internal IReadOnlyList<IReadOnlyList<SpaceState>> OtherSpaces =>
         Link is not null && Space is { } space && Platform.SupportsQuickWindows ? space.Destinations : [];
 
+    /// The workspace that can commit spelling changes for the device. A
+    /// private-only launch can read the stored preference but owns none.
+    internal NativeSessionAuthority? SpellingPreferenceOwner {
+        get {
+            if (!Platform.Pages.SupportsSpellChecking || App.Device.Attached(Page.WorkspaceId) is not { } workspace)
+                return null;
+            var owner = App.Device.Attached(App.Device.AppPreferenceOwner(workspace));
+            return owner is { Kind.KeepsAppPreferences: true } ? owner : null;
+        }
+    }
+
     /// Whether the element picker can start on the page, as the Mac's
     /// `canPickElementToBlock` asks: the device picks elements, Crest blocks
     /// content, the page's engine blocks it, and the page shows a site on

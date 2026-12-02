@@ -102,7 +102,8 @@ public sealed class SecretContainmentTests {
             CardNumber.Read(CardDigits)!,
             new AutofillFilling(section, [], address, card),
             new AutofillDraft(section),
-            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null)
+            new LoginVaultDescriptor(origin, Secret, Secret, 0, 0, null, null, Notes: Secret),
+            new LoginEditorDetails(Secret, "example.test")
         ];
         Assert.Equal(SecretTypes.ToHashSet(), records.Select(record => record.GetType()).ToHashSet());
         foreach (var record in records) {

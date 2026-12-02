@@ -28,13 +28,24 @@ internal sealed record LoginVaultRow(LoginVaultRevision Version, LoginVaultRecor
 /// Consumes an opened secret synchronously, while the vault owns the buffer.
 internal delegate LoginVaultStatus OpenLogin(LoginVaultDescriptor descriptor, ReadOnlySpan<byte> password);
 
+internal delegate void VisitLogin(LoginVaultRevision revision, LoginVaultDescriptor? descriptor, ReadOnlySpan<byte> password);
+
+internal delegate LoginVaultDescriptor EditLogin(LoginVaultDescriptor descriptor, ReadOnlySpan<byte> password);
+
 #endregion
 
 /// The logical descriptor for a local web-form login. Its encrypted payload
 /// pairs it with the UTF-8 password, as the Keychain item does on Apple platforms.
 [HoldsSecrets]
 internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string Username, string? DisplayName,
-    double CreatedAt, double UpdatedAt, double? LastUsedAt, double? PasswordChangedAt) {
+    double CreatedAt, double UpdatedAt, double? LastUsedAt, double? PasswordChangedAt,
+    IReadOnlyList<CredentialOrigin>? AdditionalSites = null, string? Notes = null) {
+    #region Static Variables
+
+    internal const int MaximumSites = 24;
+    internal const int MaximumNotesLength = 10_000;
+
+    #endregion
     #region Variables
 
     internal bool IsValid => Origin is { IsValid: true } && Username is { Length: <= CredentialRecord.MaximumUsernameLength }
@@ -42,11 +53,18 @@ internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string User
         && double.IsFinite(CreatedAt) && double.IsFinite(UpdatedAt)
         && (LastUsedAt is not { } used || double.IsFinite(used))
         && (PasswordChangedAt is not { } changed || double.IsFinite(changed))
-        && IsUtf16(Username) && (DisplayName is null || IsUtf16(DisplayName));
+        && IsUtf16(Username) && (DisplayName is null || IsUtf16(DisplayName))
+        && (Notes is null || Notes.Length <= MaximumNotesLength && IsUtf16(Notes))
+        && Sites.Count <= MaximumSites && Sites.All(site => site is { IsValid: true } && site != Origin)
+        && Sites.Distinct().Count() == Sites.Count;
+
+    internal IReadOnlyList<CredentialOrigin> Sites => AdditionalSites ?? [];
 
     #endregion
 
     #region Actions - Reading
+
+    internal bool Fills(CredentialOrigin page) => Origin.Fills(page) || Sites.Any(site => site.Fills(page));
 
     internal CredentialRecord Account(Guid id) => new(id, Username, UpdatedAt, LastUsedAt);
 

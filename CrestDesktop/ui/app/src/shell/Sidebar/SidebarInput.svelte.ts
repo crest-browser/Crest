@@ -3,16 +3,12 @@ import { untrack } from "svelte";
 import {
     CollapseFolder,
     type FolderState,
-    ReleasePage,
     type SelectedTabs,
     SelectionMenuAction,
     ShortcutCommand,
     ShowTab,
-    TabPlacement,
-    type TabState,
 } from "@crest/contracts";
 
-import type { Browsing } from "../../core/Browsing";
 import type { Session } from "../../Session";
 import { SpacePager } from "../../spaces/SpacePager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
@@ -49,7 +45,6 @@ export class SidebarInput {
     private readonly session: Session;
     private readonly sidebar: WindowSidebar;
     private readonly menus: SidebarMenus;
-    private readonly browsing: Browsing;
     private liftRevision: number | null;
 
     /** This window's prepared drag and drop. */
@@ -71,11 +66,10 @@ export class SidebarInput {
     // #region Constructors
 
     /** Binds this mounted sidebar's keys and presses to its own window. */
-    public constructor(session: Session, sidebar: WindowSidebar, menus: SidebarMenus, browsing: Browsing) {
+    public constructor(session: Session, sidebar: WindowSidebar, menus: SidebarMenus) {
         this.session = session;
         this.sidebar = sidebar;
         this.menus = menus;
-        this.browsing = browsing;
         this.liftRevision = null;
         this.shaken = $state.raw<ReadonlySet<string>>(new Set());
         this.drag = new SidebarLift(session, sidebar, this);
@@ -156,19 +150,6 @@ export class SidebarInput {
         );
     }
 
-    /** Closes a Current tab or releases the page held by a durable tab. */
-    public middleClick(tab: TabState, pageId: string | undefined): void {
-        if (tab.placement === TabPlacement.current) this.close(tab.id);
-        if (tab.placement !== TabPlacement.current && pageId)
-            void this.session.core.sendQuietly(ReleasePage({ pageId, keepsState: true }));
-    }
-
-    /** Closes the tab in this sidebar's Space. */
-    public close(tabId: string): void {
-        const spaceId = this.sidebar.spaceId;
-        if (spaceId) void this.browsing.closeTab(spaceId, tabId);
-    }
-
     /** Releases the pins and moves a released anchor or focus to the first remaining tab. */
     public releasePins(pins: readonly string[], remaining: SelectedTabs): void {
         const selection = this.sidebar.selection;
@@ -219,12 +200,12 @@ export class SidebarInput {
             event.stopPropagation();
         };
         const pointer = (event: PointerEvent): void => {
-            if (
-                event.target instanceof Element &&
-                this.sidebar.element?.contains(event.target) &&
-                this.sidebar.elements.contains(event.target)
-            )
-                return;
+            if (event.target instanceof Element) {
+                // Menu choices and their modal questions act on the current picks.
+                if (event.target.closest('[role="menu"], [aria-modal="true"]')) return;
+                if (this.sidebar.element?.contains(event.target) && this.sidebar.elements.contains(event.target))
+                    return;
+            }
             const current = this.sidebar.selection.current;
             if (current.items.size || current.engaged) this.sidebar.selection.clear();
         };

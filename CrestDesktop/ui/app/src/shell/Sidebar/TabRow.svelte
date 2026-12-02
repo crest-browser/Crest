@@ -38,8 +38,6 @@
         readonly onPress: (event: PointerEvent & { currentTarget: HTMLElement }) => void;
         readonly canActivate: (event: MouseEvent) => boolean;
         readonly onSelect: (event: MouseEvent | KeyboardEvent) => void;
-        readonly onClose: () => void;
-        readonly onMiddleClick: () => void;
         readonly onContextMenu: (event: MouseEvent) => void;
         /** The rename ended: with the title to keep, or null when cancelled. */
         readonly onRenamed: (title: string | null) => void;
@@ -83,8 +81,6 @@
         preview,
         canActivate,
         onSelect,
-        onClose,
-        onMiddleClick,
         onContextMenu,
         onRenamed,
     }: TabRowProps = $props();
@@ -121,14 +117,9 @@
             select(event) {
                 onSelect(event);
             },
-            close() {
-                onClose();
-            },
-            middleClick() {
-                onMiddleClick();
-            },
         },
     );
+    const action = $derived(model.action);
 </script>
 
 <div
@@ -168,18 +159,33 @@
     {:else}
         <span class="row-title">{tab.displayTitle}</span>
     {/if}
-    <button
-        class="row-close"
-        data-roving-action
-        aria-label={model.closeLabel}
-        title={model.closeLabel}
-        onclick={(event) => model.closeClick(event)}
-    >
-        <SymbolIcon name="xmark" role={glyphs.rowClose} />
-    </button>
+    {#if action}
+        <button
+            type="button"
+            class="row-close"
+            data-roving-action
+            aria-label={model.actionName(action)}
+            title={action.tooltip?.text}
+            onpointerdown={(event) => model.stopRowGesture(event)}
+            onclick={(event) => model.actionClick(event, action)}
+            ondblclick={(event) => model.stopRowGesture(event)}
+        >
+            <SymbolIcon name={action.symbol} role={glyphs.rowClose} />
+        </button>
+    {:else}
+        <span
+            class="row-close row-close-space"
+            aria-hidden="true"
+            onpointerdown={(event) => model.stopRowGesture(event)}
+        ></span>
+    {/if}
 </div>
 
 <style>
+    .row-close-space {
+        pointer-events: auto;
+    }
+
     .saved-location-indicator {
         color: var(--fg-secondary);
     }

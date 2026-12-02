@@ -90,7 +90,7 @@ export class SiteExtensions {
 
     /** Opens the core's menu on the window's menu layer. */
     public menu(event: MouseEvent, action: ActionPresentation): void {
-        this.menus.open(event, this.input.space, action);
+        void this.menus.open(event, this.input.space, action, () => this.input.pageId);
     }
 
     /** Captures the anchor before Site Controls closes and returns the action to run afterwards. */

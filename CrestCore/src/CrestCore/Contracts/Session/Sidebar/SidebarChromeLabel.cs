@@ -173,6 +173,33 @@ public sealed class SidebarChromeLabel {
         text: "Choose sidebar widget");
     public static readonly SidebarChromeLabel SidebarWidgetChoice = new(name: "sidebarWidgetChoice", text: "Widget %lld, %@");
 
+    /// The names of the tab row's trailing button, including the tab's title.
+    public static readonly SidebarChromeLabel CloseNamedTab = new(name: "closeNamedTab", text: "Close %@");
+    public static readonly SidebarChromeLabel UnloadNamedTab = new(name: "unloadNamedTab", text: "Unload %@");
+    public static readonly SidebarChromeLabel DeleteNamedTab = new(name: "deleteNamedTab", text: "Delete %@");
+
+    /// The tooltip and accessible name of the header's folder or group menu.
+    public static readonly SidebarChromeLabel FolderActions = new(name: "folderActions", text: "Folder actions");
+    public static readonly SidebarChromeLabel GroupActions = new(name: "groupActions", text: "Group actions");
+
+    /// The close button in BrowserExtensionSidePanelCard.
+    public static readonly SidebarChromeLabel CloseSidePanel = new(name: "closeSidePanel", text: "Close Side Panel");
+
+    /// The accessible name of the extension panel card.
+    public static readonly SidebarChromeLabel ExtensionSidePanel = new(name: "extensionSidePanel",
+        text: "Extension side panel: %@");
+
+    /// The separator attached to the panel card.
+    public static readonly SidebarChromeLabel ResizeSidePanel = new(name: "resizeSidePanel", text: "Resize Side Panel");
+
+    /// The notice when the engine cannot open a panel for the current page.
+    public static readonly SidebarChromeLabel SidePanelUnavailable = new(name: "sidePanelUnavailable",
+        text: "This extension's side panel is unavailable on this page.");
+
+    /// The notice for a panel request from a Quick Window, as ChromiumComposition uses.
+    public static readonly SidebarChromeLabel SidePanelNeedsMainWindow = new(name: "sidePanelNeedsMainWindow",
+        text: "Side panels open in the main window. Open this page there to use it.");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -182,7 +209,9 @@ public sealed class SidebarChromeLabel {
         UnloadAllTabs, ArchiveAllTabs, UnloadAllTabsIn, ArchiveAllTabsIn,
         PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
         Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
-        SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice
+        SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
+        CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions,
+        CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow
     ];
 
     #endregion

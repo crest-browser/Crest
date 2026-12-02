@@ -193,6 +193,43 @@ public sealed partial class BrowserContractsTests {
     /// was answered for without a refusal, and every row it dims changes
     /// nothing when chosen anyway, or only says why the core refuses it.
     [Fact]
+    public void SidebarDismissalKeepsSavedTabsUntilAnUnloadedTabIsExplicitlyDeleted() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        var device = fixture.Device;
+        var workspace = fixture.Workspace;
+        var space = fixture.Space;
+        var window = fixture.Window;
+        var query = new SidebarTabControls(workspace, window, space, []);
+        SidebarTabControl? Control(Guid tabId) => device.Query(query).SingleOrDefault(control => control.TabId == tabId);
+        SidebarTabActionChoice Choice(Guid tabId, SidebarTabAction action, bool middleClick = false) =>
+            new(workspace, space, tabId, action, middleClick, IsNativeResident: false);
+
+        Assert.Null(Control(fixture.Saved));
+        var page = device.ShowPage(window, space, fixture.Saved, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var pinnedPage = device.ShowPage(window, space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Saved)?.Button);
+        Assert.Null(Control(fixture.Pinned)?.Button);
+        Assert.Same(SidebarTabAction.Unload, Control(fixture.Pinned)?.MiddleClick);
+        Assert.Same(SidebarTabAction.Close, Control(fixture.Second)?.Button);
+
+        device.Send(new SetAppPreferences(workspace, AppPreferences.Default with { UnloadedSavedTabsStay = false }));
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete)));
+        Assert.Contains(new PageRemoved(page), fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Unload)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+        Assert.Same(SidebarTabAction.Delete, Control(fixture.Saved)?.Button);
+        Assert.Empty(fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete, middleClick: true)));
+        fixture.Choose(Choice(fixture.Saved, SidebarTabAction.Delete));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Saved);
+
+        Assert.Contains(new PageRemoved(pinnedPage), fixture.Choose(Choice(fixture.Pinned, SidebarTabAction.Unload, middleClick: true)));
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Pinned);
+        Assert.Null(Control(fixture.Pinned));
+        fixture.Choose(Choice(fixture.Second, SidebarTabAction.Close));
+        Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Second);
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
+    }
+
+    [Fact]
     public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
         using var windows = MenuFixture.Build(DevicePlatform.Windows);
         var choice = new SpaceMenuChoice(windows.Workspace, windows.Space, SpaceMenuAction.TurnLockOn);
@@ -472,9 +509,13 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(TabMenuAction.StopSharing, tab);
             Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
             Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(windows));
-            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
-            Assert.Empty(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium, "reader",
-                ExtensionMenuAction.OpenSidePanel)));
+            Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
+            Assert.Equal(new OpenExtensionSidePanel(windows.Space, "reader"),
+                Assert.Single(PlatformActionsIn(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium,
+                    "reader", ExtensionMenuAction.OpenSidePanel)))));
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel,
+                Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
+                    windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
@@ -635,6 +676,26 @@ public sealed partial class BrowserContractsTests {
     /// ending View and named for the window's state, and Getting Started
     /// last. Its standard rows ask the window to do what they say; the Mac,
     /// whose menu bar holds them, gets none and ignores one sent anyway.
+    [Fact]
+    public void EditablePageSpellingMenuSharesTheDevicePreference() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine());
+        fixture.Device.Send(new ShowTab(fixture.Window, fixture.Space, fixture.Shown));
+        var query = new PageContentMenu(fixture.Window, fixture.Page, LinkUrl: null, SelectionText: null,
+            IsMainFrame: true, CanCheckSpelling: true);
+
+        MenuToggleRow Spelling() => Assert.IsType<MenuToggleRow>(
+            Assert.Single(Assert.Single(fixture.Device.Query(query).Trailing.OfType<MenuSubmenuRow>()).Items));
+
+        var off = Spelling();
+        Assert.False(off.IsChecked);
+        fixture.Choose(off.Choice);
+
+        Assert.True(fixture.Device.Query(new AppPreferencesOf(fixture.Workspace)).ChecksSpelling);
+        Assert.True(Spelling().IsChecked);
+        Assert.DoesNotContain(fixture.Device.Query(query with { CanCheckSpelling = false }).Trailing,
+            row => row is MenuSubmenuRow);
+    }
+
     [Fact]
     public void AppMenuFoldsTheMenuBarIntoOneMenuOnAPlatformWithoutOne() {
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {

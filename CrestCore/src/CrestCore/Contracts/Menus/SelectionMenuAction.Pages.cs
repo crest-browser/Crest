@@ -44,28 +44,26 @@ public sealed partial class SelectionMenuAction {
                 turn.Announce(refusal);
                 return;
             }
-            turn.Request(new UnloadHostTabs([.. subject.Selected.Members.Select(member => member.Id)]));
+            var loaded = turn.App.Pages.LoadedTabs(subject.WorkspaceId, subject.WindowId);
+            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && loaded.Contains(member.Id))
+                .Select(member => member.Id).ToArray();
+            if (durable.Length > 0)
+                turn.TryCommit(new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable), announces: false);
+            var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
+            if (current.Length > 0) turn.UnloadTabs(subject.Scope, current);
             turn.Request(new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
         });
 
-    /// Archives the picked open tabs. The Mac first asks each page whether it
-    /// may close (`performPageDismissal` in `BrowserTabBatchActions.perform`,
-    /// `CrestShared/Features/Sidebar/Services/BrowserTabBatchActions.swift`);
-    /// that gating is added when the Mac adopts this row. Until then it
-    /// commits at once, as the desktop interface does today.
-    public static readonly SelectionMenuAction Archive = Committing(name: "archive", MenuLabel.ArchiveSelectedTabs,
+    /// Archives the picked open tabs after preparing their pages for dismissal.
+    public static readonly SelectionMenuAction Archive = Dismissing(name: "archive", MenuLabel.ArchiveSelectedTabs,
         symbol: "archivebox", subject => new CloseTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone, hasShortcut: true);
+        isDestructive: false);
 
-    /// Deletes the picked tabs, pinned and saved ones too. The Mac first asks
-    /// each page whether it may close (`performPageDismissal` in
-    /// `BrowserTabBatchActions.perform`,
-    /// `CrestShared/Features/Sidebar/Services/BrowserTabBatchActions.swift`);
-    /// that gating is added when the Mac adopts this row. Until then it
-    /// commits at once, as the desktop interface does today.
-    public static readonly SelectionMenuAction Delete = Committing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
+    /// Deletes the picked tabs, including their saved or pinned records, after
+    /// preparing their pages for dismissal.
+    public static readonly SelectionMenuAction Delete = Dismissing(name: "delete", MenuLabel.DeleteTabs, symbol: "trash",
         subject => new DeleteTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection),
-        SidebarReselection.Cleared, offers: HoldsTabsAlone, isDestructive: true, hasShortcut: true);
+        isDestructive: true);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
         symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId), offers: HoldsTabsAlone);

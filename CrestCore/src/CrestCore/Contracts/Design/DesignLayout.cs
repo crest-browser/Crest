@@ -16,6 +16,9 @@ public sealed class DesignLayout {
     public const int SidebarLiftCardWidth = 240;
     public const int SidebarLiftCardHeight = 160;
 
+    /// Height of the determinate progress line across a page waiting for paint.
+    public const int PageLoadingProgressHeight = 2;
+
     /// Standard one-point divider or hairline stroke width.
     public static readonly DesignLayout Hairline = new(name: "hairline", points: 1);
 
@@ -271,6 +274,18 @@ public sealed class DesignLayout {
     /// Distance a drag must travel to flip the card.
     public static readonly DesignLayout SidebarWidgetDragThreshold = new(name: "sidebarWidgetDragThreshold", points: 40);
 
+    /// Initial width of an extension side panel, as BrowserSplitPanelLayoutMetrics uses.
+    public static readonly DesignLayout SidePanelWidth = new(name: "sidePanelWidth", points: 360);
+
+    /// Lower width bound for resizing an extension side panel.
+    public static readonly DesignLayout SidePanelMinimum = new(name: "sidePanelMinimum", points: 280);
+
+    /// Upper width bound for resizing an extension side panel.
+    public static readonly DesignLayout SidePanelMaximum = new(name: "sidePanelMaximum", points: 600);
+
+    /// Height of the header in BrowserExtensionSidePanelCard.
+    public static readonly DesignLayout SidePanelHeader = new(name: "sidePanelHeader", points: 32);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -288,7 +303,8 @@ public sealed class DesignLayout {
         UtilityFanSpace, UtilityFanOffset, DownloadControlStroke, FindBarGap,
         PeekControlHeight, PeekDestinationWidth, PeekControlGap, PeekCardRadius, SiteControlsActionHeight,
         SiteControlsRowHeight, SiteControlsChipHeight, SidebarWidgetArtwork, SidebarWidgetBadge, SidebarWidgetFavicon,
-        SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold
+        SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
+        SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader
     ];
 
     #endregion

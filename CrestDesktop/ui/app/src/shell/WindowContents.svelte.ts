@@ -12,6 +12,15 @@ export class WindowContents {
 
     private readonly session: Session;
 
+    private readonly workspace = $derived.by(() => this.session.state.workspaces.get(this.session.workspaceId));
+    /** The window's Spaces in sidebar order, as they are shown. */
+    public readonly spaces = $derived(
+        (this.workspace?.order ?? [])
+            .map((id) => this.workspace?.spaces.get(id))
+            .filter((space): space is SpaceState => !!space)
+            .map((space) => (space.sharedPins ? { ...space, ...space.sharedPins } : space)),
+    );
+
     /** The window as the core keeps it. */
     public readonly window: WindowState | undefined = $derived.by(() =>
         this.session.state.windows.get(this.session.windowId),
@@ -19,9 +28,7 @@ export class WindowContents {
 
     /** The Space the window shows. */
     public readonly space: SpaceState | undefined = $derived.by(() =>
-        this.window
-            ? this.session.state.workspaces.get(this.session.workspaceId)?.spaces.get(this.window.shownSpaceId)
-            : undefined,
+        this.spaces.find((space) => space.id === this.window?.shownSpaceId),
     );
 
     /** The tab the window shows in its Space, or null. */

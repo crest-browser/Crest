@@ -49,7 +49,7 @@ public sealed partial class TabMenuAction {
             StopSharing, CopyLinkUrl, Rename, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon,
             Pin, Unpin, Unsave, Save, NewGroup, NewFolder, RemoveFromFolder, RemoveFromGroup, SaveToSavedTabs, MoveToCurrentTabs,
             SplitWithCurrentTab, MoveLeft, MoveRight, RemoveFromSplit, KeepLoaded, StopKeepingLoaded, Unload, PutPageAway,
-            Duplicate, Close, Delete, AddToSelection, SelectAllTabs
+            Duplicate, Close, Delete, AddToSelection, SelectAllTabs, NewSavedFolder
         ];
     }
 
@@ -77,7 +77,8 @@ public sealed partial class TabMenuAction {
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(TabMenuSubject subject) => offers(subject)
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
-            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this), allows(subject), IsDestructive)
+            new TabMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Tab.Id, this, subject.IsNativeResident),
+            allows(subject), IsDestructive)
         : null;
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it

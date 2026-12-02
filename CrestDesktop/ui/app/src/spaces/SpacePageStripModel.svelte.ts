@@ -112,35 +112,77 @@ export class SpacePageStripModel {
 
     private place(frame: PagerFrame, liveId: string): void {
         const settle = frame.phase.timeline(this.pager);
+        const sharing = this.sharingBandWith(frame);
         for (const [id, element] of this.pages) {
+            const band = this.bandOf(id);
+            const keepsBand = sharing !== null && id === frame.originId;
+            if (band) this.placeBand(band, id, frame, keepsBand, id === sharing);
             if (settle) {
-                this.pager.leaves.animate(element, settle, (at) => this.style(id, at, liveId));
+                this.pager.leaves.animate(element, settle, (at) => this.style(id, at, liveId, keepsBand));
                 continue;
             }
             this.pager.leaves.stop(element);
-            this.pager.leaves.apply(element, this.style(id, frame, liveId));
+            this.pager.leaves.apply(element, this.style(id, frame, liveId, keepsBand));
         }
     }
 
-    private style(id: string, frame: PagerFrame, liveId: string): LeafStyle {
-        const count = frame.order.length;
+    /** As SpaceSidebarBands does, hold the matching top band while its pages move beneath it. */
+    private sharingBandWith(frame: PagerFrame): string | null {
+        if (frame.phase.isAtRest || !frame.originId || frame.pages.length !== 2) return null;
+        const origin = this.props.spaces.find((space) => space.id === frame.originId);
+        const neighbor = frame.pages.find((id) => id !== frame.originId);
+        const destination = this.props.spaces.find((space) => space.id === neighbor);
+        if (!origin || !destination || origin.profileId !== destination.profileId) return null;
+        if ((origin.pinOwnerId ?? origin.id) !== (destination.pinOwnerId ?? destination.id)) return null;
+        const from = this.bandOf(origin.id);
+        const to = this.bandOf(destination.id);
+        return from?.childElementCount && to?.childElementCount ? destination.id : null;
+    }
+
+    private bandOf(id: string): HTMLElement | null | undefined {
+        return this.pages.get(id)?.querySelector<HTMLElement>(":scope > .sidebar-pinned-band");
+    }
+
+    private placeBand(band: HTMLElement, id: string, frame: PagerFrame, stays: boolean, duplicates: boolean): void {
+        const settle = frame.phase.timeline(this.pager);
+        if (settle && stays) {
+            this.pager.leaves.animate(band, settle, (at) => this.bandStyle(id, at, stays, duplicates));
+            return;
+        }
+        this.pager.leaves.stop(band);
+        this.pager.leaves.apply(band, this.bandStyle(id, frame, stays, duplicates));
+    }
+
+    private bandStyle(id: string, frame: PagerFrame, stays: boolean, duplicates: boolean): LeafStyle {
+        const offset = stays ? this.offset(id, frame.order.indexOf(id), frame) : 0;
+        return {
+            hidden: duplicates,
+            transform: offset === 0 ? "" : `translateX(${-offset * 100}%)`,
+        };
+    }
+
+    private style(id: string, frame: PagerFrame, liveId: string, keepsBand: boolean): LeafStyle {
         const index = frame.order.indexOf(id);
         // A prepared neighbor stays drawn on its own layer, unseen and inert.
         if (id !== liveId && id !== frame.originId && !frame.pages.includes(id) && frame.prepared.includes(id)) {
             return { opacity: "0", transform: "", willChange: "transform, opacity" };
         }
         if (index < 0 || (frame.phase.isAtRest && id !== frame.originId && id !== liveId)) return { hidden: true };
-        const offset = frame.phase.isAtRest
-            ? id === frame.originId
-                ? 0
-                : 1
-            : this.pager.placedIndex(index, frame.position, count) - frame.position;
+        const offset = this.offset(id, index, frame);
         return {
-            hidden: Math.abs(offset) >= 1,
+            hidden: !keepsBand && Math.abs(offset) >= 1,
             transform: offset === 0 ? "" : `translateX(${offset * 100}%)`,
             // At rest, lifted rows and the lists' fan can stay fixed in the window.
             willChange: frame.phase.isAtRest ? "" : "transform",
         };
+    }
+
+    private offset(id: string, index: number, frame: PagerFrame): number {
+        return frame.phase.isAtRest
+            ? id === frame.originId
+                ? 0
+                : 1
+            : this.pager.placedIndex(index, frame.position, frame.order.length) - frame.position;
     }
 
     // #endregion

@@ -10,6 +10,7 @@
 {#if layer.isOpen}
     <div
         class="context-menu-layer"
+        bind:this={layer.element}
         role="presentation"
         {@attach Portal.to(() => layer.host())}
         onpointerdown={(event) => layer.pressOutside(event)}

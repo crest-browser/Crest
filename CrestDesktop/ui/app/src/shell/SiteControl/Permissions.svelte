@@ -10,7 +10,7 @@
         panel,
         rows,
     }: {
-        panel: SiteControlPanelModel;
+        panel: Pick<SiteControlPanelModel, "openPermissionMenu">;
         rows: readonly PanelPermissionReading[];
     } = $props();
 </script>

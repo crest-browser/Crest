@@ -7,6 +7,7 @@
     import { RovingFocus } from "../shell/RovingFocus";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import PasswordSettings from "./PasswordSettings.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsViewModel, type SettingsViewSource } from "./SettingsViewModel.svelte";
     import SpacePage from "./SpacePage.svelte";
@@ -148,7 +149,14 @@
         </aside>
         <div class="settings-divider"></div>
         <main class="settings-page">
-            {#if model.destination && model.question}
+            {#if model.showsPasswords}
+                <header class="settings-page-header"><h2>{model.destination?.title}</h2></header>
+                <div class="settings-scroll" {...model.pageScroll}>
+                    {#if source.acceptsPasswordActions}
+                        <PasswordSettings session={source.session} space={source.shownSpace.id} />
+                    {/if}
+                </div>
+            {:else if model.destination && model.question}
                 {@const parent = model.destination.parent}
                 <header class="settings-page-header">
                     {#if parent}

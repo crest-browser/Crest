@@ -55,7 +55,8 @@ final class SpaceModel: ObservedModel, Identifiable {
         SpaceState(
             id: id, ownProfileID: ownProfileID, settings: settings.value, folders: folders.values, tabs: tabs.values,
             splitGroups: splitGroups, archivedTabs: archive.entries, history: history.entries, membership: membership,
-            profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models))
+            profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models),
+            sharedPins: nil)
     }
 
     /// The Spaces of the workspace that holds this one, which the workspace

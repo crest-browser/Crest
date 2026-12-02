@@ -15,6 +15,26 @@ public sealed class DownloadLedgerTests {
         bool acknowledged = false) => ledger.Begin(Guid.NewGuid(), profile, filename, createdAt ?? Epoch, acknowledged).Id;
 
     [Fact]
+    public void TaskbarProgressWeightsDownloadsAcrossProfilesAndClearsWhenTheyStop() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var work = Guid.NewGuid();
+        var personal = Guid.NewGuid();
+        app.Send(new BeginDownload(work, Work, "work.pdf", Epoch, IsAcknowledged: false));
+        app.Send(new BeginDownload(personal, Personal, "personal.pdf", Epoch, IsAcknowledged: false));
+        app.Send(new SetDownloadDestination(work, Path.Combine(Path.GetTempPath(), "work.pdf"), "work.pdf"));
+        app.Send(new SetDownloadDestination(personal, Path.Combine(Path.GetTempPath(), "personal.pdf"), "personal.pdf"));
+        app.Send(new RecordDownloadTransfer(work, new(50, 100, null, null, false), 0.5));
+
+        Assert.Equal(new TaskbarDownloadProgress(true, null), app.Query(new TaskbarDownloads()));
+        app.Send(new RecordDownloadTransfer(personal, new(50, 300, null, null, false), 1.0 / 6));
+        Assert.Equal(new TaskbarDownloadProgress(true, 0.25), app.Query(new TaskbarDownloads()));
+
+        app.Send(new FinishDownload(work, 100));
+        app.Send(new CancelDownload(personal, "Canceled."));
+        Assert.Equal(new TaskbarDownloadProgress(false, null), app.Query(new TaskbarDownloads()));
+    }
+
+    [Fact]
     public void ExpiryIsProfileScopedStrictAndNeverRemovesLiveTransfers() {
         var ledger = new DownloadLedger();
         DateTimeOffset now = Epoch + 1_000 * Day;

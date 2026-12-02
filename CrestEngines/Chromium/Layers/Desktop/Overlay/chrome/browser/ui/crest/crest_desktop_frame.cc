@@ -6,6 +6,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -13,6 +14,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
+#include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_controller.h"
@@ -20,10 +22,12 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/aura/window.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/draggable_region.h"
@@ -37,8 +41,15 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include <dwmapi.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
+
+#include "base/win/win_util.h"
+#include "base/win/windows_version.h"
 #include "chrome/install_static/install_util.h"
 #include "ui/base/win/shell.h"
+#include "ui/native_theme/os_settings_provider.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_win.h"
 #include "ui/views/win/hwnd_util.h"
@@ -111,6 +122,10 @@ std::u16string TitleFor(WindowKind kind) {
 }
 
 #if BUILDFLAG(IS_WIN)
+bool SupportsSnapLayouts() {
+  return base::win::GetVersion() >= base::win::Version::WIN11;
+}
+
 // Keeps the system's frame, which gives the window its border, shadow,
 // rounded corners, snapping and side and bottom resizing, without its title
 // bar, as Chromium's own browser window does
@@ -118,6 +133,85 @@ std::u16string TitleFor(WindowKind kind) {
 class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
  public:
   using DesktopWindowTreeHostWin::DesktopWindowTreeHostWin;
+
+  views::FrameMode GetFrameMode() const override {
+    return SupportsSnapLayouts() && ShouldUseNativeFrame() ? views::FrameMode::SYSTEM_DRAWN_NO_CONTROLS
+                                                           : DesktopWindowTreeHostWin::GetFrameMode();
+  }
+
+  // The system sees HTMAXBUTTON on hover and can show its Snap Layouts.
+  // Keep the actual press with Crest's caption so the default window
+  // procedure does not paint a native maximize button over the interface.
+  bool PreHandleMSG(UINT message, WPARAM w_param, LPARAM l_param, LRESULT* result) override {
+    if (message == TaskbarButtonCreated()) {
+      taskbar_ready_ = true;
+      UpdateDownloadProgress();
+    }
+
+    if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
+        w_param == HTMAXBUTTON && SupportsSnapLayouts()) {
+      maximize_pressed_ = true;
+      ::SetCapture(GetHWND());
+      *result = 0;
+      return true;
+    }
+    if (message == WM_LBUTTONUP && maximize_pressed_) {
+      maximize_pressed_ = false;
+      const gfx::Point point(static_cast<short>(LOWORD(l_param)), static_cast<short>(HIWORD(l_param)));
+      const bool activates = GetNonClientComponent(point) == HTMAXBUTTON;
+      ::ReleaseCapture();
+      if (activates)
+        ::PostMessage(GetHWND(), WM_SYSCOMMAND, GetWidget()->IsMaximized() ? SC_RESTORE : SC_MAXIMIZE, 0);
+      *result = 0;
+      return true;
+    }
+    if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE) maximize_pressed_ = false;
+    return DesktopWindowTreeHostWin::PreHandleMSG(message, w_param, l_param, result);
+  }
+
+  void SetWindowMaterial(WindowMaterial material, bool dark,
+                         base::RepeatingClosure changed) {
+    const bool first_request = !material_.has_value();
+    material_ = material;
+    material_dark_ = dark;
+    if (first_request) {
+      material_changed_ = std::move(changed);
+      material_settings_ = ui::OsSettingsProvider::RegisterOsSettingsChangedCallback(
+          base::BindRepeating(&DesktopTreeHost::OnMaterialSettingsChanged,
+                              base::Unretained(this)));
+    }
+    RefreshMaterial();
+  }
+
+  bool has_window_material() const { return material_visible_; }
+
+  void OnActiveWindowChanged(bool active) override {
+    DesktopWindowTreeHostWin::OnActiveWindowChanged(active);
+    RefreshMaterial();
+  }
+
+  void HandleDisplayChange() override {
+    DesktopWindowTreeHostWin::HandleDisplayChange();
+    RefreshMaterial();
+  }
+
+  void SetFullscreen(bool fullscreen, int64_t target_display_id) override {
+    auto weak = GetWeakPtr();
+    DesktopWindowTreeHostWin::SetFullscreen(fullscreen, target_display_id);
+    if (weak) RefreshMaterial();
+  }
+
+  void SetBackgroundColor(SkColor color) override {
+    DesktopWindowTreeHostWin::SetBackgroundColor(color);
+    if (material_visible_) ApplyMaterialTone();
+  }
+
+  void SetDownloadProgress(bool transferring, std::optional<int> percent) {
+    if (progress_applied_ && transferring_ == transferring && progress_ == percent) return;
+    transferring_ = transferring;
+    progress_ = percent;
+    UpdateDownloadProgress();
+  }
 
   bool GetClientAreaInsets(gfx::Insets* insets, int frame_thickness) const override {
     if (!ShouldUseNativeFrame()) return false;
@@ -137,6 +231,88 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     *insets = gfx::Insets();
     return true;
   }
+
+ private:
+  void OnMaterialSettingsChanged(bool force_notify) { RefreshMaterial(); }
+
+  void ApplyMaterialTone() {
+    const BOOL dark = material_dark_;
+    ::DwmSetWindowAttribute(GetHWND(), DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+  }
+
+  void RefreshMaterial() {
+    if (!material_ || !GetHWND() ||
+        base::win::GetVersion() < base::win::Version::WIN11_22H2) {
+      return;
+    }
+    const auto& settings = ui::OsSettingsProvider::Get();
+    const bool available = !IsFullscreen() && !base::win::IsCurrentSessionRemote() &&
+                           !settings.ForcedColorsActive() && !settings.PrefersReducedTransparency();
+    const auto backdrop = !available ? DWMSBT_NONE
+                          : *material_ == WindowMaterial::kAcrylic ? DWMSBT_TRANSIENTWINDOW
+                                                                 : DWMSBT_MAINWINDOW;
+    if (backdrop != DWMSBT_NONE) ApplyMaterialTone();
+    if (applied_backdrop_ == backdrop) return;
+
+    const int margin = available ? -1 : 0;
+    const MARGINS margins = {margin, margin, margin, margin};
+    const bool visible = SUCCEEDED(::DwmSetWindowAttribute(GetHWND(), DWMWA_SYSTEMBACKDROP_TYPE,
+                                                          &backdrop, sizeof(backdrop))) &&
+                         SUCCEEDED(::DwmExtendFrameIntoClientArea(GetHWND(), &margins)) && available;
+    if (available && !visible) {
+      const auto none = DWMSBT_NONE;
+      const MARGINS opaque = {};
+      ::DwmSetWindowAttribute(GetHWND(), DWMWA_SYSTEMBACKDROP_TYPE, &none, sizeof(none));
+      ::DwmExtendFrameIntoClientArea(GetHWND(), &opaque);
+    }
+    applied_backdrop_ = visible ? backdrop : DWMSBT_NONE;
+    if (material_visible_ == visible) return;
+    material_visible_ = visible;
+    material_changed_.Run();
+  }
+
+  static UINT TaskbarButtonCreated() {
+    static const UINT message = ::RegisterWindowMessage(L"TaskbarButtonCreated");
+    return message;
+  }
+
+  void UpdateDownloadProgress() {
+    progress_retry_.Stop();
+    progress_applied_ = taskbar_ready_ && ApplyDownloadProgress();
+    // The final idle update may be the last one the interface sends.
+    if (taskbar_ready_ && !progress_applied_) {
+      progress_retry_.Start(FROM_HERE, base::Seconds(1), this, &DesktopTreeHost::UpdateDownloadProgress);
+    }
+  }
+
+  bool ApplyDownloadProgress() {
+    Microsoft::WRL::ComPtr<ITaskbarList3> taskbar;
+    if (FAILED(::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&taskbar))) ||
+        FAILED(taskbar->HrInit())) {
+      return false;
+    }
+    if (!transferring_) {
+      return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_NOPROGRESS));
+    }
+    if (!progress_) {
+      return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_INDETERMINATE));
+    }
+    return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_NORMAL)) &&
+           SUCCEEDED(taskbar->SetProgressValue(GetHWND(), *progress_, 100));
+  }
+
+  std::optional<WindowMaterial> material_;
+  std::optional<DWM_SYSTEMBACKDROP_TYPE> applied_backdrop_;
+  bool material_dark_ = false;
+  bool material_visible_ = false;
+  base::RepeatingClosure material_changed_;
+  base::CallbackListSubscription material_settings_;
+  bool taskbar_ready_ = false;
+  bool maximize_pressed_ = false;
+  bool transferring_ = false;
+  bool progress_applied_ = false;
+  std::optional<int> progress_;
+  base::OneShotTimer progress_retry_;
 };
 #endif
 
@@ -152,11 +328,18 @@ class DesktopClientView : public views::ClientView {
       : ClientView(widget, contents), minimum_size_(minimum_size) {}
 
   void SetDraggableRegion(SkRegion region) { draggable_region_ = std::move(region); }
+  void SetMaximizeButtonBounds(gfx::Rect bounds) { maximize_button_bounds_ = bounds; }
   bool IsDraggable(const gfx::Point& point) const { return draggable_region_.contains(point.x(), point.y()); }
 
   gfx::Size GetMinimumSize() const override { return minimum_size_; }
 
   int NonClientHitTest(const gfx::Point& point) override {
+#if BUILDFLAG(IS_WIN)
+    if (SupportsSnapLayouts() && !GetWidget()->IsFullscreen() && GetWidget()->widget_delegate()->CanMaximize() &&
+        maximize_button_bounds_.Contains(point)) {
+      return HTMAXBUTTON;
+    }
+#endif
     if (IsDraggable(point)) return HTCAPTION;
     return ClientView::NonClientHitTest(point);
   }
@@ -164,6 +347,7 @@ class DesktopClientView : public views::ClientView {
  private:
   const gfx::Size minimum_size_;
   SkRegion draggable_region_;
+  gfx::Rect maximize_button_bounds_;
 };
 
 namespace {
@@ -207,6 +391,31 @@ gfx::Size DesktopFrame::SizeFor(WindowKind kind) {
 gfx::Size DesktopFrame::MinimumSizeFor(WindowKind kind) {
   return kind == WindowKind::kQuick ? kQuickMinimumSize : kMinimumSize;
 }
+
+// A page can leave the frame without another tab in its Browser becoming
+// active, for example when the person switches Spaces from the fullscreen sidebar.
+class DesktopFrame::FullscreenPageObserver : public content::WebContentsObserver {
+ public:
+  explicit FullscreenPageObserver(base::WeakPtr<DesktopFrame> frame) : frame_(frame) {}
+
+  void Watch(content::WebContents* contents) { Observe(contents); }
+
+ private:
+  void OnVisibilityChanged(content::Visibility visibility) override {
+    if (visibility != content::Visibility::HIDDEN) return;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+            [](base::WeakPtr<DesktopFrame> frame, base::WeakPtr<content::WebContents> page) {
+              if (frame && page && frame->fullscreen_contents() == page.get() &&
+                  page->GetVisibility() == content::Visibility::HIDDEN) {
+                frame->ExitPageFullscreen();
+              }
+            },
+            frame_, web_contents()->GetWeakPtr()));
+  }
+
+  const base::WeakPtr<DesktopFrame> frame_;
+};
 
 DesktopFrame::DesktopFrame(std::string window,
                            Profile* profile,
@@ -254,9 +463,98 @@ DesktopFrame::DesktopFrame(std::string window,
   content::WebContents* contents = web_view->GetWebContents();
   contents->SetDelegate(this);
   contents->SetSupportsDraggableRegions(true);
+#if BUILDFLAG(IS_WIN)
+  // The interface supplies an opaque canvas until the frame reports a backdrop.
+  // Only this document can show through to DWM; embedded pages keep their own base.
+  contents->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
+#endif
   Observe(contents);
   web_view->LoadInitialURL(InterfaceURL(window_, kind_));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
+  widget_->GetNativeWindow()->AddPreTargetHandler(this);
+}
+
+bool DesktopFrame::BeginLinkPull(EnginePage& page, const GURL& url,
+                                 const gfx::Point& screen_point) {
+  if (!active_ || !pulls_links_ || !link_press_ || link_pull_ ||
+      kind_ == WindowKind::kQuick || finishing_) return false;
+  auto press = std::exchange(link_press_, std::nullopt);
+  if ((press->flags & (ui::EF_CONTROL_DOWN | ui::EF_COMMAND_DOWN)) ||
+      *pulls_links_ == !!(press->flags & ui::EF_ALT_DOWN)) return false;
+  const auto origin = web_view_->GetBoundsInScreen().origin();
+  auto* contents = page.web_contents();
+  const gfx::Point pressed = origin + (press->origin - gfx::Point());
+  if (!contents || !contents->GetContainerBounds().Contains(pressed)) return false;
+  link_pull_.emplace(contents->GetWeakPtr(), page.key(), url.spec(), press->origin,
+                     base::TimeTicks::Now(), page.navigation_generation());
+  ReportLinkPull(gfx::Point() + (screen_point - origin), false, false, true);
+  return true;
+}
+
+void DesktopFrame::ReportLinkPull(const gfx::Point& point, bool released,
+                                  bool cancelled, bool began) {
+  if (!link_pull_) return;
+  const auto& pull = *link_pull_;
+  auto& host = DesktopHost::Get();
+  auto* contents = pull.contents.get();
+  auto* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr;
+  cancelled = cancelled || !page || page->navigation_generation() != pull.navigation ||
+              host.FrameShowing(contents) != this;
+  host.ShowLinkPull(this, base::DictValue()
+      .Set("pageId", pull.page)
+      .Set("url", pull.url)
+      .Set("originX", pull.origin.x())
+      .Set("originY", pull.origin.y())
+      .Set("x", point.x())
+      .Set("y", point.y())
+      .Set("time", (base::TimeTicks::Now() - pull.started).InMillisecondsF())
+      .Set("began", began)
+      .Set("released", released)
+      .Set("cancelled", cancelled));
+  if (released || cancelled) link_pull_.reset();
+}
+
+void DesktopFrame::CancelLinkPull() {
+  link_press_.reset();
+  if (!link_pull_) return;
+  ReportLinkPull(link_pull_->origin, false, true);
+  link_pull_.reset();
+}
+
+void DesktopFrame::OnMouseEvent(ui::MouseEvent* event) {
+  if (event->type() == ui::EventType::kMouseCaptureChanged) {
+    CancelLinkPull();
+    return;
+  }
+  auto* target = static_cast<aura::Window*>(event->target());
+  if (!target) return;
+  gfx::Point point(event->location());
+  const auto window_bounds = web_view_->GetBoundsInScreen();
+  const auto target_origin = target->GetBoundsInScreen().origin();
+  point.Offset(target_origin.x() - window_bounds.x(), target_origin.y() - window_bounds.y());
+  if (event->type() == ui::EventType::kMousePressed) {
+    CancelLinkPull();
+    if (event->changed_button_flags() == ui::EF_LEFT_MOUSE_BUTTON)
+      link_press_.emplace(point, event->flags());
+  }
+  if (event->type() == ui::EventType::kMouseReleased &&
+      (event->changed_button_flags() & ui::EF_LEFT_MOUSE_BUTTON)) {
+    link_press_.reset();
+    ReportLinkPull(point, true, !gfx::Rect(window_bounds.size()).Contains(point));
+  }
+  if (event->type() == ui::EventType::kMouseDragged && event->IsLeftMouseButton()) {
+    ReportLinkPull(point, false, false);
+  }
+  if (event->type() == ui::EventType::kMouseMoved && !event->IsLeftMouseButton()) {
+    CancelLinkPull();
+  }
+}
+
+void DesktopFrame::OnKeyEvent(ui::KeyEvent* event) {
+  if (link_pull_ && event->type() == ui::EventType::kKeyPressed && event->key_code() == ui::VKEY_ESCAPE) {
+    CancelLinkPull();
+    event->SetHandled();
+  }
 }
 
 void DesktopFrame::ReturnFocus() {
@@ -273,6 +571,7 @@ void DesktopFrame::ReturnFocus() {
 
 DesktopFrame::~DesktopFrame() {
   if (!widget_) return;
+  if (auto* window = widget_->GetNativeWindow()) window->RemovePreTargetHandler(this);
   widget_->RemoveObserver(this);
   if (views::FocusManager* focus_manager = widget_->GetFocusManager()) focus_manager->UnregisterAccelerators(this);
 }
@@ -286,12 +585,71 @@ base::DictValue DesktopFrame::State() const {
   state.Set("maximized", widget_->IsMaximized());
   state.Set("fullscreen", widget_->IsFullscreen());
   state.Set("active", active_);
+#if BUILDFLAG(IS_WIN)
+  const auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  state.Set("hasWindowMaterial", native->has_window_material());
+#endif
+  if (fullscreen_contents_) {
+    state.Set("fullscreenPageId", fullscreen_page_);
+    if (fullscreen_origin_) state.Set("fullscreenOrigin", *fullscreen_origin_);
+  }
   return state;
+}
+
+void DesktopFrame::BeginPageFullscreen(const Browser* browser, content::WebContents* contents,
+                                      std::string page) {
+  fullscreen_browser_ = browser;
+  fullscreen_contents_ = contents->GetWeakPtr();
+  fullscreen_page_ = std::move(page);
+  if (!fullscreen_observer_) {
+    fullscreen_observer_ = std::make_unique<FullscreenPageObserver>(weak_factory_.GetWeakPtr());
+  }
+  fullscreen_observer_->Watch(contents);
+  ReportState();
+}
+
+void DesktopFrame::EndPageFullscreen() {
+  if (fullscreen_observer_) fullscreen_observer_->Watch(nullptr);
+  fullscreen_browser_ = nullptr;
+  fullscreen_contents_.reset();
+  fullscreen_page_.clear();
+  fullscreen_origin_.reset();
+  ReportState();
+}
+
+void DesktopFrame::SetFullscreenDisclosure(std::optional<std::string> origin) {
+  fullscreen_origin_ = std::move(origin);
+  ReportState();
+}
+
+bool DesktopFrame::ExitPageFullscreen() {
+  if (!fullscreen_contents_) return false;
+  fullscreen_contents_->ExitFullscreen(/*will_cause_resize=*/false);
+  return true;
 }
 
 void DesktopFrame::Adopt(std::string window) {
   window_ = std::move(window);
   launches_ = false;
+}
+
+void DesktopFrame::SetMaximizeButtonBounds(gfx::Rect bounds) {
+  if (client_view_) client_view_->SetMaximizeButtonBounds(bounds);
+}
+
+void DesktopFrame::SetWindowMaterial(WindowMaterial material, bool dark) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetWindowMaterial(material, dark,
+      base::BindRepeating(&DesktopFrame::ReportState, weak_factory_.GetWeakPtr()));
+#endif
+}
+
+void DesktopFrame::SetDownloadProgress(bool transferring, std::optional<int> progress) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetDownloadProgress(transferring, progress);
+#endif
 }
 
 void DesktopFrame::Show(bool activates) {
@@ -372,12 +730,14 @@ bool DesktopFrame::ShouldDescendIntoChildForEventHandling(gfx::NativeView child,
 // Only a close that skips the request, such as the system ending the
 // session, closes the widget itself.
 void DesktopFrame::OnWidgetClosing(views::Widget* widget) {
+  CancelLinkPull();
   Finish();
 }
 
 // The widget can still answer that it is active while it hears it is not, so
 // the window's state follows what it hears.
 void DesktopFrame::OnWidgetActivationChanged(views::Widget* widget, bool active) {
+  if (!active) CancelLinkPull();
   active_ = active;
   if (active) activation_ = NextActivation();
   ReportState();
@@ -415,6 +775,10 @@ content::KeyboardEventProcessingResult DesktopFrame::PreHandleKeyboardEvent(
       event.windows_key_code == ui::VKEY_F12 &&
       (event.GetModifiers() & blink::WebInputEvent::kKeyModifiers) == kInspectModifiers) {
     DevToolsWindow::OpenDevToolsWindow(source, DevToolsOpenedByAction::kUnknown);
+    return content::KeyboardEventProcessingResult::HANDLED;
+  }
+  if (event.GetType() == input::NativeWebKeyboardEvent::Type::kRawKeyDown &&
+      event.windows_key_code == ui::VKEY_ESCAPE && ExitPageFullscreen()) {
     return content::KeyboardEventProcessingResult::HANDLED;
   }
   // The interface's commands run before its own views see their keys, but

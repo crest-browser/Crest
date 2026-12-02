@@ -41,7 +41,7 @@ public sealed class SitePermission {
     public static readonly SitePermission AutomaticPictureInPicture = new(name: "automaticPictureInPicture",
         title: "Automatic Picture in Picture", symbol: "pip", requestTitle: "Automatic Picture in Picture",
         question: "Float video automatically?", askTitle: "Use App Settings", askChoiceTitle: "Use App Settings",
-        followsAppSettings: true, platforms: [DevicePlatform.Desktop]);
+        followsAppSettings: true, platforms: [.. DevicePlatform.All.Where(platform => platform.Pages.SupportsAutomaticPictureInPicture)]);
 
     public static IReadOnlyList<SitePermission> All { get; } =
         [Camera, Microphone, CameraAndMicrophone, Location, Notifications, Popups, AutomaticDownloads, ExternalApplications,

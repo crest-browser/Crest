@@ -24,12 +24,16 @@ public sealed partial class TabMenuAction {
 
     /// Files the tab into a new group, whose name then starts editing.
     public static readonly TabMenuAction NewGroup = MakingFolder(name: "newGroup", MenuLabel.NewGroup,
-        symbol: "rectangle.stack.badge.plus", FolderKind.Group);
+        symbol: "rectangle.stack.badge.plus", FolderKind.Group, TabPlacement.Current, Organizes);
 
     /// Files the tab into a new folder of the open tabs, whose name then
     /// starts editing.
     public static readonly TabMenuAction NewFolder = MakingFolder(name: "newFolder", MenuLabel.NewFolder,
-        symbol: "folder.badge.plus", FolderKind.Folder);
+        symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Current, Organizes);
+
+    /// Saves the tab into a new folder, opens Saved Tabs and starts renaming the folder.
+    public static readonly TabMenuAction NewSavedFolder = MakingFolder(name: "newSavedFolder", MenuLabel.NewFolder,
+        symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Saved, offers: _ => true);
 
     public static readonly TabMenuAction RemoveFromFolder = RemovingFrom(name: "removeFromFolder", MenuLabel.RemoveFromFolder,
         FolderKind.Folder);
@@ -55,18 +59,20 @@ public sealed partial class TabMenuAction {
     /// open tab other than a Start Page.
     internal static bool Organizes(TabMenuSubject subject) => !subject.Tab.Placement.IsDurable && !subject.Tab.IsStartPage;
 
-    /// A row that files an open tab into a new folder of `kind` at the top of
-    /// the open tabs, and then starts renaming it.
-    private static TabMenuAction MakingFolder(string name, MenuLabel label, string symbol, FolderKind kind) {
+    /// A row that files a tab into a new folder or group, then starts renaming it.
+    private static TabMenuAction MakingFolder(string name, MenuLabel label, string symbol, FolderKind kind,
+        TabPlacement placement, Func<TabMenuSubject, bool> offers) {
         SessionIntent Making(TabMenuSubject subject, Guid folderId) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
-            folderId, TabPlacement.Current, ParentId: null, kind.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol,
+            folderId, placement, ParentId: null, kind.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol,
             [subject.Tab.Id], LeavesSplits: false, kind.IsGroup);
-        return new(name, label, symbol, Organizes,
+        return new(name, label, symbol, offers,
             subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next())),
             (subject, turn) => {
                 var folderId = turn.App.Ids.Next();
-                if (turn.TryCommit(Making(subject, folderId), announces: false))
-                    turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
+                if (!turn.TryCommit(Making(subject, folderId), announces: false)) return;
+                if (placement.IsDurable)
+                    turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
+                turn.Request(new BeginFolderRename(subject.SpaceId, folderId));
             });
     }
 

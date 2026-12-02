@@ -247,6 +247,17 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
+    /// The placement of a live page in a window that already shows its tab.
+    /// The host checks this before reparenting and again before publishing.
+    internal MovePage ShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
+        var page = Known(pageId);
+        if (page.WindowId != sourceWindowId || page.Phase != PagePhase.Live || page.TabId is not { } tabId
+            || device.OnScreen(destinationWindowId) is not { } destination
+            || destination.WorkspaceId != page.WorkspaceId || !destination.TabIds.Contains(tabId))
+            throw new Rejected(new SelectionChanged());
+        return new MovePage(pageId, page.WorkspaceId, destination.SpaceId, tabId, destinationWindowId);
+    }
+
     /// Releases abandoned offers, incomplete moves, and promotions whose
     /// new tab will load the address itself. A stranded page may have popups of its own.
     internal void PruneQuickWindowHandoffs(PageTurn turn) {
@@ -318,6 +329,23 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             .Where(window => window != putAway.WindowId).ToArray();
         if (otherWindows.Any(window => ReferenceEquals(PageShowing(putAway.WorkspaceId, window, putAway.TabId), page))) return;
         new ReleasePage(page.Id, putAway.KeepsState).Apply(this, turn);
+    }
+
+    internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
+                     && page.TabId is { } tabId && tabIds.Contains(tabId)).ToArray())
+            new ReleasePage(page.Id, KeepsState: true).Apply(this, turn);
+    }
+
+    /// Releases pages whose tabs left the sidebar, preserving the history
+    /// and engine state of those that can be reopened from the Archive.
+    internal void ReleaseDismissedTabs(Guid workspaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
+        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
+        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId
+                     && page.TabId is not null).ToArray()) {
+            if (page.TabId is not { } tabId || !tabIds.Contains(tabId) || Tab(page) is not null) continue;
+            new ReleasePage(page.Id, KeepsState: IsArchived(workspaceId, page.SpaceId, tabId)).Apply(this, turn);
+        }
     }
 
     #endregion
@@ -418,14 +446,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.RunsMedia).Select(page => page.TabId).OfType<Guid>()
             .ToHashSet();
 
-    /// Forgets what a tab kept once the tab is gone from its Space, closed or
-    /// archived, or its Space is gone or being deleted.
+    /// Forgets what a tab kept once both its sidebar and Archive records are gone.
     public void PruneRestoreStates() {
         PrunePaletteLoads();
         foreach (var (key, kept) in restoreStates.ToArray())
-            if (Held(key.WorkspaceId, kept.SpaceId, key.TabId) is null) Forget(key);
+            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) Forget(key);
         foreach (var (key, kept) in histories.ToArray())
-            if (Held(key.WorkspaceId, kept.SpaceId, key.TabId) is null) ForgetHistory(key);
+            if (!RetainsTabState(key.WorkspaceId, kept.SpaceId, key.TabId)) ForgetHistory(key);
     }
 
     /// Forgets the opener of each page, and of each history a closed page
@@ -550,9 +577,19 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// A tab its Space still holds, in a Space that is not being deleted.
     private TabState? Held(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId)?.Tabs.FirstOrDefault(tab => tab.Id == tabId);
+
+    private bool IsArchived(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId)?.ArchivedTabs.Any(entry => entry.Tab.Id == tabId) == true;
+
+    private bool RetainsTabState(Guid workspaceId, Guid spaceId, Guid tabId) =>
+        RetainingSpace(workspaceId, spaceId) is { } space
+        && (space.Tabs.Any(tab => tab.Id == tabId)
+            || (device.Platform.Tabs.ManagesTabPageResidency && space.ArchivedTabs.Any(entry => entry.Tab.Id == tabId)));
+
+    private SpaceState? RetainingSpace(Guid workspaceId, Guid spaceId) =>
         device.Attached(workspaceId) is { } workspace && !workspace.IsDeleting(spaceId)
-            && workspace.Current.ViewedSpace(spaceId) is { } space
-            ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
+            ? workspace.Current.ViewedSpace(spaceId) : null;
 
     #endregion
 
@@ -595,7 +632,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The core hosts `page` from now on.
     internal void Add(Page page) {
         page.PublishesSiteControlDocument = device.Platform.PublishesSiteControlDocuments;
-        page.RenewsCrashBudgetOnLoadFinish = device.Platform.Pages.RenewsCrashBudgetOnLoadFinish;
         open[page.Id] = page;
     }
 
@@ -630,7 +666,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// What a Quick Window's or Peek's page shows, as its window keeps or
     /// archives it.
     internal TransientPage Transient(Page page) => new(page.Id, page.WorkspaceId, page.SpaceId, page.ProfileId,
-        page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title);
+        !page.IsStandaloneQuickWindow && page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title);
 
     /// The Space a page may live in: one the workspace holds, that is not
     /// being deleted, here or in the workspace a borrowed one borrows from, and

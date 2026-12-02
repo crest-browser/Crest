@@ -143,6 +143,16 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         return intent.Route(this);
     }
 
+    /// Checks where the live page can move without changing its placement.
+    internal void CheckShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
+        lock (gate) pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId).Destination(pages);
+    }
+
+    /// Publishes the page's placement once the desktop host has moved it.
+    internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
+        Turn(changes => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
+            .Apply(pages, new PageTurn(changes, Issue, closePreparations)));
+
     /// Runs `apply` in one turn under the core's lock, with the feed it
     /// publishes to, and answers the changes still pending and then those it
     /// published. Afterwards each engine tab group follows the folder that

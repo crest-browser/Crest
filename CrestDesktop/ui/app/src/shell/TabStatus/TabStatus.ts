@@ -20,10 +20,10 @@ export class TabStatus {
 
     /** The page plays sound, heard or muted. An engine may still call muted playback audible, so muting decides first. */
     public static readonly audio = new TabStatus((tab) => {
-        const session = tab.mediaSession;
-        if (!session) return null;
-        if (!session.muted) return session.audible ? TabStatusMark.playing : null;
-        return session.audible || session.playback === MediaPlaybackState.Playing ? TabStatusMark.muted : null;
+        const audio = tab.audio;
+        if (!audio) return null;
+        if (!audio.muted) return audio.audible ? TabStatusMark.playing : null;
+        return audio.audible || audio.playback === MediaPlaybackState.Playing ? TabStatusMark.muted : null;
     });
 
     public static readonly all: readonly TabStatus[] = [TabStatus.shared, TabStatus.sharing, TabStatus.audio];

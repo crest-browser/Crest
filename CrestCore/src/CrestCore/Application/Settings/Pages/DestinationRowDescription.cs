@@ -17,7 +17,8 @@ internal sealed class DestinationRowDescription : SettingsRowDescription {
     internal DestinationRowDescription(SettingsItem item, Func<SettingsDestination> destination,
         Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null)
         : base(item,
-            context => destination().IsOffered(context.Platform, context.Offers) && (offered?.Invoke(context) ?? true),
+            context => destination().IsOffered(context.Platform, context.Offers, context.HasNativeLoginDevelopment)
+                && (offered?.Invoke(context) ?? true),
             enabled) {
         this.destination = destination;
     }

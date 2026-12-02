@@ -142,6 +142,15 @@ public sealed partial class BrowserContractsTests {
             TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
+        foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
+            app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
+            app.Report(engine, new NavigationCommitted(page, url, SameDocument: false));
+            app.Report(engine, new NavigationFinished(page, url, ""));
+        }
+        app.Report(engine, new PageHistoryReported(page, [
+            new PageHistoryEntry(Guid.NewGuid(), "https://example.test/", ""),
+            new PageHistoryEntry(Guid.NewGuid(), "https://example.test/next", "")
+        ], 1));
         app.Drain();
 
         app.Send(new CloseTab(workspace, window, fixture.Space, tab));
@@ -150,18 +159,70 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
         Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
 
-        app.Send(new CloseTabs(workspace, window, fixture.Space, new TabSelection([tab], [], [tab])));
+        var selection = new TabSelection([tab], [], [tab]);
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, SelectionRevision: 7);
+        var archive = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Archive),
+            context);
+        Assert.Empty(PlatformActionsIn(app.Send(archive)));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: false));
-        app.Drain();
+        Assert.Empty(PlatformActionsIn(app.Drain()));
         Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
 
         var clear = Guid.NewGuid();
         Assert.Empty(PlatformActionsIn(app.Send(new ClearCurrentTabs(workspace, window, fixture.Space, clear))));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
-        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(app.Drain()));
+        var cleared = app.Drain();
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(cleared));
+        Assert.Contains(new PageRemoved(page), cleared);
+        Assert.Equal(new ClosePage(page, KeepsState: true), binding.Commands[^1]);
         Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
+
+        var engineState = new PageRestoreState("https://example.test/next", [1, 2, 3]);
+        app.Report(engine, new PageClosed(page, engineState));
+        app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear));
+        var restored = Guid.NewGuid();
+        var opened = Assert.Single(app.Send(new RestoreTabPage(restored, workspace, fixture.Space, tab, window))
+            .OfType<PageOpened>());
+        Assert.Equal(engineState, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
+        Assert.True(opened.Page.Live.CanGoBack);
+
+        app.Report(engine, new PageCreated(restored));
+        app.Drain();
+        var delete = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Delete),
+            context with { PageId = restored });
+        Assert.Empty(PlatformActionsIn(app.Send(delete)));
+        app.Report(engine, new BeforeUnloadAnswered(restored, Proceeds: true));
+        Assert.Contains(new ClearSidebarSelection(fixture.Space, 7), PlatformActionsIn(app.Drain()));
+    }
+
+    [Fact]
+    public void UnloadingTheShownTabHoldsItsCardUntilReselected() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight);
+        var unloaded = app.Send(new ChooseMenuEntry(new TabMenuChoice(workspace, fixture.Space, tab, TabMenuAction.Unload), context));
+        Assert.Contains(new PageRemoved(page), unloaded);
+        var held = Assert.Single(unloaded.OfType<WindowChanged>()).Window.Cards.Single(cards => cards.SpaceId == fixture.Space);
+        Assert.Equal([tab], held.TabIds);
+        Assert.Equal([tab], held.HeldUnloadedTabIds);
+
+        var selected = Assert.Single(app.Send(new ShowTab(window, fixture.Space, tab)).OfType<WindowChanged>());
+        Assert.Empty(selected.Window.Cards.Single(cards => cards.SpaceId == fixture.Space).HeldUnloadedTabIds);
     }
 
     [Fact]

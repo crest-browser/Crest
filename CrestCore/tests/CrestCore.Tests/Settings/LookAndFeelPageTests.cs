@@ -118,12 +118,16 @@ public sealed partial class BrowserContractsTests {
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
             (SettingsSection.HoverPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
+            (SettingsSection.Page, [SettingsItem.DefaultPageZoom]),
             (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
             (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
         ], SettingsPage(device, SettingsDestination.LookAndFeel));
         AssertLayout([
             (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
-            (SettingsSection.Window, [SettingsItem.WindowBorderWidth, SettingsItem.DarkSpaceDimming, SettingsItem.SidebarRevealWidth]),
+            (SettingsSection.Window, [
+                SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone, SettingsItem.DarkSpaceDimming,
+                SettingsItem.SidebarRevealWidth
+            ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
                 SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,

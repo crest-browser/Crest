@@ -12,6 +12,8 @@
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { ColumnGapSlot, ColumnMemberSlot, ColumnPlaceholderSlot } from "./ColumnEntry";
+    import ExtensionSidePanel from "./ExtensionActions/ExtensionSidePanel.svelte";
+    import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
     import { type ColumnCard, PageColumnsModel } from "./PageColumnsModel.svelte";
     import { RowMotion } from "./RowMotion";
     import type { SpaceCards } from "./SpaceCards";
@@ -32,6 +34,7 @@
         onFocus,
         renderCard,
         children,
+        extensionPanels,
     }: {
         splitColumns: WindowSplitColumns;
         cards: SpaceCards;
@@ -44,6 +47,7 @@
         renderCard: Snippet<[tabId: string, card: ColumnCard]>;
         /** What layers over the whole row, such as the window's notices. */
         children?: Snippet;
+        extensionPanels?: WindowExtensionPanels;
     } = $props();
 
     const model = new PageColumnsModel(
@@ -54,6 +58,9 @@
             },
             get interactive() {
                 return interactive;
+            },
+            get extensionPanels() {
+                return extensionPanels;
             },
             focus(tabId, byPointer) {
                 onFocus(tabId, byPointer);
@@ -129,5 +136,15 @@
             {@render gap(entry.gap)}
         {/if}
     {/each}
+    {#if interactive && extensionPanels && extensionPanels.panel && model.panelWidth > 0}
+        {#key extensionPanels.panel.contentId}
+            <ExtensionSidePanel
+                panels={extensionPanels}
+                panel={extensionPanels.panel}
+                width={model.panelWidth}
+                maximumWidth={model.panelMaximumWidth}
+            />
+        {/key}
+    {/if}
     {@render children?.()}
 </div>

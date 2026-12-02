@@ -27,12 +27,16 @@ import type { CrestCore } from "@crest/core-client";
 
 // #region Types
 
-/** The media session a page publishes now, as the core's `MediaSessionReport` accepted it. */
-export interface PageMediaSession {
+/** The engine's audio state for the document, even if it offers no transport controls. */
+export interface PageAudio {
     readonly document: string;
     readonly playback: MediaPlaybackState;
     readonly audible: boolean;
     readonly muted: boolean;
+}
+
+/** The media session a page publishes now, as the core's `MediaSessionReport` accepted it. */
+export interface PageMediaSession extends PageAudio {
     readonly title: string | null;
     readonly artist: string | null;
     readonly album: string | null;
@@ -84,6 +88,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
     // #region Variables
 
     private readonly sessions = new SvelteMap<string, PageMediaSession>();
+    private readonly audioStates = new SvelteMap<string, PageAudio>();
     private readonly themes = new SvelteMap<string, BrandColor | null>();
     private readonly documents = new Map<string, IssuedDocument>();
     private readonly pageSequences = new Map<string, bigint>();
@@ -105,6 +110,11 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         return pageId ? (this.sessions.get(pageId) ?? null) : null;
     }
 
+    /** The state the tab badge reads, independent of Now Playing's transport controls. */
+    public audio(pageId: string): PageAudio | null {
+        return this.audioStates.get(pageId) ?? null;
+    }
+
     /** The colour the page's document declared for itself, or null. */
     public theme(pageId: string | null): BrandColor | null {
         return pageId ? (this.themes.get(pageId) ?? null) : null;
@@ -116,9 +126,9 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
 
     /** Mutes or unmutes the sound the page plays while its session is still the document's. */
     public setMuted(core: CrestCore, pageId: string, muted: boolean): void {
-        const session = this.sessions.get(pageId);
-        if (!session || this.documents.get(pageId)?.document !== session.document) return;
-        void core.request(MuteMediaSession({ pageId, document: session.document, muted })).catch(() => false);
+        const audio = this.audioStates.get(pageId);
+        if (!audio || this.documents.get(pageId)?.document !== audio.document) return;
+        void core.request(MuteMediaSession({ pageId, document: audio.document, muted })).catch(() => false);
     }
 
     /** Sends a transport action to the same document that offered it. */
@@ -225,6 +235,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
             this.documents.delete(pageId);
         }
         this.sessions.delete(pageId);
+        this.audioStates.delete(pageId);
     }
 
     private forget(pageId: string): void {
@@ -282,6 +293,9 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         }
         this.record(key, sequence, decision);
         if (decision.disposition === MediaSessionDisposition.Retire) this.retire(key);
+        const audio: PageAudio = { document: report.document, playback, audible: report.audible, muted: report.muted };
+        if (report.active || report.audible || report.muted) this.audioStates.set(report.pageId, audio);
+        else this.audioStates.delete(report.pageId);
         if (decision.disposition !== MediaSessionDisposition.Publish || decision.ordinal === null) {
             this.sessions.delete(report.pageId);
             return;
@@ -290,10 +304,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
         this.nextOrdinal = decision.nextOrdinal;
         if (decision.clearsDismissal) this.dismissed.delete(key);
         this.sessions.set(report.pageId, {
-            document: report.document,
-            playback,
-            audible: report.audible,
-            muted: report.muted,
+            ...audio,
             title: report.title,
             artist: report.artist,
             album: report.album,

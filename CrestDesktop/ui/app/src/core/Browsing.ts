@@ -1,7 +1,6 @@
 import {
     type AnswerOfPageRequest,
     type Change,
-    CloseTab,
     OpenAddress,
     OpenTab,
     type PageRequest,
@@ -106,19 +105,6 @@ export class Browsing {
                 tabId: crypto.randomUUID(),
                 address,
                 placesAsNewTab: false,
-            }),
-        );
-    }
-
-    /** Closes `tabId` in `spaceId`, in this window. */
-    public closeTab(spaceId: string, tabId: string): Promise<readonly Change[]> {
-        return this.session.core.send(
-            CloseTab({
-                workspaceId: this.session.workspaceId,
-                windowId: this.session.windowId,
-                spaceId,
-                tabId,
-                returnTabId: null,
             }),
         );
     }

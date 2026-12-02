@@ -18,6 +18,30 @@ public sealed class LoginVaultTests {
     #region Actions - Persistence
 
     [Fact]
+    public void AnEditMayKeepAMovedDuplicateButCannotAddAnOverlappingSite() {
+        using var profile = new LoginVaultProfile();
+        var firstOwner = Guid.NewGuid();
+        var secondOwner = Guid.NewGuid();
+        var secondSite = Descriptor.Origin with { Host = "second.example" };
+        var password = "invented password"u8.ToArray();
+        var first = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(firstOwner, Descriptor, password).Version);
+        var second = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(secondOwner,
+            Descriptor with { AdditionalSites = [secondSite] }, password).Version);
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Move(second, firstOwner).Status);
+
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Edit(first, [firstOwner],
+            (descriptor, _) => descriptor with { Notes = "Updated notes" }, password));
+        var edited = first with { Revision = first.Revision + 1 };
+        Assert.Equal(LoginVaultStatus.StaleRevision, profile.Vault.Edit(edited, [firstOwner],
+            (descriptor, _) => descriptor with { AdditionalSites = [secondSite] }, password));
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Read(edited, (descriptor, _) => {
+            Assert.Equal("Updated notes", descriptor.Notes);
+            Assert.Empty(descriptor.Sites);
+            return LoginVaultStatus.Success;
+        }));
+    }
+
+    [Fact]
     public void AReopenedVaultAuthenticatesTheDescriptorAndPasswordAndKeepsBothOffDisk() {
         using var profile = new LoginVaultProfile();
         var owner = Guid.NewGuid();

@@ -85,7 +85,14 @@
             model.presentation.secondaryAction.isDestructive,
         )}
     {/if}
-    {#if model.showsFinishedMenuButton}
+    {#if model.presentation.directFinishedDestination}
+        {@render rowButton(
+            model.presentation.directFinishedDestination.symbol,
+            model.presentation.directFinishedDestination.title,
+            () => model.openDirectDestination(),
+            false,
+        )}
+    {:else if model.showsFinishedMenuButton}
         {@render rowButton(
             model.presentation.primaryAction.symbol,
             model.presentation.primaryAction.title,

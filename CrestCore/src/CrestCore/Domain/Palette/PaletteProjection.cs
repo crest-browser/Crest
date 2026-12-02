@@ -31,9 +31,7 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
 
     /// A stable key based on the result's subject, with an occurrence for duplicate subjects.
     private string Id(PaletteRow row) {
-        string subject = (row.SubjectId ?? row.TabId)?.ToString("D") ?? row.Command?.Name ?? row.SettingsPage ?? row.Scope?.Name
-            ?? (row.Provider is { } provider ? $"{provider.Name.Length}:{provider.Name}{row.Address}" : null)
-            ?? row.Address ?? row.Subtitle;
+        string subject = row.Kind.Subject(row);
         string key = $"{row.Kind.Name}:{subject.Length}:{subject}";
         int occurrence = occurrences.GetValueOrDefault(key);
         occurrences[key] = occurrence + 1;

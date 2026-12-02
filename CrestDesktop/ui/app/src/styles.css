@@ -299,6 +299,85 @@ button {
     --folder-title-lift: black;
 }
 
+/* Material-bearing sidebar controls follow CrestSurfaceTone independently of
+   the Space's banner and the rest of its chrome. */
+.main-chrome .reads-light,
+.main-chrome.reads-light {
+    --space-material-scheme: dark;
+}
+
+.main-chrome .reads-dark,
+.main-chrome.reads-dark {
+    --space-material-scheme: light;
+}
+
+.main-chrome {
+    --window-material-paint: light-dark(var(--window-material-light), var(--window-material-dark));
+    --window-material-fill: var(--window-material-paint);
+}
+
+.main-chrome[data-material-scheme="light"] {
+    --window-material-scheme: light;
+}
+
+.main-chrome[data-material-scheme="dark"] {
+    --window-material-scheme: dark;
+}
+
+/* A forced material color needs a backing tint to keep ink legible over
+   a Space with the opposite color scheme, even at the thinnest setting. */
+.main-chrome[data-material-scheme] {
+    --window-material-fill: color-mix(
+        in srgb,
+        var(--window-material-paint),
+        var(--crest-raised-surface) calc(var(--crest-opacity-selected-tab-paper) * 100%)
+    );
+}
+
+.main-chrome
+    :is(.address-field, .pinned-tile, .extension-strip, .widget-surface, .sidebar-more-tabs-bubble, .split-card:hover),
+.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active),
+.main-chrome
+    :is(
+        .folder-section:hover,
+        .folders-always-visible .folder-section:not(.group),
+        .groups-always-visible .folder-section.group
+    ) {
+    color-scheme: var(--window-material-scheme, var(--space-material-scheme));
+    --fg: var(--crest-display-ink);
+    --fg-secondary: var(--crest-secondary-ink);
+}
+
+.main-chrome :is(.address-field, .pinned-tile, .extension-strip) {
+    --field: var(--window-material-fill);
+}
+
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover) {
+    background: var(--window-material-fill);
+    color: var(--fg);
+}
+
+.main-chrome .sidebar-more-tabs-bubble {
+    backdrop-filter: var(--window-material-filter);
+}
+
+.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active) .row-selection {
+    background: linear-gradient(var(--selected-tab-fill, var(--surface-selected)) 0 0), var(--window-material-fill);
+}
+
+/* Leave an opaque canvas in place until the system confirms a backdrop. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    html:has(.main-chrome[data-native-material="true"]),
+    html:has(.main-chrome[data-native-material="true"]) :is(body, #root) {
+        background: transparent;
+    }
+
+    .main-chrome[data-native-material="true"] .space-banner-window {
+        color-scheme: var(--space-material-scheme);
+        background: var(--window-material-paint);
+    }
+}
+
 /* The sidebar's place, as the Mac's: a column beside the page while docked;
    a card over the page while floating, or off the window's leading edge while
    collapsed, the page filling the window either way. */
@@ -801,6 +880,15 @@ button {
     --peek-glass-edge: light-dark(var(--crest-material-glass-edge-light), var(--crest-material-glass-edge-dark));
 }
 
+.peek-layer.pulling {
+    pointer-events: none;
+}
+
+.peek-layer.pulling .peek-scrim {
+    pointer-events: none;
+    opacity: 0;
+}
+
 .peek-layer.hidden {
     visibility: hidden;
 }
@@ -927,33 +1015,6 @@ button {
     background: var(--crest-flyout);
     box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
-}
-
-.peek-loading {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--crest-flyout);
-}
-
-.peek-loading-status {
-    display: grid;
-    justify-items: center;
-    gap: var(--crest-space-small);
-    color: var(--crest-display-ink);
-    font: var(--crest-type-note);
-}
-
-.peek-spinner {
-    width: 16px;
-    height: 16px;
-    background: conic-gradient(from 20deg, transparent, currentColor);
-    mask:
-        radial-gradient(closest-side, transparent 34%, black 47% 87%, transparent),
-        repeating-conic-gradient(from -9deg, black 0deg 18deg, transparent 18deg 45deg);
-    mask-composite: intersect;
-    animation: settings-spin 0.8s steps(8) infinite;
 }
 
 .peek-card .page-frame {
@@ -2206,32 +2267,42 @@ button.settings-icon-button:hover {
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
-/* A folder or group header's close-all button, as the Mac's
-   BrowserFolderCloseAllButton: shown on hover at the header's end, 6px in as
-   a tab's control is, over the tab count, and leaving a group's title room. */
-.folder-close-all {
+/* The Mac's folder actions replace the count on hover. The archive or
+   unload button appears alongside them when the folder holds tabs to dismiss. */
+.folder-row > :is(.folder-actions, .folder-close-all) {
     position: absolute;
-    inset-inline-end: 6px;
+    inset-inline-end: var(--crest-space-extraSmall);
     top: 50%;
     z-index: 1;
     translate: 0 -50%;
-    pointer-events: none;
 }
 
-.folder-row:hover > .folder-close-all,
-.folder-row:focus-within > .folder-close-all {
+.folder-row > .folder-close-all {
+    inset-inline-end: calc(var(--crest-space-extraSmall) + var(--crest-sidebar-pointer-target));
+}
+
+.folder-row:is(:hover, :focus-within) > :is(.folder-actions, .folder-close-all) {
     opacity: 1;
     pointer-events: auto;
 }
 
-.folder-row.has-close-all:hover > .folder-count,
-.folder-row.has-close-all:focus-within > .folder-count {
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .folder-count {
     opacity: 0;
 }
 
-.group-row.has-close-all:hover > .row-title,
-.group-row.has-close-all:focus-within > .row-title {
-    padding-inline-end: var(--crest-sidebar-pointer-target);
+.folder-row:has(.folder-actions):is(:hover, :focus-within) > .row-title {
+    padding-inline-end: calc(
+        var(--folder-trailing-width, var(--crest-sidebar-pointer-target)) - var(--folder-count-width, 0px)
+    );
+}
+
+.folder-row.has-close-all {
+    --folder-trailing-width: calc(2 * var(--crest-sidebar-pointer-target));
+}
+
+.folders-show-counts .folder-row:not(.group-row),
+.groups-show-counts .group-row {
+    --folder-count-width: var(--crest-sidebar-pointer-target);
 }
 
 .row-selection {
@@ -2298,7 +2369,7 @@ button.settings-icon-button:hover {
     }
 }
 
-.sidebar-row > :not(.row-selection, .folder-close-all) {
+.sidebar-row > :not(.row-selection, .folder-actions, .folder-close-all) {
     position: relative;
     z-index: 1;
 }
@@ -2322,7 +2393,7 @@ button.settings-icon-button:hover {
     padding-block: 4px;
 }
 
-/* A tab's close button shows on hover and on the selected tab: the Mac's
+/* A tab's dismissal button shows on hover, keyboard focus and selection: the Mac's
    28px pointer control, its glyph 12px. */
 .row-close {
     flex: none;
@@ -3492,6 +3563,7 @@ button.settings-icon-button:hover {
 .link-hover-preview,
 .context-menu,
 .share-source-picker,
+.login-prompt,
 .engine-info-bar {
     --prompt-surface: var(--crest-flyout);
     --prompt-ink: var(--crest-display-ink);
@@ -4119,6 +4191,44 @@ button.settings-icon-button:hover {
 /* An embedded page draws its own surface over the card's white. */
 embed.page-frame {
     background: none;
+}
+
+/* Keep the requesting embed mounted and focused as its viewport fills the window. */
+.browser-window.page-fullscreen {
+    --title-bar-height: 0px;
+}
+
+.page-fullscreen > :not(.sidebar-slot, .sidebar-card-shadow, .sidebar-edge-host, .fullscreen-disclosure) {
+    visibility: hidden;
+}
+
+.page-fullscreen
+    :is(
+        .space-content-page,
+        .page-columns,
+        .page-card,
+        .peek-stack,
+        .peek-card,
+        .developer-available,
+        .developer-inspected-page,
+        .developer-surface
+    ):has(.page-frame-fullscreen) {
+    overflow: visible;
+    transform: none !important;
+    translate: none !important;
+}
+
+.page-fullscreen embed.page-frame-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    visibility: visible;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+.page-fullscreen > .space-content {
+    z-index: 1;
 }
 
 /* BrowserLinkHoverPreview: destination of a hovered link at the bottom-left
@@ -5809,6 +5919,11 @@ embed.page-frame {
 .folder-section {
     position: relative;
     isolation: isolate;
+    --folder-material: color-mix(
+        in srgb,
+        var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%),
+        var(--window-material-fill, transparent)
+    );
 }
 
 .folder-section::before {
@@ -5821,7 +5936,7 @@ embed.page-frame {
         calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall) * var(--section-depth, 0))
     );
     corner-shape: squircle;
-    background: color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: var(--folder-material);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
@@ -5853,9 +5968,7 @@ embed.page-frame {
 /* Where highlights always show, a hover washes the surface a little more. */
 .folders-always-visible .folder-section:not(.group):hover::before,
 .groups-always-visible .folder-section.group:hover::before {
-    background:
-        linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0),
-        color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0), var(--folder-material);
 }
 
 /* A folder's or group's count, its tinted title and its plain icon, each as

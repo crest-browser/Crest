@@ -18,6 +18,7 @@ import type { PaletteInteraction } from "../palette/PaletteInteraction.svelte";
 import type { StartPageFocus } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import { SpacePager } from "../spaces/SpacePager";
+import type { TabPictures } from "../switcher/TabPictures";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import type { ElementPicker } from "./ElementBlocking/ElementPicker.svelte";
@@ -34,6 +35,7 @@ import { ShownPage } from "./ShownPage";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
+import type { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 
 /** What the window lends each card it shows (`BrowserWindow`), read as it stands now. */
 export interface CardHost {
@@ -46,6 +48,8 @@ export interface CardHost {
     readonly processFailures: WindowProcessFailures;
     /** The bars the engine raised over the window's pages. */
     readonly infoBars: WindowInfoBars;
+    readonly pictures: TabPictures;
+    readonly pagePlacement: WindowPagePlacement;
     /** The tabs whose pages are being opened, and the pages whose first load has been asked for. */
     readonly opening: Set<string>;
     readonly loading: Set<string>;
@@ -141,6 +145,20 @@ export class SpaceCardModel {
             : null;
     });
 
+    /** A live failed navigation still has its developer toolbar and page surface on the Mac. */
+    public readonly developerFailure = $derived.by(() => {
+        const { host, passive } = this.source;
+        const page = this.page;
+        const subject = this.failure;
+        return host.session.shell &&
+            !passive &&
+            !this.isMirrored &&
+            page?.phase === PagePhase.live &&
+            subject instanceof NavigationFailureSubject
+            ? { pageId: page.id, subject }
+            : null;
+    });
+
     /** Whether the failure takes the place of a document or is drawn over it. */
     public get failureReplacesPage(): boolean {
         const failure = this.failure?.failure;
@@ -232,9 +250,28 @@ export class SpaceCardModel {
         return WindowChromeLabel.unsupportedNativeTabDescription.text;
     }
 
+    /** Whether the live view belongs to another window, as in BrowserMirroredPageContent. */
+    public get isMirrored(): boolean {
+        const { host } = this.source;
+        const page = this.page;
+        return (
+            !!host.session.shell &&
+            host.session.role.savesWindow &&
+            page?.phase === PagePhase.live &&
+            page.windowId !== host.session.windowId
+        );
+    }
+
+    public get mirroredPicture(): string | null {
+        return this.source.host.pictures.picture(this.source.tabId);
+    }
+
+    public readonly mirroredLabel = "Active in another window";
+    public readonly mirroredHint = "Move this page here without reloading it.";
+
     /** The page id passed to `PageCard`, or null when showing a Start Page, native view, failure, or shared live page. */
     public get pageId(): string | null {
-        if (this.showsNative || this.showsStartPage || this.failureReplacesPage) return null;
+        if (this.showsNative || this.showsStartPage || this.failureReplacesPage || this.isMirrored) return null;
         const page = this.page;
         if (!page?.phase.holdsEnginePage) return null;
         if (!this.source.passive) return page?.id ?? null;
@@ -306,7 +343,10 @@ export class SpaceCardModel {
                 hasPage: this.hasPage,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: !!this.page && this.source.host.processFailures.has(this.page.id),
-                restoresUnloaded: true,
+                restoresUnloaded: !this.source.host.session.state.windows
+                    .get(this.source.host.session.windowId)
+                    ?.cards.find((cards) => cards.spaceId === this.spaceId)
+                    ?.heldUnloadedTabIds.includes(this.source.tabId),
             }),
         );
 
@@ -314,6 +354,15 @@ export class SpaceCardModel {
         $effect(() => this.loadInitialAddress());
         $effect(() => this.disposePalette());
         $effect(() => this.focusStartPageWhenFocused());
+    }
+
+    // #endregion
+
+    // #region Actions - Mirrored page
+
+    public claimPage(): void {
+        const page = this.page;
+        if (page && this.isMirrored) this.source.host.pagePlacement.claim(page.id);
     }
 
     // #endregion

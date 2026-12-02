@@ -270,6 +270,24 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(Ranked(device.Query(question)), row => row.Row.Reason == PaletteReason.Learned);
     }
 
+    /// The primary search action keeps its key across edits and runs the current text.
+    [Fact]
+    public void SearchActionKeepsItsIdentityWhileItsQueryChanges() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+
+        var first = Assert.Single(Ranked(device.Query(Matching(origin, "qxz"))), row => row.Row.Kind == PaletteRowKind.Search);
+        var next = Assert.Single(Ranked(device.Query(Matching(origin, "qxzv"))), row => row.Row.Kind == PaletteRowKind.Search);
+
+        Assert.Equal(first.Id, next.Id);
+        var commit = Assert.IsType<PaletteCommitMove>(next.Primary.Move).Commit;
+        var target = Assert.IsType<PaletteAddressTarget>(commit.Target);
+        var provider = Assert.IsType<SearchProvider>(next.Row.Provider);
+        Assert.Equal(provider.Search("qxzv"), target.Address);
+    }
+
     /// Learning changes the ordering of tied scoped history results, while the subject's key remains the same.
     [Fact]
     public void AResultKeepsItsIdentityWhenLearningMovesIt() {
