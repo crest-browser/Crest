@@ -119,6 +119,10 @@ jobs:
             sleep 1
           done
           # The profile writes its preferences before the driver reports readiness.
+          # Crest keeps a "reopening pages" mark for 60 seconds after launch; a
+          # seed stopped sooner makes the next launch ask whether to reopen them,
+          # and that alert blocks the exercise. Let the mark clear first.
+          if kill -0 "$pid" 2>/dev/null; then sleep 65; fi
           # The Chromium host can leave a background seed window alive after quit.
           kill "$pid" 2>/dev/null || true
           wait "$pid" || true
