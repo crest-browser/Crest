@@ -132,21 +132,21 @@ internal sealed class LoginVault {
     internal LoginVaultWrite Update(LoginVaultRevision expected, LoginVaultDescriptor descriptor, ReadOnlyMemory<byte> password,
         CancellationToken cancellation = default) {
         if (!descriptor.IsValid || !LoginVaultCipher.ValidPassword(password.Span)) return new(LoginVaultStatus.BadRecord);
-        return Replace(expected, expected.Owner, (database, cipher, next) =>
-            database.ReplaceLogin(next, cipher.SealLogin(next, descriptor, password.Span)), cancellation);
+        return Replace(expected, expected.Owner, (database, cipher, next, saved) =>
+            database.ReplaceLogin(next, cipher.SealLogin(next, descriptor with { LastUsedAt = saved.LastUsedAt }, password.Span)),
+            cancellation);
     }
 
-    /// Updates recency at the same revision that supplied the confirmed fill.
+    /// Records use at the delivered revision without invalidating an open editor.
     internal LoginVaultStatus RecordFill(LoginVaultRevision expected, CredentialOrigin origin, double usedAt) {
-        if (!ValidRevision(expected) || expected.Revision == long.MaxValue || !double.IsFinite(usedAt))
+        if (!ValidRevision(expected) || !double.IsFinite(usedAt))
             return LoginVaultStatus.BadRecord;
         return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
             if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
             return cipher.OpenLogin(row, (descriptor, password) => {
                 if (!descriptor.Fills(origin)) return LoginVaultStatus.StaleRevision;
                 if (descriptor.LastUsedAt is { } last && last >= usedAt) return LoginVaultStatus.Success;
-                var next = expected with { Revision = expected.Revision + 1 };
-                database.ReplaceLogin(next, cipher.SealLogin(next, descriptor with { LastUsedAt = usedAt }, password));
+                database.ReplaceLogin(expected, cipher.SealLogin(expected, descriptor with { LastUsedAt = usedAt }, password));
                 return LoginVaultStatus.Success;
             });
         });
@@ -230,7 +230,7 @@ internal sealed class LoginVault {
         revisions.Count > 0 && revisions.All(ValidRevision) && revisions.Select(version => version.Id).Distinct().Count() == revisions.Count;
 
     private LoginVaultWrite Replace(LoginVaultRevision expected, Guid owner,
-        Action<SqliteConnection, LoginVaultCipher, LoginVaultRevision>? replace, CancellationToken cancellation) {
+        Action<SqliteConnection, LoginVaultCipher, LoginVaultRevision, LoginVaultDescriptor>? replace, CancellationToken cancellation) {
         if (!ValidRevision(expected) || owner == Guid.Empty || expected.Revision == long.MaxValue)
             return new(LoginVaultStatus.BadRecord);
         var next = expected with { Owner = owner, Revision = expected.Revision + 1 };
@@ -239,7 +239,7 @@ internal sealed class LoginVault {
             if (owner != expected.Owner && !database.CanAddLogin(owner)) return LoginVaultStatus.Unavailable;
             return cipher.OpenLogin(row, (descriptor, password) => {
                 if (replace is null) database.ReplaceLogin(next, cipher.SealLogin(next, descriptor, password));
-                else replace(database, cipher, next);
+                else replace(database, cipher, next, descriptor);
                 return LoginVaultStatus.Success;
             });
         });

@@ -117,7 +117,7 @@ public sealed partial class BrowserContractsTests {
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void OnlyAConfirmedLoginFillRecordsUseAtTheDeliveredRevision(bool usernameStep) {
+    public void ConfirmedLoginFillRecordsUseWithoutInvalidatingAnOpenEdit(bool usernameStep) {
         using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
         var context = host.OpenPage(host.Space, VaultLoginOrigin);
         var saved = new LoginVaultDescriptor(VaultLoginOrigin, "Test Login", null, 0, 0, null, null);
@@ -140,12 +140,16 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(original, Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries));
         Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.ConfirmFill(context with { IsForeground = false }, original.Version));
         Assert.Equal(LoginVaultStatus.Success, host.Session.ConfirmFill(context, original.Version));
+        var used = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.True(used.Descriptor?.LastUsedAt > 0);
+        Assert.Equal(saved with { LastUsedAt = used.Descriptor!.LastUsedAt }, used.Descriptor);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Edit(original.Version, [host.Space],
+            (descriptor, _) => descriptor with { Notes = "Edited after the fill" }, "invented"u8.ToArray()));
         Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.ConfirmFill(context, original.Version));
 
-        var current = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
-        Assert.Equal(original.Version with { Revision = original.Version.Revision + 1 }, current.Version);
-        Assert.True(current.Descriptor?.LastUsedAt > 0);
-        Assert.Equal(saved with { LastUsedAt = current.Descriptor!.LastUsedAt }, current.Descriptor);
+        var edited = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(original.Version with { Revision = original.Version.Revision + 1 }, edited.Version);
+        Assert.Equal(used.Descriptor with { Notes = "Edited after the fill" }, edited.Descriptor);
     }
 
     [Fact]
