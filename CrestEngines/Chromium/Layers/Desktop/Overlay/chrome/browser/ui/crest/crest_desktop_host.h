@@ -336,6 +336,7 @@ class DesktopHost : public EngineBinding::Shell {
   // <embed> names, or empty when the engine has no contents for it. `sender`
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
+  std::string InspectorSurface(DesktopBridge* sender, const std::string& page);
   base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
   bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
   void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
@@ -550,6 +551,7 @@ class DesktopHost : public EngineBinding::Shell {
   gfx::AcceleratedWidget launch_source_ = gfx::kNullAcceleratedWidget;
   // The interface that embeds each page, by the page's identity.
   std::map<std::string, raw_ptr<DesktopBridge>> embedders_;
+  std::map<std::string, base::WeakPtr<content::WebContents>> docked_inspectors_;
   // Why every window is closing with the others, while Crest quits.
   std::optional<CloseReason> quitting_;
   // Hears Chromium end as Windows ends the session.

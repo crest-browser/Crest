@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x6a, 0x00, 0x29, 0xa6, 0x94, 0x8d, 0x40, 0x6e, 0xfa, 0xb7, 0x6e, 0x9b, 0xd6, 0x54, 0xc1, 0xf8, 0x4e, 0xb3, 0x5e, 0x32, 0xcf, 0x9c, 0x65, 0x20, 0x60, 0xa0, 0xf1, 0x9a, 0x81, 0xb2, 0x66, 0x75
+        0x7c, 0xb5, 0x4f, 0x83, 0x5d, 0x99, 0xdc, 0x80, 0x81, 0x71, 0x55, 0x0a, 0x32, 0x4e, 0xa1, 0x08, 0xeb, 0x20, 0xe0, 0x00, 0x8d, 0x6a, 0xf7, 0xcc, 0xb7, 0x91, 0xbe, 0x1d, 0xbc, 0xee, 0x8c, 0x1c
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -11008,14 +11008,12 @@ extension CustomDeveloperViewport {
     init(from reader: inout WireReader) throws(WireError) {
         let width = try reader.readString()
         let height = try reader.readString()
-        let available = try DeveloperViewportSize(from: &reader)
-        self.init(width: width, height: height, available: available)
+        self.init(width: width, height: height)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeString(width)
         writer.writeString(height)
-        available.encode(into: &writer)
     }
 
     func encodeQuery(into writer: inout WireWriter) {
@@ -11697,16 +11695,29 @@ extension DeveloperInspectorChoice {
     }
 }
 
+extension DeveloperInspectorControl {
+    init(from reader: inout WireReader) throws(WireError) {
+        let action = try SiteControlAction(from: &reader)
+        let panel = try InspectorPanel(from: &reader)
+        self.init(action: action, panel: panel)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        action.encode(into: &writer)
+        panel.encode(into: &writer)
+    }
+}
+
 extension DeveloperToolbarReading {
     init(from reader: inout WireReader) throws(WireError) {
         let isAutomatic = try reader.readBool()
         let isVisible = try reader.readBool()
-        let inspectorActionsCount = try reader.readCount()
-        var inspectorActions: [SiteControlAction] = []
-        inspectorActions.reserveCapacity(inspectorActionsCount)
-        for _ in 0..<inspectorActionsCount {
-            let inspectorActionsElement = try SiteControlAction(from: &reader)
-            inspectorActions.append(inspectorActionsElement)
+        let inspectorControlsCount = try reader.readCount()
+        var inspectorControls: [DeveloperInspectorControl] = []
+        inspectorControls.reserveCapacity(inspectorControlsCount)
+        for _ in 0..<inspectorControlsCount {
+            let inspectorControlsElement = try DeveloperInspectorControl(from: &reader)
+            inspectorControls.append(inspectorControlsElement)
         }
         let captureControl: DeveloperCaptureControl?
         if try reader.readPresence() {
@@ -11715,14 +11726,14 @@ extension DeveloperToolbarReading {
         } else {
             captureControl = nil
         }
-        self.init(isAutomatic: isAutomatic, isVisible: isVisible, inspectorActions: inspectorActions, captureControl: captureControl)
+        self.init(isAutomatic: isAutomatic, isVisible: isVisible, inspectorControls: inspectorControls, captureControl: captureControl)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeBool(isAutomatic)
         writer.writeBool(isVisible)
-        writer.writeCount(inspectorActions.count)
-        for element0 in inspectorActions {
+        writer.writeCount(inspectorControls.count)
+        for element0 in inspectorControls {
             element0.encode(into: &writer)
         }
         if let present0 = captureControl {
@@ -11836,14 +11847,12 @@ extension DeveloperViewportMenu {
     init(from reader: inout WireReader) throws(WireError) {
         let pageID = try reader.readUUID()
         let selected = try DeveloperViewportPreset(from: &reader)
-        let available = try DeveloperViewportSize(from: &reader)
-        self.init(pageID: pageID, selected: selected, available: available)
+        self.init(pageID: pageID, selected: selected)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(pageID)
         selected.encode(into: &writer)
-        available.encode(into: &writer)
     }
 
     func encodeQuery(into writer: inout WireWriter) {

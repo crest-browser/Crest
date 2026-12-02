@@ -131,8 +131,8 @@
                     commands={model}
                     menus={model.menus}
                 >
-                    {#snippet surface()}
-                        <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+                    {#snippet surface(fixedViewport)}
+                        <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
                     {/snippet}
                 </DeveloperPage>
             {/key}

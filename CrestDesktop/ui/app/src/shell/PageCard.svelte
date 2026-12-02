@@ -105,8 +105,8 @@
     {/each}
 {/snippet}
 
-{#snippet embedded()}
-    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
+{#snippet embedded(fixedViewport?: boolean)}
+    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} {fixedViewport} />
 {/snippet}
 
 <main

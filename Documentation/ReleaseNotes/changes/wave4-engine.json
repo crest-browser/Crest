@@ -83,6 +83,18 @@
       "category": "improved",
       "message": "Open email, map, and other app links from Crest on Windows, with permission you can remember in each Space.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-developer-viewport-fit",
+      "category": "improved",
+      "message": "Preview large or custom page viewports even when they are bigger than your Crest window on Windows.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-docked-inspector",
+      "category": "improved",
+      "message": "Inspect a page beside its developer tools and open Network directly from the developer toolbar on Windows.",
+      "platforms": ["windows"]
     }
   ]
 }

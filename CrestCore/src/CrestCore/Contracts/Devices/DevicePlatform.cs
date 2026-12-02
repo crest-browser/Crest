@@ -432,7 +432,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
-            opensInspectorNetworkPanel: false,
+            opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true),
         verifiesSpaceProtection: true);
 

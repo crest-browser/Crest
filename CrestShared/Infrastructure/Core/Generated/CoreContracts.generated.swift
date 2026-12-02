@@ -5885,7 +5885,6 @@ struct CustomDeveloperViewport: Query, Equatable, Sendable {
 
     let width: String
     let height: String
-    let available: DeveloperViewportSize
 }
 
 struct CustomDeveloperViewportReading: Equatable, Sendable {
@@ -6082,10 +6081,15 @@ struct DeveloperInspectorChoice: Equatable, Sendable {
     let action: SiteControlAction
 }
 
+struct DeveloperInspectorControl: Equatable, Sendable {
+    let action: SiteControlAction
+    let panel: InspectorPanel
+}
+
 struct DeveloperToolbarReading: Equatable, Sendable {
     let isAutomatic: Bool
     let isVisible: Bool
-    let inspectorActions: [SiteControlAction]
+    let inspectorControls: [DeveloperInspectorControl]
     let captureControl: DeveloperCaptureControl?
 }
 
@@ -6116,14 +6120,13 @@ struct DeveloperViewportMenu: Query, Equatable, Sendable {
 
     let pageID: UUID
     let selected: DeveloperViewportPreset
-    let available: DeveloperViewportSize
 }
 
 struct DeveloperViewportSize: Equatable, Sendable {
     static let maximum: Int = 8192
 
-    var width: Int
-    var height: Int
+    let width: Int
+    let height: Int
 }
 
 struct DevelopmentAddressVerdict: Equatable, Sendable {

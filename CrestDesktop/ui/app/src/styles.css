@@ -4131,6 +4131,7 @@ embed.page-frame {
         .peek-stack,
         .peek-card,
         .developer-available,
+        .developer-inspected-page,
         .developer-surface
     ):has(.page-frame-fullscreen) {
     overflow: visible;

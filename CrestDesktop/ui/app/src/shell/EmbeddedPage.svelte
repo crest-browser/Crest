@@ -17,11 +17,13 @@
         pageId,
         passive,
         asleep = false,
+        fixedViewport = false,
     }: {
         session: Session;
         pageId: string | null;
         passive: boolean;
         asleep?: boolean;
+        fixedViewport?: boolean;
     } = $props();
 
     const model = new EmbeddedPageModel(
@@ -45,6 +47,7 @@
             class:page-frame-fullscreen={model.isFullscreen}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
+            data-fixed-viewport={fixedViewport ? "" : undefined}
             tabindex={-1}
             style:opacity={model.revealed ? 1 : 0}
             style:visibility={asleep ? "hidden" : undefined}

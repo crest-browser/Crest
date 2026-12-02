@@ -9,3 +9,4 @@ extension-popup-keys.patch
 scriptlet-delivery.patch
 embedded-document-capture.patch
 tab-interaction-state.patch
+developer-tools.patch

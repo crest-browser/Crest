@@ -2,7 +2,6 @@ import {
     type Change,
     ChangeResponder,
     type InspectorPanel,
-    OpenInspector,
     RefreshPageIcon,
     ReleasePage,
     type TabPagePutAway,
@@ -12,6 +11,7 @@ import { Browsing } from "../core/Browsing";
 import { GettingStartedGuide } from "../guide/GettingStartedGuide.svelte";
 import type { Session } from "../Session";
 import { SettingsTabMemory } from "../settings/SettingsTabMemory";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 
@@ -115,7 +115,7 @@ export class HostPages extends ChangeResponder {
 
     /** Shows the web inspector for the page, on `panel` or on whichever panel was open last. */
     public inspect(pageId: string, panel: InspectorPanel | null): void {
-        void this.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+        DeveloperTools.of(this.session).inspect(pageId, panel);
     }
 
     // #endregion

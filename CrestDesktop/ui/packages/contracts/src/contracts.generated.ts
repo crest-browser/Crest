@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x6a, 0x00, 0x29, 0xa6, 0x94, 0x8d, 0x40, 0x6e, 0xfa, 0xb7, 0x6e, 0x9b, 0xd6, 0x54, 0xc1, 0xf8, 0x4e, 0xb3, 0x5e, 0x32, 0xcf, 0x9c, 0x65, 0x20, 0x60, 0xa0, 0xf1, 0x9a, 0x81, 0xb2, 0x66, 0x75);
+export const fingerprint = Uint8Array.of(0x7c, 0xb5, 0x4f, 0x83, 0x5d, 0x99, 0xdc, 0x80, 0x81, 0x71, 0x55, 0x0a, 0x32, 0x4e, 0xa1, 0x08, 0xeb, 0x20, 0xe0, 0x00, 0x8d, 0x6a, 0xf7, 0xcc, 0xb7, 0x91, 0xbe, 0x1d, 0xbc, 0xee, 0x8c, 0x1c);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -14891,7 +14891,6 @@ export interface CustomDeveloperViewport {
     readonly $kind: "CustomDeveloperViewport";
     readonly width: string;
     readonly height: string;
-    readonly available: DeveloperViewportSize;
 }
 export function CustomDeveloperViewport(fields: Omit<CustomDeveloperViewport, "$kind">): CustomDeveloperViewport {
     return { $kind: "CustomDeveloperViewport", ...fields };
@@ -15179,10 +15178,15 @@ export function DeveloperInspectorChoice(fields: Omit<DeveloperInspectorChoice, 
     return { $kind: "DeveloperInspectorChoice", ...fields };
 }
 
+export interface DeveloperInspectorControl {
+    readonly action: SiteControlAction;
+    readonly panel: InspectorPanel;
+}
+
 export interface DeveloperToolbarReading {
     readonly isAutomatic: boolean;
     readonly isVisible: boolean;
-    readonly inspectorActions: readonly SiteControlAction[];
+    readonly inspectorControls: readonly DeveloperInspectorControl[];
     readonly captureControl: DeveloperCaptureControl | null;
 }
 
@@ -15220,7 +15224,6 @@ export interface DeveloperViewportMenu {
     readonly $kind: "DeveloperViewportMenu";
     readonly pageId: string;
     readonly selected: DeveloperViewportPreset;
-    readonly available: DeveloperViewportSize;
 }
 export function DeveloperViewportMenu(fields: Omit<DeveloperViewportMenu, "$kind">): DeveloperViewportMenu {
     return { $kind: "DeveloperViewportMenu", ...fields };
@@ -40117,13 +40120,11 @@ export function writeCurrentTabsOnly(writer: WireWriter, value: CurrentTabsOnly)
 export function readCustomDeveloperViewport(reader: WireReader): CustomDeveloperViewport {
     const width = reader.readString();
     const height = reader.readString();
-    const available = readDeveloperViewportSize(reader);
-    return { $kind: "CustomDeveloperViewport", width, height, available };
+    return { $kind: "CustomDeveloperViewport", width, height };
 }
 export function writeCustomDeveloperViewport(writer: WireWriter, value: CustomDeveloperViewport): void {
     writer.writeString(value.width);
     writer.writeString(value.height);
-    writeDeveloperViewportSize(writer, value.available);
 }
 
 export function readCustomDeveloperViewportReading(reader: WireReader): CustomDeveloperViewportReading {
@@ -40528,19 +40529,29 @@ export function writeDeveloperInspectorChoice(writer: WireWriter, value: Develop
     writeSiteControlAction(writer, value.action);
 }
 
+export function readDeveloperInspectorControl(reader: WireReader): DeveloperInspectorControl {
+    const action = readSiteControlAction(reader);
+    const panel = readInspectorPanel(reader);
+    return { action, panel };
+}
+export function writeDeveloperInspectorControl(writer: WireWriter, value: DeveloperInspectorControl): void {
+    writeSiteControlAction(writer, value.action);
+    writeInspectorPanel(writer, value.panel);
+}
+
 export function readDeveloperToolbarReading(reader: WireReader): DeveloperToolbarReading {
     const isAutomatic = reader.readBool();
     const isVisible = reader.readBool();
-    const inspectorActions = reader.readList(() => readSiteControlAction(reader));
+    const inspectorControls = reader.readList(() => readDeveloperInspectorControl(reader));
     const captureControl = (reader.readPresence() ? readDeveloperCaptureControl(reader) : null);
-    return { isAutomatic, isVisible, inspectorActions, captureControl };
+    return { isAutomatic, isVisible, inspectorControls, captureControl };
 }
 export function writeDeveloperToolbarReading(writer: WireWriter, value: DeveloperToolbarReading): void {
     writer.writeBool(value.isAutomatic);
     writer.writeBool(value.isVisible);
-    writer.writeCount(value.inspectorActions.length);
-    for (const inspectorActionsItem of value.inspectorActions) {
-        writeSiteControlAction(writer, inspectorActionsItem);
+    writer.writeCount(value.inspectorControls.length);
+    for (const inspectorControlsItem of value.inspectorControls) {
+        writeDeveloperInspectorControl(writer, inspectorControlsItem);
     }
     if (value.captureControl !== null && value.captureControl !== undefined) {
         writer.writePresence(true);
@@ -40604,13 +40615,11 @@ export function writeDeveloperViewportChoice(writer: WireWriter, value: Develope
 export function readDeveloperViewportMenu(reader: WireReader): DeveloperViewportMenu {
     const pageId = reader.readGuid();
     const selected = readDeveloperViewportPreset(reader);
-    const available = readDeveloperViewportSize(reader);
-    return { $kind: "DeveloperViewportMenu", pageId, selected, available };
+    return { $kind: "DeveloperViewportMenu", pageId, selected };
 }
 export function writeDeveloperViewportMenu(writer: WireWriter, value: DeveloperViewportMenu): void {
     writer.writeGuid(value.pageId);
     writeDeveloperViewportPreset(writer, value.selected);
-    writeDeveloperViewportSize(writer, value.available);
 }
 
 export function readDeveloperViewportSize(reader: WireReader): DeveloperViewportSize {

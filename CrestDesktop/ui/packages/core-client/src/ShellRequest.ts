@@ -23,6 +23,7 @@ export class ShellRequest {
     public static readonly listPasswords = new ShellRequest("listPasswords");
     public static readonly managePasswords = new ShellRequest("managePasswords");
     public static readonly embed = new ShellRequest("embed");
+    public static readonly inspectorSurface = new ShellRequest("inspectorSurface");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
     public static readonly maximizeButtonBounds = new ShellRequest("maximizeButtonBounds");

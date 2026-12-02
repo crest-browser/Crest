@@ -2,7 +2,6 @@ import type * as Actions from "@crest/contracts";
 import {
     type InspectorPanel,
     messageOfRejection,
-    OpenInspector,
     type PlatformActionPerformer,
     RefreshPageIcon,
 } from "@crest/contracts";
@@ -126,7 +125,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     private inspect(pageId: string, panel: InspectorPanel | null): void {
-        void this.window.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+        DeveloperTools.of(this.window.session).inspect(pageId, panel);
     }
 
     // #endregion

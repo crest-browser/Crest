@@ -5,6 +5,7 @@
 
     import type { Session } from "../../Session";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import { DeveloperInspector } from "./DeveloperInspector.svelte";
     import { DeveloperPageModel } from "./DeveloperPageModel.svelte";
     import DeveloperToolbar from "./DeveloperToolbar.svelte";
     import RegionCaptureOverlay from "./RegionCaptureOverlay.svelte";
@@ -24,7 +25,7 @@
         showsFailure?: boolean;
         commands: { forPage(pageId: string): CommandContext };
         menus: CoreMenuPresenter;
-        surface: Snippet;
+        surface: Snippet<[boolean]>;
     } = $props();
 
     const model = untrack(
@@ -51,11 +52,22 @@
         <DeveloperToolbar {model} />
     {/if}
     <div class="developer-available" bind:clientWidth={model.surfaceWidth} bind:clientHeight={model.surfaceHeight}>
-        <div class="developer-surface" style={model.surfaceStyle}>
-            {@render surface()}
-            {#if model.commandSelection}
-                <RegionCaptureOverlay page={model} />
-            {/if}
+        {#if model.inspector.contentId}
+            <embed
+                class="developer-inspector"
+                type="application/x-chromium-surface-embed"
+                data-content-id={model.inspector.contentId}
+                aria-label={DeveloperInspector.label}
+                tabindex="0"
+            />
+        {/if}
+        <div class="developer-inspected-page" style={model.inspector.pageStyle}>
+            <div class="developer-surface" style={model.surfaceStyle}>
+                {@render surface(!!model.viewport)}
+                {#if model.commandSelection}
+                    <RegionCaptureOverlay page={model} />
+                {/if}
+            </div>
         </div>
     </div>
 </div>
@@ -76,9 +88,17 @@
         overflow: hidden;
     }
 
+    .developer-inspector,
+    .developer-inspected-page,
     .developer-surface {
         position: absolute;
         inset: 0;
         overflow: hidden;
+    }
+
+    .developer-inspector {
+        width: 100%;
+        height: 100%;
+        border: 0;
     }
 </style>

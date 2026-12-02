@@ -393,6 +393,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeText(reply.bytes);
     }
 
+    /** The docked inspector's surface for a page this window shows. */
+    public async inspectorSurface(pageId: string, signal: AbortSignal): Promise<string> {
+        const reply = await this.channel.callOne(ShellRequest.inspectorSurface, pageId, signal);
+        return this.channel.decodeText(reply.bytes);
+    }
+
     /** Reads a live page's factor and starts receiving its future engine zoom changes. */
     public async pageZoom(pageId: string): Promise<number | null> {
         const reply = await this.channel.callOne(ShellRequest.pageZoom, pageId);

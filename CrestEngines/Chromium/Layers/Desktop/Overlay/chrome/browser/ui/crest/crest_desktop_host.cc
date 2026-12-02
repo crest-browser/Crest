@@ -31,6 +31,7 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/devtools/devtools_toggle_action.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_view.h"
 #include "chrome/browser/extensions/extension_view_host.h"
@@ -73,6 +74,7 @@
 #include "content/public/browser/crest_link_pull.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/surface_embed_connector.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_player_id.h"
@@ -1931,7 +1933,24 @@ CoreReply DesktopHost::Request(DesktopBridge* sender,
             if (!page || !CanOpenInspector(sender, *page->web_contents())) {
               return CoreReply{CREST_OK, engine::Encode(false)};
             }
+            if (action.panel == engine::InspectorPanel::kNetwork) {
+              DevToolsWindow::OpenDevToolsWindow(
+                  page->web_contents(), DevToolsToggleAction::ShowNetworkPanel(),
+                  DevToolsOpenedByAction::kMainMenuOrMainShortcut);
+              const bool opened = DevToolsWindow::GetInstanceForInspectedWebContents(page->web_contents());
+              return CoreReply{CREST_OK, engine::Encode(opened)};
+            }
             return RequestFromHost(request);
+          },
+          [&](const engine::CloseInspector& action) -> std::optional<CoreReply> {
+            const auto* page = PageOwnedBy(sender, GuidText(action.page_id));
+            return page ? RequestFromHost(request)
+                        : CoreReply{CREST_OK, engine::Encode(false)};
+          },
+          [&](const engine::LayoutInspector& action) -> std::optional<CoreReply> {
+            const auto* page = PageOwnedBy(sender, GuidText(action.page_id));
+            return page ? RequestFromHost(request)
+                        : CoreReply{CREST_OK, engine::Encode(engine::InspectorLayout{})};
           },
           [&](const engine::ExportPage& action) -> std::optional<CoreReply> {
             return StartPageOutput(sender, action.page_id, action.export_id, request);
@@ -2701,9 +2720,16 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   // window's card to a Quick Window and back.
   DesktopBridge* previous = BridgeShowing(contents);
   embedders_[engine_page->key()] = sender;
-  if (previous != sender && side_panels_.contains(engine_page->key())) {
-    if (previous) previous->SidePanelsChanged();
-    sender->SidePanelsChanged();
+  if (previous != sender) {
+    if (side_panels_.contains(engine_page->key())) {
+      if (previous) previous->SidePanelsChanged();
+      sender->SidePanelsChanged();
+    }
+    if (docked_inspectors_.contains(engine_page->key())) {
+      const auto changed = engine::Encode(engine::InspectorLayoutChanged{.page_id = engine_page->id()});
+      if (previous) previous->Presentation(changed);
+      sender->Presentation(changed);
+    }
   }
   // A page adopted from a Quick Window may first become eligible here.
   if (LoginDevelopmentEnabled()) {
@@ -2855,6 +2881,14 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
       extension && extension->extension_controls_passwords) {
     host->UpdateLoginPage(extension->page_id, LoginLifecycle::kClear);
   }
+  if (const auto* layout = std::get_if<engine::InspectorLayoutChanged>(&*message)) {
+    host->PresentForPage(layout->page_id, *layout);
+    return;
+  }
+  if (const auto* closing = std::get_if<engine::InspectorClosed>(&*message)) {
+    host->PresentForPage(closing->page_id, *closing);
+    return;
+  }
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
 }
@@ -2989,12 +3023,35 @@ void DesktopHost::ReleasePage(const std::string& page) {
   }
   login_pages_.erase(page);
   DismissSidePanel(page);
+  DockInspector(page, nullptr);
   embedders_.erase(page);
   picker_documents_.erase(page);
 }
 
-// TODO(crest): dock the inspector's contents into the page card it inspects.
-void DesktopHost::DockInspector(const std::string& page, content::WebContents* frontend) {}
+// A docked frontend keeps its engine ownership. The showing interface
+// receives a handle to embed its surface, as it does for the inspected page.
+void DesktopHost::DockInspector(const std::string& page, content::WebContents* frontend) {
+  if (auto previous = docked_inspectors_.find(page); previous != docked_inspectors_.end()) {
+    if (previous->second) {
+      if (auto* connector = previous->second->GetSurfaceEmbedConnector()) {
+        // Undocking hands the frontend back to Views synchronously.
+        connector->GetDelegate()->DetachedByHost();
+      }
+    }
+    docked_inspectors_.erase(previous);
+  }
+  if (frontend) {
+    docked_inspectors_.emplace(page, frontend->GetWeakPtr());
+  }
+}
+
+std::string DesktopHost::InspectorSurface(DesktopBridge* sender, const std::string& page_id) {
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!page || !CanOpenInspector(sender, *page->web_contents())) return {};
+  const auto found = docked_inspectors_.find(page->key());
+  if (found == docked_inspectors_.end() || !found->second) return {};
+  return surface_embed::SurfaceEmbedHandle::CreateForWebContents(found->second.get())->id().ToString();
+}
 
 void DesktopHost::ReleaseProfile(const std::string& profile) {}
 

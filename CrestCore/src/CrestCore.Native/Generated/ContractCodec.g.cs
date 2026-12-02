@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x6a, 0x00, 0x29, 0xa6, 0x94, 0x8d, 0x40, 0x6e, 0xfa, 0xb7, 0x6e, 0x9b, 0xd6, 0x54, 0xc1, 0xf8, 0x4e, 0xb3, 0x5e, 0x32, 0xcf, 0x9c, 0x65, 0x20, 0x60, 0xa0, 0xf1, 0x9a, 0x81, 0xb2, 0x66, 0x75
+        0x7c, 0xb5, 0x4f, 0x83, 0x5d, 0x99, 0xdc, 0x80, 0x81, 0x71, 0x55, 0x0a, 0x32, 0x4e, 0xa1, 0x08, 0xeb, 0x20, 0xe0, 0x00, 0x8d, 0x6a, 0xf7, 0xcc, 0xb7, 0x91, 0xbe, 0x1d, 0xbc, 0xee, 0x8c, 0x1c
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -13688,8 +13688,7 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(reader);
         return new CustomDeveloperViewport(
             reader.ReadString(),
-            reader.ReadString(),
-            ReadDeveloperViewportSize(reader));
+            reader.ReadString());
     }
 
     public static void WriteCustomDeveloperViewport(WireWriter writer, CustomDeveloperViewport value) {
@@ -13697,7 +13696,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteString(value.Width);
         writer.WriteString(value.Height);
-        WriteDeveloperViewportSize(writer, value.Available);
     }
 
     public static CustomDeveloperViewportReading ReadCustomDeveloperViewportReading(WireReader reader) {
@@ -14233,12 +14231,26 @@ public static class ContractCodec {
         WriteSiteControlAction(writer, value.Action);
     }
 
+    public static DeveloperInspectorControl ReadDeveloperInspectorControl(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new DeveloperInspectorControl(
+            ReadSiteControlAction(reader),
+            ReadInspectorPanel(reader));
+    }
+
+    public static void WriteDeveloperInspectorControl(WireWriter writer, DeveloperInspectorControl value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WriteSiteControlAction(writer, value.Action);
+        WriteInspectorPanel(writer, value.Panel);
+    }
+
     public static DeveloperToolbarReading ReadDeveloperToolbarReading(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new DeveloperToolbarReading(
             reader.ReadBool(),
             reader.ReadBool(),
-            reader.ReadList(() => ReadSiteControlAction(reader)),
+            reader.ReadList(() => ReadDeveloperInspectorControl(reader)),
             reader.ReadPresence() ? (DeveloperCaptureControl?)ReadDeveloperCaptureControl(reader) : null);
     }
 
@@ -14247,9 +14259,9 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteBool(value.IsAutomatic);
         writer.WriteBool(value.IsVisible);
-        writer.WriteCount(value.InspectorActions.Count);
-        foreach (var itemInspectorActions in value.InspectorActions) {
-            WriteSiteControlAction(writer, itemInspectorActions);
+        writer.WriteCount(value.InspectorControls.Count);
+        foreach (var itemInspectorControls in value.InspectorControls) {
+            WriteDeveloperInspectorControl(writer, itemInspectorControls);
         }
         if (value.CaptureControl is { } presentCaptureControl) {
             writer.WritePresence(true);
@@ -14326,8 +14338,7 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(reader);
         return new DeveloperViewportMenu(
             reader.ReadGuid(),
-            ReadDeveloperViewportPreset(reader),
-            ReadDeveloperViewportSize(reader));
+            ReadDeveloperViewportPreset(reader));
     }
 
     public static void WriteDeveloperViewportMenu(WireWriter writer, DeveloperViewportMenu value) {
@@ -14335,7 +14346,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.PageId);
         WriteDeveloperViewportPreset(writer, value.Selected);
-        WriteDeveloperViewportSize(writer, value.Available);
     }
 
     public static DeveloperViewportSize ReadDeveloperViewportSize(WireReader reader) {

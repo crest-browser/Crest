@@ -1,6 +1,15 @@
 import { SvelteMap } from "svelte/reactivity";
 
-import type { CommandPageFacts, PageArea, SavePortraitCapture, SelectDeveloperViewport } from "@crest/contracts";
+import {
+    type CommandPageFacts,
+    EnginePresentationResponder,
+    type InspectorClosed,
+    type InspectorLayoutChanged,
+    type InspectorPanel,
+    type PageArea,
+    type SavePortraitCapture,
+    type SelectDeveloperViewport,
+} from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
@@ -18,7 +27,7 @@ type DeveloperPageFacts = Pick<CommandPageFacts, "canCapture" | "hasDeveloperVie
 // #endregion
 
 /** The window's developer tools and the transient presentation each live page remembers. */
-export class DeveloperTools {
+export class DeveloperTools extends EnginePresentationResponder {
     // #region Static Variables
 
     private static readonly windows = new WeakMap<Session, DeveloperTools>();
@@ -40,6 +49,7 @@ export class DeveloperTools {
     // #region Constructors
 
     private constructor(session: Session) {
+        super();
         this.session = session;
         session.core.state.subscribe(() => this.removeClosedPages());
     }
@@ -93,6 +103,19 @@ export class DeveloperTools {
 
     public selectViewport(action: SelectDeveloperViewport): void {
         this.shown.get(action.pageId)?.selectViewport(action.preset);
+    }
+
+    public inspect(pageId: string, panel: InspectorPanel | null): void {
+        void this.state(pageId).inspect(this.session.core, pageId, panel);
+    }
+
+    public override inspectorLayoutChanged(report: InspectorLayoutChanged): void {
+        const state = this.retained.get(report.pageId);
+        if (state) state.inspectorRevision++;
+    }
+
+    public override inspectorClosed(report: InspectorClosed): void {
+        this.retained.get(report.pageId)?.inspectorClosed();
     }
 
     private removeClosedPages(): void {

@@ -55,6 +55,28 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(canCapture ? [new CopyFullPageCapture(pageId)] : [], copyActions);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WindowsNetworkPanelRequiresAnInspectorForTheShownPage(bool canInspect) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, canInspect ? [EngineCapability.Inspector] : []);
+        var space = session["spaces"]![0]!;
+        var spaceId = SpaceId(space);
+        var tabId = TabId(space, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        var pageId = device.ShowPage(window, spaceId, tabId,
+            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        var context = ContextFor(window, pageId);
+        var choice = new DeveloperInspectorChoice(SiteControlAction.ToggleNetworkPanel);
+
+        var rows = device.Query(new DeveloperToolsMenu(context, OffersImageClipboard: false)).Rows;
+        Assert.Equal(canInspect, rows.OfType<MenuActionRow>().Any(row => row.Choice == choice && row.IsEnabled));
+        var actions = PlatformActionsIn(device.Send(new ChooseMenuEntry(choice, context)));
+        Assert.Equal(canInspect ? [new ShowWebInspectorPanel(pageId, InspectorPanel.Network)] : [], actions);
+    }
+
     [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);

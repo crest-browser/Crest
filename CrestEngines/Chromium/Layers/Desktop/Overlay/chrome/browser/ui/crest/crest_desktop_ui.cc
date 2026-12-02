@@ -1484,6 +1484,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     return host.AnswerLogin(this, StringAt(arguments, 2));
   }
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
+  if (op == "inspectorSurface") return Text(host.InspectorSurface(this, StringAt(arguments, 2)));
   if (op == "sidePanelForPage") {
     return Text(base::WriteJson(host.SidePanelForPage(this, StringAt(arguments, 2))).value_or("null"));
   }

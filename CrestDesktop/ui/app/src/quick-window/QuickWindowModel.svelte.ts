@@ -333,6 +333,7 @@ export class QuickWindowModel {
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
             DeveloperCaptures.shared.respond(presentation);
+            DeveloperTools.of(this.session).respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();

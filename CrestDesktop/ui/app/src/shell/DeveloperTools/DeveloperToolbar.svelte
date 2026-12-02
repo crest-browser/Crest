@@ -63,12 +63,13 @@
                 />
             {/if}
             <span class="developer-divider" aria-hidden="true"></span>
-            {#each model.inspectorControls as action (action.name)}
+            {#each model.inspectorControls as control (control.action.name)}
                 <ChromeButton
-                    symbol={action.symbol}
-                    label={action.title}
+                    symbol={control.action.symbol}
+                    label={control.action.title}
+                    pressed={model.isInspecting(control)}
                     disabled={!model.canInspect}
-                    onClick={() => model.inspect(action)}
+                    onClick={() => model.inspect(control.action)}
                 />
             {/each}
         </div>
