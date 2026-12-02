@@ -48,10 +48,15 @@ export class SidePanelWidth {
 
     // #region Actions - Layout
 
-    /** The panel yields space before reducing any page column below its floor. */
-    public resolved(rowWidth: number, members: number): number {
+    /** The widest the panel can be without crowding the page columns. */
+    public available(rowWidth: number, members: number): number {
         const remaining = rowWidth - (SplitColumnLayout.minimum + SplitColumnLayout.gap) * members;
-        return Math.max(0, Math.min(this.drag?.current ?? this.requested, remaining));
+        return Math.max(0, Math.min(SidePanelWidth.maximum, remaining));
+    }
+
+    /** The panel yields space before reducing any page column below its floor. */
+    public resolved(available: number): number {
+        return Math.min(this.drag?.current ?? this.requested, available);
     }
 
     // #endregion

@@ -104,12 +104,16 @@ export class PageColumnsModel {
         return placeholder === null ? this.shares : SplitColumnLayout.inserting(placeholder, this.shares);
     });
 
-    public readonly panelWidth = $derived.by(() => {
+    public readonly panelMaximumWidth = $derived.by(() => {
         const panels = this.source.extensionPanels;
         return this.source.interactive && panels?.panel
-            ? panels.width.resolved(this.rowWidth, this.slotShares.length)
+            ? panels.width.available(this.rowWidth, this.slotShares.length)
             : 0;
     });
+
+    public readonly panelWidth = $derived.by(
+        () => this.source.extensionPanels?.width.resolved(this.panelMaximumWidth) ?? 0,
+    );
 
     private readonly memberRowWidth = $derived(
         this.panelWidth ? this.rowWidth - this.panelWidth - SplitColumnLayout.gap : this.rowWidth,
