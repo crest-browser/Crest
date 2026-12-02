@@ -21,6 +21,7 @@ struct BrowserTabOrganizationMenu: View {
                     pageAccess: context.pageAccess)
             } else {
                 BrowserTabOrganizationMenuContent(menu: self)
+                BrowserTabSharingMenu(tab: tab, context: context)
                 BrowserSidebarSelectionMenu(
                     item: .tab(tab.id), browser: context.browser, spaceID: assignment.spaceID, placement: tab.placement)
             }

@@ -23,6 +23,21 @@ public sealed partial class BrowserContractsTests {
         return page;
     }
 
+    /// A live page of a tab the Space holds, which a capture may share instead
+    /// even while no window shows it. `AnotherLivePage` opens a page no tab
+    /// holds, as a Quick Window's, which no row can offer as a destination.
+    private static Guid AnotherLiveTabbedPage(CrestApp app, Engine engine, Guid workspace, Guid space, Guid window) {
+        var tab = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, tab,
+            new TabContent($"https://example.com/{tab}", null, "Example"), TabPlacement.Current, AfterTabId: null,
+            Shows: false));
+        app.Send(new OpenPage(page, workspace, space, tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+        return page;
+    }
+
     /// The page changes one batch of reports made, by page: every page that
     /// changed appears once, whatever part in a capture it played.
     private static Dictionary<Guid, PageState> Changed(CrestApp app) =>
@@ -398,7 +413,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void ADestinationMustBeAnotherLivePageOfTheCapturersSpaceThatAWindowShows() {
+    public void ADestinationMustBeAnotherLivePageOfTheCapturersSpace() {
         var (app, engine, binding, capturer, workspace, window, space, _) = LivePage();
         using var disposal = app;
         var source = AnotherLivePage(app, engine, workspace, space, window);
@@ -412,7 +427,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new TabSharingDestinationIsShared(source),
             Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, source, window)));
 
-        // Neither is a page that closed, nor one no window shows.
+        // Neither is a page that closed.
         var closed = AnotherLivePage(app, engine, workspace, space, window);
         app.Send(new ReleasePage(closed, KeepsState: false));
         Assert.Equal(new TabSharingDestinationUnavailable(closed),
@@ -424,8 +439,6 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenPage(hidden, workspace, space, hiddenTab, window));
         app.Report(engine, new PageCreated(hidden));
         app.Drain();
-        Assert.Equal(new TabSharingDestinationUnavailable(hidden),
-            Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, hidden, window)));
 
         // A Sub-Space of the same profile is another Space, so the capture
         // cannot reach its pages, and neither can another engine's page.
@@ -444,7 +457,12 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
         Assert.Equal(new TabSharingDestinationUnavailable(moved),
             Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, moved, window)));
-        Assert.Empty(binding.Commands.OfType<SwitchSharedTabSource>());
+
+        // A tab no window shows is a destination, so switching never asks the
+        // person to leave the Meeting first.
+        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, hidden, window)));
+        Assert.Equal([new SwitchSharedTabSource(capturer, sessionId, hidden)],
+            binding.Commands.OfType<SwitchSharedTabSource>());
     }
 
     [Fact]
@@ -503,25 +521,61 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void ASpaceOffersTheOneCaptureItMaySwitchWithThePagesItMayShareInstead() {
+    public void ASpaceOffersTheOneCaptureItMaySwitchWithTheTabsItMayShareInstead() {
         var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
         using var disposal = app;
         Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
 
-        var source = AnotherLivePage(app, engine, workspace, space, window);
-        var first = AnotherLivePage(app, engine, workspace, space, window);
-        var second = AnotherLivePage(app, engine, workspace, space, window);
+        var source = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var first = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var second = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var transient = AnotherLivePage(app, engine, workspace, space, window);
         var sessionId = Guid.NewGuid();
         app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, source)]));
         app.Drain();
 
         var options = app.Query(new CanSwitchSharedTab(workspace, space));
         Assert.Equal((capturer, sessionId, 1L), (options.CapturingPageId, options.SessionId, options.Revision));
+        // Every tab the Space holds may be shared instead, shown or not. A
+        // page no tab holds, as a Quick Window's, the tab the capture already
+        // shares and the capture's own tab are not destinations.
         Assert.Equal(new[] { first, second }.OrderBy(id => id), options.Destinations);
+        Assert.DoesNotContain(transient, options.Destinations);
 
-        // A capture that cannot switch, and a second one in the Space, offer none.
+        // A capture that cannot switch, and one whose switch waits for the
+        // engine's report, offer none.
         app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, source, canSwitch: false)]));
         app.Drain();
         Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
+        app.Report(engine, new TabSharingSessionsReported(capturer, 3,
+            [Capture(sessionId, capturer, source, canSwitch: false, pending: new TabSharingAttempt(Guid.NewGuid(), first))]));
+        app.Drain();
+        Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
+    }
+
+    [Fact]
+    public void ARequestedSwitchWithdrawsTheOfferUntilTheEngineReportsTheNewSource() {
+        var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var source = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var destination = AnotherLiveTabbedPage(app, engine, workspace, space, window);
+        var sessionId = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, source)]));
+        app.Drain();
+
+        // The offer is withdrawn at once, and a request that waits for the
+        // engine is refused as pending.
+        Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
+        Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
+        Assert.Equal(new TabSharingChangePending(capturer, sessionId),
+            Refusal(app, new SwitchSharedTab(capturer, sessionId, 1, destination, window)));
+
+        // The engine's report of the new source makes the new offer name it,
+        // and the tab it left is offered again.
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, destination)]));
+        app.Drain();
+        var options = app.Query(new CanSwitchSharedTab(workspace, space));
+        Assert.Equal((capturer, sessionId, 2L), (options.CapturingPageId, options.SessionId, options.Revision));
+        Assert.Equal([source], options.Destinations);
     }
 }

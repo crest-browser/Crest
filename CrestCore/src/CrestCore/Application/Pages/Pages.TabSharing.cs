@@ -162,7 +162,7 @@ internal sealed partial class Pages {
         device.Opened(windowId);
         var destination = Hosted(destinationPageId);
         if (destination is null || destination.Phase != PagePhase.Live
-            || !ReferenceEquals(destination.Engine, capturer.Engine) || !IsShown(destination))
+            || !ReferenceEquals(destination.Engine, capturer.Engine))
             throw new Rejected(new TabSharingDestinationUnavailable(destinationPageId));
         if (destination.WorkspaceId != capturer.WorkspaceId || destination.SpaceId != capturer.SpaceId
             || destination.ProfileId != capturer.ProfileId)
@@ -179,14 +179,16 @@ internal sealed partial class Pages {
     /// The capture a window may ask to share another tab in `spaceId` of
     /// `workspaceId`, with the pages it may share instead. None when that
     /// Space runs no capture that could switch, one whose profile a locked
-    /// Space holds, and one where more than one capture could.
+    /// Space holds, one where more than one capture could, and one whose
+    /// capture already asked for a switch its engine has yet to report.
     internal SharedTabSwitchOptions SwitchableTabShare(Guid workspaceId, Guid spaceId) {
         if (device.Workspace(workspaceId).Current.ViewedSpace(spaceId) is not { } space
             || device.LockedSpace(space.ProfileId) is not null) return SharedTabSwitchOptions.None;
         var captures = MeetCaptures(workspaceId, spaceId, space.ProfileId).ToArray();
         if (captures.Length != 1) return SharedTabSwitchOptions.None;
         var (capturer, session) = captures[0];
-        if (session is not { CanSwitchSource: true, PendingSwitch: null }) return SharedTabSwitchOptions.None;
+        if (session is not { CanSwitchSource: true, PendingSwitch: null } || capturer.AwaitsTabSharingReport(session.Id))
+            return SharedTabSwitchOptions.None;
         return new(capturer.Id, session.Id, session.Revision,
             DestinationsFor(capturer, session).Select(page => page.Id).ToArray());
     }
@@ -200,13 +202,14 @@ internal sealed partial class Pages {
             .Where(capture => capture.Session.RequestingOrigin == MeetOrigin);
 
     /// The pages a capture may share instead: live pages of its engine, Space
-    /// and profile that a window shows, other than the capture itself and the
-    /// tab it shares.
+    /// and profile that a tab holds, other than the capture itself and the tab
+    /// it shares. A page no tab holds, as a Quick Window's or a Peek's, has no
+    /// row that could offer it.
     private IEnumerable<Page> DestinationsFor(Page capturer, TabSharingSession session) =>
-        open.Values.Where(page => page.Phase == PagePhase.Live && ReferenceEquals(page.Engine, capturer.Engine)
+        open.Values.Where(page => page.Phase == PagePhase.Live && page.TabId is not null
+                && ReferenceEquals(page.Engine, capturer.Engine)
                 && page.WorkspaceId == capturer.WorkspaceId && page.SpaceId == capturer.SpaceId
-                && page.ProfileId == capturer.ProfileId && page.Id != capturer.Id && page.Id != session.SourcePageId
-                && IsShown(page))
+                && page.ProfileId == capturer.ProfileId && page.Id != capturer.Id && page.Id != session.SourcePageId)
             .OrderBy(page => page.Id);
 
     private bool TryMapTabSharingPage(Guid? pageId, Engine engine, Guid profileId, out Guid? mapped) {

@@ -13209,6 +13209,9 @@
     "Share Tab" : {
       "comment" : "Screen sharing picker button that shares the selected tab."
     },
+    "Share This Tab" : {
+      "comment" : "Makes a running tab share capture this tab instead."
+    },
     "Share your screen?" : {
 
     },

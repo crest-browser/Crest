@@ -84,6 +84,10 @@ internal sealed partial class Page {
     /// request waits for the engine's report at a time.
     internal bool RequestsTabShareSwitch(Guid sessionId) => requestedTabSharingSwitches.Add(sessionId);
 
+    /// Whether a switch this page's capture asked for waits for the engine's
+    /// report, which offers no second one until it arrives.
+    internal bool AwaitsTabSharingReport(Guid sessionId) => requestedTabSharingSwitches.Contains(sessionId);
+
     /// Clears captures when this page moves to a different engine instance.
     internal bool ResetTabSharingForRehost() {
         var changed = ClearTabSharingSessions();

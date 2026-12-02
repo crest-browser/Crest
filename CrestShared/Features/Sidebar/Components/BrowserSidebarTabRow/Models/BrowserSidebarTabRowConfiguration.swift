@@ -35,6 +35,16 @@ struct BrowserSidebarTabRowConfiguration {
     /// A tab the session keeps closes; one it outlives only unloads.
     var canClose: Bool { !tab.placement.isDurable }
 
+    /// Whether the Space's running share offers to capture this tab instead.
+    var tabSharingOffersThisTab: Bool { tabSharingDestinationPageID != nil }
+
+    /// The page this tab holds, when the Space's running share may capture it
+    /// instead.
+    private var tabSharingDestinationPageID: UUID? {
+        guard isCurrentAndUnlocked else { return nil }
+        return context.tabSharing.page(for: tab.id)
+    }
+
     var promotionNamespace: Namespace.ID? {
         context.promotionNamespace(for: tab.placement)
     }

@@ -136,9 +136,35 @@ struct SpaceSidebarBrowsingContent: View {
         guard let window = browser.windowModel else { return nil }
         return BrowserSidebarListContext(
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
-            spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
+            spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions,
+            tabSharing: tabSharing(in: window), capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
             restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown)
+    }
+
+    /// The switch this Space's running share offers now, asked once for the
+    /// body pass that draws the sidebar, with each destination page resolved
+    /// to the tab the core hosts it in.
+    ///
+    /// The answer follows the captures the Space's pages take part in, where
+    /// those pages stand, and whether a lock holds the Space now. Reading
+    /// each of those makes this body re-run when one changes, so no row keeps
+    /// an offer the core has withdrawn and none waits for something else to
+    /// redraw the sidebar before it appears.
+    private func tabSharing(in window: WindowStateModel) -> BrowserTabSharingOffer {
+        _ = space.profileID
+        _ = spaceAccess.isLocked(space)
+        let pages = browser.core.state.pages
+        for page in pages.values where page.spaceID == space.id {
+            _ = page.tabID
+            _ = page.phase
+            _ = page.live.tabSharing
+        }
+        guard
+            let options = try? browser.core.query(
+                CanSwitchSharedTab(workspaceID: window.workspaceID, spaceID: space.id))
+        else { return .none }
+        return BrowserTabSharingOffer(options, pages: pages)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
