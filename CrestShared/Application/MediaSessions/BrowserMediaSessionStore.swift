@@ -132,8 +132,6 @@ final class BrowserMediaSessionStore: BrowserSidebarWidgetEventSource {
     @ObservationIgnored private var ordinalByID: [BrowserMediaSessionID: UInt64] = [:]
     @ObservationIgnored private var nextOrdinal: UInt64 = 1
     @ObservationIgnored private var subscribers: [UUID: AsyncStream<[BrowserSidebarWidgetInstance]>.Continuation] = [:]
-    @ObservationIgnored
-    private var sessionSubscribers: [UUID: AsyncStream<[BrowserMediaSessionSnapshot]>.Continuation] = [:]
     /// Sessions the reader has hidden. The session itself keeps running and keeps
     /// reporting; only its card is withheld until the tab plays again.
     @ObservationIgnored private var dismissedIDs: Set<BrowserMediaSessionID> = []
@@ -229,24 +227,6 @@ final class BrowserMediaSessionStore: BrowserSidebarWidgetEventSource {
             }
         }
         continuation.yield(widgetInstances)
-        return stream
-    }
-
-    /// The authoritative page-session stream. Platform adapters consume this
-    /// rather than observing widget visibility, because hiding a card must not
-    /// erase the page's actual media session.
-    func sessionEvents() -> AsyncStream<[BrowserMediaSessionSnapshot]> {
-        let subscriberID = UUID()
-        let (stream, continuation) = AsyncStream<[BrowserMediaSessionSnapshot]>.makeStream(
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        sessionSubscribers[subscriberID] = continuation
-        continuation.onTermination = { @Sendable [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.sessionSubscribers.removeValue(forKey: subscriberID)
-            }
-        }
-        continuation.yield(sessions)
         return stream
     }
 
@@ -370,9 +350,6 @@ final class BrowserMediaSessionStore: BrowserSidebarWidgetEventSource {
             }()
         if next != sessions {
             sessions = next
-            for continuation in sessionSubscribers.values {
-                continuation.yield(next)
-            }
         }
         let instances = widgetInstances
         guard instances != publishedInstances else { return }
