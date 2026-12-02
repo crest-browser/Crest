@@ -114,7 +114,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 if (!descriptor.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
                 if (request.Fields.CodeFields is { } fields) {
                     if (CodeSetup(descriptor) is not { } setup || !CodeFits(setup, fields, facts)) return LoginVaultStatus.NoOffer;
-                    var plan = fields.Spread(setup.ReadingAt(Seconds(now)).Code);
+                    var plan = fields.Spread(setup.ReadingAt(Seconds(app.Clock.Now)).Code);
                     Span<byte> code = stackalloc byte[setup.Digits];
                     int offset = 0;
                     foreach (var entry in plan.Entries)

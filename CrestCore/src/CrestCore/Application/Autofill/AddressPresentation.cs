@@ -48,7 +48,10 @@ internal static class AddressPresentation {
 
     internal static bool SameLocation(AddressRecord saved, AddressRecord proposed) =>
         saved.Lines.SequenceEqual(proposed.Lines, StringComparer.Ordinal)
-        && string.Equals(saved.PostalCode, proposed.PostalCode, StringComparison.Ordinal);
+        && string.Equals(saved.PostalCode, proposed.PostalCode, StringComparison.Ordinal)
+        && string.Equals(saved.City, proposed.City, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(saved.Region, proposed.Region, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(saved.Country, proposed.Country, StringComparison.OrdinalIgnoreCase);
 
     #endregion
 }
