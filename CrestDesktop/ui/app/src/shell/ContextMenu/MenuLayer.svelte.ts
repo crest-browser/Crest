@@ -1,4 +1,4 @@
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { DesignMotion } from "@crest/contracts";
@@ -46,6 +46,7 @@ export class MenuLayer {
     /** Ends the wait of whoever presented the open menu. */
     private finished: (() => void) | null = null;
     private hoverTimer: ReturnType<typeof setTimeout> | undefined;
+    public element: HTMLElement | undefined;
     private restoreFocus: HTMLElement | null = null;
     private opened = 0;
 
@@ -103,6 +104,13 @@ export class MenuLayer {
         this.restoreFocus = null;
         finished?.();
         chosen?.perform();
+    }
+
+    /** Waits until the dismissed menu has faded from the window. */
+    public async waitForDismissal(): Promise<void> {
+        await tick();
+        if (this.isOpen || !this.element) return;
+        await Promise.allSettled(this.element.getAnimations({ subtree: true }).map((animation) => animation.finished));
     }
 
     /** A press on the layer itself, outside every panel, closes the menu. */

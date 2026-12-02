@@ -5,6 +5,8 @@
 
     import type { Session } from "../../Session";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import type { PageFailureSubject } from "../PageFailure/PageFailureSubject";
+    import PageFailureView from "../PageFailure/PageFailureView.svelte";
     import { DeveloperInspector } from "./DeveloperInspector.svelte";
     import { DeveloperPageModel } from "./DeveloperPageModel.svelte";
     import DeveloperToolbar from "./DeveloperToolbar.svelte";
@@ -15,6 +17,7 @@
         pageId,
         active,
         showsFailure = false,
+        failure = null,
         commands,
         menus,
         surface,
@@ -23,6 +26,7 @@
         pageId: string;
         active: boolean;
         showsFailure?: boolean;
+        failure?: PageFailureSubject | null;
         commands: { forPage(pageId: string): CommandContext };
         menus: CoreMenuPresenter;
         surface: Snippet<[boolean]>;
@@ -38,7 +42,7 @@
                         return active;
                     },
                     get showsFailure() {
-                        return showsFailure;
+                        return showsFailure || failure !== null;
                     },
                 },
                 commands,
@@ -65,6 +69,9 @@
             {/if}
             <div class="developer-inspected-page" style={model.inspector.pageStyle}>
                 {@render surface(!!model.viewport)}
+                {#if failure}
+                    <PageFailureView subject={failure} passive={false} bind:element={model.failureElement} />
+                {/if}
                 {#if model.commandSelection}
                     <RegionCaptureOverlay page={model} />
                 {/if}

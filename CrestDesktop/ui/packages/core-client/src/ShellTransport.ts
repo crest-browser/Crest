@@ -692,6 +692,20 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.copy, text);
     }
 
+    /** Captures the interface's failure view, bounded in the window's viewport coordinates. */
+    public async captureFailure(pageId: string, bounds: DOMRectReadOnly): Promise<Uint8Array> {
+        const request = ShellRequest.captureFailure;
+        const reply = await this.channel.callMany(request, [
+            pageId,
+            String(Math.ceil(bounds.left)),
+            String(Math.ceil(bounds.top)),
+            String(Math.floor(bounds.right)),
+            String(Math.floor(bounds.bottom)),
+        ]);
+        ReplyStatus.from(reply.status).verifyOk(reply, request.name);
+        return reply.bytes;
+    }
+
     /** Writes PNG bytes to the system clipboard from the privileged WebUI. */
     public async copyImage(image: Promise<Uint8Array>): Promise<void> {
         const png = "image/png";

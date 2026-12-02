@@ -668,6 +668,28 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     ChooseFolder(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
     return;
   }
+  if (op == "captureFailure") {
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    if (!base::StringToInt(StringAt(arguments, 3), &left) ||
+        !base::StringToInt(StringAt(arguments, 4), &top) ||
+        !base::StringToInt(StringAt(arguments, 5), &right) ||
+        !base::StringToInt(StringAt(arguments, 6), &bottom) ||
+        left < 0 || top < 0 || right <= left || bottom <= top) {
+      Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    DesktopHost::Get().CaptureFailure(
+        weak_factory_.GetWeakPtr(), StringAt(arguments, 2), gfx::Rect(left, top, right - left, bottom - top),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, CoreReply reply) {
+              if (bridge) bridge->Reply(id, reply);
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "readClipboardText") {
     ReadClipboardText(arguments[0].Clone());
     return;

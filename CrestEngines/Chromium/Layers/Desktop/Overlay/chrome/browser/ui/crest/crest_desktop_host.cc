@@ -28,6 +28,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/uuid.h"
@@ -70,6 +71,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -110,6 +112,7 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
@@ -2084,6 +2087,54 @@ void DesktopHost::PresentPageOutput(const engine::Guid& page_id,
   const bool current = page && page->navigation_generation() == request.navigation &&
       CanReadPageOutput(*page);
   sender->Presentation(current ? bytes : engine::Encode(refused));
+}
+
+void DesktopHost::CaptureFailure(base::WeakPtr<DesktopBridge> sender,
+                                 const std::string& page_id,
+                                 const gfx::Rect& area,
+                                 base::OnceCallback<void(CoreReply)> done) {
+  auto* contents = sender ? sender->web_contents() : nullptr;
+  auto* frame = contents ? FrameForContents(contents) : nullptr;
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  auto* page = frame && !frame->finishing() ? PageOwnedBy(sender.get(), page_id) : nullptr;
+  // This is a composite of the interface. In vault development mode the same
+  // surface can show a credential prompt or a page that has received a fill.
+  if (LoginDevelopmentEnabled() || !page || !view || !view->IsSurfaceAvailableForCopy() ||
+      area.IsEmpty() || !gfx::Rect(view->GetViewBounds().size()).Contains(area)) {
+    std::move(done).Run({CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  view->CopyFromSurface(
+      area, gfx::Size(), base::Seconds(2),
+      base::BindPostTaskToCurrentDefault(base::BindOnce(
+          [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+             uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+             const content::CopyFromSurfaceResult& result) {
+            if (!sender) return;
+            if (!result.has_value() || result->bitmap.drawsNothing()) {
+              std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+              return;
+            }
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+                base::BindOnce(
+                    [](const SkBitmap& bitmap) { return gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, false); },
+                    result->bitmap),
+                base::BindOnce(
+                    [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+                       uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+                       std::optional<std::vector<uint8_t>> png) {
+                      if (!sender) return;
+                      auto* page = host->PageOwnedBy(sender.get(), page_id);
+                      if (!page || page->navigation_generation() != navigation || !png) {
+                        std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+                        return;
+                      }
+                      std::move(done).Run({CREST_OK, std::move(*png)});
+                    },
+                    base::Unretained(host), std::move(sender), std::move(page_id), navigation, std::move(done)));
+          },
+          base::Unretained(this), std::move(sender), page_id, page->navigation_generation(), std::move(done))));
 }
 
 std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {

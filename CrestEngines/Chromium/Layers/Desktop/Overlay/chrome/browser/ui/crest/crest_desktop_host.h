@@ -337,6 +337,9 @@ class DesktopHost : public EngineBinding::Shell {
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
   std::string InspectorSurface(DesktopBridge* sender, const std::string& page);
+  // Captures the part of this interface that shows the page's navigation failure.
+  void CaptureFailure(base::WeakPtr<DesktopBridge> sender, const std::string& page,
+                      const gfx::Rect& area, base::OnceCallback<void(CoreReply)> done);
   base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
   bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
   void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);

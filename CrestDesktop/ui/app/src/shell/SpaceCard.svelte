@@ -128,6 +128,7 @@
     menus={host.menus}
     commands={host.commands.context}
     showsFailure={!!model.failure}
+    developerFailure={model.developerFailure}
     {passive}
     focused={card.focused}
     transition={card.transition}
@@ -137,12 +138,12 @@
           ? nativeContent
           : model.showsStartPage
             ? startPage
-            : model.failureReplacesPage
+            : model.failureReplacesPage && !model.developerFailure
               ? failure
               : null}
 >
     {#if !model.isMirrored}
-        {#if !model.failureReplacesPage}
+        {#if !model.failureReplacesPage && !model.developerFailure}
             {@render failure()}
         {/if}
         {#if model.infoBarPageId}

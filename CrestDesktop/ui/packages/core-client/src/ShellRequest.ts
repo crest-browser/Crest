@@ -58,6 +58,7 @@ export class ShellRequest {
     public static readonly openFile = new ShellRequest("openFile");
     public static readonly saveFile = new ShellRequest("saveFile");
     public static readonly chooseFolder = new ShellRequest("chooseFolder");
+    public static readonly captureFailure = new ShellRequest("captureFailure");
     public static readonly readClipboardText = new ShellRequest("readClipboardText");
     public static readonly printPage = new ShellRequest("printPage");
     public static readonly editPage = new ShellRequest("editPage");
@@ -124,6 +125,7 @@ export class ShellRequest {
         ShellRequest.openFile,
         ShellRequest.saveFile,
         ShellRequest.chooseFolder,
+        ShellRequest.captureFailure,
         ShellRequest.readClipboardText,
         ShellRequest.printPage,
         ShellRequest.editPage,

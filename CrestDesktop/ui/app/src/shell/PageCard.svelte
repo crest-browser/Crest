@@ -8,6 +8,7 @@
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
+    import type { PageFailureSubject } from "./PageFailure/PageFailureSubject";
     import LoginPrompt from "./prompts/LoginPrompt.svelte";
     import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
     import type { WindowCommandContext } from "./WindowCommandContext";
@@ -30,6 +31,7 @@
         menus,
         commands,
         showsFailure = false,
+        developerFailure = null,
         children,
     }: {
         session: Session;
@@ -46,6 +48,7 @@
         menus?: CoreMenuPresenter;
         commands?: WindowCommandContext;
         showsFailure?: boolean;
+        developerFailure?: { readonly pageId: string; readonly subject: PageFailureSubject } | null;
         children?: Snippet;
     } = $props();
 
@@ -70,6 +73,7 @@
         },
     );
     const login = WindowPrompts.of(untrack(() => session))?.login;
+    const developerPageId = $derived(developerFailure?.pageId ?? pageId);
     const loginPrompt = $derived(focused && !passive && !model.held ? login?.forPage(pageId) : null);
 </script>
 
@@ -106,7 +110,9 @@
 {/snippet}
 
 {#snippet embedded(fixedViewport?: boolean)}
-    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} {fixedViewport} />
+    {#if pageId || !developerFailure}
+        <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} {fixedViewport} />
+    {/if}
 {/snippet}
 
 <main
@@ -116,11 +122,12 @@
 >
     {#if model.usesEmbeddedSurface}
         {#if !model.waiting}
-            {#if pageId && !startPage && menus && commands}
-                {#key pageId}
+            {#if developerPageId && !startPage && menus && commands}
+                {#key developerPageId}
                     <DeveloperPage
                         {session}
-                        {pageId}
+                        pageId={developerPageId}
+                        failure={developerFailure?.subject}
                         active={!passive}
                         {showsFailure}
                         {menus}

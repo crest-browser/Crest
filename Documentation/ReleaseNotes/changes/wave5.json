@@ -59,6 +59,12 @@
       "category": "fixed",
       "message": "A preview settles into place if reduced motion turns on while you pull a link.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-full-page-capture-of-failed-loads",
+      "category": "fixed",
+      "message": "Full-page captures show Crest's error screen when a page fails to load.",
+      "platforms": ["windows"]
     }
   ]
 }
