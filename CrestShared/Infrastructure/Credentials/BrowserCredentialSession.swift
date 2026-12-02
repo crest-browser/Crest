@@ -291,6 +291,18 @@ final class BrowserCredentialSession {
             arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
     }
 
+    /// Whether the page's main document or another document of `site`, the
+    /// page's own site, shows one of `passwords`: in a field, a password
+    /// field's dots included, or as text. The bridge's world compares them,
+    /// which saw them when Crest filled them.
+    func showsAgentFill(
+        passwords: [String], site: CredentialOrigin?, evaluate: Evaluate?, inMainFrame: EvaluateInMainFrame?
+    ) async -> Bool {
+        await anyDocument(
+            of: site, answers: "return globalThis.__crestCredentialBridge?.showsAgentFill(passwords) === true;",
+            arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
+    }
+
     // MARK: - Mutators
 
     func setEnabled(_ isEnabled: Bool) {

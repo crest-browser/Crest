@@ -94,6 +94,14 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         await page.agentInputReachesFill(passwords: logins.map(\.password))
     }
 
+    // MARK: - Actions - Captures
+
+    /// Whether `page` shows one of these passwords now: in a field, a
+    /// password field's dots included, which tell its length, or as text.
+    @MainActor func isShown(on page: BrowserPage) async -> Bool {
+        await page.showsAgentFill(passwords: logins.map(\.password))
+    }
+
     // MARK: - Actions - Answers
 
     /// `result` as an agent may read it: its text without what Crest filled.

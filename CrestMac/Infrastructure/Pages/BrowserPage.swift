@@ -868,6 +868,16 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
     }
 
+    /// Whether the page shows one of `passwords` now, in its main document
+    /// or another of its own site's: in a field, a password field's dots
+    /// included, or as text. The page's credential bridge answers, in its
+    /// own world.
+    func showsAgentFill(passwords: [String]) async -> Bool {
+        await credentialSession.showsAgentFill(
+            passwords: passwords, site: live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:)),
+            evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+    }
+
     /// Moves the agent's pointer to `point`, pressing there when `presses`.
     func pointAgent(at point: PagePoint, presses: Bool) {
         agentPointer = BrowserAgentPointer(

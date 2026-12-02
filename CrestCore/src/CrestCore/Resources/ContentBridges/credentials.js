@@ -616,6 +616,26 @@
       if (agentFills.has(field)) return true;
       const values = Array.isArray(passwords) ? passwords : [];
       return holdsAny(isControl(field) ? field.value : field.isContentEditable ? field.textContent : null, values);
+    },
+    // Whether the document shows one of `passwords`: in a field other than
+    // a hidden one, a password field's dots included, which tell its
+    // length, in a menu's options, or as text, its shadow roots' included.
+    showsAgentFill(passwords) {
+      const values = Array.isArray(passwords) ? passwords : [];
+      if (!values.length) return false;
+      const roots = [document];
+      for (let index = 0; index < roots.length; index++) {
+        for (const node of roots[index].querySelectorAll("*")) {
+          if (node.shadowRoot) roots.push(node.shadowRoot);
+          if (node instanceof HTMLSelectElement) {
+            if (Array.from(node.options).some((option) => holdsAny(option.text, values))) return true;
+          } else if (isControl(node) && node.type !== "hidden" && holdsAny(node.value, values)) {
+            return true;
+          }
+        }
+      }
+      if (holdsAny((document.body ?? document.documentElement)?.innerText ?? "", values)) return true;
+      return roots.slice(1).some((root) => holdsAny(root.textContent, values));
     }
     /*__CREST_TESTING_HOOKS__*/
   });

@@ -279,6 +279,12 @@ extension BrowserMacAgents {
         let capture = try call.arguments(Capture.self)
         return try await serially(on: capture.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: capture.tab, call)
+            // No capture shows a password Crest filled for agents in the
+            // tab's Space group, not even as a field's dots, which tell its
+            // length: the page is checked before and after, and the image
+            // goes unless both find none.
+            let filled = self.agentFill(inGroupOfTab: capture.tab)
+            if let filled, await filled.isShown(on: page) { throw .filledPasswordShown }
             let png: Data?
             if let uid = capture.uid {
                 let located = try await self.locate(uid, on: page)
@@ -288,6 +294,11 @@ extension BrowserMacAgents {
                 png = try? await page.enginePage.export(.png)
             } else {
                 png = await page.enginePage.capture()
+            }
+            if let fill = BrowserAgentFill(merging: [filled, self.agentFill(inGroupOfTab: capture.tab)]),
+                await fill.isShown(on: page)
+            {
+                throw .filledPasswordShown
             }
             guard let png, !png.isEmpty else { throw .refused("The page showed nothing to capture.") }
             // Base64 makes the image a third larger on its way to the agent.
