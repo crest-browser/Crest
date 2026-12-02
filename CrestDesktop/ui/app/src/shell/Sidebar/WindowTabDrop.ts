@@ -66,11 +66,13 @@ export class WindowTabDrop {
             }
             const destinationWindowId = location.window ?? created;
             if (!destinationWindowId) return;
-            const page = [...core.state.pages.values()].find(
+            const sourcePage = [...core.state.pages.values()].find(
                 (page) => page.tabId === tabId && page.workspaceId === workspaceId && page.windowId === windowId,
             );
             const move = async (): Promise<void> => {
                 if (this.session.closing.current) return;
+                const page = sourcePage && core.state.pages.get(sourcePage.id);
+                if (sourcePage && (page?.windowId !== windowId || page.phase !== sourcePage.phase)) return;
                 if (
                     page?.phase.holdsEnginePage &&
                     (page.phase !== PagePhase.live ||
@@ -97,7 +99,7 @@ export class WindowTabDrop {
                     }
                 }
             };
-            if (page) await navigator.locks.request(page.id, move);
+            if (sourcePage) await navigator.locks.request(sourcePage.id, move);
             else await move();
             if (accepted) await shell.focusWindow(destinationWindowId);
         } catch {
