@@ -6,29 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.131</title>
-            <pubDate>Wed, 02 Dec 2026 09:53:51 +0000</pubDate>
+            <title>0.11.132</title>
+            <pubDate>Wed, 02 Dec 2026 11:13:37 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1820</sparkle:version>
-            <sparkle:shortVersionString>0.11.131</sparkle:shortVersionString>
+            <sparkle:version>1821</sparkle:version>
+            <sparkle:shortVersionString>0.11.132</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Fixed
 
-- The Play/Pause key controls media in Crest, and other apps get the key when Crest has no active media.
-- The Next Track and Previous Track keys move one track at a time.
+- Locked Spaces keep tab, folder, and pinned tile details hidden when you hover.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.11.131/) · [View all changes](https://github.com/crest-browser/Crest/compare/c3646f120f375db974ccc00c3cc13f27a8cd72ad...6bd02b940c552cc0e84fd80ef5cd0c93daa57025) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.131-2026-12-02-1820-r820.1/Installer-Crest-0.11.131-development-2026-12-02-6bd02b9.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.11.132/) · [View all changes](https://github.com/crest-browser/Crest/compare/6bd02b940c552cc0e84fd80ef5cd0c93daa57025...cc8ad7a661caf09497f43738a45466bf72b9206f) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.132-2026-12-02-1821-r821.1/Installer-Crest-0.11.132-development-2026-12-02-cc8ad7a.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.131-2026-12-02-1820-r820.1/Installer-Crest-0.11.131-development-2026-12-02-6bd02b9.dmg" length="424067063" type="application/octet-stream" sparkle:edSignature="8JAlTsdN2tto6QrQ7J1Er+vJ3ZUW861bWhUxEhAKsscQp4e8LakEhM7Jc/khCwPxgCNJ3Q7HhWQc4LHys9/1CQ=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.132-2026-12-02-1821-r821.1/Installer-Crest-0.11.132-development-2026-12-02-cc8ad7a.dmg" length="424146422" type="application/octet-stream" sparkle:edSignature="lzrKuCwWj3WAm44qbnNLqHvwqpvAki6T2mWNsFJuuOWsCxYHx2VsW4veQf0ZK/8sekchyZNaZNm3K8cVPeIjCg=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -90,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: zYKpwQ1/mCwBpOsBvBzWlUZNBWD/xYHMZEhvLxvG4AeP9hl4LFp9rRRaf9lD/Tl0Ewt4kgzXOzTAEWlw+WzxBA==
-length: 6903
+edSignature: dmyHdbxHBWHXY37i7GCRAO0BMZxZN+GFBAQdQ1qx8XxLn01d0dBNKpOZ84OpcYPFInl3+3CvsA24PEhOcsaYAg==
+length: 6812
 -->
