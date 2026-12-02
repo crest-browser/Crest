@@ -25,13 +25,13 @@ internal sealed record LoginManagementSpace(Guid Id, string Name, bool IsLocked)
 internal sealed record LoginManagementFilter(string Search, string Sort, string Concern);
 
 internal sealed record LoginManagementList(Guid? Space, IReadOnlyList<LoginManagementSpace> Spaces,
-    IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available);
+    IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available, int OwnedCount = 0);
 
 #endregion
 
 /// The native password manager reads the same Space groups and local records as
 /// filling. Only labels, revisions and findings leave this class for display.
-internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windowId) {
+internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Guid windowId) {
     #region Actions - Listing
 
     internal LoginManagementList List(Guid requestedSpace, LoginManagementFilter filter) {
@@ -80,7 +80,7 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
                 .ThenBy(row => row.Item.Descriptor.Username, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(row => row.Item.Revision.Id)
                 .Select(row => row.Item.Summary(row.Concerns)).ToArray();
-            return new(spaceId, spaces, group, records, unreadable, true);
+            return new(spaceId, spaces, group, records, unreadable, true, inventory.Count(item => item.Revision.Owner == spaceId));
         }
     }
 

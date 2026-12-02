@@ -5,6 +5,7 @@
 #include <string>
 
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 
 namespace views {
@@ -23,6 +24,10 @@ void ShowPasswordPanel(views::Widget* parent,
                        PasswordAction action,
                        std::string selection,
                        LoginActionDone done);
+
+// Asks the owner of the active Crest window to verify a password-file action.
+base::ScopedClosureRunner VerifyPasswordFile(views::Widget* parent, const std::u16string& reason,
+                                               base::OnceCallback<void(bool)> done);
 
 bool HasProtectedPasswordClipboard();
 void ClearProtectedPasswordClipboard();

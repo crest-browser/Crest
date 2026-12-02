@@ -7,7 +7,7 @@ namespace CrestCore.Application;
 /// A profile-local SQLite file. Each operation unwraps the key for one
 /// transaction. An immediate transaction serializes revision checks across
 /// connections and processes.
-internal sealed class LoginVault {
+internal sealed partial class LoginVault {
     #region Static Variables
 
     internal const string FileName = "login-vault.sqlite";

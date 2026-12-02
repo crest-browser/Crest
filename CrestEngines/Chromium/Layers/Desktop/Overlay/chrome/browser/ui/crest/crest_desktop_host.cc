@@ -2631,6 +2631,19 @@ bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
 }
 
+bool DesktopHost::LoginFilesEnabled() const {
+  return LoginManagementEnabled() && core_->HasLoginFiles();
+}
+
+CoreLibrary* DesktopHost::LoginFileAccess(DesktopBridge* sender, uint64_t* session, bool require_active) {
+  if (!LoginFilesEnabled()) return nullptr;
+  auto* frame = FrameFor(sender->Window());
+  if (!frame || BridgeFor(frame) != sender || (require_active && !frame->widget()->IsActive()))
+    return nullptr;
+  *session = LoginManagementSession(sender->Window());
+  return *session ? core_.get() : nullptr;
+}
+
 void DesktopHost::ReplaceEngineAutofillPage(content::WebContents* contents) {
   auto* page = EngineBinding::Get().PageFor(contents);
   if (!page || page->is_private()) return;

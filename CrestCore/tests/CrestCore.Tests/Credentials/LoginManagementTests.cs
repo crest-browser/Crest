@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -104,6 +105,73 @@ public sealed partial class BrowserContractsTests {
         host.App.Send(new LockSpace(host.Space));
         Assert.False(manager.List(host.Space, all).Available);
         Assert.Equal(LoginVaultStatus.StaleRevision, manager.Read(host.Space, version, (_, _) => LoginVaultStatus.Success));
+    }
+
+    [Fact]
+    public void PasswordFilesReviewOnlyTheSelectedSpaceAndRequireAnUnchangedInventory() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var manager = new LoginManagement(host.App, host.Profile.Vault, host.Window);
+        host.App.Send(new OpenTab(host.Workspace, host.Window, host.Space, Guid.NewGuid(),
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+        Assert.True(manager.ShowsSettings());
+
+        const string code = "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP";
+        byte[] saved = "invented-saved-password"u8.ToArray();
+        Assert.Equal(LoginVaultStatus.Success, manager.Save(host.Space, null, "account.test", "fixture", saved));
+        Assert.Equal(LoginVaultStatus.Success, manager.Save(host.OtherSpace, null, "other.test", "other", saved));
+        host.App.Send(new JoinSpace(host.Workspace, host.OtherSpace, host.Space));
+
+        var space = Assert.IsType<LoginFileSpace>(manager.FileSpace(host.Space, importing: true));
+        var other = Assert.IsType<LoginFileSpace>(manager.FileSpace(host.OtherSpace, importing: true));
+        var csv = Encoding.UTF8.GetBytes($"""
+            name,url,username,password,note,otpauth
+            Different,https://account.test,fixture,invented-replacement,,
+            Repeated,https://account.test,FIXTURE,invented-replacement,,
+            New,http://new.test,invented,another-invented-password,invented-private-note,{code}
+            Rejected,not a website,broken,this-password-is-unused,,
+            """);
+
+        Assert.Null(manager.PreviewImport(host.Space, Guid.NewGuid(), csv));
+        var review = Assert.IsType<LoginImportPreview>(manager.PreviewImport(space.Id, space.Profile, csv));
+        Assert.Equal(space.Name, review.Destination);
+        var conflict = Assert.Single(review.Accounts, account => account.HasSavedPassword);
+        Assert.Equal(1, conflict.RepeatedRows);
+        Assert.True(conflict.RequiresChoice);
+        Assert.Null(conflict.SuggestedRow);
+        Assert.Equal(4, Assert.Single(review.Warnings).Row);
+        Assert.Equal(5, Assert.Single(review.Rejections).Row);
+        var json = new JsonSerializerOptions { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        string preview = JsonSerializer.Serialize(review, json);
+        Assert.DoesNotContain("invented-replacement", preview, StringComparison.Ordinal);
+        Assert.DoesNotContain("invented-private-note", preview, StringComparison.Ordinal);
+        Assert.DoesNotContain(code, preview, StringComparison.Ordinal);
+
+        Assert.Equal(LoginVaultStatus.Success, manager.Save(space.Id, null, "changed.test", "edited", saved));
+        Assert.NotNull(manager.CommitImport(review.Id!.Value, [2, 4])?.Error);
+        Assert.Equal(2, manager.List(space.Id, new("", "name", "")).OwnedCount);
+
+        review = Assert.IsType<LoginImportPreview>(manager.PreviewImport(space.Id, space.Profile, csv));
+        Assert.Equal(new LoginImportResult(1, 2, 1), manager.CommitImport(review.Id!.Value, [4]));
+        Assert.Null(manager.CommitImport(review.Id.Value, [2]));
+        var file = Assert.IsType<CredentialExportFile>(manager.Export(space.Id, space.Profile, []));
+        string exported = Encoding.UTF8.GetString(file.Contents);
+        var imported = Assert.Single(CredentialFile.Read(file.Contents).Credentials, row => row.Origin.Host == "new.test");
+        Assert.Equal("another-invented-password", imported.Password);
+        Assert.Equal("invented-private-note", imported.Note);
+        Assert.Equal(code, imported.OneTimeCodeLink);
+        Assert.Contains("invented-saved-password", exported, StringComparison.Ordinal);
+        Assert.DoesNotContain("invented-replacement", exported, StringComparison.Ordinal);
+        Assert.DoesNotContain("other.test", exported, StringComparison.Ordinal);
+
+        var record = Assert.Single(manager.List(space.Id, new("new.test", "name", "")).Records);
+        var version = new LoginVaultRevision(record.Id, record.Owner, long.Parse(record.Revision, CultureInfo.InvariantCulture));
+        var chosen = Assert.IsType<CredentialExportFile>(manager.Export(space.Id, space.Profile, [version]));
+        Assert.DoesNotContain("account.test", Encoding.UTF8.GetString(chosen.Contents), StringComparison.Ordinal);
+        Assert.Null(manager.Export(other.Id, other.Profile, [version]));
+
+        review = Assert.IsType<LoginImportPreview>(manager.PreviewImport(other.Id, other.Profile, csv));
+        host.App.Send(new SetSpaceAccess(host.Workspace, other.Id, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Null(manager.CommitImport(review.Id!.Value, [2]));
     }
 
     #endregion

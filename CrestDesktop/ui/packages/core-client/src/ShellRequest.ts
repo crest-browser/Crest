@@ -22,6 +22,10 @@ export class ShellRequest {
     public static readonly answerLogin = new ShellRequest("answerLogin");
     public static readonly listPasswords = new ShellRequest("listPasswords");
     public static readonly managePasswords = new ShellRequest("managePasswords");
+    public static readonly importPasswords = new ShellRequest("importPasswords");
+    public static readonly exportPasswords = new ShellRequest("exportPasswords");
+    public static readonly commitPasswordImport = new ShellRequest("commitPasswordImport");
+    public static readonly cancelPasswordImport = new ShellRequest("cancelPasswordImport");
     public static readonly embed = new ShellRequest("embed");
     public static readonly inspectorSurface = new ShellRequest("inspectorSurface");
     public static readonly configurePageSpelling = new ShellRequest("configurePageSpelling");
@@ -90,6 +94,10 @@ export class ShellRequest {
         ShellRequest.answerLogin,
         ShellRequest.listPasswords,
         ShellRequest.managePasswords,
+        ShellRequest.importPasswords,
+        ShellRequest.exportPasswords,
+        ShellRequest.commitPasswordImport,
+        ShellRequest.cancelPasswordImport,
         ShellRequest.embed,
         ShellRequest.inspectorSurface,
         ShellRequest.configurePageSpelling,

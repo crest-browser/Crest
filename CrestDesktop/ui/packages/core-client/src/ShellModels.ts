@@ -273,6 +273,7 @@ export interface ShellPasswordList {
     readonly group: readonly ShellPasswordSpace[];
     readonly records: readonly ShellSavedLogin[];
     readonly unreadable: number;
+    readonly ownedCount?: number;
     readonly available: boolean;
 }
 
@@ -286,6 +287,46 @@ export interface ShellPasswordSelection {
     readonly space: string;
     readonly records: readonly Pick<ShellSavedLogin, "id" | "owner" | "revision">[];
     readonly destination?: string;
+}
+
+/** A candidate from a password file, identified by its row. The host retains the password and details. */
+export interface ShellPasswordImportCandidate {
+    readonly row: number;
+    readonly name: string | null;
+    readonly changesPassword: boolean;
+}
+
+export interface ShellPasswordImportAccount {
+    readonly website: string;
+    readonly username: string;
+    readonly candidates: readonly ShellPasswordImportCandidate[];
+    readonly hasSavedPassword: boolean;
+    readonly requiresChoice: boolean;
+    readonly suggestedRow: number | null;
+    readonly repeatedRows: number;
+}
+
+export interface ShellPasswordImportIssue {
+    readonly row: number;
+    readonly message: string;
+}
+
+export interface ShellPasswordImportPreview {
+    readonly id: string | null;
+    readonly destination: string;
+    readonly format: string;
+    readonly accounts: readonly ShellPasswordImportAccount[];
+    readonly validRows: number;
+    readonly warnings: readonly ShellPasswordImportIssue[];
+    readonly rejections: readonly ShellPasswordImportIssue[];
+    readonly error: string | null;
+}
+
+export interface ShellPasswordImportResult {
+    readonly imported: number;
+    readonly skipped: number;
+    readonly rejected: number;
+    readonly error: string | null;
 }
 
 export interface ShellLoginOffer {

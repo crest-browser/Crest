@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-password-file-transfer",
+      "category": "internal",
+      "message": "Added password import with account review and verified CSV export to the Windows development vault.",
+      "platforms": ["windows"]
+    }
+  ]
+}

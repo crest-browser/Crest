@@ -63,6 +63,16 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_remove_v1"));
   core->login_move_ = reinterpret_cast<decltype(core->login_move_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_move_v1"));
+  core->login_file_space_ = reinterpret_cast<decltype(core->login_file_space_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_file_space_v1"));
+  core->login_export_ = reinterpret_cast<decltype(core->login_export_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_export_v1"));
+  core->login_import_preview_ = reinterpret_cast<decltype(core->login_import_preview_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_preview_v1"));
+  core->login_import_commit_ = reinterpret_cast<decltype(core->login_import_commit_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_commit_v1"));
+  core->login_import_cancel_ = reinterpret_cast<decltype(core->login_import_cancel_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_cancel_v1"));
   core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
@@ -274,6 +284,43 @@ crest_status_t CoreLibrary::MoveLogins(uint64_t login, std::string_view selectio
 
 void CoreLibrary::UpdateLogin(uint64_t login, LoginLifecycle change) {
   login_lifecycle_(login, static_cast<int32_t>(change));
+}
+
+bool CoreLibrary::HasLoginFiles() const {
+  return login_file_space_ && login_export_ && login_import_preview_ &&
+         login_import_commit_ && login_import_cancel_;
+}
+
+CoreReply CoreLibrary::LoginFileSpace(uint64_t login, const engine::Guid& space, bool importing) {
+  crest_buffer_t buffer{};
+  const auto status = login_file_space_(login, space.data(), importing, &buffer);
+  return {status, Take(buffer)};
+}
+
+crest_status_t CoreLibrary::ExportLogins(uint64_t login, const engine::Guid& space,
+                                         const engine::Guid& profile,
+                                         std::string_view selection, void* target, GeneratedPasswordSink sink) {
+  return login_export_(login, space.data(), profile.data(), reinterpret_cast<const uint8_t*>(selection.data()),
+                       selection.size(), target, sink);
+}
+
+CoreReply CoreLibrary::PreviewLoginImport(uint64_t login, const engine::Guid& space,
+                                          const engine::Guid& profile, std::string_view contents) {
+  crest_buffer_t buffer{};
+  const auto status = login_import_preview_(login, space.data(), profile.data(),
+      reinterpret_cast<const uint8_t*>(contents.data()), contents.size(), &buffer);
+  return {status, Take(buffer)};
+}
+
+CoreReply CoreLibrary::CommitLoginImport(uint64_t login, const engine::Guid& review, std::string_view rows) {
+  crest_buffer_t buffer{};
+  const auto status = login_import_commit_(login, review.data(), reinterpret_cast<const uint8_t*>(rows.data()),
+                                           rows.size(), &buffer);
+  return {status, Take(buffer)};
+}
+
+void CoreLibrary::CancelLoginImport(uint64_t login) {
+  login_import_cancel_(login);
 }
 
 CoreReply CoreLibrary::Drain(uint64_t app) {

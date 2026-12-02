@@ -39,11 +39,12 @@ internal delegate LoginVaultDescriptor EditLogin(LoginVaultDescriptor descriptor
 [HoldsSecrets]
 internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string Username, string? DisplayName,
     double CreatedAt, double UpdatedAt, double? LastUsedAt, double? PasswordChangedAt,
-    IReadOnlyList<CredentialOrigin>? AdditionalSites = null, string? Notes = null) {
+    IReadOnlyList<CredentialOrigin>? AdditionalSites = null, string? Notes = null, string? OneTimeCodeLink = null) {
     #region Static Variables
 
     internal const int MaximumSites = 24;
     internal const int MaximumNotesLength = 10_000;
+    internal const int MaximumCodeLinkLength = 8_192;
 
     #endregion
     #region Variables
@@ -55,6 +56,7 @@ internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string User
         && (PasswordChangedAt is not { } changed || double.IsFinite(changed))
         && IsUtf16(Username) && (DisplayName is null || IsUtf16(DisplayName))
         && (Notes is null || Notes.Length <= MaximumNotesLength && IsUtf16(Notes))
+        && (OneTimeCodeLink is null || OneTimeCodeLink.Length <= MaximumCodeLinkLength && IsUtf16(OneTimeCodeLink))
         && Sites.Count <= MaximumSites && Sites.All(site => site is { IsValid: true } && site != Origin)
         && Sites.Distinct().Count() == Sites.Count;
 

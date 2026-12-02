@@ -568,6 +568,20 @@ void ShowPasswordPanel(views::Widget* parent,
   panel->Show(parent);
 }
 
+base::ScopedClosureRunner VerifyPasswordFile(views::Widget* parent, const std::u16string& reason,
+                                               base::OnceCallback<void(bool)> done) {
+  if (!parent || !parent->IsActive()) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(std::move(done), false));
+    return {};
+  }
+  auto pending = Verify(views::HWNDForWidget(parent), reason, std::move(done));
+  if (!pending) return {};
+  return base::ScopedClosureRunner(base::BindOnce([](Microsoft::WRL::ComPtr<VerificationOperation> pending) {
+    Microsoft::WRL::ComPtr<ABI::Windows::Foundation::IAsyncInfo> info;
+    if (SUCCEEDED(pending.As(&info))) info->Cancel();
+  }, std::move(pending)));
+}
+
 bool HasProtectedPasswordClipboard() {
   return ProtectedClipboard::HasCopy();
 }

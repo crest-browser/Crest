@@ -22,6 +22,8 @@ import type {
     ShellLinkPull,
     ShellLoginOffer,
     ShellPasswordFilter,
+    ShellPasswordImportPreview,
+    ShellPasswordImportResult,
     ShellPasswordList,
     ShellPasswordSelection,
     ShellSavedFile,
@@ -56,6 +58,7 @@ interface HelloPayload {
     readonly defersBrowser?: boolean;
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;
+    readonly passwordFiles?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -117,10 +120,16 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** Redacted login prompts for this window. */
     private passwordManagementAvailable = false;
+    private passwordFilesAvailable = false;
 
     /** Whether this isolated native host can open password management. */
     public get supportsPasswordManagement(): boolean {
         return this.passwordManagementAvailable;
+    }
+
+    /** Whether the native host owns verified password-file actions. */
+    public get supportsPasswordFiles(): boolean {
+        return this.passwordFilesAvailable;
     }
 
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
@@ -254,6 +263,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
         this.passwordManagementAvailable = payload.passwordManagement === true;
+        this.passwordFilesAvailable = payload.passwordFiles === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -380,6 +390,47 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         if (reply.status === CoreStatus.empty) return false;
         status.verifyOk(reply, ShellRequest.managePasswords.name);
         return true;
+    }
+
+    /** Lets the native picker and verification flow produce a redacted review for this Space. */
+    public async importPasswords(space: string, signal: AbortSignal): Promise<ShellPasswordImportPreview | null> {
+        const reply = await this.channel.callOne(ShellRequest.importPasswords, space, signal);
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.importPasswords.name);
+        return this.channel.decodeJson<ShellPasswordImportPreview>(reply.bytes);
+    }
+
+    /** Exports selected revisions or the entire selected Space through the native host. */
+    public async exportPasswords(selection: ShellPasswordSelection, signal: AbortSignal): Promise<boolean> {
+        const reply = await this.channel.callMany(
+            ShellRequest.exportPasswords,
+            [selection.space, JSON.stringify(selection)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return false;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.exportPasswords.name);
+        return true;
+    }
+
+    /** Applies the reviewed file's selected rows after native verification. */
+    public async commitPasswordImport(
+        review: string,
+        rows: readonly number[],
+        signal: AbortSignal,
+    ): Promise<ShellPasswordImportResult | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.commitPasswordImport,
+            [review, JSON.stringify(rows)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.commitPasswordImport.name);
+        return this.channel.decodeJson<ShellPasswordImportResult>(reply.bytes);
+    }
+
+    /** Drops the native review and any pending file operation for this document. */
+    public async cancelPasswordImport(): Promise<void> {
+        await this.channel.call(ShellRequest.cancelPasswordImport);
     }
 
     /** Chooses a redacted offer by handle, or dismisses it. */

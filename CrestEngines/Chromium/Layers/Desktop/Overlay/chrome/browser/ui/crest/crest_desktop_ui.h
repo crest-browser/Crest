@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
@@ -254,6 +255,12 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `description` names, then writes them there whole. Answered later as
   // {"saved", "path"}: the path written, or with nothing saved, null when the
   // person cancelled and the chosen path when the write failed.
+  void BeginPasswordFile(base::Value id, const std::string& space, std::string selection, bool importing);
+  void ChoosePasswordFile(base::Value id, const engine::Guid& space, const engine::Guid& profile,
+                          std::string name, std::string selection, bool importing);
+  void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
+  void CancelPasswordFile();
+  void EndPasswordFile(const base::Value& id, const CoreReply& reply);
   void SaveFile(base::Value id,
                 const std::string& suggested,
                 const std::string& description,
@@ -364,6 +371,10 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // The native password panel can finish after its interface has reloaded.
   base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
   // Invalidated when the current interface document can no longer receive replies.
+  bool password_file_pending_ = false;
+  std::optional<engine::Guid> password_import_space_;
+  base::ScopedClosureRunner password_file_verification_;
+  base::WeakPtrFactory<DesktopBridge> password_file_factory_{this};
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

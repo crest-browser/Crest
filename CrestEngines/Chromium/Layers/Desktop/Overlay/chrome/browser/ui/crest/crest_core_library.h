@@ -98,6 +98,14 @@ class CoreLibrary {
                            std::string_view notes, std::string_view additional_sites);
   crest_status_t RemoveLogins(uint64_t login, std::string_view selection);
   crest_status_t MoveLogins(uint64_t login, std::string_view selection);
+  bool HasLoginFiles() const;
+  CoreReply LoginFileSpace(uint64_t login, const engine::Guid& space, bool importing);
+  crest_status_t ExportLogins(uint64_t login, const engine::Guid& space, const engine::Guid& profile,
+                             std::string_view selection, void* target, GeneratedPasswordSink sink);
+  CoreReply PreviewLoginImport(uint64_t login, const engine::Guid& space,
+                              const engine::Guid& profile, std::string_view contents);
+  CoreReply CommitLoginImport(uint64_t login, const engine::Guid& review, std::string_view rows);
+  void CancelLoginImport(uint64_t login);
   CoreReply Drain(uint64_t app);
   crest_status_t EndTurn(uint64_t app);
   crest_status_t SetWake(uint64_t app, crest_wake_t wake, void* context);
@@ -165,6 +173,14 @@ class CoreLibrary {
       size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_remove_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_move_)(uint64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_file_space_)(uint64_t, const uint8_t*, int, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_export_)(uint64_t, const uint8_t*, const uint8_t*, const uint8_t*,
+                                           size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* login_import_preview_)(uint64_t, const uint8_t*, const uint8_t*,
+                                                   const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_import_commit_)(uint64_t, const uint8_t*, const uint8_t*,
+                                                  size_t, crest_buffer_t*) = nullptr;
+  void(CREST_CALL* login_import_cancel_)(uint64_t) = nullptr;
 };
 
 }  // namespace crest
