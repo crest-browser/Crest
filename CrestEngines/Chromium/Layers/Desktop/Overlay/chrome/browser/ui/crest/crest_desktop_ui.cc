@@ -1529,6 +1529,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     host.CloseSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3));
     return {CREST_OK, {}};
   }
+  if (op == "configurePageSpelling") {
+    const auto enabled = arguments.size() > 2 ? arguments[2].GetIfBool() : std::nullopt;
+    if (!enabled.has_value()) return {CREST_INVALID_ARGUMENT, {}};
+    host.ConfigurePageSpelling(*enabled);
+    return {CREST_OK, {}};
+  }
   if (op == "pageZoom") {
     const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
     return Text(factor ? base::NumberToString(*factor) : "null");

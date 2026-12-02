@@ -403,6 +403,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeText(reply.bytes);
     }
 
+    /** Supplies the core's device-wide spelling preference before the first pages open. */
+    public async configurePageSpelling(enabled: boolean): Promise<void> {
+        const reply = await this.channel.callOne(ShellRequest.configurePageSpelling, enabled);
+        if (!ReplyStatus.from(reply.status).isOk) throw new Error("Crest could not configure page spelling.");
+    }
+
     /** Reads a live page's factor and starts receiving its future engine zoom changes. */
     public async pageZoom(pageId: string): Promise<number | null> {
         const reply = await this.channel.callOne(ShellRequest.pageZoom, pageId);

@@ -426,7 +426,7 @@ public sealed class DevicePlatform {
             offersExpandedAppearanceSettings: true),
         pages: new PageRules(
             supportsTranslation: false,
-            supportsSpellChecking: false,
+            supportsSpellChecking: true,
             supportsAutomaticPictureInPicture: true,
             usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: false,

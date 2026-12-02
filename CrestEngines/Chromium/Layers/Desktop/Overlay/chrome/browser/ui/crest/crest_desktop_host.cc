@@ -44,6 +44,9 @@
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
+#include "chrome/browser/spellchecker/spellcheck_service.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
@@ -70,6 +73,7 @@
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/spellcheck/browser/pref_names.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_observer.h"
@@ -120,6 +124,7 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "base/i18n/win/preferred_languages.h"
 #include <windows.h>
 
 #include "chrome/browser/win/jumplist_updater.h"
@@ -1022,6 +1027,50 @@ class DesktopHost::FilterUpdater {
   base::WeakPtrFactory<FilterUpdater> weak_factory_{this};
 };
 
+// The core supplies this once, before the first pages open. Every Space
+// uses the same device preference and the private window inherits it from
+// its original profile. Dictionaries follow the system's language list.
+class DesktopHost::PageSpelling final : public ProfileManagerObserver {
+ public:
+  explicit PageSpelling(bool enabled) : enabled_(enabled) {
+#if BUILDFLAG(IS_WIN)
+    for (const auto& tag : base::i18n::GetUserPreferredUILanguageList()) {
+      std::string language =
+          SpellcheckService::GetSupportedAcceptLanguageCode(std::string(tag.tag_string()));
+      if (!language.empty() && !dictionaries_.contains(language)) {
+        dictionaries_.Append(std::move(language));
+      }
+    }
+#endif
+    auto* manager = g_browser_process->profile_manager();
+    observation_.Observe(manager);
+    for (Profile* profile : manager->GetLoadedProfiles()) {
+      OnProfileAdded(profile);
+    }
+  }
+
+  void OnProfileAdded(Profile* profile) override {
+    if (!profile->IsRegularProfile()) return;
+    PrefService* prefs = profile->GetPrefs();
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckUseSpellingService, false);
+#if BUILDFLAG(IS_WIN)
+    if (!dictionaries_.empty()) {
+      prefs->SetList(spellcheck::prefs::kSpellCheckDictionaries, dictionaries_.Clone());
+    }
+#endif
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckEnable, enabled_);
+  }
+
+  void OnProfileManagerDestroying() override { observation_.Reset(); }
+
+ private:
+  const bool enabled_;
+#if BUILDFLAG(IS_WIN)
+  base::ListValue dictionaries_;
+#endif
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver> observation_{this};
+};
+
 // static
 DesktopHost& DesktopHost::Get() {
   static base::NoDestructor<DesktopHost> host;
@@ -1906,6 +1955,10 @@ CoreReply DesktopHost::HandoffPage(DesktopBridge* sender, const std::string& pag
 CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   if (!app_) return {CREST_INVALID_HANDLE, {}};
   return core_->Query(app_, query);
+}
+
+void DesktopHost::ConfigurePageSpelling(bool enabled) {
+  if (!page_spelling_) page_spelling_ = std::make_unique<PageSpelling>(enabled);
 }
 
 void DesktopHost::CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished) {

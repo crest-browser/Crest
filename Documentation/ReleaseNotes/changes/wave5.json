@@ -89,6 +89,12 @@
       "category": "improved",
       "message": "Choose the sidebar's material and color in Appearance. On compatible Windows 11 devices, Crest uses Mica or acrylic behind the window.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-page-spelling",
+      "category": "improved",
+      "message": "Turn spelling checks on or off in General settings or from an editable webpage's Spelling menu.",
+      "platforms": ["windows"]
     }
   ]
 }

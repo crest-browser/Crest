@@ -276,6 +276,8 @@ class DesktopHost : public EngineBinding::Shell {
                         const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
   void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
+  // Applies the core's launch preference before a window opens pages.
+  void ConfigurePageSpelling(bool enabled);
   // Registers Chromium's binding with the app, once, with the registration
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
@@ -437,6 +439,7 @@ class DesktopHost : public EngineBinding::Shell {
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   class FilterUpdater;
+  class PageSpelling;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
   // The private window, while it is open.
@@ -486,6 +489,7 @@ class DesktopHost : public EngineBinding::Shell {
   raw_ptr<Profile> interface_profile_ = nullptr;
   std::unique_ptr<CoreLibrary> core_;
   std::unique_ptr<FilterUpdater> filter_updater_;
+  std::unique_ptr<PageSpelling> page_spelling_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
   struct PendingPageOutput {

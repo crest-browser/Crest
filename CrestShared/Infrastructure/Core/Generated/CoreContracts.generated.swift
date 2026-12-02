@@ -9412,6 +9412,7 @@ struct PageContentMenu: Query, Equatable, Sendable {
     let linkURL: String?
     let selectionText: String?
     let isMainFrame: Bool
+    let canCheckSpelling: Bool
 }
 
 struct PageContentMenuAnswer: Equatable, Sendable {
@@ -9795,6 +9796,11 @@ struct PageSnapshot: Equatable, Sendable {
     var isLoading: Bool
     var security: PageSecurityFacts
     var media: PageMediaActivity
+}
+
+struct PageSpellingAtLaunch: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
 }
 
 struct PageState: Equatable, Sendable, Identifiable {
@@ -30418,6 +30424,12 @@ struct MenuLabel: Hashable, Sendable {
         text: LocalizedStringResource("Bring All to Front")
     )
     static let quitCrest = MenuLabel(tag: 151, name: "quitCrest", text: LocalizedStringResource("Quit Crest"))
+    static let spelling = MenuLabel(tag: 152, name: "spelling", text: LocalizedStringResource("Spelling"))
+    static let checkSpellingWhileTyping = MenuLabel(
+        tag: 153,
+        name: "checkSpellingWhileTyping",
+        text: LocalizedStringResource("Check Spelling While Typing")
+    )
 
     static let all: [MenuLabel] = [
         stopSharing,
@@ -30571,7 +30583,9 @@ struct MenuLabel: Hashable, Sendable {
         maximize,
         restore,
         bringAllToFront,
-        quitCrest
+        quitCrest,
+        spelling,
+        checkSpellingWhileTyping
     ]
 
     static func named(_ name: String?) -> MenuLabel? {
@@ -31166,7 +31180,7 @@ struct OperatingSystemFeature: Hashable, Sendable {
 }
 
 /// The members of the core's `PageContentMenuAction`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `title`, `offers`, `perform`.
+/// Core-only behavior, not emitted: `title`, `offers`, `isChecked`, `perform`.
 struct PageContentMenuAction: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -31199,8 +31213,21 @@ struct PageContentMenuAction: Hashable, Sendable {
         isTrailing: false
     )
     static let blockElement = PageContentMenuAction(tag: 4, name: "blockElement", symbol: "eye.slash", isTrailing: true)
+    static let checkSpelling = PageContentMenuAction(
+        tag: 5,
+        name: "checkSpelling",
+        symbol: "textformat.abc",
+        isTrailing: true
+    )
 
-    static let all: [PageContentMenuAction] = [peek, splitView, quickWindow, searchSelection, blockElement]
+    static let all: [PageContentMenuAction] = [
+        peek,
+        splitView,
+        quickWindow,
+        searchSelection,
+        blockElement,
+        checkSpelling
+    ]
 
     static func named(_ name: String?) -> PageContentMenuAction? {
         all.first { $0.name == name }

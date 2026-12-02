@@ -145,8 +145,8 @@ export class ShellChannel {
         return this.dispatchMessage(id, [id, request.name], request);
     }
 
-    /** Sends a shell `request` with one string argument and awaits its reply. */
-    public callOne(request: ShellRequest, first: string, signal?: AbortSignal): Promise<CoreReply> {
+    /** Sends a shell `request` with one argument and awaits its reply. */
+    public callOne(request: ShellRequest, first: string | boolean, signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
         return this.dispatchMessage(id, [id, request.name, first], request, signal);
     }

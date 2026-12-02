@@ -55,7 +55,6 @@ export class ShellPageMenuRole {
     public static readonly selectAll = new ShellPageMenuRole("selectAll", "text.cursor");
     public static readonly emoji = new ShellPageMenuRole("emoji", "face.smiling");
     public static readonly addToDictionary = new ShellPageMenuRole("addToDictionary", "plus.circle");
-    public static readonly spelling = new ShellPageMenuRole("spelling", "textformat.abc");
     public static readonly writingDirection = new ShellPageMenuRole("writingDirection", "arrow.left.arrow.right");
     public static readonly translate = new ShellPageMenuRole("translate", "translate");
     public static readonly back = new ShellPageMenuRole("back", "arrow.left");
@@ -106,7 +105,6 @@ export class ShellPageMenuRole {
         ShellPageMenuRole.selectAll,
         ShellPageMenuRole.emoji,
         ShellPageMenuRole.addToDictionary,
-        ShellPageMenuRole.spelling,
         ShellPageMenuRole.writingDirection,
         ShellPageMenuRole.translate,
         ShellPageMenuRole.back,

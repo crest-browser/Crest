@@ -172,6 +172,7 @@ export interface ShellPageMenuParamsPayload {
     readonly hasImageContents: boolean;
     readonly selectionText: string;
     readonly isEditable: boolean;
+    readonly canCheckSpelling: boolean;
     readonly misspelledWord: string;
     readonly pageUrl: string;
     readonly frameUrl: string;
@@ -207,6 +208,7 @@ export interface ShellPageMenuParams {
     readonly hasImageContents: boolean;
     readonly selectionText: string;
     readonly isEditable: boolean;
+    readonly canCheckSpelling: boolean;
     readonly misspelledWord: string;
     readonly pageUrl: string;
     readonly frameUrl: string;
