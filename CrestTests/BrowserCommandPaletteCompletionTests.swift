@@ -42,6 +42,41 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertFalse(model.acceptURLCompletion())
     }
 
+    func testOversizedClipboardDoesNotPreventPaletteFromOpening() {
+        let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/path"), placement: .current)
+        let space = makeSpace(tab)
+        let browser = BrowserStore(
+            seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
+        let preferenceStore = BrowserAppPreferenceStore.shared
+        let previousPalette = preferenceStore.palette
+        defer { preferenceStore.palette = previousPalette }
+        let palette = PalettePreferences.default.offering(.pasteAndGo, true)
+        preferenceStore.palette = palette
+        var preferences = AppPreferences.default
+        preferences.palette = palette
+        XCTAssertTrue(
+            browser.sendAppPreferences(
+                SetAppPreferences(workspaceID: browser.family.workspaceID, preferences: preferences)))
+
+        func openPalette(clipboard: String) -> BrowserCommandPaletteModel {
+            BrowserCommandPaletteModel(
+                browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: "",
+                commands: nil, isSourceAvailable: { _ in true }, dismiss: {}, readPasteboard: { clipboard })
+        }
+
+        let copiedAddress = "https://clipboard.example/"
+        XCTAssertTrue(
+            openPalette(clipboard: copiedAddress).items.contains {
+                $0.row.kind == .pasteAndGo && $0.row.address == copiedAddress
+            })
+
+        // The input alone exceeds the native query's 16 MiB limit.
+        let oversizedText = String(repeating: "x", count: 16 * 1024 * 1024 + 1)
+        let paletteWithoutPaste = openPalette(clipboard: oversizedText)
+        XCTAssertFalse(paletteWithoutPaste.items.contains { $0.row.kind == .pasteAndGo })
+        XCTAssertEqual(paletteWithoutPaste.items, openPalette(clipboard: "").items)
+    }
+
     private func makeSpace(_ tab: TabState.Seed) -> SpaceState.Seed {
         SpaceState.Seed(
             name: "Current", symbol: "globe", accent: .indigo, folders: [],
