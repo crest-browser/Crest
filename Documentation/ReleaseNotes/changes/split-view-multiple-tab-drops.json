@@ -2,8 +2,8 @@
   "entries": [
     {
       "id": "split-view-multiple-tab-drops",
-      "category": "fixed",
-      "message": "Dropping multiple tabs at either end of Split View keeps them in order."
+      "category": "internal",
+      "message": "The core clamps a multiple-tab Split View drop position that falls outside the split, keeping the dropped tabs in order instead of failing."
     }
   ]
 }
