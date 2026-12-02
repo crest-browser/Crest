@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "chromium-upstream-159-0-8154-34",
+      "category": "improved",
+      "message": "Chromium is updated to 159.0.8154.34.",
+      "platforms": ["mac", "windows"]
+    },
+    {
+      "id": "chromium-update-plan-reads-deps-again",
+      "category": "internal",
+      "message": "Planning a Chromium update reads the release's toolchains again, so scheduled checks and updates no longer stop before they compare Crest's patches."
+    }
+  ]
+}

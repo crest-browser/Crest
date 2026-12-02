@@ -269,6 +269,12 @@ gfx::Range CrestFindBar::GetSelectedRange() const {
   return {};
 }
 
+bool CrestFindBar::IsMatchCase() const {
+  return false;
+}
+
+void CrestFindBar::SetMatchCase(bool match_case) {}
+
 void CrestFindBar::UpdateUIForFindResult( const find_in_page::FindNotificationDetails& result, const std::u16string& find_text) {}
 
 void CrestFindBar::AudibleAlert() {}
