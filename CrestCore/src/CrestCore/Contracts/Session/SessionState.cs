@@ -175,6 +175,22 @@ public sealed record SessionState(
     /// when the session holds none.
     internal SpaceState? ViewedSpace(Guid id) => Space(id) is { } space ? Viewed(space) : null;
 
+    /// The shared-pin view the read model shows, with local records still
+    /// owned by their original Space.
+    internal SharedPinSidebar? SharedPinsOf(SpaceState space) {
+        var view = Viewed(space);
+        return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
+    }
+
+    /// A Space's stored records and, when it shares pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        SharedPinsOf(space) is { } pins ? space with { PublishedSharedPins = pins } : space;
+
+    /// The workspace snapshot a reader opens, with each shared sidebar ready
+    /// to display.
+    internal SessionState Presented() => Spaces.Any(space => space.PinOwnerId is not null)
+        ? this with { Spaces = [.. Spaces.Select(Presenting)] } : this;
+
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the
     /// Space itself.

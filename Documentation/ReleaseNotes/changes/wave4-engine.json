@@ -95,6 +95,12 @@
       "category": "improved",
       "message": "Inspect a page beside its developer tools and open Network directly from the developer toolbar on Windows.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-sub-space-shared-pins",
+      "category": "fixed",
+      "message": "Shared pins stay available in Sub-Spaces while tabs and Spaces update on Windows.",
+      "platforms": ["windows"]
     }
   ]
 }

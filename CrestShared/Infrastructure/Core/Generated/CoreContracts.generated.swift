@@ -715,6 +715,7 @@ enum Change: Sendable {
     case setupDraftChanged(SetupDraftChanged)
     case setupFinished(SetupFinished)
     case setupFlowChanged(SetupFlowChanged)
+    case sharedPinsChanged(SharedPinsChanged)
     case shortcutsChanged(ShortcutsChanged)
     case sidebarChanged(SidebarChanged)
     case siteContentBlockingChanged(SiteContentBlockingChanged)
@@ -1000,6 +1001,11 @@ enum Change: Sendable {
     /// The `SetupFlowChanged` this change carries, or nil for another member.
     var setupFlowChanged: SetupFlowChanged? {
         if case .setupFlowChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SharedPinsChanged` this change carries, or nil for another member.
+    var sharedPinsChanged: SharedPinsChanged? {
+        if case .sharedPinsChanged(let value) = self { value } else { nil }
     }
 
     /// The `ShortcutsChanged` this change carries, or nil for another member.
@@ -3459,6 +3465,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: state)
         case .setupFinished(let change): change.apply(to: state)
         case .setupFlowChanged(let change): change.apply(to: state)
+        case .sharedPinsChanged(let change): change.apply(to: state)
         case .shortcutsChanged(let change): change.apply(to: state)
         case .sidebarChanged(let change): change.apply(to: state)
         case .siteContentBlockingChanged(let change): change.apply(to: state)
@@ -3548,6 +3555,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: core, in: &batch)
         case .setupFinished(let change): change.apply(to: core, in: &batch)
         case .setupFlowChanged(let change): change.apply(to: core, in: &batch)
+        case .sharedPinsChanged(let change): change.apply(to: core, in: &batch)
         case .shortcutsChanged(let change): change.apply(to: core, in: &batch)
         case .sidebarChanged(let change): change.apply(to: core, in: &batch)
         case .siteContentBlockingChanged(let change): change.apply(to: core, in: &batch)
@@ -3637,6 +3645,7 @@ extension Change {
         case .setupDraftChanged(let change): change.note(in: &receipts)
         case .setupFinished(let change): change.note(in: &receipts)
         case .setupFlowChanged(let change): change.note(in: &receipts)
+        case .sharedPinsChanged(let change): change.note(in: &receipts)
         case .shortcutsChanged(let change): change.note(in: &receipts)
         case .sidebarChanged(let change): change.note(in: &receipts)
         case .siteContentBlockingChanged(let change): change.note(in: &receipts)
@@ -12213,16 +12222,15 @@ struct ShareableTab: Equatable, Sendable {
     let icon: Data?
 }
 
-struct SharedPinSidebar: Equatable, Sendable, Identifiable {
-    let id: UUID
+struct SharedPinSidebar: Equatable, Sendable {
     let tabs: [TabState]
     let sidebar: SidebarOutline
 }
 
-struct SharedPinSidebars: Query, Equatable, Sendable {
-    typealias Answer = [SharedPinSidebar]
-
+struct SharedPinsChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
+    let spaceID: UUID
+    let sharedPins: SharedPinSidebar?
 }
 
 struct SharesExtensionSidePanel: Query, Equatable, Sendable {
@@ -13285,6 +13293,7 @@ struct SpaceState: Equatable, Sendable, Identifiable {
     let profileID: UUID
     let pinOwnerID: UUID?
     let sidebar: SidebarOutline
+    let sharedPins: SharedPinSidebar?
 
     /// The fields of a `SpaceState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.

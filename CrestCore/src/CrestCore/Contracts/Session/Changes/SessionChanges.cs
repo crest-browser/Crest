@@ -13,7 +13,13 @@ public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
 
 /// A workspace joined this device: its kind and the whole session it holds.
 /// Every later change to that session names <see cref="WorkspaceId"/>.
-public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session) : Change;
+public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, SessionState Session) : Change {
+    #region Variables
+
+    public SessionState Session { get; init; } = Session.Presented();
+
+    #endregion
+}
 
 #endregion
 
@@ -27,6 +33,12 @@ public sealed record SpaceLockChanged(Guid SpaceId, Guid ProfileId, bool IsUnloc
 
 /// A Space's settings now read as <see cref="Settings"/>.
 public sealed record SpaceSettingsChanged(Guid WorkspaceId, Guid SpaceId, SpaceSettings Settings) : Change;
+
+/// The tabs and outline as a Sub-Space shows them with the group's shared pins.
+public sealed record SharedPinSidebar(IReadOnlyList<TabState> Tabs, SidebarOutline Sidebar);
+
+/// A retained Sub-Space's view of its tabs and sidebar changed.
+public sealed record SharedPinsChanged(Guid WorkspaceId, Guid SpaceId, SharedPinSidebar? SharedPins) : Change;
 
 #endregion
 
