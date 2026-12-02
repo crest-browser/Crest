@@ -30,6 +30,7 @@ struct PinnedTabTile: View {
         let loaded = context?.isLoaded(tab.id) ?? true
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection
+        let showsRejection = !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
         PinnedTabSelectionButton(
             tab: tab,
             favicons: grid.favicons,
@@ -86,11 +87,9 @@ struct PinnedTabTile: View {
         .phaseAnimator(
             [0.0, -4.0, 4.0, -3.0, 3.0, 0.0],
             trigger: multiSelection?.pinnedRejectionGeneration ?? 0
-        ) { content, offset in
-            content.offset(
-                x: !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
-                    ? offset : 0)
-        } animation: { _ in
+        ) { @Sendable content, offset in
+            content.offset(x: showsRejection ? offset : 0)
+        } animation: { @Sendable _ in
             .linear(duration: 0.055)
         }
         .simultaneousGesture(
