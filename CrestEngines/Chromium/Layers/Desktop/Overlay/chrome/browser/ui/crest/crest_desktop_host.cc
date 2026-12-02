@@ -2830,7 +2830,8 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
       IsPresentation<engine::PageViewReady, engine::PageNavigationStarted,
                      engine::PageRendererGone, engine::PagePasswordControlChanged>(tag);
   const bool page_output = IsPresentation<engine::PageCaptured, engine::PageExported>(tag);
-  if (!content_event && !login_lifecycle && !page_output) {
+  const bool inspector_event = IsPresentation<engine::InspectorLayoutChanged, engine::InspectorClosed>(tag);
+  if (!content_event && !login_lifecycle && !page_output && !inspector_event) {
     const std::vector<uint8_t> bytes(presentation, presentation + length);
     for (DesktopBridge* bridge : host->bridges_) {
       bridge->Presentation(bytes);
