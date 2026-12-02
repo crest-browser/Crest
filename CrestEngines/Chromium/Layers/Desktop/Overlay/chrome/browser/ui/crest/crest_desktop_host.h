@@ -542,7 +542,7 @@ class DesktopHost : public EngineBinding::Shell {
   std::set<raw_ptr<DesktopBridge>> open_receivers_;
   bool pending_quick_window_ = false;
   size_t deferred_urls_ = 0;
-  bool deferred_quick_window_ = false;
+  std::optional<bool> deferred_quick_window_;
   bool jump_list_written_ = false;
   bool launches_private_ = false;
   bool has_opened_regular_window_ = false;

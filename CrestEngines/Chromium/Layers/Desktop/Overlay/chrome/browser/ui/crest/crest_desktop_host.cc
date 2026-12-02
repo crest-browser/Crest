@@ -1514,16 +1514,18 @@ base::DictValue DesktopHost::DeferredLaunchRequests() {
   base::ListValue urls;
   for (const auto& url : launch_opens_) urls.Append(url);
   deferred_urls_ = launch_opens_.size();
-  deferred_quick_window_ = pending_quick_window_;
+  if (!deferred_quick_window_.has_value()) {
+    deferred_quick_window_ = std::exchange(pending_quick_window_, false);
+  }
   return base::DictValue().Set("urls", std::move(urls)).Set("stack", WindowStack())
-      .Set("opensQuickWindow", deferred_quick_window_);
+      .Set("opensQuickWindow", *deferred_quick_window_);
 }
 
 void DesktopHost::FinishDeferredLaunch(DesktopFrame* frame) {
   // A launch that arrived after the routing interface took its snapshot
   // still needs a window of its own or a turn on the new browser window.
   const size_t urls = std::min(std::exchange(deferred_urls_, 0), launch_opens_.size());
-  if (std::exchange(deferred_quick_window_, false)) pending_quick_window_ = false;
+  deferred_quick_window_.reset();
   launch_opens_.erase(launch_opens_.begin(), launch_opens_.begin() + urls);
   frame->Finish();
   if (quitting_ || (launch_opens_.empty() && !pending_quick_window_)) return;
@@ -1539,7 +1541,7 @@ void DesktopHost::ShowDeferredBrowser(DesktopFrame* frame) {
   frame->set_defers_browser(false);
   has_opened_regular_window_ = true;
   deferred_urls_ = 0;
-  deferred_quick_window_ = false;
+  if (std::exchange(deferred_quick_window_, std::nullopt).value_or(false)) pending_quick_window_ = true;
   frame->Show(true);
 }
 
