@@ -23,6 +23,12 @@
       "category": "fixed",
       "message": "Filter-list checks and other background actions no longer interfere with new requests after Crest reloads its interface.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-reveal-completion",
+      "category": "internal",
+      "message": "Closing a completed password or notes reveal reports success.",
+      "platforms": ["windows"]
     }
   ]
 }
