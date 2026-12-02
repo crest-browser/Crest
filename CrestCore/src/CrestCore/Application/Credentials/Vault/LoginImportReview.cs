@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 using CrestCore.Contracts;
@@ -8,7 +9,7 @@ namespace CrestCore.Application;
 
 internal sealed record LoginFileSpace(Guid Id, Guid Profile, string Name, string FileName);
 
-internal sealed record LoginImportCandidate(int Row, string? Name, bool ChangesPassword);
+internal sealed record LoginImportCandidate(int Row, string? Name, string Choice, bool ChangesPassword);
 
 internal sealed record LoginImportAccount(string Website, string Username, IReadOnlyList<LoginImportCandidate> Candidates,
     bool HasSavedPassword, bool RequiresChoice, int? SuggestedRow, int RepeatedRows);
@@ -28,6 +29,9 @@ internal sealed record LoginImportChange(CredentialOrigin Origin, Guid? Existing
 }
 
 internal sealed record LoginImportResult(int Imported, int Skipped, int Rejected, string? Error = null);
+
+/// Borrows a password for native display. Index zero denotes the current password.
+internal delegate LoginVaultStatus ShowImportPassword(int index, int importedCount, ReadOnlySpan<byte> password);
 
 #endregion
 
@@ -61,11 +65,33 @@ internal sealed class LoginImportReview(LoginFileSpace space, CredentialImportPl
 
     internal LoginImportPreview Preview() => new(Id, Space.Name, plan.Format.Title,
         [.. plan.Groups.Select(group => new LoginImportAccount(group.Origin.Spelling, group.Username,
-            [.. group.Candidates.Select(candidate => new LoginImportCandidate(candidate.RowNumber, candidate.DisplayName,
+            [.. group.Candidates.Select((candidate, index) => new LoginImportCandidate(candidate.RowNumber, candidate.DisplayName,
+                group.Candidates.Count == 1 ? "Use imported password" : FormattableString.Invariant($"Use imported password {index + 1}"),
                 candidate.Effect.ChangesPasswords))],
             group.ExistingId is not null, group.RequiresChoice, group.SuggestedRow, group.CollapsedDuplicateRowCount))],
         plan.ValidRowCount, [.. plan.Warnings.Select(row => new LoginImportIssue(row.RowNumber, row.Caution.Message))],
         [.. plan.Rejections.Select(row => new LoginImportIssue(row.RowNumber, row.Flaw.Message))], null);
+
+    internal LoginVaultStatus Compare(LoginVault vault, int accountRow, ShowImportPassword show) {
+        var group = plan.Groups.FirstOrDefault(group => group.Candidates[0].RowNumber == accountRow);
+        if (group is null) return LoginVaultStatus.NoOffer;
+        int count = group.Candidates.Count;
+        if (group.ExistingId is { } existingId) {
+            var revision = Inventory.Single(record => record.Id == existingId);
+            var status = vault.Read(revision, (_, password) => show(0, count, password));
+            if (status != LoginVaultStatus.Success) return status;
+        }
+        for (int index = 0; index < count; index++) {
+            byte[] password = Encoding.UTF8.GetBytes(group.Candidates[index].Password);
+            try {
+                var status = show(index + 1, count, password);
+                if (status != LoginVaultStatus.Success) return status;
+            } finally {
+                CryptographicOperations.ZeroMemory(password);
+            }
+        }
+        return LoginVaultStatus.Success;
+    }
 
     internal LoginImportResult? Apply(LoginVault vault, IReadOnlyList<int> rows, double now) {
         var selected = rows.ToHashSet();

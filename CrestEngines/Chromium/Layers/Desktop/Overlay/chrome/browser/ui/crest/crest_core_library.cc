@@ -73,6 +73,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_commit_v1"));
   core->login_import_cancel_ = reinterpret_cast<decltype(core->login_import_cancel_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_cancel_v1"));
+  core->login_import_compare_ = reinterpret_cast<decltype(core->login_import_compare_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_compare_v1"));
   core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
@@ -310,6 +312,12 @@ CoreReply CoreLibrary::PreviewLoginImport(uint64_t login, const engine::Guid& sp
   const auto status = login_import_preview_(login, space.data(), profile.data(),
       reinterpret_cast<const uint8_t*>(contents.data()), contents.size(), &buffer);
   return {status, Take(buffer)};
+}
+
+crest_status_t CoreLibrary::CompareLoginImport(uint64_t login, const engine::Guid& review,
+                                               int account_row, void* target, ImportPasswordSink sink) {
+  return login_import_compare_ ? login_import_compare_(login, review.data(), account_row, target, sink)
+                               : CREST_INVALID_STATE;
 }
 
 CoreReply CoreLibrary::CommitLoginImport(uint64_t login, const engine::Guid& review, std::string_view rows) {

@@ -68,6 +68,25 @@ public static unsafe partial class Exports {
         }
     }
 
+    /// Sends the reviewed values only to the host's synchronous native panel.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_import_compare_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginImportCompare(ulong handle, byte* review, int accountRow, nint target,
+        delegate* unmanaged[Cdecl]<nint, int, int, byte*, nuint, int> sink) {
+        if (review == null || accountRow <= 0 || sink == null) return CoreStatus.InvalidArgument;
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+        try {
+            var status = entry.Window.Management.CompareImport(LoginGuid(review), accountRow, (index, count, password) => {
+                fixed (byte* value = password) {
+                    return sink(target, index, count, value, (nuint)password.Length) == CoreStatus.Ok
+                        ? LoginVaultStatus.Success : LoginVaultStatus.Cancelled;
+                }
+            });
+            return ManagementReply(status);
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_import_commit_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginImportCommit(ulong handle, byte* review, byte* rows, nuint length, CrestBuffer* result) {
         if (result == null || review == null || rows == null || length is 0 or > MaximumLoginSelectionBytes)

@@ -174,5 +174,50 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(manager.CommitImport(review.Id!.Value, [2]));
     }
 
+    [Fact]
+    public void PasswordImportComparisonBorrowsOnlyTheReviewedAccountAndSavedRevision() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var manager = new LoginManagement(host.App, host.Profile.Vault, host.Window);
+        host.App.Send(new OpenTab(host.Workspace, host.Window, host.Space, Guid.NewGuid(),
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+        byte[] saved = "invented-current"u8.ToArray();
+        Assert.Equal(LoginVaultStatus.Success, manager.Save(host.Space, null, "account.test", "fixture", saved));
+        var space = Assert.IsType<LoginFileSpace>(manager.FileSpace(host.Space, importing: true));
+        byte[] csv = """
+            url,username,password
+            https://account.test,fixture,invented-first
+            https://account.test,fixture,invented-second
+            https://account.test,fixture,invented-first
+            https://different.test,fixture,invented-unrelated
+            """u8.ToArray();
+        var preview = Assert.IsType<LoginImportPreview>(manager.PreviewImport(space.Id, space.Profile, csv));
+        Guid review = preview.Id!.Value;
+        var values = new List<(int Index, int Count, string Value)>();
+        LoginVaultStatus Show(int index, int count, ReadOnlySpan<byte> password) {
+            values.Add((index, count, Encoding.UTF8.GetString(password)));
+            return LoginVaultStatus.Success;
+        }
+
+        Assert.Equal(LoginVaultStatus.NoOffer, manager.CompareImport(Guid.NewGuid(), 2, Show));
+        Assert.Equal(LoginVaultStatus.NoOffer, manager.CompareImport(review, 3, Show));
+        Assert.Empty(values);
+        Assert.Equal(LoginVaultStatus.Success, manager.CompareImport(review, 2, Show));
+        Assert.Equal([(0, 2, "invented-current"), (1, 2, "invented-first"), (2, 2, "invented-second")], values);
+        values.Clear();
+
+        var record = Assert.Single(manager.List(space.Id, new("", "name", "")).Records);
+        var revision = new LoginVaultRevision(record.Id, record.Owner, long.Parse(record.Revision, CultureInfo.InvariantCulture));
+        Assert.Equal(LoginVaultStatus.Success, manager.Save(space.Id, revision, "account.test", "fixture", "invented-edited"u8.ToArray()));
+        Assert.Equal(LoginVaultStatus.StaleRevision, manager.CompareImport(review, 2, Show));
+        Assert.Empty(values);
+
+        preview = Assert.IsType<LoginImportPreview>(manager.PreviewImport(space.Id, space.Profile, csv));
+        host.App.Send(new SetSpaceAccess(host.Workspace, space.Id, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(LoginVaultStatus.NoOffer, manager.CompareImport(preview.Id!.Value, 2, Show));
+        manager.CancelImport();
+        Assert.Equal(LoginVaultStatus.NoOffer, manager.CompareImport(preview.Id.Value, 2, Show));
+        Assert.Empty(values);
+    }
+
     #endregion
 }

@@ -1,8 +1,4 @@
-import type {
-    ShellPasswordImportAccount,
-    ShellPasswordImportCandidate,
-    ShellPasswordImportPreview,
-} from "@crest/core-client";
+import type { ShellPasswordImportAccount, ShellPasswordImportPreview } from "@crest/core-client";
 
 /** The choices and search of BrowserCredentialImportReview, backed by a redacted native review. */
 export class PasswordImportModel {
@@ -70,13 +66,6 @@ export class PasswordImportModel {
         const selections = new Map(this.selections);
         selections.set(account, Number(value));
         this.selections = selections;
-    }
-
-    public label(account: ShellPasswordImportAccount, candidate: ShellPasswordImportCandidate): string {
-        const action = account.hasSavedPassword ? "Use imported password" : "Import password";
-        return candidate.name
-            ? action + " — " + candidate.name + " (row " + candidate.row + ")"
-            : action + " — row " + candidate.row;
     }
 
     // #endregion

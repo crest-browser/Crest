@@ -412,6 +412,17 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return true;
     }
 
+    /** Shows the account's passwords in the protected native panel. */
+    public async comparePasswordImport(review: string, account: number, signal: AbortSignal): Promise<void> {
+        const reply = await this.channel.callMany(
+            ShellRequest.comparePasswordImport,
+            [review, String(account)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.comparePasswordImport.name);
+    }
+
     /** Applies the reviewed file's selected rows after native verification. */
     public async commitPasswordImport(
         review: string,

@@ -750,6 +750,10 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     CommitPasswordImport(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
     return;
   }
+  if (op == "comparePasswordImport") {
+    ComparePasswordImport(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
+    return;
+  }
   if (op == "cancelPasswordImport") {
     CancelPasswordFile();
     Reply(arguments[0], {CREST_OK, {}});
@@ -765,7 +769,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {
       return entry.first == action;
     });
-    if (match == std::end(kActions) || password_action_pending_ || password_file_pending_ || password_import_space_) {
+    if (match == std::end(kActions) || password_action_pending_ || password_file_pending_ || password_import_) {
       Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
       return;
     }
@@ -1098,7 +1102,7 @@ void DesktopBridge::BeginPasswordFile(base::Value id,
   auto* core = host.LoginFileAccess(this, &session, /*require_active=*/true);
   const auto space = ParseGuid(space_text);
   if (!core || !space || password_action_pending_ || password_file_pending_ ||
-      password_import_space_ || selection.size() > 512 * 1024) {
+      password_import_ || selection.size() > 512 * 1024) {
     Reply(id, {CREST_EMPTY, {}});
     return;
   }
@@ -1186,8 +1190,10 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
                                   auto reply = core->PreviewLoginImport(session, space, profile, contents->data);
                                   const auto preview = base::JSONReader::ReadDict(
                                       base::as_string_view(base::span(reply.bytes)), base::JSON_PARSE_RFC);
-                                  if (preview && preview->FindString("id")) {
-                                    bridge->password_import_space_ = space;
+                                  const auto* review_text = preview ? preview->FindString("id") : nullptr;
+                                  const auto review = review_text ? ParseGuid(*review_text) : std::nullopt;
+                                  if (review) {
+                                    bridge->password_import_ = PasswordImport{space, *review};
                                   } else {
                                     core->CancelLoginImport(session);
                                   }
@@ -1217,16 +1223,48 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
           std::move(selection), importing));
 }
 
+void DesktopBridge::ComparePasswordImport(base::Value id, const std::string& review_text,
+                                          const std::string& account_text) {
+  auto& host = DesktopHost::Get();
+  uint64_t session = 0;
+  auto* core = host.LoginFileAccess(this, &session, /*require_active=*/true);
+  const auto review = ParseGuid(review_text);
+  int account = 0;
+  if (!core || !review || !password_import_ || password_import_->review != *review ||
+      password_file_pending_ || !base::StringToInt(account_text, &account) || account <= 0) {
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  password_file_pending_ = true;
+  password_import_panel_ = ShowImportPasswordComparison(
+      host.FrameFor(Window())->widget(), core,
+      base::BindRepeating(
+          [](base::WeakPtr<DesktopBridge> bridge) {
+            uint64_t session = 0;
+            // The native modal owns focus while the comparison is on screen.
+            if (bridge) DesktopHost::Get().LoginFileAccess(bridge.get(), &session, /*require_active=*/false);
+            return session;
+          },
+          password_file_factory_.GetWeakPtr()),
+      *review, account,
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
+            if (bridge) bridge->EndPasswordFile(id, {status, {}});
+          },
+          password_file_factory_.GetWeakPtr(), std::move(id)));
+}
+
 void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& review_text, std::string rows) {
   auto& host = DesktopHost::Get();
   uint64_t session = 0;
   auto* core = host.LoginFileAccess(this, &session, /*require_active=*/true);
   const auto review = ParseGuid(review_text);
-  if (!core || !review || password_file_pending_ || !password_import_space_ || rows.size() > 512 * 1024) {
+  if (!core || !review || password_file_pending_ || !password_import_ || password_import_->review != *review ||
+      rows.size() > 512 * 1024) {
     Reply(id, {CREST_EMPTY, {}});
     return;
   }
-  const auto target = core->LoginFileSpace(session, *password_import_space_, /*importing=*/true);
+  const auto target = core->LoginFileSpace(session, password_import_->space, /*importing=*/true);
   const auto details = base::JSONReader::ReadDict(base::as_string_view(base::span(target.bytes)), base::JSON_PARSE_RFC);
   const auto* name = details ? details->FindString("name") : nullptr;
   if (!name) {
@@ -1248,18 +1286,19 @@ void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& revi
             }
             auto result = core->CommitLoginImport(session, review, rows);
             core->CancelLoginImport(session);
-            bridge->password_import_space_.reset();
+            bridge->password_import_.reset();
             bridge->EndPasswordFile(id, result);
           },
           password_file_factory_.GetWeakPtr(), std::move(id), *review, std::move(rows)));
 }
 
 void DesktopBridge::CancelPasswordFile() {
-  if (!password_file_pending_ && !password_import_space_) return;
+  if (!password_file_pending_ && !password_import_) return;
   password_file_factory_.InvalidateWeakPtrs();
+  password_import_panel_.RunAndReset();
   password_file_verification_.RunAndReset();
   password_file_pending_ = false;
-  password_import_space_.reset();
+  password_import_.reset();
   uint64_t session = 0;
   if (auto* core = DesktopHost::Get().LoginFileAccess(this, &session, /*require_active=*/false))
     core->CancelLoginImport(session);
@@ -1267,6 +1306,7 @@ void DesktopBridge::CancelPasswordFile() {
 
 void DesktopBridge::EndPasswordFile(const base::Value& id, const CoreReply& reply) {
   password_file_pending_ = false;
+  password_import_panel_.RunAndReset();
   password_file_verification_.RunAndReset();
   Reply(id, reply);
 }

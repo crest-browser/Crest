@@ -21,6 +21,7 @@
 #include "base/rand_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/platform_thread.h"
@@ -33,6 +34,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/layout/box_layout.h"
@@ -251,6 +253,7 @@ PanelLabels Labels(PasswordAction action) {
     case PasswordAction::kAdd: return {u"Add Password", u"Continue", true, true};
     case PasswordAction::kEdit: return {u"Edit Password", u"Continue", true, true};
     case PasswordAction::kReveal: return {u"Reveal Password", u"Reveal", false, true};
+    case PasswordAction::kCompareImport: return {u"View Passwords", u"Reveal", false, true};
     case PasswordAction::kNotes: return {u"Notes", u"Show Notes", false, true};
     case PasswordAction::kCopy: return {u"Copy Password", u"Copy", false, true};
     case PasswordAction::kRemove: return {u"Delete Selected Passwords?", u"Delete", false, false};
@@ -260,6 +263,11 @@ PanelLabels Labels(PasswordAction action) {
   }
 }
 
+struct ImportPasswordComparison {
+  engine::Guid review;
+  int account_row;
+};
+
 // Plaintext enters the dialog only after verification and display affinity.
 class PasswordPanel final : public views::DialogDelegate,
                             public views::WidgetObserver {
@@ -268,9 +276,10 @@ class PasswordPanel final : public views::DialogDelegate,
                 LoginSessionLookup session,
                 PasswordAction action,
                 std::string selection,
-                LoginActionDone done)
+                LoginActionDone done,
+                std::optional<ImportPasswordComparison> comparison = std::nullopt)
       : core_(core), session_(std::move(session)), action_(action),
-        selection_(std::move(selection)), done_(std::move(done)) {
+        selection_(std::move(selection)), done_(std::move(done)), comparison_(comparison) {
     const auto labels = Labels(action_);
     SetTitle(labels.title);
     SetModalType(ui::mojom::ModalType::kWindow);
@@ -309,7 +318,13 @@ class PasswordPanel final : public views::DialogDelegate,
   }
 
   ~PasswordPanel() override {
-    Finish(revealed_ ? CREST_OK : CREST_EMPTY);
+    weak_.InvalidateWeakPtrs();
+    Finish(comparison_result_.value_or(revealed_ ? CREST_OK : CREST_EMPTY));
+  }
+
+  base::ScopedClosureRunner CancelOnRelease() {
+    return base::ScopedClosureRunner(
+        base::BindOnce(&PasswordPanel::CloseComparison, weak_.GetWeakPtr()));
   }
 
   void Show(views::Widget* parent) {
@@ -447,6 +462,10 @@ class PasswordPanel final : public views::DialogDelegate,
       OpenEditor();
       return;
     }
+    if (comparison_) {
+      CompareImport(login);
+      return;
+    }
     const auto result = core_->ReadLogin(
         login, selection_, this,
         [](void* target, const uint8_t* website, size_t website_size,
@@ -462,6 +481,63 @@ class PasswordPanel final : public views::DialogDelegate,
       Finish(copy_result_.value_or(result));
       GetWidget()->Close();
     }
+  }
+
+  void CompareImport(uint64_t login) {
+    if (!GetWidget()->IsActive()) {
+      CloseComparison();
+      return;
+    }
+    auto list = std::make_unique<views::View>();
+    list->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kVertical, gfx::Insets(), 8));
+    comparison_values_ = list.get();
+    const auto result = core_->CompareLoginImport(
+        login, comparison_->review, comparison_->account_row, this,
+        [](void* target, int32_t index, int32_t count, const uint8_t* password, size_t size) {
+          return static_cast<PasswordPanel*>(target)->AddComparisonValue(
+              index, count, Bytes(password, size));
+        });
+    if (result != CREST_OK) {
+      comparison_result_ = result;
+      CloseComparison();
+      return;
+    }
+    auto* scroll = GetContentsView()->AddChildView(std::make_unique<views::ScrollView>());
+    scroll->ClipHeightTo(0, 360);
+    scroll->SetContents(std::move(list));
+    revealed_ = true;
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+    SetButtonLabel(ui::mojom::DialogButton::kCancel, u"Hide Passwords");
+    Resize();
+    timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::CloseComparison);
+  }
+
+  crest_status_t AddComparisonValue(int index, int count, std::string_view password) {
+    std::u16string title = index == 0 ? u"Current" : u"Imported";
+    if (index != 0 && count > 1) {
+      title += u" " + base::NumberToString16(index);
+    }
+    auto* label = comparison_values_->AddChildView(std::make_unique<views::Label>(title));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    auto* value = comparison_values_->AddChildView(std::make_unique<views::Label>());
+    value->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    value->SetMultiLine(true);
+    value->SetAllowCharacterBreak(true);
+    value->SetMaximumWidth(420);
+    value->SetHandlesTooltips(false);
+    value->GetViewAccessibility().SetName(u"Password value shown visually");
+    value->GetViewAccessibility().SetIsIgnored(true);
+    auto secret = base::UTF8ToUTF16(password);
+    value->SetText(secret);
+    ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
+    return CREST_OK;
+  }
+
+  void CloseComparison() {
+    weak_.InvalidateWeakPtrs();
+    ClearFields();
+    GetWidget()->Close();
   }
 
   crest_status_t Receive(std::string_view website, std::string_view username, std::string_view password,
@@ -526,6 +602,10 @@ class PasswordPanel final : public views::DialogDelegate,
     status_->SetText({});
     if (password_) password_->SetText({});
     if (notes_) notes_->SetText({});
+    if (comparison_values_) {
+      comparison_values_->RemoveAllChildViews();
+      comparison_values_ = nullptr;
+    }
   }
 
   void Finish(crest_status_t status) {
@@ -537,6 +617,8 @@ class PasswordPanel final : public views::DialogDelegate,
   const PasswordAction action_;
   const std::string selection_;
   LoginActionDone done_;
+  const std::optional<ImportPasswordComparison> comparison_;
+  raw_ptr<views::View> comparison_values_ = nullptr;
   raw_ptr<views::Label> status_ = nullptr;
   raw_ptr<views::View> editor_ = nullptr;
   raw_ptr<views::Textfield> site_ = nullptr;
@@ -548,6 +630,7 @@ class PasswordPanel final : public views::DialogDelegate,
   bool authorized_ = false;
   bool revealed_ = false;
   std::optional<crest_status_t> copy_result_;
+  std::optional<crest_status_t> comparison_result_;
   Microsoft::WRL::ComPtr<VerificationOperation> verification_;
   base::OneShotTimer timeout_;
   std::unique_ptr<views::Widget> widget_;
@@ -566,6 +649,16 @@ void ShowPasswordPanel(views::Widget* parent,
   auto* panel = new PasswordPanel(core, std::move(session), action,
                                   std::move(selection), std::move(done));
   panel->Show(parent);
+}
+
+base::ScopedClosureRunner ShowImportPasswordComparison(
+    views::Widget* parent, CoreLibrary* core, LoginSessionLookup session,
+    const engine::Guid& review, int account_row, LoginActionDone done) {
+  auto* panel = new PasswordPanel(core, std::move(session), PasswordAction::kCompareImport, {},
+                                  std::move(done), ImportPasswordComparison{review, account_row});
+  auto close = panel->CancelOnRelease();
+  panel->Show(parent);
+  return close;
 }
 
 base::ScopedClosureRunner VerifyPasswordFile(views::Widget* parent, const std::u16string& reason,

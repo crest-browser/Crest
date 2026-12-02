@@ -259,6 +259,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void ChoosePasswordFile(base::Value id, const engine::Guid& space, const engine::Guid& profile,
                           std::string name, std::string selection, bool importing);
   void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
+  void ComparePasswordImport(base::Value id, const std::string& review, const std::string& account);
   void CancelPasswordFile();
   void EndPasswordFile(const base::Value& id, const CoreReply& reply);
   void SaveFile(base::Value id,
@@ -372,7 +373,12 @@ class DesktopBridge : public content::WebUIMessageHandler,
   base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
   // Invalidated when the current interface document can no longer receive replies.
   bool password_file_pending_ = false;
-  std::optional<engine::Guid> password_import_space_;
+  struct PasswordImport {
+    engine::Guid space;
+    engine::Guid review;
+  };
+  std::optional<PasswordImport> password_import_;
+  base::ScopedClosureRunner password_import_panel_;
   base::ScopedClosureRunner password_file_verification_;
   base::WeakPtrFactory<DesktopBridge> password_file_factory_{this};
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};

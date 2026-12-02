@@ -68,6 +68,14 @@ internal sealed partial class LoginManagement {
         }
     }
 
+    internal LoginVaultStatus CompareImport(Guid id, int accountRow, ShowImportPassword show) {
+        lock (app.Gate) {
+            if (importReview is not { } review || review.Id != id) return LoginVaultStatus.NoOffer;
+            if (FileSpace(review.Space.Id, importing: true)?.Profile != review.Space.Profile) return LoginVaultStatus.NoOffer;
+            return review.Compare(vault, accountRow, show);
+        }
+    }
+
     internal LoginImportResult? CommitImport(Guid id, IReadOnlyList<int> rows) {
         lock (app.Gate) {
             if (importReview is not { } review || review.Id != id) return null;

@@ -24,6 +24,7 @@ export class ShellRequest {
     public static readonly managePasswords = new ShellRequest("managePasswords");
     public static readonly importPasswords = new ShellRequest("importPasswords");
     public static readonly exportPasswords = new ShellRequest("exportPasswords");
+    public static readonly comparePasswordImport = new ShellRequest("comparePasswordImport");
     public static readonly commitPasswordImport = new ShellRequest("commitPasswordImport");
     public static readonly cancelPasswordImport = new ShellRequest("cancelPasswordImport");
     public static readonly embed = new ShellRequest("embed");
@@ -96,6 +97,7 @@ export class ShellRequest {
         ShellRequest.managePasswords,
         ShellRequest.importPasswords,
         ShellRequest.exportPasswords,
+        ShellRequest.comparePasswordImport,
         ShellRequest.commitPasswordImport,
         ShellRequest.cancelPasswordImport,
         ShellRequest.embed,

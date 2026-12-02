@@ -104,6 +104,10 @@ class CoreLibrary {
                              std::string_view selection, void* target, GeneratedPasswordSink sink);
   CoreReply PreviewLoginImport(uint64_t login, const engine::Guid& space,
                               const engine::Guid& profile, std::string_view contents);
+  using ImportPasswordSink = crest_status_t(CREST_CALL*)(
+      void*, int32_t, int32_t, const uint8_t*, size_t);
+  crest_status_t CompareLoginImport(uint64_t login, const engine::Guid& review,
+                                   int account_row, void* target, ImportPasswordSink sink);
   CoreReply CommitLoginImport(uint64_t login, const engine::Guid& review, std::string_view rows);
   void CancelLoginImport(uint64_t login);
   CoreReply Drain(uint64_t app);
@@ -181,6 +185,8 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_import_commit_)(uint64_t, const uint8_t*, const uint8_t*,
                                                   size_t, crest_buffer_t*) = nullptr;
   void(CREST_CALL* login_import_cancel_)(uint64_t) = nullptr;
+  crest_status_t(CREST_CALL* login_import_compare_)(
+      uint64_t, const uint8_t*, int32_t, void*, ImportPasswordSink) = nullptr;
 };
 
 }  // namespace crest

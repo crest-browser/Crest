@@ -58,7 +58,7 @@
                     <p class="sheet-message">No matches</p>
                 {/if}
                 {#each review.accounts as account (account.candidates[0]?.row)}
-                    <label class="settings-row password-review-account">
+                    <div class="settings-row password-review-account">
                         <span>
                             <strong>{account.website}</strong>
                             <span>{account.username}</span>
@@ -66,20 +66,31 @@
                                 <small>{account.repeatedRows} duplicate rows</small>
                             {/if}
                         </span>
-                        <select
-                            value={review.selection(account)}
-                            disabled={files.busy}
-                            onchange={(event) => review.select(account, event.currentTarget.value)}
-                        >
-                            {#if account.hasSavedPassword}
-                                <option value={review.keep}>Keep saved password</option>
-                            {/if}
-                            {#each account.candidates as candidate (candidate.row)}
-                                <option value={candidate.row}>{review.label(account, candidate)}</option>
-                            {/each}
-                            <option value={review.skip}>Skip account</option>
-                        </select>
-                    </label>
+                        <div class="password-review-controls">
+                            <select
+                                aria-label="Password to keep"
+                                value={review.selection(account)}
+                                disabled={files.busy}
+                                onchange={(event) => review.select(account, event.currentTarget.value)}
+                            >
+                                {#if account.hasSavedPassword}
+                                    <option value={review.keep}>Keep current password</option>
+                                {/if}
+                                {#each account.candidates as candidate (candidate.row)}
+                                    <option value={candidate.row}>{candidate.choice}</option>
+                                {/each}
+                                <option value={review.skip}>Skip this account</option>
+                            </select>
+                            <button
+                                type="button"
+                                class="settings-button"
+                                disabled={files.busy}
+                                onclick={() => void files.compare(account)}
+                            >
+                                View Passwords
+                            </button>
+                        </div>
+                    </div>
                 {/each}
             {/if}
             {#if review.preview.warnings.length}
@@ -117,7 +128,7 @@
                 disabled={files.busy}
                 onclick={() => void files.commit()}
             >
-                {files.busy ? "Importing…" : "Import"}
+                {files.importing ? "Importing…" : "Import"}
             </button>
         </div>
     </dialog>
@@ -153,8 +164,15 @@
         overflow-wrap: anywhere;
     }
 
-    .password-review-account select {
+    .password-review-controls {
+        display: grid;
+        justify-items: end;
+        gap: var(--crest-space-small);
         max-width: 55%;
+    }
+
+    .password-review-controls select {
+        max-width: 100%;
     }
 
     .password-review-summary {

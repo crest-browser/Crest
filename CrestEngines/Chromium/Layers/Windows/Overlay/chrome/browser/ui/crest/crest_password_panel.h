@@ -14,7 +14,7 @@ class Widget;
 
 namespace crest {
 
-enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kNotes, kRemove, kRemoveUnreadable, kMove };
+enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kNotes, kRemove, kRemoveUnreadable, kMove, kCompareImport };
 using LoginSessionLookup = base::RepeatingCallback<uint64_t()>;
 using LoginActionDone = base::OnceCallback<void(crest_status_t)>;
 
@@ -24,6 +24,10 @@ void ShowPasswordPanel(views::Widget* parent,
                        PasswordAction action,
                        std::string selection,
                        LoginActionDone done);
+
+base::ScopedClosureRunner ShowImportPasswordComparison(
+    views::Widget* parent, CoreLibrary* core, LoginSessionLookup session,
+    const engine::Guid& review, int account_row, LoginActionDone done);
 
 // Asks the owner of the active Crest window to verify a password-file action.
 base::ScopedClosureRunner VerifyPasswordFile(views::Widget* parent, const std::u16string& reason,

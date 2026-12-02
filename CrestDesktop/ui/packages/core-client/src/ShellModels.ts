@@ -291,6 +291,7 @@ export interface ShellPasswordSelection {
 
 /** A candidate from a password file, identified by its row. The host retains the password and details. */
 export interface ShellPasswordImportCandidate {
+    readonly choice: string;
     readonly row: number;
     readonly name: string | null;
     readonly changesPassword: boolean;

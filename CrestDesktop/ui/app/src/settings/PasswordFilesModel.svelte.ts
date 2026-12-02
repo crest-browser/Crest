@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import type { ShellPasswordSelection } from "@crest/core-client";
+import type { ShellPasswordImportAccount, ShellPasswordSelection } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { WindowNotices } from "../WindowNotices";
@@ -26,6 +26,7 @@ export class PasswordFilesModel {
     public review = $state.raw<PasswordImportModel | null>(null);
     public warning = $state.raw<PasswordExport | null>(null);
     public busy = $state(false);
+    public importing = $state(false);
     public readonly supported = $derived.by(() => this.session.shell?.supportsPasswordFiles === true);
 
     // #endregion
@@ -80,6 +81,7 @@ export class PasswordFilesModel {
         this.request?.abort();
         this.request = null;
         this.busy = false;
+        this.importing = false;
         this.review = null;
         this.warning = null;
     }
@@ -119,11 +121,27 @@ export class PasswordFilesModel {
         }
     }
 
+    public async compare(account: ShellPasswordImportAccount): Promise<void> {
+        const shell = this.session.shell;
+        const review = this.review;
+        const row = account.candidates[0]?.row;
+        if (!shell || !review || row === undefined || this.busy) return;
+        const request = this.begin();
+        try {
+            await shell.comparePasswordImport(review.id, row, request.signal);
+        } catch {
+            this.report(request, "Crest couldn’t show these passwords.");
+        } finally {
+            this.finish(request);
+        }
+    }
+
     public async commit(): Promise<void> {
         const shell = this.session.shell;
         const review = this.review;
         if (!shell || !review || this.busy) return;
         const request = this.begin();
+        this.importing = true;
         try {
             const result = await shell.commitPasswordImport(review.id, review.rows, request.signal);
             if (!result || request.signal.aborted) return;
@@ -163,6 +181,7 @@ export class PasswordFilesModel {
         if (this.request !== request) return;
         this.request = null;
         this.busy = false;
+        this.importing = false;
     }
 
     private report(request: AbortController, message: string): void {
