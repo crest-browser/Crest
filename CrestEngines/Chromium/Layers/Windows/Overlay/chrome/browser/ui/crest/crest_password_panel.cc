@@ -309,7 +309,7 @@ class PasswordPanel final : public views::DialogDelegate,
   }
 
   ~PasswordPanel() override {
-    Finish(CREST_EMPTY);
+    Finish(revealed_ ? CREST_OK : CREST_EMPTY);
   }
 
   void Show(views::Widget* parent) {
@@ -469,6 +469,7 @@ class PasswordPanel final : public views::DialogDelegate,
     if (action_ == PasswordAction::kNotes) {
       SetNotes(notes);
       notes_->SetVisible(true);
+      revealed_ = true;
       SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
       Resize();
       timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
@@ -484,6 +485,7 @@ class PasswordPanel final : public views::DialogDelegate,
       OpenEditor();
     } else if (action_ == PasswordAction::kReveal) {
       status_->SetText(secret);
+      revealed_ = true;
       SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
       Resize();
       timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
@@ -544,6 +546,7 @@ class PasswordPanel final : public views::DialogDelegate,
   raw_ptr<views::Textarea> additional_sites_ = nullptr;
   bool pending_ = false;
   bool authorized_ = false;
+  bool revealed_ = false;
   std::optional<crest_status_t> copy_result_;
   Microsoft::WRL::ComPtr<VerificationOperation> verification_;
   base::OneShotTimer timeout_;

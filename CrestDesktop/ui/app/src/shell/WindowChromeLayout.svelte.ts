@@ -24,12 +24,14 @@ import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
 import { SidebarTreatments } from "./SidebarTreatments";
 import { WindowFrameState } from "./WindowFrameState";
+import { WindowMaterial } from "./WindowMaterial.svelte";
 
 // #region Types
 
 /** The window and Spaces whose chrome is drawn. */
 interface ChromeLayoutSource {
     readonly session: Session;
+    readonly space: SpaceState | undefined;
     readonly spaces: readonly SpaceState[];
 }
 
@@ -73,6 +75,9 @@ export class WindowChromeLayout {
 
     /** The fullscreen page and its native disclosure. */
     public readonly fullscreen: PageFullscreen;
+
+    /** The selected material and its native window backdrop. */
+    public readonly material: WindowMaterial;
 
     private sidebarPlacement: SidebarPresentation;
     private hasSidebarReservation: boolean;
@@ -154,6 +159,7 @@ export class WindowChromeLayout {
     /** Follows the pager's look and restores the sidebar placement saved on this device. */
     public constructor(opened: Session, source: ChromeLayoutSource, windowSidebar: WindowSidebar) {
         this.source = source;
+        this.material = new WindowMaterial(opened, source);
         this.fullscreen = new PageFullscreen(source.session.shell);
         this.appearance = $derived(this.source.session.appearance.current);
         this.treatments = new SidebarTreatments(opened.appearance);

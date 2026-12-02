@@ -349,7 +349,7 @@
                             onauxclick={(event) => model.pinnedAuxClick(tab, event)}
                             oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
                             {...PreviewState.shared.rowEvents(tab.id)}
-                            title={model.tileTitle(tab)}
+                            title={view.showsLocked ? undefined : model.tileTitle(tab)}
                         >
                             <PinnedTileFace {session} {tab} {pageId} />
                         </div>

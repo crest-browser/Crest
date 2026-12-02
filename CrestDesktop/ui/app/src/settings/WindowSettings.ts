@@ -1,4 +1,5 @@
 import {
+    CloseTab,
     NativeView,
     OpenTab,
     SettingsDestination as SettingsPageDestination,
@@ -93,6 +94,24 @@ export class WindowSettings {
         if (!this.session.shell?.supportsPasswordManagement) return;
         const space = this.session.core.state.space(this.session.workspaceId, spaceId);
         if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords });
+    }
+
+    /** Leaves the page already here, or dismisses a tab opened just for the engine's manager. */
+    public async replaceEngineAutofillPage(pageId: string, empty: boolean): Promise<void> {
+        const page = this.session.core.state.pages.get(pageId);
+        if (page?.windowId !== this.session.windowId || page.workspaceId !== this.session.workspaceId) return;
+        if (empty && page.tabId) {
+            await this.session.core.sendQuietly(
+                CloseTab({
+                    workspaceId: page.workspaceId,
+                    windowId: this.session.windowId,
+                    spaceId: page.spaceId,
+                    tabId: page.tabId,
+                    returnTabId: null,
+                }),
+            );
+        }
+        this.openPasswords(page.spaceId);
     }
 
     /** Shows a Space's own page of Settings on its appearance, in that Space. */

@@ -68,7 +68,9 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v2"));
   core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v2"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v3"));
+  core->login_confirm_fill_ = reinterpret_cast<decltype(core->login_confirm_fill_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_confirm_fill_v1"));
   core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
   core->enable_filter_downloads_ = reinterpret_cast<decltype(core->enable_filter_downloads_)>(
@@ -170,7 +172,8 @@ std::string CoreLibrary::BridgeSource(std::string_view name) {
 uint64_t CoreLibrary::OpenLogin(uint64_t app,
                                 const engine::Guid& window,
                                 const base::FilePath& profile) {
-  if (!login_open_ || !login_report_ || !login_choose_ || !login_lifecycle_) {
+  if (!login_open_ || !login_report_ || !login_choose_ || !login_confirm_fill_ ||
+      !login_lifecycle_) {
     return 0;
   }
   const std::string path = profile.AsUTF8Unsafe();
@@ -199,6 +202,13 @@ crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
                                        LoginFillSink sink) {
   return login_choose_(login, context.data(), context.size(), choice.data(),
                        sink_context, sink);
+}
+
+void CoreLibrary::ConfirmLoginFill(uint64_t login,
+                                   const engine::Bytes& context,
+                                   const LoginFillRevision& version) {
+  login_confirm_fill_(login, context.data(), context.size(), version.id.data(),
+                      version.owner.data(), version.revision);
 }
 
 bool CoreLibrary::HasLoginManagement() const {

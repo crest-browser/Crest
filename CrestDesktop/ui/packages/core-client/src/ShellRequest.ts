@@ -24,6 +24,7 @@ export class ShellRequest {
     public static readonly managePasswords = new ShellRequest("managePasswords");
     public static readonly embed = new ShellRequest("embed");
     public static readonly inspectorSurface = new ShellRequest("inspectorSurface");
+    public static readonly configurePageSpelling = new ShellRequest("configurePageSpelling");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
     public static readonly maximizeButtonBounds = new ShellRequest("maximizeButtonBounds");
@@ -58,6 +59,7 @@ export class ShellRequest {
     public static readonly openFile = new ShellRequest("openFile");
     public static readonly saveFile = new ShellRequest("saveFile");
     public static readonly chooseFolder = new ShellRequest("chooseFolder");
+    public static readonly captureFailure = new ShellRequest("captureFailure");
     public static readonly readClipboardText = new ShellRequest("readClipboardText");
     public static readonly printPage = new ShellRequest("printPage");
     public static readonly editPage = new ShellRequest("editPage");
@@ -90,6 +92,7 @@ export class ShellRequest {
         ShellRequest.managePasswords,
         ShellRequest.embed,
         ShellRequest.inspectorSurface,
+        ShellRequest.configurePageSpelling,
         ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.maximizeButtonBounds,
@@ -124,6 +127,7 @@ export class ShellRequest {
         ShellRequest.openFile,
         ShellRequest.saveFile,
         ShellRequest.chooseFolder,
+        ShellRequest.captureFailure,
         ShellRequest.readClipboardText,
         ShellRequest.printPage,
         ShellRequest.editPage,

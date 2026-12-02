@@ -5,6 +5,7 @@ import type {
     ShellCallbacks,
     ShellExternalApplication,
     ShellFrame,
+    ShellHistorySwipe,
     ShellLinkBounds,
     ShellLinkPull,
     ShellLoginOffer,
@@ -29,7 +30,9 @@ export interface ShellHostReceiver {
     deliverPageZoom(pageId: string, factor: number): void;
     deliverSidePanelsChanged(): void;
     deliverLinkPull(report: ShellLinkPull): void;
+    deliverHistorySwipe(report: ShellHistorySwipe): void;
     deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void;
+    deliverReplaceEngineAutofillPage(page: string, empty: boolean): void;
     deliverLoginKey(action: string): void;
     deliverUnavailable(feature: number): void;
     deliverWindowState(state: ShellFrame): void;
@@ -110,9 +113,13 @@ export class ShellChannel {
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
         this.host.crestLinkPull = (report) =>
             receiver.deliverLinkPull({ ...report, pageId: report.pageId.toLowerCase() });
+        this.host.crestHistorySwipe = (pageId, progress, complete) =>
+            receiver.deliverHistorySwipe({ pageId: pageId.toLowerCase(), progress, complete });
         this.host.crestLoginOffer = (page, zoom, offer) =>
             receiver.deliverLoginOffer(page, zoom, JSON.parse(offer) as ShellLoginOffer | null);
         this.host.crestLoginKey = (action) => receiver.deliverLoginKey(action);
+        this.host.crestReplaceEngineAutofillPage = (page, empty) =>
+            receiver.deliverReplaceEngineAutofillPage(page.toLowerCase(), empty);
         this.host.crestUnavailable = (feature) => receiver.deliverUnavailable(feature);
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);
@@ -141,8 +148,8 @@ export class ShellChannel {
         return this.dispatchMessage(id, [id, request.name], request);
     }
 
-    /** Sends a shell `request` with one string argument and awaits its reply. */
-    public callOne(request: ShellRequest, first: string, signal?: AbortSignal): Promise<CoreReply> {
+    /** Sends a shell `request` with one argument and awaits its reply. */
+    public callOne(request: ShellRequest, first: string | boolean, signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
         return this.dispatchMessage(id, [id, request.name, first], request, signal);
     }

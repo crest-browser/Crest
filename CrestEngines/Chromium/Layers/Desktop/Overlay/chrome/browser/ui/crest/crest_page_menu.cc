@@ -68,6 +68,12 @@ bool IsLeftOut(int command_id) {
     case IDC_CONTENT_CONTEXT_SEARCHWEBFOR:
     case IDC_SEND_TAB_TO_SELF:
       return true;
+    // Crest offers its own device-wide spelling choice. Suggestions and
+    // Add to Dictionary still use the engine's local spelling checker.
+    case IDC_SPELLCHECK_MENU:
+    case IDC_CONTENT_CONTEXT_LANGUAGE_SETTINGS:
+    case IDC_CONTENT_CONTEXT_SPELLING_TOGGLE:
+      return true;
     default:
       return false;
   }
@@ -138,8 +144,6 @@ const char* RoleFor(int command_id) {
       return "emoji";
     case IDC_SPELLCHECK_ADD_TO_DICTIONARY:
       return "addToDictionary";
-    case IDC_SPELLCHECK_MENU:
-      return "spelling";
     case IDC_WRITING_DIRECTION_MENU:
       return "writingDirection";
     case IDC_CONTENT_CONTEXT_TRANSLATE:
@@ -430,6 +434,9 @@ base::DictValue Describe(const content::ContextMenuParams& params,
   described.Set("hasImageContents", params.has_image_contents);
   described.Set("selectionText", filled_login ? std::string() : base::UTF16ToUTF8(params.selection_text));
   described.Set("isEditable", params.is_editable);
+  described.Set("canCheckSpelling",
+                params.is_editable && !filled_login &&
+                    params.form_control_type != blink::mojom::FormControlType::kInputPassword);
   described.Set("misspelledWord", filled_login ? std::string() : base::UTF16ToUTF8(params.misspelled_word));
   described.Set("pageUrl", params.page_url.is_valid() ? params.page_url.spec() : std::string());
   described.Set("frameUrl", params.frame_url.is_valid() ? params.frame_url.spec() : std::string());

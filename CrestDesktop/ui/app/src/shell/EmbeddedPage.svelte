@@ -3,6 +3,7 @@
 
     import type { Session } from "../Session";
     import { EmbeddedPageModel } from "./EmbeddedPageModel.svelte";
+    import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
     import PageLoadingCover from "./PageLoadingCover.svelte";
 
     /**
@@ -37,6 +38,7 @@
             },
         },
     );
+    const swipe = $derived(pageId && !asleep ? session.historySwipes.forPage(pageId) : null);
 </script>
 
 {#if model.currentSurface}
@@ -55,3 +57,6 @@
     {/key}
 {/if}
 <PageLoadingCover {session} {pageId} hidden={asleep} />
+{#if swipe}
+    <PageHistorySwipeIndicator feedback={swipe} />
+{/if}

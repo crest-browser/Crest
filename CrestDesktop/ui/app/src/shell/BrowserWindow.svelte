@@ -122,6 +122,11 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        data-native-material={layout.material.isNative}
+        style:--window-material-light={layout.material.lightFill}
+        style:--window-material-dark={layout.material.darkFill}
+        style:--window-material-filter={layout.material.filter}
+        data-material-scheme={layout.material.forcedScheme}
         style:--window-inset="{layout.windowInset}px"
         style:--sidebar-gap="{layout.pageSeam}px"
         style:--page-seam="{layout.pageSeam}px"

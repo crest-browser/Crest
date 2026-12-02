@@ -199,6 +199,9 @@ public sealed class MenuLabel {
         text: "Search with %@",
         textComment: "Searches for the selected text with the search engine the argument names.");
     public static readonly MenuLabel BlockElement = new(name: "blockElement", text: "Block Element");
+    public static readonly MenuLabel Spelling = new(name: "spelling", text: "Spelling");
+    public static readonly MenuLabel CheckSpellingWhileTyping = new(name: "checkSpellingWhileTyping",
+        text: "Check Spelling While Typing");
 
     // The platform's standard menus as the Mac's menu bar holds them
     // (BrowserMacMenuBar), which a platform without a menu bar draws in its
@@ -249,7 +252,7 @@ public sealed class MenuLabel {
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
-        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest
+        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping
     ];
 
     #endregion

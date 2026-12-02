@@ -11,6 +11,7 @@
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/containers/adapters.h"
+#include "base/containers/span.h"
 #include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -22,10 +23,12 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/uuid.h"
@@ -41,6 +44,9 @@
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
+#include "chrome/browser/spellchecker/spellcheck_service.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
@@ -61,23 +67,30 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/input_event_source.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/spellcheck/browser/pref_names.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/crest_link_pull.h"
+#include "content/public/browser/crest_surface_history_swipe.h"  // nogncheck
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/surface_embed_connector.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_player_id.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -89,6 +102,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_host_observer.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
@@ -108,12 +122,14 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "base/i18n/win/preferred_languages.h"
 #include <windows.h>
 
 #include "chrome/browser/win/jumplist_updater.h"
@@ -743,9 +759,19 @@ const char* CloseReasonName(CloseReason reason) {
 // embeds its surface in whichever card row the interface is showing.
 class DesktopHost::SidePanel final : public extensions::ExtensionView,
                                      public extensions::ExtensionHostObserver,
+                                     public extensions::SidePanelService::Observer,
                                      public content::WebContentsObserver {
  public:
+  static GURL ResolveURL(extensions::SidePanelService& service,
+                         const extensions::Extension& extension,
+                         content::WebContents& opener) {
+    const auto options = service.GetOptions(extension, sessions::SessionTabHelper::IdForTab(&opener).id());
+    if (!options.path || options.path->empty() || options.enabled == false) return {};
+    return extension.ResolveExtensionURL(*options.path);
+  }
+
   SidePanel(content::WebContents* opener,
+            extensions::SidePanelService& service,
             std::unique_ptr<extensions::ExtensionViewHost> host,
             std::string extension,
             std::string title,
@@ -763,6 +789,7 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
         [](base::WeakPtr<SidePanel> panel, extensions::ExtensionHost*) {
           if (panel) panel->PostDismissal();
         }, weak_factory_.GetWeakPtr()));
+    observation_.Observe(&service);
     host_->CreateRendererSoon();
   }
 
@@ -772,6 +799,9 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
 
   const std::string& extension() const { return extension_; }
   bool is_dismissing() const { return dismissing_; }
+  bool Shows(const GURL& url) const {
+    return !dismissing_ && host_ && host_->initial_url() == url;
+  }
 
   base::Value Describe(const std::string& page) const {
     return base::Value(base::DictValue()
@@ -798,6 +828,20 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   void OnExtensionHostDestroyed(extensions::ExtensionHost* host) override {
     DCHECK_EQ(host_.get(), host);
     host_.release();
+    PostDismissal();
+  }
+
+  void OnPanelOptionsChanged(const extensions::ExtensionId& extension,
+                             const extensions::api::side_panel::PanelOptions&) override {
+    if (extension != extension_ || !host_ || !host_->extension() || !web_contents()) return;
+    // A default-path change may leave this tab's override intact.
+    if (!Shows(ResolveURL(*observation_.GetSource(), *host_->extension(), *web_contents()))) {
+      PostDismissal();
+    }
+  }
+
+  void OnSidePanelServiceShutdown() override {
+    observation_.Reset();
     PostDismissal();
   }
 
@@ -829,6 +873,8 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   base::RepeatingClosure dismissed_;
   const std::string content_id_;
   bool dismissing_ = false;
+  base::ScopedObservation<extensions::SidePanelService, extensions::SidePanelService::Observer>
+      observation_{this};
   base::WeakPtrFactory<SidePanel> weak_factory_{this};
 };
 
@@ -984,6 +1030,50 @@ class DesktopHost::FilterUpdater {
   std::unique_ptr<network::SimpleURLLoader> loader_;
   crest_status_t status_ = CREST_OK;
   base::WeakPtrFactory<FilterUpdater> weak_factory_{this};
+};
+
+// The core supplies this once, before the first pages open. Every Space
+// uses the same device preference and the private window inherits it from
+// its original profile. Dictionaries follow the system's language list.
+class DesktopHost::PageSpelling final : public ProfileManagerObserver {
+ public:
+  explicit PageSpelling(bool enabled) : enabled_(enabled) {
+#if BUILDFLAG(IS_WIN)
+    for (const auto& tag : base::i18n::GetUserPreferredUILanguageList()) {
+      std::string language =
+          SpellcheckService::GetSupportedAcceptLanguageCode(std::string(tag.tag_string()));
+      if (!language.empty() && !dictionaries_.contains(language)) {
+        dictionaries_.Append(std::move(language));
+      }
+    }
+#endif
+    auto* manager = g_browser_process->profile_manager();
+    observation_.Observe(manager);
+    for (Profile* profile : manager->GetLoadedProfiles()) {
+      OnProfileAdded(profile);
+    }
+  }
+
+  void OnProfileAdded(Profile* profile) override {
+    if (!profile->IsRegularProfile()) return;
+    PrefService* prefs = profile->GetPrefs();
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckUseSpellingService, false);
+#if BUILDFLAG(IS_WIN)
+    if (!dictionaries_.empty()) {
+      prefs->SetList(spellcheck::prefs::kSpellCheckDictionaries, dictionaries_.Clone());
+    }
+#endif
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckEnable, enabled_);
+  }
+
+  void OnProfileManagerDestroying() override { observation_.Reset(); }
+
+ private:
+  const bool enabled_;
+#if BUILDFLAG(IS_WIN)
+  base::ListValue dictionaries_;
+#endif
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver> observation_{this};
 };
 
 // static
@@ -1399,7 +1489,6 @@ bool DesktopHost::OpenJumpTask(std::string command) {
     if (started_) OpenWindow();
     return started_;
   }
-  // Chromium can replay a startup switch for each of its saved profiles.
   // One pending task opens one Quick Window when Crest's interface is ready.
   pending_quick_window_ = true;
   if (!started_) return false;
@@ -1462,29 +1551,24 @@ bool DesktopHost::OfferJumpTasks(const base::ListValue& choices) {
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
+  // Crest closing its windows to quit has nowhere to open them.
+  if (quitting_) return true;
+  const bool opens_addresses = !urls.empty();
 #if BUILDFLAG(IS_WIN)
   // Each launch carrying links has its own source or clears the previous one.
   // Record it before showing a Crest frame can change the foreground window.
-  if (!urls.empty() && !quitting_) launch_source_ = ForeignForegroundWindow();
+  if (opens_addresses) launch_source_ = ForeignForegroundWindow();
 #endif
-  if (!started_) {
-    // The first launch: the window it is about to open takes them.
-    launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
-    return false;
-  }
-  // Crest closing its windows to quit has nowhere to open them.
-  if (quitting_) return true;
-  const bool routing = HasDeferredBrowser();
-  for (auto& url : urls) {
-    if (!routing || !std::ranges::contains(launch_opens_, url)) launch_opens_.push_back(std::move(url));
-  }
+  for (auto& url : urls) launch_opens_.push_back(std::move(url));
+  // The first launch: the window it is about to open takes them.
+  if (!started_) return false;
   DesktopFrame* frame = BrowsingFrameInUse();
   if (!frame) {
     if (launch_opens_.empty()) OpenWindow();
     else DeferBrowserForLaunch();
     return true;
   }
-  if (urls.empty()) {
+  if (!opens_addresses) {
     // Launching Crest again while it runs brings it forward, as Windows
     // browsers come forward.
     BringForward(frame);
@@ -1755,7 +1839,7 @@ void DesktopHost::RequestExternalApplication(
 
   auto* bridge = BridgeShowing(source);
   auto* page = EngineBinding::Get().PageFor(source);
-  if (!bridge || !page) return;
+  if (!bridge || !bridge->IsJavascriptAllowed() || !page) return;
   const auto pending = external_applications_.find(bridge);
   if (pending != external_applications_.end() && pending->second.page == page->key() &&
       pending->second.navigation == page->navigation_revision() &&
@@ -1876,6 +1960,10 @@ CoreReply DesktopHost::HandoffPage(DesktopBridge* sender, const std::string& pag
 CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   if (!app_) return {CREST_INVALID_HANDLE, {}};
   return core_->Query(app_, query);
+}
+
+void DesktopHost::ConfigurePageSpelling(bool enabled) {
+  if (!page_spelling_) page_spelling_ = std::make_unique<PageSpelling>(enabled);
 }
 
 void DesktopHost::CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished) {
@@ -2058,6 +2146,54 @@ void DesktopHost::PresentPageOutput(const engine::Guid& page_id,
   const bool current = page && page->navigation_generation() == request.navigation &&
       CanReadPageOutput(*page);
   sender->Presentation(current ? bytes : engine::Encode(refused));
+}
+
+void DesktopHost::CaptureFailure(base::WeakPtr<DesktopBridge> sender,
+                                 const std::string& page_id,
+                                 const gfx::Rect& area,
+                                 base::OnceCallback<void(CoreReply)> done) {
+  auto* contents = sender ? sender->web_contents() : nullptr;
+  auto* frame = contents ? FrameForContents(contents) : nullptr;
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  auto* page = frame && !frame->finishing() ? PageOwnedBy(sender.get(), page_id) : nullptr;
+  // This is a composite of the interface. In vault development mode the same
+  // surface can show a credential prompt or a page that has received a fill.
+  if (LoginDevelopmentEnabled() || !page || !view || !view->IsSurfaceAvailableForCopy() ||
+      area.IsEmpty() || !gfx::Rect(view->GetViewBounds().size()).Contains(area)) {
+    std::move(done).Run({CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  view->CopyFromSurface(
+      area, gfx::Size(), base::Seconds(2),
+      base::BindPostTaskToCurrentDefault(base::BindOnce(
+          [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+             uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+             const content::CopyFromSurfaceResult& result) {
+            if (!sender) return;
+            if (!result.has_value() || result->bitmap.drawsNothing()) {
+              std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+              return;
+            }
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+                base::BindOnce(
+                    [](const SkBitmap& bitmap) { return gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, false); },
+                    result->bitmap),
+                base::BindOnce(
+                    [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+                       uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+                       std::optional<std::vector<uint8_t>> png) {
+                      if (!sender) return;
+                      auto* page = host->PageOwnedBy(sender.get(), page_id);
+                      if (!page || page->navigation_generation() != navigation || !png) {
+                        std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+                        return;
+                      }
+                      std::move(done).Run({CREST_OK, std::move(*png)});
+                    },
+                    base::Unretained(host), std::move(sender), std::move(page_id), navigation, std::move(done)));
+          },
+          base::Unretained(this), std::move(sender), page_id, page->navigation_generation(), std::move(done))));
 }
 
 std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
@@ -2495,6 +2631,17 @@ bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
 }
 
+void DesktopHost::ReplaceEngineAutofillPage(content::WebContents* contents) {
+  auto* page = EngineBinding::Get().PageFor(contents);
+  if (!page || page->is_private()) return;
+  auto* frame = FrameFor(page->window());
+  if (!frame || frame->kind() != WindowKind::kBrowser) return;
+  if (auto* bridge = BridgeFor(frame)) {
+    const auto& previous = contents->GetLastCommittedURL();
+    bridge->ReplaceEngineAutofillPage(page->key(), previous.is_empty() || previous.IsAboutBlank());
+  }
+}
+
 uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   const auto* frame = FrameFor(window);
   if (!LoginManagementEnabled() || !app_ || !frame || frame->finishing() ||
@@ -2627,7 +2774,8 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
          int32_t user_index, const uint8_t* user, size_t user_size,
          int32_t secret_index, const uint8_t* secret, size_t secret_size,
-         const int32_t* generated_fields, size_t generated_count) -> crest_status_t {
+         const int32_t* generated_fields, size_t generated_count,
+         const uint8_t* id, const uint8_t* owner, int64_t revision) -> crest_status_t {
         auto& target = *static_cast<Delivery*>(context);
         base::ListValue arguments;
         arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
@@ -2645,10 +2793,17 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
           }
         }
         arguments.Append(std::move(generated));
+        std::optional<LoginFillRevision> fill_revision;
+        if (id && owner && revision > 0) {
+          fill_revision = LoginFillRevision{.id = {}, .owner = {}, .revision = revision};
+          base::span(fill_revision->id).copy_from(UNSAFE_BUFFERS(base::span(id, 16u)));
+          base::span(fill_revision->owner).copy_from(UNSAFE_BUFFERS(base::span(owner, 16u)));
+        }
         const bool accepted = target.host->EvaluateLogin(
             *target.page, target.frame,
             "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
-                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
+                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;",
+            std::nullopt, fill_revision);
         if (accepted) {
           FilledLoginDocument::CreateForCurrentDocument(
               target.page->web_contents()->GetPrimaryMainFrame());
@@ -2668,7 +2823,8 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
 bool DesktopHost::EvaluateLogin(EnginePage& page,
                                 const engine::ContentFrame& frame,
                                 std::string source,
-                                std::optional<engine::Guid> save_choice) {
+                                std::optional<engine::Guid> save_choice,
+                                std::optional<LoginFillRevision> fill_revision) {
   const auto* owner = LoginFrame(page, BridgeShowing(page.web_contents()));
   if (!owner || !MatchesMainDocument(page.web_contents(), frame)) {
     return false;
@@ -2687,8 +2843,9 @@ bool DesktopHost::EvaluateLogin(EnginePage& page,
 #endif
   if (accepted) {
     login_replies_.emplace(
-        *evaluation, LoginEvaluation{owner->window(), page.id(), frame.id,
-                                     page.navigation_generation(), save_choice});
+        *evaluation, LoginEvaluation{owner->window(), page.id(), frame,
+                                     page.navigation_generation(), save_choice,
+                                     fill_revision});
   }
   return accepted;
 }
@@ -2705,18 +2862,30 @@ void DesktopHost::SettleLogin(const engine::ContentScriptEvaluated& result) {
   if (!sender || result.page_id != evaluation.page) {
     return;
   }
+  const auto session = login_windows_.find(evaluation.window);
   if (!evaluation.save_choice) {
-    if (result.json != "true") {
+    auto* page = EngineBinding::Get().Find(GuidText(evaluation.page));
+    if (!page || !LoginFrame(*page, sender) ||
+        page->navigation_generation() != evaluation.navigation ||
+        !MatchesMainDocument(page->web_contents(), evaluation.frame)) {
+      return;
+    }
+    if (result.json == "true") {
+      if (evaluation.fill_revision && session != login_windows_.end()) {
+        core_->ConfirmLoginFill(session->second.handle,
+                                LoginContext(evaluation.page, evaluation.frame, false),
+                                *evaluation.fill_revision);
+      }
+    } else {
       sender->Notice("The form changed before Crest could fill it.", "confirmation");
     }
     return;
   }
-  const auto session = login_windows_.find(evaluation.window);
   if (session == login_windows_.end() || !session->second.validating_save) {
     return;
   }
   const auto& current = session->second;
-  if (current.page != evaluation.page || current.frame.id != evaluation.document ||
+  if (current.page != evaluation.page || current.frame.id != evaluation.frame.id ||
       current.navigation != evaluation.navigation || result.json != "true") {
     ClearLogin(sender, LoginLifecycle::kClear);
     return;
@@ -2751,6 +2920,15 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   }
   DesktopPeekSource::CreateForWebContents(contents);
   DesktopPictureInPicture::CreateForWebContents(contents);
+  content::SetCrestSurfaceHistorySwipe(
+      contents, base::BindRepeating([](content::WebContents* source,
+                                      float progress, bool complete) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->HistorySwipe(page->key(), progress, complete);
+        }
+      }));
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);
@@ -3090,25 +3268,19 @@ bool DesktopHost::OpenSidePanel(DesktopBridge* sender,
   auto* browser = EngineBinding::Get().Browsers().Holding(contents);
   const auto* extension = browser ? EngineExtensions::SidePanelExtension(contents, extension_id) : nullptr;
   if (!extension) return false;
-  const auto tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
   auto* service = extensions::SidePanelService::Get(browser->GetProfile());
-  const auto options = service->GetOptions(*extension, tab_id);
-  if (!options.path || options.path->empty() || options.enabled == false) return false;
-  const GURL url = extension->ResolveExtensionURL(*options.path);
+  const GURL url = SidePanel::ResolveURL(*service, *extension, *contents);
   if (!url.is_valid() || url.host() != extension_id) return false;
 
   const auto existing = side_panels_.find(page->key());
-  if (existing != side_panels_.end() && !existing->second->is_dismissing() &&
-      existing->second->extension() == extension_id) {
-    return true;
-  }
+  if (existing != side_panels_.end() && existing->second->Shows(url)) return true;
   auto* tab = browser->tab_strip_model()->GetTabForWebContents(contents);
   if (!tab) return false;
   // Resolve the backing Browser through its tab, which may move to a new window.
   auto host = extensions::ExtensionViewHostFactory::CreateSidePanelHost(*extension, url, nullptr, tab);
   if (!host) return false;
   side_panels_[page->key()] = std::make_unique<SidePanel>(
-      contents, std::move(host), extension_id, extension->name(),
+      contents, *service, std::move(host), extension_id, extension->name(),
       base::BindRepeating(&DesktopHost::DismissSidePanel, base::Unretained(this), page->key()));
   SidePanelChanged(*page);
   return true;
@@ -3188,11 +3360,8 @@ bool IsEnabled() {
 
 bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, const base::FilePath& cur_dir) {
   DesktopHost& host = DesktopHost::Get();
-  // Profile restore can start with a copy that omits the launch's addresses.
-  // Crest's first frame belongs to the process launch, not that profile.
-  const auto& launch = host.started() ? command_line : *base::CommandLine::ForCurrentProcess();
 #if BUILDFLAG(IS_WIN)
-  auto task = launch.GetSwitchValueASCII(kJumpTaskSwitch);
+  auto task = command_line.GetSwitchValueASCII(kJumpTaskSwitch);
   if (IsJumpTask(task)) return host.OpenJumpTask(std::move(task));
 #endif
   // Chromium reads the links and documents as it reads its own launches:
@@ -3200,14 +3369,66 @@ bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, con
   // against the folder the launch ran in. A tab only an unregistered direct
   // launch scheme would bring is no launch of Crest's.
   std::vector<std::string> urls;
-  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(launch, cur_dir, profile)) {
+  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(command_line, cur_dir, profile)) {
     if (tab.url.is_valid() && !tab.is_untrusted_launch) urls.push_back(tab.url.spec());
   }
   return host.OpenLaunch(std::move(urls));
 }
 
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+// These engine URLs belong to Crest's Space-scoped Passwords settings, as in
+// BrowserPage on the Mac. Diagnostic pages likewise stay out of Crest.
+class EngineAutofillPageThrottle final : public content::NavigationThrottle {
+ public:
+  explicit EngineAutofillPageThrottle(content::NavigationThrottleRegistry& registry)
+      : NavigationThrottle(registry) {}
+
+  const char* GetNameForLogging() override { return "CrestEngineAutofillPageThrottle"; }
+  ThrottleCheckResult WillStartRequest() override { return CheckDestination(); }
+  ThrottleCheckResult WillRedirectRequest() override { return CheckDestination(); }
+
+ private:
+  static bool IsManagerPage(const GURL& url) {
+    if (url.host() == password_manager::kChromeUIPasswordManagerHost) return true;
+    if (url.host() != chrome::kChromeUISettingsHost) return false;
+    const auto section = url.path().substr(0, url.path().find('/', 1));
+    return section == "/passwords" || section == "/autofill" ||
+           section == "/payments" || section == "/addresses" ||
+           section == "/contactInfo" || section == "/passkeys" ||
+           section == "/enhancedAutofill" || section == "/identityDocs" ||
+           section == "/travel" || section == "/shopping";
+  }
+
+  ThrottleCheckResult CheckDestination() {
+    auto* navigation = navigation_handle();
+    const auto& url = navigation->GetURL();
+    if (!url.SchemeIs(content::kChromeUIScheme)) return PROCEED;
+    if (url.host() == chrome::kChromeUIAutofillInternalsHost ||
+        url.host() == chrome::kChromeUIAutofillMlInternalsHost ||
+        url.host() == chrome::kChromeUIPasswordManagerInternalsHost) {
+      return CANCEL_AND_IGNORE;
+    }
+    if (!IsManagerPage(url)) return PROCEED;
+
+    if (navigation->IsInPrimaryMainFrame())
+      DesktopHost::Get().ReplaceEngineAutofillPage(navigation->GetWebContents());
+    // The current document stays in place, like going back from the manager
+    // on the Mac, and the engine's manager never commits to the card.
+    return CANCEL_AND_IGNORE;
+  }
+};
+
+}  // namespace
+#endif
+
 void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {
-  if (IsEnabled()) registry.AddThrottle(EngineBinding::LinkThrottle(registry));
+  if (!IsEnabled()) return;
+#if BUILDFLAG(IS_WIN)
+  registry.AddThrottle(std::make_unique<EngineAutofillPageThrottle>(registry));
+#endif
+  registry.AddThrottle(EngineBinding::LinkThrottle(registry));
 }
 
 // A page the core asked whether it may close answers the core.

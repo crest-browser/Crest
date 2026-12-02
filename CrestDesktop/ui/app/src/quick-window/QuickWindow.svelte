@@ -11,7 +11,6 @@
     import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
-    import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
@@ -121,27 +120,26 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if !model.failureReplacesPage && model.pageId}
+        {#if model.pageId}
             {#key model.pageId}
                 <DeveloperPage
                     {session}
                     pageId={model.pageId}
                     active={true}
-                    showsFailure={!!model.failure}
+                    failure={model.failure}
                     commands={model}
                     menus={model.menus}
                 >
                     {#snippet surface(fixedViewport)}
-                        <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
+                        {#if !model.failureReplacesPage}
+                            <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
+                        {/if}
                     {/snippet}
                 </DeveloperPage>
             {/key}
         {/if}
         {#if model.still.image}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
-        {/if}
-        {#if model.failure}
-            <PageFailureView subject={model.failure} passive={false} />
         {/if}
         {#if model.shareSources.offer}
             {#key model.shareSources.offer.shareId}

@@ -145,6 +145,20 @@ export class SpaceCardModel {
             : null;
     });
 
+    /** A live failed navigation still has its developer toolbar and page surface on the Mac. */
+    public readonly developerFailure = $derived.by(() => {
+        const { host, passive } = this.source;
+        const page = this.page;
+        const subject = this.failure;
+        return host.session.shell &&
+            !passive &&
+            !this.isMirrored &&
+            page?.phase === PagePhase.live &&
+            subject instanceof NavigationFailureSubject
+            ? { pageId: page.id, subject }
+            : null;
+    });
+
     /** Whether the failure takes the place of a document or is drawn over it. */
     public get failureReplacesPage(): boolean {
         const failure = this.failure?.failure;

@@ -276,6 +276,8 @@ class DesktopHost : public EngineBinding::Shell {
                         const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
   void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
+  // Applies the core's launch preference before a window opens pages.
+  void ConfigurePageSpelling(bool enabled);
   // Registers Chromium's binding with the app, once, with the registration
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
@@ -311,6 +313,7 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetExternalApplication(DesktopBridge* sender);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
+  void ReplaceEngineAutofillPage(content::WebContents* contents);
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
   uint64_t LoginManagementSession(const std::string& window);
@@ -337,6 +340,9 @@ class DesktopHost : public EngineBinding::Shell {
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
   std::string InspectorSurface(DesktopBridge* sender, const std::string& page);
+  // Captures the part of this interface that shows the page's navigation failure.
+  void CaptureFailure(base::WeakPtr<DesktopBridge> sender, const std::string& page,
+                      const gfx::Rect& area, base::OnceCallback<void(CoreReply)> done);
   base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
   bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
   void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
@@ -423,7 +429,8 @@ class DesktopHost : public EngineBinding::Shell {
   bool EvaluateLogin(EnginePage& page,
                      const engine::ContentFrame& frame,
                      std::string source,
-                     std::optional<engine::Guid> save_choice = std::nullopt);
+                     std::optional<engine::Guid> save_choice = std::nullopt,
+                     std::optional<LoginFillRevision> fill_revision = std::nullopt);
   crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
   void SettleLogin(const engine::ContentScriptEvaluated& result);
   void HoldLoginKeys(const engine::Guid& page,
@@ -433,6 +440,7 @@ class DesktopHost : public EngineBinding::Shell {
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   class FilterUpdater;
+  class PageSpelling;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
   // The private window, while it is open.
@@ -482,6 +490,7 @@ class DesktopHost : public EngineBinding::Shell {
   raw_ptr<Profile> interface_profile_ = nullptr;
   std::unique_ptr<CoreLibrary> core_;
   std::unique_ptr<FilterUpdater> filter_updater_;
+  std::unique_ptr<PageSpelling> page_spelling_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
   struct PendingPageOutput {
@@ -516,9 +525,10 @@ class DesktopHost : public EngineBinding::Shell {
   struct LoginEvaluation {
     std::string window;
     engine::Guid page;
-    std::string document;
+    engine::ContentFrame frame;
     uint64_t navigation;
     std::optional<engine::Guid> save_choice;
+    std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
   base::FilePath login_test_root_;

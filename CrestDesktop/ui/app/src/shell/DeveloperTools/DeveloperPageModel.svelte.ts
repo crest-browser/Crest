@@ -23,6 +23,8 @@ import {
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
 import { CoreMenuPresenter, type MenuCommandContext } from "../ContextMenu/CoreMenuPresenter";
+import { PageExportFormat } from "../PageExportFormat";
+import { PageExports } from "../PageExports";
 import { PageFullscreen } from "../PageFullscreen";
 import { DeveloperInspector } from "./DeveloperInspector.svelte";
 import type { DeveloperPageState } from "./DeveloperPageState.svelte";
@@ -72,6 +74,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     public height = $state("");
     public viewportAnchor = $state<HTMLButtonElement>();
     public editingViewport = $state(false);
+    public failureElement = $state<HTMLElement>();
     public siteAnchor = $state<HTMLButtonElement>();
     public permissionsExpanded = $state(true);
     public availableWidth = $state(0);
@@ -372,6 +375,37 @@ export class DeveloperPageModel implements MenuCommandContext {
     // #endregion
 
     // #region Actions - Capture
+
+    /** Captures the view Crest drew on a failure, or asks the engine for the whole document. */
+    public async fullPageImage(width = 0): Promise<Uint8Array> {
+        const { core, shell } = this.session;
+        if (!this.source.showsFailure)
+            return PageExports.shared.export(core, this.pageId, PageExportFormat.png.exportFormat, width);
+
+        const failure = this.page?.live.failure;
+        const element = this.failureElement;
+        if (!shell || !failure || !element) throw new Error("The page failure is unavailable.");
+        // Let the capture menu leave and the compositor publish the cleared frame.
+        await this.menus.layer.waitForDismissal();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        if (!this.isCurrent || this.menus.showsMenu || this.page?.live.failure !== failure || !element.isConnected)
+            throw new Error("The page failure changed before capture.");
+        const bounds = element.getBoundingClientRect();
+        const image = await shell.captureFailure(this.pageId, bounds);
+        const current = element.getBoundingClientRect();
+        if (
+            !this.isCurrent ||
+            this.menus.showsMenu ||
+            this.page?.live.failure !== failure ||
+            !element.isConnected ||
+            bounds.x !== current.x ||
+            bounds.y !== current.y ||
+            bounds.width !== current.width ||
+            bounds.height !== current.height
+        )
+            throw new Error("The page failure changed during capture.");
+        return image;
+    }
 
     public openCapture(button: HTMLButtonElement): void {
         this.menus.openBelow(

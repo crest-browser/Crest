@@ -17,6 +17,7 @@ import type {
     ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellHistorySwipe,
     ShellLinkBounds,
     ShellLinkPull,
     ShellLoginOffer,
@@ -37,6 +38,7 @@ import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
 import { ShellWindowKind } from "./ShellWindowKind";
+import type { ShellWindowMaterial } from "./ShellWindowMaterial";
 
 // #region Types
 
@@ -122,6 +124,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
+    public onReplaceEngineAutofillPage: ((page: string, empty: boolean) => void) | undefined;
     public onLoginKey: ((action: string) => void) | undefined;
 
     /** The batch a wake drained: what the core changed on its own. */
@@ -135,6 +138,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** A page's engine reports the factor it shows. */
     public onLinkPull?: (report: ShellLinkPull) => void;
+    /** A history swipe was offered by the page surface. */
+    public onHistorySwipe?: (report: ShellHistorySwipe) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
     public onSidePanelsChanged?: () => void;
@@ -397,6 +402,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async inspectorSurface(pageId: string, signal: AbortSignal): Promise<string> {
         const reply = await this.channel.callOne(ShellRequest.inspectorSurface, pageId, signal);
         return this.channel.decodeText(reply.bytes);
+    }
+
+    /** Supplies the core's device-wide spelling preference before the first pages open. */
+    public async configurePageSpelling(enabled: boolean): Promise<void> {
+        const reply = await this.channel.callOne(ShellRequest.configurePageSpelling, enabled);
+        if (!ReplyStatus.from(reply.status).isOk) throw new Error("Crest could not configure page spelling.");
     }
 
     /** Reads a live page's factor and starts receiving its future engine zoom changes. */
@@ -692,6 +703,20 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.copy, text);
     }
 
+    /** Captures the interface's failure view, bounded in the window's viewport coordinates. */
+    public async captureFailure(pageId: string, bounds: DOMRectReadOnly): Promise<Uint8Array> {
+        const request = ShellRequest.captureFailure;
+        const reply = await this.channel.callMany(request, [
+            pageId,
+            String(Math.ceil(bounds.left)),
+            String(Math.ceil(bounds.top)),
+            String(Math.floor(bounds.right)),
+            String(Math.floor(bounds.bottom)),
+        ]);
+        ReplyStatus.from(reply.status).verifyOk(reply, request.name);
+        return reply.bytes;
+    }
+
     /** Writes PNG bytes to the system clipboard from the privileged WebUI. */
     public async copyImage(image: Promise<Uint8Array>): Promise<void> {
         const png = "image/png";
@@ -798,6 +823,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public openBlankWindow(spaceId: string, profileId: string): Promise<CoreReply> {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
+    }
+
+    /** Asks the shell to draw the window's backdrop when the system can. */
+    public async setWindowMaterial(backdrop: ShellWindowMaterial, dark: boolean): Promise<void> {
+        await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.material.name,
+            backdrop.name,
+            dark ? "dark" : "light",
+        ]);
     }
 
     public async setLinkPullPreference(enabled: boolean): Promise<void> {
@@ -1055,6 +1089,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.onLinkPull?.(report);
     }
 
+    /** Delivers a history swipe to the window that embeds its source. */
+    public deliverHistorySwipe(report: ShellHistorySwipe): void {
+        this.onHistorySwipe?.(report);
+    }
+
     public deliverSidePanelsChanged(): void {
         this.onSidePanelsChanged?.();
     }
@@ -1139,6 +1178,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Receives a redacted offer already authorized for this window by the host. */
     public deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void {
         this.onLoginOffer?.(page, zoom, offer);
+    }
+
+    public deliverReplaceEngineAutofillPage(page: string, empty: boolean): void {
+        this.onReplaceEngineAutofillPage?.(page, empty);
     }
 
     public deliverLoginKey(action: string): void {

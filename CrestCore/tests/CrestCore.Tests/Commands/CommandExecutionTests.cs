@@ -27,19 +27,28 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
-    [InlineData("windows", true, true)]
-    [InlineData("windows", false, false)]
-    [InlineData("mobile", true, false)]
-    public void DeveloperCaptureRequiresPlatformAndEngineSupport(string platform, bool engineCaptures, bool canCapture) {
+    [InlineData("windows", true, false, true)]
+    [InlineData("windows", false, false, false)]
+    [InlineData("mobile", true, false, false)]
+    [InlineData("windows", true, true, true)]
+    [InlineData("windows", false, true, false)]
+    [InlineData("mobile", true, true, false)]
+    public void DeveloperCaptureRequiresPlatformAndEngineSupport(string platform, bool engineCaptures,
+        bool showsFailure, bool canCapture) {
         var session = SavedSession().Document["session"]!;
         using var device = new TestDevice(session, platform: DevicePlatform.Named(platform));
         device.Register(EngineKind.Chromium, engineCaptures ? [EngineCapability.FullPageCapture] : []);
         var spaceId = SpaceId(session["spaces"]![0]!);
         var tabId = TabId(session["spaces"]![0]!, 0);
         var window = device.Open(spaceId, (spaceId, tabId));
-        var pageId = device.ShowPage(window, spaceId, tabId,
-            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
-        var context = ContextFor(window, pageId);
+        const string address = "https://example.com/";
+        var pageId = device.ShowPage(window, spaceId, tabId, new PageSnapshot(showsFailure ? null : address, null,
+            "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        if (showsFailure) {
+            device.Report(new NavigationFailed(pageId,
+                new PageFailure(NavigationError.CannotFindServer, address, ReplacedDocument: true, "net", -105)));
+        }
+        var context = ContextFor(window, pageId, pageFacts: new CommandPageFacts(HasDocument: !showsFailure));
 
         var rows = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: true)).Rows.OfType<MenuActionRow>();
         Assert.Equal(canCapture, rows.Any(row => row.IsEnabled));

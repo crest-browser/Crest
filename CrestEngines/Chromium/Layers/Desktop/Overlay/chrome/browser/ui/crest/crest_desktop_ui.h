@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_message_handler.h"
 #include "content/public/browser/webui_config.h"
@@ -159,7 +160,8 @@ class CrestDesktopUI : public content::WebUIController {
 // shows the session's folder ("showSavedFiles").
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
-                      public content::RenderWidgetHostObserver {
+                      public content::RenderWidgetHostObserver,
+                      public content::WebContentsObserver {
  public:
   DesktopBridge();
   DesktopBridge(const DesktopBridge&) = delete;
@@ -192,6 +194,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
   void RunCommand(const std::string& command);
+  void ReplaceEngineAutofillPage(const std::string& page, bool empty);
+  void HistorySwipe(const std::string& page, float progress, bool complete);
   void PageKept(const std::string& command);
   // The window was asked to close, for `reason` (CloseReasonName); `stack`
   // is the windows' identities, front first, and `pages` the pages it shows.
@@ -218,6 +222,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void RegisterMessages() override;
   void OnJavascriptAllowed() override;
   void OnJavascriptDisallowed() override;
+  void PrimaryPageWillBeDeactivated(content::Page&) override;
 
   // content::RenderWidgetHost::InputEventObserver:
   void OnInputEvent(const content::RenderWidgetHost& host,
@@ -356,6 +361,9 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
   bool password_action_pending_ = false;
+  // The native password panel can finish after its interface has reloaded.
+  base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
+  // Invalidated when the current interface document can no longer receive replies.
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

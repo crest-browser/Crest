@@ -13,6 +13,7 @@ struct PinnedTabTile: View {
     let renameTab: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
 
     private var context: BrowserSidebarListContext? { grid.context }
@@ -70,7 +71,7 @@ struct PinnedTabTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .browserTabPreviewAccessibility(tab)
         // The tab's preview card names it where the window shows one.
-        .help(showsPreviews ? "" : tab.shownTitle)
+        .help(isLocked || showsPreviews ? "" : tab.shownTitle)
         .browserTabPreviewSource(.tab(tab), in: context)
         .modifier(
             BrowserTabSelectionAccessibility(

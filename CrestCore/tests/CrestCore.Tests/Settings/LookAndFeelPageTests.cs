@@ -124,7 +124,10 @@ public sealed partial class BrowserContractsTests {
         ], SettingsPage(device, SettingsDestination.LookAndFeel));
         AssertLayout([
             (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
-            (SettingsSection.Window, [SettingsItem.WindowBorderWidth, SettingsItem.DarkSpaceDimming, SettingsItem.SidebarRevealWidth]),
+            (SettingsSection.Window, [
+                SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone, SettingsItem.DarkSpaceDimming,
+                SettingsItem.SidebarRevealWidth
+            ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
                 SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,

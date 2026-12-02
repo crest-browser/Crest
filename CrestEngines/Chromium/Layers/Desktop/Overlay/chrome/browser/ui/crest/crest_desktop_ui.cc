@@ -548,11 +548,23 @@ DesktopBridge::~DesktopBridge() {
 }
 
 void DesktopBridge::OnJavascriptAllowed() {
-  content::RenderFrameHost* frame = web_ui()->GetWebContents()->GetPrimaryMainFrame();
+  auto* contents = web_ui()->GetWebContents();
+  Observe(contents);
+  content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
   ObserveWidget(frame ? frame->GetRenderWidgetHost() : nullptr);
 }
 
+void DesktopBridge::PrimaryPageWillBeDeactivated(content::Page&) {
+  // A reload can replace the document while keeping this WebUI alive.
+  DisallowJavascript();
+}
+
 void DesktopBridge::OnJavascriptDisallowed() {
+  Observe(nullptr);
+  // Request IDs belong to the document that sent them and can recur on reload.
+  weak_factory_.InvalidateWeakPtrs();
+  menu_.reset();
+  fetches_.clear();
   ObserveWidget(nullptr);
   receives_addresses_ = false;
   receives_taskbar_commands_ = false;
@@ -656,6 +668,28 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     ChooseFolder(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3));
     return;
   }
+  if (op == "captureFailure") {
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    if (!base::StringToInt(StringAt(arguments, 3), &left) ||
+        !base::StringToInt(StringAt(arguments, 4), &top) ||
+        !base::StringToInt(StringAt(arguments, 5), &right) ||
+        !base::StringToInt(StringAt(arguments, 6), &bottom) ||
+        left < 0 || top < 0 || right <= left || bottom <= top) {
+      Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    DesktopHost::Get().CaptureFailure(
+        weak_factory_.GetWeakPtr(), StringAt(arguments, 2), gfx::Rect(left, top, right - left, bottom - top),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, CoreReply reply) {
+              if (bridge) bridge->Reply(id, reply);
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "readClipboardText") {
     ReadClipboardText(arguments[0].Clone());
     return;
@@ -696,12 +730,12 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     DesktopHost::Get().ManageLogins(
         this, match->second, StringAt(arguments, 3),
         base::BindOnce(
-            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
-              if (!bridge) return;
-              bridge->password_action_pending_ = false;
-              bridge->Reply(id, {status, {}});
+            [](base::WeakPtr<DesktopBridge> bridge, base::WeakPtr<DesktopBridge> requester,
+               base::Value id, crest_status_t status) {
+              if (bridge) bridge->password_action_pending_ = false;
+              if (requester) requester->Reply(id, {status, {}});
             },
-            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+            lifetime_factory_.GetWeakPtr(), weak_factory_.GetWeakPtr(), arguments[0].Clone()));
     return;
   }
   if (op == "updateReport") {
@@ -715,7 +749,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   if (op == "checkFilterLists") {
     DesktopHost::Get().CheckFilterLists(base::BindOnce(
         [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
-          if (bridge && bridge->IsJavascriptAllowed()) bridge->Reply(id, {status, {}});
+          if (bridge) bridge->Reply(id, {status, {}});
         },
         weak_factory_.GetWeakPtr(), arguments[0].Clone()));
     return;
@@ -1495,6 +1529,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     host.CloseSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3));
     return {CREST_OK, {}};
   }
+  if (op == "configurePageSpelling") {
+    const auto enabled = arguments.size() > 2 ? arguments[2].GetIfBool() : std::nullopt;
+    if (!enabled.has_value()) return {CREST_INVALID_ARGUMENT, {}};
+    host.ConfigurePageSpelling(*enabled);
+    return {CREST_OK, {}};
+  }
   if (op == "pageZoom") {
     const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
     return Text(factor ? base::NumberToString(*factor) : "null");
@@ -1672,6 +1712,13 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       base::DictValue answer;
       if (target) answer.Set("window", target->window());
       return Text(base::WriteJson(answer).value_or("{}"));
+    } else if (frame && action == "windowMaterial") {
+      const std::string material = StringAt(arguments, 3);
+      const std::string tone = StringAt(arguments, 4);
+      if ((material != "acrylic" && material != "mica") || (tone != "dark" && tone != "light"))
+        return {CREST_INVALID_ARGUMENT, {}};
+      frame->SetWindowMaterial(material == "acrylic" ? WindowMaterial::kAcrylic : WindowMaterial::kMica,
+                               tone == "dark");
     } else if (frame && action == "linkPullPreference") {
       frame->SetLinkPullPreference(StringAt(arguments, 3) == "true");
     } else if (frame && action == "discardTabDrop") {
@@ -1806,9 +1853,21 @@ void DesktopBridge::WindowState(const base::DictValue& state) {
   CallJavascriptFunction("crestWindowState", base::Value(state.Clone()));
 }
 
+void DesktopBridge::HistorySwipe(const std::string& page, float progress,
+                                 bool complete) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestHistorySwipe", base::Value(page),
+                         base::Value(static_cast<double>(progress)), base::Value(complete));
+}
+
 void DesktopBridge::RunCommand(const std::string& command) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestShortcut", base::Value(command));
+}
+
+void DesktopBridge::ReplaceEngineAutofillPage(const std::string& page, bool empty) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestReplaceEngineAutofillPage", base::Value(page), base::Value(empty));
 }
 
 void DesktopBridge::PageKept(const std::string& command) {

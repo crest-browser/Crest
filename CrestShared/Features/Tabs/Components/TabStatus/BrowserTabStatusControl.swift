@@ -12,10 +12,11 @@ struct BrowserTabStatusControl<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
 
     var body: some View {
         control
-            .help(Text(mark.title))
+            .help(isLocked ? Text(verbatim: "") : Text(mark.title))
             .animation(
                 CrestMotion.contentState.unlessReducingMotion(reduceMotion),
                 value: mark

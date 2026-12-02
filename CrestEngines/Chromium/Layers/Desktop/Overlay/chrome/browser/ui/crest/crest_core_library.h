@@ -22,11 +22,19 @@ struct CoreReply {
   std::vector<uint8_t> bytes;
 };
 
+// The version of the saved login delivered to the renderer.
+struct LoginFillRevision {
+  engine::Guid id;
+  engine::Guid owner;
+  int64_t revision;
+};
+
 // A synchronous native recipient of the chosen form and UTF-8 field values.
 // The byte spans belong to the core and are valid only during the call.
 using LoginFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
-    int32_t, const uint8_t*, size_t, const int32_t*, size_t);
+    int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
+    const uint8_t*, int64_t);
 
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
 
@@ -74,6 +82,9 @@ class CoreLibrary {
                             const engine::Guid& choice,
                             void* sink_context,
                             LoginFillSink sink);
+  void ConfirmLoginFill(uint64_t login,
+                        const engine::Bytes& context,
+                        const LoginFillRevision& version);
   void UpdateLogin(uint64_t login, LoginLifecycle change);
   bool HasLoginManagement() const;
   std::optional<std::string> LoginUnlockName(uint64_t login, const engine::Guid& space,
@@ -138,6 +149,8 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_choose_)(uint64_t, const uint8_t*, size_t,
                                            const uint8_t*, void*,
                                            LoginFillSink) = nullptr;
+  crest_status_t(CREST_CALL* login_confirm_fill_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, const uint8_t*, int64_t) = nullptr;
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
   crest_status_t(CREST_CALL* login_unlock_name_)(
       uint64_t, const uint8_t*, const uint8_t*, crest_buffer_t*) = nullptr;

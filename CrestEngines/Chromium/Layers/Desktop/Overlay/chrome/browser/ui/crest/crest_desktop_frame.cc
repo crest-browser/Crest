@@ -41,12 +41,15 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include <dwmapi.h>
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include "base/win/win_util.h"
 #include "base/win/windows_version.h"
 #include "chrome/install_static/install_util.h"
 #include "ui/base/win/shell.h"
+#include "ui/native_theme/os_settings_provider.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_win.h"
 #include "ui/views/win/hwnd_util.h"
@@ -166,6 +169,43 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     return DesktopWindowTreeHostWin::PreHandleMSG(message, w_param, l_param, result);
   }
 
+  void SetWindowMaterial(WindowMaterial material, bool dark,
+                         base::RepeatingClosure changed) {
+    const bool first_request = !material_.has_value();
+    material_ = material;
+    material_dark_ = dark;
+    if (first_request) {
+      material_changed_ = std::move(changed);
+      material_settings_ = ui::OsSettingsProvider::RegisterOsSettingsChangedCallback(
+          base::BindRepeating(&DesktopTreeHost::OnMaterialSettingsChanged,
+                              base::Unretained(this)));
+    }
+    RefreshMaterial();
+  }
+
+  bool has_window_material() const { return material_visible_; }
+
+  void OnActiveWindowChanged(bool active) override {
+    DesktopWindowTreeHostWin::OnActiveWindowChanged(active);
+    RefreshMaterial();
+  }
+
+  void HandleDisplayChange() override {
+    DesktopWindowTreeHostWin::HandleDisplayChange();
+    RefreshMaterial();
+  }
+
+  void SetFullscreen(bool fullscreen, int64_t target_display_id) override {
+    auto weak = GetWeakPtr();
+    DesktopWindowTreeHostWin::SetFullscreen(fullscreen, target_display_id);
+    if (weak) RefreshMaterial();
+  }
+
+  void SetBackgroundColor(SkColor color) override {
+    DesktopWindowTreeHostWin::SetBackgroundColor(color);
+    if (material_visible_) ApplyMaterialTone();
+  }
+
   void SetDownloadProgress(bool transferring, std::optional<int> percent) {
     if (progress_applied_ && transferring_ == transferring && progress_ == percent) return;
     transferring_ = transferring;
@@ -193,6 +233,44 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   }
 
  private:
+  void OnMaterialSettingsChanged(bool force_notify) { RefreshMaterial(); }
+
+  void ApplyMaterialTone() {
+    const BOOL dark = material_dark_;
+    ::DwmSetWindowAttribute(GetHWND(), DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+  }
+
+  void RefreshMaterial() {
+    if (!material_ || !GetHWND() ||
+        base::win::GetVersion() < base::win::Version::WIN11_22H2) {
+      return;
+    }
+    const auto& settings = ui::OsSettingsProvider::Get();
+    const bool available = !IsFullscreen() && !base::win::IsCurrentSessionRemote() &&
+                           !settings.ForcedColorsActive() && !settings.PrefersReducedTransparency();
+    const auto backdrop = !available ? DWMSBT_NONE
+                          : *material_ == WindowMaterial::kAcrylic ? DWMSBT_TRANSIENTWINDOW
+                                                                 : DWMSBT_MAINWINDOW;
+    if (backdrop != DWMSBT_NONE) ApplyMaterialTone();
+    if (applied_backdrop_ == backdrop) return;
+
+    const int margin = available ? -1 : 0;
+    const MARGINS margins = {margin, margin, margin, margin};
+    const bool visible = SUCCEEDED(::DwmSetWindowAttribute(GetHWND(), DWMWA_SYSTEMBACKDROP_TYPE,
+                                                          &backdrop, sizeof(backdrop))) &&
+                         SUCCEEDED(::DwmExtendFrameIntoClientArea(GetHWND(), &margins)) && available;
+    if (available && !visible) {
+      const auto none = DWMSBT_NONE;
+      const MARGINS opaque = {};
+      ::DwmSetWindowAttribute(GetHWND(), DWMWA_SYSTEMBACKDROP_TYPE, &none, sizeof(none));
+      ::DwmExtendFrameIntoClientArea(GetHWND(), &opaque);
+    }
+    applied_backdrop_ = visible ? backdrop : DWMSBT_NONE;
+    if (material_visible_ == visible) return;
+    material_visible_ = visible;
+    material_changed_.Run();
+  }
+
   static UINT TaskbarButtonCreated() {
     static const UINT message = ::RegisterWindowMessage(L"TaskbarButtonCreated");
     return message;
@@ -223,6 +301,12 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
            SUCCEEDED(taskbar->SetProgressValue(GetHWND(), *progress_, 100));
   }
 
+  std::optional<WindowMaterial> material_;
+  std::optional<DWM_SYSTEMBACKDROP_TYPE> applied_backdrop_;
+  bool material_dark_ = false;
+  bool material_visible_ = false;
+  base::RepeatingClosure material_changed_;
+  base::CallbackListSubscription material_settings_;
   bool taskbar_ready_ = false;
   bool maximize_pressed_ = false;
   bool transferring_ = false;
@@ -379,6 +463,11 @@ DesktopFrame::DesktopFrame(std::string window,
   content::WebContents* contents = web_view->GetWebContents();
   contents->SetDelegate(this);
   contents->SetSupportsDraggableRegions(true);
+#if BUILDFLAG(IS_WIN)
+  // The interface supplies an opaque canvas until the frame reports a backdrop.
+  // Only this document can show through to DWM; embedded pages keep their own base.
+  contents->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
+#endif
   Observe(contents);
   web_view->LoadInitialURL(InterfaceURL(window_, kind_));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
@@ -496,6 +585,10 @@ base::DictValue DesktopFrame::State() const {
   state.Set("maximized", widget_->IsMaximized());
   state.Set("fullscreen", widget_->IsFullscreen());
   state.Set("active", active_);
+#if BUILDFLAG(IS_WIN)
+  const auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  state.Set("hasWindowMaterial", native->has_window_material());
+#endif
   if (fullscreen_contents_) {
     state.Set("fullscreenPageId", fullscreen_page_);
     if (fullscreen_origin_) state.Set("fullscreenOrigin", *fullscreen_origin_);
@@ -542,6 +635,14 @@ void DesktopFrame::Adopt(std::string window) {
 
 void DesktopFrame::SetMaximizeButtonBounds(gfx::Rect bounds) {
   if (client_view_) client_view_->SetMaximizeButtonBounds(bounds);
+}
+
+void DesktopFrame::SetWindowMaterial(WindowMaterial material, bool dark) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetWindowMaterial(material, dark,
+      base::BindRepeating(&DesktopFrame::ReportState, weak_factory_.GetWeakPtr()));
+#endif
 }
 
 void DesktopFrame::SetDownloadProgress(bool transferring, std::optional<int> progress) {
