@@ -182,6 +182,15 @@ final class BrowserAgentSignInTests: XCTestCase {
         for (tool, arguments) in edits {
             await assertRefused(fixture, tool: tool, reference.merging(arguments) { $1 }, .filledField)
         }
+        // A filled field the page disabled takes no focus, and stays as it is.
+        _ = try await page.webView.evaluateJavaScript(
+            "document.activeElement.blur(); document.querySelector('input[type=password]').disabled = true")
+        await assertRefused(
+            fixture, tool: "fill", reference.merging(["uid": .string(fields.password), "value": .string("")]) { $1 },
+            BrowserAgentFillRefusal.notFocused.failure(uid: fields.password, value: ""))
+        _ = try await page.webView.evaluateJavaScript(
+            "document.querySelector('input[type=password]').disabled = false")
+        _ = try await page.webView.evaluateJavaScript("document.querySelector('input[type=password]').focus()")
         // Moving in the field changes nothing, and the agent may send the form.
         _ = try await fixture.message("press_key", reference.merging(["key": .string("ArrowLeft")]) { $1 })
         try await assertFields(of: page, hold: [Self.username, Self.password])

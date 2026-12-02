@@ -229,7 +229,9 @@ struct BrowserAgentPageScript {
                 """)
     }
 
-    /// Empties the element `uid` names, which `prepareFill` readied.
+    /// Empties the element `uid` names, which `prepareFill` readied. A field
+    /// that didn't take the focus stays as it is: Crest checked only the
+    /// focused field for what it filled.
     static func clear(_ uid: String) -> Self {
         Self(
             source: state + """
@@ -238,6 +240,7 @@ struct BrowserAgentPageScript {
                 if (target.isContentEditable) {
                   document.execCommand("delete");
                 } else if (["INPUT", "TEXTAREA"].includes(target.tagName)) {
+                  if (target.getRootNode().activeElement !== target) return { error: "unfocused" };
                   const prototype = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
                   Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, "");
                   target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));

@@ -14,7 +14,12 @@ struct BrowserAgentFillRefusal: Sendable {
     /// The element takes no text.
     static let notEditable = Self(name: "editable") { _, _ in .notEditable }
 
-    static let all: [BrowserAgentFillRefusal] = [unknownElement, noOption, notEditable]
+    /// The field didn't take the focus, as a disabled one doesn't.
+    static let notFocused = Self(name: "unfocused") { uid, _ in
+        .refused("The field \(uid) didn’t take the focus, so Crest left it as it is.")
+    }
+
+    static let all: [BrowserAgentFillRefusal] = [unknownElement, noOption, notEditable, notFocused]
 
     // MARK: - Variables
 
