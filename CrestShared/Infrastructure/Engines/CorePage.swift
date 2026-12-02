@@ -182,6 +182,13 @@ final class CorePage {
     /// This device's link preferences, as the core last published them.
     var linkPreferences: LinkPreferences? { core?.state.linkPreferences }
 
+    /// What clicking the page's link to `url` with `modifiers` held opens.
+    func clickOutcome(
+        of url: String, topLevel: Bool, holding modifiers: ShortcutModifiers
+    ) -> LinkClickOutcome? {
+        (try? core?.query(HoveredLinkClick(pageID: id, url: url, topLevel: topLevel, modifiers: modifiers)))?.outcome
+    }
+
     /// Whether a window the page opened with `gesture`, which its engine
     /// accepted, comes to the front. A core that cannot answer brings it
     /// forward, as an ordinary new-window request does.
