@@ -261,7 +261,10 @@ class FileDialog : public ui::SelectFileDialog::Listener {
   }
 
   void Finish(std::vector<base::FilePath> paths) {
-    std::move(done_).Run(std::move(paths));
+    // Windows calls the listener before EndRun restores the owner. Running
+    // the continuation inline can mistake the disabled owner for lost focus.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(done_), std::move(paths)));
     delete this;
   }
 
@@ -1129,13 +1132,27 @@ void DesktopBridge::BeginPasswordFile(base::Value id,
              std::string filename, std::string selection, bool verified) {
             if (!bridge) return;
             uint64_t session = 0;
-            if (!verified || !DesktopHost::Get().LoginFileAccess(bridge.get(), &session, true)) {
+            if (!verified || !bridge->CurrentPasswordFile(space, profile, /*importing=*/false, &session)) {
               bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
               return;
             }
             bridge->ChoosePasswordFile(std::move(id), space, profile, std::move(filename), std::move(selection), false);
           },
           password_file_factory_.GetWeakPtr(), std::move(id), *space, *profile, *filename, std::move(selection)));
+}
+
+CoreLibrary* DesktopBridge::CurrentPasswordFile(const engine::Guid& space,
+                                                const engine::Guid& profile,
+                                                bool importing,
+                                                uint64_t* session) {
+  if (!password_file_pending_) return nullptr;
+  auto* core = DesktopHost::Get().LoginFileAccess(this, session, /*require_active=*/true);
+  if (!core) return nullptr;
+  const auto target = core->LoginFileSpace(*session, space, importing);
+  const auto details = base::JSONReader::ReadDict(
+      base::as_string_view(base::span(target.bytes)), base::JSON_PARSE_RFC);
+  const auto* current = details ? details->FindString("profile") : nullptr;
+  return current && ParseGuid(*current) == profile ? core : nullptr;
 }
 
 void DesktopBridge::ChoosePasswordFile(base::Value id,
@@ -1158,8 +1175,12 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
             if (!bridge) return;
             auto& host = DesktopHost::Get();
             uint64_t session = 0;
-            auto* core = host.LoginFileAccess(bridge.get(), &session, /*require_active=*/true);
-            if (!core || paths.size() != 1 || !paths.front().IsAbsolute()) {
+            if (paths.size() != 1 || !paths.front().IsAbsolute() || paths.front().ReferencesParent()) {
+              bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+              return;
+            }
+            auto* core = bridge->CurrentPasswordFile(space, profile, importing, &session);
+            if (!core) {
               bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
               return;
             }
@@ -1170,19 +1191,21 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
                       [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space, engine::Guid profile,
                          base::FilePath path, bool verified) {
                         if (!bridge) return;
-                        if (!verified) {
+                        uint64_t session = 0;
+                        if (!verified || !bridge->CurrentPasswordFile(space, profile, /*importing=*/true, &session)) {
                           bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
                           return;
                         }
-                        base::ThreadPool::PostTaskAndReplyWithResult(
-                            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-                            base::BindOnce(&ReadPasswordFile, std::move(path)),
+                        auto worker = base::ThreadPool::CreateTaskRunner(
+                            {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
+                        bridge->password_file_tasks_.PostTaskAndReplyWithResult(
+                            worker.get(), FROM_HERE, base::BindOnce(&ReadPasswordFile, std::move(path)),
                             base::BindOnce(
                                 [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space,
                                    engine::Guid profile, std::unique_ptr<PasswordFileContents> contents) {
                                   if (!bridge) return;
                                   uint64_t session = 0;
-                                  auto* core = DesktopHost::Get().LoginFileAccess(bridge.get(), &session, true);
+                                  auto* core = bridge->CurrentPasswordFile(space, profile, /*importing=*/true, &session);
                                   if (!core || !contents) {
                                     bridge->EndPasswordFile(id, {core ? CREST_INTERNAL_ERROR : CREST_EMPTY, {}});
                                     return;
@@ -1210,9 +1233,10 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
               bridge->EndPasswordFile(id, {status, {}});
               return;
             }
-            base::ThreadPool::PostTaskAndReplyWithResult(
-                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-                base::BindOnce(&WritePasswordFile, std::move(paths.front()), std::move(contents)),
+            auto worker = base::ThreadPool::CreateTaskRunner(
+                {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
+            bridge->password_file_tasks_.PostTaskAndReplyWithResult(
+                worker.get(), FROM_HERE, base::BindOnce(&WritePasswordFile, std::move(paths.front()), std::move(contents)),
                 base::BindOnce(
                     [](base::WeakPtr<DesktopBridge> bridge, base::Value id, bool saved) {
                       if (bridge) bridge->EndPasswordFile(id, {saved ? CREST_OK : CREST_INTERNAL_ERROR, {}});
@@ -1295,6 +1319,7 @@ void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& revi
 void DesktopBridge::CancelPasswordFile() {
   if (!password_file_pending_ && !password_import_) return;
   password_file_factory_.InvalidateWeakPtrs();
+  password_file_tasks_.TryCancelAll();
   password_import_panel_.RunAndReset();
   password_file_verification_.RunAndReset();
   password_file_pending_ = false;

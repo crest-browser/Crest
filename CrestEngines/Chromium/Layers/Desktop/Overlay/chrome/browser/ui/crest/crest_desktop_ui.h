@@ -13,6 +13,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
@@ -256,6 +257,10 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // {"saved", "path"}: the path written, or with nothing saved, null when the
   // person cancelled and the chosen path when the write failed.
   void BeginPasswordFile(base::Value id, const std::string& space, std::string selection, bool importing);
+  CoreLibrary* CurrentPasswordFile(const engine::Guid& space,
+                                   const engine::Guid& profile,
+                                   bool importing,
+                                   uint64_t* session);
   void ChoosePasswordFile(base::Value id, const engine::Guid& space, const engine::Guid& profile,
                           std::string name, std::string selection, bool importing);
   void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
@@ -380,6 +385,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::optional<PasswordImport> password_import_;
   base::ScopedClosureRunner password_import_panel_;
   base::ScopedClosureRunner password_file_verification_;
+  base::CancelableTaskTracker password_file_tasks_;
   base::WeakPtrFactory<DesktopBridge> password_file_factory_{this};
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };

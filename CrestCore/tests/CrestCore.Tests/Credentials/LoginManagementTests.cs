@@ -168,10 +168,16 @@ public sealed partial class BrowserContractsTests {
         var chosen = Assert.IsType<CredentialExportFile>(manager.Export(space.Id, space.Profile, [version]));
         Assert.DoesNotContain("account.test", Encoding.UTF8.GetString(chosen.Contents), StringComparison.Ordinal);
         Assert.Null(manager.Export(other.Id, other.Profile, [version]));
+        Assert.Null(manager.Export(space.Id, Guid.NewGuid(), []));
 
         review = Assert.IsType<LoginImportPreview>(manager.PreviewImport(other.Id, other.Profile, csv));
         host.App.Send(new SetSpaceAccess(host.Workspace, other.Id, SpaceAccessPolicy.DeviceOwnerAuthentication));
         Assert.Null(manager.CommitImport(review.Id!.Value, [2]));
+        Assert.Null(manager.FileSpace(other.Id, importing: true));
+
+        host.App.Send(new CloseWindow(host.Window));
+        Assert.Null(manager.FileSpace(space.Id, importing: true));
+        Assert.Null(manager.Export(space.Id, space.Profile, []));
     }
 
     [Fact]
