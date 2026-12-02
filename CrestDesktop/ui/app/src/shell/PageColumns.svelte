@@ -138,7 +138,12 @@
     {/each}
     {#if interactive && extensionPanels && extensionPanels.panel && model.panelWidth > 0}
         {#key extensionPanels.panel.contentId}
-            <ExtensionSidePanel panels={extensionPanels} panel={extensionPanels.panel} width={model.panelWidth} />
+            <ExtensionSidePanel
+                panels={extensionPanels}
+                panel={extensionPanels.panel}
+                width={model.panelWidth}
+                maximumWidth={model.panelMaximumWidth}
+            />
         {/key}
     {/if}
     {@render children?.()}

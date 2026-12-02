@@ -10,10 +10,23 @@ internal static class StrongPasswordGenerator {
     #region Static Variables
 
     private const int MaximumAttempts = 64;
+    private const int MinimumOfferBits = 40;
 
     #endregion
 
     #region Actions - Generation
+
+    /// Counts only character draws, excluding the shuffle and fixed separators.
+    /// A run limit can take one choice away from any draw.
+    internal static bool MeetsOfferStrength(StrongPasswordRecipe recipe) {
+        int runExclusion = recipe.MaxConsecutive > 0 ? 1 : 0;
+        int bodyLength = recipe.Segments * recipe.SegmentLength;
+        int poolSize = recipe.Groups.SelectMany(group => group).Distinct().Count();
+        double bits = (bodyLength - recipe.Required.Count) * Math.Log2(Math.Max(1, poolSize - runExclusion));
+        foreach (string required in recipe.Required)
+            bits += Math.Log2(Math.Max(1, required.Distinct().Count() - runExclusion));
+        return bits >= MinimumOfferBits;
+    }
 
     internal static bool Draw(StrongPasswordRecipe recipe, Span<byte> destination) {
         int length = recipe.Segments * recipe.SegmentLength;

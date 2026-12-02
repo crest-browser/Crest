@@ -9,10 +9,16 @@
     import ChromeButton from "../ChromeButton.svelte";
     import { SplitColumnLayout } from "../SplitColumnLayout";
     import { ExtensionSidePanelArtwork } from "./ExtensionSidePanelArtwork.svelte";
+    import { SidePanelWidth } from "./SidePanelWidth.svelte";
     import type { WindowExtensionPanels } from "./WindowExtensionPanels.svelte";
 
     /** A trailing card in the page row, as in BrowserExtensionSidePanelCard. */
-    let { panels, panel, width }: { panels: WindowExtensionPanels; panel: ShellSidePanel; width: number } = $props();
+    let {
+        panels,
+        panel,
+        width,
+        maximumWidth,
+    }: { panels: WindowExtensionPanels; panel: ShellSidePanel; width: number; maximumWidth: number } = $props();
     const artwork = untrack(() => new ExtensionSidePanelArtwork(panels, panel));
 </script>
 
@@ -25,6 +31,9 @@
         role="separator"
         aria-orientation="vertical"
         aria-label={SidebarChromeLabel.resizeSidePanel.text}
+        aria-valuemin={Math.min(SidePanelWidth.minimum, maximumWidth)}
+        aria-valuemax={maximumWidth}
+        aria-valuenow={width}
         tabindex={0}
         onpointerdown={(event) => panels.width.begin(event, width)}
         onpointermove={(event) => panels.width.move(event)}

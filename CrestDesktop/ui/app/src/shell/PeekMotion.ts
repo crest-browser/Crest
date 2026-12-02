@@ -40,6 +40,7 @@ export class PeekMotion {
     private static readonly fadeFactor = 0.92;
     private static readonly rest = [0, 0, 1, 1, 1];
     private static readonly presented = new WeakSet<Peek>();
+    private static readonly settledPulls = new WeakSet<Peek>();
     private static readonly scrim: Spring = {
         type: "spring",
         visualDuration: DesignMotion.peekScrim.durationMilliseconds / 1000,
@@ -54,7 +55,6 @@ export class PeekMotion {
     private flight: PeekFlight | undefined;
     private scrimFlight: ScrimFlight | undefined;
     private pullSample: PeekSample | undefined;
-    private settledPull = false;
     private readonly peek: Peek;
     private readonly canReturn: () => boolean;
     private readonly arrived: () => void;
@@ -114,7 +114,9 @@ export class PeekMotion {
     /** Places the floating card beneath the pointer until it is let go. */
     public followPull(node: HTMLElement): void {
         const pull = this.peek.pull;
-        if (!pull || this.settledPull || this.snaps) return;
+        if (!pull || PeekMotion.settledPulls.has(this.peek)) return;
+        if (!pull.dragging) PeekMotion.settledPulls.add(this.peek);
+        if (this.snaps) return;
         const [left, top, width, height] = this.restingBox(node);
         const pose = [pull.x - left - width / 2, pull.y - top - height / 2, pull.scale, pull.scale, 1];
         this.pullSample = { pose, velocity: pull.velocity };
@@ -122,7 +124,6 @@ export class PeekMotion {
             node.style.transform = this.keyframe(pose).transform?.toString() ?? "";
             return;
         }
-        this.settledPull = true;
         this.dim(node, true, PeekMotion.scrim);
         this.fly(node, PeekMotion.rest, this.travel, this.length * PeekMotion.settlingFactor, pose);
         node.style.transform = "";

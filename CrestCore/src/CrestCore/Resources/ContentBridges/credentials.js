@@ -427,16 +427,26 @@
     return input && input.isConnected && !input.disabled && rootFor(input) === root ? input : null;
   };
 
+  const allowsVisibleLogin = () => {
+    if (window !== window.top || agentInputs.size) return false;
+    if (location.protocol === "https:") return true;
+    if (location.protocol !== "http:") return false;
+    // The browser serializes IPv4 hostnames in dotted decimal and IPv6 in brackets.
+    // Keep the loopback exception in step with SiteOrigin.IsLoopback.
+    const host = location.hostname;
+    return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host);
+  };
+
   globalThis.__crestCredentialBridge = Object.freeze({
     canSaveVisibleLogin() {
-      return window === window.top && location.protocol === "https:" && !agentInputs.size && !hasVisiblePasswordField();
+      return allowsVisibleLogin() && !hasVisiblePasswordField();
     },
 
     // A desktop login offer names the exact reading of the visible sign-in
     // form. The native host addresses this document, and only the bridge can
     // still resolve these fields after the person chooses an account.
     fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password, generatedFields = []) {
-      if (window !== window.top || location.protocol !== "https:" || agentInputs.size || offeredForm !== formID) return false;
+      if (!allowsVisibleLogin() || offeredForm !== formID) return false;
       const visibleInput = (index) => {
         const input = inputAt(formID, readingID, index);
         return input instanceof HTMLInputElement && !input.readOnly && isVisible(input)
