@@ -278,13 +278,14 @@ export class WindowPalette implements PaletteHost {
 
     /**
      * Requests what the settings link names and reports whether the Settings
-     * presenter accepted it; a link that names no page opens Settings as it
-     * opens, which asks no page of the tab.
+     * presenter accepted it; a link that names no page this device offers
+     * opens Settings as it opens, which asks no page of the tab.
      */
     public openSettings(link: SettingsLink): boolean {
         const previous = SettingsRequests.shared.current;
+        const opensPage = this.settings.opensPage(link);
         this.settings.openLink(link);
-        return !link.destination || SettingsRequests.shared.current !== previous;
+        return !opensPage || SettingsRequests.shared.current !== previous;
     }
 
     /** Commits a Space selection once at the pager handoff. */

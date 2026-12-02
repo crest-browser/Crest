@@ -131,6 +131,8 @@ struct BrowserSettingsTargetPage: ViewModifier {
 
     let hidden: Hidden?
 
+    /// The target the page scrolled to that no section has claimed yet.
+    @State private var unclaimed: BrowserSettingsTarget?
     @Environment(\.browserSettingsTarget) private var environmentTarget
     #if os(macOS)
         @Environment(\.browserSettingsTabState) private var tabState
@@ -148,13 +150,32 @@ struct BrowserSettingsTargetPage: ViewModifier {
                     // Showing the hidden sections changes `pending`, which
                     // runs this again once they're drawn.
                     if let hidden, !hidden.isShown, isHidden { return hidden.show() }
-                    await Task.yield()
+                    // A section already drawn scrolls to the target and
+                    // claims it first, so the page scrolls only to one it
+                    // hasn't drawn, and never undoes a section's scroll.
+                    try? await Task.sleep(for: Self.claimWait)
                     guard !Task.isCancelled, self.target == target else { return }
                     let anchor = BrowserSettingsTarget.Anchor(section: target.section, isHidden: isHidden)
                     proxy.scrollTo(anchor, anchor: .top)
+                    // A section this brought on screen claims the target as
+                    // it draws; one the page doesn't draw never does, so the
+                    // page lets it go rather than leave it for another page,
+                    // and lets it go too if the page goes first.
+                    unclaimed = target
+                    try? await Task.sleep(for: BrowserSettingsTarget.highlightHold)
+                    guard !Task.isCancelled, self.target == target else { return }
+                    unclaimed = nil
+                    clearTarget()
+                }
+                .onDisappear {
+                    if let unclaimed, target == unclaimed { clearTarget() }
+                    unclaimed = nil
                 }
         }
     }
+
+    /// How long the page waits for a section already drawn to claim a target.
+    private static let claimWait: Duration = .milliseconds(100)
 
     private var pending: Pending? {
         target.map { Pending(target: $0, showsHidden: hidden?.isShown) }
@@ -167,6 +188,16 @@ struct BrowserSettingsTargetPage: ViewModifier {
             if let tabState { return tabState.requestedTarget }
         #endif
         return environmentTarget?.wrappedValue
+    }
+
+    private func clearTarget() {
+        #if os(macOS)
+            if let tabState {
+                tabState.requestedTarget = nil
+                return
+            }
+        #endif
+        environmentTarget?.wrappedValue = nil
     }
 }
 

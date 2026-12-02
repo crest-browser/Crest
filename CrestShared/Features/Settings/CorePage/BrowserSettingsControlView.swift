@@ -40,6 +40,9 @@ struct BrowserSettingsControlView: View {
                         .fill(CrestColor.selection)
                 }
             }
+            // A `CrestSettingRow` draws its own menu, which offers Copy Link
+            // beside its reset; the menu here serves every other row.
+            .environment(\.crestSettingRowCopyLink, copiesLink)
             .contextMenu {
                 if let link {
                     Button(String(localized: "Copy Link"), systemImage: "link") { copyLink(link) }
@@ -49,6 +52,12 @@ struct BrowserSettingsControlView: View {
     }
 
     // MARK: - Actions - Copying
+
+    /// Copies the row's link, or nil where the row has none.
+    private var copiesLink: (@MainActor () -> Void)? {
+        guard let link else { return nil }
+        return { copyLink(link) }
+    }
 
     /// Copies the settings link that opens this row and says so.
     private func copyLink(_ link: Link) {
@@ -236,7 +245,9 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
 
     @ViewBuilder
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> some View {
+        // A surface may draw setting rows of its own, which aren't this row.
         value.surface.drawn(by: surfaces)
+            .environment(\.crestSettingRowCopyLink, nil)
     }
 
     private var resettable: CrestResettableSetting {

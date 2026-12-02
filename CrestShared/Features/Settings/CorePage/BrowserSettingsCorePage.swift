@@ -78,9 +78,9 @@ struct BrowserSettingsCorePage: View {
     }
 
     /// The page a row's link opens, or nil where the page belongs to one
-    /// Space and a link can't name it.
+    /// Space, or is drawn on a tab of one, and a link can't name its rows.
     private var linkDestination: SettingsDestination? {
-        destination == .spaces ? nil : destination
+        destination == .spaces || SettingsSpaceTab.all.contains { $0.destination == destination } ? nil : destination
     }
 
     @ViewBuilder

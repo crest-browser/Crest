@@ -52,10 +52,12 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     #region Actions - Opening
 
     /// Uses the selected opening's commit behavior, except that a settings
-    /// link asks the palette's window to open Settings there and loads nothing.
+    /// link asks the main window showing the palette's Space, the palette's
+    /// own when it is one, to open Settings there and loads nothing.
     internal void Open(PaletteAddressTarget target, PaletteCommitContext context) {
         if (SettingsLink.Read(target.Address) is { } link) {
-            context.Changes.Publish(new PlatformActionRequested(Origin.WindowId, new OpenSettingsLink(link)));
+            Navigate.ShowSettings(context.App.Device, context.Changes, link, context.Workspace.WorkspaceId, context.Space.Id,
+                Origin.WindowId);
             return;
         }
         Opening.Apply(this, target, context);

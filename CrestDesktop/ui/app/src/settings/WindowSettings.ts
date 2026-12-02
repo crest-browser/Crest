@@ -108,14 +108,28 @@ export class WindowSettings {
      * Shows what a settings link (`crest://preferences/…`) names, as the
      * Mac's `OpenSettingsLink` does: its page, scrolled to its section and
      * pointing out its row, or Settings as Ctrl+, opens it where the link
-     * names no page the core knows.
+     * names no page this device offers.
      */
     public openLink(link: SettingsLink): void {
-        if (!link.destination) {
+        const catalogs = this.session.readyCatalogs;
+        if (!catalogs) {
+            void this.session.catalogs.then(
+                () => this.openLink(link),
+                () => undefined,
+            );
+            return;
+        }
+        if (!link.destination || !catalogs.settings.offers(link.destination)) {
             this.open();
             return;
         }
         this.openPage(link.destination, link.section ? { section: link.section, item: link.item } : null);
+    }
+
+    /** Whether `link` opens a page this device offers rather than Settings as it opens; assumed so until the catalogs are in. */
+    public opensPage(link: SettingsLink): boolean {
+        if (!link.destination) return false;
+        return this.session.readyCatalogs?.settings.offers(link.destination) ?? true;
     }
 
     /** Shows a Space's own page of Settings on its appearance, in that Space. */

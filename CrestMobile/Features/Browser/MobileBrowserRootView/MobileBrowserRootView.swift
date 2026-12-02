@@ -113,14 +113,19 @@ struct MobileBrowserRootView: View {
     }
 
     /// Opens each settings link the core asks to show, such as one typed in
-    /// the address field, when it names this window or none, for as long as
-    /// the window's model lives.
+    /// the address field, when it names this window, or names none and this
+    /// window's scene was the last one active, for as long as the window's
+    /// model lives.
     private func followSettingsLinks() {
         guard !followsSettingsLinks else { return }
         followsSettingsLinks = true
         PlatformActionRequested.followSettingsLinks(model) { [weak model] link, windowID in
             guard let model else { return }
-            if let windowID, let ownID = model.windowState?.id, windowID != ownID { return }
+            if let windowID {
+                if let ownID = model.windowState?.id, windowID != ownID { return }
+            } else if MobileBrowserRootModel.lastActive !== model {
+                return
+            }
             model.settings.open(link)
         }
     }
