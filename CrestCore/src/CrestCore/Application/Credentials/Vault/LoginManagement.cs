@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -53,9 +54,15 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
                         unreadable++;
                         return;
                     }
-                    var credential = new CheckedCredential(revision.Id, descriptor.Origin, descriptor.Username, Encoding.UTF8.GetString(password));
                     var digest = Convert.ToHexString(HMACSHA256.HashData(key, password));
-                    inventory.Add(new(revision, descriptor, digest, PasswordConcern.Of(credential, [])));
+                    var characters = new char[Encoding.UTF8.GetCharCount(password)];
+                    try {
+                        Encoding.UTF8.GetChars(password, characters);
+                        bool weak = CheckedCredential.IsWeakPassword(characters, descriptor.Origin, descriptor.Username);
+                        inventory.Add(new(revision, descriptor, digest, weak));
+                    } finally {
+                        CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(characters.AsSpan()));
+                    }
                 });
                 if (status != LoginVaultStatus.Success) return new(spaceId, spaces, group, [], 0, false);
             } finally {
@@ -215,12 +222,11 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
     #region Types
 
     private sealed record HealthReading(LoginVaultRevision Revision, LoginVaultDescriptor Descriptor, string Digest,
-        IReadOnlyList<PasswordConcern> Findings) {
+        bool IsWeak) {
         #region Actions - Reading
 
-        internal IReadOnlyList<string> Concerns(bool reused) => [.. PasswordConcern.All
-            .Where(concern => (reused && concern == PasswordConcern.Reused) || Findings.Contains(concern))
-            .Select(concern => concern.Name)];
+        internal IReadOnlyList<string> Concerns(bool reused) =>
+            [.. PasswordConcern.Of(Descriptor.Origin, IsWeak, reused).Select(concern => concern.Name)];
 
         internal bool Matches(string query) => query.Length == 0
             || Descriptor.Username.Contains(query, StringComparison.CurrentCultureIgnoreCase)
