@@ -98,13 +98,9 @@ jobs:
           JSON
           echo '<p>Split View Fixture</p>' > "$ext/popup.html"
 
-          # Keep the setup app and its window restoration state separate
-          # from the copy used for the exercise. Both use the fixture profile.
-          seed_app="$RUNNER_TEMP/seed/Crest.app"
-          ditto "$APP" "$seed_app"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrepro-seed" "$seed_app/Contents/Info.plist"
-          codesign --force --sign - "$seed_app"
-          seed_binary="$seed_app/Contents/MacOS/Chromium"
+          # Setup runs the same copy the exercise does, so both open the same
+          # stored session and its Spaces' engine profiles.
+          seed_binary="$BINARY"
           arch -arch "${{ matrix.architecture }}" \
             -e DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/in/driver.dylib" \
             -e SPLIT_DRIVER_LOG="$RUNNER_TEMP/out/seed.log" \
@@ -112,7 +108,7 @@ jobs:
             -e CREST_ISOLATED_SESSION=1 -e CREST_ISOLATED_PERSISTENCE_ID=svrepro \
             -e CREST_USE_IN_MEMORY_CREDENTIALS=1 -e CREST_SHOWCASE_SESSION=1 \
             "$seed_binary" --crest-control-plane --user-data-dir="$RUNNER_TEMP/userdata" --use-mock-keychain \
-            --load-extension="$ext" -ApplePersistenceIgnoreState YES > "$RUNNER_TEMP/out/seed-stdout.txt" 2>&1 &
+            --load-extension="$ext" --disable-features=DisableLoadExtensionCommandLineSwitch -ApplePersistenceIgnoreState YES > "$RUNNER_TEMP/out/seed-stdout.txt" 2>&1 &
           pid=$!
           for _ in $(seq 80); do
             if grep -q 'SEED COMPLETE' "$RUNNER_TEMP/out/seed.log" 2>/dev/null || ! kill -0 "$pid" 2>/dev/null; then break; fi
@@ -137,7 +133,7 @@ jobs:
           set -o pipefail
           out="$RUNNER_TEMP/out"
           extra=(--crest-control-plane --user-data-dir="$RUNNER_TEMP/userdata" --use-mock-keychain \
-            --load-extension="$RUNNER_TEMP/extension" --no-first-run)
+            --load-extension="$RUNNER_TEMP/extension" --disable-features=DisableLoadExtensionCommandLineSwitch --no-first-run)
           touch "$out/.start"
           variables=(
             DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/in/driver.dylib"
@@ -157,6 +153,7 @@ jobs:
             sleep 1
           done
           echo "pid $pid"
+          (sleep 6; screencapture -x "$out/early.png") &
           deadline=$((SECONDS + SECONDS_TO_RUN + 180))
           status=alive
           while (( SECONDS < deadline )); do
