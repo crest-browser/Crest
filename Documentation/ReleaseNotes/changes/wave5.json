@@ -17,6 +17,12 @@
       "category": "fixed",
       "message": "Extension side panels close when the extension changes the page they show, so reopening shows the current page.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-settings-replies-after-reload",
+      "category": "fixed",
+      "message": "Filter-list checks and other background actions no longer interfere with new requests after Crest reloads its interface.",
+      "platforms": ["windows"]
     }
   ]
 }

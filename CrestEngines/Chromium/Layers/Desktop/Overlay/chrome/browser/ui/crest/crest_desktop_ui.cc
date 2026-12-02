@@ -548,11 +548,23 @@ DesktopBridge::~DesktopBridge() {
 }
 
 void DesktopBridge::OnJavascriptAllowed() {
-  content::RenderFrameHost* frame = web_ui()->GetWebContents()->GetPrimaryMainFrame();
+  auto* contents = web_ui()->GetWebContents();
+  Observe(contents);
+  content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
   ObserveWidget(frame ? frame->GetRenderWidgetHost() : nullptr);
 }
 
+void DesktopBridge::PrimaryPageWillBeDeactivated(content::Page&) {
+  // A reload can replace the document while keeping this WebUI alive.
+  DisallowJavascript();
+}
+
 void DesktopBridge::OnJavascriptDisallowed() {
+  Observe(nullptr);
+  // Request IDs belong to the document that sent them and can recur on reload.
+  weak_factory_.InvalidateWeakPtrs();
+  menu_.reset();
+  fetches_.clear();
   ObserveWidget(nullptr);
   receives_addresses_ = false;
   receives_taskbar_commands_ = false;
@@ -696,12 +708,12 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     DesktopHost::Get().ManageLogins(
         this, match->second, StringAt(arguments, 3),
         base::BindOnce(
-            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
-              if (!bridge) return;
-              bridge->password_action_pending_ = false;
-              bridge->Reply(id, {status, {}});
+            [](base::WeakPtr<DesktopBridge> bridge, base::WeakPtr<DesktopBridge> requester,
+               base::Value id, crest_status_t status) {
+              if (bridge) bridge->password_action_pending_ = false;
+              if (requester) requester->Reply(id, {status, {}});
             },
-            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+            lifetime_factory_.GetWeakPtr(), weak_factory_.GetWeakPtr(), arguments[0].Clone()));
     return;
   }
   if (op == "updateReport") {
@@ -715,7 +727,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   if (op == "checkFilterLists") {
     DesktopHost::Get().CheckFilterLists(base::BindOnce(
         [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
-          if (bridge && bridge->IsJavascriptAllowed()) bridge->Reply(id, {status, {}});
+          if (bridge) bridge->Reply(id, {status, {}});
         },
         weak_factory_.GetWeakPtr(), arguments[0].Clone()));
     return;
