@@ -124,6 +124,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
+    public onReplaceEngineAutofillPage: ((page: string, empty: boolean) => void) | undefined;
     public onLoginKey: ((action: string) => void) | undefined;
 
     /** The batch a wake drained: what the core changed on its own. */
@@ -1177,6 +1178,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Receives a redacted offer already authorized for this window by the host. */
     public deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void {
         this.onLoginOffer?.(page, zoom, offer);
+    }
+
+    public deliverReplaceEngineAutofillPage(page: string, empty: boolean): void {
+        this.onReplaceEngineAutofillPage?.(page, empty);
     }
 
     public deliverLoginKey(action: string): void {

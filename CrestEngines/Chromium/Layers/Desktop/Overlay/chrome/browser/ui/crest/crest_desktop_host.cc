@@ -67,10 +67,12 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/input_event_source.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/spellcheck/browser/pref_names.h"
@@ -87,6 +89,8 @@
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_player_id.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -98,6 +102,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_host_observer.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
@@ -2626,6 +2631,17 @@ bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
 }
 
+void DesktopHost::ReplaceEngineAutofillPage(content::WebContents* contents) {
+  auto* page = EngineBinding::Get().PageFor(contents);
+  if (!page || page->is_private()) return;
+  auto* frame = FrameFor(page->window());
+  if (!frame || frame->kind() != WindowKind::kBrowser) return;
+  if (auto* bridge = BridgeFor(frame)) {
+    const auto& previous = contents->GetLastCommittedURL();
+    bridge->ReplaceEngineAutofillPage(page->key(), previous.is_empty() || previous.IsAboutBlank());
+  }
+}
+
 uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   const auto* frame = FrameFor(window);
   if (!LoginManagementEnabled() || !app_ || !frame || frame->finishing() ||
@@ -3359,8 +3375,60 @@ bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, con
   return host.OpenLaunch(std::move(urls));
 }
 
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+// These engine URLs belong to Crest's Space-scoped Passwords settings, as in
+// BrowserPage on the Mac. Diagnostic pages likewise stay out of Crest.
+class EngineAutofillPageThrottle final : public content::NavigationThrottle {
+ public:
+  explicit EngineAutofillPageThrottle(content::NavigationThrottleRegistry& registry)
+      : NavigationThrottle(registry) {}
+
+  const char* GetNameForLogging() override { return "CrestEngineAutofillPageThrottle"; }
+  ThrottleCheckResult WillStartRequest() override { return CheckDestination(); }
+  ThrottleCheckResult WillRedirectRequest() override { return CheckDestination(); }
+
+ private:
+  static bool IsManagerPage(const GURL& url) {
+    if (url.host() == password_manager::kChromeUIPasswordManagerHost) return true;
+    if (url.host() != chrome::kChromeUISettingsHost) return false;
+    const auto section = url.path().substr(0, url.path().find('/', 1));
+    return section == "/passwords" || section == "/autofill" ||
+           section == "/payments" || section == "/addresses" ||
+           section == "/contactInfo" || section == "/passkeys" ||
+           section == "/enhancedAutofill" || section == "/identityDocs" ||
+           section == "/travel" || section == "/shopping";
+  }
+
+  ThrottleCheckResult CheckDestination() {
+    auto* navigation = navigation_handle();
+    const auto& url = navigation->GetURL();
+    if (!url.SchemeIs(content::kChromeUIScheme)) return PROCEED;
+    if (url.host() == chrome::kChromeUIAutofillInternalsHost ||
+        url.host() == chrome::kChromeUIAutofillMlInternalsHost ||
+        url.host() == chrome::kChromeUIPasswordManagerInternalsHost) {
+      return CANCEL_AND_IGNORE;
+    }
+    if (!IsManagerPage(url)) return PROCEED;
+
+    if (navigation->IsInPrimaryMainFrame())
+      DesktopHost::Get().ReplaceEngineAutofillPage(navigation->GetWebContents());
+    // The current document stays in place, like going back from the manager
+    // on the Mac, and the engine's manager never commits to the card.
+    return CANCEL_AND_IGNORE;
+  }
+};
+
+}  // namespace
+#endif
+
 void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {
-  if (IsEnabled()) registry.AddThrottle(EngineBinding::LinkThrottle(registry));
+  if (!IsEnabled()) return;
+#if BUILDFLAG(IS_WIN)
+  registry.AddThrottle(std::make_unique<EngineAutofillPageThrottle>(registry));
+#endif
+  registry.AddThrottle(EngineBinding::LinkThrottle(registry));
 }
 
 // A page the core asked whether it may close answers the core.

@@ -59,20 +59,32 @@
     "after": "28deabdb09f82aad1d5992c8e3a919e95a7b8db02b95a70cbf209f1b73a91dd4",
     "before": "22e6b6626ba7f78758a9dd9d63c6b5591a557b73ac2192e9de381d53201f121f"
   },
+  "chrome/browser/password_manager/chrome_password_manager_client.cc": {
+    "after": "433c6b024d8bc580a1edbb2ea2852de8cffe7038738c4f5f63f090c8a849c220",
+    "before": "a50cbb7f660472462ba0c7da20db8de88f17e8b7b08055ff16ff97d01d104d8f"
+  },
   "chrome/browser/profiles/profile.cc": {
     "after": "bbfe997259414d9b925a577529f26bd21b59671102cd8d563d01aad8fd72df12",
     "before": "04bba93e6dc275d80d96d7c581d137e4d9dad9b645d4f125d1f6b824b1e286f6"
+  },
+  "chrome/browser/renderer_context_menu/render_view_context_menu.cc": {
+    "after": "8f7c5fcc6cd0fed4068911d50ada8207160372ad161147b5f70788a28d058a87",
+    "before": "1bda87102dda3dbae20b1002adffceb03dc15c7fa2761a1860fd166c1b39080e"
   },
   "chrome/browser/resource_coordinator/tab_lifecycle_unit.cc": {
     "after": "dc86a71f829e70afe774dccde0907006780cc73dce3b8ac52c40484c7af4bbdd",
     "before": "dd96f43257f3b6ecd776c05f62839a30c40cd1d15fe8b7fc27cb8c95c84bdd77"
   },
+  "chrome/browser/resources/settings/page_visibility.ts": {
+    "after": "b59b4b4074d3b33f3c78d3d98c83e7a7df7930ee13cfc2c4be92230f3f5199be",
+    "before": "eaa718e2697908bd55613a6f9909ac469f9e9d9b7d465d66aa69869fe82112ee"
+  },
   "chrome/browser/ui/autofill/chrome_autofill_client.cc": {
-    "after": "ffb4a802131f2f34d897a61c186c3bcc213feab6c45432c18ac89cc4cf2ce939",
+    "after": "7154ad90fde745dee2e91a89510376093e668838ab33f377a705a5c2ccbc1e1e",
     "before": "52b57fa3d87c476ce90352a7d28a785dedd64a37f9da84ed5f4ab4aaabb6b6b6"
   },
   "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client.cc": {
-    "after": "ac7a5a89cc194d4a1fd913d460e85f4e82a6553070b49f273be21159ebfab8c0",
+    "after": "4fd92ca06ac6a9b8c56fc95706f6a618e3ab28bf9dd8f3b74bb913a7cf68efd7",
     "before": "87c26b8b96d08042bf1f57a1f86116c844aa5982b48c2fe3038ee535e3bcab88"
   },
   "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc": {
@@ -126,6 +138,22 @@
   "chrome/browser/ui/views/translate/translate_bubble_controller.cc": {
     "after": "1d4a34cc3f9e997ce2df4510280397806582428800c178ca87d7a9fe7a617414",
     "before": "f7861e9d43a3c5d2fa9f976c4c3fd50791282242d0cbae1cd19808606b1ef723"
+  },
+  "chrome/browser/ui/webui/settings/import_data_handler.cc": {
+    "after": "2041a7cc474bd4ef3f7e57ad69ec00f8c51eb7eb08283a0dc68a167824e28dd6",
+    "before": "5f8ce9977d72a9c4f51423ef88925ba284bf237bc23c29963f097dc9fa4d186c"
+  },
+  "chrome/browser/ui/webui/settings/settings_ui.cc": {
+    "after": "bf45f147b2492228c4865f376d960cf8b7a5d80384b985275e049916f9dc1129",
+    "before": "72b7f786bfbe7fb19335a35aac488dff182600e84e4046e5f8a30d1ed84e4329"
+  },
+  "chrome/browser/webauthn/chrome_authenticator_request_delegate.cc": {
+    "after": "4caa28766f3f98fcd45b32a68c27d6c071c6ca99aa3ac72f8d2aef649e6c3e8b",
+    "before": "412b747df62df2edbbe8da9fcadaed47cea47a559463d9a82fde7adcb87a8efc"
+  },
+  "chrome/browser/webauthn/chrome_web_authentication_delegate.cc": {
+    "after": "26cef3a5bc779d24780cc01eabbbfd1020f8a5dc7d72acc4ea58e52badb6025f",
+    "before": "ffad6e75d3cb306dc04f8b5fb7cf67601a5f49e3e2e9a23d2e03b530c576b890"
   },
   "chrome/renderer/chrome_content_renderer_client.cc": {
     "after": "e85ea28dd1a3b6c834a16a38bf42579e69bbb75ae9602dd0c35d7c834faf6bde",

@@ -95,6 +95,12 @@
       "category": "improved",
       "message": "Turn spelling checks on or off in General settings or from an editable webpage's Spelling menu.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-engine-autofill-surfaces",
+      "category": "fixed",
+      "message": "Webpage menus no longer offer to import passwords, and Crest no longer opens the engine's password and autofill settings.",
+      "platforms": ["windows"]
     }
   ]
 }

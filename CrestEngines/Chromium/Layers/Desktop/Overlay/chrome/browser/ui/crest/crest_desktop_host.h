@@ -313,6 +313,7 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetExternalApplication(DesktopBridge* sender);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
+  void ReplaceEngineAutofillPage(content::WebContents* contents);
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
   uint64_t LoginManagementSession(const std::string& window);

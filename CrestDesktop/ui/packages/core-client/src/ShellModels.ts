@@ -338,6 +338,7 @@ export interface ShellCallbacks {
     crestHistorySwipe?: (pageId: string, progress: number, complete: boolean) => void;
     crestLoginOffer?: (page: string, zoom: number, offer: string) => void;
     crestLoginKey?: (action: string) => void;
+    crestReplaceEngineAutofillPage?: (page: string, empty: boolean) => void;
     crestUnavailable?: (feature: number) => void;
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;

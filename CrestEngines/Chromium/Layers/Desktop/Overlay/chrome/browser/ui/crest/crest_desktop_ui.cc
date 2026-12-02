@@ -1865,6 +1865,11 @@ void DesktopBridge::RunCommand(const std::string& command) {
   CallJavascriptFunction("crestShortcut", base::Value(command));
 }
 
+void DesktopBridge::ReplaceEngineAutofillPage(const std::string& page, bool empty) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestReplaceEngineAutofillPage", base::Value(page), base::Value(empty));
+}
+
 void DesktopBridge::PageKept(const std::string& command) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestPageKept", base::Value(command));

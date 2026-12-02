@@ -32,6 +32,7 @@ export interface ShellHostReceiver {
     deliverLinkPull(report: ShellLinkPull): void;
     deliverHistorySwipe(report: ShellHistorySwipe): void;
     deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void;
+    deliverReplaceEngineAutofillPage(page: string, empty: boolean): void;
     deliverLoginKey(action: string): void;
     deliverUnavailable(feature: number): void;
     deliverWindowState(state: ShellFrame): void;
@@ -117,6 +118,8 @@ export class ShellChannel {
         this.host.crestLoginOffer = (page, zoom, offer) =>
             receiver.deliverLoginOffer(page, zoom, JSON.parse(offer) as ShellLoginOffer | null);
         this.host.crestLoginKey = (action) => receiver.deliverLoginKey(action);
+        this.host.crestReplaceEngineAutofillPage = (page, empty) =>
+            receiver.deliverReplaceEngineAutofillPage(page.toLowerCase(), empty);
         this.host.crestUnavailable = (feature) => receiver.deliverUnavailable(feature);
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);
