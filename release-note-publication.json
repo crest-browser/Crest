@@ -3,6 +3,6 @@
   "channels": {
     "stable": "crest-0-11-new-look",
     "development": "windows-protected-web-inspector",
-    "nightly": "windows-camera-microphone-allow"
+    "nightly": "windows-protected-web-inspector"
   }
 }
