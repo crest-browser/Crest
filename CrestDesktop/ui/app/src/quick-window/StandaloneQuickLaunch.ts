@@ -45,6 +45,7 @@ export class StandaloneQuickLaunch {
             links.push(this.request(place.spaceId, url.href, place.windowId));
         }
         const { spaceId } = opensQuickWindow ? await core.query(StandaloneQuickWindowSpace()) : { spaceId: null };
+        if (opensQuickWindow && !spaceId) return false;
         for (const link of links) {
             if (!(await link.open(shell, true))) return false;
         }
