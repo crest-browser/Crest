@@ -116,6 +116,22 @@ final class BrowserPeekModel {
 
     @discardableResult
     func promote(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        keepPage(in: destinationAssignment, shows: true)
+    }
+
+    @discardableResult
+    func promoteInBackground(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard keepPage(in: destinationAssignment, shows: false) else { return false }
+        browser.interactionObserver?.browserDidOpenBackgroundTab()
+        return true
+    }
+
+    /// By the core's rule for the same click on a link.
+    func opensInBackground(_ click: LinkGesture) -> Bool {
+        pageLease?.page?.corePage.selectsOpenedWindow(gesture: click) == false
+    }
+
+    private func keepPage(in destinationAssignment: BrowserSpaceRuntimeAssignment, shows: Bool) -> Bool {
         guard let pages,
             isCurrentRequest,
             !wasPromoted,
@@ -124,7 +140,8 @@ final class BrowserPeekModel {
             let outcome = BrowserTransientPagePromotion(
                 page: page.corePage,
                 url: page.live.documentURL ?? request.url,
-                destinationAssignment: destinationAssignment
+                destinationAssignment: destinationAssignment,
+                shows: shows
             ).perform(
                 in: browser,
                 isLocked: spaceAccess.isLocked,

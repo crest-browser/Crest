@@ -83,6 +83,9 @@ struct BrowserTransientCardActions {
     /// where the shell offers no hold.
     var promoteInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
 
+    /// None where the shell reads no modifier keys or middle clicks.
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
+
     /// Rebuilds a page released under memory pressure.
     let restore: () -> Void
 

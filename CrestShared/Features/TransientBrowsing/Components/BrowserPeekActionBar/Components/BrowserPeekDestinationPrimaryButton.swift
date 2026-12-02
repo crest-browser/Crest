@@ -46,17 +46,22 @@ struct BrowserPeekDestinationPrimaryButton: View {
     let openInSelectedSpace: () -> Void
     /// What letting go of a held Open In does; no hold without one.
     var openInSelectedSpaceInBackground: (() -> Void)? = nil
+    /// Also turns on middle click, which opens the page and lets the shell
+    /// decide where, as it does for a modified click.
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
 
     @State private var isPressed = false
     /// Whether the press has been held long enough that letting go opens the
     /// page in the background.
     @State private var isHeldForBackground = false
+    @State private var isPointerOver = false
+    @State private var isModifierHeldForBackground = false
 
     /// "Open in" and the Space's name where the style has room for it, cut
-    /// short when the name is long, or else "Open In…". A held press says
-    /// where letting go puts the page instead.
+    /// short when the name is long, or else "Open In…". A held press or held
+    /// keys that open in the background say so instead.
     @ViewBuilder private var title: some View {
-        if isHeldForBackground {
+        if isHeldForBackground || isModifierHeldForBackground {
             Text("Open in Background")
                 .lineLimit(1)
                 .minimumScaleFactor(Self.heldTitleMinimumScale)
@@ -73,7 +78,7 @@ struct BrowserPeekDestinationPrimaryButton: View {
     }
 
     var body: some View {
-        armingBackgroundOpenOnHold(openButton)
+        readingModifiedClicks(armingBackgroundOpenOnHold(openButton))
             .keyboardShortcut("o", modifiers: .command)
             .accessibilityLabel(Text(Self.title))
             .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
@@ -83,8 +88,10 @@ struct BrowserPeekDestinationPrimaryButton: View {
 
     /// `button`, which a hold arms to open the page in the background where
     /// the shell offers that.
+    // A shell that reads modifier keys opens in the background with a
+    // modified click instead of a hold.
     @ViewBuilder private func armingBackgroundOpenOnHold(_ button: some View) -> some View {
-        if openInSelectedSpaceInBackground != nil {
+        if openInSelectedSpaceInBackground != nil, heldKeysOpenInBackground == nil {
             button
                 .buttonStyle(PressReportingStyle(pressChanged: pressChanged))
                 .task(id: isPressed) { await armBackgroundAfterHold() }
@@ -92,6 +99,36 @@ struct BrowserPeekDestinationPrimaryButton: View {
         } else {
             button
         }
+    }
+
+    @ViewBuilder private func readingModifiedClicks(_ button: some View) -> some View {
+        if heldKeysOpenInBackground != nil {
+            button
+                .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: openFromMiddleClick))
+                .onHover { isPointerOver in
+                    self.isPointerOver = isPointerOver
+                    updateIsModifierHeldForBackground()
+                }
+                .onHeldKeysChange(updateIsModifierHeldForBackground)
+                .accessibilityAction(named: Text("Open in Background"), openInBackgroundForAccessibility)
+        } else {
+            button
+        }
+    }
+
+    // A method, not the stored closure: the middle-click seam takes a
+    // `@MainActor @Sendable` action, which a stored closure can't convert to.
+    private func openFromMiddleClick() {
+        openInSelectedSpace()
+    }
+
+    // Keyboard, VoiceOver and Voice Control can't hold a modifier while clicking.
+    private func openInBackgroundForAccessibility() {
+        openInSelectedSpaceInBackground?()
+    }
+
+    private func updateIsModifierHeldForBackground() {
+        isModifierHeldForBackground = isPointerOver && heldKeysOpenInBackground?() == true
     }
 
     private var openButton: some View {
@@ -138,6 +175,18 @@ struct BrowserPeekDestinationPrimaryButton: View {
         try? await Task.sleep(for: .seconds(CrestMotion.longPressRecognitionDelay))
         guard !Task.isCancelled, isPressed else { return }
         isHeldForBackground = true
+    }
+}
+
+extension View {
+    /// Runs `action` whenever the modifier keys held change, where the
+    /// platform reports them to a view. iPhone and iPad never report one.
+    fileprivate func onHeldKeysChange(_ action: @escaping () -> Void) -> some View {
+        #if os(macOS)
+            onModifierKeysChanged(mask: .all, initial: false) { _, _ in action() }
+        #else
+            self
+        #endif
     }
 }
 
