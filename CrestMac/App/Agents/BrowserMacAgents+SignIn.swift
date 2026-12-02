@@ -210,6 +210,27 @@ extension BrowserMacAgents {
 
     // MARK: - Actions - Filled pages
 
+    /// What Crest filled for agents into the pages of tab `tabID`'s Space
+    /// group, as `letGoOfPagesFilledForAgents` finds the group of each, or
+    /// nil when it filled none there.
+    func agentFill(inGroupOfTab tabID: UUID) -> BrowserAgentFill? {
+        let group = choosingSpace(ofTab: tabID)
+        return BrowserAgentFill(
+            filling: application.pages.runtimeStore.runtimes.compactMap { filledTab, runtime in
+                runtime.page.isFilledForAgent && choosingSpace(ofTab: filledTab) == group ? runtime.page : nil
+            })
+    }
+
+    /// Refuses an agent's input to `page` of tab `tabID` that would change
+    /// what Crest filled for agents in the tab's Space group: a field Crest
+    /// filled for an agent's sign-in that the person hasn't edited since, or
+    /// one that holds a password Crest filled. The person's edit makes a
+    /// field theirs, and agents may change it from then on.
+    func refuseChangingAgentFill(on page: BrowserPage, tab tabID: UUID) async throws(BrowserAgentFailure) {
+        guard let fill = agentFill(inGroupOfTab: tabID) else { return }
+        if await fill.isReached(byInputTo: page) { throw .filledField }
+    }
+
     /// Lets go of each tab's page Crest filled a saved login into for an
     /// agent, keeping the tab's history, once agents may run scripts in the
     /// tab's Space: a script could read what was filled, in the page or in the

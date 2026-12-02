@@ -334,7 +334,15 @@ extension BrowserMacAgents {
                     throw refusal.failure(uid: fill.uid, value: fill.value)
                 }
                 if let chosen = prepared["chosen"]?.string { return .message("Chose \(chosen).") }
-                guard !fill.value.isEmpty else { return .message("Cleared \(fill.uid).") }
+                // The field now has the focus; what Crest filled stays as it is.
+                try await self.refuseChangingAgentFill(on: page, tab: fill.tab)
+                guard !fill.value.isEmpty else {
+                    let cleared = try await self.run(BrowserAgentPageScript.clear(fill.uid), on: page)
+                    if let refusal = BrowserAgentFillRefusal.named(cleared["error"]?.string) {
+                        throw refusal.failure(uid: fill.uid, value: fill.value)
+                    }
+                    return .message("Cleared \(fill.uid).")
+                }
                 let delivered = try await self.deliver(.type(fill.value), to: page, tab: fill.tab, call)
                 return .message(Self.done("Filled \(fill.uid).", delivered))
             }
@@ -345,6 +353,7 @@ extension BrowserMacAgents {
         let typing = try call.arguments(Typing.self)
         return try await serially(on: typing.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: typing.tab, call)
+            try await self.refuseChangingAgentFill(on: page, tab: typing.tab)
             let delivered = try await self.deliver(.type(typing.text), to: page, tab: typing.tab, call)
             return .message(Self.done("Typed the text.", delivered))
         }
@@ -359,6 +368,9 @@ extension BrowserMacAgents {
         let modifiers = (press.modifiers ?? []).reduce(into: KeyModifiers()) { $0.formUnion($1.keys) }
         return try await serially(on: press.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: press.tab, call)
+            // Keys that only move, send or leave a field may reach one Crest
+            // filled, so the agent can submit the form.
+            if key.mayChangeText(with: modifiers) { try await self.refuseChangingAgentFill(on: page, tab: press.tab) }
             let delivered = try await self.deliver(
                 .press(key.pageKey, modifiers: modifiers), to: page, tab: press.tab, call)
             return .message(Self.done("Pressed \(press.key).", delivered))

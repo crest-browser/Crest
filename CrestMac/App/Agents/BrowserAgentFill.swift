@@ -29,6 +29,23 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         keep(credential)
     }
 
+    /// What Crest filled into any of `pages`, or nil when it filled none of
+    /// them for an agent.
+    @MainActor init?(filling pages: some Sequence<BrowserPage>) {
+        let logins = pages.compactMap(\.agentFill).flatMap(\.logins)
+        guard !logins.isEmpty else { return nil }
+        for login in logins where !self.logins.contains(login) { self.logins.append(login) }
+    }
+
+    // MARK: - Actions - Input
+
+    /// Whether an agent's input to `page` now would change what Crest
+    /// filled: a field Crest filled for an agent's sign-in that the person
+    /// hasn't edited since, or a field that holds one of these passwords.
+    @MainActor func isReached(byInputTo page: BrowserPage) async -> Bool {
+        await page.agentInputReachesFill(passwords: logins.map(\.password))
+    }
+
     // MARK: - Mutators
 
     /// Keeps what Crest filled from `credential` too.

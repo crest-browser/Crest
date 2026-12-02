@@ -32,6 +32,9 @@ struct BrowserAgentFailure: Error, Sendable {
     static let signInDeclined = Self("The person didn’t let Crest fill a saved password.")
     static let signInChanged = Self(
         "The sign-in form changed before Crest could fill it. Take a new snapshot and try again.")
+    static let filledField = Self(
+        "Crest filled the focused field with a saved login, and agents can’t change what Crest filled. Submit the form, or ask the person to change it."
+    )
 
     // MARK: - Variables
 

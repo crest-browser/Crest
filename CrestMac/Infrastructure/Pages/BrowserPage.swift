@@ -858,6 +858,16 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         }
     }
 
+    /// Whether an agent's input now would change what Crest filled for
+    /// agents: the field the page has focused is one Crest filled for an
+    /// agent's sign-in that the person hasn't edited since, or holds one of
+    /// `passwords`. The page's credential bridge answers, in its own world.
+    func agentInputReachesFill(passwords: [String]) async -> Bool {
+        await credentialSession.agentInputReachesFill(
+            passwords: passwords, site: live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:)),
+            evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+    }
+
     /// Moves the agent's pointer to `point`, pressing there when `presses`.
     func pointAgent(at point: PagePoint, presses: Bool) {
         agentPointer = BrowserAgentPointer(

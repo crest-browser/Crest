@@ -54,7 +54,8 @@ struct BrowserAgentPageScript {
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
     /// A password field's value is never part of it, even once the page shows
-    /// the field as text.
+    /// the field as text, nor the value of a field Crest filled for an
+    /// agent's sign-in, until the person edits it.
     static let snapshot = Self(
         source: state + #"""
             rememberPasswords(document);
@@ -98,6 +99,14 @@ struct BrowserAgentPageScript {
                 return clean(node.innerText ?? node.textContent);
               return clean(node.title || node.placeholder || "");
             };
+            // Crest's credential bridge cancels this event for a field it
+            // filled for an agent's sign-in that the person hasn't edited.
+            const filledByCrest = (node) => {
+              if (!["INPUT", "TEXTAREA"].includes(node.tagName)) return false;
+              const asked = new Event("crest-agent-fill", { cancelable: true, composed: true });
+              node.dispatchEvent(asked);
+              return asked.defaultPrevented;
+            };
             const hidden = (node) => {
               if (node.getAttribute("aria-hidden") === "true" || node.hidden) return true;
               if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
@@ -131,8 +140,10 @@ struct BrowserAgentPageScript {
               if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
               if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
+              const filled = filledByCrest(node);
               if (isPassword(node)) parts.push("[password]");
-              else if ("value" in node && ["textbox", "searchbox", "combobox", "spinbutton", "slider"].includes(role) && node.value)
+              if (filled) parts.push("[filled by Crest]");
+              else if (!isPassword(node) && "value" in node && ["textbox", "searchbox", "combobox", "spinbutton", "slider"].includes(role) && node.value)
                 parts.push(`[value=${JSON.stringify(String(node.value).slice(0, 200))}]`);
               return parts.join(" ");
             };
@@ -211,14 +222,27 @@ struct BrowserAgentPageScript {
                   const selection = getSelection();
                   selection.removeAllRanges();
                   selection.addRange(range);
-                  if (!value) document.execCommand("delete");
                 } else {
                   target.select?.();
-                  if (!value) {
-                    const prototype = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-                    Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, "");
-                    target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-                  }
+                }
+                return { ready: true };
+                """)
+    }
+
+    /// Empties the element `uid` names, which `prepareFill` readied.
+    static func clear(_ uid: String) -> Self {
+        Self(
+            source: state + """
+                const target = element(\(json(uid)));
+                if (!target) return { error: "unknown" };
+                if (target.isContentEditable) {
+                  document.execCommand("delete");
+                } else if (["INPUT", "TEXTAREA"].includes(target.tagName)) {
+                  const prototype = target.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+                  Object.getOwnPropertyDescriptor(prototype, "value").set.call(target, "");
+                  target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+                } else {
+                  return { error: "editable" };
                 }
                 return { ready: true };
                 """)
