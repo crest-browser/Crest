@@ -107,10 +107,11 @@ extension BrowserMacAgents {
             guard logins.contains(where: { $0.id == chosen }),
                 let credential = try? await self.application.browser.credential(id: chosen, in: page.spaceID)
             else { throw .signInChanged }
-            // The page is marked before the password reaches it, in the same
-            // turn as the last check, so scripts allowed from now on find it.
+            // The page is marked, keeping what Crest fills, before the password
+            // reaches it, in the same turn as the last check, so scripts
+            // allowed from now on find it.
             try self.allowsSignIn(inTab: signIn.tab)
-            page.isFilledForAgent = true
+            page.keepAgentFill(credential)
             do {
                 try await page.fillCredential(credential, for: request.id)
             } catch {

@@ -277,11 +277,12 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var credentialState: BrowserCredentialPageState<BrowserCredentialSession.FillTarget> {
         credentialSession.state
     }
-    /// Whether Crest filled a saved login into the page for an agent. It stays
-    /// so until the page goes, whatever the agent or the person allows later:
-    /// the document filled, and the copy the back-forward cache keeps once the
-    /// page goes on, may hold the password.
-    @ObservationIgnored var isFilledForAgent = false
+    /// What Crest filled into the page for agents, which marks it as filled
+    /// for one. It stays until the page goes, whatever the agent or the
+    /// person allows later: the document filled, and the copy the
+    /// back-forward cache keeps once the page goes on, may hold the password.
+    @ObservationIgnored private(set) var agentFill: BrowserAgentFill?
+    var isFilledForAgent: Bool { agentFill != nil }
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
 
     // Session-only presentation state belongs to the live page, including in splits.
@@ -846,6 +847,16 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     }
 
     // MARK: - Actions - Agents
+
+    /// Marks the page as filled for an agent with `credential`, keeping what
+    /// Crest fills from it until the page goes.
+    func keepAgentFill(_ credential: BrowserCredential) {
+        if agentFill == nil {
+            agentFill = BrowserAgentFill(credential)
+        } else {
+            agentFill?.keep(credential)
+        }
+    }
 
     /// Moves the agent's pointer to `point`, pressing there when `presses`.
     func pointAgent(at point: PagePoint, presses: Bool) {
