@@ -128,6 +128,8 @@ jobs:
           wait "$pid" || true
           grep -F 'SEED COMPLETE' "$RUNNER_TEMP/out/seed.log"
           python3 .github/split-view-repro/seed-pins.py "$RUNNER_TEMP/userdata" "$ext"
+          echo "profiles after pinning:"
+          python3 .github/split-view-repro/report-pins.py "$RUNNER_TEMP/userdata" "$ext"
 
       - name: Drive Split View
         shell: bash
@@ -171,6 +173,9 @@ jobs:
           vmmap --summary "$pid" 2>/dev/null | grep -i -m3 'arch\|translated' >> "$out/architecture.txt" || true
           kill "$pid" 2>/dev/null || true
           sleep 20
+          echo "profiles after the exercise:"
+          python3 .github/split-view-repro/report-pins.py "$RUNNER_TEMP/userdata" "$RUNNER_TEMP/extension" || true
+          ls -d ~/Library/Application\ Support/*rest* ~/Library/Application\ Support/*rest*/* 2>/dev/null | head -20 || true
           find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "*$PROCESS*" -newer "$out/.start" \
             -exec cp {} "$out/" \; 2>/dev/null || true
           log show --style compact --last 15m \
