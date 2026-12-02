@@ -30,6 +30,7 @@ struct BrowserSettingsTargetScroll: ViewModifier {
 
     @State private var highlightedItem: SettingsItem?
     @Environment(\.browserSettingsTarget) private var environmentTarget
+    @Environment(\.browserSettingsScrollProxy) private var pageProxy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
         @Environment(\.browserSettingsTabState) private var tabState
@@ -38,7 +39,8 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     // MARK: - Actions - Drawing
 
     func body(content: Content) -> some View {
-        ScrollViewReader { proxy in
+        ScrollViewReader { sectionProxy in
+            let proxy = pageProxy ?? sectionProxy
             content
                 .id(section)
                 .environment(\.browserSettingsHighlightedItem, highlightedItem)
@@ -93,7 +95,51 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     }
 }
 
+/// Gives a page's sections the scroll view they sit in, and brings the
+/// target's section or row on screen. A form draws only the rows in view, so
+/// a section further down draws, and scrolls to and points out its row
+/// itself, only once this has brought it there.
+struct BrowserSettingsTargetPage: ViewModifier {
+    // MARK: - Variables
+
+    @Environment(\.browserSettingsTarget) private var environmentTarget
+    #if os(macOS)
+        @Environment(\.browserSettingsTabState) private var tabState
+    #endif
+
+    // MARK: - Actions - Drawing
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .environment(\.browserSettingsScrollProxy, proxy)
+                .task(id: target) {
+                    guard let target else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled, self.target == target else { return }
+                    proxy.scrollTo(target.section, anchor: .top)
+                    if let item = target.item { proxy.scrollTo(item, anchor: .center) }
+                }
+        }
+    }
+
+    // MARK: - Actions - Target
+
+    private var target: BrowserSettingsTarget? {
+        #if os(macOS)
+            if let tabState { return tabState.requestedTarget }
+        #endif
+        return environmentTarget?.wrappedValue
+    }
+}
+
 extension View {
+    /// Lets the Settings page this form draws scroll to a target, wherever
+    /// in the form its section sits.
+    func browserSettingsTargetPage() -> some View {
+        modifier(BrowserSettingsTargetPage())
+    }
+
     /// Lets a target that names `section` scroll this drawing of it into view
     /// and point out one of its `rows`. Where a page draws the section more
     /// than once, `claims` picks the drawing that answers a target.
@@ -127,6 +173,10 @@ private struct BrowserSettingsHighlightedItemKey: EnvironmentKey {
     static let defaultValue: SettingsItem? = nil
 }
 
+private struct BrowserSettingsScrollProxyKey: EnvironmentKey {
+    static var defaultValue: ScrollViewProxy? { nil }
+}
+
 extension EnvironmentValues {
     /// The target a Settings page scrolls to on arrival, and clears once it
     /// has, where no Mac Settings tab holds one.
@@ -140,5 +190,12 @@ extension EnvironmentValues {
     var browserSettingsHighlightedItem: SettingsItem? {
         get { self[BrowserSettingsHighlightedItemKey.self] }
         set { self[BrowserSettingsHighlightedItemKey.self] = newValue }
+    }
+
+    /// The scroll view a Settings page's form scrolls in, which a section
+    /// drawn inside the form can't reach from where it sits.
+    var browserSettingsScrollProxy: ScrollViewProxy? {
+        get { self[BrowserSettingsScrollProxyKey.self] }
+        set { self[BrowserSettingsScrollProxyKey.self] = newValue }
     }
 }

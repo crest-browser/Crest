@@ -18,5 +18,6 @@ struct BrowserSettingsPane<Content: View>: View {
         BrowserPlatformSettingsPaneContainer(destination: destination) {
             content
         }
+        .browserSettingsTargetPage()
     }
 }
