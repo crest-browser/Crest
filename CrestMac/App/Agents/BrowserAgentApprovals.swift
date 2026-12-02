@@ -89,14 +89,18 @@ final class BrowserAgentApprovals {
     }
 
     /// Returns the login the person let the connection `waiter` have Crest
-    /// fill for `signIn`, or nil when they did not. Throws `busy` when too
-    /// many questions already wait.
-    func approve(_ signIn: BrowserAgentSignIn, for waiter: ObjectIdentifier)
-        async throws(BrowserAgentFailure) -> UUID?
-    {
+    /// fill for `signIn`, or nil when they did not. A question that waited
+    /// behind others isn't asked once `declined` says the person already
+    /// declined what it asks. Throws `busy` when too many questions already
+    /// wait.
+    func approve(
+        _ signIn: BrowserAgentSignIn, for waiter: ObjectIdentifier, unless declined: @escaping @MainActor () -> Bool
+    ) async throws(BrowserAgentFailure) -> UUID? {
         try await ask(
             about: nil, for: waiter, unanswered: UUID?.none, allows: { $0 != nil },
-            { [dialogs] dismissal in await dialogs.approveSignIn(signIn, dismissal: dismissal) })
+            { [dialogs] dismissal in
+                declined() ? nil : await dialogs.approveSignIn(signIn, dismissal: dismissal)
+            })
     }
 
     /// Asks `question` once the questions before it are answered, and answers

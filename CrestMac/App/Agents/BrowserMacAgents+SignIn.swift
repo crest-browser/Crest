@@ -85,7 +85,8 @@ extension BrowserMacAgents {
                 answer = try await self.approvals.approve(
                     BrowserAgentSignIn(
                         agentName: agentName, site: request.origin.host, spaceName: spaceName, logins: logins),
-                    for: ObjectIdentifier(call.link))
+                    for: ObjectIdentifier(call.link),
+                    unless: { call.link.declinedSignIns[page.spaceID]?.contains(request.origin) == true })
             } catch {
                 throw .signInUnavailable
             }
