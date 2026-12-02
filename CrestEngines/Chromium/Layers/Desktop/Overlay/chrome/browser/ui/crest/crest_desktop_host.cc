@@ -2436,6 +2436,7 @@ class DesktopHttpAuthentication final
     auth->Clear();
     auth->request_ = request;
     auth->url_ = url;
+    auth->presentation_deadline_ = base::TimeTicks::Now() + base::Seconds(2);
     auth->reply_ = std::move(reply);
     auth->submit_ = std::move(*submit);
     const auto weak = auth->weak_.GetWeakPtr();
@@ -2477,10 +2478,13 @@ class DesktopHttpAuthentication final
     MaybeSave();
   }
 
+  bool HasPrivatePromptChannel() {
+    return !content::DevToolsAgentHost::IsDebuggerAttached(&Contents()) &&
+        !DevToolsWindow::GetInstanceForInspectedWebContents(&Contents());
+  }
+
   DesktopFrame* Frame() {
-    if (Contents().GetVisibility() != content::Visibility::VISIBLE ||
-        content::DevToolsAgentHost::IsDebuggerAttached(&Contents()) ||
-        DevToolsWindow::GetInstanceForInspectedWebContents(&Contents())) {
+    if (Contents().GetVisibility() != content::Visibility::VISIBLE || !HasPrivatePromptChannel()) {
       return nullptr;
     }
     auto* frame = DesktopHost::Get().FrameShowing(&Contents());
@@ -2497,6 +2501,7 @@ class DesktopHttpAuthentication final
   void Ask(const net::AuthChallengeInfo& question, engine::AuthenticationScheme method,
            bool retry, bool secure, bool can_prove) {
     auto* frame = Frame();
+    if (!frame && WaitForPresentation(question, method, retry, secure, can_prove)) return;
     if (!frame || !frame->widget()->IsActive()) {
       Clear();
       return;
@@ -2548,6 +2553,26 @@ class DesktopHttpAuthentication final
         base::UTF8ToUTF16(question.realm.substr(0, 1024)), secure, retry,
         saving_space ? base::UTF8ToUTF16(*saving_space) : std::u16string(),
         base::BindOnce(&DesktopHttpAuthentication::Answer, weak_.GetWeakPtr(), saving_space.has_value()));
+  }
+
+  bool WaitForPresentation(const net::AuthChallengeInfo& question, engine::AuthenticationScheme method,
+                           bool retry, bool secure, bool can_prove) {
+    if (base::TimeTicks::Now() >= presentation_deadline_ || !HasPrivatePromptChannel()) return false;
+    auto* page = EngineBinding::Get().PageFor(&Contents());
+    auto* frame = page ? DesktopHost::Get().FrameFor(page->window()) : nullptr;
+    if (!frame || frame->finishing() || !frame->widget()->IsActive() ||
+        (!window_.empty() && frame->window() != window_)) {
+      return false;
+    }
+    // A fast first response can ask for credentials before the interface has
+    // attached the page. Keep this challenge pending while its owner presents
+    // it. Ask rechecks the actual visible page before opening the vault.
+    window_ = frame->window();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&DesktopHttpAuthentication::Ask, weak_.GetWeakPtr(),
+                                  question, method, retry, secure, can_prove),
+        base::Milliseconds(50));
+    return true;
   }
 
   void Answer(bool allows_saving, bool answered, std::u16string username, std::u16string password, bool save) {
@@ -2637,6 +2662,7 @@ class DesktopHttpAuthentication final
 
   GURL url_;
   content::GlobalRequestID request_;
+  base::TimeTicks presentation_deadline_;
   std::string window_;
   content::LoginDelegate::LoginAuthRequiredCallback reply_;
   content::LoginDelegate::SubmitWithProof submit_;
