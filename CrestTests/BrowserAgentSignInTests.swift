@@ -169,23 +169,74 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertEqual(activity.kind, .filledPassword)
         XCTAssertEqual(activity.subject, "login.crest.test")
 
+        // The agent can't change a field Crest filled, which would leave a
+        // near copy of the password no comparison finds once the page shows
+        // it as text. After the fill, the password field has the focus.
+        let edits: [(String, [String: AgentJSON])] = [
+            ("type_text", ["text": .string("x")]), ("press_key", ["key": .string("Backspace")]),
+            ("press_key", ["key": .string("v"), "modifiers": .array([.string("Command")])]),
+            ("fill", ["uid": .string(fields.password), "value": .string("x")]),
+            ("fill", ["uid": .string(fields.password), "value": .string("")]),
+            ("fill", ["uid": .string(fields.username), "value": .string("x")]),
+        ]
+        for (tool, arguments) in edits {
+            await assertRefused(fixture, tool: tool, reference.merging(arguments) { $1 }, .filledField)
+        }
+        // Moving in the field changes nothing, and the agent may send the form.
+        _ = try await fixture.message("press_key", reference.merging(["key": .string("ArrowLeft")]) { $1 })
+        try await assertFields(of: page, hold: [Self.username, Self.password])
+
+        // No capture shows the password, not even as dots, which tell its
+        // length.
+        await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
         var read = [filled]
         read.append(try await fixture.message("take_snapshot", reference))
         // A "Show password" button turns the field into a text field.
         _ = try await page.webView.evaluateJavaScript("document.querySelector('input[type=password]').type = 'text'")
         read.append(try await fixture.message("take_snapshot", reference))
         read.append(try await fixture.message("read_page_text", reference))
-        for text in read { XCTAssertFalse(text.contains(Self.password), text) }
-        XCTAssertFalse(filled.contains(Self.username))
+        await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
         // The field reads as a password before and after it shows as text.
         XCTAssertTrue(read[1].contains("[password]"), read[1])
         XCTAssertTrue(read[2].contains("[password]"), read[2])
+
+        // Another "Show password" button swaps in a new text field holding a
+        // copy, which no agent's input may change either.
+        _ = try await page.webView.evaluateJavaScript(
+            """
+            const field = document.querySelector('input[autocomplete=current-password]');
+            const copy = document.createElement('input');
+            copy.value = field.value;
+            field.replaceWith(copy);
+            """)
+        let swapped = try await fixture.message("take_snapshot", reference)
+        read.append(swapped)
+        read.append(try await fixture.message("read_page_text", reference))
+        let copy = try Self.uid(in: swapped) { $0.contains("[value=\"\(BrowserAgentFill.hiddenText)\"]") }
+        await assertRefused(
+            fixture, tool: "fill", reference.merging(["uid": .string(copy), "value": .string("x")]) { $1 },
+            .filledField)
+        await assertRefused(fixture, tool: "type_text", reference.merging(["text": .string("x")]) { $1 }, .filledField)
+        await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
+        for text in read { XCTAssertFalse(text.contains(Self.password), text) }
+        XCTAssertFalse(filled.contains(Self.username))
 
         // A login filled on a username step fills no password step after it
         // by itself: the person is asked again.
         let loaded = page.completedNavigationCount
         page.webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.usernameStepDocument)
         try await waitUntil { page.completedNavigationCount > loaded }
+        // A document that doesn't hold the password may be captured again.
+        do {
+            let screenshot = try XCTUnwrap(BrowserAgentTool.named("screenshot"))
+            let shot = try await screenshot.perform(
+                BrowserAgentCall(
+                    agents: fixture.agents, link: fixture.link, sessionID: fixture.sessionID,
+                    arguments: .object(reference)))
+            XCTAssertEqual(shot.content.first?.type, .image)
+        } catch let failure as BrowserAgentFailure {
+            XCTAssertNotEqual(failure.message, BrowserAgentFailure.filledPasswordShown.message)
+        }
         let step = try await fixture.message("take_snapshot", reference)
         let username = try Self.uid(in: step) { $0.contains("- textbox") }
         _ = try await fixture.message("fill_credential", reference.merging(["uid": .string(username)]) { $1 })
@@ -193,6 +244,152 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertEqual(fixture.answers.signIns.count, 2)
         let origin = try XCTUnwrap(CredentialOrigin(url: url))
         XCTAssertFalse(page.credentialState.awaitsPasswordStep(at: origin, now: .now))
+    }
+
+    /// What a page does with a password Crest filled for an agent stays out
+    /// of every answer about it while the page is open: the page logs its
+    /// form, sends it by GET, which puts the login in its address and in its
+    /// request, and shows the password as text; and waiting for text or an
+    /// address never matches inside it.
+    func testWhatAPageDoesWithAFilledPasswordStaysOutOfEveryAnswer() async throws {
+        let fixture = try BrowserAgentFixture()
+        let browser = fixture.application.browser
+        guard browser.credentialVault is InMemoryCredentialVault else {
+            return XCTFail("The test must never reach the Keychain.")
+        }
+        let password = #"saved agent/"secret"+&é"#
+        let url = try XCTUnwrap(URL(string: Self.address))
+        try await browser.saveCredential(username: Self.username, password: password, for: url, in: fixture.space.id)
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
+        let (tab, page, fields) = try await openSignInPage(fixture)
+        let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
+        _ = try await fixture.message("fill_credential", reference.merging(["uid": .string(fields.password)]) { $1 })
+
+        // The form goes by GET, form-encoded, to a page that logs what its
+        // address holds, as JSON too, and shows the password.
+        let next = try XCTUnwrap(
+            URL(string: "https://login.crest.test/next?" + Self.formEncoded(["user": Self.username, "p": password])))
+        let loaded = page.completedNavigationCount
+        page.webView.loadSimulatedRequest(
+            URLRequest(url: next),
+            responseHTML: """
+                <!doctype html>
+                <title>Welcome</title>
+                <p>Signed in.</p>
+                <p id="shown"></p>
+                <script>
+                  const sent = new URLSearchParams(location.search);
+                  console.log("form", JSON.stringify({ user: sent.get("user"), password: sent.get("p") }));
+                  console.log(sent.get("p"));
+                  document.getElementById("shown").textContent = "Your password is " + sent.get("p");
+                  // A request carrying the same address, as WebKit's observer
+                  // reports the page's requests to Crest.
+                  webkit.messageHandlers.crestAgentActivity.postMessage({ kind: "network",
+                    url: location.origin + "/collect?" + location.search.slice(1), type: "fetch", status: 200,
+                    duration: 1, bytes: 0, start: Date.now() });
+                </script>
+                """)
+        try await waitUntil { page.completedNavigationCount > loaded }
+
+        var answers: [String] = []
+        for (tool, arguments) in [
+            ("list_console_messages", reference), ("list_network_requests", reference), ("list_tabs", [:]),
+            ("take_snapshot", reference), ("read_page_text", reference),
+            ("wait_for", reference.merging(["url": .string("/next?")]) { $1 }),
+            ("wait_for", reference.merging(["text": .string("Your password is")]) { $1 }),
+            ("search_history", [:]),
+        ] as [(String, [String: AgentJSON])] {
+            answers.append(try await fixture.message(tool, arguments))
+        }
+        let requests = try await fixture.invoke("list_network_requests", reference)
+        guard case .array(let listed) = requests["requests"] else { return XCTFail("\(requests)") }
+        for request in listed {
+            if let id = request["id"] {
+                answers.append(try await fixture.message("get_network_request", reference.merging(["id": id]) { $1 }))
+            }
+        }
+        // The console, the request and the tab's address show where the
+        // login was, not what it is.
+        XCTAssertTrue(answers[0].contains(BrowserAgentFill.hiddenText), answers[0])
+        XCTAssertTrue(answers[1].contains("/collect?user=\(BrowserAgentFill.hiddenText)&p="), answers[1])
+        XCTAssertTrue(answers[2].contains("/next?user=\(BrowserAgentFill.hiddenText)&p="), answers[2])
+        for answer in answers {
+            for spelling in Self.spellings(of: password) + Self.spellings(of: "agent/") {
+                XCTAssertFalse(answer.contains(spelling), "\(spelling) in \(answer)")
+            }
+            for spelling in Self.spellings(of: Self.username) {
+                XCTAssertFalse(answer.contains("user=" + spelling), "\(spelling) in \(answer)")
+            }
+        }
+
+        // Neither a wait nor a search of history matches inside the
+        // password, so no run of them can spell it out.
+        let searched = try await fixture.message("search_history", ["query": .string("secret")])
+        XCTAssertFalse(searched.contains("/next"), searched)
+        for arguments in [
+            ["url": AgentJSON.string("p=saved")], ["text": .string("Your password is saved")],
+            ["text": .string("agent/")],
+        ] {
+            await assertRefused(
+                fixture, tool: "wait_for",
+                reference.merging(arguments) { $1 }.merging(["timeout_ms": .number(300)]) { $1 },
+                arguments["url"] == nil
+                    ? .timedOut : .refused("The tab's address didn't come to contain p=saved in time."))
+        }
+    }
+
+    /// The username Crest filled for an agent stays out of the outline, as a
+    /// password does, until the person edits its field: an edit the page's
+    /// own script makes doesn't count, and neither can an agent's.
+    func testTheUsernameCrestFilledStaysOutOfTheOutlineUntilThePersonEditsIt() async throws {
+        let fixture = try BrowserAgentFixture()
+        let browser = fixture.application.browser
+        guard browser.credentialVault is InMemoryCredentialVault else {
+            return XCTFail("The test must never reach the Keychain.")
+        }
+        let url = try XCTUnwrap(URL(string: Self.address))
+        try await browser.saveCredential(
+            username: Self.username, password: Self.password, for: url, in: fixture.space.id)
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
+        let (tab, page, fields) = try await openSignInPage(fixture)
+        let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
+        _ = try await fixture.message("fill_credential", reference.merging(["uid": .string(fields.username)]) { $1 })
+        try await assertFields(of: page, hold: [Self.username, Self.password])
+        let usernameLine = { (outline: String) in
+            try XCTUnwrap(
+                outline.split(separator: "\n").first { $0.contains("[uid=\(fields.username)]") }.map(String.init))
+        }
+
+        var line = try usernameLine(try await fixture.message("take_snapshot", reference))
+        XCTAssertTrue(line.contains("[filled by Crest]"), line)
+        XCTAssertFalse(line.contains(Self.username), line)
+        // The page's own script edits the field.
+        _ = try await page.webView.evaluateJavaScript(
+            """
+            const field = document.querySelector('input[autocomplete=username]');
+            field.value = field.value;
+            field.dispatchEvent(new InputEvent('input', { bubbles: true }));
+            """)
+        line = try usernameLine(try await fixture.message("take_snapshot", reference))
+        XCTAssertFalse(line.contains(Self.username), line)
+        await assertRefused(
+            fixture, tool: "fill", reference.merging(["uid": .string(fields.username), "value": .string("x")]) { $1 },
+            .filledField)
+
+        // The person edits it, as the credential bridge hears a trusted edit
+        // once no agent's input is on its way.
+        try await waitUntil("the person's edit") {
+            try await page.webView.callAsyncJavaScript(
+                "return globalThis.__crestCredentialBridge?.editForTesting(selector) === true;",
+                arguments: ["selector": "input[autocomplete=username]"], in: nil,
+                contentWorld: BrowserCredentialContentBridge.contentWorld) as? Bool == true
+        }
+        line = try usernameLine(try await fixture.message("take_snapshot", reference))
+        XCTAssertTrue(line.contains(Self.username), line)
+        XCTAssertFalse(line.contains("[filled by Crest]"), line)
+        _ = try await fixture.message(
+            "fill", reference.merging(["uid": .string(fields.username), "value": .string("other@example.com")]) { $1 })
+        try await assertFields(of: page, hold: ["other@example.com", Self.password])
     }
 
     /// A login the person chose on a username step fills nothing for an
@@ -344,25 +541,52 @@ final class BrowserAgentSignInTests: XCTestCase {
         return (tab, page, (username, password, button))
     }
 
+    /// `fields` as a form sends them by GET: each name and value
+    /// percent-encoded, with a space as +.
+    private static func formEncoded(_ fields: KeyValuePairs<String, String>) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "*-._ ")
+        return fields.map { name, value in
+            [name, value].map {
+                ($0.addingPercentEncoding(withAllowedCharacters: allowed) ?? $0).replacingOccurrences(
+                    of: " ", with: "+")
+            }.joined(separator: "=")
+        }.joined(separator: "&")
+    }
+
+    /// How an answer could spell `value`: as it is, percent-encoded,
+    /// form-encoded, and escaped for JSON once and twice.
+    private static func spellings(of value: String) -> [String] {
+        let json = { (text: String) in
+            String(decoding: (try? JSONEncoder().encode(text)) ?? Data(), as: UTF8.self).dropFirst().dropLast()
+        }
+        let once = json(value)
+        let twice = json(String(once))
+        return [
+            value, value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value,
+            formEncoded(["": value]).dropFirst().description, String(once), String(twice),
+        ]
+    }
+
     /// The uid of the first element of `outline` whose line `matching` picks.
     private static func uid(in outline: String, _ matching: (String) -> Bool) throws -> String {
         let line = try XCTUnwrap(outline.split(separator: "\n").map(String.init).first(where: matching), outline)
         return String(try XCTUnwrap(line.firstMatch(of: /\[uid=(e\d+)\]/), line).1)
     }
 
-    /// Fails the test unless `fill_credential` refuses `arguments` with
-    /// `expected`.
+    /// Fails the test unless tool `name`, `fill_credential` unless named,
+    /// refuses `arguments` with `expected`.
     private func assertRefused(
-        _ fixture: BrowserAgentFixture, _ arguments: [String: AgentJSON], _ expected: BrowserAgentFailure,
-        file: StaticString = #filePath, line: UInt = #line
+        _ fixture: BrowserAgentFixture, tool name: String = "fill_credential", _ arguments: [String: AgentJSON],
+        _ expected: BrowserAgentFailure, file: StaticString = #filePath, line: UInt = #line
     ) async {
         do {
-            let answer = try await fixture.message("fill_credential", arguments)
-            XCTFail("fill_credential should refuse, but answered: \(answer)", file: file, line: line)
+            let answer = try await fixture.message(name, arguments)
+            XCTFail("\(name) should refuse, but answered: \(answer)", file: file, line: line)
         } catch let failure as BrowserAgentFailure {
             XCTAssertEqual(failure.message, expected.message, file: file, line: line)
         } catch {
-            XCTFail("fill_credential failed unexpectedly: \(error)", file: file, line: line)
+            XCTFail("\(name) failed unexpectedly: \(error)", file: file, line: line)
         }
     }
 
