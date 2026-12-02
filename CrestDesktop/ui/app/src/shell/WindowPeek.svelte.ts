@@ -435,6 +435,7 @@ export class WindowPeek implements PeekExit {
                     pageId: current.pageId,
                     spaceId,
                     placement: TabPlacement.current,
+                    shows: true,
                 }),
             );
             const outcome = core.state.promotedTransientPages.get(current.pageId);

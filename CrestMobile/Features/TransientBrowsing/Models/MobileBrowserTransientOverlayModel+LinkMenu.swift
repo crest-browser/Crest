@@ -9,6 +9,12 @@ extension MobileBrowserTransientOverlayModel {
         guard !request.isQuickWindow else { return nil }
         let items = [
             BrowserPeekLinkMenuItem(
+                title: String(localized: "Open in Background"), systemImage: "square.on.square"
+            ) { [weak self] in
+                guard let self else { return }
+                promoteInBackground(to: request.spaceAssignment)
+            },
+            BrowserPeekLinkMenuItem(
                 title: String(localized: "Open in New Tab"), systemImage: "plus.square.on.square"
             ) { [weak self] in
                 guard let self else { return }
