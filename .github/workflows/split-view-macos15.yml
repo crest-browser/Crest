@@ -1,8 +1,8 @@
 name: Split View on macOS 15
 
 # Branch-only reproduction harness for the macOS 15 Split View crash. It never
-# lands on main. Compare the built baseline, candidate and published
-# 0.11.0 on macOS 15, natively and under Rosetta.
+# lands on main. Run the baseline and released 0.11.0 on macOS 15,
+# natively and under Rosetta.
 on:
   push:
     branches: ["1052-sv-ci-*"]
@@ -21,13 +21,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flavor: [baseline, candidate, release-0.11.0]
+        flavor: [baseline, release-0.11.0]
         architecture: [arm64, x86_64]
         include:
           - flavor: baseline
             build_run: 46906258537
-          - flavor: candidate
-            build_run: 46906247861
           - flavor: release-0.11.0
             build_run: 46906258537
     runs-on: blacksmith-6vcpu-macos-15
