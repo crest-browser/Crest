@@ -510,6 +510,14 @@ final class BrowserAgentSignInTests: XCTestCase {
         }
         let back = try await fixture.message("evaluate_script", readsEverything)
         XCTAssertFalse(back.contains(Self.password), back)
+
+        // The other way round, a page an agent ran a script in goes once
+        // agents may sign in there, with whatever the script left running.
+        let scripted = try fixture.page(for: tab)
+        try fixture.core.send(SetAgentScripts(spaceID: fixture.space.id, runsScripts: false))
+        try fixture.core.send(SetAgentPasswordFill(spaceID: fixture.space.id, fillsPasswords: true))
+        _ = try? await fixture.message("fill_credential", reference.merging(["uid": .string("e1")]) { $1 })
+        XCTAssertFalse(try fixture.page(for: tab) === scripted, "The scripted page went before any login filled.")
     }
 
     // MARK: - Actions - Helpers

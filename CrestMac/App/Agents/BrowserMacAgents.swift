@@ -117,9 +117,11 @@ final class BrowserMacAgents {
     /// the person forgot it, and lets go of the pages of tabs an agent may no
     /// longer use, as one the person stopped it in. Once agents may run
     /// scripts in a Space, it lets go of every page there Crest filled a
-    /// password into for one.
+    /// password into for one; once they may sign in there, of every page
+    /// there one ran a script in.
     private func apply(_ preferences: AgentPreferences, connected: [AgentSessionState]) {
         letGoOfPagesFilledForAgents()
+        letGoOfPagesAgentsScripted()
         guard preferences.isOn else {
             closeEndpoint()
             return

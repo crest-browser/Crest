@@ -514,6 +514,7 @@ extension BrowserMacAgents {
             // tab moved, while its page settled.
             guard self.runsScripts(inTab: script.tab) else { throw .scriptsOff }
             guard !page.isFilledForAgent else { throw .noPage }
+            page.noteAgentScript()
             guard
                 let evaluated = await page.enginePage.evaluate(script.function, in: .page, timeout: Self.scriptTimeout)
             else { throw .timedOut }

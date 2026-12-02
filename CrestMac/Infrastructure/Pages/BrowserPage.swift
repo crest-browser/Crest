@@ -283,6 +283,10 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// back-forward cache keeps once the page goes on, may hold the password.
     @ObservationIgnored private(set) var agentFill: BrowserAgentFill?
     var isFilledForAgent: Bool { agentFill != nil }
+    /// Whether an agent ran a script in the page, which may have left code
+    /// running there. Crest lets go of the page before it fills a saved
+    /// password for an agent in its Space.
+    @ObservationIgnored private(set) var ranAgentScript = false
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
 
     // Session-only presentation state belongs to the live page, including in splits.
@@ -856,6 +860,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         } else {
             agentFill?.keep(credential, into: credentialSite)
         }
+    }
+
+    /// Remembers that an agent ran a script in the page.
+    func noteAgentScript() {
+        ranAgentScript = true
     }
 
     /// The site the page shows now, as Crest Passwords tells sites apart.

@@ -52,6 +52,11 @@ extension BrowserMacAgents {
     func fillCredential(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         let signIn = try call.arguments(SignIn.self)
         return try await serially(on: signIn.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
+            // No login fills while a page an agent ran a script in is left
+            // where agents may sign in, even before Settings' change reaches
+            // the agents: code the script left could read the password. A
+            // page let go of closes on the main actor's next turn.
+            if self.letGoOfPagesAgentsScripted() { await Task.yield() }
             // A tab or uid the agent can't use gets the answer every tool
             // gives; every refusal before the person is asked is one answer.
             let page = try await self.settledPage(for: signIn.tab, call)
@@ -110,8 +115,12 @@ extension BrowserMacAgents {
             else { throw .signInChanged }
             // The page is marked, keeping what Crest fills, before the password
             // reaches it, in the same turn as the last check, so scripts
-            // allowed from now on find it.
+            // allowed from now on find it. The agent's use of the tab may
+            // have ended while the login loaded.
             try self.allowsSignIn(inTab: signIn.tab)
+            guard try self.page(for: signIn.tab, call) === page, page.credentialFillRequest?.id == request.id,
+                !page.ranAgentScript
+            else { throw .signInChanged }
             page.keepAgentFill(credential)
             do {
                 try await page.fillCredential(credential, for: request.id)
@@ -257,20 +266,38 @@ extension BrowserMacAgents {
     /// any, whose engine closes it on the main actor's next turn.
     @discardableResult
     func letGoOfPagesFilledForAgents() -> Bool {
-        let store = application.pages.runtimeStore
         let scriptSpaces = core.state.agentPreferences.scriptSpaceIDs
-        let filled = Set(
-            store.runtimes.compactMap { tabID, runtime -> UUID? in
-                guard runtime.page.isFilledForAgent else { return nil }
-                let runsScripts = choosingSpace(ofTab: tabID).map(scriptSpaces.contains) ?? true
-                return runsScripts ? tabID : nil
-            })
-        guard !filled.isEmpty else { return false }
+        return letGoOfPages { tabID, page in
+            page.isFilledForAgent && (self.choosingSpace(ofTab: tabID).map(scriptSpaces.contains) ?? true)
+        }
+    }
+
+    /// Lets go of each tab's page an agent ran a script in, keeping the
+    /// tab's history, once agents may sign in with saved passwords in the
+    /// tab's Space: a timer or listener the script left would read a
+    /// password Crest fills there. A page in a Space where agents don't sign
+    /// in stays. True when it let go of any, as
+    /// `letGoOfPagesFilledForAgents` does.
+    @discardableResult
+    func letGoOfPagesAgentsScripted() -> Bool {
+        let signInSpaces = core.state.agentPreferences.signInSpaceIDs
+        return letGoOfPages { tabID, page in
+            page.ranAgentScript && (self.choosingSpace(ofTab: tabID).map(signInSpaces.contains) ?? false)
+        }
+    }
+
+    /// Lets go of the page of each tab `goes` names, keeping the tab's
+    /// history; a tab a window shows opens again from it at once. True when
+    /// it let go of any.
+    private func letGoOfPages(where goes: (UUID, BrowserPage) -> Bool) -> Bool {
+        let store = application.pages.runtimeStore
+        let going = Set(store.runtimes.compactMap { tabID, runtime in goes(tabID, runtime.page) ? tabID : nil })
+        guard !going.isEmpty else { return false }
         var seen = Set<ObjectIdentifier>()
         let showing = ([application.pages] + store.registeredPools).filter { pool in
-            seen.insert(ObjectIdentifier(pool)).inserted && !filled.isDisjoint(with: pool.presentedTabIDs)
+            seen.insert(ObjectIdentifier(pool)).inserted && !going.isDisjoint(with: pool.presentedTabIDs)
         }
-        for tabID in filled { store.host.unloadPage(for: tabID) }
+        for tabID in going { store.host.unloadPage(for: tabID) }
         for pool in showing { pool.select() }
         return true
     }
