@@ -12,7 +12,7 @@
     "before": "4f45155ae071e98466deb7d32817b26c502b109d364740917c9ac45afe8bd63a"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
-    "after": "1c1d4e9f83334fa889085751b5170d069948474239a5145d92baaf1a44144430",
+    "after": "8154f817ebc34e51143a206fabe08da81177061b1e1d05a16ce8725c2d61df60",
     "before": "9b6a822b526e030e6f2d4498a733bf6224323ebaccd1f1a8b5d3dd19bd2dc53c"
   },
   "chrome/browser/chrome_content_browser_client_receiver_bindings.cc": {

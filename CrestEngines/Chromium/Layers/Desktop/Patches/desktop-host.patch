@@ -249,13 +249,26 @@
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "chrome/browser/ui/crest/crest_request_filter.h"
  #endif
-@@ -1340,3 +1343,13 @@
+@@ -1340,3 +1343,26 @@
 +#if BUILDFLAG(IS_WIN)
 +  if (crest::IsEnabled()) {
-+    if (!is_in_fenced_frame_tree) {
-+      crest::DesktopHost::Get().RequestExternalApplication(
-+          web_contents, url, initiating_origin, std::move(initiator_document));
++    // A page must supply activation in addition to passing the sandbox
++    // checks above. Keep Chromium's policy and scheme blocks.
++    if (!has_user_gesture || is_in_fenced_frame_tree)
++      return;
++    Profile* profile =
++        Profile::FromBrowserContext(web_contents->GetBrowserContext());
++    PolicyBlocklistService* service =
++        ChromePolicyBlocklistServiceFactory::GetForProfile(profile);
++    if ((service && service->GetURLBlocklistState(url) ==
++                        policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST) ||
++        ExternalProtocolHandler::GetBlockState(
++            url.GetScheme(), initiating_origin ? &*initiating_origin : nullptr,
++            profile) == ExternalProtocolHandler::BLOCK) {
++      return;
 +    }
++    crest::DesktopHost::Get().RequestExternalApplication(
++        web_contents, url, initiating_origin, std::move(initiator_document));
 +    return;
 +  }
 +#endif
@@ -263,7 +276,7 @@
    bool is_allowlisted = false;
    PolicyBlocklistService* service =
        ChromePolicyBlocklistServiceFactory::GetForProfile(
-@@ -3135,7 +3148,7 @@
+@@ -3135,7 +3161,7 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -272,7 +285,7 @@
    if (crest::IsEnabled() && process_type == switches::kRendererProcess)
      command_line->AppendSwitch("crest-control-plane");
  #endif
-@@ -5792,7 +5805,7 @@
+@@ -5792,7 +5818,7 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -281,7 +294,7 @@
    crest::AddNavigationThrottle(registry);
  #endif
  }
-@@ -6943,7 +6956,7 @@
+@@ -6943,7 +6969,7 @@
      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
      bool is_for_network_service) {

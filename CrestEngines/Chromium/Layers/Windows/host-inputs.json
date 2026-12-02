@@ -16,8 +16,8 @@
     "before": "4315fb70ddba6073f68dec8a6c9ecf39a5978c3016c50871d41002690d2d72e9"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
-    "after": "cffac89ff476ef837576f8a01b4fc6fa7b3450464d22301ff3cf837277d19fbf",
-    "before": "1c1d4e9f83334fa889085751b5170d069948474239a5145d92baaf1a44144430"
+    "after": "870bf3845b36e7ca91c36cd003733bcd13144c4e3e4adaa29f908256d42400eb",
+    "before": "8154f817ebc34e51143a206fabe08da81177061b1e1d05a16ce8725c2d61df60"
   },
   "chrome/browser/download/download_status_updater_win.cc": {
     "after": "bf7cc99ee3c499e6367cd15aa4b0fa3f71a73d878be0676cf2c3944b6b5d5ab4",
