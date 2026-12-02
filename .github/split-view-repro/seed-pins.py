@@ -18,6 +18,9 @@ for secure in profiles:
         raise SystemExit(f"The fixture did not load in {secure.parent.name}.")
     path = secure.with_name("Preferences")
     preferences = json.loads(path.read_text())
-    preferences.setdefault("extensions", {})["pinned_extensions"] = pins
+    extensions = preferences.setdefault("extensions", {})
+    extensions["pinned_extensions"] = pins
+    # Chromium disables unpacked extensions while developer mode is off.
+    extensions.setdefault("ui", {})["developer_mode"] = True
     path.write_text(json.dumps(preferences))
     print(f"Pinned {len(pins)} fixture actions in {secure.parent.name}.")

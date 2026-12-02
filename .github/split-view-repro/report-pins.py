@@ -10,10 +10,11 @@ for profile in sorted(user_data.glob("Crest-*")):
     secure = json.loads(secure_path.read_text()) if secure_path.exists() else {}
     settings = secure.get("extensions", {}).get("settings", {})
     loaded = [
-        extension_id
+        (extension_id, details.get("disable_reasons"), details.get("location"), details.get("creation_flags"))
         for extension_id, details in settings.items()
         if pathlib.Path(details.get("path", "/")).is_relative_to(extension_root)
     ]
     pinned = preferences.get("extensions", {}).get("pinned_extensions")
     reset = preferences.get("prefs", {}).get("tracked_preferences_reset")
-    print(f"{profile.name}: loaded {loaded} pinned {pinned} reset {reset}")
+    developer = preferences.get("extensions", {}).get("ui", {}).get("developer_mode")
+    print(f"{profile.name}: loaded {loaded} pinned {pinned} developer {developer} reset {reset}")
