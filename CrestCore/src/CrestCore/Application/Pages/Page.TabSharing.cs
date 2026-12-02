@@ -8,6 +8,9 @@ internal sealed partial class Page {
     private TabSharingSession[] tabSharingSessions = [];
     private IReadOnlyList<TabSharingSession> tabSharingSessionsView = Array.Empty<TabSharingSession>();
     private Dictionary<Guid, string> tabSharingRequestingDocuments = [];
+    /// The captures the core asked to switch since the engine last reported,
+    /// so one request waits for its report at a time. Never read by a view.
+    private readonly HashSet<Guid> requestedTabSharingSwitches = [];
     private long tabSharingReportSequence;
 
     internal IReadOnlyList<TabSharingSession> TabSharingSessions => tabSharingSessionsView;
@@ -20,6 +23,9 @@ internal sealed partial class Page {
     /// Equal and older snapshots cannot revive captures that already ended.
     internal bool ReconcileTabSharing(long sequence, IReadOnlyList<TabSharingSessionFact> facts) {
         if (sequence <= tabSharingReportSequence) return false;
+        // Whatever the report says of a requested change, the request is over:
+        // the engine started it, refused it, or the capture ended.
+        requestedTabSharingSwitches.Clear();
 
         var previous = tabSharingSessions.ToDictionary(session => session.Id);
         var next = facts.Select(fact => {
@@ -51,12 +57,17 @@ internal sealed partial class Page {
     /// Clears captures owned by this document. The report sequence remains
     /// so a delayed snapshot cannot restore a capture from the prior document.
     internal bool ClearTabSharingSessions() {
+        requestedTabSharingSwitches.Clear();
         if (tabSharingSessions.Length == 0) return false;
         tabSharingSessions = [];
         tabSharingSessionsView = Array.Empty<TabSharingSession>();
         tabSharingRequestingDocuments.Clear();
         return true;
     }
+
+    /// Whether the person may ask this capture to share another tab now: one
+    /// request waits for the engine's report at a time.
+    internal bool RequestsTabShareSwitch(Guid sessionId) => requestedTabSharingSwitches.Add(sessionId);
 
     /// Clears captures when this page moves to a different engine instance.
     internal bool ResetTabSharingForRehost() {

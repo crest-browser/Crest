@@ -546,6 +546,19 @@ void EngineBinding::Handle(const engine::DropStagedLink& command) {
   DropStagedLink(GuidText(command.staged_link_id));
 }
 
+void EngineBinding::Handle(const engine::SwitchSharedTabSource& command) {
+  EnginePage* capturer = Find(GuidText(command.page_id));
+  EnginePage* destination = Find(GuidText(command.destination_page_id));
+  if (!capturer || capturer->id() != command.page_id ||
+      capturer->phase() != EnginePage::Phase::kLive || !destination ||
+      destination->id() != command.destination_page_id ||
+      destination->phase() != EnginePage::Phase::kLive) {
+    return;
+  }
+  RequestTabSharingSourceChange(command.session_id,
+                               destination->web_contents());
+}
+
 // Creates the page's WebContents on a task of its own: the command arrives
 // on the stack of whatever opened the page, and a page the engine offered
 // may still claim it as its own first.

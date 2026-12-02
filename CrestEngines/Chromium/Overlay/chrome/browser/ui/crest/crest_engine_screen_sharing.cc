@@ -133,9 +133,17 @@ class TabSharingCaptureRegistry {
     std::string requesting_document_id;
     std::string capturer_document_id;
     std::optional<engine::SiteOrigin> requesting_origin;
+    // The same origin as the capture policy reads it, which compares a URL.
+    GURL requesting_origin_url;
     content::MediaStreamUI::SourceCallback source_callback;
     uint64_t attachment_generation = 0;
     bool can_switch_source = false;
+    // What a source change must preserve and the core never sees: whether the
+    // confirmed source shares its audio, and whether the page used the
+    // captured surface control. Chromium replaces the indicator that reports
+    // them, so the registry keeps them while the capture lasts.
+    bool audio_share = false;
+    bool captured_surface_control_active = false;
   };
 
   uint64_t Attach(const std::string& label,
@@ -145,6 +153,8 @@ class TabSharingCaptureRegistry {
                   int requesting_frame_id,
                   const std::string& requesting_document_id,
                   const url::Origin& requesting_origin,
+                  bool audio_share,
+                  bool captured_surface_control_active,
                   const content::MediaStreamUI::SourceCallback& source_callback) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
     if (label.empty() || !capturer || !source || requesting_document_id.empty()) {
@@ -178,6 +188,7 @@ class TabSharingCaptureRegistry {
       capture.requesting_document_id = requesting_document_id;
       capture.capturer_document_id = current_capturer_document;
       capture.requesting_origin = RequestingSiteOrigin(requesting_origin);
+      capture.requesting_origin_url = requesting_origin.GetURL();
     } else if (capture.capturer.get() != capturer ||
                capture.capturer_page_id != capturer_page->id() ||
                capture.requesting_document_id != requesting_document_id ||
@@ -191,6 +202,10 @@ class TabSharingCaptureRegistry {
     capture.pending.reset();
     capture.source_callback = source_callback;
     capture.can_switch_source = !source_callback.is_null();
+    capture.audio_share = audio_share;
+    capture.captured_surface_control_active =
+        capture.captured_surface_control_active ||
+        captured_surface_control_active;
     ++capture.attachment_generation;
     const uint64_t generation = capture.attachment_generation;
     Publish(capture.capturer_page_id);
@@ -207,6 +222,72 @@ class TabSharingCaptureRegistry {
     it->second.source_callback.Reset();
     it->second.can_switch_source = false;
     Publish(it->second.capturer_page_id);
+  }
+
+  // The page used the captured surface control, which a source change keeps.
+  void SurfaceControlUsed(const std::string& label) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    auto it = captures_.find(label);
+    if (it != captures_.end()) {
+      it->second.captured_surface_control_active = true;
+    }
+  }
+
+  // Asks Chromium to capture `destination` in place of the source this
+  // capture confirmed, keeping its audio and what its surface control did.
+  // Chromium reports the change it starts, or the refusal it finds, as it
+  // reports one the person asks for. A request the rules here refuse changes
+  // nothing, so there is no pending state to take back.
+  bool RequestSourceChange(const engine::Guid& session_id,
+                           content::WebContents* destination) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (!destination || !destination->GetPrimaryMainFrame() ||
+        !destination->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+      return false;
+    }
+    for (auto& entry : captures_) {
+      Capture& capture = entry.second;
+      if (capture.id != session_id) {
+        continue;
+      }
+      if (!IsCurrent(capture) || capture.pending ||
+          capture.source_callback.is_null() ||
+          capture.source.get() == destination ||
+          capture.capturer.get() == destination ||
+          destination->GetBrowserContext() !=
+              capture.capturer->GetBrowserContext()) {
+        return false;
+      }
+      // A policy that forbids sharing this tab applies again here, where the
+      // person asks for it, not only where the picker offered it.
+      if (capture.requesting_origin) {
+        const AllowedScreenCaptureLevel level =
+            capture_policy::GetAllowedCaptureLevel(capture.requesting_origin_url,
+                                                   capture.capturer.get());
+        if (level == AllowedScreenCaptureLevel::kDisallowed ||
+            !capture_policy::GetIncludableWebContentsFilter(
+                 capture.requesting_origin_url, level)
+                 .Run(destination)) {
+          return false;
+        }
+      }
+      content::RenderFrameHost* frame = destination->GetPrimaryMainFrame();
+      DesktopMediaID media_id(
+          DesktopMediaID::TYPE_WEB_CONTENTS, DesktopMediaID::kNullId,
+          content::WebContentsMediaCaptureId(
+              frame->GetProcess()->GetDeprecatedID(), frame->GetRoutingID()));
+      media_id.audio_share = capture.audio_share;
+      // Chromium keeps the callback through the change and lets this capture
+      // go as it confirms the new source, so nothing here reads the entry
+      // once it runs.
+      const content::MediaStreamUI::SourceCallback source_callback =
+          capture.source_callback;
+      const bool captured_surface_control_active =
+          capture.captured_surface_control_active;
+      source_callback.Run(media_id, captured_surface_control_active);
+      return true;
+    }
+    return false;
   }
 
   void LifecycleChanged(
@@ -783,11 +864,13 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   stop_ = std::move(stop_callback);
   source_callback_ = std::move(source_callback);
+  bool audio_share = false;
   if (media_ids.size() == 1 &&
       media_ids.front().type == DesktopMediaID::TYPE_WEB_CONTENTS) {
     content::WebContents* reported_source = SharedTab(media_ids.front());
     shared_ = reported_source ? reported_source->GetWeakPtr()
                               : base::WeakPtr<content::WebContents>();
+    audio_share = media_ids.front().audio_share;
   } else {
     source_callback_.Reset();
   }
@@ -798,7 +881,8 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
     attachment_generation_ = CaptureRegistry().Attach(
         request_label_, capturer_.get(), shared_.get(),
         requesting_process_id_, requesting_frame_id_,
-        requesting_document_id_, requesting_origin_, source_callback_);
+        requesting_document_id_, requesting_origin_, audio_share,
+        captured_surface_control_active_, source_callback_);
   }
   started_ = true;
   Started().push_back(weak_factory_.GetWeakPtr());
@@ -848,6 +932,9 @@ void TabSharingIndicator::Add(content::WebContents* contents, std::u16string mes
 void TabSharingIndicator::CapturedSurfaceControlUsed() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   captured_surface_control_active_ = true;
+  if (!request_label_.empty()) {
+    CaptureRegistry().SurfaceControlUsed(request_label_);
+  }
 }
 
 void TabSharingIndicator::Removed(const SharingBar* delegate) {
@@ -938,6 +1025,11 @@ void TabSharingCapturerDocumentChanged(const engine::Guid& page_id) {
 
 void ClearTabSharingCaptures() {
   CaptureRegistry().Clear();
+}
+
+bool RequestTabSharingSourceChange(const engine::Guid& session_id,
+                                   content::WebContents* destination) {
+  return CaptureRegistry().RequestSourceChange(session_id, destination);
 }
 
 // Screen Recording access, for capture that still needs it: a whole display or

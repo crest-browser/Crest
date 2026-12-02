@@ -337,6 +337,7 @@ class EngineBinding {
   void Handle(const engine::StageNavigation& command);
   void Handle(const engine::DropStagedLink& command);
   void Handle(const engine::GroupPages& command);
+  void Handle(const engine::SwitchSharedTabSource& command);
   std::vector<uint8_t> Answer(const engine::PageRequest& request);
   void Create(const engine::CreatePage& creation);
   void Load(const std::string& page, const std::string& url);

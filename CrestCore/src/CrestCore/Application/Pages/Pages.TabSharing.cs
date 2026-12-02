@@ -3,6 +3,15 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 internal sealed partial class Pages {
+    #region Static Variables
+
+    /// The only origin whose capture may share another tab: Meet, and only
+    /// Meet. A frame inside Meet reports this origin too, while a lookalike
+    /// host spells a different one, since origins compare whole.
+    internal static readonly SiteOrigin MeetOrigin = new("https", "meet.google.com", 443);
+
+    #endregion
+
     #region Actions - Tab sharing
 
     /// Validates a complete engine snapshot before applying any part of it.
@@ -68,6 +77,72 @@ internal sealed partial class Pages {
     internal void ClearTabSharing() {
         foreach (var page in open.Values) page.ClearTabSharingForEngine();
     }
+
+    /// Asks the engine that hosts a running capture to share `destinationPageId`
+    /// instead. Only a request every rule allows reaches the engine, and even
+    /// then the capture keeps the source it shares until the engine reports
+    /// the new one, so nothing here publishes a change.
+    internal void RequestTabShareSwitch(Guid capturingPageId, Guid sessionId, long revision, Guid destinationPageId,
+        Guid windowId, PageTurn turn) {
+        var capturer = Hosted(capturingPageId);
+        if (capturer is null || capturer.Phase != PagePhase.Live
+            || capturer.TabSharingSessions.FirstOrDefault(candidate => candidate.Id == sessionId) is not { } session)
+            throw new Rejected(new UnknownTabSharingSession(capturingPageId, sessionId));
+        if (session.Revision != revision)
+            throw new Rejected(new StaleTabSharingSession(capturingPageId, sessionId, revision, session.Revision));
+        if (session.PendingSwitch is not null) throw new Rejected(new TabSharingChangePending(capturingPageId, sessionId));
+        if (!session.CanSwitchSource) throw new Rejected(new TabSharingSourceFixed(capturingPageId, sessionId));
+        if (session.RequestingOrigin != MeetOrigin) throw new Rejected(new TabSharingNotByMeet(capturingPageId));
+        device.RefuseLockedProfile(capturer.ProfileId);
+        device.Opened(windowId);
+        var destination = Hosted(destinationPageId);
+        if (destination is null || destination.Phase != PagePhase.Live
+            || !ReferenceEquals(destination.Engine, capturer.Engine) || !IsShown(destination))
+            throw new Rejected(new TabSharingDestinationUnavailable(destinationPageId));
+        if (destination.WorkspaceId != capturer.WorkspaceId || destination.SpaceId != capturer.SpaceId
+            || destination.ProfileId != capturer.ProfileId)
+            throw new Rejected(new TabSharingDestinationOutsideSpace(destinationPageId, capturer.SpaceId));
+        if (destinationPageId == capturingPageId || destinationPageId == session.SourcePageId)
+            throw new Rejected(new TabSharingDestinationIsShared(destinationPageId));
+        if (MeetCaptures(capturer.WorkspaceId, capturer.SpaceId, capturer.ProfileId).Count() != 1)
+            throw new Rejected(new AmbiguousTabSharingSessions(capturer.SpaceId));
+        if (!capturer.RequestsTabShareSwitch(sessionId))
+            throw new Rejected(new TabSharingChangePending(capturingPageId, sessionId));
+        turn.Issue(capturer.Engine, new SwitchSharedTabSource(capturer.Id, session.Id, destinationPageId));
+    }
+
+    /// The capture a window may ask to share another tab in `spaceId` of
+    /// `workspaceId`, with the pages it may share instead. None when that
+    /// Space runs no capture that could switch, one whose profile a locked
+    /// Space holds, and one where more than one capture could.
+    internal SharedTabSwitchOptions SwitchableTabShare(Guid workspaceId, Guid spaceId) {
+        if (device.Workspace(workspaceId).Current.ViewedSpace(spaceId) is not { } space
+            || device.LockedSpace(space.ProfileId) is not null) return SharedTabSwitchOptions.None;
+        var captures = MeetCaptures(workspaceId, spaceId, space.ProfileId).ToArray();
+        if (captures.Length != 1) return SharedTabSwitchOptions.None;
+        var (capturer, session) = captures[0];
+        if (session is not { CanSwitchSource: true, PendingSwitch: null }) return SharedTabSwitchOptions.None;
+        return new(capturer.Id, session.Id, session.Revision,
+            DestinationsFor(capturer, session).Select(page => page.Id).ToArray());
+    }
+
+    /// The captures of one Space and profile whose requesting document is
+    /// Meet, which are the only ones a switch may change.
+    private IEnumerable<(Page Capturer, TabSharingSession Session)> MeetCaptures(Guid workspaceId, Guid spaceId, Guid profileId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId && page.ProfileId == profileId
+                && page.Phase == PagePhase.Live)
+            .SelectMany(page => page.TabSharingSessions.Select(session => (Capturer: page, Session: session)))
+            .Where(capture => capture.Session.RequestingOrigin == MeetOrigin);
+
+    /// The pages a capture may share instead: live pages of its engine, Space
+    /// and profile that a window shows, other than the capture itself and the
+    /// tab it shares.
+    private IEnumerable<Page> DestinationsFor(Page capturer, TabSharingSession session) =>
+        open.Values.Where(page => page.Phase == PagePhase.Live && ReferenceEquals(page.Engine, capturer.Engine)
+                && page.WorkspaceId == capturer.WorkspaceId && page.SpaceId == capturer.SpaceId
+                && page.ProfileId == capturer.ProfileId && page.Id != capturer.Id && page.Id != session.SourcePageId
+                && IsShown(page))
+            .OrderBy(page => page.Id);
 
     private bool TryMapTabSharingPage(Guid? pageId, Engine engine, Guid profileId, out Guid? mapped) {
         mapped = null;

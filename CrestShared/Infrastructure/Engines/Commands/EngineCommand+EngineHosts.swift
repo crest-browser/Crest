@@ -14,7 +14,7 @@ extension EngineCommand {
             .listEngineExtensions, .loadPage, .moveEngineExtensionPin, .pauseEngineDownload, .readSiteData,
             .recoverPage, .rejectOfferedPage, .removeEngineDownload, .resumeEngineDownload, .settleAuthentication,
             .settleDownloadDestination, .settleExtensionInstall, .settlePermission, .settleScriptDialog,
-            .stageNavigation:
+            .stageNavigation, .switchSharedTabSource:
             // These act on a page the engine already hosts, or on none.
             break
         }

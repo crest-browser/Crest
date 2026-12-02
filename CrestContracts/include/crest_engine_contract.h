@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0xa4, 0xca, 0xee, 0xfc, 0x11, 0xf9, 0xc8, 0xdc, 0xe5, 0x27, 0x0c, 0x22, 0x03, 0x82, 0x72, 0x79, 0xe1, 0x5d, 0xba, 0xfa, 0xc4, 0xa0, 0xe9, 0x7c, 0x9a, 0x56, 0x58, 0x84, 0x67, 0x29, 0xc6, 0x4f};
+    0x12, 0xfc, 0x17, 0x43, 0x6c, 0x9c, 0x25, 0xa3, 0xe1, 0x61, 0x13, 0xc1, 0xfe, 0xe2, 0x22, 0xb7, 0x9a, 0x37, 0xfa, 0x85, 0xff, 0x31, 0x8d, 0xd3, 0xd6, 0x10, 0x0f, 0x1e, 0x33, 0xa3, 0x28, 0xab};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -4222,6 +4222,24 @@ inline bool Read(WireReader& reader, StoreRemovalRequested& value) {
       && Read(reader, value.extension_id);
 }
 
+struct SwitchSharedTabSource {
+  Guid page_id = {};
+  Guid session_id = {};
+  Guid destination_page_id = {};
+
+  friend bool operator==(const SwitchSharedTabSource&, const SwitchSharedTabSource&) = default;
+};
+inline void Write(WireWriter& writer, const SwitchSharedTabSource& value) {
+  Write(writer, value.page_id);
+  Write(writer, value.session_id);
+  Write(writer, value.destination_page_id);
+}
+inline bool Read(WireReader& reader, SwitchSharedTabSource& value) {
+  return Read(reader, value.page_id)
+      && Read(reader, value.session_id)
+      && Read(reader, value.destination_page_id);
+}
+
 struct TabSharingAttempt {
   Guid id = {};
   std::optional<Guid> destination_page_id;
@@ -4390,7 +4408,7 @@ inline bool Read(WireReader& reader, ZoomPage& value) {
       && Read(reader, value.factor);
 }
 
-using EngineCommand = std::variant<AdoptOfferedPage, ApproveEngineDownload, CancelEngineDownload, ChangeEngineExtension, CheckBeforeUnload, ClosePage, CreatePage, DownloadExtension, DropStagedLink, EndExtensionInstall, EraseBrowsingData, EraseProfileData, EraseSiteData, ExitPictureInPicture, GoToHistoryEntry, GroupPages, InstallExtensionPackage, ListEngineExtensions, LoadPage, MoveEngineExtensionPin, PauseEngineDownload, ReadSiteData, RecoverPage, RejectOfferedPage, RemoveEngineDownload, ResumeEngineDownload, SettleAuthentication, SettleDownloadDestination, SettleExtensionInstall, SettlePermission, SettleScriptDialog, StageNavigation>;
+using EngineCommand = std::variant<AdoptOfferedPage, ApproveEngineDownload, CancelEngineDownload, ChangeEngineExtension, CheckBeforeUnload, ClosePage, CreatePage, DownloadExtension, DropStagedLink, EndExtensionInstall, EraseBrowsingData, EraseProfileData, EraseSiteData, ExitPictureInPicture, GoToHistoryEntry, GroupPages, InstallExtensionPackage, ListEngineExtensions, LoadPage, MoveEngineExtensionPin, PauseEngineDownload, ReadSiteData, RecoverPage, RejectOfferedPage, RemoveEngineDownload, ResumeEngineDownload, SettleAuthentication, SettleDownloadDestination, SettleExtensionInstall, SettlePermission, SettleScriptDialog, StageNavigation, SwitchSharedTabSource>;
 inline void Write(WireWriter& writer, const EngineCommand& value) {
   writer.WriteVarint(value.index());
   std::visit([&writer](const auto& member) { Write(writer, member); }, value);
@@ -4585,6 +4603,12 @@ inline bool Read(WireReader& reader, EngineCommand& value) {
     }
     case 31: {
       StageNavigation member;
+      if (!Read(reader, member)) return false;
+      value = std::move(member);
+      return true;
+    }
+    case 32: {
+      SwitchSharedTabSource member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
