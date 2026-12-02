@@ -86,7 +86,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
     internal LoginVaultStatus Fill(LoginPageContext context, LoginFormTarget form, CredentialFormFacts facts, Guid handle,
         LoginFillSink deliver, CancellationToken cancellation = default) {
         lock (app.Gate) {
-            if (generation is not null) return Generate(context, form, facts, handle, deliver);
+            if (generation is not null) return Generate(context, form, facts, handle, deliver, cancellation);
             var request = fill;
             fill = null;
             var now = app.Clock.Now;
@@ -100,11 +100,20 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 cancellation.ThrowIfCancellationRequested();
                 if (!descriptor.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
                 bool usernameStep = request.Fields.Password < 0;
-                var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password);
+                var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password, version);
                 if (status == LoginVaultStatus.Success && usernameStep)
                     rememberedUsername = new(scope, context.PageId, descriptor.Username, new(scope.Origin, scope.Origin, Seconds(now)));
                 return status;
             }, cancellation);
+        }
+    }
+
+    /// Records use only after the host confirms the login reached the same live document.
+    internal LoginVaultStatus ConfirmFill(LoginPageContext context, LoginVaultRevision version) {
+        lock (app.Gate) {
+            if (Scope(context, CredentialUse.Fill) is not { } scope || !scope.Owners.Contains(version.Owner))
+                return LoginVaultStatus.StaleRevision;
+            return vault.RecordFill(version, scope.Origin, Seconds(app.Clock.Now));
         }
     }
 

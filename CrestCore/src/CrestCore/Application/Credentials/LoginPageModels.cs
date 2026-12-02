@@ -43,6 +43,6 @@ internal delegate ReadOnlySpan<byte> SubmittedLoginValue(int field);
 /// origin, reading and live fields before writing. The caller may use the
 /// password only during the call and must never forward it to the interface.
 internal delegate LoginVaultStatus LoginFillSink(LoginPageContext page, LoginFormTarget form, LoginFillFields fields,
-    string username, ReadOnlySpan<byte> password);
+    string username, ReadOnlySpan<byte> password, LoginVaultRevision? deliveredRevision);
 
 #endregion

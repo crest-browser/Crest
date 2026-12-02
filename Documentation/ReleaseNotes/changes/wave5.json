@@ -29,6 +29,36 @@
       "category": "internal",
       "message": "Closing a completed password or notes reveal reports success.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-generation-requirements",
+      "category": "internal",
+      "message": "Generated passwords honor site requirements and cancelled fills.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-edit-after-move",
+      "category": "internal",
+      "message": "Editing a login preserves existing account matches after moving it to another Space.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-fill-revealed-fields",
+      "category": "internal",
+      "message": "Saved and generated passwords fill into fields revealed by a website?s Show password control.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-confirmed-fill-date",
+      "category": "internal",
+      "message": "The last-used date updates when Crest fills a saved login.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-peek-settles-with-reduced-motion",
+      "category": "fixed",
+      "message": "A preview settles into place if reduced motion turns on while you pull a link.",
+      "platforms": ["windows"]
     }
   ]
 }

@@ -423,7 +423,8 @@ class DesktopHost : public EngineBinding::Shell {
   bool EvaluateLogin(EnginePage& page,
                      const engine::ContentFrame& frame,
                      std::string source,
-                     std::optional<engine::Guid> save_choice = std::nullopt);
+                     std::optional<engine::Guid> save_choice = std::nullopt,
+                     std::optional<LoginFillRevision> fill_revision = std::nullopt);
   crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
   void SettleLogin(const engine::ContentScriptEvaluated& result);
   void HoldLoginKeys(const engine::Guid& page,
@@ -516,9 +517,10 @@ class DesktopHost : public EngineBinding::Shell {
   struct LoginEvaluation {
     std::string window;
     engine::Guid page;
-    std::string document;
+    engine::ContentFrame frame;
     uint64_t navigation;
     std::optional<engine::Guid> save_choice;
+    std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
   base::FilePath login_test_root_;

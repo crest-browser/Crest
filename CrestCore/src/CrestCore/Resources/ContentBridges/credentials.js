@@ -452,17 +452,21 @@
         return input instanceof HTMLInputElement && !input.readOnly && isVisible(input)
           && input.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? input : null;
       };
+      const visiblePassword = (index) => {
+        const input = visibleInput(index);
+        return input && (input.type === "text" || input.type === "password") && isPassword(input) ? input : null;
+      };
       const secretField = () => {
-        const input = visibleInput(passwordIndex);
-        return input?.type === "password" && !/\bnew-password\b/.test(autocompleteOf(input)) ? input : null;
+        const input = visiblePassword(passwordIndex);
+        return input && !/\bnew-password\b/.test(autocompleteOf(input)) ? input : null;
       };
       const focused = trackedField?.input.deref();
       if (!focused || !isVisible(focused) || trackedField.readingID !== readingID) return false;
       if (generatedFields.length) {
         const original = readings.get(readingID)?.fields;
         const generatedField = (index) => {
-          const input = visibleInput(index);
-          if (input?.type !== "password") return null;
+          const input = visiblePassword(index);
+          if (!input) return null;
           const current = describe(input, index);
           return ["type", "autocomplete", "name", "id", "label", "placeholder", "minLength", "maxLength", "passwordRules"]
             .every((property) => current[property] === original?.[index]?.[property]) ? input : null;

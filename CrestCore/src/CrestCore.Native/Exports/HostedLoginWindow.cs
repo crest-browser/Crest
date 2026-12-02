@@ -157,6 +157,9 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         return shown.Never?.Handle == handle ? session.NeverSave(context, primary.Handle) : session.Save(context, currentSave.Facts, handle);
     }
 
+    internal LoginVaultStatus ConfirmFill(LoginPageContext context, LoginVaultRevision version) =>
+        session.ConfirmFill(context, version);
+
     #endregion
 
     #region Mutators

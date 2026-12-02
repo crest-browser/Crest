@@ -12,6 +12,14 @@ using CrestCore.Domain;
 namespace CrestCore.Native;
 
 public static unsafe partial class Exports {
+    #region Types
+
+    private delegate int ReceiveHostedLogin(byte* form, nuint formLength, int reading, int userIndex, byte* user, nuint userLength,
+        int passwordIndex, byte* password, nuint passwordLength, int* generated, nuint generatedCount, byte* id, byte* owner,
+        long revision);
+
+    #endregion
+
     #region Static Variables
 
     private static readonly ConcurrentDictionary<ulong, (ulong App, HostedLoginWindow Window)> LoginWindows = new();
@@ -86,26 +94,68 @@ public static unsafe partial class Exports {
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginChoose(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, int> sink) {
-        if (choice == null || sink == null) return CoreStatus.InvalidArgument;
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
+            passwordIndex, password, passwordLength, generated, generatedCount, _, _, _) => sink(sinkContext, form, formLength,
+                reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount));
+    }
+
+    /// Sends a saved login's exact vault revision to the trusted native host along with the fill.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v3", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChooseWithRevision(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int> sink) {
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
+            passwordIndex, password, passwordLength, generated, generatedCount, id, owner, revision) => sink(sinkContext, form,
+                formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount,
+                id, owner, revision));
+    }
+
+    private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink) {
+        if (choice == null) return CoreStatus.InvalidArgument;
         if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
         try {
             var contextValue = LoginContext(entry.Window, context, length);
             var choiceId = new Guid(new ReadOnlySpan<byte>(choice, 16), bigEndian: true);
-            var status = entry.Window.Choose(contextValue, choiceId, (_, target, fields, username, secret) => {
+            var status = entry.Window.Choose(contextValue, choiceId, (_, target, fields, username, secret, revision) => {
                 byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
                 byte[] account = Encoding.UTF8.GetBytes(username);
                 try {
                     var generated = fields.GeneratedFields?.ToArray() ?? [];
+                    byte* id = stackalloc byte[16];
+                    byte* owner = stackalloc byte[16];
+                    if (revision is not null) {
+                        revision.Id.TryWriteBytes(new Span<byte>(id, 16), bigEndian: true, out int _);
+                        revision.Owner.TryWriteBytes(new Span<byte>(owner, 16), bigEndian: true, out int _);
+                    }
                     fixed (byte* form = formId, user = account, password = secret)
                     fixed (int* newPasswords = generated) {
-                        int delivered = sink(sinkContext, form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
-                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length);
+                        int delivered = sink(form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
+                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length,
+                            revision is null ? null : id, revision is null ? null : owner, revision?.Revision ?? 0);
                         return delivered == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
                     }
                 } finally {
                     CryptographicOperations.ZeroMemory(account);
                 }
             });
+            return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
+        } catch (WireFormatException) {
+            return CoreStatus.InvalidMessage;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// The host addresses a successful renderer reply to the original window, document and saved login.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_confirm_fill_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginConfirmFill(ulong handle, byte* context, nuint length, byte* id, byte* owner, long revision) {
+        if (id == null || owner == null || revision <= 0) return CoreStatus.InvalidArgument;
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+        try {
+            var version = new LoginVaultRevision(new Guid(new ReadOnlySpan<byte>(id, 16), bigEndian: true),
+                new Guid(new ReadOnlySpan<byte>(owner, 16), bigEndian: true), revision);
+            var status = entry.Window.ConfirmFill(LoginContext(entry.Window, context, length), version);
             return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
         } catch (WireFormatException) {
             return CoreStatus.InvalidMessage;

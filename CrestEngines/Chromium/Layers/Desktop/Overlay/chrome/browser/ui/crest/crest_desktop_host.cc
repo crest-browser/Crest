@@ -11,6 +11,7 @@
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/containers/adapters.h"
+#include "base/containers/span.h"
 #include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -2652,7 +2653,8 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
          int32_t user_index, const uint8_t* user, size_t user_size,
          int32_t secret_index, const uint8_t* secret, size_t secret_size,
-         const int32_t* generated_fields, size_t generated_count) -> crest_status_t {
+         const int32_t* generated_fields, size_t generated_count,
+         const uint8_t* id, const uint8_t* owner, int64_t revision) -> crest_status_t {
         auto& target = *static_cast<Delivery*>(context);
         base::ListValue arguments;
         arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
@@ -2670,10 +2672,17 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
           }
         }
         arguments.Append(std::move(generated));
+        std::optional<LoginFillRevision> fill_revision;
+        if (id && owner && revision > 0) {
+          fill_revision = LoginFillRevision{.id = {}, .owner = {}, .revision = revision};
+          base::span(fill_revision->id).copy_from(UNSAFE_BUFFERS(base::span(id, 16u)));
+          base::span(fill_revision->owner).copy_from(UNSAFE_BUFFERS(base::span(owner, 16u)));
+        }
         const bool accepted = target.host->EvaluateLogin(
             *target.page, target.frame,
             "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
-                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
+                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;",
+            std::nullopt, fill_revision);
         if (accepted) {
           FilledLoginDocument::CreateForCurrentDocument(
               target.page->web_contents()->GetPrimaryMainFrame());
@@ -2693,7 +2702,8 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
 bool DesktopHost::EvaluateLogin(EnginePage& page,
                                 const engine::ContentFrame& frame,
                                 std::string source,
-                                std::optional<engine::Guid> save_choice) {
+                                std::optional<engine::Guid> save_choice,
+                                std::optional<LoginFillRevision> fill_revision) {
   const auto* owner = LoginFrame(page, BridgeShowing(page.web_contents()));
   if (!owner || !MatchesMainDocument(page.web_contents(), frame)) {
     return false;
@@ -2712,8 +2722,9 @@ bool DesktopHost::EvaluateLogin(EnginePage& page,
 #endif
   if (accepted) {
     login_replies_.emplace(
-        *evaluation, LoginEvaluation{owner->window(), page.id(), frame.id,
-                                     page.navigation_generation(), save_choice});
+        *evaluation, LoginEvaluation{owner->window(), page.id(), frame,
+                                     page.navigation_generation(), save_choice,
+                                     fill_revision});
   }
   return accepted;
 }
@@ -2730,18 +2741,30 @@ void DesktopHost::SettleLogin(const engine::ContentScriptEvaluated& result) {
   if (!sender || result.page_id != evaluation.page) {
     return;
   }
+  const auto session = login_windows_.find(evaluation.window);
   if (!evaluation.save_choice) {
-    if (result.json != "true") {
+    auto* page = EngineBinding::Get().Find(GuidText(evaluation.page));
+    if (!page || !LoginFrame(*page, sender) ||
+        page->navigation_generation() != evaluation.navigation ||
+        !MatchesMainDocument(page->web_contents(), evaluation.frame)) {
+      return;
+    }
+    if (result.json == "true") {
+      if (evaluation.fill_revision && session != login_windows_.end()) {
+        core_->ConfirmLoginFill(session->second.handle,
+                                LoginContext(evaluation.page, evaluation.frame, false),
+                                *evaluation.fill_revision);
+      }
+    } else {
       sender->Notice("The form changed before Crest could fill it.", "confirmation");
     }
     return;
   }
-  const auto session = login_windows_.find(evaluation.window);
   if (session == login_windows_.end() || !session->second.validating_save) {
     return;
   }
   const auto& current = session->second;
-  if (current.page != evaluation.page || current.frame.id != evaluation.document ||
+  if (current.page != evaluation.page || current.frame.id != evaluation.frame.id ||
       current.navigation != evaluation.navigation || result.json != "true") {
     ClearLogin(sender, LoginLifecycle::kClear);
     return;

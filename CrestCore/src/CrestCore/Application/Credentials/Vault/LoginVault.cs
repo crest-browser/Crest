@@ -123,14 +123,33 @@ internal sealed class LoginVault {
     }
 
     internal static bool Matches(LoginVaultEntry entry, LoginVaultDescriptor candidate) =>
-        candidate.Username.Length > 0 && entry.Descriptor is { } saved && (saved.Fills(candidate.Origin) || candidate.Sites.Any(saved.Fills))
-        && CredentialRecord.Matching(candidate.Username, [saved.Account(entry.Version.Id)]) is not null;
+        entry.Descriptor is { } saved && (saved.Fills(candidate.Origin) || candidate.Sites.Any(saved.Fills))
+        && MatchesAccount(candidate.Username, saved.Account(entry.Version.Id));
+
+    private static bool MatchesAccount(string username, CredentialRecord record) =>
+        username.Length > 0 && CredentialRecord.Matching(username, [record]) is not null;
 
     internal LoginVaultWrite Update(LoginVaultRevision expected, LoginVaultDescriptor descriptor, ReadOnlyMemory<byte> password,
         CancellationToken cancellation = default) {
         if (!descriptor.IsValid || !LoginVaultCipher.ValidPassword(password.Span)) return new(LoginVaultStatus.BadRecord);
         return Replace(expected, expected.Owner, (database, cipher, next) =>
             database.ReplaceLogin(next, cipher.SealLogin(next, descriptor, password.Span)), cancellation);
+    }
+
+    /// Updates recency at the same revision that supplied the confirmed fill.
+    internal LoginVaultStatus RecordFill(LoginVaultRevision expected, CredentialOrigin origin, double usedAt) {
+        if (!ValidRevision(expected) || expected.Revision == long.MaxValue || !double.IsFinite(usedAt))
+            return LoginVaultStatus.BadRecord;
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
+            if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
+            return cipher.OpenLogin(row, (descriptor, password) => {
+                if (!descriptor.Fills(origin)) return LoginVaultStatus.StaleRevision;
+                if (descriptor.LastUsedAt is { } last && last >= usedAt) return LoginVaultStatus.Success;
+                var next = expected with { Revision = expected.Revision + 1 };
+                database.ReplaceLogin(next, cipher.SealLogin(next, descriptor with { LastUsedAt = usedAt }, password));
+                return LoginVaultStatus.Success;
+            });
+        });
     }
 
     internal LoginVaultWrite Move(LoginVaultRevision expected, Guid destination, CancellationToken cancellation = default) =>
@@ -145,11 +164,17 @@ internal sealed class LoginVault {
             return cipher.OpenLogin(row, (descriptor, previous) => {
                 var edited = edit(descriptor, previous);
                 if (!edited.IsValid) return LoginVaultStatus.BadRecord;
-                bool match = false;
-                var status = Visit(database, cipher, owners,
-                    entry => !(match = entry.Version.Id != expected.Id && Matches(entry, edited)), default);
-                if (status != LoginVaultStatus.Success) return status;
-                if (match) return LoginVaultStatus.StaleRevision;
+                CredentialOrigin[] sites = [edited.Origin, .. edited.Sites];
+                if (MatchesAccount(edited.Username, descriptor.Account(expected.Id)))
+                    sites = [.. sites.Where(site => !descriptor.Fills(site))];
+                if (edited.Username.Length > 0 && sites.Length > 0) {
+                    bool match = false;
+                    var status = Visit(database, cipher, owners, entry => !(match = entry.Version.Id != expected.Id
+                        && entry.Descriptor is { } saved && sites.Any(saved.Fills)
+                        && MatchesAccount(edited.Username, saved.Account(entry.Version.Id))), default);
+                    if (status != LoginVaultStatus.Success) return status;
+                    if (match) return LoginVaultStatus.StaleRevision;
+                }
                 var next = expected with { Revision = expected.Revision + 1 };
                 database.ReplaceLogin(next, cipher.SealLogin(next, edited, password.Span));
                 return LoginVaultStatus.Success;
