@@ -77,6 +77,12 @@
       "category": "improved",
       "message": "Swipe with a touchpad to go back or forward, including back to the tab that opened the page.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-caret-browsing-notice",
+      "category": "fixed",
+      "message": "Pressing F7 on a page shows a notice that caret browsing is unavailable.",
+      "platforms": ["windows"]
     }
   ]
 }
