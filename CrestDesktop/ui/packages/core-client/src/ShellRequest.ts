@@ -89,6 +89,7 @@ export class ShellRequest {
         ShellRequest.listPasswords,
         ShellRequest.managePasswords,
         ShellRequest.embed,
+        ShellRequest.inspectorSurface,
         ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.maximizeButtonBounds,
