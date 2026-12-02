@@ -1,6 +1,18 @@
 import SwiftUI
 
 struct BrowserSettingsControlView: View {
+    // MARK: - Types
+
+    /// Where a row sits, for the settings link that copies it.
+    struct Link {
+        let destination: SettingsDestination
+        let section: SettingsSection
+    }
+
+    private struct ChoiceIndex: Hashable, Identifiable {
+        let id: Int
+    }
+
     // MARK: - Variables
 
     let row: SettingsRow
@@ -9,10 +21,10 @@ struct BrowserSettingsControlView: View {
     let openDestination: (SettingsDestination) -> Void
     let openSpace: ((UUID, SettingsSpaceTab) -> Void)?
     var isAppearanceRow = false
+    /// Where the row sits, or nil where it has no link to copy.
+    var link: Link?
 
-    private struct ChoiceIndex: Hashable, Identifiable {
-        let id: Int
-    }
+    @Environment(\.browserSettingsHighlightedItem) private var highlightedItem
 
     // MARK: - Actions - Drawing
 
@@ -22,6 +34,33 @@ struct BrowserSettingsControlView: View {
                 row.item == .contentBlockingLevel || isAppearanceRow ? nil : row.item.accessibilityIdentifier
             )
             .disabled(!row.isEnabled)
+            .background {
+                if highlightedItem == row.item {
+                    RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
+                        .fill(CrestColor.selection)
+                }
+            }
+            .contextMenu {
+                if let link {
+                    Button(String(localized: "Copy Link"), systemImage: "link") { copyLink(link) }
+                        .crestMenuActionLabelStyle()
+                }
+            }
+    }
+
+    // MARK: - Actions - Copying
+
+    /// Copies the settings link that opens this row and says so.
+    private func copyLink(_ link: Link) {
+        let question = SettingsLinkAddress(destination: link.destination, section: link.section, item: row.item)
+        guard let address = try? CrestCore.answer(question).address else { return }
+        #if os(macOS)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(address, forType: .string)
+        #else
+            UIPasteboard.general.string = address
+        #endif
+        BrowserNoticeCenter.shared.post(.copied)
     }
 }
 

@@ -8,25 +8,8 @@ struct BrowserGeneralSettingsRoute: View {
     #if os(macOS)
         @Environment(\.browserSettingsTabState) private var tabState
     #endif
-    var body: some View {
-        #if os(macOS)
-            ScrollViewReader { proxy in
-                form
-                    .task(id: tabState?.consumedRouteRevision) {
-                        guard let tabState, tabState.requestedSection == .pictureInPicture else { return }
-                        await Task.yield()
-                        guard !Task.isCancelled, tabState.requestedSection == .pictureInPicture else { return }
-                        proxy.scrollTo(SettingsSection.pictureInPicture, anchor: .top)
-                        tabState.requestedSection = nil
-                    }
-            }
-        #else
-            form
-        #endif
-    }
-
     @ViewBuilder
-    private var form: some View {
+    var body: some View {
         #if os(macOS)
             BrowserSettingsCoreDestination(
                 destination: .general, browser: browser,

@@ -46,6 +46,9 @@ final class BrowserMacShell {
     /// which can be while recovery is on screen; they open once it has.
     private var pendingOpens: [PendingOpen] = []
     private var pendingSignIns: [PendingSignIn] = []
+    /// The settings link another app handed over last before the launch
+    /// finished, which Settings opens at once it has.
+    private var pendingSettingsLink: SettingsLink?
     /// Which app the person is in, from launch on, which what other apps hand
     /// Crest opens over.
     private let appInUse = BrowserMacAppInUse()
@@ -135,6 +138,9 @@ final class BrowserMacShell {
         mouseButtons.start()
         recentTabSwitcher.start(in: self)
         running?.agents.start()
+        PlatformActionRequested.followSettingsLinks(self) { [weak self] link, windowID in
+            self?.openSettingsLink(link, in: windowID)
+        }
         application.filterLists.start()
         Task { await application.cloudSync.start() }
         if !background { NSApp.activate(ignoringOtherApps: true) }
@@ -144,8 +150,10 @@ final class BrowserMacShell {
     private func openPending() {
         let opens = pendingOpens
         let signIns = pendingSignIns
+        let settingsLink = pendingSettingsLink
         pendingOpens = []
         pendingSignIns = []
+        pendingSettingsLink = nil
         if let running, !opens.isEmpty {
             Task { @MainActor in
                 for open in opens { await running.externalOpening.open(open.urls, from: open.source) }
@@ -155,6 +163,7 @@ final class BrowserMacShell {
             openAuthenticationSession(
                 signIn.url, window: signIn.windowID, from: signIn.source, declined: signIn.declined)
         }
+        if let settingsLink { openSettingsLink(settingsLink, in: nil) }
     }
 
     // MARK: - Actions - Application
@@ -222,9 +231,20 @@ final class BrowserMacShell {
     // MARK: - Actions - External opens
 
     /// Links and documents from other apps, opened where the core places them
-    /// once the launch finished. Answers whether Crest takes them, which it
-    /// does for every one it accepts.
+    /// once the launch finished, and settings links, which open Settings
+    /// there. Answers whether Crest takes them, which it does for every one it
+    /// accepts.
     func openExternal(_ urls: [URL]) -> Bool {
+        let settingsLinks = urls.compactMap {
+            (try? CrestCore.answer(ExternalSettingsLink(address: $0.absoluteString)))?.link
+        }
+        if let settingsLink = settingsLinks.last {
+            if running == nil {
+                pendingSettingsLink = settingsLink
+            } else {
+                openSettingsLink(settingsLink, in: nil)
+            }
+        }
         let accepted = urls.filter {
             $0.isFileURL ? ExternalLocalDocument.accepts($0) : ExternalWebLink.accepts($0)
         }
@@ -247,6 +267,44 @@ final class BrowserMacShell {
             return false
         }
         return openExternal([url])
+    }
+
+    // MARK: - Actions - Settings links
+
+    /// Opens Settings at what `link` names in the browser window `windowID`,
+    /// or, when that is nil or names a Quick Window, in the browser window the
+    /// person used. It never opens a window: with none open, nothing opens.
+    /// A link without a page, or with one this Mac doesn't offer, opens
+    /// Settings where it was.
+    private func openSettingsLink(_ link: SettingsLink, in windowID: UUID?) {
+        guard let running, !running.quit.isQuitting else { return }
+        let application = running.application
+        let windows = running.windows
+        let named = windowID.flatMap { windows.isBrowserWindowOpen($0) || windows.isPrivateWindow($0) ? $0 : nil }
+        let used = windows.activeBrowserWindow.flatMap(windows.browserWindowID(of:))
+        guard let id = named ?? used ?? application.stackedWindowIDs.first else { return }
+        let host: BrowserMacWindowContext
+        let settings: BrowserSpaceSettingsPresentationState
+        if windows.isPrivateWindow(id) {
+            host = BrowserMacWindowContext(
+                browser: application.privateBrowser, pages: application.privatePages,
+                chrome: application.privateChrome, windowID: id)
+            settings = application.spaceSettingsPresentation
+        } else if let model = application.windowCoordinator.existingModel(for: id) {
+            host = BrowserMacWindowContext(
+                browser: model.browser, pages: model.pages, chrome: model.chrome, windowID: id)
+            settings = model.spaceSettingsPresentation
+        } else {
+            return
+        }
+        guard let space = host.browser.shownSpace else { return }
+        settings.present(
+            link, offeredIn: application.browser.core.state, assignment: BrowserSpaceRuntimeAssignment(space: space))
+        host.browser.openSettings()
+        host.pages.select()
+        host.chrome.dismissCommandPalette()
+        NSApp.activate()
+        host.pages.presentationWindow?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: - Actions - System sign-in

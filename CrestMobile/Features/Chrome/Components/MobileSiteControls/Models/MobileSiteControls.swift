@@ -137,7 +137,7 @@ final class MobileSiteControls: SiteControlsPlatform {
                 _ = browser.openSettings()
                 return
             }
-            commands.openSettings(destination)
+            commands.openSettings(SettingsLink(destination: destination, section: nil, item: nil))
         }
     }
 

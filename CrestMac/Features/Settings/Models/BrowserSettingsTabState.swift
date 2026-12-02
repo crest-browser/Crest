@@ -18,7 +18,9 @@ final class BrowserSettingsTabState {
     var draggedSpaceID: UUID?
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
-    var requestedSection: BrowserSettingsDestinationRequest.Section?
+    /// The section, or the row in it, the shown page scrolls to on arrival;
+    /// the page clears it once it has.
+    var requestedTarget: BrowserSettingsTarget?
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
     @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
@@ -57,7 +59,7 @@ final class BrowserSettingsTabState {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
-        requestedSection = nil
+        requestedTarget = nil
         pictureInPicturePreviewSpace = nil
         request.apply(to: self, spaceID: spaceID)
     }

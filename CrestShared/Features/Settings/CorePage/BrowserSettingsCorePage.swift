@@ -73,8 +73,14 @@ struct BrowserSettingsCorePage: View {
         }
         return ForEach(sections, id: \.section) { section in
             sectionView(section)
-                .id(section.section)
+                .browserSettingsTargetScroll(section.section, rows: section.rows.map(\.item))
         }
+    }
+
+    /// The page a row's link opens, or nil where the page belongs to one
+    /// Space and a link can't name it.
+    private var linkDestination: SettingsDestination? {
+        destination == .spaces ? nil : destination
     }
 
     @ViewBuilder
@@ -86,8 +92,12 @@ struct BrowserSettingsCorePage: View {
                 ForEach(section.rows, id: \.item) { row in
                     BrowserSettingsControlView(
                         row: row, presenter: presenter, surfaces: surfaces,
-                        openDestination: openDestination, openSpace: openSpace
+                        openDestination: openDestination, openSpace: openSpace,
+                        link: linkDestination.map {
+                            BrowserSettingsControlView.Link(destination: $0, section: section.section)
+                        }
                     )
+                    .id(row.item)
                 }
                 if section.section == .contentBlockingLevel, let error = surfaces.contentBlockingErrorDescription {
                     Label(error, systemImage: "exclamationmark.triangle.fill")

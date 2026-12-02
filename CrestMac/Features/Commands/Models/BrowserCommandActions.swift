@@ -47,7 +47,7 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// presentation owns.
     func paletteRegistry(
         shortcuts: BrowserShortcutStore?,
-        openSettings: @escaping (BrowserSettingsDestination) -> Bool = { _ in false }
+        openSettings: @escaping (SettingsLink) -> Bool = { _ in false }
     ) -> BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
             shortcut: { shortcuts?.shortcut(for: $0) },

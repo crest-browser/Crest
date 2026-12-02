@@ -742,9 +742,7 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     func paletteSettingsMove(_ value: PaletteSettingsMove) {
-        guard let destination = BrowserSettingsDestination.all.first(where: { $0.name == value.destination.name }),
-            commands?.openSettings(destination) == true
-        else { return }
+        guard commands?.openSettings(value.link) == true else { return }
         finish(value.remember)
     }
 

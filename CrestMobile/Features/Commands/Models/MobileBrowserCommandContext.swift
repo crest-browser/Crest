@@ -96,6 +96,7 @@ struct MobileBrowserCommandContext {
     /// Opens the active page's address as a new tab in another Space of the
     /// window, unlocking it first.
     let openPageInSpace: (UUID) -> Void
-    /// Opens Settings at a destination.
-    let openSettings: (BrowserSettingsDestination) -> Void
+    /// Opens Settings where a link points: a page, its section and a row, or
+    /// Settings' default for a link without a page.
+    let openSettings: (SettingsLink) -> Void
 }

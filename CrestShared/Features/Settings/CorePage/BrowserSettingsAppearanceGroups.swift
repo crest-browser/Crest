@@ -43,11 +43,28 @@ struct BrowserSettingsAppearanceGroups: View {
 
     var body: some View {
         ForEach(primarySections, id: \.section) { section in
-            primaryGroup(section)
+            if section.section == .moreCustomization {
+                BrowserMoreCustomizationHeader(isExpanded: $showsMore)
+                    .browserSettingsTargetReveal(
+                        section.section,
+                        claims: { !showsMore && owner(of: $0) === more },
+                        reveal: { showsMore = true }
+                    )
+            } else {
+                primaryGroup(section)
+                    .browserSettingsTargetScroll(
+                        section.section, rows: section.rows.map(\.item),
+                        claims: { $0.section == section.section && owner(of: $0) === primary }
+                    )
+            }
         }
         if showsMore {
             ForEach(more.content?.sections ?? [], id: \.section) { section in
                 group(section, presenter: more)
+                    .browserSettingsTargetScroll(
+                        section.section, rows: section.rows.map(\.item),
+                        claims: { $0.section == section.section && owner(of: $0) === more }
+                    )
             }
         }
         if primary.content?.sections.contains(where: { $0.section == .lookAndFeelReset }) == true {
@@ -85,11 +102,23 @@ struct BrowserSettingsAppearanceGroups: View {
                 .environment(\.browserAppearanceSettingFilter, .page)
         case .appIcon:
             BrowserPlatformAppIconSettingsSection()
-        case .moreCustomization:
-            BrowserMoreCustomizationHeader(isExpanded: $showsMore)
         default:
             group(section, presenter: primary)
         }
+    }
+
+    /// Which of the two pages answers `target`, since several sections
+    /// appear on both: the one whose section holds the target's row, else
+    /// the first that draws the section.
+    private func owner(of target: BrowserSettingsTarget) -> BrowserSettingsPagePresenter? {
+        let pages = [(primary, primarySections), (more, more.content?.sections ?? [])]
+        let holders = pages.compactMap { presenter, sections in
+            sections.first { $0.section == target.section }.map { (presenter, $0) }
+        }
+        let holdingRow = target.item.flatMap { item in
+            holders.first { _, section in section.rows.contains { $0.item == item } }
+        }
+        return (holdingRow ?? holders.first)?.0
     }
 
     private func group(_ section: SettingsPageSection, presenter: BrowserSettingsPagePresenter) -> some View {
@@ -111,8 +140,11 @@ struct BrowserSettingsAppearanceGroups: View {
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
                     surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
-                    openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
+                    openDestination: { _ in }, openSpace: nil, isAppearanceRow: true,
+                    link: BrowserSettingsControlView.Link(
+                        destination: presenter === more ? .moreCustomization : .lookAndFeel, section: section.section)
                 )
+                .id(row.item)
             }
         }
     }

@@ -11,7 +11,9 @@ struct BrowserCommandPaletteCommandRegistry {
 
     var shortcut: (ShortcutCommand) -> BrowserShortcut? = { _ in nil }
     var perform: (ShortcutCommand) -> Bool
-    var openSettings: (BrowserSettingsDestination) -> Bool = { _ in false }
+    /// Opens Settings at the page, section and row a link names; a link
+    /// without a page opens Settings where it was.
+    var openSettings: (SettingsLink) -> Bool = { _ in false }
     var switchSpace: (UUID) -> Bool = { _ in false }
     var reopenArchivedTab: (UUID) -> Bool = { _ in false }
     var copy: (String) -> Void = { _ in }

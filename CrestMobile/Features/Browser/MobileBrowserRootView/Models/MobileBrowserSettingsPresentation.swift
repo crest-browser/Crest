@@ -41,10 +41,25 @@ final class MobileBrowserSettingsPresentation {
 
     /// Opens Settings on `destination`, in the sheet or the Settings tab
     /// this layout shows them in.
-    func open(at destination: BrowserSettingsDestination) {
+    func open(at destination: BrowserSettingsDestination, target: BrowserSettingsTarget? = nil) {
         open()
         guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
         state.path = [destination]
+        state.target = target
+    }
+
+    /// Opens Settings on the page `link` names, scrolled to its section and
+    /// row, or at Settings' default where the link names no page this
+    /// platform and its engines offer.
+    func open(_ link: SettingsLink) {
+        guard let destination = link.destination, destination.isProvided(in: browser.core.state) else {
+            return open()
+        }
+        // More Customization draws inline on Appearance, which reveals it
+        // when the target names one of its rows.
+        open(
+            at: destination == .moreCustomization ? .lookAndFeel : destination,
+            target: link.section.map { BrowserSettingsTarget(section: $0, item: link.item) })
     }
 
     @discardableResult

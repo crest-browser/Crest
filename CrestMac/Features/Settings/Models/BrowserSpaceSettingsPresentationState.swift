@@ -30,16 +30,32 @@ final class BrowserSpaceSettingsPresentationState {
         present(BrowserSettingsSpaceRequest(tab: .appearance), assignment: assignment)
     }
 
-    /// Presents `destination`. A destination whose subject belongs to one
-    /// Space opens that Space's page.
+    /// Presents `destination`, scrolled to `target` on arrival. A destination
+    /// whose subject belongs to one Space opens that Space's page, at its top.
     func present(
         _ destination: BrowserSettingsDestination,
+        target: BrowserSettingsTarget? = nil,
         assignment: BrowserSpaceRuntimeAssignment
     ) {
         let request: any BrowserSettingsRequest =
             BrowserSpaceSettingsTab.holding(destination).map { BrowserSettingsSpaceRequest(tab: $0) }
-            ?? BrowserSettingsDestinationRequest(destination: destination)
+            ?? BrowserSettingsDestinationRequest(destination: destination, target: target)
         present(request, assignment: assignment)
+    }
+
+    /// Presents the page `link` names, scrolled to its section or row. A link
+    /// without a page, or with one `state` doesn't offer, presents nothing,
+    /// so Settings opens where it was. Answers whether it presented a page.
+    @discardableResult
+    func present(
+        _ link: SettingsLink, offeredIn state: CoreState, assignment: BrowserSpaceRuntimeAssignment
+    ) -> Bool {
+        // More Customization is drawn inside Appearance, which shows its rows.
+        let destination = link.destination == .moreCustomization ? .lookAndFeel : link.destination
+        guard let destination, destination.isProvided(in: state) else { return false }
+        let target = link.section.map { BrowserSettingsTarget(section: $0, item: link.item) }
+        present(destination, target: target, assignment: assignment)
+        return true
     }
 
     func present(

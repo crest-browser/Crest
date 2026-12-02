@@ -21,6 +21,10 @@ final class MobileBrowserSettingsState {
             }
         }
     }
+    /// The section, or the row in it, the shown page scrolls to on arrival;
+    /// the page clears it once it has.
+    var target: BrowserSettingsTarget?
+
     func prepareForEmbeddedPresentation() {
         showsDestinationList = false
     }
