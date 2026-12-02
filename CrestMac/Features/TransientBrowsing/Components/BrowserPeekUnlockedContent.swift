@@ -118,6 +118,8 @@ struct BrowserPeekUnlockedContent: View {
         BrowserTransientCardActions(
             dismiss: dismiss,
             promote: promote,
+            promoteInBackground: { [model] assignment in _ = model.promoteInBackground(to: assignment) },
+            heldKeysOpenInBackground: { [model] in model.opensInBackground(.clickWithHeldKeys) },
             restore: model.restorePage
         )
     }
@@ -150,7 +152,11 @@ struct BrowserPeekUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        _ = model.promote(to: assignment)
+        if model.opensInBackground(.currentClick) {
+            _ = model.promoteInBackground(to: assignment)
+        } else {
+            _ = model.promote(to: assignment)
+        }
     }
 
     private var dismissAnimation: Animation? {
