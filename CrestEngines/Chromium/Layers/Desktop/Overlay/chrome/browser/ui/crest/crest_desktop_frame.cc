@@ -6,6 +6,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
@@ -141,7 +142,7 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   bool PreHandleMSG(UINT message, WPARAM w_param, LPARAM l_param, LRESULT* result) override {
     if (message == TaskbarButtonCreated()) {
       taskbar_ready_ = true;
-      ApplyDownloadProgress();
+      UpdateDownloadProgress();
     }
 
     if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
@@ -166,10 +167,10 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   }
 
   void SetDownloadProgress(bool transferring, std::optional<int> percent) {
-    if (transferring_ == transferring && progress_ == percent) return;
+    if (progress_applied_ && transferring_ == transferring && progress_ == percent) return;
     transferring_ = transferring;
     progress_ = percent;
-    ApplyDownloadProgress();
+    UpdateDownloadProgress();
   }
 
   bool GetClientAreaInsets(gfx::Insets* insets, int frame_thickness) const override {
@@ -197,27 +198,37 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     return message;
   }
 
-  void ApplyDownloadProgress() {
-    if (!taskbar_ready_) return;
+  void UpdateDownloadProgress() {
+    progress_retry_.Stop();
+    progress_applied_ = taskbar_ready_ && ApplyDownloadProgress();
+    // The final idle update may be the last one the interface sends.
+    if (taskbar_ready_ && !progress_applied_) {
+      progress_retry_.Start(FROM_HERE, base::Seconds(1), this, &DesktopTreeHost::UpdateDownloadProgress);
+    }
+  }
+
+  bool ApplyDownloadProgress() {
     Microsoft::WRL::ComPtr<ITaskbarList3> taskbar;
     if (FAILED(::CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&taskbar))) ||
         FAILED(taskbar->HrInit())) {
-      return;
+      return false;
     }
     if (!transferring_) {
-      taskbar->SetProgressState(GetHWND(), TBPF_NOPROGRESS);
-    } else if (!progress_) {
-      taskbar->SetProgressState(GetHWND(), TBPF_INDETERMINATE);
-    } else {
-      taskbar->SetProgressState(GetHWND(), TBPF_NORMAL);
-      taskbar->SetProgressValue(GetHWND(), *progress_, 100);
+      return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_NOPROGRESS));
     }
+    if (!progress_) {
+      return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_INDETERMINATE));
+    }
+    return SUCCEEDED(taskbar->SetProgressState(GetHWND(), TBPF_NORMAL)) &&
+           SUCCEEDED(taskbar->SetProgressValue(GetHWND(), *progress_, 100));
   }
 
   bool taskbar_ready_ = false;
   bool maximize_pressed_ = false;
   bool transferring_ = false;
+  bool progress_applied_ = false;
   std::optional<int> progress_;
+  base::OneShotTimer progress_retry_;
 };
 #endif
 
