@@ -43,6 +43,10 @@ namespace extensions {
 class Extension;
 }
 
+namespace url {
+class Origin;
+}
+
 namespace crest {
 
 // Where Crest's desktop interface runs.
@@ -85,9 +89,8 @@ class CrestDesktopUI : public content::WebUIController {
 // as crestEngineNotice(message, kind) and crestUnavailable(feature). The
 // interface's context menus run as Windows' own (the op "menu"), a page's
 // certificate shows in the system's certificate dialog (the op "certificate"),
-// and the filter lists the core asks for, and the search engine's
-// suggestions, download as the Mac app downloads them (the op "fetchText",
-// whose last argument says which: "filterList" or "searchSuggestions"). A
+// and the search engine's suggestions download as on the Mac ("fetchText").
+// Filter list checks ("checkFilterLists") carry no addresses or bodies. A
 // precision touchpad's scroll over the interface arrives with the phases the
 // system gave it, which the page's wheel events leave out, as
 // crestWheel(phase, momentumPhase, deltaX, deltaY, x, y, seconds): the
@@ -170,6 +173,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
   bool OwnsExtensionPopup(const content::WebContents* contents) const { return popup_contents_.get() == contents; }
   bool receives_addresses() const { return receives_addresses_; }
+  bool receives_taskbar_commands() const { return receives_taskbar_commands_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
   std::optional<std::string> SpaceFor(const std::string& profile) const;
@@ -178,6 +182,12 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Presentation(const std::vector<uint8_t>& presentation,
                     std::optional<gfx::RectF> link_bounds = std::nullopt);
   void PageZoomChanged(const std::string& page, double factor);
+  void SidePanelsChanged();
+  void LinkPull(base::DictValue report);
+  void LoginOffer(const std::string& page,
+                  double zoom,
+                  const std::string& redacted_json);
+  void LoginKey(const std::string& action);
   void Unavailable(int feature);
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
@@ -193,6 +203,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // where the core places them; `stack` is the windows' identities, front
   // first.
   void OpenExternal(base::ListValue urls, base::ListValue stack);
+  void OfferExternalApplication(const std::string& request, const std::string& page,
+                                const GURL& url, const url::Origin& origin);
   // Addresses this window opens in new tabs, as the private window opens
   // Open Page in Private Window's.
   void OpenAddresses(base::ListValue urls);
@@ -264,7 +276,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `reason`, answered later as {"result"}: "verified", "canceled" (the person
   // dismissed it or ran out of tries), "busy" (another verification is up),
   // or "unavailable" (no Windows Hello, or it is not set up or allowed).
-  void VerifyOwner(base::Value id, const std::string& reason);
+  void VerifyOwner(base::Value id, std::string reason, std::string space, std::string request);
   void AnswerOwner(base::Value id, std::string_view result);
   // Answers {"state"}: whether Windows opens links in Crest (see
   // DefaultBrowserState).
@@ -284,20 +296,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void InstallUpdate(base::Value id, const std::string& url, const std::string& length,
                      const std::string& signature);
   void UpdateProgress(int64_t received, int64_t total);
-  // Fetches `address`, an https address, as text: without cookies or stored
-  // credentials, through no cache, following redirects only to other https
-  // addresses, sending the validators of a copy the interface already holds,
-  // and giving up past the longest list the core keeps. `purpose` names what
-  // it is for, a filter list or the search engine's suggestions for what the
-  // person typed, which the network's request policy tells apart. It is
-  // answered later as {"status", "text", "entityTag", "lastModified",
-  // "tooLarge"}: status 0 when no response arrived, and text null unless a
-  // 2xx response brought UTF-8.
-  void FetchText(base::Value id,
-                 const std::string& address,
-                 const std::string& entity_tag,
-                 const std::string& last_modified,
-                 const std::string& purpose);
+  // Fetches search suggestions over HTTPS, without credentials or cache.
+  void FetchText(base::Value id, const std::string& address);
   void FetchRedirected(int fetch,
                        const GURL& url_before_redirect,
                        const net::RedirectInfo& redirect,
@@ -337,6 +337,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   std::vector<Shortcut> shortcuts_;
   bool receives_addresses_ = false;
+  bool receives_taskbar_commands_ = false;
   // The Space holding each profile, by profile, in the binding's capitals.
   std::map<std::string, std::string> spaces_by_profile_;
   // The menu running now, or null.
@@ -354,6 +355,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // The fetches under way, by the number each was given.
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
+  bool password_action_pending_ = false;
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

@@ -2,7 +2,6 @@ import type * as Actions from "@crest/contracts";
 import {
     type InspectorPanel,
     messageOfRejection,
-    OpenInspector,
     type PlatformActionPerformer,
     RefreshPageIcon,
 } from "@crest/contracts";
@@ -126,7 +125,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     private inspect(pageId: string, panel: InspectorPanel | null): void {
-        void this.window.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+        DeveloperTools.of(this.window.session).inspect(pageId, panel);
     }
 
     // #endregion
@@ -327,6 +326,14 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
         DeveloperTools.of(this.window.session).selectViewport(action);
+    }
+
+    public copyFullPageCapture(action: Actions.CopyFullPageCapture): void {
+        void DeveloperTools.of(this.window.session).copyFullPage(action.pageId);
+    }
+
+    public savePortraitCapture(action: Actions.SavePortraitCapture): void {
+        void DeveloperTools.of(this.window.session).savePortrait(action);
     }
 
     public togglePageCapture(action: Actions.TogglePageCapture): void {

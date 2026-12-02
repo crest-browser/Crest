@@ -44,6 +44,15 @@
                 onClick={() => model.copyLink()}
             />
             <span class="developer-divider" aria-hidden="true"></span>
+            {#if model.captureControl}
+                <ChromeButton
+                    symbol={model.captureControl.symbol}
+                    label={model.captureControl.title}
+                    hasPopup="menu"
+                    disabled={!model.canCaptureFullPage}
+                    onClick={(button) => model.openCapture(button)}
+                />
+            {/if}
             {#if model.offersImageClipboard}
                 <ChromeButton
                     symbol={SiteControlAction.capturePage.symbol}
@@ -54,12 +63,13 @@
                 />
             {/if}
             <span class="developer-divider" aria-hidden="true"></span>
-            {#each model.inspectorControls as action (action.name)}
+            {#each model.inspectorControls as control (control.action.name)}
                 <ChromeButton
-                    symbol={action.symbol}
-                    label={action.title}
+                    symbol={control.action.symbol}
+                    label={control.action.title}
+                    pressed={model.isInspecting(control)}
                     disabled={!model.canInspect}
-                    onClick={() => model.inspect(action)}
+                    onClick={() => model.inspect(control.action)}
                 />
             {/each}
         </div>

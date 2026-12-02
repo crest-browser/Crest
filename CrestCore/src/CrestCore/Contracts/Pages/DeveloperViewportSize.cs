@@ -14,10 +14,4 @@ public sealed record DeveloperViewportSize(int Width, int Height) {
     internal bool IsValid => Width is >= 1 and <= Maximum && Height is >= 1 and <= Maximum;
 
     #endregion
-
-    #region Actions - Layout
-
-    internal bool Fits(DeveloperViewportSize available) => Width <= available.Width && Height <= available.Height;
-
-    #endregion
 }

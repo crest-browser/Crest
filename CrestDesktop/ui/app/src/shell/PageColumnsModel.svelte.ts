@@ -8,6 +8,7 @@ import { SpringAnimation } from "../animation/SpringAnimation";
 import { CardIdentities } from "./CardIdentities";
 import { CardSnapHold } from "./CardSnapHold";
 import { ColumnEntry } from "./ColumnEntry";
+import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
 import { PointerHold } from "./PointerHold";
 import { RowMotion } from "./RowMotion";
 import type { SpaceCards } from "./SpaceCards";
@@ -28,6 +29,7 @@ export interface ColumnCard {
 export interface PageColumnsSource {
     readonly cards: SpaceCards;
     readonly interactive: boolean;
+    readonly extensionPanels: WindowExtensionPanels | undefined;
     focus(tabId: string, byPointer: boolean): void;
 }
 
@@ -102,9 +104,24 @@ export class PageColumnsModel {
         return placeholder === null ? this.shares : SplitColumnLayout.inserting(placeholder, this.shares);
     });
 
+    public readonly panelMaximumWidth = $derived.by(() => {
+        const panels = this.source.extensionPanels;
+        return this.source.interactive && panels?.panel
+            ? panels.width.available(this.rowWidth, this.slotShares.length)
+            : 0;
+    });
+
+    public readonly panelWidth = $derived.by(
+        () => this.source.extensionPanels?.width.resolved(this.panelMaximumWidth) ?? 0,
+    );
+
+    private readonly memberRowWidth = $derived(
+        this.panelWidth ? this.rowWidth - this.panelWidth - SplitColumnLayout.gap : this.rowWidth,
+    );
+
     private readonly widths = $derived.by(() => {
         if (this.placeholder === null && this.draft.liveWidths) return this.draft.liveWidths;
-        return this.rowWidth > 0 ? SplitColumnLayout.widths(this.rowWidth, this.slotShares) : [];
+        return this.memberRowWidth > 0 ? SplitColumnLayout.widths(this.memberRowWidth, this.slotShares) : [];
     });
 
     /** The ordered member, placeholder, and divider entries rendered in the row. */
@@ -164,13 +181,13 @@ export class PageColumnsModel {
         this.source = source;
         this.identities = new CardIdentities();
         this.motion = new RowMotion();
-        this.draft = new SplitDividerDraft(splitColumns);
+        this.draft = new SplitDividerDraft(splitColumns, () => this.memberRowWidth);
         this.drawnMembers = [];
         this.drawnPlaceholder = null;
 
         $effect.pre(() => this.draft.update(this.source.cards));
         $effect.pre(() => {
-            if (this.draft.active !== null) this.draft.reconcileViewport(this.rowWidth, this.source.interactive);
+            if (this.draft.active !== null) this.draft.reconcileViewport(this.memberRowWidth, this.source.interactive);
         });
         $effect.pre(() => this.measureBeforeDraw());
         $effect(() => this.settleAfterDraw());
@@ -203,7 +220,10 @@ export class PageColumnsModel {
     private measureBeforeDraw(): void {
         const members = this.source.cards.tabIds;
         const aimed = this.placeholder;
-        const dragging = this.draft.active !== null || this.draft.committingPointer;
+        const dragging =
+            this.draft.active !== null ||
+            this.draft.committingPointer ||
+            this.source.extensionPanels?.width.active === true;
         const pointerHeld = this.held;
         const snapping = CardSnapHold.shared.isSnapping;
         const { settles } = this.identity;

@@ -17,6 +17,7 @@ import { PageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
 import { BlockedPopups } from "./BlockedPopups";
 import { DeveloperCaptures } from "./DeveloperTools/DeveloperCaptures";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { PageExports } from "./PageExports";
 import { PeekPaintMessage } from "./PeekPaintMessage";
@@ -119,6 +120,7 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
         this.addressLoads.respond(presentation);
         this.notifications.respond(presentation);
         PageExports.shared.respond(presentation);
+        DeveloperTools.of(session).respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);
         for (const follower of this.followers) follower.respond(presentation);
         // The host sends page reports to each shell. Observe media only for

@@ -2,7 +2,9 @@ import {
     AppPreferencesStatics,
     type CommandContext,
     CustomDeveloperViewport,
+    DeveloperCaptureMenu,
     DeveloperInspectorChoice,
+    type DeveloperInspectorControl,
     DeveloperToolbarVisibility,
     DeveloperToolsMenu,
     DeveloperViewportMenu,
@@ -20,9 +22,9 @@ import {
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Session } from "../../Session";
-import { WindowNotices } from "../../WindowNotices";
 import { CoreMenuPresenter, type MenuCommandContext } from "../ContextMenu/CoreMenuPresenter";
 import { PageFullscreen } from "../PageFullscreen";
+import { DeveloperInspector } from "./DeveloperInspector.svelte";
 import type { DeveloperPageState } from "./DeveloperPageState.svelte";
 import { DeveloperTools } from "./DeveloperTools";
 
@@ -63,6 +65,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     public readonly session: Session;
     public readonly pageId: string;
     public readonly state: DeveloperPageState;
+    public readonly inspector: DeveloperInspector;
     public readonly menus: CoreMenuPresenter;
     public url = $state("");
     public width = $state("");
@@ -71,38 +74,48 @@ export class DeveloperPageModel implements MenuCommandContext {
     public editingViewport = $state(false);
     public siteAnchor = $state<HTMLButtonElement>();
     public permissionsExpanded = $state(true);
-    public surfaceWidth = $state(0);
-    public surfaceHeight = $state(0);
+    public availableWidth = $state(0);
+    public availableHeight = $state(0);
 
     public readonly page = $derived.by<PageState | null>(() => this.session.state.pages.get(this.pageId) ?? null);
     public readonly visible = $derived.by(
         () => this.available && !this.fullscreen.active && !!this.visibility.current?.isVisible,
     );
     public readonly automatic = $derived.by(() => !!this.visibility.current?.isAutomatic);
-    public readonly inspectorControls = $derived.by(() => this.visibility.current?.inspectorActions ?? []);
+    public readonly captureControl = $derived.by(() => this.visibility.current?.captureControl ?? null);
+    public readonly inspectorControls = $derived.by(() => this.visibility.current?.inspectorControls ?? []);
     public readonly commandSelection = $derived.by(() => this.state.selectingRegion && this.canCaptureRegion);
     public readonly validCustomSize = $derived.by(() => {
         const question = this.custom.answeredQuestion;
-        return question &&
-            question.width === this.width &&
-            question.height === this.height &&
-            question.available.width === this.availableSize.width &&
-            question.available.height === this.availableSize.height
+        return question && question.width === this.width && question.height === this.height
             ? (this.custom.current?.size ?? null)
             : null;
     });
 
-    /** The embed's actual size, centered at one CSS pixel per point where the host can display it. */
+    public readonly viewport = $derived.by(() =>
+        PageFullscreen.includes(this.session.shell, this.pageId) ? null : this.state.viewport,
+    );
+
+    /** The native surface in BrowserWebContentView includes the docked inspector. */
+    public get surfaceSize(): DeveloperViewportSize {
+        return this.viewport ?? this.availableSize;
+    }
+
+    /** BrowserDeveloperViewportLayout fits the entire surface into the card. */
     public readonly surfaceStyle = $derived.by(() => {
-        const size = this.state.viewport;
-        if (!size || PageFullscreen.includes(this.session.shell, this.pageId)) return undefined;
-        const x = Math.max(0, Math.floor((this.surfaceWidth - size.width) / 2));
-        const y = Math.max(0, Math.floor((this.surfaceHeight - size.height) / 2));
-        return `width:${size.width}px;height:${size.height}px;left:${x}px;top:${y}px`;
+        const size = this.viewport;
+        if (!size) return undefined;
+        const available = this.availableSize;
+        const scale = Math.min(1, available.width / size.width, available.height / size.height);
+        return `width:${size.width}px;height:${size.height}px;left:50%;top:50%;transform:translate(-50%,-50%) scale(${scale})`;
     });
 
     public get offersImageClipboard(): boolean {
         return this.tools.offersImageClipboard;
+    }
+
+    public get canCaptureFullPage(): boolean {
+        return this.visible && this.supports(EngineCapability.fullPageCapture);
     }
 
     public get canCaptureRegion(): boolean {
@@ -126,6 +139,11 @@ export class DeveloperPageModel implements MenuCommandContext {
         );
     }
 
+    /** A mounted live card takes the inspector's surface when it docks here. */
+    public get showsInspector(): boolean {
+        return this.available && !this.fullscreen.active;
+    }
+
     /** A menu from this toolbar may only act while this page still presents it. */
     public get isCurrent(): boolean {
         return this.visible;
@@ -141,7 +159,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     );
 
     private get availableSize(): DeveloperViewportSize {
-        return { width: this.surfaceWidth, height: this.surfaceHeight };
+        return { width: this.availableWidth, height: this.availableHeight };
     }
 
     private readonly address = $derived(this.page?.live.address ?? "");
@@ -165,12 +183,12 @@ export class DeveloperPageModel implements MenuCommandContext {
         this.tools = DeveloperTools.of(session);
         this.fullscreen = new PageFullscreen(session.shell);
         this.state = this.tools.state(pageId);
+        this.inspector = new DeveloperInspector(this);
         this.menus = new CoreMenuPresenter(session, this, menus.layer);
         this.visibility = new CoreAnswer(session, () => this.toolbarQuestion);
         this.custom = new CoreAnswer(session, () => this.customQuestion());
         $effect(() => this.followPage());
         $effect(() => this.followAddress());
-        $effect(() => this.resetViewportIfTooLarge());
         $effect(() => {
             if (!this.canCaptureRegion) this.state.selectingRegion = false;
             if (this.fullscreen.active) {
@@ -211,6 +229,10 @@ export class DeveloperPageModel implements MenuCommandContext {
 
     public copyLink(): void {
         this.menus.choose(MenuCommandChoice({ command: ShortcutCommand.copyPageLink }));
+    }
+
+    public isInspecting(control: DeveloperInspectorControl): boolean {
+        return this.state.inspectorPanel === control.panel;
     }
 
     public inspect(action: SiteControlAction): void {
@@ -303,7 +325,6 @@ export class DeveloperPageModel implements MenuCommandContext {
             DeveloperViewportMenu({
                 pageId: this.pageId,
                 selected: this.state.preset,
-                available: this.availableSize,
             }),
             0,
             this,
@@ -335,28 +356,12 @@ export class DeveloperPageModel implements MenuCommandContext {
 
     private customQuestion(): CustomDeveloperViewport | null {
         if (!this.editingViewport) return null;
-        return CustomDeveloperViewport({ width: this.width, height: this.height, available: this.availableSize });
+        return CustomDeveloperViewport({ width: this.width, height: this.height });
     }
 
     private setViewport(preset: DeveloperViewportPreset, size: DeveloperViewportSize): void {
-        if (!this.fitsViewport(size)) return;
         this.state.preset = preset;
         this.state.viewport = size;
-    }
-
-    private fitsViewport(size: DeveloperViewportSize): boolean {
-        return size.width <= this.surfaceWidth && size.height <= this.surfaceHeight;
-    }
-
-    private resetViewportIfTooLarge(): void {
-        const size = this.state.viewport;
-        if (!size || !this.available || this.fullscreen.active || !this.surfaceWidth || !this.surfaceHeight) return;
-        if (this.fitsViewport(size)) return;
-        // The desktop embed resizes the page when its presentation is scaled.
-        this.clearViewport();
-        this.state.selectingRegion = false;
-        const normal = DeveloperViewportPreset.normal;
-        WindowNotices.shared.post({ message: normal.title, symbol: normal.symbol });
     }
 
     private clearViewport(): void {
@@ -367,6 +372,15 @@ export class DeveloperPageModel implements MenuCommandContext {
     // #endregion
 
     // #region Actions - Capture
+
+    public openCapture(button: HTMLButtonElement): void {
+        this.menus.openBelow(
+            button,
+            DeveloperCaptureMenu({ context: this.current(), offersImageClipboard: this.offersImageClipboard }),
+            0,
+            this,
+        );
+    }
 
     public toggleCapture(): void {
         this.state.selectingRegion = this.canCaptureRegion && !this.state.selectingRegion;

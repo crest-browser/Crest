@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The viewport choices for the page that opened BrowserDeveloperViewportMenu.
-public sealed record DeveloperViewportMenu(Guid PageId, DeveloperViewportPreset Selected, DeveloperViewportSize Available)
+public sealed record DeveloperViewportMenu(Guid PageId, DeveloperViewportPreset Selected)
     : Query<MenuAnswer> {
     #region Actions - Answering
 
@@ -16,8 +16,7 @@ public sealed record DeveloperViewportMenu(Guid PageId, DeveloperViewportPreset 
         var size = preset.Size;
         string title = size is null ? preset.Title : $"{preset.Title} — {size.Width} × {size.Height}";
         return new MenuToggleRow(new MenuLiteralTitle(title), new SymbolMenuIcon(preset.Symbol),
-            new DeveloperViewportChoice(PageId, preset), IsChecked: preset == Selected,
-            IsEnabled: size?.Fits(Available) ?? true);
+            new DeveloperViewportChoice(PageId, preset), IsChecked: preset == Selected);
     }
 
     #endregion

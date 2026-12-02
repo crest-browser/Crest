@@ -1,3 +1,4 @@
+import type { SiteOrigin } from "@crest/contracts";
 import type { CopiedLink } from "@crest/contracts";
 
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
@@ -61,6 +62,13 @@ export interface ShellShare {
     readonly files?: readonly string[];
 }
 
+/** The pending opens held while the launch chooses whether to show a browser window. */
+export interface ShellDeferredLaunch {
+    readonly urls: readonly string[];
+    readonly stack: readonly string[];
+    readonly opensQuickWindow: boolean;
+}
+
 /** Who the shell says this interface is. */
 export interface ShellHello {
     readonly window: string;
@@ -68,8 +76,10 @@ export interface ShellHello {
     readonly frame?: ShellFrame;
     /** Whether this is the window a launch opens before the core names the saved window it is. */
     readonly launch?: boolean;
+    readonly defersBrowser?: boolean;
     /** Whether a precision touchpad's phases arrive (`onWheel`), as an engine that predates them never says. */
     readonly wheelPhases?: boolean;
+    readonly passwordManagement?: boolean;
     /** What the window shows; an engine that predates kinds opens only browser windows. */
     readonly kind: ShellWindowKind;
     /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
@@ -218,12 +228,103 @@ export interface ShellLinkBounds {
     readonly height: number;
 }
 
+/** The only credential choice data the native core sends to the interface. */
+export interface ShellLoginChoice {
+    readonly handle: string;
+    readonly label: string;
+    readonly detail: string | null;
+}
+
+/** The redacted prompt for one document. The host retains the credential and the document identity. */
+/** A native vault row. Only its display labels, health findings and revision cross the shell. */
+export interface ShellSavedLogin {
+    readonly id: string;
+    readonly owner: string;
+    readonly revision: string;
+    readonly website: string;
+    readonly username: string;
+    readonly name: string | null;
+    readonly concerns: readonly string[];
+    readonly additionalSites: readonly string[];
+    readonly hasNotes: boolean;
+}
+
+export interface ShellPasswordSpace {
+    readonly id: string;
+    readonly name: string;
+    readonly isLocked: boolean;
+}
+
+export interface ShellPasswordList {
+    readonly space: string | null;
+    readonly spaces: readonly ShellPasswordSpace[];
+    readonly group: readonly ShellPasswordSpace[];
+    readonly records: readonly ShellSavedLogin[];
+    readonly unreadable: number;
+    readonly available: boolean;
+}
+
+export interface ShellPasswordFilter {
+    readonly search: string;
+    readonly sort: string;
+    readonly concern: string;
+}
+
+export interface ShellPasswordSelection {
+    readonly space: string;
+    readonly records: readonly Pick<ShellSavedLogin, "id" | "owner" | "revision">[];
+    readonly destination?: string;
+}
+
+export interface ShellLoginOffer {
+    readonly title: string;
+    readonly origin: string;
+    readonly field: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
+    readonly choices: readonly ShellLoginChoice[];
+    readonly dismissLabel: string | null;
+    readonly notNow: ShellLoginChoice | null;
+    readonly never: ShellLoginChoice | null;
+    readonly reoffer: ShellLoginChoice | null;
+}
+
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */
+export interface ShellLinkPull {
+    readonly pageId: string;
+    readonly url: string;
+    readonly originX: number;
+    readonly originY: number;
+    readonly x: number;
+    readonly y: number;
+    readonly time: number;
+    readonly began: boolean;
+    readonly released: boolean;
+    readonly cancelled: boolean;
+}
+
+export interface ShellSidePanel {
+    readonly pageId: string;
+    readonly extensionId: string;
+    readonly title: string;
+    readonly contentId: string;
+}
+
+export interface ShellExternalApplication {
+    readonly request: string;
+    readonly pageId: string;
+    readonly destination: string;
+    readonly origin: SiteOrigin;
+}
+
 export interface ShellCallbacks {
+    crestExternalApplication?: (request: string, pageId: string, destination: string, origin: SiteOrigin) => void;
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
+    crestSidePanelsChanged?: () => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
+    crestLinkPull?: (report: ShellLinkPull) => void;
+    crestLoginOffer?: (page: string, zoom: number, offer: string) => void;
+    crestLoginKey?: (action: string) => void;
     crestUnavailable?: (feature: number) => void;
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;

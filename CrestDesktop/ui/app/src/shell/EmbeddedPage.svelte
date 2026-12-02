@@ -1,11 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { motion } from "@crest/design";
-
-    import { Timed } from "../animation/Timed";
     import type { Session } from "../Session";
     import { EmbeddedPageModel } from "./EmbeddedPageModel.svelte";
+    import PageLoadingCover from "./PageLoadingCover.svelte";
 
     /**
      * A page embedded in its card. Asleep beneath its still while a slide brings
@@ -19,11 +17,13 @@
         pageId,
         passive,
         asleep = false,
+        fixedViewport = false,
     }: {
         session: Session;
         pageId: string | null;
         passive: boolean;
         asleep?: boolean;
+        fixedViewport?: boolean;
     } = $props();
 
     const model = new EmbeddedPageModel(
@@ -47,10 +47,11 @@
             class:page-frame-fullscreen={model.isFullscreen}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
+            data-fixed-viewport={fixedViewport ? "" : undefined}
             tabindex={-1}
             style:opacity={model.revealed ? 1 : 0}
-            style:transition={Timed.transitionStyle("opacity", motion.contentReveal)}
             style:visibility={asleep ? "hidden" : undefined}
         />
     {/key}
 {/if}
+<PageLoadingCover {session} {pageId} hidden={asleep} />

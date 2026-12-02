@@ -237,16 +237,46 @@
                surface_embed::SurfaceEmbedHost::Create(render_frame_host,
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -3,7 +3,7 @@
+@@ -3,7 +3,10 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/chrome_content_browser_client.h"
 -#if BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_desktop_host.h"
++#endif
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "chrome/browser/ui/crest/crest_request_filter.h"
  #endif
-@@ -3135,7 +3135,7 @@
+@@ -1340,3 +1343,26 @@
++#if BUILDFLAG(IS_WIN)
++  if (crest::IsEnabled()) {
++    // A page must supply activation in addition to passing the sandbox
++    // checks above. Keep Chromium's policy and scheme blocks.
++    if (!has_user_gesture || is_in_fenced_frame_tree)
++      return;
++    Profile* profile =
++        Profile::FromBrowserContext(web_contents->GetBrowserContext());
++    PolicyBlocklistService* service =
++        ChromePolicyBlocklistServiceFactory::GetForProfile(profile);
++    if ((service && service->GetURLBlocklistState(url) ==
++                        policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST) ||
++        ExternalProtocolHandler::GetBlockState(
++            url.GetScheme(), initiating_origin ? &*initiating_origin : nullptr,
++            profile) == ExternalProtocolHandler::BLOCK) {
++      return;
++    }
++    crest::DesktopHost::Get().RequestExternalApplication(
++        web_contents, url, initiating_origin, std::move(initiator_document));
++    return;
++  }
++#endif
++
+   bool is_allowlisted = false;
+   PolicyBlocklistService* service =
+       ChromePolicyBlocklistServiceFactory::GetForProfile(
+@@ -3135,7 +3161,7 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -255,7 +285,7 @@
    if (crest::IsEnabled() && process_type == switches::kRendererProcess)
      command_line->AppendSwitch("crest-control-plane");
  #endif
-@@ -5792,7 +5792,7 @@
+@@ -5792,7 +5818,7 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -264,7 +294,7 @@
    crest::AddNavigationThrottle(registry);
  #endif
  }
-@@ -6943,7 +6943,7 @@
+@@ -6943,7 +6969,7 @@
      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
      bool is_for_network_service) {
@@ -1064,3 +1094,43 @@
    context_menu_ = std::move(menu);
    if (!context_menu_) {
      return;
+--- a/content/browser/web_contents/web_contents_view_aura.cc
++++ b/content/browser/web_contents/web_contents_view_aura.cc
+@@ -44,6 +44,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/child_process_host.h"
+ #include "content/public/browser/content_browser_client.h"
++#include "content/public/browser/crest_link_pull.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/overscroll_configuration.h"
+ #include "content/public/browser/render_view_host.h"
+@@ -94,6 +95,14 @@
+ 
+ namespace content {
+ 
++namespace {
++CrestLinkPull crest_link_pull = nullptr;
++}  // namespace
++
++void SetCrestLinkPull(CrestLinkPull callback) {
++  crest_link_pull = callback;
++}
++
+ std::unique_ptr<WebContentsView> CreateWebContentsView(
+     WebContentsImpl* web_contents,
+     std::unique_ptr<WebContentsViewDelegate> delegate,
+@@ -1332,6 +1341,14 @@
+     if (!content_native_view->GetBoundsInScreen().Contains(trusted_location) ||
+         !content_native_view->IsVisible()) {
+       EndDrag(std::move(source_rwh_weak_ptr), result_op);
++      return;
++    }
++    // A host can keep a trusted link pull inside its own window.
++    if (event_info.source == ui::mojom::DragEventSource::kMouse &&
++        crest_link_pull &&
++        crest_link_pull(WebContents::FromRenderFrameHost(&source_rfh),
++                        drop_data, trusted_location)) {
++      EndDrag(std::move(source_rwh_weak_ptr), DragOperation::kNone);
+       return;
+     }
+     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;

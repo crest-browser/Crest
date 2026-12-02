@@ -2,9 +2,7 @@ import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
 import {
-    type ContentScriptEvaluated,
     EnginePresentationResponder,
-    EvaluateContentScript,
     type PageLoadingChanged,
     type PageNavigationCommitted,
     type PageNavigationFailed,
@@ -16,6 +14,7 @@ import {
     type ReaderModeStep,
     type ReaderModeSteps,
 } from "@crest/contracts";
+import { ShellRequest, type ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
@@ -44,14 +43,12 @@ export class WindowReaderMode extends EnginePresentationResponder {
     // #region Static Variables
 
     private static readonly windows = new WeakMap<Session, WindowReaderMode>();
-    /** The shell's direct address for the primary main frame's current document. */
-    private static readonly mainFrame = "main";
 
     // #endregion
 
     // #region Variables
 
-    private readonly session: Session;
+    private readonly shell: ShellTransport | null;
     private readonly source: ReaderPageSource;
     private readonly states = new SvelteMap<string, ReaderModeState>();
     private readonly documentKeys = new Map<string, string>();
@@ -64,7 +61,7 @@ export class WindowReaderMode extends EnginePresentationResponder {
 
     public constructor(session: Session, source: ReaderPageSource) {
         super();
-        this.session = session;
+        this.shell = session.shell;
         this.source = source;
         WindowReaderMode.windows.set(session, this);
         const shell = session.shell;
@@ -123,7 +120,8 @@ export class WindowReaderMode extends EnginePresentationResponder {
         const key = this.documentKeys.get(pageId);
         const pending = this.evaluations.get(pageId);
         if (!this.steps || !state.canToggle || !key || (pending && pending.step !== this.steps.probe)) return;
-        this.evaluate(pageId, key, state.isActive ? this.steps.hide : this.steps.show);
+        const operation = state.isActive ? ShellRequest.hideReaderMode : ShellRequest.showReaderMode;
+        this.evaluate(operation, pageId, key, state.isActive ? this.steps.hide : this.steps.show);
     }
 
     // #endregion
@@ -156,6 +154,7 @@ export class WindowReaderMode extends EnginePresentationResponder {
         if (current && current.step !== this.steps.probe) return;
         const state = this.state(pageId);
         this.evaluate(
+            ShellRequest.probeReaderMode,
             pageId,
             crypto.randomUUID(),
             this.steps.probe,
@@ -183,35 +182,28 @@ export class WindowReaderMode extends EnginePresentationResponder {
 
     // #region Actions - Evaluating
 
-    private evaluate(pageId: string, key: string, step: ReaderModeStep, pending: ReaderModeState = step.pending): void {
+    private evaluate(
+        operation: ShellRequest,
+        pageId: string,
+        key: string,
+        step: ReaderModeStep,
+        pending: ReaderModeState = step.pending,
+    ): void {
+        if (!this.shell) return;
         const evaluation = { id: crypto.randomUUID(), step };
         this.evaluations.set(pageId, evaluation);
         this.states.set(pageId, pending);
-        void this.session.core
-            .request(
-                EvaluateContentScript({
-                    pageId,
-                    evaluationId: evaluation.id,
-                    source: `const documentKey = ${JSON.stringify(key)};\n${step.source}`,
-                    frameId: WindowReaderMode.mainFrame,
-                }),
-            )
-            .catch(() => false)
-            .then((accepted) => {
-                if (!accepted) this.settle(pageId, evaluation.id, null);
-            });
+        void this.shell.readerMode(operation, pageId, key).then(
+            (answer) => this.settle(pageId, evaluation.id, answer),
+            () => this.settle(pageId, evaluation.id, null),
+        );
     }
 
-    public override contentScriptEvaluated(report: ContentScriptEvaluated): void {
-        this.settle(report.pageId, report.evaluationId, report.json);
-    }
-
-    private settle(pageId: string, evaluationId: string, json: string | null): void {
+    private settle(pageId: string, evaluationId: string, answer: ReaderDocument | false | null): void {
         const evaluation = this.evaluations.get(pageId);
         if (!evaluation || evaluation.id !== evaluationId || !this.follows(pageId)) return;
         this.evaluations.delete(pageId);
         const { step } = evaluation;
-        const answer = json === null ? null : (JSON.parse(json) as ReaderDocument | false | null);
         if (answer) {
             this.states.set(pageId, answer.isActive ? ReaderModeState.active : step.success);
             this.documentKeys.set(pageId, answer.key);

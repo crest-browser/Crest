@@ -38,6 +38,7 @@ import {
     type SetupDraftChanged,
     type SetupFinished,
     type SetupFlowChanged,
+    type SharedPinsChanged,
     type ShortcutsChanged,
     type SidebarChanged,
     type SidebarList,
@@ -188,6 +189,14 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             settings: change.settings,
+        }));
+    }
+
+    /** Takes the sidebar view the core composed for a Space that shares pins. */
+    public sharedPinsChanged(change: SharedPinsChanged): void {
+        this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
+            ...space,
+            sharedPins: change.sharedPins,
         }));
     }
 

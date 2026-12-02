@@ -57,6 +57,20 @@ internal sealed partial class Device {
         return (window, workspace, space);
     }
 
+    /// Resolves a standalone Quick Window's live page for ranking without opening a browser window.
+    internal (Window? Window, NativeSessionAuthority Workspace, SpaceState Space) PaletteRankingSource(
+        PaletteOrigin origin, Pages pages) {
+        if (origin.Surface.OpensNatively && origin.TabId is null && origin.PageId is { } pageId
+            && pages.Hosted(pageId) is { IsStandaloneQuickWindow: true, Phase.HoldsEnginePage: true, TabId: null } page
+            && page.WindowId == origin.WindowId && page.SpaceId == origin.SpaceId) {
+            var workspace = Workspace(page.WorkspaceId);
+            var space = pages.Browsing(page);
+            workspace.RequirePendingTransient(pageId);
+            return (null, workspace, space);
+        }
+        return PaletteSource(origin, pages, followsWindow: true, allowsLocked: true, allowsStandIn: true);
+    }
+
     /// Captures an immutable palette question's Space, tab exclusion, preferences and memory.
     internal Palette CapturePalette(NativeSessionAuthority workspace, Guid spaceId, Guid? excludedTab, bool allowsInternalPages,
         DateTimeOffset now, bool searchesCommandTerms = false) {

@@ -73,6 +73,26 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((window, work), (background.WindowId, background.SpaceId));
     }
 
+    [Fact]
+    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();
+        var offer = Guid.NewGuid();
+
+        app.Report(engine, new PageOffered(offer, ProfileId(spaceState), source, WindowId: null,
+            SpaceId: null, "mailto:person@example.com?subject=Example", Foreground: true));
+
+        Assert.Empty(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        Assert.Equal(tabs, CurrentTabs(app, workspace, space).Select(held => held.Id));
+        Assert.Contains(tab, tabs);
+    }
+
     /// A reloaded interface sees who still has to present each popup.
     [Fact]
     public void WindowsPopupHandoffSurvivesReloadAndReleasesPagesWhenTheirOwnerGoes() {
@@ -181,6 +201,36 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new PageClosed(frame, RestoreState: null));
         Assert.Contains(new PageRemoved(frame), app.Drain());
         Assert.Null(app.Pages.Hosted(frame));
+    }
+
+    [Fact]
+    public void AStandaloneQuickWindowDoesNotNeedAnOpenBrowserWindow() {
+        var session = SavedSession().Document["session"]!;
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new CloseWindow(window));
+        var frame = Guid.NewGuid();
+        var space = Assert.IsType<Guid>(app.Query(new StandaloneQuickWindowSpace()).SpaceId);
+
+        var opened = app.Send(new OpenQuickWindowPage(frame, workspace, space, WindowId: null));
+
+        Assert.Equal(frame, Assert.Single(opened.OfType<PageOpened>()).Page.WindowId);
+        Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
+        Assert.True(app.Query(new WindowToReopen([frame])).OpensWindow);
+
+        app.Report(engine, new PageCreated(frame));
+        const string address = "https://standalone.example/";
+        var origin = new PaletteOrigin(frame, space, TabId: null, PageId: frame, PaletteSurface.Detached);
+        var rows = Ranked(app.Query(Matching(origin, address)));
+        var move = Assert.Single(rows.Select(row => row.Primary.Move).OfType<PaletteNativeOpenMove>(),
+            move => move.Address == address);
+        Assert.Equal(origin, move.Origin);
+        var otherFrame = origin with { WindowId = Guid.NewGuid() };
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() =>
+            app.Query(Matching(otherFrame, address))).Rejection);
+
+        app.Send(new ReleaseQuickWindowPage(frame, frame));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
     }
 
     [Fact]

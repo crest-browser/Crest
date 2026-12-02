@@ -194,6 +194,12 @@ extension EscapedAddress {
     }
 }
 
+extension ExtensionSidePanelStep {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension ExternalLocalDocument {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -398,6 +404,12 @@ extension PresentPage {
     }
 }
 
+extension PresentPageLoading {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension ReaderModeBridge {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -467,6 +479,12 @@ extension SetupRoom {
     }
 }
 
+extension SharesExtensionSidePanel {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension SidebarWidgets {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -485,6 +503,15 @@ extension SiteControls {
 extension StoreListingExtension {
     func isRefreshed(by change: Change) -> Bool {
         false
+    }
+}
+
+extension TaskbarDownloads {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved: true
+        default: false
+        }
     }
 }
 
@@ -697,6 +724,7 @@ enum Change: Sendable {
     case setupDraftChanged(SetupDraftChanged)
     case setupFinished(SetupFinished)
     case setupFlowChanged(SetupFlowChanged)
+    case sharedPinsChanged(SharedPinsChanged)
     case shortcutsChanged(ShortcutsChanged)
     case sidebarChanged(SidebarChanged)
     case siteContentBlockingChanged(SiteContentBlockingChanged)
@@ -982,6 +1010,11 @@ enum Change: Sendable {
     /// The `SetupFlowChanged` this change carries, or nil for another member.
     var setupFlowChanged: SetupFlowChanged? {
         if case .setupFlowChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SharedPinsChanged` this change carries, or nil for another member.
+    var sharedPinsChanged: SharedPinsChanged? {
+        if case .sharedPinsChanged(let value) = self { value } else { nil }
     }
 
     /// The `ShortcutsChanged` this change carries, or nil for another member.
@@ -1314,6 +1347,7 @@ enum Rejection: Equatable, Error, Sendable {
     case tabAlreadyHasPage(TabAlreadyHasPage)
     case tabCannotBeTidied(TabCannotBeTidied)
     case tabLimitReached(TabLimitReached)
+    case tabWindowDropUnavailable(TabWindowDropUnavailable)
     case tidyTopicNeedsTwoTabs(TidyTopicNeedsTwoTabs)
     case transientAlreadyCompleted(TransientAlreadyCompleted)
     case translationRuleLimitReached(TranslationRuleLimitReached)
@@ -2203,6 +2237,11 @@ enum Rejection: Equatable, Error, Sendable {
         if case .tabLimitReached(let value) = self { value } else { nil }
     }
 
+    /// The `TabWindowDropUnavailable` this rejection carries, or nil for another member.
+    var tabWindowDropUnavailable: TabWindowDropUnavailable? {
+        if case .tabWindowDropUnavailable(let value) = self { value } else { nil }
+    }
+
     /// The `TidyTopicNeedsTwoTabs` this rejection carries, or nil for another member.
     var tidyTopicNeedsTwoTabs: TidyTopicNeedsTwoTabs? {
         if case .tidyTopicNeedsTwoTabs(let value) = self { value } else { nil }
@@ -2612,6 +2651,7 @@ extension DrawnFill {
 enum MenuChoice: Equatable, Sendable {
     case appMenuChoice(AppMenuChoice)
     case clearHistoryMenuChoice(ClearHistoryMenuChoice)
+    case developerCaptureChoice(DeveloperCaptureChoice)
     case developerInspectorChoice(DeveloperInspectorChoice)
     case developerViewportChoice(DeveloperViewportChoice)
     case downloadDestinationChoice(DownloadDestinationChoice)
@@ -2805,6 +2845,7 @@ enum PlatformAction: Sendable {
     case confirmJoinSpaceGroup(ConfirmJoinSpaceGroup)
     case confirmRemoveExtension(ConfirmRemoveExtension)
     case confirmSeparateSpace(ConfirmSeparateSpace)
+    case copyFullPageCapture(CopyFullPageCapture)
     case copyLinkMarkdown(CopyLinkMarkdown)
     case copyLinkURLs(CopyLinkUrls)
     case copyPlainText(CopyPlainText)
@@ -2847,6 +2888,7 @@ enum PlatformAction: Sendable {
     case reselectSidebarItems(ReselectSidebarItems)
     case revealDownloadInFolder(RevealDownloadInFolder)
     case savePageAsWebArchive(SavePageAsWebArchive)
+    case savePortraitCapture(SavePortraitCapture)
     case selectAllSidebarItems(SelectAllSidebarItems)
     case selectDeveloperViewport(SelectDeveloperViewport)
     case shareHostPage(ShareHostPage)
@@ -2901,6 +2943,7 @@ protocol PlatformActionPerformer {
     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup)
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension)
     func confirmSeparateSpace(_ value: ConfirmSeparateSpace)
+    func copyFullPageCapture(_ value: CopyFullPageCapture)
     func copyLinkMarkdown(_ value: CopyLinkMarkdown)
     func copyLinkURLs(_ value: CopyLinkUrls)
     func copyPlainText(_ value: CopyPlainText)
@@ -2943,6 +2986,7 @@ protocol PlatformActionPerformer {
     func reselectSidebarItems(_ value: ReselectSidebarItems)
     func revealDownloadInFolder(_ value: RevealDownloadInFolder)
     func savePageAsWebArchive(_ value: SavePageAsWebArchive)
+    func savePortraitCapture(_ value: SavePortraitCapture)
     func selectAllSidebarItems(_ value: SelectAllSidebarItems)
     func selectDeveloperViewport(_ value: SelectDeveloperViewport)
     func shareHostPage(_ value: ShareHostPage)
@@ -2997,6 +3041,7 @@ extension PlatformAction {
         case .confirmJoinSpaceGroup(let value): performer.confirmJoinSpaceGroup(value)
         case .confirmRemoveExtension(let value): performer.confirmRemoveExtension(value)
         case .confirmSeparateSpace(let value): performer.confirmSeparateSpace(value)
+        case .copyFullPageCapture(let value): performer.copyFullPageCapture(value)
         case .copyLinkMarkdown(let value): performer.copyLinkMarkdown(value)
         case .copyLinkURLs(let value): performer.copyLinkURLs(value)
         case .copyPlainText(let value): performer.copyPlainText(value)
@@ -3039,6 +3084,7 @@ extension PlatformAction {
         case .reselectSidebarItems(let value): performer.reselectSidebarItems(value)
         case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
         case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
+        case .savePortraitCapture(let value): performer.savePortraitCapture(value)
         case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
         case .selectDeveloperViewport(let value): performer.selectDeveloperViewport(value)
         case .shareHostPage(let value): performer.shareHostPage(value)
@@ -3428,6 +3474,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: state)
         case .setupFinished(let change): change.apply(to: state)
         case .setupFlowChanged(let change): change.apply(to: state)
+        case .sharedPinsChanged(let change): change.apply(to: state)
         case .shortcutsChanged(let change): change.apply(to: state)
         case .sidebarChanged(let change): change.apply(to: state)
         case .siteContentBlockingChanged(let change): change.apply(to: state)
@@ -3517,6 +3564,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: core, in: &batch)
         case .setupFinished(let change): change.apply(to: core, in: &batch)
         case .setupFlowChanged(let change): change.apply(to: core, in: &batch)
+        case .sharedPinsChanged(let change): change.apply(to: core, in: &batch)
         case .shortcutsChanged(let change): change.apply(to: core, in: &batch)
         case .sidebarChanged(let change): change.apply(to: core, in: &batch)
         case .siteContentBlockingChanged(let change): change.apply(to: core, in: &batch)
@@ -3606,6 +3654,7 @@ extension Change {
         case .setupDraftChanged(let change): change.note(in: &receipts)
         case .setupFinished(let change): change.note(in: &receipts)
         case .setupFlowChanged(let change): change.note(in: &receipts)
+        case .sharedPinsChanged(let change): change.note(in: &receipts)
         case .shortcutsChanged(let change): change.note(in: &receipts)
         case .sidebarChanged(let change): change.note(in: &receipts)
         case .siteContentBlockingChanged(let change): change.note(in: &receipts)
@@ -5501,6 +5550,10 @@ struct CopiedLink: Hashable, Sendable {
     }
 }
 
+struct CopyFullPageCapture: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct CopyLinkMarkdown: Equatable, Sendable {
     let link: CopiedLink
 }
@@ -5857,7 +5910,6 @@ struct CustomDeveloperViewport: Query, Equatable, Sendable {
 
     let width: String
     let height: String
-    let available: DeveloperViewportSize
 }
 
 struct CustomDeveloperViewportReading: Equatable, Sendable {
@@ -6034,14 +6086,36 @@ struct DetachedSession: Query, Equatable, Sendable {
     let seed: SessionState.Seed
 }
 
+struct DeveloperCaptureChoice: Equatable, Sendable {
+    let action: DeveloperCaptureAction
+}
+
+struct DeveloperCaptureControl: Equatable, Sendable {
+    let title: String
+    let symbol: String
+}
+
+struct DeveloperCaptureMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let context: CommandContext
+    let offersImageClipboard: Bool
+}
+
 struct DeveloperInspectorChoice: Equatable, Sendable {
     let action: SiteControlAction
+}
+
+struct DeveloperInspectorControl: Equatable, Sendable {
+    let action: SiteControlAction
+    let panel: InspectorPanel
 }
 
 struct DeveloperToolbarReading: Equatable, Sendable {
     let isAutomatic: Bool
     let isVisible: Bool
-    let inspectorActions: [SiteControlAction]
+    let inspectorControls: [DeveloperInspectorControl]
+    let captureControl: DeveloperCaptureControl?
 }
 
 struct DeveloperToolbarVisibility: Query, Equatable, Sendable {
@@ -6071,14 +6145,13 @@ struct DeveloperViewportMenu: Query, Equatable, Sendable {
 
     let pageID: UUID
     let selected: DeveloperViewportPreset
-    let available: DeveloperViewportSize
 }
 
 struct DeveloperViewportSize: Equatable, Sendable {
     static let maximum: Int = 8192
 
-    var width: Int
-    var height: Int
+    let width: Int
+    let height: Int
 }
 
 struct DevelopmentAddressVerdict: Equatable, Sendable {
@@ -6578,6 +6651,16 @@ struct DropOnSpace: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
 
 struct DropStagedLink: Equatable, Sendable {
     let stagedLinkID: UUID
+}
+
+struct DropTabInWindow: Intent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let profileID: UUID
+    let tabID: UUID
+    let destinationWindowID: UUID
+    let pageID: UUID?
 }
 
 struct DropTargetList: Equatable, Sendable {
@@ -7107,6 +7190,18 @@ struct ExtensionReviewPageMismatch: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct ExtensionSidePanelOperation: Equatable, Sendable {
+    let opens: Bool
+    let closes: Bool
+}
+
+struct ExtensionSidePanelStep: Query, Equatable, Sendable {
+    typealias Answer = ExtensionSidePanelOperation
+
+    let request: SidePanelRequest
+    let isShowing: Bool
+}
+
 struct ExtensionsChanged: Equatable, Sendable {
     let profileID: UUID
 }
@@ -7118,6 +7213,36 @@ struct ExtensionsListed: EngineEvent, ExtensionEvent, Equatable, Sendable {
 
 struct ExternalAddressVerdict: Equatable, Sendable {
     let accepted: Bool
+}
+
+struct ExternalApplicationButton: Equatable, Sendable {
+    let title: String
+    let choice: ExternalApplicationChoice
+    let isDefault: Bool
+    let answersEscape: Bool
+}
+
+struct ExternalApplicationHandoff: Query, Equatable, Sendable {
+    typealias Answer = ExternalApplicationPlan
+
+    let windowID: UUID
+    let pageID: UUID
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let destination: String
+    let choice: ExternalApplicationChoice?
+}
+
+struct ExternalApplicationPlan: Equatable, Sendable {
+    let opens: Bool
+    let prompt: ExternalApplicationPrompt?
+    let remember: DecideSitePermission?
+}
+
+struct ExternalApplicationPrompt: Equatable, Sendable {
+    let title: String
+    let detail: String
+    let buttons: [ExternalApplicationButton]
 }
 
 struct ExternalLinkPlacement: Equatable, Sendable {
@@ -9167,7 +9292,7 @@ struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
     let shellWindowID: UUID
     let workspaceID: UUID
     let spaceID: UUID
-    let windowID: UUID
+    let windowID: UUID?
 }
 
 struct OpenSettings: Equatable, Sendable {
@@ -9487,6 +9612,11 @@ struct PageLoadProgressed: Equatable, Sendable {
 struct PageLoadingChanged: Equatable, Sendable {
     let pageID: UUID
     let isLoading: Bool
+}
+
+struct PageLoadingPresented: Equatable, Sendable {
+    let waitsForPaint: Bool
+    let revealsDocument: Bool
 }
 
 struct PageMatch: Equatable, Sendable {
@@ -10216,6 +10346,18 @@ struct PickTabIcon: Equatable, Sendable {
     let tabID: UUID
 }
 
+struct PictureInPictureCandidates: Equatable, Sendable {
+    let pageIDs: [UUID]
+    let includesMuted: Bool
+}
+
+struct PictureInPictureOnTabDeparture: Query, Equatable, Sendable {
+    typealias Answer = PictureInPictureCandidates
+
+    let windowID: UUID
+    let pageIDs: [UUID]
+}
+
 struct PictureInPictureReturned: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
 }
@@ -10355,6 +10497,17 @@ struct PresentPage: Query, Equatable, Sendable {
     let hasNavigationFailure: Bool
     let hasProcessFailure: Bool
     let restoresUnloaded: Bool
+}
+
+struct PresentPageLoading: Query, Equatable, Sendable {
+    typealias Answer = PageLoadingPresented
+
+    let isPresented: Bool
+    let hasFailure: Bool
+    let hasCommittedDocument: Bool
+    let hasPainted: Bool
+    let isLoading: Bool
+    let hasPendingNavigation: Bool
 }
 
 struct PresentSamplePeek: Equatable, Sendable {
@@ -10617,7 +10770,6 @@ struct ReaderModeBridge: Query, Equatable, Sendable {
 }
 
 struct ReaderModeStep: Equatable, Sendable {
-    let source: String
     let pending: ReaderModeState
     let success: ReaderModeState
     let failure: ReaderModeState
@@ -11081,6 +11233,11 @@ struct SaveInteractionState: PageRequest, Equatable, Sendable {
 
 struct SavePageAsWebArchive: Equatable, Sendable {
     let pageID: UUID
+}
+
+struct SavePortraitCapture: Equatable, Sendable {
+    let pageID: UUID
+    let width: Double
 }
 
 struct SaveSearchProvider: Intent, SearchCatalogIntent, Equatable, Sendable {
@@ -12081,16 +12238,24 @@ struct ShareableTab: Equatable, Sendable {
     let icon: Data?
 }
 
-struct SharedPinSidebar: Equatable, Sendable, Identifiable {
-    let id: UUID
+struct SharedPinSidebar: Equatable, Sendable {
     let tabs: [TabState]
     let sidebar: SidebarOutline
 }
 
-struct SharedPinSidebars: Query, Equatable, Sendable {
-    typealias Answer = [SharedPinSidebar]
-
+struct SharedPinsChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
+    let spaceID: UUID
+    let sharedPins: SharedPinSidebar?
+}
+
+struct SharesExtensionSidePanel: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let openingProfileID: UUID?
+    let focusedProfileID: UUID?
+    let openingScope: SidePanelScope
+    let focusedScope: SidePanelScope
 }
 
 struct ShiftedDigit: Equatable, Sendable {
@@ -12144,6 +12309,15 @@ struct ShortcutRowMenu: Query, Equatable, Sendable {
 struct ShortcutsChanged: CoreChange, Equatable, Sendable {
     let bindings: [ShortcutBinding]
     let isCustomized: Bool
+}
+
+struct ShouldOpenLinkPull: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let x: Double
+    let y: Double
+    let velocityX: Double
+    let velocityY: Double
 }
 
 struct ShowAbout: Equatable, Sendable {
@@ -13135,6 +13309,7 @@ struct SpaceState: Equatable, Sendable, Identifiable {
     let profileID: UUID
     let pinOwnerID: UUID?
     let sidebar: SidebarOutline
+    let sharedPins: SharedPinSidebar?
 
     /// The fields of a `SpaceState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -13327,6 +13502,15 @@ struct StaleCredentialComparison: Equatable, Sendable {
 
 struct StaleUnlockRequest: Equatable, Sendable {
     let requestID: UUID
+}
+
+struct StandaloneQuickWindowDestination: Equatable, Sendable {
+    let spaceID: UUID?
+}
+
+struct StandaloneQuickWindowSpace: Query, Equatable, Sendable {
+    typealias Answer = StandaloneQuickWindowDestination
+
 }
 
 struct StandardMenuChoice: Equatable, Sendable {
@@ -13763,6 +13947,10 @@ struct TabToSpaceChoice: Equatable, Sendable {
     let destinationSpaceID: UUID
 }
 
+struct TabWindowDropUnavailable: Equatable, Sendable {
+    let tabID: UUID
+}
+
 struct TabsChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -13783,6 +13971,21 @@ struct TabsOpened: CoreChange, Equatable, Sendable {
 }
 
 struct TakeReleaseNotes: Intent, WindowIntent, Equatable, Sendable {
+}
+
+struct TaskbarCommands: Query, Equatable, Sendable {
+    typealias Answer = [DockMenuCommand]
+
+}
+
+struct TaskbarDownloadProgress: Equatable, Sendable {
+    let isTransferring: Bool
+    let progress: Double?
+}
+
+struct TaskbarDownloads: Query, Equatable, Sendable {
+    typealias Answer = TaskbarDownloadProgress
+
 }
 
 struct TearOffPermission: Equatable, Sendable {
@@ -23160,6 +23363,7 @@ struct DesignLayout: Hashable, Sendable {
     static let sidebarLiftTileSize = 52
     static let sidebarLiftCardWidth = 240
     static let sidebarLiftCardHeight = 160
+    static let pageLoadingProgressHeight = 2
 
     let tag: Int
     var name: String { facts.name }
@@ -23256,6 +23460,10 @@ struct DesignLayout: Hashable, Sendable {
     static let sidebarWidgetPeek = DesignLayout(tag: 82, name: "sidebarWidgetPeek", points: 6)
     static let sidebarWidgetDot = DesignLayout(tag: 83, name: "sidebarWidgetDot", points: 5)
     static let sidebarWidgetDragThreshold = DesignLayout(tag: 84, name: "sidebarWidgetDragThreshold", points: 40)
+    static let sidePanelWidth = DesignLayout(tag: 85, name: "sidePanelWidth", points: 360)
+    static let sidePanelMinimum = DesignLayout(tag: 86, name: "sidePanelMinimum", points: 280)
+    static let sidePanelMaximum = DesignLayout(tag: 87, name: "sidePanelMaximum", points: 600)
+    static let sidePanelHeader = DesignLayout(tag: 88, name: "sidePanelHeader", points: 32)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -23342,7 +23550,11 @@ struct DesignLayout: Hashable, Sendable {
         sidebarWidgetControl,
         sidebarWidgetPeek,
         sidebarWidgetDot,
-        sidebarWidgetDragThreshold
+        sidebarWidgetDragThreshold,
+        sidePanelWidth,
+        sidePanelMinimum,
+        sidePanelMaximum,
+        sidePanelHeader
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -23394,6 +23606,13 @@ struct DesignMotion: Hashable, Sendable {
     static let snappyBounce = 0.15
     static let smoothBounce = 0
     static let stopSymbolDelayMilliseconds = 200
+    static let pageLoadingCueMilliseconds = 180
+    static let pageLoadingShimmerMilliseconds = 1320
+    static let pageFirstPaintWaitMilliseconds = 800
+    static let sidebarLandingFirstControlX = 0.16
+    static let sidebarLandingFirstControlY = 0.72
+    static let sidebarLandingSecondControlX = 0.28
+    static let sidebarLandingSecondControlY = 1
     static let completionHoldMilliseconds = 2400
     static let completionSweepMilliseconds = 1600
     static let downloadProgressRevolutionMilliseconds = 1000
@@ -24092,6 +24311,10 @@ extension DesignMotionEase {
 
 /// The members of the core's `DesignOpacity`. A member's wire tag is its index in `all`.
 struct DesignOpacity: Hashable, Sendable {
+    static let pageLoadingShimmerDark = 0.065
+    static let pageLoadingShimmerLight = 0.68
+    static let pageLoadingShimmerLightTint = 0.03
+
     let tag: Int
     var name: String { facts.name }
     var alpha: Double { facts.alpha }
@@ -24567,6 +24790,60 @@ struct DesignTypography: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `DeveloperCaptureAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `request`.
+struct DeveloperCaptureAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let portrait = DeveloperCaptureAction(
+        tag: 0,
+        name: "portrait",
+        title: LocalizedStringResource("Capture in Portrait Mode"),
+        symbol: "rectangle.portrait.on.rectangle.portrait"
+    )
+    static let copy = DeveloperCaptureAction(
+        tag: 1,
+        name: "copy",
+        title: LocalizedStringResource("Copy Full Page Capture"),
+        symbol: "doc.on.clipboard"
+    )
+
+    static let all: [DeveloperCaptureAction] = [portrait, copy]
+
+    static func named(_ name: String?) -> DeveloperCaptureAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DeveloperCaptureAction, rhs: DeveloperCaptureAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+}
+
 /// The members of the core's `DeveloperViewportPreset`. A member's wire tag is its index in `all`.
 struct DeveloperViewportPreset: Hashable, Sendable {
     let tag: Int
@@ -24712,6 +24989,7 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsBlankWindows: Bool { facts.supportsBlankWindows }
     var supportsQuickWindows: Bool { facts.supportsQuickWindows }
     var supportsSystemShare: Bool { facts.supportsSystemShare }
+    var supportsTaskbarIntegration: Bool { facts.supportsTaskbarIntegration }
     var supportsTabSharing: Bool { facts.supportsTabSharing }
     var supportsTabTidying: Bool { facts.supportsTabTidying }
     var supportsMultipleWindows: Bool { facts.supportsMultipleWindows }
@@ -24756,6 +25034,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: Bool,
         supportsQuickWindows: Bool,
         supportsSystemShare: Bool,
+        supportsTaskbarIntegration: Bool,
         supportsTabSharing: Bool,
         supportsTabTidying: Bool,
         supportsMultipleWindows: Bool,
@@ -24799,6 +25078,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsBlankWindows: supportsBlankWindows,
             supportsQuickWindows: supportsQuickWindows,
             supportsSystemShare: supportsSystemShare,
+            supportsTaskbarIntegration: supportsTaskbarIntegration,
             supportsTabSharing: supportsTabSharing,
             supportsTabTidying: supportsTabTidying,
             supportsMultipleWindows: supportsMultipleWindows,
@@ -24844,6 +25124,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: true,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -24887,6 +25168,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
         supportsTabSharing: false,
         supportsTabTidying: true,
         supportsMultipleWindows: true,
@@ -24930,6 +25212,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
+        supportsTaskbarIntegration: true,
         supportsTabSharing: true,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
@@ -24953,7 +25236,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: false,
+        supportsExtensionSidePanels: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -24987,6 +25270,7 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsBlankWindows: Bool
         let supportsQuickWindows: Bool
         let supportsSystemShare: Bool
+        let supportsTaskbarIntegration: Bool
         let supportsTabSharing: Bool
         let supportsTabTidying: Bool
         let supportsMultipleWindows: Bool
@@ -25029,6 +25313,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsBlankWindows: Bool,
             supportsQuickWindows: Bool,
             supportsSystemShare: Bool,
+            supportsTaskbarIntegration: Bool,
             supportsTabSharing: Bool,
             supportsTabTidying: Bool,
             supportsMultipleWindows: Bool,
@@ -25070,6 +25355,7 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsBlankWindows = supportsBlankWindows
             self.supportsQuickWindows = supportsQuickWindows
             self.supportsSystemShare = supportsSystemShare
+            self.supportsTaskbarIntegration = supportsTaskbarIntegration
             self.supportsTabSharing = supportsTabSharing
             self.supportsTabTidying = supportsTabTidying
             self.supportsMultipleWindows = supportsMultipleWindows
@@ -27018,6 +27304,44 @@ struct ExtensionSettingsLabel: Hashable, Sendable {
         init(name: String, text: LocalizedStringResource) {
             self.name = name
             self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExternalApplicationChoice`. A member's wire tag is its index in `all`.
+struct ExternalApplicationChoice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let open = ExternalApplicationChoice(tag: 0, name: "open")
+    static let alwaysAllow = ExternalApplicationChoice(tag: 1, name: "alwaysAllow")
+    static let cancel = ExternalApplicationChoice(tag: 2, name: "cancel")
+
+    static let all: [ExternalApplicationChoice] = [open, alwaysAllow, cancel]
+
+    static func named(_ name: String?) -> ExternalApplicationChoice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExternalApplicationChoice, rhs: ExternalApplicationChoice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
         }
     }
 }
@@ -33571,6 +33895,31 @@ struct PromptLabel: Hashable, Sendable {
         name: "removedFromSpace",
         text: LocalizedStringResource("%@ and its data are removed from this Space only.")
     )
+    static let externalApplicationQuestion = PromptLabel(
+        tag: 36,
+        name: "externalApplicationQuestion",
+        text: LocalizedStringResource("Open this “%@” link in another app?")
+    )
+    static let externalApplicationDestination = PromptLabel(
+        tag: 37,
+        name: "externalApplicationDestination",
+        text: LocalizedStringResource("%@ wants to leave Crest and open %@.")
+    )
+    static let externalApplicationScope = PromptLabel(
+        tag: 38,
+        name: "externalApplicationScope",
+        text: LocalizedStringResource("%@ The choice belongs only to the %@ Space and can be changed in Settings > Site Permissions.")
+    )
+    static let openExternalApplication = PromptLabel(
+        tag: 39,
+        name: "openExternalApplication",
+        text: LocalizedStringResource("Open")
+    )
+    static let rememberExternalApplication = PromptLabel(
+        tag: 40,
+        name: "rememberExternalApplication",
+        text: LocalizedStringResource("Always Allow in %@")
+    )
 
     static let all: [PromptLabel] = [
         product,
@@ -33608,7 +33957,12 @@ struct PromptLabel: Hashable, Sendable {
         removeExtensionQuestion,
         removeFromSpace,
         removedFromGroup,
-        removedFromSpace
+        removedFromSpace,
+        externalApplicationQuestion,
+        externalApplicationDestination,
+        externalApplicationScope,
+        openExternalApplication,
+        rememberExternalApplication
     ]
 
     static func named(_ name: String?) -> PromptLabel? {
@@ -43710,6 +44064,31 @@ struct SidebarChromeLabel: Hashable, Sendable {
         name: "groupActions",
         text: LocalizedStringResource("Group actions")
     )
+    static let closeSidePanel = SidebarChromeLabel(
+        tag: 55,
+        name: "closeSidePanel",
+        text: LocalizedStringResource("Close Side Panel")
+    )
+    static let extensionSidePanel = SidebarChromeLabel(
+        tag: 56,
+        name: "extensionSidePanel",
+        text: LocalizedStringResource("Extension side panel: %@")
+    )
+    static let resizeSidePanel = SidebarChromeLabel(
+        tag: 57,
+        name: "resizeSidePanel",
+        text: LocalizedStringResource("Resize Side Panel")
+    )
+    static let sidePanelUnavailable = SidebarChromeLabel(
+        tag: 58,
+        name: "sidePanelUnavailable",
+        text: LocalizedStringResource("This extension's side panel is unavailable on this page.")
+    )
+    static let sidePanelNeedsMainWindow = SidebarChromeLabel(
+        tag: 59,
+        name: "sidePanelNeedsMainWindow",
+        text: LocalizedStringResource("Side panels open in the main window. Open this page there to use it.")
+    )
 
     static let all: [SidebarChromeLabel] = [
         savedTabsLabel,
@@ -43766,7 +44145,12 @@ struct SidebarChromeLabel: Hashable, Sendable {
         unloadNamedTab,
         deleteNamedTab,
         folderActions,
-        groupActions
+        groupActions,
+        closeSidePanel,
+        extensionSidePanel,
+        resizeSidePanel,
+        sidePanelUnavailable,
+        sidePanelNeedsMainWindow
     ]
 
     static func named(_ name: String?) -> SidebarChromeLabel? {
@@ -45650,7 +46034,7 @@ struct SitePermission: Hashable, Sendable {
         isAskedBySystem: false,
         followsAppSettings: true,
         components: [],
-        platforms: [DevicePlatform.desktop]
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows]
     )
 
     static let all: [SitePermission] = [

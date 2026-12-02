@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
@@ -19,6 +21,43 @@ public sealed partial class BrowserContractsTests {
     #endregion
 
     #region Actions - Page vault
+
+    [Fact]
+    public void NativeBridgeReportDecodesEscapedLoginValuesOnlyForTheVaultAndFillSink() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var body = """
+            {
+                "version": 2, "event": "submit", "trusted": true, "formID": "form-1", "readingID": 1,
+                "fields": [
+                    { "index": 0, "type": "text", "autocomplete": "username", "visible": true, "hasValue": true, "entered": true },
+                    { "index": 1, "type": "password", "autocomplete": "current-password", "visible": true, "hasValue": true, "entered": true }
+                ],
+                "values": { "0": "Test Login", "1": "invented\"\u00e9tude", "2": "ignored" },
+                "submission": { "trigger": "submit", "inForm": true, "label": "Sign in" }
+            }
+            """u8.ToArray();
+        using var json = JsonDocument.Parse(body);
+        var report = new LoginPageReport(json.RootElement, body);
+        var target = Assert.IsType<LoginFormTarget>(report.Target);
+        var facts = Assert.IsType<CredentialFormFacts>(report.Facts(context.Frame));
+
+        Assert.Equal(LoginVaultStatus.Success, report.Capture(host.Session, context, target, facts));
+        var signInFinished = LoginFacts(CredentialCaptureEvent.DocumentState);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, signInFinished, out var save));
+        var confirmation = Assert.IsType<LoginSaveOffer>(save);
+        Assert.Equal("T••••", confirmation.AccountHint);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, signInFinished, confirmation.Handle));
+
+        var focus = LoginFacts(CredentialCaptureEvent.Focus);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, target, focus, out var fill));
+        var choice = Assert.Single(Assert.IsType<LoginFillOffer>(fill).Suggestions);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, target, focus, choice.Handle, (_, _, _, user, password) => {
+            Assert.Equal("Test Login", user);
+            Assert.True(password.SequenceEqual("invented\"étude"u8));
+            return LoginVaultStatus.Success;
+        }));
+    }
 
     [Fact]
     public void NativeSaveNeedsACompletedSignInAndFillRevalidatesDocumentAndReading() {
@@ -73,6 +112,194 @@ public sealed partial class BrowserContractsTests {
         var offOrigin = host.Navigate(context, offPort, "other-origin-document");
         Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(offOrigin, VaultLoginTarget,
             focus with { FrameOrigin = offPort, TopLevelOrigin = offPort }, out _));
+    }
+
+    [Fact]
+    public void AQueuedFillDoesNotChangeTheVaultRevision() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var saved = new LoginVaultDescriptor(VaultLoginOrigin, "Test Login", null, 0, 0, null, null);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Create(host.Space, saved, "invented"u8.ToArray()).Status);
+        var original = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        var focus = LoginFacts(CredentialCaptureEvent.Focus);
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        var choice = Assert.Single(shown!.Suggestions);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, focus, choice.Handle,
+            (_, _, _, _, _) => LoginVaultStatus.Success));
+
+        var current = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(original.Version, current.Version);
+        Assert.Null(current.Descriptor?.LastUsedAt);
+    }
+
+    [Fact]
+    public void APasswordChangeWithoutAUsernameDoesNotGuessBetweenMatchingAccounts() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var saved = new LoginVaultDescriptor(VaultLoginOrigin, "Test Login", null, 0, 0, null, null);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Create(host.Space, saved, "invented-old"u8.ToArray()).Status);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Create(host.Space, saved with { Username = "Test Other", LastUsedAt = 1 },
+            "invented-old"u8.ToArray()).Status);
+        var change = LoginFacts(CredentialCaptureEvent.Submit) with {
+            Fields = [VaultPassword with { Index = 0 }, VaultPassword with { Autocomplete = "new-password" }]
+        };
+
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, change,
+            field => field == 0 ? "invented-old"u8 : "invented-new"u8));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, LoginFacts(CredentialCaptureEvent.DocumentState), out _));
+    }
+
+    [Fact]
+    public void NativeSaveUpdatesTheSameAccountAfterSeparateSteps() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+        var signUp = LoginFacts(CredentialCaptureEvent.Submit) with {
+            Fields = [VaultUsername, VaultPassword with { Autocomplete = "new-password" },
+                VaultPassword with { Index = 2, Autocomplete = "new-password" }]
+        };
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, signUp,
+            field => field == 2 ? "different-confirmation"u8 : SyntheticLoginValue(field)));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, signUp, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var first));
+        Assert.False(Assert.IsType<LoginSaveOffer>(first).Updates);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, completed, first!.Handle));
+
+        var usernameStep = LoginFacts(CredentialCaptureEvent.Username) with { Fields = [VaultUsername] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, usernameStep, SyntheticLoginValue));
+        host.Session.NavigationStarted();
+        context = host.Navigate(context, VaultLoginOrigin, "password-step");
+        var passwordStep = LoginFacts(CredentialCaptureEvent.Submit) with { Fields = [VaultPassword with { Index = 0 }] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, passwordStep, _ => "invented-login-password"u8));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferSave(context, completed, out _));
+
+        var change = signUp with {
+            Fields = [VaultPassword with { Index = 0 }, signUp.Fields[1], signUp.Fields[2]]
+        };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, change,
+            field => field == 0 ? "invented-login-password"u8 : "invented-changed-password"u8));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var second));
+        Assert.True(Assert.IsType<LoginSaveOffer>(second).Updates);
+        var original = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, completed, second!.Handle));
+        var updated = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
+        Assert.Equal(original.Version.Id, updated.Version.Id);
+        Assert.Equal(original.Version.Revision + 1, updated.Version.Revision);
+        Assert.Equal(LoginVaultStatus.Success, host.Profile.Vault.Read(updated.Version, (_, password) => {
+            Assert.True(password.SequenceEqual("invented-changed-password"u8));
+            return LoginVaultStatus.Success;
+        }));
+    }
+
+    [Fact]
+    public void DeferredNativeSaveNeedsTheOriginalPageAndNeverSaveBlocksFurtherCaptures() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var submit = LoginFacts(CredentialCaptureEvent.Submit);
+        var completed = LoginFacts(CredentialCaptureEvent.DocumentState);
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, completed, out var first));
+        Assert.Equal(LoginVaultStatus.Success, host.Session.HoldSave(context, first!.Handle));
+        Assert.True(host.Session.HoldsSave(context));
+        Assert.False(host.Session.HoldsSave(context with { IsForeground = false }));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Save(context, completed, first.Handle));
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.ReofferSave(context with { HasTrustedInput = false }, completed, out _));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.ReofferSave(context, completed, out var second));
+        Assert.NotEqual(first.Handle, second!.Handle);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.NeverSave(context, second.Handle));
+        Assert.False(host.Session.HoldsSave(context));
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
+        Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
+    }
+
+    [Fact]
+    public void GenerationKeepsGroupedOfferWhenOptionalRecipeIsRejected() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var rules = "allowed: upper, lower, digit, [-]; " +
+            string.Concat("abcdefghijklmnopqrstu".Select(character => $"required: [-{character}];"));
+        var field = VaultPassword with { Autocomplete = "new-password", PasswordRules = rules };
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with { Fields = [VaultUsername, field] };
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        var choice = Assert.Single(shown!.Suggestions);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, focus, choice.Handle,
+            (_, _, _, _, password) => {
+                Assert.Equal((byte)'-', password[6]);
+                Assert.Equal((byte)'-', password[13]);
+                return LoginVaultStatus.Success;
+            }));
+    }
+
+    [Theory]
+    [InlineData("allowed: [a]")]
+    [InlineData("allowed: [ab]")]
+    public void GenerationDeclinesPredictableRecipes(string rules) {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var field = VaultPassword with { Autocomplete = "new-password", PasswordRules = rules };
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with { Fields = [VaultUsername, field] };
+
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        Assert.Null(shown);
+    }
+
+    [Fact]
+    public void GenerationRespectsBothNewPasswordFields() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var primary = VaultPassword with { Autocomplete = "new-password", MinLength = 12, PasswordRules = "allowed: upper, lower, digit;" };
+        var confirmation = primary with { Index = 2, MaxLength = 12, PasswordRules = "allowed: lower; required: [z];" };
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with { Fields = [VaultUsername, primary, confirmation] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        var choice = Assert.Single(shown!.Suggestions);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, focus, choice.Handle,
+            (_, _, target, _, password) => {
+                Assert.Equal(new[] { 1, 2 }, target.GeneratedFields);
+                Assert.Equal(12, password.Length);
+                Assert.All(password.ToArray(), character => Assert.True(char.IsAsciiLetterLower((char)character)));
+                Assert.Contains((byte)'z', password.ToArray());
+                return LoginVaultStatus.Success;
+            }));
+
+        var conflicting = focus with { Fields = [VaultUsername, primary, confirmation with { MaxLength = 11 }] };
+        Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context, VaultLoginTarget, conflicting, out _));
+    }
+
+    [Fact]
+    public void GeneratedPasswordUsesTheFocusedReadingAndOnlyGoesToItsNativeSink() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var field = VaultPassword with {
+            Autocomplete = "new-password",
+            MinLength = 12,
+            MaxLength = 12,
+            PasswordRules = "required: upper; required: lower; required: digit; allowed: [!]; max-consecutive: 1;"
+        };
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with { Fields = [VaultUsername, field, field with { Index = 2 }] };
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var shown));
+        var choice = Assert.Single(shown!.Suggestions);
+        Assert.Equal(LoginVaultStatus.StaleRevision, host.Session.Fill(context, VaultLoginTarget with { ReadingId = 2 }, focus,
+            choice.Handle, MustNotDeliver));
+
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, VaultLoginTarget, focus, out var current));
+        var handle = Assert.Single(current!.Suggestions).Handle;
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, VaultLoginTarget, focus, handle, (_, _, target, user, password) => {
+            Assert.Equal(new[] { 1, 2 }, target.GeneratedFields);
+            Assert.Empty(user);
+            string generated = System.Text.Encoding.ASCII.GetString(password);
+            Assert.Equal(12, generated.Length);
+            Assert.All(generated, value => Assert.True(char.IsAsciiLetterOrDigit(value) || value == '!'));
+            Assert.Contains(generated, char.IsAsciiLetterLower);
+            Assert.Contains(generated, char.IsAsciiLetterUpper);
+            Assert.Contains(generated, char.IsAsciiDigit);
+            Assert.DoesNotContain(generated.Zip(generated.Skip(1)), pair => pair.First == pair.Second);
+            return LoginVaultStatus.Success;
+        }));
+        Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
     }
 
     [Fact]

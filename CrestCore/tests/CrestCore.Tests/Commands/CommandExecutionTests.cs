@@ -26,6 +26,57 @@ public sealed partial class BrowserContractsTests {
         Assert.True((local with { Override = true, Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
     }
 
+    [Theory]
+    [InlineData("windows", true, true)]
+    [InlineData("windows", false, false)]
+    [InlineData("mobile", true, false)]
+    public void DeveloperCaptureRequiresPlatformAndEngineSupport(string platform, bool engineCaptures, bool canCapture) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Named(platform));
+        device.Register(EngineKind.Chromium, engineCaptures ? [EngineCapability.FullPageCapture] : []);
+        var spaceId = SpaceId(session["spaces"]![0]!);
+        var tabId = TabId(session["spaces"]![0]!, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        var pageId = device.ShowPage(window, spaceId, tabId,
+            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        var context = ContextFor(window, pageId);
+
+        var rows = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: true)).Rows.OfType<MenuActionRow>();
+        Assert.Equal(canCapture, rows.Any(row => row.IsEnabled));
+        var withoutClipboard = device.Query(new DeveloperCaptureMenu(context, OffersImageClipboard: false));
+        Assert.DoesNotContain(withoutClipboard.Rows.OfType<MenuActionRow>(),
+            row => row.Choice == new DeveloperCaptureChoice(DeveloperCaptureAction.Copy));
+
+        var save = new DeveloperCaptureChoice(DeveloperCaptureAction.Portrait);
+        var copy = new DeveloperCaptureChoice(DeveloperCaptureAction.Copy);
+        var saveActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(save, context)));
+        var copyActions = PlatformActionsIn(device.Send(new ChooseMenuEntry(copy, context)));
+        Assert.Equal(canCapture ? [new SavePortraitCapture(pageId, 720)] : [], saveActions);
+        Assert.Equal(canCapture ? [new CopyFullPageCapture(pageId)] : [], copyActions);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WindowsNetworkPanelRequiresAnInspectorForTheShownPage(bool canInspect) {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        device.Register(EngineKind.Chromium, canInspect ? [EngineCapability.Inspector] : []);
+        var space = session["spaces"]![0]!;
+        var spaceId = SpaceId(space);
+        var tabId = TabId(space, 0);
+        var window = device.Open(spaceId, (spaceId, tabId));
+        var pageId = device.ShowPage(window, spaceId, tabId,
+            new PageSnapshot("https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None));
+        var context = ContextFor(window, pageId);
+        var choice = new DeveloperInspectorChoice(SiteControlAction.ToggleNetworkPanel);
+
+        var rows = device.Query(new DeveloperToolsMenu(context, OffersImageClipboard: false)).Rows;
+        Assert.Equal(canInspect, rows.OfType<MenuActionRow>().Any(row => row.Choice == choice && row.IsEnabled));
+        var actions = PlatformActionsIn(device.Send(new ChooseMenuEntry(choice, context)));
+        Assert.Equal(canInspect ? [new ShowWebInspectorPanel(pageId, InspectorPanel.Network)] : [], actions);
+    }
+
     [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);

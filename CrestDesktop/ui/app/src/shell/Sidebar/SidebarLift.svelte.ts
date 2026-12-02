@@ -1,4 +1,4 @@
-import { tick, untrack } from "svelte";
+import { flushSync, tick, untrack } from "svelte";
 
 import {
     type DropTargetList,
@@ -15,9 +15,7 @@ import {
     ToastNotice,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
-import { motion } from "@crest/design";
 
-import { SpringAnimation } from "../../animation/SpringAnimation";
 import { Timed } from "../../animation/Timed";
 import { Portal } from "../../Portal";
 import type { Session } from "../../Session";
@@ -26,10 +24,12 @@ import { WindowNotices } from "../../WindowNotices";
 import { PointerHold } from "../PointerHold";
 import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
+import { SidebarLanding } from "./SidebarLanding";
 import type { SidebarLiftAim } from "./SidebarLiftAim";
 import { SidebarLiftCopies } from "./SidebarLiftCopies";
 import { SidebarLiftGeometry, type SidebarLiftScope } from "./SidebarLiftGeometry";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
+import { WindowTabDrop } from "./WindowTabDrop";
 
 // #region Types
 
@@ -78,10 +78,18 @@ interface LiftSource {
 
 interface LiftPress {
     readonly spaceId: string;
+    readonly profileId: string;
     readonly item: LiftItem;
     readonly source: LiftSource;
     readonly outline: SidebarOutline;
     readonly shownTabId: string | null;
+}
+
+interface CommittedLanding {
+    readonly picture: SidebarLanding | null;
+    readonly zone: DOMRect | null;
+    readonly rowId: string;
+    readonly rowIds: ReadonlySet<string>;
 }
 
 // #endregion
@@ -137,7 +145,8 @@ export class SidebarLift {
     private roomy: HTMLElement[];
     private beforePlacement: RowPositions | null = null;
     private previewLayer: HTMLElement | null = null;
-    private clearLanding: (() => void) | null = null;
+    private landing: SidebarLanding | null = null;
+    private landingRows: ReadonlySet<string> | null = null;
     /** The time until which the release must not activate the row. */
     private quietUntil: number;
 
@@ -206,7 +215,7 @@ export class SidebarLift {
             const detach = SplitDropZone.shared.attach(session.windowId, () => this.splitIndex);
             return () => {
                 detach();
-                this.clearLanding?.();
+                this.landing?.clear();
                 this.finish(this.gesture, false);
             };
         });
@@ -224,12 +233,20 @@ export class SidebarLift {
         const source = this.sourceOf(space, item);
         if (!source) return false;
         if (this.roomy.length) this.makeRoom(null);
-        this.clearLanding?.();
+        this.landing?.clear();
+        this.landing = null;
         const spaceId = space.id;
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
         const own = ++this.gesture;
-        this.pressScope = { spaceId, item, source, outline: space.sidebar, shownTabId: this.sidebar.shownTabId };
+        this.pressScope = {
+            spaceId,
+            profileId: space.profileId,
+            item,
+            source,
+            outline: space.sidebar,
+            shownTabId: this.sidebar.shownTabId,
+        };
         this.scope = {
             sidebar: element.closest<HTMLElement>(".sidebar"),
             practice: element.closest<HTMLElement>("[data-practice-window]"),
@@ -319,8 +336,21 @@ export class SidebarLift {
             if (released.pointerId !== pointerId || this.released) return;
             const now = this.current;
             const { clientX: x, clientY: y } = released;
-            if (!now || x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+            if (!now) {
                 cancel();
+                return;
+            }
+            if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+                const press = this.pressScope;
+                const canDrop = press && this.sourceIsPresent();
+                cancel();
+                if (canDrop)
+                    void new WindowTabDrop(this.session).place(press.item, press.spaceId, press.profileId, {
+                        x,
+                        y,
+                        anchorX: start.x,
+                        anchorY: start.y,
+                    });
                 return;
             }
             try {
@@ -528,7 +558,7 @@ export class SidebarLift {
     private async drop(own: number): Promise<void> {
         if (this.gesture !== own) return;
         const { current, plan, pressScope } = this;
-        let landed = false;
+        let landing: CommittedLanding | undefined;
         let stopFollowing: (() => void) | undefined;
         try {
             if (!current || !plan || !pressScope) return;
@@ -538,6 +568,8 @@ export class SidebarLift {
             if (!aim || refusal || !this.sourceIsPresent()) return;
 
             this.placing = true;
+            const picture = aim.split ? null : this.captureLanding();
+            const zone = SidebarLiftGeometry.joinFrame(aim, this.scope);
             const { core, workspaceId, windowId } = this.session;
             // A batch updates the read model before Svelte moves the rows in the DOM.
             stopFollowing = core.state.subscribe((_changes, updated) => {
@@ -554,18 +586,26 @@ export class SidebarLift {
             );
             stopFollowing();
             if (this.gesture !== own) return;
+            const copies = new SidebarLiftCopies(workspaceId).collect(changes);
             if (current.item.carried) {
-                const copies = new SidebarLiftCopies(workspaceId).collect(changes);
                 this.selection.landed({ leftSpace: aim.spaceId !== null, selected: plan.picks, copies });
             }
-            await tick();
-            landed = true;
+            const createdFolder = aim.tabId
+                ? this.sidebar.space?.tabs.find((tab) => tab.id === aim.tabId)?.folderId
+                : undefined;
+            const rowId = createdFolder ?? copies.get(current.item.id) ?? current.item.id;
+            const rowIds = new Set([rowId]);
+            if (!createdFolder && !zone && current.item.carried) {
+                for (const tabId of current.item.carried.tabIds) rowIds.add(copies.get(tabId) ?? tabId);
+                for (const folderId of current.item.carried.folderIds) rowIds.add(folderId);
+            }
+            landing = { picture, zone, rowId, rowIds };
         } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
             if (this.gesture === own) this.tell(error.rejection);
         } finally {
             stopFollowing?.();
-            this.finish(own, !landed);
+            this.finish(own, !landing, landing);
         }
     }
 
@@ -601,17 +641,28 @@ export class SidebarLift {
         };
     }
 
+    /** Rows handed to the floating preview should bypass the ordinary collection motion. */
+    public landsRow(rowId: string): boolean {
+        return this.landingRows?.has(rowId) ?? false;
+    }
+
+    private captureLanding(): SidebarLanding | null {
+        const preview = this.previewLayer?.querySelector<HTMLElement>(".lift-preview");
+        const { sidebar } = this.scope;
+        const host = sidebar?.closest<HTMLElement>(".browser-window") ?? sidebar;
+        return preview && host ? new SidebarLanding(preview, host) : null;
+    }
+
     /** Ends only the gesture that owns the lift, before any later reply or press can touch it. */
-    private finish(own: number, returns: boolean): void {
+    private finish(own: number, returns: boolean, committed?: CommittedLanding): void {
         if (this.gesture !== own || !this.pressScope) return;
         const lift = this.current;
         const page = this.shownPage;
         const before = lift ? (!returns && this.beforePlacement) || SidebarLiftGeometry.drawnOf(page) : null;
-        const preview = this.previewLayer?.querySelector<HTMLElement>(".lift-preview");
-        const bounds = preview?.getBoundingClientRect();
-        const layer = bounds && preview && !Timed.reducesMotion() ? (preview.cloneNode(true) as HTMLElement) : null;
-        if (preview && layer) layer.style.borderRadius = getComputedStyle(preview).borderRadius;
-        const canLand = returns || (!lift?.aim?.spaceId && !lift?.aim?.split);
+        const picture =
+            committed?.picture ?? (returns && lift && !Timed.reducesMotion() ? this.captureLanding() : null);
+        const bounds = picture?.drawn();
+        if (committed?.picture && !committed.zone) this.landingRows = committed.rowIds;
         this.beforePlacement = null;
         if (this.current) this.quietUntil = performance.now() + SidebarLift.activationQuiet;
         const finished = ++this.gesture;
@@ -627,66 +678,48 @@ export class SidebarLift {
             this.update(null);
             if (!before) this.makeRoom(null);
         }
-        if (before)
-            void tick().then(() => {
-                if (this.gesture !== finished) return;
-                this.makeRoom(null, before);
-                if (layer && bounds && lift && page && canLand) this.land(layer, bounds, lift, page);
-            });
+        if (!before) return;
+        const place = (): void => {
+            if (this.gesture !== finished) return;
+            this.makeRoom(null, before);
+            if (picture && bounds && lift) this.land(picture, bounds, lift, committed);
+        };
+        if (committed) {
+            // Lay out and cover the destination in the same turn that releases the lift.
+            // Neither the old projection nor an uncovered destination is painted in between.
+            try {
+                flushSync();
+                place();
+            } finally {
+                this.landingRows = null;
+            }
+            return;
+        }
+        void tick().then(place);
     }
 
     /** The preview takes the slot's frame, then gives the real row back to the pointer. */
-    private land(preview: HTMLElement, bounds: DOMRect, lift: Lift, page: Element): void {
-        const id = lift.item.id;
-        const target = page.querySelector<HTMLElement>(`[data-motion-tab="${id}"], [data-folder="${id}"]`);
-        const { sidebar } = this.scope;
-        const host = sidebar?.closest(".browser-window") ?? sidebar;
-        if (!host?.isConnected || !target?.offsetParent) return;
-        const destination = target.getBoundingClientRect();
-        if (!bounds.width || !bounds.height || !destination.width || !destination.height) return;
-        Object.assign(preview.style, {
-            left: "0px",
-            top: "0px",
-            width: `${bounds.width}px`,
-            height: `${bounds.height}px`,
-            translate: "none",
-            transform: "none",
-            transformOrigin: "0 0",
-        });
-        preview.classList.add("landing");
-        host.append(preview);
-        const zero = preview.getBoundingClientRect();
-        preview.style.translate = `${bounds.left - zero.left}px ${bounds.top - zero.top}px`;
-        const hidden = target.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "both" });
-        const spring = new SpringAnimation(preview);
-        let fade: Animation | null = null;
-        const clear = (): void => {
-            spring.cancel();
-            hidden.cancel();
-            fade?.cancel();
-            preview.remove();
-            this.clearLanding = null;
-        };
-        this.clearLanding = clear;
-        spring.play(
-            motion.dragSource,
-            [0, 0, 1, 1],
-            [
-                destination.left - bounds.left,
-                destination.top - bounds.top,
-                destination.width / bounds.width,
-                destination.height / bounds.height,
-            ],
-            ([x, y, width, height]) => ({ transform: `translate(${x}px, ${y}px) scale(${width}, ${height})` }),
-            [],
-            () => {
-                // Keep the landing transform during the opacity handoff.
-                preview.style.transform = `translate(${destination.left - bounds.left}px, ${destination.top - bounds.top}px) scale(${destination.width / bounds.width}, ${destination.height / bounds.height})`;
-                hidden.cancel();
-                const { duration, css } = Timed.of(motion.press);
-                fade = preview.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: css });
-                fade.onfinish = clear;
-            },
+    private land(picture: SidebarLanding, bounds: DOMRect, lift: Lift, committed?: CommittedLanding): void {
+        const page = this.shownPage;
+        const target = SidebarLiftGeometry.landedRow(page, committed?.rowId ?? lift.item.id);
+        const zone = committed?.zone;
+        const destination = zone ?? target?.getBoundingClientRect();
+        if (!destination) return;
+        const rows: HTMLElement[] = [];
+        if (!zone) {
+            for (const id of committed?.rowIds ?? [lift.item.id]) {
+                const row = SidebarLiftGeometry.landedRow(page, id);
+                if (!row) continue;
+                rows.push(row.matches("[data-folder]") ? (row.closest<HTMLElement>(".folder-section") ?? row) : row);
+            }
+        }
+        this.landing?.clear();
+        this.landing = picture;
+        picture.fly(
+            bounds,
+            destination,
+            zone ? { x: lift.pointer.x - bounds.x, y: lift.pointer.y - bounds.y } : null,
+            rows,
         );
     }
 
@@ -722,6 +755,11 @@ export class SidebarLift {
         const affected = new Set([...this.roomy, ...room.keys(), ...(before?.keys() ?? [])]);
         for (const element of affected) {
             if (!element.isConnected || element.offsetParent === null) continue;
+            const rowId = element.dataset.motionTab ?? element.dataset.row;
+            if (!next && rowId && this.landsRow(rowId)) {
+                SidebarLiftGeometry.shift(element, 0);
+                continue;
+            }
             const top = before?.get(element)?.top;
             const slot = room.get(element) ?? 0;
             if (top === undefined) SidebarLiftGeometry.shift(element, slot);

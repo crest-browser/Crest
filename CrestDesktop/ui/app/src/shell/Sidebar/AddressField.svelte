@@ -27,6 +27,8 @@
         oneLine,
         site,
         reader = null,
+        savePassword = null,
+        reofferPassword,
         secure,
         resident,
         loading,
@@ -44,6 +46,8 @@
         oneLine: boolean;
         site: AddressSiteSummary | null;
         reader?: ReaderModeControl | null;
+        savePassword?: string | null;
+        reofferPassword?: () => void;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
         resident: boolean;
@@ -103,6 +107,19 @@
                 onclick={() => reader.toggle()}
             >
                 <SymbolIcon name={readerState.symbol} size={glyphs.menu.size} />
+            </button>
+        {/if}
+    </AddressSwap>
+    <AddressSwap {swap} shows={!!savePassword}>
+        {#if savePassword}
+            <button
+                type="button"
+                class="address-reader"
+                aria-label={savePassword}
+                title={savePassword}
+                onclick={reofferPassword}
+            >
+                <SymbolIcon name="key.fill" size={glyphs.menu.size} />
             </button>
         {/if}
     </AddressSwap>

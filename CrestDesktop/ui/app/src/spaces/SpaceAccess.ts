@@ -188,6 +188,7 @@ export class SpaceAccess {
             verifier,
             reason ?? this.format.format(SpaceQuestionLabel.unlockReason.text, [space.settings.name]),
             signal,
+            { spaceId: space.id, requestId },
         );
         const authenticated = !signal.aborted && result.authenticated;
         try {
@@ -235,10 +236,11 @@ export class SpaceAccess {
         verifier: Pick<ShellTransport, "verifyOwner">,
         reason: string,
         signal: AbortSignal,
+        unlock?: { readonly spaceId: string; readonly requestId: string },
     ): Promise<SpaceVerification> {
         if (signal.aborted) return SpaceVerification.canceled;
         try {
-            const outcome = await verifier.verifyOwner(reason, signal);
+            const outcome = await verifier.verifyOwner(reason, signal, unlock);
             return SpaceVerification.named(outcome);
         } catch {
             return signal.aborted ? SpaceVerification.canceled : SpaceVerification.unavailable;

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/callback_list.h"
 #include "base/no_destructor.h"
@@ -19,11 +20,18 @@
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 class Browser;
 class Profile;
+
+namespace blink {
+class WebInputEvent;
+}
 
 namespace content {
 class WebContents;
@@ -37,9 +45,16 @@ namespace views {
 class Widget;
 }
 
+namespace input {
+enum class InputEventSource;
+}
+
+#include "chrome/browser/ui/crest/crest_password_panel.h"
+
 namespace crest {
 
 class DesktopBridge;
+class DesktopLoginPage;
 class DesktopFrame;
 
 // Whether this is Crest as Setup installs it: chrome.exe in Chromium's
@@ -90,6 +105,9 @@ enum class CloseReason {
 
 // The reason's name, which crestCloseRequested carries.
 const char* CloseReasonName(CloseReason reason);
+
+// The only operations available to the window's Reader control.
+enum class ReaderModeAction { kProbe, kShow, kHide };
 
 // A key a window's interface binds to one of its commands, `command`: the
 // key's virtual-key code, as Chromium's own accelerators match keys, with
@@ -148,6 +166,9 @@ class DesktopHost : public EngineBinding::Shell {
   // in a new tab when one is given, as the Mac's openPrivateWindow and
   // openInPrivateWindow do.
   DesktopFrame* OpenBlankWindow(std::string space, std::string profile);
+  std::optional<DesktopFrame*> LocateTabDrop(DesktopFrame& source, gfx::Point point) const;
+  DesktopFrame* OpenTabDropWindow(DesktopFrame& source, std::string space, std::string profile,
+                                  gfx::Point point, gfx::Point anchor);
   DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
   // Opens a Quick Window for `request`, the interface's own description of
   // what it shows, which the window's interface reads back from `hello`. It
@@ -162,6 +183,7 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* FrameForContents(const content::WebContents* contents) const;
   // The frame that is actually embedding a live engine page.
   DesktopFrame* FrameShowing(content::WebContents* contents) const;
+  void ShowLinkPull(DesktopFrame* frame, base::DictValue report);
   DesktopFrame* FrameForPageFullscreen(const Browser* browser) const;
   // The window in use, of any kind: the one most recently active, else the
   // first opened.
@@ -209,7 +231,15 @@ class DesktopHost : public EngineBinding::Shell {
   // Takes the links and documents launches brought before `bridge`'s window
   // could open them, as {"urls", "stack"}, the windows front first. From then
   // on that window hears the next ones while it is the window in use.
+  base::ListValue WindowStack() const;
   base::DictValue TakeLaunchOpens(DesktopBridge* bridge);
+  base::DictValue DeferredLaunchRequests();
+  void FinishDeferredLaunch(DesktopFrame* frame);
+  void ShowDeferredBrowser(DesktopFrame* frame);
+  // Handles a taskbar launch, holding a Quick Window for its regular context.
+  bool OpenJumpTask(std::string command);
+  void DeliverJumpTasks();
+  bool OfferJumpTasks(const base::ListValue& choices);
 
   // Offers `event`, a key pressed in `frame`'s window, to the commands its
   // interface binds, at `stage`, and answers whether one ran and took it.
@@ -242,15 +272,62 @@ class DesktopHost : public EngineBinding::Shell {
   // joins it. What an intent changed reaches every other interface too.
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
+  CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
+                        const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
+  void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
   // Registers Chromium's binding with the app, once, with the registration
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
   // A page request, answered by the page's binding at once.
-  CoreReply Request(const std::vector<uint8_t>& request);
+  CoreReply Request(DesktopBridge* sender, const std::vector<uint8_t>& request);
   // Answers the page's zoom and starts reporting changes while it lives.
   std::optional<double> ObservePageZoom(const std::string& page);
   void ReportPageZoom(const std::string& page, double factor);
+  CoreReply InstallPageBridge(DesktopBridge* sender,
+                              const std::string& page,
+                              const std::string& bridge);
+  CoreReply ApplyPageCosmetics(DesktopBridge* sender,
+                               const std::string& page,
+                               const std::string& frame,
+                               const std::string& filters);
+  CoreReply PickPageElement(DesktopBridge* sender,
+                            const std::string& page,
+                            const std::string& frame,
+                            const std::string& command,
+                            const std::string& options);
+  void RunReaderMode(DesktopBridge* sender,
+                     ReaderModeAction action,
+                     const std::string& page,
+                     const std::string& document_key,
+                     base::OnceCallback<void(base::Value)> reply);
+  // The engine canceled the navigation. The window asks the core whether the
+  // initiating document can hand the destination to the system.
+  void RequestExternalApplication(content::WebContents* contents, const GURL& url,
+                                  const std::optional<url::Origin>& origin,
+                                  content::WeakDocumentPtr initiator);
+  bool FinishExternalApplication(DesktopBridge* sender, const std::string& request,
+                                 const GURL& approved_url);
+  void ForgetExternalApplication(DesktopBridge* sender);
+  CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
+  bool LoginManagementEnabled() const;
+  CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
+  void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
+  uint64_t LoginManagementSession(const std::string& window);
+  std::optional<std::string> LoginUnlockName(const std::string& window,
+                                            const std::string& space,
+                                            const std::string& request);
+  bool AttestLoginUnlock(const std::string& window, const std::string& space,
+                         const std::string& request);
+  void ObserveLoginInput(DesktopBridge* sender,
+                         const blink::WebInputEvent& event,
+                         input::InputEventSource source);
+  bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
+  // Whether the visible document has had a vault secret sent to its renderer.
+  bool HasFilledLogin(content::WebContents& contents) const;
+  // Opening DevTools exposes the whole document to its own frontend. A
+  // document that received a vault secret stays closed to inspection.
+  bool CanOpenInspector(const DesktopBridge* sender, content::WebContents& contents) const;
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
   // app has the storage directory open then.
@@ -259,6 +336,10 @@ class DesktopHost : public EngineBinding::Shell {
   // <embed> names, or empty when the engine has no contents for it. `sender`
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
+  std::string InspectorSurface(DesktopBridge* sender, const std::string& page);
+  base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
+  bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
+  void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
 
   // Claims the core's question about a download's destination for the window
   // that asks first; false when another window already answers it.
@@ -277,7 +358,8 @@ class DesktopHost : public EngineBinding::Shell {
   // A notice in the window in use, of `kind` "link" or "confirmation", as
   // Chromium's toasts are on the Mac.
   void ShowNotice(const std::string& message, const std::string& kind);
-  void PresentForPage(const engine::Guid& page_id,
+  // Returns whether the page's window has a live bridge to receive the message.
+  bool PresentForPage(const engine::Guid& page_id,
                       const engine::EnginePresentation& presentation);
 
   // The interface that embeds `contents`, an engine page, or nullptr.
@@ -312,8 +394,45 @@ class DesktopHost : public EngineBinding::Shell {
   static void CREST_CALL Present(void* ui, const uint8_t* presentation, size_t length);
   void PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes);
   void PresentWebNotification(const engine::WebNotificationPosted& posted, const std::vector<uint8_t>& bytes);
+  CoreReply RequestFromHost(const std::vector<uint8_t>& request);
+  CoreReply StartPageOutput(DesktopBridge* sender,
+                            const engine::Guid& page,
+                            const engine::Guid& output,
+                            const std::vector<uint8_t>& request);
+  void PresentPageOutput(const engine::Guid& page,
+                         const engine::Guid& output,
+                         const std::vector<uint8_t>& bytes,
+                         engine::EnginePresentation refused);
+  bool CanReadPageOutput(EnginePage& page) const;
+  bool InstallContentScript(EnginePage& page, const engine::AddContentScript& request);
+  EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
+  void DismissSidePanel(const std::string& page);
+  void SidePanelChanged(EnginePage& page);
+
+  class SidePanel;
+  std::map<std::string, std::unique_ptr<SidePanel>> side_panels_;
+
+  void InstallLogin(EnginePage& page, DesktopFrame* frame);
+  void ReceiveLoginReport(const engine::ContentMessagePosted& report);
+  void PresentLogin(DesktopBridge* sender, EnginePage& page,
+                    const engine::ContentFrame& frame, const CoreReply& reply);
+  void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
+  void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
+  void ClearLogin(const std::string& window, DesktopBridge* sender, LoginLifecycle change);
+  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender) const;
+  bool EvaluateLogin(EnginePage& page,
+                     const engine::ContentFrame& frame,
+                     std::string source,
+                     std::optional<engine::Guid> save_choice = std::nullopt);
+  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
+  void SettleLogin(const engine::ContentScriptEvaluated& result);
+  void HoldLoginKeys(const engine::Guid& page,
+                     const engine::ContentFrame& frame,
+                     const std::string& form,
+                     bool hold);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
+  class FilterUpdater;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
   // The private window, while it is open.
@@ -352,17 +471,58 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetKeptPress();
   // The browser windows' identities, front first: the windows the core knows,
   // never the private window or a Quick Window.
-  base::ListValue WindowStack() const;
   // Hands the launches' links and documents to the window in use once its
   // interface takes them.
   void DeliverLaunchOpens();
+  void DeferBrowserForLaunch();
+  bool HasDeferredBrowser() const;
 
   bool started_ = false;
   base::FilePath interface_directory_;
   raw_ptr<Profile> interface_profile_ = nullptr;
   std::unique_ptr<CoreLibrary> core_;
+  std::unique_ptr<FilterUpdater> filter_updater_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
+  struct PendingPageOutput {
+    raw_ptr<DesktopBridge> sender;
+    engine::Guid page;
+    uint64_t navigation;
+  };
+  std::map<engine::Guid, PendingPageOutput> pending_page_outputs_;
+  struct PendingExternalApplication {
+    std::string request;
+    std::string page;
+    GURL url;
+    content::WeakDocumentPtr source;
+    uint64_t navigation;
+  };
+  std::map<DesktopBridge*, PendingExternalApplication> external_applications_;
+  std::map<std::string, std::string> picker_documents_;
+  std::map<std::string, std::unique_ptr<DesktopLoginPage>> login_pages_;
+  struct LoginWindow {
+    uint64_t handle = 0;
+    engine::Guid page{};
+    engine::ContentFrame frame;
+    uint64_t navigation = 0;
+    uint64_t offer_revision = 0;
+    base::TimeTicks choice_input;
+    std::string held_form;
+    bool has_offer = false;
+    bool validating_save = false;
+    base::OneShotTimer expiry;
+  };
+  std::map<std::string, LoginWindow> login_windows_;
+  struct LoginEvaluation {
+    std::string window;
+    engine::Guid page;
+    std::string document;
+    uint64_t navigation;
+    std::optional<engine::Guid> save_choice;
+  };
+  std::map<engine::Guid, LoginEvaluation> login_replies_;
+  base::FilePath login_test_root_;
+  std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;
   std::set<raw_ptr<DesktopBridge>> bridges_;
@@ -380,11 +540,18 @@ class DesktopHost : public EngineBinding::Shell {
   std::vector<std::string> launch_opens_;
   // The interfaces that took the launches' opens, which hear the next ones.
   std::set<raw_ptr<DesktopBridge>> open_receivers_;
+  bool pending_quick_window_ = false;
+  size_t deferred_urls_ = 0;
+  std::optional<bool> deferred_quick_window_;
+  bool jump_list_written_ = false;
+  bool launches_private_ = false;
+  bool has_opened_regular_window_ = false;
   // Another app's window that was in front when the last launch handed to the
   // running Crest arrived, which a Quick Window for its link opens over.
   gfx::AcceleratedWidget launch_source_ = gfx::kNullAcceleratedWidget;
   // The interface that embeds each page, by the page's identity.
   std::map<std::string, raw_ptr<DesktopBridge>> embedders_;
+  std::map<std::string, base::WeakPtr<content::WebContents>> docked_inspectors_;
   // Why every window is closing with the others, while Crest quits.
   std::optional<CloseReason> quitting_;
   // Hears Chromium end as Windows ends the session.

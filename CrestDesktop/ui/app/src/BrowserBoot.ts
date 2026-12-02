@@ -54,6 +54,7 @@ import { FilterListUpdater } from "./FilterListUpdater";
 import { PracticeSession } from "./guide/PracticeSession.svelte";
 import { LaunchSessionRejection } from "./LaunchSessionRejection";
 import { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
+import { StandaloneQuickLaunch } from "./quick-window/StandaloneQuickLaunch";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import { type CoreConnection, type HeldLaunch, Session } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
@@ -152,7 +153,7 @@ export class BrowserBoot {
     // #region Actions - Starting
 
     /** Opens the core, the workspace, and the window’s first presentation. */
-    public async start(): Promise<Session> {
+    public async start(): Promise<Session | null> {
         const guests =
             this.isComparisonBuild &&
             location.protocol === BrowserBoot.comparisonProtocol &&
@@ -167,6 +168,7 @@ export class BrowserBoot {
         try {
             return await this.startSession(guests, shell, hello, quick);
         } catch (error) {
+            if (hello?.defersBrowser) await shell?.showDeferredBrowser().catch(() => undefined);
             const recovering = error instanceof SessionStartupFailure;
             if (shell && hello && !hello.kind.isInWindowStack) {
                 const retriesInPlace = recovering && WindowRole.of(hello.kind).workspaceKind.isPrivate;
@@ -194,7 +196,7 @@ export class BrowserBoot {
         shell: ShellTransport | null,
         hello: ShellHello | null,
         quick: QuickWindowRequest | null,
-    ): Promise<Session> {
+    ): Promise<Session | null> {
         let core: CrestCore;
         let bridge: DevSocketTransport | null = null;
         let engine: DevEngine | null = null;
@@ -215,7 +217,7 @@ export class BrowserBoot {
             // A Quick Window opens its pages as the browser window it opens beside.
             if (!role.opensCoreWindow) {
                 if (!quick) throw new Error("The shell opened a Quick Window with nothing to show.");
-                windowId = quick.windowId;
+                windowId = quick.windowId ?? shellWindowId;
             }
             // A touchpad's swipes between Spaces follow its own phases where the engine sends them.
             if (hello.wheelPhases) {
@@ -350,6 +352,10 @@ export class BrowserBoot {
             core.query(GetSiteContentBlocking()),
         ]);
         core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
+        if (shell && hello?.defersBrowser) {
+            if (await new StandaloneQuickLaunch(shell, core, workspace.workspaceId).open()) return null;
+            await shell.showDeferredBrowser();
+        }
         // Settings and Setup each present their catalogs whole. An ordinary
         // browsing window has no use for these answers until one of them opens.
         const settings = new SettingsDestinations(core, shell === null);
@@ -417,9 +423,9 @@ export class BrowserBoot {
             }
         }
         this.requireOpenFrame();
+        // A standalone Quick Window can be the process's only browsing surface.
+        if (shell && (role.isInWindowStack || quick?.windowId === null)) FilterListUpdater.start(core, shell);
         if (shell && role.isInWindowStack) {
-            // Crest's Chromium downloads the filter lists, as the Mac app does.
-            FilterListUpdater.start(core, shell);
             // An installed Crest updates itself; the launch's window checks on schedule.
             void SoftwareUpdates.shared.start(shell, core, launches, installedBuild);
         }

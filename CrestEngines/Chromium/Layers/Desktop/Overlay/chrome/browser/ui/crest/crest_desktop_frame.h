@@ -16,6 +16,7 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/events/event_handler.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/widget/widget.h"
@@ -33,6 +34,7 @@ class Widget;
 namespace crest {
 
 class DesktopClientView;
+class EnginePage;
 enum class WindowKind;
 
 // One Crest window on the platforms whose interface Chromium draws: a widget
@@ -62,6 +64,7 @@ enum class WindowKind;
 class DesktopFrame : public views::WidgetDelegate,
                      public views::WidgetObserver,
                      public ui::AcceleratorTarget,
+                     public ui::EventHandler,
                      public content::WebContentsDelegate,
                      public content::WebContentsObserver {
  public:
@@ -85,6 +88,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }
   bool launches() const { return launches_; }
+  bool defers_browser() const { return defers_browser_; }
+  void set_defers_browser(bool defers) { defers_browser_ = defers; }
   // What a Quick Window shows, as its interface asked for it; empty for any
   // other window.
   const std::string& quick_request() const { return quick_request_; }
@@ -96,6 +101,10 @@ class DesktopFrame : public views::WidgetDelegate,
   }
   const std::string& borrowed_space() const { return borrowed_space_; }
   const std::string& borrowed_profile() const { return borrowed_profile_; }
+
+  // A source can discard its new tear-off frame if core placement fails.
+  void set_tab_drop_source(std::string source) { tab_drop_source_ = std::move(source); }
+  const std::string& tab_drop_source() const { return tab_drop_source_; }
 
   // Addresses the window opens in new tabs, which wait for its interface to
   // take them as it says hello.
@@ -137,6 +146,11 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // Shows the window, in front of the others when `activates`.
   void Show(bool activates);
+
+  // The maximize button in interface coordinates, empty when hidden.
+  void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // The aggregate of all active downloads, with no percentage when unknown.
+  void SetDownloadProgress(bool transferring, std::optional<int> progress);
   // Closes the window now that the interface has told the core.
   void Finish();
   // The interface asks the person before it answers the request to close:
@@ -155,6 +169,14 @@ class DesktopFrame : public views::WidgetDelegate,
   void OnWidgetClosing(views::Widget* widget) override;
   void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   void OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) override;
+
+  // A link pull is claimed only for a native press in a page this frame shows.
+  void SetLinkPullPreference(bool enabled) { pulls_links_ = enabled; }
+  bool BeginLinkPull(EnginePage& page, const GURL& url, const gfx::Point& screen_point);
+
+  // ui::EventHandler:
+  void OnMouseEvent(ui::MouseEvent* event) override;
+  void OnKeyEvent(ui::KeyEvent* event) override;
 
   // ui::AcceleratorTarget:
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
@@ -175,6 +197,27 @@ class DesktopFrame : public views::WidgetDelegate,
  private:
   class FullscreenPageObserver;
 
+  struct LinkPress {
+    gfx::Point origin;
+    int flags;
+  };
+
+  struct LinkPull {
+    base::WeakPtr<content::WebContents> contents;
+    std::string page;
+    std::string url;
+    gfx::Point origin;
+    base::TimeTicks started;
+    uint64_t navigation;
+  };
+
+  void ReportLinkPull(const gfx::Point& point, bool released, bool cancelled, bool began = false);
+  void CancelLinkPull();
+
+  std::optional<bool> pulls_links_;
+  std::optional<LinkPress> link_press_;
+  std::optional<LinkPull> link_pull_;
+
   // Asked to close: the interface decides, and the window closes on its own
   // after kCloseTimeout if the interface never answers.
   void CloseRequested(views::Widget::ClosedReason reason);
@@ -188,9 +231,11 @@ class DesktopFrame : public views::WidgetDelegate,
   std::string window_;
   const WindowKind kind_;
   bool launches_;
+  bool defers_browser_ = false;
   const std::string quick_request_;
   std::string borrowed_space_;
   std::string borrowed_profile_;
+  std::string tab_drop_source_;
   std::vector<std::string> opens_;
   gfx::AcceleratedWidget return_window_ = gfx::kNullAcceleratedWidget;
   std::vector<std::string> released_profiles_;

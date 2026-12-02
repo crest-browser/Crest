@@ -61,6 +61,8 @@
     address={model.address}
     site={model.addressSite}
     reader={model.reader}
+    savePassword={model.savePassword?.label ?? null}
+    reofferPassword={() => model.reofferPassword()}
     secure={model.secure}
     resident={!!page}
     loading={model.loading}

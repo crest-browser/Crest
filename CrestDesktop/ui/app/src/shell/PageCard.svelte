@@ -8,6 +8,8 @@
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
+    import LoginPrompt from "./prompts/LoginPrompt.svelte";
+    import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
     import type { WindowCommandContext } from "./WindowCommandContext";
 
     /**
@@ -67,6 +69,8 @@
             },
         },
     );
+    const login = WindowPrompts.of(untrack(() => session))?.login;
+    const loginPrompt = $derived(focused && !passive && !model.held ? login?.forPage(pageId) : null);
 </script>
 
 <!-- A page's still, at its card's size in CSS pixels, so each of its pixels lands on one of the screen's. -->
@@ -101,8 +105,8 @@
     {/each}
 {/snippet}
 
-{#snippet embedded()}
-    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
+{#snippet embedded(fixedViewport?: boolean)}
+    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} {fixedViewport} />
 {/snippet}
 
 <main
@@ -141,6 +145,9 @@
     {/if}
     {@render startPage?.()}
     {@render children?.()}
+    {#if login && loginPrompt}
+        <LoginPrompt prompts={login} current={loginPrompt} />
+    {/if}
     {#if model.held}
         <div class="page-cover"></div>
     {/if}

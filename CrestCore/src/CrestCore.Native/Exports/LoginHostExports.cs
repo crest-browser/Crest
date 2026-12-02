@@ -1,0 +1,161 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+using CrestCore.Application;
+using CrestCore.Contracts;
+using CrestCore.Domain;
+
+namespace CrestCore.Native;
+
+public static unsafe partial class Exports {
+    #region Static Variables
+
+    private static readonly ConcurrentDictionary<ulong, (ulong App, HostedLoginWindow Window)> LoginWindows = new();
+    private static readonly IReadOnlySet<SpaceAccessAssignment> NoProtectedSpaceGrants = new HashSet<SpaceAccessAssignment>();
+
+    #endregion
+
+    #region Actions - Credential host exports
+
+    /// Opens the host's per-window session. The host supplies an isolated profile root.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginOpen(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) {
+        if (handle == null) return CoreStatus.InvalidArgument;
+        *handle = 0;
+        if (!OperatingSystem.IsWindows() || window == null || root == null || rootLength is 0 or > 4096)
+            return CoreStatus.InvalidArgument;
+        try {
+            if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+            var windowId = new Guid(new ReadOnlySpan<byte>(window, 16), bigEndian: true);
+            var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
+            if (windowId == Guid.Empty || !Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
+            var sessions = crest.OpenHostedLogins(windowId, path);
+            var windowSession = new HostedLoginWindow(windowId, sessions.Page, sessions.Management);
+            ulong key = checked((ulong)Interlocked.Increment(ref nextHandle));
+            if (!LoginWindows.TryAdd(key, (app, windowSession))) {
+                windowSession.Dispose();
+                return CoreStatus.InternalError;
+            }
+            *handle = key;
+            return CoreStatus.Ok;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// Reads a private report. An OK reply contains the offer revision, then
+    /// held form, key action, whether it is deferred and redacted offer JSON.
+    /// A zero-length report rechecks the current Space and page assignment.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_report_v2", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginReport(ulong handle, byte* context, nuint contextLength, byte* report, nuint reportLength, CrestBuffer* offer) {
+        if (offer == null) return CoreStatus.InvalidArgument;
+        *offer = default;
+        if (reportLength > LoginPageReport.MaximumBytes || report == null && reportLength != 0) return CoreStatus.InvalidArgument;
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+        var body = new ReadOnlySpan<byte>(report, (int)reportLength).ToArray();
+        try {
+            var current = LoginContext(entry.Window, context, contextLength);
+            if (body.Length == 0) {
+                if (!entry.Window.Recheck(current)) return CoreStatus.Empty;
+            } else {
+                using var json = JsonDocument.Parse(body);
+                if (!entry.Window.Observe(current, json.RootElement, body)) return CoreStatus.Empty;
+            }
+            var answer = new WireWriter();
+            answer.WriteUInt64(entry.Window.OfferRevision);
+            answer.WriteString(entry.Window.HeldFormId);
+            answer.WriteString(entry.Window.Key);
+            answer.WriteBool(entry.Window.Offer?.Reoffer is not null);
+            answer.WriteString(JsonSerializer.Serialize(entry.Window.Offer, HostedLoginJson.Default.HostedLoginOffer));
+            *offer = Allocate(answer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch (Exception error) when (error is WireFormatException or JsonException) {
+            return CoreStatus.InvalidMessage;
+        } catch {
+            return CoreStatus.InternalError;
+        } finally {
+            CryptographicOperations.ZeroMemory(body);
+        }
+    }
+
+    /// Receives only the opaque choice. Any fill values go directly to the synchronous native sink.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v2", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChoose(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, int> sink) {
+        if (choice == null || sink == null) return CoreStatus.InvalidArgument;
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+        try {
+            var contextValue = LoginContext(entry.Window, context, length);
+            var choiceId = new Guid(new ReadOnlySpan<byte>(choice, 16), bigEndian: true);
+            var status = entry.Window.Choose(contextValue, choiceId, (_, target, fields, username, secret) => {
+                byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
+                byte[] account = Encoding.UTF8.GetBytes(username);
+                try {
+                    var generated = fields.GeneratedFields?.ToArray() ?? [];
+                    fixed (byte* form = formId, user = account, password = secret)
+                    fixed (int* newPasswords = generated) {
+                        int delivered = sink(sinkContext, form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
+                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length);
+                        return delivered == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
+                    }
+                } finally {
+                    CryptographicOperations.ZeroMemory(account);
+                }
+            });
+            return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
+        } catch (WireFormatException) {
+            return CoreStatus.InvalidMessage;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// Clears a window session (0), starts navigation (1) or releases it (2).
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_lifecycle_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginLifecycle(ulong handle, int change) {
+        try {
+            if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+            switch (change) {
+                case 0: entry.Window.Clear(); break;
+                case 1: entry.Window.NavigationStarted(); break;
+                case 2:
+                    if (LoginWindows.TryRemove(handle, out entry)) entry.Window.Dispose();
+                    break;
+                default: return CoreStatus.InvalidArgument;
+            }
+            return CoreStatus.Ok;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    #endregion
+
+    #region Actions - Credential context
+
+    private static LoginPageContext LoginContext(HostedLoginWindow window, byte* bytes, nuint length) {
+        if (bytes == null || length is 0 or > 2048) throw new WireFormatException("Invalid host credential context.");
+        var reader = new WireReader(new ReadOnlySpan<byte>(bytes, (int)length).ToArray());
+        Guid pageId = reader.ReadGuid();
+        var frame = new ContentFrame(reader.ReadString(), reader.ReadBool(), reader.ReadString(), reader.ReadString(), reader.ReadInt32(),
+            reader.ReadBool(), reader.ReadDouble(), reader.ReadDouble());
+        bool trusted = reader.ReadBool();
+        reader.EnsureEnd();
+        // Only a host that has checked the active window, origin and scope
+        // calls this lane. Protected Spaces require a separate native receipt.
+        return new(window.WindowId, pageId, frame, IsForeground: true, HasPrivateCredentialChannel: true,
+            PasswordsHandledElsewhere: false, HasTrustedInput: trusted, NoProtectedSpaceGrants);
+    }
+
+    private static void ForgetLoginWindows(ulong app) {
+        foreach (var entry in LoginWindows) {
+            if (entry.Value.App == app && LoginWindows.TryRemove(entry.Key, out var removed)) removed.Window.Dispose();
+        }
+    }
+
+    #endregion
+}

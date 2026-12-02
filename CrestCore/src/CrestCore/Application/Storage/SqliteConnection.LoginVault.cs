@@ -68,11 +68,11 @@ internal sealed partial class SqliteConnection {
             }
         });
 
-    internal bool CanAddLogin(Guid owner) =>
+    internal bool CanAddLogin(Guid owner, int count = 1) =>
         Query("SELECT count(*) FROM vault_record WHERE owner = ?", statement => {
             Bind(statement, 1, Spelling(owner));
             int result = Sqlite.sqlite3_step(statement);
-            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) < LoginVault.MaximumRecordsPerSpace
+            return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) + count <= LoginVault.MaximumRecordsPerSpace
                 : throw Failure(result);
         });
 

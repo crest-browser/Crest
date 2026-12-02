@@ -801,6 +801,15 @@ button {
     --peek-glass-edge: light-dark(var(--crest-material-glass-edge-light), var(--crest-material-glass-edge-dark));
 }
 
+.peek-layer.pulling {
+    pointer-events: none;
+}
+
+.peek-layer.pulling .peek-scrim {
+    pointer-events: none;
+    opacity: 0;
+}
+
 .peek-layer.hidden {
     visibility: hidden;
 }
@@ -927,33 +936,6 @@ button {
     background: var(--crest-flyout);
     box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
-}
-
-.peek-loading {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--crest-flyout);
-}
-
-.peek-loading-status {
-    display: grid;
-    justify-items: center;
-    gap: var(--crest-space-small);
-    color: var(--crest-display-ink);
-    font: var(--crest-type-note);
-}
-
-.peek-spinner {
-    width: 16px;
-    height: 16px;
-    background: conic-gradient(from 20deg, transparent, currentColor);
-    mask:
-        radial-gradient(closest-side, transparent 34%, black 47% 87%, transparent),
-        repeating-conic-gradient(from -9deg, black 0deg 18deg, transparent 18deg 45deg);
-    mask-composite: intersect;
-    animation: settings-spin 0.8s steps(8) infinite;
 }
 
 .peek-card .page-frame {
@@ -3502,6 +3484,7 @@ button.settings-icon-button:hover {
 .link-hover-preview,
 .context-menu,
 .share-source-picker,
+.login-prompt,
 .engine-info-bar {
     --prompt-surface: var(--crest-flyout);
     --prompt-ink: var(--crest-display-ink);
@@ -4148,6 +4131,7 @@ embed.page-frame {
         .peek-stack,
         .peek-card,
         .developer-available,
+        .developer-inspected-page,
         .developer-surface
     ):has(.page-frame-fullscreen) {
     overflow: visible;

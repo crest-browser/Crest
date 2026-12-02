@@ -52,6 +52,7 @@ internal sealed class Page {
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
+    internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
 
     /// Whether another page opened this one: a script's window, a link to a

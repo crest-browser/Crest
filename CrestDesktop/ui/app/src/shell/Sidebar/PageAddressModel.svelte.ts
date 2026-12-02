@@ -13,6 +13,7 @@ import type {
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
+import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -69,6 +70,12 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     public readonly siteControlPage = $derived.by<PageState | null>(() => {
         const page = this.source.page;
         return !this.shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null;
+    });
+
+    /** The address field's action for a deferred password candidate. */
+    public readonly savePassword = $derived.by(() => {
+        if (!this.source.focused || this.shownLocked) return null;
+        return WindowPrompts.of(this.session)?.login.reofferForPage(this.source.page?.id ?? null) ?? null;
     });
 
     /** Whether Site Controls may currently open for this address field, memoized for the popover effect. */
@@ -169,6 +176,10 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     // #endregion
 
     // #region Actions - Controls
+
+    public reofferPassword(): void {
+        if (this.savePassword) WindowPrompts.of(this.session)?.login.choose(this.savePassword.handle);
+    }
 
     /** Activates the address bar via its caller-provided override or by opening the location palette. */
     public activateAddress(): void {

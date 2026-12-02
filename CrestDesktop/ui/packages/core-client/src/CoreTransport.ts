@@ -28,4 +28,4 @@ export interface CoreTransport {
 }
 
 /** `crest_status_t` values the interface acts on (`crest_core.h`, `crest_app.h`). */
-export const CoreStatus = Object.freeze({ ok: 0, rejected: 6 });
+export const CoreStatus = Object.freeze({ ok: 0, empty: 1, rejected: 6 });

@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <optional>
@@ -81,7 +82,6 @@
 #include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/cert/x509_certificate.h"
-#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/redirect_info.h"
@@ -121,20 +121,6 @@ namespace toast_api = ABI::Windows::UI::Notifications;
 
 namespace {
 
-constexpr net::NetworkTrafficAnnotationTag kFilterListAnnotation =
-    net::DefineNetworkTrafficAnnotation("crest_filter_list_download", R"(
-      semantics {
-        sender: "Crest filter lists"
-        description: "Downloads the filter lists ad blocking and Super Copy use, from the addresses Crest's catalog names and the ones the person subscribed to, as the Mac app downloads them."
-        trigger: "When Crest starts, every hour while it runs, and when the person turns on, adds or updates a list."
-        data: "The list's address, and the validators of the copy Crest already holds, so an unchanged list is not sent again."
-        destination: OTHER
-      }
-      policy {
-        cookies_allowed: NO
-        setting: "Ad Blocking's level in Settings: Off asks for no lists but Super Copy's."
-      })");
-
 // The person's own search engine, asked as they type: a request they direct,
 // wherever it goes, which the network's request policy lets reach Google.
 constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
@@ -151,8 +137,7 @@ constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
         setting: "Search suggestions in Settings, and each Space's own choice."
       })");
 
-// The longest list the core keeps (FilterLibrary.MaximumListBytes).
-constexpr int64_t kMaximumFetchBytes = 15 * 1024 * 1024;
+constexpr int64_t kMaximumFetchBytes = 64 * 1024;
 
 // Reads one of the interface's files. A path that leaves the interface's
 // folder answers nothing.
@@ -570,9 +555,13 @@ void DesktopBridge::OnJavascriptAllowed() {
 void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
   receives_addresses_ = false;
+  receives_taskbar_commands_ = false;
+  if (auto* frame = DesktopHost::Get().FrameFor(Window())) frame->SetMaximizeButtonBounds({});
   web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
+  DesktopHost::Get().AnswerLogin(this, {});
+  DesktopHost::Get().ForgetExternalApplication(this);
 }
 
 void DesktopBridge::ObserveWidget(content::RenderWidgetHost* host) {
@@ -600,7 +589,8 @@ void DesktopBridge::RenderWidgetHostDestroyed(content::RenderWidgetHost* host) {
 // its own, and goes only as the page's event.
 void DesktopBridge::OnInputEvent(const content::RenderWidgetHost& host,
                                  const blink::WebInputEvent& event,
-                                 InputEventSource) {
+                                 InputEventSource source) {
+  DesktopHost::Get().ObserveLoginInput(this, event, source);
   if (event.GetType() != blink::WebInputEvent::Type::kMouseWheel || !IsJavascriptAllowed()) return;
   const auto& wheel = static_cast<const blink::WebMouseWheelEvent&>(event);
   if (wheel.has_synthetic_phase || wheel.delta_units != ui::ScrollGranularity::kScrollByPrecisePixel ||
@@ -618,6 +608,21 @@ void DesktopBridge::OnInputEvent(const content::RenderWidgetHost& host,
                          base::Value((wheel.TimeStamp() - base::TimeTicks()).InSecondsF()));
 }
 
+void DesktopBridge::LoginOffer(const std::string& page,
+                               double zoom,
+                               const std::string& redacted_json) {
+  if (IsJavascriptAllowed()) {
+    CallJavascriptFunction("crestLoginOffer", base::Value(page), base::Value(zoom),
+                           base::Value(redacted_json));
+  }
+}
+
+void DesktopBridge::LoginKey(const std::string& action) {
+  if (IsJavascriptAllowed()) {
+    CallJavascriptFunction("crestLoginKey", base::Value(action));
+  }
+}
+
 void DesktopBridge::RegisterMessages() {
   web_ui()->RegisterMessageCallback("crestCore",
                                     base::BindRepeating(&DesktopBridge::OnCall, base::Unretained(this)));
@@ -627,6 +632,12 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   AllowJavascript();
   if (arguments.size() < 2 || !arguments[1].is_string()) return;
   const std::string& op = arguments[1].GetString();
+  if (op == "finishExternalApplication") {
+    const bool accepted = DesktopHost::Get().FinishExternalApplication(
+        this, StringAt(arguments, 2), GURL(StringAt(arguments, 3)));
+    Reply(arguments[0], Text(accepted ? "true" : "false"));
+    return;
+  }
   if (op == "downloadDestination") {
     ResolveDownloadDestination(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3),
                                StringAt(arguments, 4) == "1", StringAt(arguments, 5));
@@ -649,6 +660,50 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     ReadClipboardText(arguments[0].Clone());
     return;
   }
+  static constexpr std::pair<std::string_view, ReaderModeAction> kReaderActions[] = {
+      {"probeReaderMode", ReaderModeAction::kProbe},
+      {"showReaderMode", ReaderModeAction::kShow},
+      {"hideReaderMode", ReaderModeAction::kHide},
+  };
+  const auto* reader = std::ranges::find_if(kReaderActions, [&op](const auto& entry) {
+    return entry.first == op;
+  });
+  if (reader != std::end(kReaderActions)) {
+    DesktopHost::Get().RunReaderMode(
+        this, reader->second, StringAt(arguments, 2), StringAt(arguments, 3),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::Value result) {
+              if (bridge) bridge->Reply(id, Text(base::WriteJson(result).value_or("null")));
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
+  if (op == "managePasswords") {
+    using enum PasswordAction;
+    static constexpr std::pair<std::string_view, PasswordAction> kActions[] = {
+        {"add", kAdd}, {"edit", kEdit}, {"reveal", kReveal}, {"copy", kCopy},
+        {"notes", kNotes}, {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
+    };
+    const auto action = StringAt(arguments, 2);
+    const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {
+      return entry.first == action;
+    });
+    if (match == std::end(kActions) || password_action_pending_) {
+      Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    password_action_pending_ = true;
+    DesktopHost::Get().ManageLogins(
+        this, match->second, StringAt(arguments, 3),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
+              if (!bridge) return;
+              bridge->password_action_pending_ = false;
+              bridge->Reply(id, {status, {}});
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "updateReport") {
     UpdateReport(arguments[0].Clone());
     return;
@@ -657,9 +712,16 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     SessionRecovery(arguments[0].Clone());
     return;
   }
+  if (op == "checkFilterLists") {
+    DesktopHost::Get().CheckFilterLists(base::BindOnce(
+        [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
+          if (bridge && bridge->IsJavascriptAllowed()) bridge->Reply(id, {status, {}});
+        },
+        weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "fetchText") {
-    FetchText(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4),
-              StringAt(arguments, 5));
+    FetchText(arguments[0].Clone(), StringAt(arguments, 2));
     return;
   }
   if (op == "showWebToast") {
@@ -703,7 +765,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     return;
   }
   if (op == "verifyOwner") {
-    VerifyOwner(arguments[0].Clone(), StringAt(arguments, 2));
+    VerifyOwner(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4));
     return;
   }
   if (op == "defaultBrowser") {
@@ -811,12 +873,23 @@ void DesktopBridge::UpdateProgress(int64_t received, int64_t total) {
                          base::Value(static_cast<double>(total)));
 }
 
-void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
+void DesktopBridge::VerifyOwner(base::Value id, std::string reason,
+                                std::string space, std::string request) {
+  auto& host = DesktopHost::Get();
+  const bool unlocks_vault = !space.empty() || !request.empty();
+  if (unlocks_vault) {
+    const auto name = host.LoginUnlockName(Window(), space, request);
+    if (!name) {
+      AnswerOwner(std::move(id), "unavailable");
+      return;
+    }
+    reason = "Unlock " + *name + " to use its passwords in Crest.";
+  }
   using ABI::Windows::Foundation::IAsyncOperation;
   using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
   // The prompt belongs to the window that asks, so it stands over it and the
   // window waits for it, as the Mac's sheet does.
-  DesktopFrame* frame = DesktopHost::Get().FrameFor(Window());
+  DesktopFrame* frame = host.FrameFor(Window());
   HWND window = frame && frame->widget() ? views::HWNDForWidget(frame->widget()) : nullptr;
   Microsoft::WRL::ComPtr<IUserConsentVerifierInterop> verifier;
   HRESULT result = window ? base::win::GetActivationFactory<
@@ -834,12 +907,15 @@ void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
     result = base::win::PostAsyncHandlers(
         verification.Get(),
         base::BindOnce(
-            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, UserConsentVerificationResult answer) {
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, bool unlocks_vault,
+               std::string space, std::string request, UserConsentVerificationResult answer) {
               if (!bridge) return;
               using enum ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
               switch (answer) {
                 case UserConsentVerificationResult_Verified:
-                  bridge->AnswerOwner(std::move(id), "verified");
+                  bridge->AnswerOwner(std::move(id),
+                      !unlocks_vault || DesktopHost::Get().AttestLoginUnlock(bridge->Window(), space, request)
+                          ? "verified" : "canceled");
                   return;
                 case UserConsentVerificationResult_Canceled:
                 case UserConsentVerificationResult_RetriesExhausted:
@@ -852,7 +928,7 @@ void DesktopBridge::VerifyOwner(base::Value id, const std::string& reason) {
                   bridge->AnswerOwner(std::move(id), "unavailable");
               }
             },
-            bridge, id.Clone()),
+            bridge, id.Clone(), unlocks_vault, std::move(space), std::move(request)),
         base::BindOnce(
             [](base::WeakPtr<DesktopBridge> bridge, base::Value id, HRESULT) {
               if (bridge) bridge->AnswerOwner(std::move(id), "unavailable");
@@ -992,15 +1068,26 @@ void DesktopBridge::ChooseFolder(base::Value id, const std::string& title, const
 }
 
 void DesktopBridge::ReadClipboardText(base::Value id) {
-  ui::Clipboard::GetForCurrentThread()->ReadText(
+  if (HasProtectedPasswordClipboard()) {
+    Reply(id, Text("{\"text\":\"\"}"));
+    return;
+  }
+  auto* clipboard = ui::Clipboard::GetForCurrentThread();
+  const auto sequence = clipboard->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste);
+  clipboard->ReadText(
       ui::ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::u16string text) {
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id,
+             ui::ClipboardSequenceNumberToken sequence, std::u16string text) {
             if (!bridge) return;
+            if (HasProtectedPasswordClipboard() ||
+                ui::Clipboard::GetForCurrentThread()->GetSequenceNumber(ui::ClipboardBuffer::kCopyPaste) != sequence) {
+              text.clear();
+            }
             bridge->Reply(id, Text(base::WriteJson(base::DictValue().Set("text", base::UTF16ToUTF8(text)))
                                        .value_or("{}")));
           },
-          weak_factory_.GetWeakPtr(), std::move(id)));
+          weak_factory_.GetWeakPtr(), std::move(id), sequence));
 }
 
 void DesktopBridge::UpdateReport(base::Value id) {
@@ -1192,14 +1279,9 @@ DesktopBridge::Fetch::Fetch(Fetch&&) = default;
 DesktopBridge::Fetch& DesktopBridge::Fetch::operator=(Fetch&&) = default;
 DesktopBridge::Fetch::~Fetch() = default;
 
-void DesktopBridge::FetchText(base::Value id,
-                              const std::string& address,
-                              const std::string& entity_tag,
-                              const std::string& last_modified,
-                              const std::string& purpose) {
+void DesktopBridge::FetchText(base::Value id, const std::string& address) {
   const GURL url(address);
-  const bool suggestions = purpose == "searchSuggestions";
-  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) || (!suggestions && purpose != "filterList")) {
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
     Reply(id, {CREST_INVALID_ARGUMENT, {}});
     return;
   }
@@ -1207,13 +1289,10 @@ void DesktopBridge::FetchText(base::Value id,
   request->url = url;
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   request->load_flags = net::LOAD_DISABLE_CACHE;
-  if (!entity_tag.empty()) request->headers.SetHeader(net::HttpRequestHeaders::kIfNoneMatch, entity_tag);
-  if (!last_modified.empty()) request->headers.SetHeader(net::HttpRequestHeaders::kIfModifiedSince, last_modified);
   const int fetch = next_fetch_++;
   Fetch& entry = fetches_[fetch];
   entry.id = std::move(id);
-  entry.loader = network::SimpleURLLoader::Create(
-      std::move(request), suggestions ? kSearchSuggestionsAnnotation : kFilterListAnnotation);
+  entry.loader = network::SimpleURLLoader::Create(std::move(request), kSearchSuggestionsAnnotation);
   entry.loader->SetOnRedirectCallback(
       base::BindRepeating(&DesktopBridge::FetchRedirected, weak_factory_.GetWeakPtr(), fetch));
   entry.loader->DownloadToTempFile(g_browser_process->shared_url_loader_factory().get(),
@@ -1286,8 +1365,10 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     // follows its swipes by them rather than by the page's wheel events.
     hello.Set("wheelPhases", true);
     if (DesktopFrame* frame = host.FrameFor(Window())) {
+      hello.Set("passwordManagement", frame->kind() == WindowKind::kBrowser && host.LoginManagementEnabled());
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
+      hello.Set("defersBrowser", frame->defers_browser());
       hello.Set("kind", WindowKindName(frame->kind()));
       if (frame->kind() == WindowKind::kQuick) hello.Set("quick", frame->quick_request());
       if (frame->kind() == WindowKind::kBlank) {
@@ -1297,6 +1378,51 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       }
     }
     return Text(base::WriteJson(hello).value_or("{}"));
+  }
+  if (op == "maximizeButtonBounds") {
+    auto* frame = host.FrameFor(Window());
+    if (!frame || frame->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+    if (arguments.size() == 2) {
+      frame->SetMaximizeButtonBounds({});
+      return {CREST_OK, {}};
+    }
+    double x, y, width, height;
+    if (arguments.size() != 6 || !base::StringToDouble(StringAt(arguments, 2), &x) ||
+        !base::StringToDouble(StringAt(arguments, 3), &y) ||
+        !base::StringToDouble(StringAt(arguments, 4), &width) ||
+        !base::StringToDouble(StringAt(arguments, 5), &height) ||
+        !std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
+        x < 0 || y < 0 || width <= 0 || height <= 0) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    const gfx::Rect bounds(base::ClampRound(x), base::ClampRound(y),
+                           base::ClampRound(width), base::ClampRound(height));
+    frame->SetMaximizeButtonBounds(bounds);
+    return {CREST_OK, {}};
+  }
+  if (op == "taskbarProgress") {
+    auto* frame = host.FrameFor(Window());
+    const auto transferring = StringAt(arguments, 2);
+    const auto fraction = StringAt(arguments, 3);
+    double progress = 0;
+    if (!frame || frame->finishing() || (transferring != "0" && transferring != "1") ||
+        (!fraction.empty() && (!base::StringToDouble(fraction, &progress) || !std::isfinite(progress)))) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    frame->SetDownloadProgress(transferring == "1", fraction.empty()
+        ? std::nullopt : std::optional(base::ClampRound(std::clamp(progress, 0.0, 1.0) * 100)));
+    return {CREST_OK, {}};
+  }
+  if (op == "taskbarCommands") {
+    auto* frame = host.FrameFor(Window());
+    auto choices = base::JSONReader::ReadList(StringAt(arguments, 2), base::JSON_PARSE_RFC);
+    if (!frame || frame->finishing() || frame->kind() != WindowKind::kBrowser ||
+        !choices || !host.OfferJumpTasks(*choices)) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    receives_taskbar_commands_ = true;
+    host.DeliverJumpTasks();
+    return {CREST_OK, {}};
   }
   if (op == "windowOpens") {
     DesktopFrame* frame = host.FrameFor(Window());
@@ -1335,10 +1461,40 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   }
   if (op == "create") return host.Create(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "dispatch") return host.Dispatch(this, BytesAt(arguments, 2));
+  if (op == "handoffPage") {
+    return host.HandoffPage(this, StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4));
+  }
   if (op == "query") return host.Query(BytesAt(arguments, 2));
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
-  if (op == "request") return host.Request(BytesAt(arguments, 2));
+  if (op == "request") return host.Request(this, BytesAt(arguments, 2));
+  if (op == "installPageBridge") {
+    return host.InstallPageBridge(this, StringAt(arguments, 2), StringAt(arguments, 3));
+  }
+  if (op == "applyPageCosmetics") {
+    return host.ApplyPageCosmetics(this, StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4));
+  }
+  if (op == "pickPageElement") {
+    return host.PickPageElement(this, StringAt(arguments, 2), StringAt(arguments, 3),
+                                StringAt(arguments, 4), StringAt(arguments, 5));
+  }
+  if (op == "listPasswords") {
+    return host.ListLogins(this, StringAt(arguments, 2), StringAt(arguments, 3));
+  }
+  if (op == "answerLogin") {
+    return host.AnswerLogin(this, StringAt(arguments, 2));
+  }
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
+  if (op == "inspectorSurface") return Text(host.InspectorSurface(this, StringAt(arguments, 2)));
+  if (op == "sidePanelForPage") {
+    return Text(base::WriteJson(host.SidePanelForPage(this, StringAt(arguments, 2))).value_or("null"));
+  }
+  if (op == "openSidePanel") {
+    return Text(host.OpenSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3)) ? "true" : "false");
+  }
+  if (op == "closeSidePanel") {
+    host.CloseSidePanel(this, StringAt(arguments, 2), StringAt(arguments, 3));
+    return {CREST_OK, {}};
+  }
   if (op == "pageZoom") {
     const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
     return Text(factor ? base::NumberToString(*factor) : "null");
@@ -1366,6 +1522,10 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     const auto* edit = std::ranges::find_if(kEdits, [&command](const auto& entry) { return entry.first == command; });
     content::WebContents* contents = host.PageShownBy(this, StringAt(arguments, 3));
     if (edit == std::end(kEdits) || !contents) return {CREST_INVALID_ARGUMENT, {}};
+    if ((edit->second == &content::WebContents::Cut ||
+         edit->second == &content::WebContents::Copy) && host.HasFilledLogin(*contents)) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
     (contents->*(edit->second))();
     return {CREST_OK, {}};
   }
@@ -1479,6 +1639,46 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         return {CREST_INVALID_ARGUMENT, {}};
       }
       host.OpenBlankWindow(space, profile);
+    } else if (frame && (action == "locateTabDrop" || action == "openTabDrop")) {
+      const bool opens = action == "openTabDrop";
+      const size_t point_index = opens ? 5 : 3;
+      const auto read_point = [&arguments](size_t index) -> std::optional<gfx::Point> {
+        int x, y;
+        if (!base::StringToInt(StringAt(arguments, index), &x) ||
+            !base::StringToInt(StringAt(arguments, index + 1), &y) ||
+            x < -65536 || x > 65536 || y < -65536 || y > 65536) {
+          return std::nullopt;
+        }
+        return gfx::Point(x, y);
+      };
+      const auto point = read_point(point_index);
+      if (!point || frame->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      DesktopFrame* target = nullptr;
+      if (opens) {
+        const auto anchor = read_point(point_index + 2);
+        const std::string space = StringAt(arguments, 3);
+        const std::string profile = StringAt(arguments, 4);
+        if (!anchor || !base::Uuid::ParseCaseInsensitive(space).is_valid() ||
+            !base::Uuid::ParseCaseInsensitive(profile).is_valid()) {
+          return {CREST_INVALID_ARGUMENT, {}};
+        }
+        target = host.OpenTabDropWindow(*frame, space, profile, *point, *anchor);
+        if (!target) return {CREST_INVALID_ARGUMENT, {}};
+      } else {
+        auto location = host.LocateTabDrop(*frame, *point);
+        if (!location) return {CREST_INVALID_ARGUMENT, {}};
+        target = *location;
+      }
+      base::DictValue answer;
+      if (target) answer.Set("window", target->window());
+      return Text(base::WriteJson(answer).value_or("{}"));
+    } else if (frame && action == "linkPullPreference") {
+      frame->SetLinkPullPreference(StringAt(arguments, 3) == "true");
+    } else if (frame && action == "discardTabDrop") {
+      auto* target = host.FrameFor(saved);
+      if (!target || target->tab_drop_source() != frame->window())
+        return {CREST_INVALID_ARGUMENT, {}};
+      target->Finish();
     } else if (action == "private") {
       const std::string url = StringAt(arguments, 3);
       host.OpenPrivateWindow(url.empty() ? std::nullopt : std::make_optional(url));
@@ -1489,6 +1689,14 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       if (!base::JSONReader::ReadDict(request, base::JSON_PARSE_RFC)) return {CREST_INVALID_ARGUMENT, {}};
       DesktopFrame* quick = host.OpenQuickWindow(std::move(request), frame, StringAt(arguments, 4) == "app");
       return Text(base::WriteJson(base::DictValue().Set("window", quick->window())).value_or("{}"));
+    } else if (frame && action == "browserStack") {
+      return Text(base::WriteJson(base::DictValue().Set("stack", host.WindowStack())).value_or("{}"));
+    } else if (frame && frame->defers_browser() && action == "deferredLaunch") {
+      return Text(base::WriteJson(host.DeferredLaunchRequests()).value_or("{}"));
+    } else if (frame && frame->defers_browser() && action == "finishDeferredLaunch") {
+      host.FinishDeferredLaunch(frame);
+    } else if (frame && frame->defers_browser() && action == "showDeferredBrowser") {
+      host.ShowDeferredBrowser(frame);
     } else if (action == "open" && names_free_window) {
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
@@ -1497,6 +1705,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       // With no explicit target, bring this live interface's own frame forward.
       DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
       if (!target || target->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      target->set_tab_drop_source({});
       host.BringForward(target);
     } else if (frame && action == "minimize") {
       frame->widget()->Minimize();
@@ -1567,6 +1776,15 @@ void DesktopBridge::CloseRequested(bool last, base::ListValue stack, base::ListV
                          base::Value(std::move(pages)), base::Value(reason));
 }
 
+void DesktopBridge::OfferExternalApplication(const std::string& request, const std::string& page,
+                                             const GURL& url, const url::Origin& origin) {
+  if (!IsJavascriptAllowed()) return;
+  auto site = base::DictValue().Set("scheme", origin.scheme()).Set("host", origin.host())
+                              .Set("port", origin.port());
+  CallJavascriptFunction("crestExternalApplication", base::Value(request), base::Value(page),
+                         base::Value(url.spec()), base::Value(std::move(site)));
+}
+
 void DesktopBridge::OpenExternal(base::ListValue urls, base::ListValue stack) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestOpenExternal", base::Value(std::move(urls)), base::Value(std::move(stack)));
@@ -1612,6 +1830,15 @@ void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
         .Set("width", link_bounds->width()).Set("height", link_bounds->height()));
   }
   CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)), bounds);
+}
+
+void DesktopBridge::LinkPull(base::DictValue report) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestLinkPull", base::Value(std::move(report)));
+}
+
+void DesktopBridge::SidePanelsChanged() {
+  if (IsJavascriptAllowed()) CallJavascriptFunction("crestSidePanelsChanged");
 }
 
 void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {

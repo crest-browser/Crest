@@ -21,6 +21,8 @@ import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQues
 import { ConsentChoice } from "./ConsentChoice.svelte";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
 import { ExtensionRemoval } from "./ExtensionRemoval.svelte";
+import { ExternalApplicationPrompts } from "./ExternalApplicationPrompts.svelte";
+import { LoginPrompts } from "./LoginPrompts.svelte";
 import { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptAnswering } from "./PromptAnswering";
 import type { PromptForm } from "./PromptForm";
@@ -67,9 +69,11 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly choosing: Set<string>;
     private readonly places: PromptPlaces;
     private readonly removal: ExtensionRemoval;
+    private readonly externalApplications: ExternalApplicationPrompts;
 
     /** The questions quitting asks in this window, which the sheet asks before any other. */
     public readonly quitting: QuitQuestions;
+    public readonly login: LoginPrompts;
 
     /** The install review the window shows now, the first in the core's queue, or null. */
     public get review(): ExtensionInstallReview | null {
@@ -89,7 +93,9 @@ export class WindowPrompts implements PromptedQuestions {
     public get sheet(): SheetQuestion | null {
         const removal = this.removal.sheet;
         if (removal && !this.answering.has(removal.key)) return removal;
-        return this.places.sheets.find((question) => !this.answering.has(question.key)) ?? null;
+        return (
+            this.places.sheets.find((question) => !this.answering.has(question.key)) ?? this.externalApplications.sheet
+        );
     }
 
     // #endregion
@@ -97,7 +103,12 @@ export class WindowPrompts implements PromptedQuestions {
     // #region Constructors
 
     /** The prompts of the window open over `session`, whose sheet questions `questions` asks. */
-    public constructor(session: Session, questions: WindowQuestions, downloads: Downloads) {
+    public constructor(
+        session: Session,
+        questions: WindowQuestions,
+        downloads: Downloads,
+        showsPage: (pageId: string) => boolean,
+    ) {
         this.session = session;
         this.downloads = downloads;
         this.fields = new Map();
@@ -110,7 +121,9 @@ export class WindowPrompts implements PromptedQuestions {
             new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
         );
         this.removal = new ExtensionRemoval(session, this);
+        this.externalApplications = new ExternalApplicationPrompts(session, showsPage);
         this.quitting = new QuitQuestions(session);
+        this.login = new LoginPrompts(session);
         WindowPrompts.windows.set(session, this);
         questions.present(this);
         $effect(() => this.follow(this.places));

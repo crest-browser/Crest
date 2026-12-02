@@ -88,10 +88,10 @@ export class RegionSelection {
 
     private point(event: PointerEvent, surface: HTMLElement): SelectionPoint {
         const rect = surface.getBoundingClientRect();
-        return {
-            x: Math.round(Math.min(Math.max(event.clientX - rect.left, 0), rect.width)),
-            y: Math.round(Math.min(Math.max(event.clientY - rect.top, 0), rect.height)),
-        };
+        if (!rect.width || !rect.height) return { x: 0, y: 0 };
+        const x = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+        const y = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
+        return { x: Math.round(x * surface.clientWidth), y: Math.round(y * surface.clientHeight) };
     }
 
     private focus(): (() => void) | undefined {

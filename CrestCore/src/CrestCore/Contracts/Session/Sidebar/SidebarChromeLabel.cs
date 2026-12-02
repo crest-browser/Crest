@@ -182,6 +182,24 @@ public sealed class SidebarChromeLabel {
     public static readonly SidebarChromeLabel FolderActions = new(name: "folderActions", text: "Folder actions");
     public static readonly SidebarChromeLabel GroupActions = new(name: "groupActions", text: "Group actions");
 
+    /// The close button in BrowserExtensionSidePanelCard.
+    public static readonly SidebarChromeLabel CloseSidePanel = new(name: "closeSidePanel", text: "Close Side Panel");
+
+    /// The accessible name of the extension panel card.
+    public static readonly SidebarChromeLabel ExtensionSidePanel = new(name: "extensionSidePanel",
+        text: "Extension side panel: %@");
+
+    /// The separator attached to the panel card.
+    public static readonly SidebarChromeLabel ResizeSidePanel = new(name: "resizeSidePanel", text: "Resize Side Panel");
+
+    /// The notice when the engine cannot open a panel for the current page.
+    public static readonly SidebarChromeLabel SidePanelUnavailable = new(name: "sidePanelUnavailable",
+        text: "This extension's side panel is unavailable on this page.");
+
+    /// The notice for a panel request from a Quick Window, as ChromiumComposition uses.
+    public static readonly SidebarChromeLabel SidePanelNeedsMainWindow = new(name: "sidePanelNeedsMainWindow",
+        text: "Side panels open in the main window. Open this page there to use it.");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -192,7 +210,8 @@ public sealed class SidebarChromeLabel {
         PlayingAudio, MutedAudio, MuteTab, UnmuteTab, SharedTab, SharingTab,
         Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
         SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
-        CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions
+        CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions,
+        CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow
     ];
 
     #endregion

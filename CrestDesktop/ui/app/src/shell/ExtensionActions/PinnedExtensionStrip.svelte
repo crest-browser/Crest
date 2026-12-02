@@ -86,7 +86,7 @@
                 onclick={(event) =>
                     drag.activates(event) &&
                     void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
-                oncontextmenu={(event) => actionMenus.open(event, space, action)}
+                oncontextmenu={(event) => void actionMenus.open(event, space, action, () => pageId)}
             >
                 <ActionArtwork {action} size={16} />
             </button>

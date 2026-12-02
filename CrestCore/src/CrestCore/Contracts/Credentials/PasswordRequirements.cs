@@ -43,14 +43,38 @@ public sealed record PasswordRequirements(int? MinLength, int? MaxLength, string
     /// asks for it and the site allows it, and otherwise random characters
     /// from what the site allows, of the default length or the nearest the
     /// site permits.
-    internal StrongPasswordRecipe Recipe(PasswordStyle style) {
-        var rules = Read(Rules);
+    internal StrongPasswordRecipe Recipe(PasswordStyle style) => RecipeFor([this], style);
+
+    /// How to compose one password accepted by every target field.
+    internal static StrongPasswordRecipe RecipeFor(IReadOnlyList<PasswordRequirements> fields, PasswordStyle style) {
+        var required = new List<HashSet<char>>();
+        HashSet<char>? allowed = null;
+        int? shortest = null, longest = null, maxConsecutive = null;
+        foreach (var field in fields) {
+            var reading = Read(field.Rules);
+            required.AddRange(reading.Required);
+            if (reading.Allowed is { } characters) {
+                if (allowed is null) allowed = characters;
+                else allowed.IntersectWith(characters);
+            }
+            shortest = Larger(shortest, Larger(field.MinLength, reading.MinLength));
+            longest = Smaller(longest, Smaller(field.MaxLength, reading.MaxLength));
+            maxConsecutive = Smaller(maxConsecutive, reading.MaxConsecutive);
+        }
+        if (allowed is not null) {
+            if (allowed.Count == 0) throw new Rejected(Unmakeable);
+            foreach (var set in required) {
+                set.IntersectWith(allowed);
+                if (set.Count == 0) throw new Rejected(Unmakeable);
+            }
+        }
+        var rules = new ReadRules(required, allowed, shortest, longest, maxConsecutive);
         var recipe = Composed(rules, style);
-        string? symbols = rules.Allowed is { } allowed ? new string([.. allowed.Where(character => !char.IsAsciiLetterOrDigit(character))
+        string? symbols = allowed is not null ? new string([.. allowed.Where(character => !char.IsAsciiLetterOrDigit(character))
             .Order()]) : null;
         return recipe with {
-            SiteMinLength = Larger(MinLength, rules.MinLength),
-            SiteMaxLength = Smaller(MaxLength, rules.MaxLength),
+            SiteMinLength = shortest,
+            SiteMaxLength = longest,
             SiteSymbols = symbols,
             HasRandomAlternative = recipe.Separator.Length > 0 && symbols is not ""
         };
@@ -60,10 +84,9 @@ public sealed record PasswordRequirements(int? MinLength, int? MaxLength, string
 
     private static int? Smaller(int? first, int? second) => first is null ? second : second is null ? first : Math.Min(first.Value, second.Value);
 
-    private StrongPasswordRecipe Composed(ReadRules rules, PasswordStyle style) {
-        int shortest = Math.Max(MinLength ?? 0, rules.MinLength ?? 0);
-        int longest = Math.Min(StrongPasswordRecipe.MaximumLength,
-            Math.Min(MaxLength ?? StrongPasswordRecipe.MaximumLength, rules.MaxLength ?? StrongPasswordRecipe.MaximumLength));
+    private static StrongPasswordRecipe Composed(ReadRules rules, PasswordStyle style) {
+        int shortest = Math.Max(0, rules.MinLength ?? 0);
+        int longest = Math.Min(StrongPasswordRecipe.MaximumLength, rules.MaxLength ?? StrongPasswordRecipe.MaximumLength);
         // A length Crest can't make, or one the site contradicts, is refused
         // rather than bent below the site's own minimum.
         if (longest < StrongPasswordRecipe.ShortestLength || shortest > longest) throw new Rejected(Unmakeable);

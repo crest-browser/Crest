@@ -25,6 +25,7 @@ import {
     SpaceWell,
     TabPlacement,
     TextFormat,
+    WindowToReopen,
     WireReader,
 } from "@crest/contracts";
 import {
@@ -51,6 +52,8 @@ import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailure
 import { PageFullscreen } from "../shell/PageFullscreen";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { ExternalApplicationPrompts } from "../shell/prompts/ExternalApplicationPrompts.svelte";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
@@ -62,6 +65,7 @@ import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
 import type { QuickWindowRequest } from "./QuickWindowRequest";
 import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
+import { QuickWindowSidePanels } from "./QuickWindowSidePanels";
 import { QuickWindowStill } from "./QuickWindowStill.svelte";
 import { TransientActivityClock } from "./TransientActivityClock";
 
@@ -105,6 +109,7 @@ export class QuickWindowModel {
     public readonly extensionPopups: WindowExtensionPopups;
     public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
+    public readonly questions: WindowQuestions;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -273,6 +278,8 @@ export class QuickWindowModel {
         if (!request || !shell) throw new Error("A Quick Window opens only inside Crest, with what it shows.");
         this.session = session;
         this.shareSources = new WindowShareSources(session);
+        this.questions = new WindowQuestions(session);
+        this.questions.present(new ExternalApplicationPrompts(session, (pageId) => this.pageId === pageId));
         this.request = request;
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);
@@ -316,14 +323,17 @@ export class QuickWindowModel {
         const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
             this.closeRequested(reason);
         this.shell.onCloseRequested = closeRequested;
+        const sidePanels = new QuickWindowSidePanels();
         this.shell.onPresentation = (bytes) => {
             const presentation = readEnginePresentation(new WireReader(bytes));
             this.reader.respond(presentation);
             this.notifications.respond(presentation);
             this.shareSources.respond(presentation);
+            sidePanels.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
             DeveloperCaptures.shared.respond(presentation);
+            DeveloperTools.of(this.session).respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();
@@ -374,7 +384,8 @@ export class QuickWindowModel {
 
     /** Opens the window's own page, which loads what the person asked for, or starts in its address when empty. */
     private async openOwnPage(): Promise<void> {
-        const { core, workspaceId, windowId, shellWindowId } = this.session;
+        const { core, workspaceId, shellWindowId } = this.session;
+        const { windowId } = this.request;
         const restoresPage = core.state.pages.has(shellWindowId);
         this.ownedPageId = shellWindowId;
         try {
@@ -486,12 +497,13 @@ export class QuickWindowModel {
         const pageId = this.pageId;
         if (!pageId || this.promoting || this.closing) return;
         this.promoting = true;
-        const { core, windowId } = this.session;
-        const workspaceId = this.request.workspaceId;
+        const { core, workspaceId } = this.session;
         const url = this.page?.live.url ?? null;
         try {
             await this.still.hold(pageId, this.pageHost);
             if (this.closing) return;
+            const windowId = await this.browserForPromotion();
+            if (!windowId || this.closing) return;
             await core.send(
                 PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
             );
@@ -521,6 +533,36 @@ export class QuickWindowModel {
                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
             }
         }
+    }
+
+    /** Finds or opens the browser window that will show a standalone Quick Window's new tab. */
+    private async browserForPromotion(): Promise<string | null> {
+        const { core } = this.session;
+        const { windowId } = this.request;
+        if (windowId && core.state.windows.has(windowId)) return windowId;
+        if (this.request.isPrivate) return null;
+        const stack = await this.shell.browserWindowStack();
+        const target = await core.query(WindowToReopen({ windowIds: stack.map((id) => id.toLowerCase()) }));
+        if (!target.opensWindow) return target.windowId;
+        const opened = await this.shell.reopenWindow(target.windowId);
+        return opened.status === CoreStatus.ok ? this.waitForBrowser(target.windowId) : null;
+    }
+
+    private async waitForBrowser(windowId: string): Promise<string | null> {
+        const { state } = this.session.core;
+        return new Promise((resolve) => {
+            const finish = (found: string | null): void => {
+                stop();
+                clearTimeout(timeout);
+                resolve(found);
+            };
+            const found = (): void => {
+                if (state.windows.has(windowId)) finish(windowId);
+            };
+            const stop = state.subscribe(found);
+            const timeout = setTimeout(() => finish(null), QuickWindowModel.handoffTimeout);
+            found();
+        });
     }
 
     private async moveToTab(

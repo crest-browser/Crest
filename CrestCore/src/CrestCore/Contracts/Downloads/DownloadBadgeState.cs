@@ -69,7 +69,7 @@ public sealed record DownloadBadgeState(
     /// How far the transferring downloads are together, to the nearest
     /// hundredth, or null while none transfers or any lacks a known total size.
     /// Matches `Sequence<DownloadState>.notificationProgress`.
-    private static double? AggregateProgress(IReadOnlyList<DownloadState> items) {
+    internal static double? AggregateProgress(IEnumerable<DownloadState> items) {
         var transferring = items.Where(download => download.Phase.IsTransferring).Select(download => download.Telemetry).ToList();
         if (transferring.Count == 0 || transferring.Any(telemetry => telemetry.TotalBytes is null)) return null;
         double total = transferring.Sum(telemetry => (double)telemetry.TotalBytes!.Value);

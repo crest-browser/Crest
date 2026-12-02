@@ -25,6 +25,7 @@
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/window.h"
@@ -251,12 +252,14 @@ class PendingMenu : public content::WebContentsObserver {
               content::WebContents* contents,
               std::unique_ptr<RenderViewContextMenuBase> menu,
               DesktopBridge* bridge,
+              content::WeakDocumentPtr document,
               std::string page,
               base::DictValue params)
       : WebContentsObserver(contents),
         token_(token),
         menu_(std::move(menu)),
         bridge_(bridge),
+        document_(std::move(document)),
         page_(std::move(page)),
         params_(std::move(params)) {}
   PendingMenu(const PendingMenu&) = delete;
@@ -288,7 +291,9 @@ class PendingMenu : public content::WebContentsObserver {
           model == rows_[row].model && model->IsVisibleAt(index) && model->IsEnabledAt(index) &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SEPARATOR &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SUBMENU) {
-        model->ActivatedAt(index, 0);
+        if (Allowed(model->GetCommandIdAt(index))) {
+          model->ActivatedAt(index, 0);
+        }
       }
     }
     // The command may have closed the page. The model's own MenuWillClose
@@ -313,6 +318,21 @@ class PendingMenu : public content::WebContentsObserver {
 
   // The menu's own model, which only its toolkit's Show reaches mutably.
   ui::SimpleMenuModel* Model() { return const_cast<ui::SimpleMenuModel*>(&menu_->menu_model()); }
+
+  bool Allowed(int command) const {
+    DesktopHost& host = DesktopHost::Get();
+    if (command == IDC_CONTENT_CONTEXT_COPY || command == IDC_CONTENT_CONTEXT_CUT) {
+      return !host.HasFilledLogin(*web_contents());
+    }
+    if (command == IDC_CONTENT_CONTEXT_INSPECTELEMENT ||
+        command == IDC_CONTENT_CONTEXT_INSPECTBACKGROUNDPAGE) {
+      auto* source = document_.AsRenderFrameHostIfValid();
+      return source && source->IsActive() &&
+             source->GetMainFrame() == web_contents()->GetPrimaryMainFrame() &&
+             host.CanOpenInspector(bridge_, *web_contents());
+    }
+    return true;
+  }
 
   void SendWhenFilled() {
     if (AwaitsSuggestions(*Model()) && base::TimeTicks::Now() < deadline_) {
@@ -347,7 +367,7 @@ class PendingMenu : public content::WebContentsObserver {
       row.Set("kind", KindName(type));
       if (type != ui::MenuModel::TYPE_SEPARATOR) {
         row.Set("title", base::UTF16ToUTF8(title));
-        row.Set("enabled", model->IsEnabledAt(index));
+        row.Set("enabled", model->IsEnabledAt(index) && Allowed(command_id));
         row.Set("checked", model->IsItemCheckedAt(index));
         ui::Accelerator accelerator;
         if (model->GetAcceleratorAt(index, &accelerator)) {
@@ -368,6 +388,7 @@ class PendingMenu : public content::WebContentsObserver {
   const int token_;
   std::unique_ptr<RenderViewContextMenuBase> menu_;
   raw_ptr<DesktopBridge> bridge_;
+  const content::WeakDocumentPtr document_;
   const std::string page_;
   base::DictValue params_;
   std::vector<Row> rows_;
@@ -395,7 +416,9 @@ void CloseShowing() {
 
 // What the interface hears of where a menu was opened, at `point` in the
 // interface, and of what it was opened on.
-base::DictValue Describe(const content::ContextMenuParams& params, const gfx::Point& point) {
+base::DictValue Describe(const content::ContextMenuParams& params,
+                         const gfx::Point& point,
+                         bool filled_login) {
   base::DictValue described;
   described.Set("x", point.x());
   described.Set("y", point.y());
@@ -405,9 +428,9 @@ base::DictValue Describe(const content::ContextMenuParams& params, const gfx::Po
   described.Set("srcUrl", params.src_url.is_valid() ? params.src_url.spec() : std::string());
   described.Set("mediaType", MediaTypeName(params.media_type));
   described.Set("hasImageContents", params.has_image_contents);
-  described.Set("selectionText", base::UTF16ToUTF8(params.selection_text));
+  described.Set("selectionText", filled_login ? std::string() : base::UTF16ToUTF8(params.selection_text));
   described.Set("isEditable", params.is_editable);
-  described.Set("misspelledWord", base::UTF16ToUTF8(params.misspelled_word));
+  described.Set("misspelledWord", filled_login ? std::string() : base::UTF16ToUTF8(params.misspelled_word));
   described.Set("pageUrl", params.page_url.is_valid() ? params.page_url.spec() : std::string());
   described.Set("frameUrl", params.frame_url.is_valid() ? params.frame_url.spec() : std::string());
   return described;
@@ -437,12 +460,15 @@ bool PresentPageMenu(content::WebContents* contents, std::unique_ptr<RenderViewC
     }
   }
   views::View::ConvertPointFromScreen(frame->web_view(), &point);
-  base::DictValue described = Describe(params, point);
-  described.Set("isMainFrame", menu->GetRenderFrameHost() == contents->GetPrimaryMainFrame());
+  base::DictValue described = Describe(params, point, host.HasFilledLogin(*contents));
+  auto* source = menu->GetRenderFrameHost();
+  described.Set("isMainFrame", source == contents->GetPrimaryMainFrame());
 
   static int tokens = 0;
-  Showing() = std::make_unique<PendingMenu>(++tokens, contents, std::move(menu), bridge,
-                                            base::ToLowerASCII(page->key()), std::move(described));
+  Showing() = std::make_unique<PendingMenu>(
+      ++tokens, contents, std::move(menu), bridge,
+      source ? source->GetWeakDocumentPtr() : content::WeakDocumentPtr(),
+      base::ToLowerASCII(page->key()), std::move(described));
   Showing()->Show();
   return true;
 }

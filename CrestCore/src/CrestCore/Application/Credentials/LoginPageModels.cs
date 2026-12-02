@@ -10,10 +10,17 @@ namespace CrestCore.Application;
 public sealed record LoginSuggestion(Guid Handle, string Label, string AccountHint);
 
 /// The choices for one field offer at its canonical origin.
-public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion> Suggestions);
+public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion> Suggestions) {
+    #region Variables
 
-/// A submitted first login that the person may choose to keep.
-public sealed record LoginSaveOffer(Guid Handle, string Origin, string AccountHint, Guid SpaceId, string SpaceLabel);
+    internal string SpaceLabel { get; init; } = "";
+    internal bool GeneratesPassword { get; init; }
+
+    #endregion
+}
+
+/// A submitted login that the person may choose to save or update.
+public sealed record LoginSaveOffer(Guid Handle, string Origin, string AccountHint, Guid SpaceId, string SpaceLabel, bool Updates);
 
 /// Facts the native host attests from the live engine and application window.
 /// A frame ID must identify a specific document. The credential channel is
@@ -25,7 +32,9 @@ internal sealed record LoginPageContext(Guid WindowId, Guid PageId, ContentFrame
 
 internal sealed record LoginFormTarget(string FormId, int ReadingId);
 
-internal sealed record LoginFillFields(int? Username, int Password);
+internal sealed record LoginFillFields(int? Username, int Password, IReadOnlyList<int>? GeneratedFields = null);
+
+internal sealed record LoginGenerationFields(IReadOnlyList<PasswordRequirements> Requirements, IReadOnlyList<int> Fields);
 
 /// Supplies a value from the authenticated native submission's current reading.
 internal delegate ReadOnlySpan<byte> SubmittedLoginValue(int field);

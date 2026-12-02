@@ -1,12 +1,24 @@
 import { SvelteMap } from "svelte/reactivity";
 
-import type { CommandPageFacts, PageArea, SelectDeveloperViewport } from "@crest/contracts";
+import {
+    type CommandPageFacts,
+    EnginePresentationResponder,
+    type InspectorClosed,
+    type InspectorLayoutChanged,
+    type InspectorPanel,
+    type PageArea,
+    type SavePortraitCapture,
+    type SelectDeveloperViewport,
+} from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
+import { PageExportFormat } from "../PageExportFormat";
+import { PageExports } from "../PageExports";
 import { DeveloperCaptures } from "./DeveloperCaptures";
 import type { DeveloperPageModel } from "./DeveloperPageModel.svelte";
 import { DeveloperPageState } from "./DeveloperPageState.svelte";
+import { PortraitCapture } from "./PortraitCapture";
 
 // #region Types
 
@@ -15,7 +27,7 @@ type DeveloperPageFacts = Pick<CommandPageFacts, "canCapture" | "hasDeveloperVie
 // #endregion
 
 /** The window's developer tools and the transient presentation each live page remembers. */
-export class DeveloperTools {
+export class DeveloperTools extends EnginePresentationResponder {
     // #region Static Variables
 
     private static readonly windows = new WeakMap<Session, DeveloperTools>();
@@ -37,6 +49,7 @@ export class DeveloperTools {
     // #region Constructors
 
     private constructor(session: Session) {
+        super();
         this.session = session;
         session.core.state.subscribe(() => this.removeClosedPages());
     }
@@ -92,6 +105,19 @@ export class DeveloperTools {
         this.shown.get(action.pageId)?.selectViewport(action.preset);
     }
 
+    public inspect(pageId: string, panel: InspectorPanel | null): void {
+        void this.state(pageId).inspect(this.session.core, pageId, panel);
+    }
+
+    public override inspectorLayoutChanged(report: InspectorLayoutChanged): void {
+        const state = this.retained.get(report.pageId);
+        if (state) state.inspectorRevision++;
+    }
+
+    public override inspectorClosed(report: InspectorClosed): void {
+        this.retained.get(report.pageId)?.inspectorClosed();
+    }
+
     private removeClosedPages(): void {
         for (const pageId of this.retained.keys()) {
             if (!this.session.core.state.pages.has(pageId)) this.retained.delete(pageId);
@@ -101,6 +127,36 @@ export class DeveloperTools {
     // #endregion
 
     // #region Actions - Images
+
+    public async copyFullPage(pageId: string): Promise<void> {
+        const { core, shell } = this.session;
+        if (!shell?.canCopyImage || !this.shown.get(pageId)?.isCurrent) return;
+        try {
+            await shell.copyImage(PageExports.shared.export(core, pageId, PageExportFormat.png.exportFormat));
+            WindowNotices.shared.post({ message: "Full Page Capture Copied", symbol: "camera" });
+        } catch {
+            WindowNotices.shared.postFailure("Couldn’t Capture Full Page");
+        }
+    }
+
+    public async savePortrait(action: SavePortraitCapture): Promise<void> {
+        const { core, shell } = this.session;
+        const { pageId, width } = action;
+        const page = core.state.pages.get(pageId);
+        if (!shell || !page || !this.shown.get(pageId)?.isCurrent) return;
+        const format = PageExportFormat.png;
+        const name = format.suggestedName(page.live);
+        try {
+            const pageImage = await PageExports.shared.export(core, pageId, format.exportFormat, width);
+            const portrait = await PortraitCapture.frame(pageImage, width);
+            if (!this.shown.get(pageId)?.isCurrent) return;
+            const saved = await shell.saveFile(name, format.description, format.pathExtension, portrait);
+            if (saved.saved) WindowNotices.shared.post({ message: "Portrait Capture Saved", symbol: "camera" });
+            if (!saved.saved && saved.path !== null) WindowNotices.shared.postFailure(format.failureSummary);
+        } catch {
+            WindowNotices.shared.postFailure(format.failureSummary);
+        }
+    }
 
     public async captureRegion(pageId: string, area: PageArea): Promise<void> {
         const { core, shell } = this.session;

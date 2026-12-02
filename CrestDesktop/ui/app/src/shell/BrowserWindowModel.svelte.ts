@@ -22,6 +22,7 @@ import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { WindowPageMenus } from "./ContextMenu/WindowPageMenus.svelte";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
 import { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
@@ -58,6 +59,7 @@ import { WindowLinkHover } from "./WindowLinkHover.svelte";
 import { WindowPagePictures } from "./WindowPagePictures.svelte";
 import { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 import { WindowPeek } from "./WindowPeek.svelte";
+import { WindowPictureInPicture } from "./WindowPictureInPicture.svelte";
 import { WindowShortcuts } from "./WindowShortcuts.svelte";
 import { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -117,6 +119,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** The bars the engine raised over the window's pages. */
     public readonly infoBars: WindowInfoBars;
+    public readonly extensionPanels: WindowExtensionPanels;
     public readonly shareSources: WindowShareSources;
 
     /** The find sessions owned by this window. */
@@ -264,6 +267,7 @@ export class BrowserWindowModel implements CardHost {
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
+        new WindowPictureInPicture(projection);
         const pageZoom = new PageZoom(opened, {
             get livePageIds() {
                 const pageId = windowPeek.commandPageId;
@@ -271,7 +275,12 @@ export class BrowserWindowModel implements CardHost {
             },
         });
         const reader = new WindowReaderMode(opened, projection);
-        new WindowPrompts(opened, windowQuestions, downloads);
+        new WindowPrompts(
+            opened,
+            windowQuestions,
+            downloads,
+            (pageId) => projection.livePageIds.has(pageId) || windowPeek.commandPageId === pageId,
+        );
         const extensionPopups = new WindowExtensionPopups(opened, {
             get space() {
                 return contents.space;
@@ -280,6 +289,7 @@ export class BrowserWindowModel implements CardHost {
                 return windowPeek.commandPageId ?? contents.page?.id ?? null;
             },
         });
+        this.extensionPanels = new WindowExtensionPanels(opened, contents);
         const commandContext = new WindowCommandContext(
             opened,
             contents,
@@ -345,6 +355,7 @@ export class BrowserWindowModel implements CardHost {
             peek: windowPeek,
             downloads,
             extensions: ExtensionStore.shared,
+            extensionPanels: this.extensionPanels,
             extensionPopups,
             clipboard,
             clearUndo,
@@ -380,6 +391,7 @@ export class BrowserWindowModel implements CardHost {
         new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
             processFailures,
             infoBars,
+            this.extensionPanels,
             reader,
             this.shareSources,
         ]);

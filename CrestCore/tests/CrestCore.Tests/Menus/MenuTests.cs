@@ -509,9 +509,13 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(TabMenuAction.StopSharing, tab);
             Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
             Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(windows));
-            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
-            Assert.Empty(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium, "reader",
-                ExtensionMenuAction.OpenSidePanel)));
+            Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
+            Assert.Equal(new OpenExtensionSidePanel(windows.Space, "reader"),
+                Assert.Single(PlatformActionsIn(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium,
+                    "reader", ExtensionMenuAction.OpenSidePanel)))));
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel,
+                Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
+                    windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);

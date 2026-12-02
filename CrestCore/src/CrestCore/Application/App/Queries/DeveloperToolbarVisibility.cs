@@ -12,11 +12,15 @@ public sealed record DeveloperToolbarVisibility(bool AutomaticallyShows, bool? O
     internal DeveloperToolbarReading Read(DevicePlatform platform) {
         bool automatic = AutomaticallyShows && new LocalDevelopmentAddress(Scheme, Host).IsLocal;
         return new(IsAutomatic: automatic, IsVisible: Override ?? (HasViewport || automatic),
-            InspectorActions: DeveloperToolsMenu.InspectorActions(platform));
+            InspectorControls: DeveloperToolsMenu.InspectorControls(platform), CaptureControl: DeveloperCaptureMenu.Control(platform));
     }
 
     #endregion
 }
 
 /// The status shown in Site Settings and whether the page presents the toolbar.
-public sealed record DeveloperToolbarReading(bool IsAutomatic, bool IsVisible, IReadOnlyList<SiteControlAction> InspectorActions);
+public sealed record DeveloperToolbarReading(bool IsAutomatic, bool IsVisible, IReadOnlyList<DeveloperInspectorControl> InspectorControls,
+    DeveloperCaptureControl? CaptureControl);
+
+/// A toolbar action and the inspector panel it selects.
+public sealed record DeveloperInspectorControl(SiteControlAction Action, InspectorPanel Panel);

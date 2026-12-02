@@ -4,8 +4,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// Validates the fields of BrowserDeveloperCustomViewportFields against the preview surface.
-public sealed record CustomDeveloperViewport(string Width, string Height, DeveloperViewportSize Available)
+/// Validates the fields of BrowserDeveloperCustomViewportFields as CSS pixel dimensions.
+public sealed record CustomDeveloperViewport(string Width, string Height)
     : Query<CustomDeveloperViewportReading> {
     #region Actions - Answering
 
@@ -16,7 +16,7 @@ public sealed record CustomDeveloperViewport(string Width, string Height, Develo
             || !int.TryParse(Height, NumberStyles.Integer, CultureInfo.InvariantCulture, out var height))
             return null;
         var size = new DeveloperViewportSize(width, height);
-        return size.IsValid && size.Fits(Available) ? size : null;
+        return size.IsValid ? size : null;
     }
 
     #endregion

@@ -58,6 +58,33 @@ public sealed partial class BrowserContractsTests {
     private static Rejection Refusal(CrestApp app, Intent intent) => Assert.Throws<Rejected>(() => app.Send(intent)).Rejection;
 
     [Fact]
+    public void ADesktopHandoffPublishesOnlyWhileTheSourceStillOwnsThePageAndTheDestinationShowsItsTab() {
+        var session = SavedSession().Document["session"]!;
+        var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var destination = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenWindow(destination, workspace, Saved: false, space, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, space, tab, source));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        app.Send(new ShowTab(destination, space, tab));
+        app.CheckShownPageHandoff(page, source, destination);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, null));
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CommitShownPageHandoff(page, source, destination)).Rejection);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, tab));
+        var changes = app.CommitShownPageHandoff(page, source, destination);
+        Assert.Contains(changes, change => change is PageChanged { Page: var moved } && moved.Id == page && moved.WindowId == destination);
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CheckShownPageHandoff(page, source, destination)).Rejection);
+    }
+
+    [Fact]
     public void APageOpensOnTheDefaultEngineGoesLiveWhenCreatedAndIsGoneOnceReleased() {
         var session = TwoSpaceSession();
         var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));

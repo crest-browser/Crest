@@ -53,6 +53,9 @@ internal sealed class PromptRules {
     /// denial to dismiss its request. The core's own rule.
     internal bool HonorsOneTimeDenials { get; }
 
+    /// Whether the host offers external-application navigation through the core's question.
+    internal bool HandlesExternalApplications { get; }
+
     #endregion
 
     #region Constructors
@@ -63,12 +66,14 @@ internal sealed class PromptRules {
         bool answersOnlyThroughWindows,
         bool describesPermissionDismissal,
         bool showsFullPermissionOrigins,
-        bool honorsOneTimeDenials) {
+        bool honorsOneTimeDenials,
+        bool handlesExternalApplications) {
         RefusesStrandedPagePrompts = refusesStrandedPagePrompts;
         AnswersOnlyThroughWindows = answersOnlyThroughWindows;
         DescribesPermissionDismissal = describesPermissionDismissal;
         ShowsFullPermissionOrigins = showsFullPermissionOrigins;
         HonorsOneTimeDenials = honorsOneTimeDenials;
+        HandlesExternalApplications = handlesExternalApplications;
     }
 
     #endregion

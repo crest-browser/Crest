@@ -58,18 +58,18 @@ internal sealed partial class FilterLibrary {
     /// is compiled. uBlock's scriptlets share state through a
     /// `scriptletGlobals` object their runner declares, so the script declares
     /// it too, in a function of its own that keeps their names off the page.
-    public string Scriptlets(string url) {
+    public string Scriptlets(string url, bool protectedPage = false) {
         ArgumentNullException.ThrowIfNull(url);
-        var script = Reading(current => current?.ResourcesFor(url).InjectedScript ?? "");
+        var script = Reading(current => current?.ResourcesFor(url).InjectedScript ?? "", protectedPage);
         return script.Length == 0 ? "" : $"(function () {{\nconst scriptletGlobals = {{}};\n{script}\n}})();\n";
     }
 
     /// What `use` answers from the engine in force, which a rebuild that
     /// replaces it meanwhile frees only after `use` is done.
-    private T Reading<T>(Func<ContentFilter?, T> use) {
+    private T Reading<T>(Func<ContentFilter?, T> use, bool protectedPage = false) {
         ContentFilter? current;
         lock (gate) {
-            current = engine;
+            current = protectedPage ? protectedScriptlets : engine;
             engineReaders++;
         }
         try {
@@ -89,6 +89,7 @@ internal sealed partial class FilterLibrary {
     /// stopped library compiles nothing.
     private void RebuildEngine() {
         var chosen = preferences();
+        RebuildProtectedScriptlets(chosen);
         string key;
         List<(string Name, string Digest)> inputs;
         lock (gate) {
@@ -159,10 +160,7 @@ internal sealed partial class FilterLibrary {
                 // A filter for lists no longer wanted is not put in force.
                 if (built is not null && (key == wanted.Key || key == wanted.WithoutResources)) {
                     slot?.Install(built);
-                    if (engine is not null) {
-                        if (engineReaders == 0) engine.Dispose();
-                        else retiredEngines.Add(engine);
-                    }
+                    Retire(engine);
                     engine = built;
                     engineKey = key;
                 } else {
