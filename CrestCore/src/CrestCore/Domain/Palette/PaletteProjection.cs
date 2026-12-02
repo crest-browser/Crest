@@ -79,9 +79,9 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     /// Binds a command move to the memory the host sends after executing it.
     internal PaletteCommandMove Command(PaletteRow row, RememberPalettePick? remember) => new(row.Command!, remember);
 
-    /// Names the same Settings destination the catalog supplied.
+    /// Opens the settings link the text spelled, else the page the catalog supplied.
     internal PaletteSettingsMove Settings(PaletteRow row, RememberPalettePick? remember) =>
-        new(SettingsDestination.Named(row.SettingsPage)!, remember);
+        new(SettingsLink.Read(row.Address) ?? new(SettingsDestination.Named(row.SettingsPage), Section: null, Item: null), remember);
 
     /// Offers the platform's Space transition with the commit it will send.
     internal PaletteSpaceMove Space(PaletteRow row, RememberPalettePick? remember) {

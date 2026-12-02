@@ -191,6 +191,12 @@ extension ExternalLocalDocument {
     }
 }
 
+extension ExternalSettingsLink {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension ExternalWebLink {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -425,6 +431,12 @@ extension SettingsCatalog {
         case .enginesChanged: true
         default: false
         }
+    }
+}
+
+extension SettingsLinkAddress {
+    func isRefreshed(by change: Change) -> Bool {
+        false
     }
 }
 
@@ -2614,6 +2626,7 @@ enum MenuChoice: Equatable, Sendable {
     case selectionMenuChoice(SelectionMenuChoice)
     case selectionToFolderChoice(SelectionToFolderChoice)
     case selectionToSpaceChoice(SelectionToSpaceChoice)
+    case settingsRowMenuChoice(SettingsRowMenuChoice)
     case setupSpaceMenuChoice(SetupSpaceMenuChoice)
     case shortcutMenuChoice(ShortcutMenuChoice)
     case shortcutPreferenceChoice(ShortcutPreferenceChoice)
@@ -2809,6 +2822,7 @@ enum PlatformAction: Sendable {
     case openPrivateWindow(OpenPrivateWindow)
     case openQuickWindow(OpenQuickWindow)
     case openSettings(OpenSettings)
+    case openSettingsLink(OpenSettingsLink)
     case openSpaceAppearance(OpenSpaceAppearance)
     case openWebLink(OpenWebLink)
     case performStandardMenuAction(PerformStandardMenuAction)
@@ -2904,6 +2918,7 @@ protocol PlatformActionPerformer {
     func openPrivateWindow(_ value: OpenPrivateWindow)
     func openQuickWindow(_ value: OpenQuickWindow)
     func openSettings(_ value: OpenSettings)
+    func openSettingsLink(_ value: OpenSettingsLink)
     func openSpaceAppearance(_ value: OpenSpaceAppearance)
     func openWebLink(_ value: OpenWebLink)
     func performStandardMenuAction(_ value: PerformStandardMenuAction)
@@ -2999,6 +3014,7 @@ extension PlatformAction {
         case .openPrivateWindow(let value): performer.openPrivateWindow(value)
         case .openQuickWindow(let value): performer.openQuickWindow(value)
         case .openSettings(let value): performer.openSettings(value)
+        case .openSettingsLink(let value): performer.openSettingsLink(value)
         case .openSpaceAppearance(let value): performer.openSpaceAppearance(value)
         case .openWebLink(let value): performer.openWebLink(value)
         case .performStandardMenuAction(let value): performer.performStandardMenuAction(value)
@@ -7041,6 +7057,12 @@ struct ExternalLocalDocument: Query, Equatable, Sendable {
     let facts: LocalDocumentFacts
 }
 
+struct ExternalSettingsLink: Query, Equatable, Sendable {
+    typealias Answer = SettingsLinkVerdict
+
+    let address: String?
+}
+
 struct ExternalWebLink: Query, Equatable, Sendable {
     typealias Answer = ExternalAddressVerdict
 
@@ -9072,6 +9094,10 @@ struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
 struct OpenSettings: Equatable, Sendable {
 }
 
+struct OpenSettingsLink: Equatable, Sendable {
+    let link: SettingsLink
+}
+
 struct OpenSetup: Intent, Equatable, Sendable {
     let entry: SetupEntry
 }
@@ -9882,7 +9908,7 @@ struct PaletteSettingsAlias: Equatable, Sendable {
 }
 
 struct PaletteSettingsMove: Equatable, Sendable {
-    let destination: SettingsDestination
+    let link: SettingsLink
     let remember: RememberPalettePick?
 }
 
@@ -11632,8 +11658,32 @@ struct SettingsImmediateCommit: Sendable {
     let intent: any Intent
 }
 
+struct SettingsLink: Equatable, Sendable {
+    static let host: String = "preferences"
+
+    let destination: SettingsDestination?
+    let section: SettingsSection?
+    let item: SettingsItem?
+}
+
+struct SettingsLinkAddress: Query, Equatable, Sendable {
+    typealias Answer = SettingsLinkAddressAnswer
+
+    let destination: SettingsDestination
+    let section: SettingsSection
+    let item: SettingsItem
+}
+
+struct SettingsLinkAddressAnswer: Equatable, Sendable {
+    let address: String
+}
+
 struct SettingsLinkControl: Sendable {
     let open: SettingsCommit
+}
+
+struct SettingsLinkVerdict: Equatable, Sendable {
+    let link: SettingsLink?
 }
 
 struct SettingsMenuControl: Sendable {
@@ -11688,6 +11738,21 @@ struct SettingsRow: Sendable {
     let control: SettingsControl
     let note: String?
     let reset: SettingsCommit?
+}
+
+struct SettingsRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let destination: SettingsDestination
+    let section: SettingsSection
+    let item: SettingsItem
+}
+
+struct SettingsRowMenuChoice: Equatable, Sendable {
+    let destination: SettingsDestination
+    let section: SettingsSection
+    let item: SettingsItem
+    let action: SettingsRowMenuAction
 }
 
 struct SettingsSegmentedControl: Sendable {
@@ -29831,6 +29896,7 @@ struct MenuLabel: Hashable, Sendable {
         text: LocalizedStringResource("Bring All to Front")
     )
     static let quitCrest = MenuLabel(tag: 151, name: "quitCrest", text: LocalizedStringResource("Quit Crest"))
+    static let copyLink = MenuLabel(tag: 152, name: "copyLink", text: LocalizedStringResource("Copy Link"))
 
     static let all: [MenuLabel] = [
         stopSharing,
@@ -29984,7 +30050,8 @@ struct MenuLabel: Hashable, Sendable {
         maximize,
         restore,
         bringAllToFront,
-        quitCrest
+        quitCrest,
+        copyLink
     ]
 
     static func named(_ name: String?) -> MenuLabel? {
@@ -37790,6 +37857,49 @@ struct SettingsLabel: Hashable, Sendable {
         init(name: String, text: LocalizedStringResource) {
             self.name = name
             self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SettingsRowMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `perform`.
+struct SettingsRowMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol)
+    }
+
+    static let copyLink = SettingsRowMenuAction(tag: 0, name: "copyLink", label: MenuLabel.copyLink, symbol: "link")
+
+    static let all: [SettingsRowMenuAction] = [copyLink]
+
+    static func named(_ name: String?) -> SettingsRowMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsRowMenuAction, rhs: SettingsRowMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+
+        init(name: String, label: MenuLabel, symbol: String) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
         }
     }
 }

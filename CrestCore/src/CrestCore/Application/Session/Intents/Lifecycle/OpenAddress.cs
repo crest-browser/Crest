@@ -9,15 +9,30 @@ namespace CrestCore.Contracts;
 /// where the app's preferences put a new tab, as `OpenTab` places one, saved
 /// with a saved folder it joins. The
 /// window shows the tab either way. Refused as `NavigateTab` and `OpenTab`
-/// refuse.
+/// refuse. A settings link (`SettingsLink`) opens no tab: the window that
+/// asked opens Settings there.
 public sealed record OpenAddress(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, string Address, bool PlacesAsNewTab = false)
     : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) {
+        if (SettingsLink.Read(Address) is { } link) {
+            changes.Publish(new PlatformActionRequested(WindowId, new OpenSettingsLink(link)));
+            return;
+        }
+        base.Commit(app, changes);
+    }
+
+    #endregion
+
     #region Actions - Session
 
     /// Opens an address for the window that asked: a Start Page it shows in
     /// the Space takes the address, and otherwise a new tab opens it after the
-    /// tab it shows. The window shows the tab either way.
+    /// tab it shows. The window shows the tab either way. A settings link
+    /// changes nothing.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
+        if (SettingsLink.Read(Address) is not null) return null;
         var space = workspace.Editable(turn.Basis, SpaceId);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id) is { } shownId ? space.Tabs.FirstOrDefault(tab => tab.Id == shownId) : null;

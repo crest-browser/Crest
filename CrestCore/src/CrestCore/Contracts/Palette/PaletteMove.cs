@@ -20,10 +20,10 @@ public sealed record PaletteSpaceMove(Guid SpaceId, CommitPalettePick Commit) : 
 /// `Remember`: The memory to send after acceptance.
 public sealed record PaletteCommandMove(ShortcutCommand Command, RememberPalettePick? Remember) : PaletteMove;
 
-/// Opens a page in the host’s Settings presenter.
-/// `Destination`: The Settings page to show.
+/// Opens the host’s Settings presenter where a link points.
+/// `Link`: The place in Settings to show; a link without a page opens Settings at its default.
 /// `Remember`: The memory to send after opening.
-public sealed record PaletteSettingsMove(SettingsDestination Destination, RememberPalettePick? Remember) : PaletteMove;
+public sealed record PaletteSettingsMove(SettingsLink Link, RememberPalettePick? Remember) : PaletteMove;
 
 /// Copies a literal calculator answer.
 /// `Text`: The answer to copy.
