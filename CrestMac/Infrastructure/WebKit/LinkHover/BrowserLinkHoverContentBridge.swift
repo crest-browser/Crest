@@ -2,25 +2,10 @@ import WebKit
 
 @MainActor
 enum BrowserLinkHoverContentBridge {
+    // MARK: - Static Variables
+
     static let name = "crestLinkHover"
     static let world = WKContentWorld.world(name: "com.pauldavis.crest.link-hover")
-
-    static func install(in controller: WKUserContentController) {
-        // A popup shares this controller. Route by the sending web view rather
-        // than retaining the opener, so either page may close independently.
-        controller.add(
-            BrowserScriptMessageProxy { message in
-                (message.webView as? BrowserDesktopWebView)?.linkHover?.receive(message)
-            },
-            contentWorld: world,
-            name: name
-        )
-        controller.addUserScript(
-            WKUserScript(
-                source: source, injectionTime: .atDocumentStart,
-                forMainFrameOnly: false, in: world
-            ))
-    }
 
     static let validation = #"""
         return globalThis.__crestLinkHover?.validate(documentID, sequence, href) === true;
@@ -136,4 +121,23 @@ enum BrowserLinkHoverContentBridge {
           addEventListener("resize", () => { update(null); schedule(); }, options);
         })();
         """#
+
+    // MARK: - Actions - Installation
+
+    static func install(in controller: WKUserContentController) {
+        // A popup shares this controller. Route by the sending web view rather
+        // than retaining the opener, so either page may close independently.
+        controller.add(
+            BrowserScriptMessageProxy { message in
+                (message.webView as? BrowserDesktopWebView)?.linkHover?.receive(message)
+            },
+            contentWorld: world,
+            name: name
+        )
+        controller.addUserScript(
+            WKUserScript(
+                source: source, injectionTime: .atDocumentStart,
+                forMainFrameOnly: false, in: world
+            ))
+    }
 }

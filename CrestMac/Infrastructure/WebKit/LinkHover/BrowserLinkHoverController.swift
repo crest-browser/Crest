@@ -8,6 +8,8 @@ import WebKit
 @Observable
 @MainActor
 final class BrowserLinkHoverController {
+    // MARK: - Variables
+
     private(set) var destination: BrowserLinkHoverDestination?
     private(set) var isExpanded = false
     private(set) var heldModifiers: ShortcutModifiers = []
@@ -28,6 +30,20 @@ final class BrowserLinkHoverController {
     @ObservationIgnored private var isNavigating = false
     @ObservationIgnored private var retireSource: (() -> Void)?
 
+    private var canPresent: Bool {
+        guard !isNavigating, let contentView, let presentationHost,
+            contentView.superview === presentationHost, !contentView.isHiddenOrHasHiddenAncestor,
+            let window = contentView.window, window.isKeyWindow, NSApp.isActive,
+            window.attachedSheet == nil, !BrowserMenuTrackingMonitor.shared.isTracking,
+            let content = window.contentView
+        else { return false }
+        let point = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        guard let hit = content.hitTest(point) else { return false }
+        return hit === contentView || hit.isDescendant(of: contentView)
+    }
+
+    // MARK: - Initializers
+
     init(webView: WKWebView) {
         self.webView = webView
         contentView = webView
@@ -43,6 +59,8 @@ final class BrowserLinkHoverController {
         if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
         if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
     }
+
+    // MARK: - Actions - Hosting
 
     func attach(to host: NSView) {
         guard presentationHost !== host else { return }
@@ -82,6 +100,8 @@ final class BrowserLinkHoverController {
         windowObserver = nil
     }
 
+    // MARK: - Actions - Navigation
+
     func beginNavigation() {
         isNavigating = true
         invalidate()
@@ -105,6 +125,8 @@ final class BrowserLinkHoverController {
         state.invalidate()
         publish()
     }
+
+    // MARK: - Actions - Reports
 
     func receive(_ message: WKScriptMessage) {
         guard message.webView === webView,
@@ -226,17 +248,7 @@ final class BrowserLinkHoverController {
         return result as? Bool == true
     }
 
-    private var canPresent: Bool {
-        guard !isNavigating, let contentView, let presentationHost,
-            contentView.superview === presentationHost, !contentView.isHiddenOrHasHiddenAncestor,
-            let window = contentView.window, window.isKeyWindow, NSApp.isActive,
-            window.attachedSheet == nil, !BrowserMenuTrackingMonitor.shared.isTracking,
-            let content = window.contentView
-        else { return false }
-        let point = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        guard let hit = content.hitTest(point) else { return false }
-        return hit === contentView || hit.isDescendant(of: contentView)
-    }
+    // MARK: - Actions - Publishing
 
     private func publish() {
         if destination != state.destination { destination = state.destination }

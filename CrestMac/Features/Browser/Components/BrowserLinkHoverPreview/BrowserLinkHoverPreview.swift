@@ -3,12 +3,18 @@ import SwiftUI
 /// Where a link the pointer rests on leads, at the bottom corner of the page
 /// on Crest's flyout surface.
 struct BrowserLinkHoverPreview: View {
+    // MARK: - Static Variables
+
     /// The flyout's corner, a step under the control radius to suit its
     /// single line of small text.
     private static let cornerRadius: CGFloat = 10
 
+    // MARK: - Variables
+
     let hover: BrowserLinkHoverController
     let page: CorePage
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         GeometryReader { geometry in

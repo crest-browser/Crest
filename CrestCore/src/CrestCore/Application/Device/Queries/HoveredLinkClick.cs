@@ -2,6 +2,13 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
+#region Types
+
+/// What clicking a hovered link opens, or null when the preview names nothing.
+public sealed record HoveredLinkClickAnswer(LinkClickOutcome? Outcome);
+
+#endregion
+
 /// What clicking a hovered link opens while `Modifiers` are held. A
 /// Control-click has no outcome, because it opens the link's menu.
 public sealed record HoveredLinkClick(Guid PageId, string Url, bool TopLevel, ShortcutModifiers Modifiers)
