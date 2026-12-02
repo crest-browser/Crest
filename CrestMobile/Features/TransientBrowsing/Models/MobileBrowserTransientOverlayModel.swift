@@ -185,7 +185,7 @@ final class MobileBrowserTransientOverlayModel {
             !wasPromoted,
             let pageLease,
             let page = pageLease.page,
-            let outcome = BrowserTransientPagePromotion(
+            let promoted = BrowserTransientPagePromotion(
                 page: page.corePage,
                 url: page.live.documentURL ?? request.url,
                 destinationAssignment: destinationAssignment,
@@ -201,7 +201,7 @@ final class MobileBrowserTransientOverlayModel {
 
         request.rememberKeeping(page, in: destinationAssignment, preferences: preferences)
         wasPromoted = true
-        if outcome == .openedNewPage {
+        if promoted.outcome == .openedNewPage {
             pageLease.release()
             pages.select()
         }
