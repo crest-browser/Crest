@@ -100,6 +100,22 @@ public sealed partial class BrowserContractsTests {
         JsonNode.Parse(sync.Snapshot.Read())!["records"]!.AsArray().Single(record => record!["id"]!["kind"]!.GetValue<string>() == kind
             && Guid.Parse(record["id"]!["value"]!.GetValue<string>()) == id)!;
 
+    [Theory]
+    [InlineData(int.MinValue, true)]
+    [InlineData(int.MaxValue, false)]
+    public void ASelectionDroppedPastEitherEndOfASplitKeepsItsOrder(int index, bool before) {
+        var f = new BatchSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.Left));
+
+        device.Send(new DropIntoSplit(device.Workspace, window, f.Space, Picking(f.Open, f.Last), f.Left, index));
+
+        Guid[] expected = before ? [f.Open, f.Last, f.Left, f.Right] : [f.Left, f.Right, f.Open, f.Last];
+        var members = device.Authority.Current.Spaces[0].Tabs.Where(tab => tab.SplitGroupId == f.Split);
+        Assert.Equal(expected, members.Select(tab => tab.Id));
+        Assert.Equal(f.Last, device.Tab(window, f.Space));
+    }
+
     [Fact]
     public void DeletingAFolderWithItsContentsArchivesEveryTabInsideItAndLeavesTheRestAlone() {
         var f = new BatchSpace();

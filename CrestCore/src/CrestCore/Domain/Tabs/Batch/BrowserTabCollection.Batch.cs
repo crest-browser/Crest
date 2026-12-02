@@ -71,7 +71,7 @@ public sealed partial class BrowserTabCollection {
         if (size > SplitGroupState.MaximumMembers) throw new Rejected(new SplitLimitReached(SplitGroupState.MaximumMembers));
         List<(Guid Source, Guid Copy)> copies = [];
         List<(Guid Source, Guid Copy)> groupCopies = [];
-        var insertion = index;
+        int? insertion = index is { } requested ? Math.Clamp(requested, 0, existing.Count) : null;
         foreach (var id in selection.MemberIds.Where(id => !existing.Contains(id))) {
             var group = Tab(targetId).SplitGroupId;
             var joined = JoinSplit(id, targetId, insertion, ids, now);
@@ -82,7 +82,7 @@ public sealed partial class BrowserTabCollection {
                 targetId = targetCopy.Copy;
                 if (group is { } copiedFrom) groupCopies.Add((copiedFrom, Tab(targetId).SplitGroupId!.Value));
             }
-            if (insertion is { } slot) insertion = checked(slot + 1);
+            if (insertion is { } slot) insertion = slot + 1;
         }
         foreach (var (source, copy) in groupCopies) CopySplitMetadata(source, copy, now);
         return (shown, copies);

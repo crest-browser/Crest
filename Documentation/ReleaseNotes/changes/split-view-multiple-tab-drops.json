@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "split-view-multiple-tab-drops",
+      "category": "fixed",
+      "message": "Dropping multiple tabs at either end of Split View keeps them in order."
+    }
+  ]
+}
