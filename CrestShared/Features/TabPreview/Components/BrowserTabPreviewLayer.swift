@@ -106,7 +106,7 @@ private struct BrowserTabPreviewCardSlot: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let target = preview.shown {
+            if let target = preview.shown, target.context.isCurrentAndUnlocked {
                 let placement = placement(of: target)
                 card(for: target)
                     .environment(\.browserTabPreviewOpeningTime, openingTime)

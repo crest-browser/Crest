@@ -36,6 +36,14 @@ struct BrowserTabPreviewTarget {
 }
 
 extension BrowserTabPreviewTarget {
+    /// Checks the core again when a held or delayed card is ready to show.
+    @MainActor var canShowContents: Bool {
+        guard context.isCurrentAndUnlocked else { return false }
+        let browser = context.browser
+        let query = CanPreviewSpace(workspaceID: browser.family.workspaceID, spaceID: context.space.id)
+        return (try? browser.core.query(query)) == true
+    }
+
     /// This target where it now sits, held as `held` was, with its menu.
     func held(from held: BrowserTabPreviewTarget) -> BrowserTabPreviewTarget {
         var target = self

@@ -30,6 +30,7 @@ struct BrowserFolderGroupSurface: View {
     private var holdOpensCard: Bool {
         configuration.capabilities.supportsTouch && configuration.capabilities.supportsOrganization
             && !voiceOverEnabled && BrowserDeviceAppearanceStore.shared.previewsFoldersOnHover && preview.isHosted
+            && configuration.context.isCurrentAndUnlocked
     }
 
     var body: some View {

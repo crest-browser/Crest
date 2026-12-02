@@ -1,7 +1,8 @@
 import { type Snippet, untrack } from "svelte";
 
-import type { FolderState, SpaceState, TabState } from "@crest/contracts";
+import { CanPreviewSpace, type FolderState, type SpaceState, type TabState } from "@crest/contracts";
 
+import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { SpecialKey } from "../core/SpecialKey";
 import { Portal } from "../Portal";
 import type { Session } from "../Session";
@@ -37,6 +38,7 @@ export class TabPreviewLayerModel {
     // #region Variables
 
     private readonly sidebar: TabPreviewLayerProps;
+    private readonly access: CoreAnswer<CanPreviewSpace>;
     private lastTyped: number;
     private readonly coverRight: number;
 
@@ -80,7 +82,16 @@ export class TabPreviewLayerModel {
 
     /** Whether the sidebar allows a preview beside its rows. */
     public get enabled(): boolean {
-        return this.sidebar.enabled;
+        return (
+            this.sidebar.enabled &&
+            !this.access.isPending &&
+            !this.access.refusal &&
+            this.access.currentFor(this.previewAccess) === true
+        );
+    }
+
+    private get previewAccess(): CanPreviewSpace {
+        return CanPreviewSpace({ workspaceId: this.sidebar.session.workspaceId, spaceId: this.sidebar.space.id });
     }
 
     /** Whether typing in the window should defer focusing the folder's search field. */
@@ -95,6 +106,7 @@ export class TabPreviewLayerModel {
     /** Follows this sidebar's rows and dismisses previews when the window leaves them. */
     public constructor(sidebar: TabPreviewLayerProps) {
         this.sidebar = sidebar;
+        this.access = new CoreAnswer(sidebar.session, () => this.previewAccess);
         this.lastTyped = -Infinity;
         this.outer = PreviewState.shared;
         this.inner = new PreviewState();
@@ -195,7 +207,7 @@ export class TabPreviewLayerModel {
     private update(): void {
         const { appearance } = this.sidebar.session;
         const current = appearance.current;
-        const enabled = this.sidebar.enabled;
+        const enabled = this.enabled;
         this.outer.appearance = appearance;
         this.inner.appearance = appearance;
         this.outer.enabled = enabled;
