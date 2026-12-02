@@ -209,6 +209,13 @@
     return element;
   };
 
+  // The document a frame element shows, when it is of this document's own
+  // site, which this world can read; null for any other.
+  const sameSiteDocumentOf = (frame) => {
+    if (!(frame instanceof HTMLIFrameElement || frame instanceof HTMLFrameElement)) return null;
+    try { return frame.contentDocument; } catch (_) { return null; }
+  };
+
   // Whether `text` holds one of `values`.
   const holdsAny = (text, values) => typeof text === "string"
     && values.some((value) => typeof value === "string" && value && text.includes(value));
@@ -610,32 +617,48 @@
     // Whether an agent's input now would change what Crest filled for an
     // agent: the focused field is one Crest filled for an agent's sign-in
     // that the person hasn't edited since, or holds one of `passwords`.
+    // A frame of the document's own site that has the focus answers for
+    // its own fields, through its own bridge.
     agentInputReachesFill(passwords) {
       const field = focusedControl();
       if (!field) return false;
       if (agentFills.has(field)) return true;
+      const inner = sameSiteDocumentOf(field);
+      if (inner) {
+        const bridge = inner.defaultView?.__crestCredentialBridge;
+        return bridge ? bridge.agentInputReachesFill(passwords) === true : true;
+      }
       const values = Array.isArray(passwords) ? passwords : [];
       return holdsAny(isControl(field) ? field.value : field.isContentEditable ? field.textContent : null, values);
     },
     // Whether the document shows one of `passwords`: in a field other than
     // a hidden one, a password field's dots included, which tell its
-    // length, in a menu's options, or as text, its shadow roots' included.
+    // length, in a menu's options, or as text, its shadow roots' and its
+    // own site's frames' included.
     showsAgentFill(passwords) {
       const values = Array.isArray(passwords) ? passwords : [];
       if (!values.length) return false;
-      const roots = [document];
-      for (let index = 0; index < roots.length; index++) {
-        for (const node of roots[index].querySelectorAll("*")) {
-          if (node.shadowRoot) roots.push(node.shadowRoot);
-          if (node instanceof HTMLSelectElement) {
-            if (Array.from(node.options).some((option) => holdsAny(option.text, values))) return true;
-          } else if (isControl(node) && node.type !== "hidden" && holdsAny(node.value, values)) {
-            return true;
+      const documents = [document];
+      const shadowRoots = [];
+      for (let index = 0; index < documents.length; index++) {
+        const roots = [documents[index]];
+        for (let next = 0; next < roots.length; next++) {
+          for (const node of roots[next].querySelectorAll("*")) {
+            if (node.shadowRoot) roots.push(node.shadowRoot);
+            const inner = sameSiteDocumentOf(node);
+            if (inner && !documents.includes(inner)) documents.push(inner);
+            if (node instanceof HTMLSelectElement) {
+              if (Array.from(node.options).some((option) => holdsAny(option.text, values))) return true;
+            } else if (isControl(node) && node.type !== "hidden" && holdsAny(node.value, values)) {
+              return true;
+            }
           }
         }
+        shadowRoots.push(...roots.slice(1));
+        const shown = documents[index].body ?? documents[index].documentElement;
+        if (holdsAny(shown?.innerText ?? "", values)) return true;
       }
-      if (holdsAny((document.body ?? document.documentElement)?.innerText ?? "", values)) return true;
-      return roots.slice(1).some((root) => holdsAny(root.textContent, values));
+      return shadowRoots.some((root) => holdsAny(root.textContent, values));
     }
     /*__CREST_TESTING_HOOKS__*/
   });

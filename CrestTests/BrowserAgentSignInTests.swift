@@ -226,7 +226,17 @@ final class BrowserAgentSignInTests: XCTestCase {
         let loaded = page.completedNavigationCount
         page.webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.usernameStepDocument)
         try await waitUntil { page.completedNavigationCount > loaded }
-        // A document that doesn't hold the password may be captured again.
+        // A frame of the page's own site that shows the password keeps the
+        // page from being captured too; once it goes, the page may be
+        // captured again.
+        _ = try await page.webView.callAsyncJavaScript(
+            """
+            const frame = document.createElement('iframe');
+            frame.srcdoc = '<p>' + password + '</p>';
+            await new Promise((loaded) => { frame.onload = loaded; document.body.append(frame); });
+            """, arguments: ["password": Self.password], in: nil, contentWorld: .page)
+        await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
+        _ = try await page.webView.evaluateJavaScript("document.querySelector('iframe').remove()")
         do {
             let screenshot = try XCTUnwrap(BrowserAgentTool.named("screenshot"))
             let shot = try await screenshot.perform(

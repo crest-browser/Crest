@@ -287,7 +287,11 @@ final class BrowserCredentialSession {
         passwords: [String], site: CredentialOrigin?, evaluate: Evaluate?, inMainFrame: EvaluateInMainFrame?
     ) async -> Bool {
         await anyDocument(
-            of: site, answers: "return globalThis.__crestCredentialBridge?.agentInputReachesFill(passwords) === true;",
+            of: site,
+            answers: """
+                const bridge = globalThis.__crestCredentialBridge;
+                return bridge ? bridge.agentInputReachesFill(passwords) === true : null;
+                """,
             arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
     }
 
@@ -299,7 +303,11 @@ final class BrowserCredentialSession {
         passwords: [String], site: CredentialOrigin?, evaluate: Evaluate?, inMainFrame: EvaluateInMainFrame?
     ) async -> Bool {
         await anyDocument(
-            of: site, answers: "return globalThis.__crestCredentialBridge?.showsAgentFill(passwords) === true;",
+            of: site,
+            answers: """
+                const bridge = globalThis.__crestCredentialBridge;
+                return bridge ? bridge.showsAgentFill(passwords) === true : null;
+                """,
             arguments: ["passwords": passwords], evaluate: evaluate, inMainFrame: inMainFrame)
     }
 
@@ -380,9 +388,11 @@ final class BrowserCredentialSession {
     }
 
     /// Whether `body` answers true in the page's main document or another
-    /// document of `site` the bridge reported from, asking them all at once.
-    /// A document that doesn't answer within `agentCheckTimeout` counts as
-    /// one that does, as does a page with none to ask; one that is gone
+    /// document of `site` the bridge reported from, asking them all at once;
+    /// `body` answers null in a document without the bridge. A document
+    /// that doesn't answer within `agentCheckTimeout` counts as one that
+    /// does, as do a main document without the bridge and a page with no
+    /// document to ask; a document the bridge reported from that is gone
     /// counts as one that doesn't.
     private func anyDocument(
         of site: CredentialOrigin?, answers body: String, arguments: [String: Any], evaluate: Evaluate?,
@@ -404,7 +414,7 @@ final class BrowserCredentialSession {
             if let inMainFrame {
                 Task { @MainActor in
                     let answer = (try? await inMainFrame(body, arguments)) as? Bool
-                    self.answer(checkID, yes: answer == true)
+                    self.answer(checkID, yes: answer ?? true)
                 }
             }
             if let evaluate {
