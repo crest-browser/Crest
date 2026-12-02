@@ -45,7 +45,7 @@
     {
       "id": "windows-password-fill-revealed-fields",
       "category": "internal",
-      "message": "Saved and generated passwords fill into fields revealed by a website?s Show password control.",
+      "message": "Saved and generated passwords fill into fields revealed by a website's Show password control.",
       "platforms": ["windows"]
     },
     {
