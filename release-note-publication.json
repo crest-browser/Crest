@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "locked-space-previews",
+    "development": "windows-engine-autofill-surfaces",
     "nightly": "windows-protected-web-inspector"
   }
 }
