@@ -105,7 +105,8 @@ struct AgentToolDefinition: Sendable {
         arguments: [tab], readOnly: true, destructive: false, idempotent: true, openWorld: false)
     static let screenshot = Self(
         name: "screenshot", title: "Take a screenshot",
-        description: "Captures what a tab shows as a PNG, or the whole page, or one element.",
+        description:
+            "Captures what a tab shows as a PNG, or the whole page, or one element. Refuses while the page holds a password Crest filled with fill_credential, in a field or as text.",
         arguments: [
             tab, .boolean("full_page", "Capture the whole page rather than what fits the view."),
             .string("uid", "Capture only this element, by its uid from take_snapshot.", required: false),
@@ -130,7 +131,7 @@ struct AgentToolDefinition: Sendable {
     static let fillCredential = Self(
         name: "fill_credential", title: "Sign in with a saved password",
         description:
-            "Has Crest fill a login the person saved in Crest Passwords into the page's sign-in form, once the person agrees. Give the uid of the form's username or password field from take_snapshot. Crest never gives you the password and answers only whether it filled a login, with the same answer for every reason it can't; submit the form yourself.",
+            "Has Crest fill a login the person saved in Crest Passwords into the page's sign-in form, once the person agrees. Give the uid of the form's username or password field from take_snapshot. Crest never gives you the password and answers only whether it filled a login, with the same answer for every reason it can't; submit the form yourself. Afterwards you can't change the fields Crest filled, though Enter and Tab still work, and no answer or screenshot shows what it filled while the page is open.",
         arguments: [tab, element], readOnly: false, destructive: false, idempotent: false, openWorld: false)
     static let typeText = Self(
         name: "type_text", title: "Type text",
