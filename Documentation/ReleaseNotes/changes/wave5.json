@@ -11,6 +11,12 @@
       "category": "fixed",
       "message": "Links to other apps can show their confirmation prompt again after Crest reloads its interface.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-extension-side-panel-path-updates",
+      "category": "fixed",
+      "message": "Extension side panels close when the extension changes the page they show, so reopening shows the current page.",
+      "platforms": ["windows"]
     }
   ]
 }

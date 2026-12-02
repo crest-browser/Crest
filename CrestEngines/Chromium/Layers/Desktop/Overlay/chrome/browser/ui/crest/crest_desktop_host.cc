@@ -22,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -743,9 +744,19 @@ const char* CloseReasonName(CloseReason reason) {
 // embeds its surface in whichever card row the interface is showing.
 class DesktopHost::SidePanel final : public extensions::ExtensionView,
                                      public extensions::ExtensionHostObserver,
+                                     public extensions::SidePanelService::Observer,
                                      public content::WebContentsObserver {
  public:
+  static GURL ResolveURL(extensions::SidePanelService& service,
+                         const extensions::Extension& extension,
+                         content::WebContents& opener) {
+    const auto options = service.GetOptions(extension, sessions::SessionTabHelper::IdForTab(&opener).id());
+    if (!options.path || options.path->empty() || options.enabled == false) return {};
+    return extension.ResolveExtensionURL(*options.path);
+  }
+
   SidePanel(content::WebContents* opener,
+            extensions::SidePanelService& service,
             std::unique_ptr<extensions::ExtensionViewHost> host,
             std::string extension,
             std::string title,
@@ -763,6 +774,7 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
         [](base::WeakPtr<SidePanel> panel, extensions::ExtensionHost*) {
           if (panel) panel->PostDismissal();
         }, weak_factory_.GetWeakPtr()));
+    observation_.Observe(&service);
     host_->CreateRendererSoon();
   }
 
@@ -772,6 +784,9 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
 
   const std::string& extension() const { return extension_; }
   bool is_dismissing() const { return dismissing_; }
+  bool Shows(const GURL& url) const {
+    return !dismissing_ && host_ && host_->initial_url() == url;
+  }
 
   base::Value Describe(const std::string& page) const {
     return base::Value(base::DictValue()
@@ -798,6 +813,20 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   void OnExtensionHostDestroyed(extensions::ExtensionHost* host) override {
     DCHECK_EQ(host_.get(), host);
     host_.release();
+    PostDismissal();
+  }
+
+  void OnPanelOptionsChanged(const extensions::ExtensionId& extension,
+                             const extensions::api::side_panel::PanelOptions&) override {
+    if (extension != extension_ || !host_ || !host_->extension() || !web_contents()) return;
+    // A default-path change may leave this tab's override intact.
+    if (!Shows(ResolveURL(*observation_.GetSource(), *host_->extension(), *web_contents()))) {
+      PostDismissal();
+    }
+  }
+
+  void OnSidePanelServiceShutdown() override {
+    observation_.Reset();
     PostDismissal();
   }
 
@@ -829,6 +858,8 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   base::RepeatingClosure dismissed_;
   const std::string content_id_;
   bool dismissing_ = false;
+  base::ScopedObservation<extensions::SidePanelService, extensions::SidePanelService::Observer>
+      observation_{this};
   base::WeakPtrFactory<SidePanel> weak_factory_{this};
 };
 
@@ -3084,25 +3115,19 @@ bool DesktopHost::OpenSidePanel(DesktopBridge* sender,
   auto* browser = EngineBinding::Get().Browsers().Holding(contents);
   const auto* extension = browser ? EngineExtensions::SidePanelExtension(contents, extension_id) : nullptr;
   if (!extension) return false;
-  const auto tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
   auto* service = extensions::SidePanelService::Get(browser->GetProfile());
-  const auto options = service->GetOptions(*extension, tab_id);
-  if (!options.path || options.path->empty() || options.enabled == false) return false;
-  const GURL url = extension->ResolveExtensionURL(*options.path);
+  const GURL url = SidePanel::ResolveURL(*service, *extension, *contents);
   if (!url.is_valid() || url.host() != extension_id) return false;
 
   const auto existing = side_panels_.find(page->key());
-  if (existing != side_panels_.end() && !existing->second->is_dismissing() &&
-      existing->second->extension() == extension_id) {
-    return true;
-  }
+  if (existing != side_panels_.end() && existing->second->Shows(url)) return true;
   auto* tab = browser->tab_strip_model()->GetTabForWebContents(contents);
   if (!tab) return false;
   // Resolve the backing Browser through its tab, which may move to a new window.
   auto host = extensions::ExtensionViewHostFactory::CreateSidePanelHost(*extension, url, nullptr, tab);
   if (!host) return false;
   side_panels_[page->key()] = std::make_unique<SidePanel>(
-      contents, std::move(host), extension_id, extension->name(),
+      contents, *service, std::move(host), extension_id, extension->name(),
       base::BindRepeating(&DesktopHost::DismissSidePanel, base::Unretained(this), page->key()));
   SidePanelChanged(*page);
   return true;
