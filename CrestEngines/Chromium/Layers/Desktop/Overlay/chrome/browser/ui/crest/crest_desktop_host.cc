@@ -1815,11 +1815,14 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
-  if (reply.status == CREST_OK) {
-    core_->SetWake(app_, &DesktopHost::Wake, this);
-    if (core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled()))
-      filter_updater_ = std::make_unique<FilterUpdater>(*this);
+  if (reply.status != CREST_OK) return reply;
+  if (!core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled())) {
+    LOG(ERROR) << "The native core could not enable host filter downloads";
+    core_->Destroy(std::exchange(app_, 0));
+    return {CREST_INTERNAL_ERROR, {}};
   }
+  filter_updater_ = std::make_unique<FilterUpdater>(*this);
+  core_->SetWake(app_, &DesktopHost::Wake, this);
   return reply;
 }
 
