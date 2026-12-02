@@ -299,6 +299,85 @@ button {
     --folder-title-lift: black;
 }
 
+/* Material-bearing sidebar controls follow CrestSurfaceTone independently of
+   the Space's banner and the rest of its chrome. */
+.main-chrome .reads-light,
+.main-chrome.reads-light {
+    --space-material-scheme: dark;
+}
+
+.main-chrome .reads-dark,
+.main-chrome.reads-dark {
+    --space-material-scheme: light;
+}
+
+.main-chrome {
+    --window-material-paint: light-dark(var(--window-material-light), var(--window-material-dark));
+    --window-material-fill: var(--window-material-paint);
+}
+
+.main-chrome[data-material-scheme="light"] {
+    --window-material-scheme: light;
+}
+
+.main-chrome[data-material-scheme="dark"] {
+    --window-material-scheme: dark;
+}
+
+/* A forced material color needs a backing tint to keep ink legible over
+   a Space with the opposite color scheme, even at the thinnest setting. */
+.main-chrome[data-material-scheme] {
+    --window-material-fill: color-mix(
+        in srgb,
+        var(--window-material-paint),
+        var(--crest-raised-surface) calc(var(--crest-opacity-selected-tab-paper) * 100%)
+    );
+}
+
+.main-chrome
+    :is(.address-field, .pinned-tile, .extension-strip, .widget-surface, .sidebar-more-tabs-bubble, .split-card:hover),
+.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active),
+.main-chrome
+    :is(
+        .folder-section:hover,
+        .folders-always-visible .folder-section:not(.group),
+        .groups-always-visible .folder-section.group
+    ) {
+    color-scheme: var(--window-material-scheme, var(--space-material-scheme));
+    --fg: var(--crest-display-ink);
+    --fg-secondary: var(--crest-secondary-ink);
+}
+
+.main-chrome :is(.address-field, .pinned-tile, .extension-strip) {
+    --field: var(--window-material-fill);
+}
+
+.main-chrome :is(.sidebar-more-tabs-bubble, .split-card:hover) {
+    background: var(--window-material-fill);
+    color: var(--fg);
+}
+
+.main-chrome .sidebar-more-tabs-bubble {
+    backdrop-filter: var(--window-material-filter);
+}
+
+.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active) .row-selection {
+    background: linear-gradient(var(--selected-tab-fill, var(--surface-selected)) 0 0), var(--window-material-fill);
+}
+
+/* Leave an opaque canvas in place until the system confirms a backdrop. */
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    html:has(.main-chrome[data-native-material="true"]),
+    html:has(.main-chrome[data-native-material="true"]) :is(body, #root) {
+        background: transparent;
+    }
+
+    .main-chrome[data-native-material="true"] .space-banner-window {
+        color-scheme: var(--space-material-scheme);
+        background: var(--window-material-paint);
+    }
+}
+
 /* The sidebar's place, as the Mac's: a column beside the page while docked;
    a card over the page while floating, or off the window's leading edge while
    collapsed, the page filling the window either way. */
@@ -5840,6 +5919,11 @@ embed.page-frame {
 .folder-section {
     position: relative;
     isolation: isolate;
+    --folder-material: color-mix(
+        in srgb,
+        var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%),
+        var(--window-material-fill, transparent)
+    );
 }
 
 .folder-section::before {
@@ -5852,7 +5936,7 @@ embed.page-frame {
         calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall) * var(--section-depth, 0))
     );
     corner-shape: squircle;
-    background: color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: var(--folder-material);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--crest-row-surface-duration) ease-in-out;
@@ -5884,9 +5968,7 @@ embed.page-frame {
 /* Where highlights always show, a hover washes the surface a little more. */
 .folders-always-visible .folder-section:not(.group):hover::before,
 .groups-always-visible .folder-section.group:hover::before {
-    background:
-        linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0),
-        color-mix(in srgb, var(--folder-tint) calc(var(--crest-opacity-folder-wash) * 100%), transparent);
+    background: linear-gradient(rgb(var(--primary-rgb) / var(--crest-opacity-hover)) 0 0), var(--folder-material);
 }
 
 /* A folder's or group's count, its tinted title and its plain icon, each as

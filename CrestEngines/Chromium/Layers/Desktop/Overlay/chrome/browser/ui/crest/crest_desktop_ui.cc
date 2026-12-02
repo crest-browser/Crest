@@ -1706,6 +1706,13 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       base::DictValue answer;
       if (target) answer.Set("window", target->window());
       return Text(base::WriteJson(answer).value_or("{}"));
+    } else if (frame && action == "windowMaterial") {
+      const std::string material = StringAt(arguments, 3);
+      const std::string tone = StringAt(arguments, 4);
+      if ((material != "acrylic" && material != "mica") || (tone != "dark" && tone != "light"))
+        return {CREST_INVALID_ARGUMENT, {}};
+      frame->SetWindowMaterial(material == "acrylic" ? WindowMaterial::kAcrylic : WindowMaterial::kMica,
+                               tone == "dark");
     } else if (frame && action == "linkPullPreference") {
       frame->SetLinkPullPreference(StringAt(arguments, 3) == "true");
     } else if (frame && action == "discardTabDrop") {

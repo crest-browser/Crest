@@ -30,6 +30,7 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly focus = new ShellWindowCommand("focus");
     /** Opens a blank window over a disposable workspace that borrows a Space and its profile. */
     public static readonly openBlank = new ShellWindowCommand("blank");
+    public static readonly material = new ShellWindowCommand("windowMaterial");
     public static readonly linkPullPreference = new ShellWindowCommand("linkPullPreference");
     public static readonly locateTabDrop = new ShellWindowCommand("locateTabDrop");
     public static readonly openTabDrop = new ShellWindowCommand("openTabDrop");
@@ -70,6 +71,7 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.showDeferredBrowser,
         ShellWindowCommand.focus,
         ShellWindowCommand.openBlank,
+        ShellWindowCommand.material,
         ShellWindowCommand.linkPullPreference,
         ShellWindowCommand.locateTabDrop,
         ShellWindowCommand.openTabDrop,

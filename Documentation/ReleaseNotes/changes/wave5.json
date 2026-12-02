@@ -83,6 +83,12 @@
       "category": "fixed",
       "message": "Pressing F7 on a page shows a notice that caret browsing is unavailable.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-sidebar-material-and-color",
+      "category": "improved",
+      "message": "Choose the sidebar's material and color in Appearance. On compatible Windows 11 devices, Crest uses Mica or acrylic behind the window.",
+      "platforms": ["windows"]
     }
   ]
 }

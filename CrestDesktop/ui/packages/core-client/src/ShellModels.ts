@@ -46,6 +46,8 @@ export interface ShellHistorySwipe {
 
 /** The window around the interface, which the interface draws the buttons of. */
 export interface ShellFrame {
+    /** Whether the system is drawing a native backdrop behind the interface. */
+    readonly hasWindowMaterial?: boolean;
     readonly maximized: boolean;
     readonly fullscreen: boolean;
     /** The embedded page filling the window, if a page requested full screen. */

@@ -202,7 +202,7 @@
     .widget-surface {
         border: var(--crest-layout-hairline) solid var(--crest-divider);
         border-radius: var(--sidebar-layer-radius, var(--crest-sidebar-radius-default));
-        background: var(--crest-flyout);
+        background: var(--window-material-fill, var(--crest-flyout));
         color: var(--crest-display-ink);
         box-shadow: var(--crest-elevation-control), var(--crest-elevation-card);
     }

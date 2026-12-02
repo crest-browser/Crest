@@ -37,6 +37,9 @@ class DesktopClientView;
 class EnginePage;
 enum class WindowKind;
 
+// The backdrop the window asks the system to draw under the interface.
+enum class WindowMaterial { kMica, kAcrylic };
+
 // One Crest window on the platforms whose interface Chromium draws: a widget
 // whose whole client area is Crest's interface, which embeds the window's
 // pages itself. The interface draws the title bar too: the system keeps the
@@ -149,6 +152,8 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // The maximize button in interface coordinates, empty when hidden.
   void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // Presents a system backdrop where the OS and its settings allow it.
+  void SetWindowMaterial(WindowMaterial material, bool dark);
   // The aggregate of all active downloads, with no percentage when unknown.
   void SetDownloadProgress(bool transferring, std::optional<int> progress);
   // Closes the window now that the interface has told the core.

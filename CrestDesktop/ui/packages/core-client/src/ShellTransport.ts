@@ -38,6 +38,7 @@ import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
 import { ShellWindowKind } from "./ShellWindowKind";
+import type { ShellWindowMaterial } from "./ShellWindowMaterial";
 
 // #region Types
 
@@ -815,6 +816,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public openBlankWindow(spaceId: string, profileId: string): Promise<CoreReply> {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
+    }
+
+    /** Asks the shell to draw the window's backdrop when the system can. */
+    public async setWindowMaterial(backdrop: ShellWindowMaterial, dark: boolean): Promise<void> {
+        await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.material.name,
+            backdrop.name,
+            dark ? "dark" : "light",
+        ]);
     }
 
     public async setLinkPullPreference(enabled: boolean): Promise<void> {

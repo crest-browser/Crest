@@ -26,4 +26,5 @@ export * from "./ShellUpdateFailure";
 export * from "./ShellUpdateOutcome";
 export * from "./ShellWindowCommand";
 export * from "./ShellWindowKind";
+export * from "./ShellWindowMaterial";
 export * from "./UnreadableReply";

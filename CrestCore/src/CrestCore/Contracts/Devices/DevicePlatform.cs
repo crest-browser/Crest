@@ -402,7 +402,7 @@ public sealed class DevicePlatform {
             supportsWidgets: true,
             usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
-            drawsSurfaceMaterial: false,
+            drawsSurfaceMaterial: true,
             shapesCorners: false,
             holdsToPreviewTabs: false),
         tabs: new TabRules(
