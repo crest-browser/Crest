@@ -16,7 +16,7 @@ public static unsafe partial class Exports {
 
     private delegate int ReceiveHostedLogin(byte* form, nuint formLength, int reading, int userIndex, byte* user, nuint userLength,
         int passwordIndex, byte* password, nuint passwordLength, int* generated, nuint generatedCount, byte* id, byte* owner,
-        long revision);
+        long revision, int fillsCode);
 
     #endregion
 
@@ -96,7 +96,7 @@ public static unsafe partial class Exports {
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, int> sink) {
         if (sink == null) return CoreStatus.InvalidArgument;
         return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
-            passwordIndex, password, passwordLength, generated, generatedCount, _, _, _) => sink(sinkContext, form, formLength,
+            passwordIndex, password, passwordLength, generated, generatedCount, _, _, _, fillsCode) => fillsCode != 0 ? CoreStatus.Empty : sink(sinkContext, form, formLength,
                 reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount));
     }
 
@@ -106,9 +106,20 @@ public static unsafe partial class Exports {
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int> sink) {
         if (sink == null) return CoreStatus.InvalidArgument;
         return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
-            passwordIndex, password, passwordLength, generated, generatedCount, id, owner, revision) => sink(sinkContext, form,
+            passwordIndex, password, passwordLength, generated, generatedCount, id, owner, revision, fillsCode) => fillsCode != 0 ? CoreStatus.Empty : sink(sinkContext, form,
                 formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount,
                 id, owner, revision));
+    }
+
+    /// Delivers one-time codes through the same native-only field sink as logins.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v4", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChooseWithCodes(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int, int> sink) {
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
+            passwordIndex, password, passwordLength, fields, fieldsCount, id, owner, revision, fillsCode) => sink(sinkContext, form,
+                formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, fields, fieldsCount,
+                id, owner, revision, fillsCode));
     }
 
     private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink) {
@@ -121,7 +132,7 @@ public static unsafe partial class Exports {
                 byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
                 byte[] account = Encoding.UTF8.GetBytes(username);
                 try {
-                    var generated = fields.GeneratedFields?.ToArray() ?? [];
+                    var fieldIndices = (fields.CodeFields?.Fields ?? fields.GeneratedFields)?.ToArray() ?? [];
                     byte* id = stackalloc byte[16];
                     byte* owner = stackalloc byte[16];
                     if (revision is not null) {
@@ -129,10 +140,10 @@ public static unsafe partial class Exports {
                         revision.Owner.TryWriteBytes(new Span<byte>(owner, 16), bigEndian: true, out int _);
                     }
                     fixed (byte* form = formId, user = account, password = secret)
-                    fixed (int* newPasswords = generated) {
+                    fixed (int* indices = fieldIndices) {
                         int delivered = sink(form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
-                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length,
-                            revision is null ? null : id, revision is null ? null : owner, revision?.Revision ?? 0);
+                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, indices, (nuint)fieldIndices.Length,
+                            revision is null ? null : id, revision is null ? null : owner, revision?.Revision ?? 0, fields.CodeFields is not null ? 1 : 0);
                         return delivered == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
                     }
                 } finally {

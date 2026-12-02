@@ -259,6 +259,7 @@ export interface ShellSavedLogin {
     readonly concerns: readonly string[];
     readonly additionalSites: readonly string[];
     readonly hasNotes: boolean;
+    readonly hasCode: boolean;
 }
 
 export interface ShellPasswordSpace {

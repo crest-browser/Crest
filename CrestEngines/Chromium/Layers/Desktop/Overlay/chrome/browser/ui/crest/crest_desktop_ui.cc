@@ -763,7 +763,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     using enum PasswordAction;
     static constexpr std::pair<std::string_view, PasswordAction> kActions[] = {
         {"add", kAdd}, {"edit", kEdit}, {"reveal", kReveal}, {"copy", kCopy},
-        {"notes", kNotes}, {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
+        {"notes", kNotes}, {"showCode", kShowCode}, {"remove", kRemove}, {"removeUnreadable", kRemoveUnreadable}, {"move", kMove},
     };
     const auto action = StringAt(arguments, 2);
     const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {

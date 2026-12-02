@@ -5,6 +5,12 @@
       "category": "internal",
       "message": "Added password import with account review and verified CSV export to the Windows development vault.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-password-one-time-codes",
+      "category": "internal",
+      "message": "Added one-time code setup, viewing, copying and form fill to the Windows development vault.",
+      "platforms": ["windows"]
     }
   ]
 }

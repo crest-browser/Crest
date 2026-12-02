@@ -138,6 +138,16 @@
                     >
                         Copy Password
                     </button>
+                    {#if model.canShowCode}
+                        <button
+                            type="button"
+                            class="sheet-button"
+                            disabled={model.busy}
+                            onclick={() => model.perform(model.actions.showCode)}
+                        >
+                            Show Code
+                        </button>
+                    {/if}
                     {#if model.canShowNotes}
                         <button
                             type="button"

@@ -70,7 +70,8 @@ class ProtectedClipboard {
     return format && ::IsClipboardFormatAvailable(format);
   }
 
-  bool Write(HWND owner, std::u16string_view password) {
+  bool Write(HWND owner, std::u16string_view password,
+             base::TimeDelta lifetime = kClipboardLifetime) {
     if (!owner || password.empty() || password.find(u'\0') != std::u16string_view::npos ||
         !::OpenClipboard(owner)) {
       return false;
@@ -87,7 +88,7 @@ class ProtectedClipboard {
                              password.size() * sizeof(char16_t), sizeof(char16_t));
     if (written) {
       copy_ = copy;
-      timer_.Start(FROM_HERE, kClipboardLifetime, this, &ProtectedClipboard::Clear);
+      timer_.Start(FROM_HERE, lifetime, this, &ProtectedClipboard::Clear);
     } else if (opened) {
       ::EmptyClipboard();
       copy_.reset();
@@ -254,6 +255,7 @@ PanelLabels Labels(PasswordAction action) {
     case PasswordAction::kEdit: return {u"Edit Password", u"Continue", true, true};
     case PasswordAction::kReveal: return {u"Reveal Password", u"Reveal", false, true};
     case PasswordAction::kCompareImport: return {u"View Passwords", u"Reveal", false, true};
+    case PasswordAction::kShowCode: return {u"Code", u"Show Code", false, true};
     case PasswordAction::kNotes: return {u"Notes", u"Show Notes", false, true};
     case PasswordAction::kCopy: return {u"Copy Password", u"Copy", false, true};
     case PasswordAction::kRemove: return {u"Delete Selected Passwords?", u"Delete", false, false};
@@ -306,6 +308,10 @@ class PasswordPanel final : public views::DialogDelegate,
       notes_ = Multiline(editor_, u"Notes");
       editor_->SetVisible(false);
     }
+    if (core_->HasLoginCodes()) {
+      if (action_ == PasswordAction::kEdit) BuildCodeEditor();
+      if (action_ == PasswordAction::kShowCode) BuildCodeViewer(contents.get());
+    }
     if (action_ == PasswordAction::kNotes) {
       notes_ = Multiline(contents.get(), u"Notes");
       notes_->SetReadOnly(true);
@@ -353,6 +359,10 @@ class PasswordPanel final : public views::DialogDelegate,
       return true;
     }
     if (authorized_ && password_) {
+      if (setting_up_code_) {
+        ReadCodeInput();
+        return false;
+      }
       return Save(login);
     }
     if (pending_ || authorized_) {
@@ -429,7 +439,7 @@ class PasswordPanel final : public views::DialogDelegate,
     std::string annotation = base::UTF16ToUTF8(notes_->GetText());
     const auto status = core_->SaveLogin(login, selection_, base::UTF16ToUTF8(site_->GetText()),
                                         base::UTF16ToUTF8(username_->GetText()), secret, annotation,
-                                        base::UTF16ToUTF8(additional_sites_->GetText()));
+                                        base::UTF16ToUTF8(additional_sites_->GetText()), code_change_);
     ::SecureZeroMemory(secret.data(), secret.size());
     ::SecureZeroMemory(annotation.data(), annotation.size());
     if (status != CREST_OK) {
@@ -460,6 +470,10 @@ class PasswordPanel final : public views::DialogDelegate,
     authorized_ = true;
     if (action_ == PasswordAction::kAdd) {
       OpenEditor();
+      return;
+    }
+    if (action_ == PasswordAction::kShowCode) {
+      ShowCode(login);
       return;
     }
     if (comparison_) {
@@ -559,6 +573,11 @@ class PasswordPanel final : public views::DialogDelegate,
       additional_sites_->SetText(base::UTF8ToUTF16(additional_sites));
       SetNotes(notes);
       OpenEditor();
+      if (code_display_) {
+        has_stored_code_ = ReadCode(session_.Run(), std::nullopt) == CREST_OK;
+        UpdateCodeEditor();
+        code_timer_.Start(FROM_HERE, base::Seconds(1), this, &PasswordPanel::RefreshCode);
+      }
     } else if (action_ == PasswordAction::kReveal) {
       status_->SetText(secret);
       revealed_ = true;
@@ -573,6 +592,172 @@ class PasswordPanel final : public views::DialogDelegate,
     }
     ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
     return copy_result_.value_or(CREST_OK);
+  }
+
+  void BuildCodeViewer(views::View* parent) {
+    code_display_ = parent->AddChildView(std::make_unique<views::Label>());
+    code_display_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    code_display_->SetMultiLine(true);
+    code_display_->SetVisible(false);
+    copy_code_ = parent->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::CopyCode, base::Unretained(this)), u"Copy Code"));
+    copy_code_->SetVisible(false);
+  }
+
+  void BuildCodeEditor() {
+    editor_->AddChildView(std::make_unique<views::Label>(u"Code"))->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    code_display_ = editor_->AddChildView(std::make_unique<views::Label>());
+    code_display_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    code_display_->SetMultiLine(true);
+    set_up_code_ = editor_->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::StartCodeSetup, base::Unretained(this)), u"Set Up Code…"));
+    remove_code_ = editor_->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::RemoveCode, base::Unretained(this)), u"Remove Code"));
+    auto* input_label = editor_->AddChildView(std::make_unique<views::Label>(u"Paste setup key or link"));
+    input_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    code_input_label_ = input_label;
+    code_input_ = editor_->AddChildView(std::make_unique<views::Textfield>());
+    code_input_->GetViewAccessibility().SetName(u"Setup key or link");
+    code_input_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
+    auto* setup = editor_->AddChildView(std::make_unique<views::View>());
+    setup->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
+    setup_buttons_ = setup;
+    setup->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::ReadCodeInput, base::Unretained(this)), u"Read Key"));
+    add_code_ = setup->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::AddCode, base::Unretained(this)), u"Add Code"));
+    setup->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(&PasswordPanel::CancelCodeSetup, base::Unretained(this)), u"Cancel"));
+  }
+
+  void ShowCode(uint64_t login) {
+    if (!code_display_ || !GetWidget()->IsActive() || ReadCode(login, std::nullopt) != CREST_OK) {
+      GetWidget()->Close();
+      return;
+    }
+    revealed_ = true;
+    copy_code_->SetVisible(true);
+    copy_code_->SetEnabled(can_add_code_);
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+    Resize();
+    code_timer_.Start(FROM_HERE, base::Seconds(1), this, &PasswordPanel::RefreshCode);
+    timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
+  }
+
+  void StartCodeSetup() {
+    setting_up_code_ = true;
+    UpdateCodeEditor();
+    code_input_->RequestFocus();
+  }
+
+  void CancelCodeSetup() {
+    setting_up_code_ = false;
+    code_input_->SetText({});
+    EraseCodeInput(code_preview_);
+    RefreshCode();
+    UpdateCodeEditor();
+  }
+
+  void ReadCodeInput() {
+    if (code_input_->GetText().empty()) return;
+    EraseCodeInput(code_preview_);
+    code_preview_ = base::UTF16ToUTF8(code_input_->GetText());
+    code_input_->SetText({});
+    RefreshCode();
+    UpdateCodeEditor();
+    if (can_add_code_) add_code_->RequestFocus();
+  }
+
+  void AddCode() {
+    if (!code_preview_ || !can_add_code_) return;
+    EraseCodeInput(code_change_);
+    code_change_.swap(code_preview_);
+    CancelCodeSetup();
+  }
+
+  void RemoveCode() {
+    EraseCodeInput(code_change_);
+    code_change_.emplace();
+    RefreshCode();
+    UpdateCodeEditor();
+    set_up_code_->RequestFocus();
+  }
+
+  void UpdateCodeEditor() {
+    const bool has_code = code_change_ ? !code_change_->empty() : has_stored_code_;
+    set_up_code_->SetVisible(!setting_up_code_ && !has_code);
+    remove_code_->SetVisible(!setting_up_code_ && has_code);
+    code_input_->SetVisible(setting_up_code_);
+    code_input_label_->SetVisible(setting_up_code_);
+    setup_buttons_->SetVisible(setting_up_code_);
+    add_code_->SetEnabled(can_add_code_);
+    Resize();
+  }
+
+  void RefreshCode() {
+    if (!authorized_ || !GetWidget()->IsActive()) return;
+    uint64_t login = session_.Run();
+    if (!login) {
+      ClearFields();
+      GetWidget()->Close();
+      return;
+    }
+    const auto& input = setting_up_code_ ? code_preview_ : code_change_;
+    if ((setting_up_code_ && !input) || (!setting_up_code_ && input && input->empty()) ||
+        ReadCode(login, input) != CREST_OK) {
+      can_add_code_ = false;
+      code_display_->SetText({});
+      code_display_->SetVisible(false);
+      if (action_ == PasswordAction::kShowCode) GetWidget()->Close();
+    }
+  }
+
+  void CopyCode() {
+    if (!authorized_ || !GetWidget()->IsActive()) return;
+    struct CopyTarget {
+      HWND window;
+    } target{views::HWNDForWidget(GetWidget())};
+    const uint64_t login = session_.Run();
+    if (!login) return;
+    const auto result = core_->ReadLoginCode(
+        login, selection_, std::nullopt, &target,
+        [](void* data, const uint8_t*, size_t, const uint8_t* code,
+           size_t size, int32_t seconds) -> crest_status_t {
+          auto text = base::UTF8ToUTF16(Bytes(code, size));
+          const bool copied = ProtectedClipboard::Get().Write(
+              static_cast<CopyTarget*>(data)->window, text, base::Seconds(seconds));
+          ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+          return copied ? CREST_OK : CREST_EMPTY;
+        });
+    status_->SetText(result == CREST_OK ? u"Copied" : u"Crest couldn’t copy the code.");
+  }
+
+  crest_status_t ReadCode(uint64_t login, std::optional<std::string_view> preview) {
+    if (!login) return CREST_EMPTY;
+    return core_->ReadLoginCode(
+        login, selection_, preview, this,
+        [](void* data, const uint8_t* label, size_t label_size, const uint8_t* code,
+           size_t size, int32_t seconds) -> crest_status_t {
+          auto& panel = *static_cast<PasswordPanel*>(data);
+          auto text = base::UTF8ToUTF16(Bytes(label, label_size));
+          panel.can_add_code_ = size > 0;
+          if (size) {
+            auto digits = base::UTF8ToUTF16(Bytes(code, size));
+            if (digits.size() > 4) digits.insert(digits.size() / 2, 1, u' ');
+            text.append(u"\n").append(digits).append(u"   ").append(base::NumberToString16(seconds)).append(u" s");
+            ::SecureZeroMemory(digits.data(), digits.size() * sizeof(char16_t));
+          }
+          panel.code_display_->SetText(text);
+          panel.code_display_->SetVisible(true);
+          ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+          return CREST_OK;
+        });
+  }
+
+  static void EraseCodeInput(std::optional<std::string>& text) {
+    if (text) ::SecureZeroMemory(text->data(), text->size());
+    text.reset();
   }
 
   void SetNotes(std::string_view notes) {
@@ -602,6 +787,11 @@ class PasswordPanel final : public views::DialogDelegate,
     status_->SetText({});
     if (password_) password_->SetText({});
     if (notes_) notes_->SetText({});
+    code_timer_.Stop();
+    if (code_display_) code_display_->SetText({});
+    if (code_input_) code_input_->SetText({});
+    EraseCodeInput(code_preview_);
+    EraseCodeInput(code_change_);
     if (comparison_values_) {
       comparison_values_->RemoveAllChildViews();
       comparison_values_ = nullptr;
@@ -626,6 +816,20 @@ class PasswordPanel final : public views::DialogDelegate,
   raw_ptr<views::Textfield> password_ = nullptr;
   raw_ptr<views::Textarea> notes_ = nullptr;
   raw_ptr<views::Textarea> additional_sites_ = nullptr;
+  raw_ptr<views::Label> code_display_ = nullptr;
+  raw_ptr<views::MdTextButton> copy_code_ = nullptr;
+  raw_ptr<views::MdTextButton> set_up_code_ = nullptr;
+  raw_ptr<views::MdTextButton> remove_code_ = nullptr;
+  raw_ptr<views::Textfield> code_input_ = nullptr;
+  raw_ptr<views::View> code_input_label_ = nullptr;
+  raw_ptr<views::View> setup_buttons_ = nullptr;
+  raw_ptr<views::MdTextButton> add_code_ = nullptr;
+  std::optional<std::string> code_preview_;
+  std::optional<std::string> code_change_;
+  base::RepeatingTimer code_timer_;
+  bool setting_up_code_ = false;
+  bool can_add_code_ = false;
+  bool has_stored_code_ = false;
   bool pending_ = false;
   bool authorized_ = false;
   bool revealed_ = false;

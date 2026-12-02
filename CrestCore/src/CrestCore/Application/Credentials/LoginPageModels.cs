@@ -15,6 +15,7 @@ public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion
 
     internal string SpaceLabel { get; init; } = "";
     internal bool GeneratesPassword { get; init; }
+    internal bool FillsCode { get; init; }
 
     #endregion
 }
@@ -32,7 +33,8 @@ internal sealed record LoginPageContext(Guid WindowId, Guid PageId, ContentFrame
 
 internal sealed record LoginFormTarget(string FormId, int ReadingId);
 
-internal sealed record LoginFillFields(int? Username, int Password, IReadOnlyList<int>? GeneratedFields = null);
+internal sealed record LoginFillFields(int? Username, int Password, IReadOnlyList<int>? GeneratedFields = null,
+    OneTimeCodeFields? CodeFields = null);
 
 internal sealed record LoginGenerationFields(IReadOnlyList<PasswordRequirements> Requirements, IReadOnlyList<int> Fields);
 

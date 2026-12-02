@@ -57,6 +57,7 @@ export class PasswordSettingsModel {
     public readonly canExportSelection = $derived(this.selected.some((record) => record.owner === this.space));
     public readonly single = $derived(this.selected.length === 1);
     public readonly canShowNotes = $derived(this.single && this.selected[0]?.hasNotes === true);
+    public readonly canShowCode = $derived(this.single && this.selected[0]?.hasCode === true);
     public readonly unlockLabel = SettingsLabel.unlockSpace.text;
     public readonly unlockFailure = $derived.by(() => this.access.useAccessFailure(this.session, this.space));
     public readonly verifying = $derived.by(() => this.access.useIsVerifying(this.session, this.space));

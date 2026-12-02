@@ -59,6 +59,10 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v2"));
   core->login_save_ = reinterpret_cast<decltype(core->login_save_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_save_v2"));
+  core->login_save_code_ = reinterpret_cast<decltype(core->login_save_code_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_save_v3"));
+  core->login_read_code_ = reinterpret_cast<decltype(core->login_read_code_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_code_v1"));
   core->login_remove_ = reinterpret_cast<decltype(core->login_remove_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_remove_v1"));
   core->login_move_ = reinterpret_cast<decltype(core->login_move_)>(
@@ -80,7 +84,7 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v2"));
   core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
-      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v3"));
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v4"));
   core->login_confirm_fill_ = reinterpret_cast<decltype(core->login_confirm_fill_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_confirm_fill_v1"));
   core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
@@ -262,10 +266,34 @@ crest_status_t CoreLibrary::ReadLogin(uint64_t login, std::string_view selection
                      selection.size(), target, sink);
 }
 
+bool CoreLibrary::HasLoginCodes() const {
+  return login_read_code_ && login_save_code_;
+}
+
+crest_status_t CoreLibrary::ReadLoginCode(uint64_t login, std::string_view selection,
+                                         std::optional<std::string_view> preview,
+                                         void* target, LoginCodeSink sink) {
+  if (!HasLoginCodes()) return CREST_INVALID_STATE;
+  return login_read_code_(login, reinterpret_cast<const uint8_t*>(selection.data()), selection.size(),
+                          preview ? reinterpret_cast<const uint8_t*>(preview->data()) : nullptr,
+                          preview ? preview->size() : 0, target, sink);
+}
+
 crest_status_t CoreLibrary::SaveLogin(uint64_t login, std::string_view selection,
                                      std::string_view site, std::string_view username,
                                      std::string_view password, std::string_view notes,
-                                     std::string_view additional_sites) {
+                                     std::string_view additional_sites,
+                                     std::optional<std::string_view> code) {
+  if (code) {
+    if (!HasLoginCodes()) return CREST_INVALID_STATE;
+    return login_save_code_(login, reinterpret_cast<const uint8_t*>(selection.data()),
+                            selection.size(), reinterpret_cast<const uint8_t*>(site.data()),
+                            site.size(), reinterpret_cast<const uint8_t*>(username.data()),
+                            username.size(), reinterpret_cast<const uint8_t*>(password.data()),
+                            password.size(), reinterpret_cast<const uint8_t*>(notes.data()), notes.size(),
+                            reinterpret_cast<const uint8_t*>(additional_sites.data()), additional_sites.size(),
+                            reinterpret_cast<const uint8_t*>(code->data()), code->size());
+  }
   return login_save_(login, reinterpret_cast<const uint8_t*>(selection.data()),
                      selection.size(), reinterpret_cast<const uint8_t*>(site.data()),
                      site.size(), reinterpret_cast<const uint8_t*>(username.data()),

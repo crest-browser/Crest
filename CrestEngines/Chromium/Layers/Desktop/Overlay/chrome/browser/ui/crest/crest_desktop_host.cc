@@ -2788,7 +2788,8 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
          int32_t user_index, const uint8_t* user, size_t user_size,
          int32_t secret_index, const uint8_t* secret, size_t secret_size,
          const int32_t* generated_fields, size_t generated_count,
-         const uint8_t* id, const uint8_t* owner, int64_t revision) -> crest_status_t {
+         const uint8_t* id, const uint8_t* owner, int64_t revision,
+         int32_t fills_code) -> crest_status_t {
         auto& target = *static_cast<Delivery*>(context);
         base::ListValue arguments;
         arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
@@ -2806,6 +2807,7 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
           }
         }
         arguments.Append(std::move(generated));
+        arguments.Append(fills_code != 0);
         std::optional<LoginFillRevision> fill_revision;
         if (id && owner && revision > 0) {
           fill_revision = LoginFillRevision{.id = {}, .owner = {}, .revision = revision};

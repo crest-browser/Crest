@@ -34,7 +34,7 @@ struct LoginFillRevision {
 using LoginFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
     int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
-    const uint8_t*, int64_t);
+    const uint8_t*, int64_t, int32_t);
 
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
 
@@ -93,9 +93,16 @@ class CoreLibrary {
   CoreReply ListLogins(uint64_t login, const engine::Guid& space, std::string_view filter);
   crest_status_t GeneratePassword(uint64_t login, void* target, GeneratedPasswordSink sink);
   crest_status_t ReadLogin(uint64_t login, std::string_view selection, void* target, LoginRecordSink sink);
+  using LoginCodeSink = crest_status_t(CREST_CALL*)(
+      void*, const uint8_t*, size_t, const uint8_t*, size_t, int32_t);
+  bool HasLoginCodes() const;
+  crest_status_t ReadLoginCode(uint64_t login, std::string_view selection,
+                               std::optional<std::string_view> preview,
+                               void* target, LoginCodeSink sink);
   crest_status_t SaveLogin(uint64_t login, std::string_view selection,
                            std::string_view site, std::string_view username, std::string_view password,
-                           std::string_view notes, std::string_view additional_sites);
+                           std::string_view notes, std::string_view additional_sites,
+                           std::optional<std::string_view> code);
   crest_status_t RemoveLogins(uint64_t login, std::string_view selection);
   crest_status_t MoveLogins(uint64_t login, std::string_view selection);
   bool HasLoginFiles() const;
@@ -175,6 +182,13 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_save_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
       size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_save_code_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
+      size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
+      size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_read_code_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, size_t,
+      void*, LoginCodeSink) = nullptr;
   crest_status_t(CREST_CALL* login_remove_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_move_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_file_space_)(uint64_t, const uint8_t*, int, crest_buffer_t*) = nullptr;

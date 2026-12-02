@@ -92,7 +92,8 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if (report.FieldRect is not { } rect || session.OfferFill(context, target, facts, out var accounts) != LoginVaultStatus.Success
             || accounts is null) return hadFill;
         fill = new(context.PageId, context.Frame.Id, facts, target);
-        string title = accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
+        string title = accounts.FillsCode ? "Crest one-time codes"
+            : accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
         Offer = new(title, accounts.Origin, rect, accounts.Suggestions.Select(account =>
             new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), null);
         OfferRevision++;
