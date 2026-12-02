@@ -18,7 +18,7 @@ internal sealed record HostedLoginOffer(string Title, string Origin, LoginFieldR
 /// Owns the observations needed to recheck the current redacted prompt when the
 /// native window answers it. Only a report being processed may contain values.
 internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session, LoginManagement management,
-    HostedAddressSession? addresses, HostedCardSession? cards) : IDisposable {
+    HostedAddressSession? addresses, HostedCardSession? cards, HostedHttpAuthentication httpAuthentication) : IDisposable {
     #region Variables
 
     private Observation? fill;
@@ -28,6 +28,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     internal LoginManagement Management { get; } = management;
     internal HostedAddressSession? Addresses { get; } = addresses;
     internal HostedCardSession? Cards { get; } = cards;
+    internal HostedHttpAuthentication HttpAuthentication { get; } = httpAuthentication;
     internal Guid WindowId { get; } = windowId;
     internal HostedLoginOffer? Offer { get; private set; }
     internal ulong OfferRevision { get; private set; }
@@ -247,6 +248,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     }
 
     public void Dispose() {
+        HttpAuthentication.Dispose();
         session.Dispose();
         Addresses?.Clear();
         Cards?.Clear();

@@ -1,0 +1,139 @@
+--- a/chrome/browser/ui/login/login_tab_helper.h
++++ b/chrome/browser/ui/login/login_tab_helper.h
+@@ -74,13 +74,16 @@
+   friend class content::WebContentsUserData<LoginTabHelper>;
+ 
+   void HandleCredentials(
++      bool crest_authentication,
+       const std::optional<net::AuthCredentials>& credentials);
+ 
+   // When the user enters credentials into the login prompt, they are populated
+   // in the auth cache and then page is reloaded to re-send the request with the
+   // cached credentials. This method is passed as the callback to the call that
+   // places the credentials into the cache.
+-  void Reload();
++  void Reload(bool crest_authentication);
++
++  bool crest_authentication_reload_ = false;
+ 
+   std::unique_ptr<LoginHandler> login_handler_;
+ 
+--- a/chrome/browser/ui/login/login_tab_helper.cc
++++ b/chrome/browser/ui/login/login_tab_helper.cc
+@@ -4,7 +4,9 @@
+ 
+ #include "chrome/browser/ui/login/login_tab_helper.h"
+ 
++#include "base/auto_reset.h"
+ #include "base/feature_list.h"
++#include "build/build_config.h"
+ #include "chrome/browser/ui/login/login_handler.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/browser_task_traits.h"
+@@ -20,6 +22,10 @@
+ #include "services/network/public/mojom/network_context.mojom.h"
+ #include "url/scheme_host_port.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_desktop_http_authentication.h"
++#endif
++
+ namespace {
+ 
+ // Returns true if `challenge` is consistent with a navigation to `url`. The
+@@ -49,6 +55,9 @@
+     return;
+   }
+ 
++#if BUILDFLAG(IS_WIN)
++  crest::HttpAuthenticationNavigationStarted(*navigation_handle, crest_authentication_reload_);
++#endif
+   login_handler_.reset();
+ }
+ 
+@@ -58,6 +67,10 @@
+       navigation_handle->IsSameDocument()) {
+     return;
+   }
++
++#if BUILDFLAG(IS_WIN)
++  crest::HttpAuthenticationNavigationFinished(*navigation_handle);
++#endif
+ 
+   // Check if this navigation was already handled by an extension cancelling the
+   // auth request. If so, do not show a prompt for it.
+@@ -116,6 +129,14 @@
+   network_anonymization_key_ =
+       navigation_handle->GetIsolationInfo().network_anonymization_key();
+ 
++#if BUILDFLAG(IS_WIN)
++  auto crest_reply = base::BindOnce(&LoginTabHelper::HandleCredentials,
++                                   weak_ptr_factory_.GetWeakPtr(), true);
++  if (crest::PresentDesktopHttpAuthentication(*navigation_handle, &crest_reply)) {
++    return;
++  }
++#endif
++
+   login_handler_ = CreateLoginHandler(
+       navigation_handle->GetAuthChallengeInfo().value(),
+       navigation_handle->GetWebContents(),
+@@ -124,7 +145,7 @@
+           // Since the LoginTabHelper owns the |login_handler_| that calls this
+           // callback, it's safe to use base::Unretained here; the
+           // |login_handler_| cannot outlive its owning LoginTabHelper.
+-          base::Unretained(this)));
++          base::Unretained(this), false));
+   login_handler_->ShowLoginPrompt(navigation_handle->GetURL());
+ 
+   // If the challenge comes from a proxy, the URL should be hidden in the
+@@ -208,6 +229,9 @@
+ 
+   // Otherwise, rewrite the response to a blank page. DidFinishNavigation will
+   // show a login prompt on top of this blank page.
++#if BUILDFLAG(IS_WIN)
++  crest::RememberDesktopHttpAuthenticationTransport(*navigation_handle);
++#endif
+   return {content::NavigationThrottle::CANCEL,
+           net::ERR_INVALID_AUTH_CREDENTIALS, "<html></html>"};
+ }
+@@ -225,6 +249,7 @@
+ }
+ 
+ void LoginTabHelper::HandleCredentials(
++    bool crest_authentication,
+     const std::optional<net::AuthCredentials>& credentials) {
+   login_handler_.reset();
+ 
+@@ -238,7 +263,7 @@
+     storage_partition->GetNetworkContext()->AddAuthCacheEntry(
+         challenge_, network_anonymization_key_, credentials.value(),
+         base::BindOnce(&LoginTabHelper::Reload,
+-                       weak_ptr_factory_.GetWeakPtr()));
++                       weak_ptr_factory_.GetWeakPtr(), crest_authentication));
+   }
+ 
+   // Once credentials have been provided, in the case of proxy auth where the
+@@ -260,7 +285,7 @@
+     // failure.
+     content::GetUIThreadTaskRunner({})->PostTask(
+         FROM_HERE, base::BindOnce(&LoginTabHelper::Reload,
+-                                  weak_ptr_factory_.GetWeakPtr()));
++                                  weak_ptr_factory_.GetWeakPtr(), false));
+   }
+ }
+ 
+@@ -269,7 +294,13 @@
+   request_id_for_extension_cancelled_navigation_ = request_id;
+ }
+ 
+-void LoginTabHelper::Reload() {
++void LoginTabHelper::Reload(bool crest_authentication) {
++#if BUILDFLAG(IS_WIN)
++  if (crest_authentication && !crest::CanReloadDesktopHttpAuthentication(*web_contents())) {
++    return;
++  }
++#endif
++  base::AutoReset<bool> authenticated_reload(&crest_authentication_reload_, crest_authentication);
+   web_contents()->GetController().Reload(content::ReloadType::NORMAL,
+                                          false /* check_for_repost */);
+ }

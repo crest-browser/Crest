@@ -18,6 +18,11 @@ enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kNotes, kShowCode, kRem
 using LoginSessionLookup = base::RepeatingCallback<uint64_t()>;
 using LoginActionDone = base::OnceCallback<void(crest_status_t)>;
 
+using HttpAuthenticationAnswer = base::OnceCallback<void(bool, std::u16string, std::u16string, bool)>;
+base::ScopedClosureRunner ShowHttpAuthenticationPanel(
+    views::Widget* parent, const std::u16string& origin, const std::u16string& realm,
+    bool secure, bool retry, const std::u16string& saving_space, HttpAuthenticationAnswer answer);
+
 void ShowPasswordPanel(views::Widget* parent,
                        CoreLibrary* core,
                        LoginSessionLookup session,

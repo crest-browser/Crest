@@ -39,6 +39,7 @@ internal sealed class Prompts(Device device, Pages pages) {
 
     /// The prompts waiting on the person.
     internal Dictionary<Guid, Waiting> WaitingPrompts => waiting;
+    internal bool UsesNativeHttpAuthentication { get; set; }
 
     #endregion
 

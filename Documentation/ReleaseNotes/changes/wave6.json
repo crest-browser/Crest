@@ -23,6 +23,12 @@
       "category": "internal",
       "message": "The Windows development vault can save and fill payment cards with device verification.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-development-vault-http-authentication",
+      "category": "internal",
+      "message": "The Windows development vault can save and reuse passwords for secure website sign-in prompts.",
+      "platforms": ["windows"]
     }
   ]
 }

@@ -35,6 +35,10 @@ internal sealed partial class LoginManagement {
                     failed = true;
                     return;
                 }
+                if (descriptor.HttpAuthentication is not null) {
+                    failed |= selection.Count != 0;
+                    return;
+                }
                 credentials.Add(new(revision.Id, descriptor.Origin, descriptor.Username, descriptor.DisplayName,
                     Encoding.UTF8.GetString(password), descriptor.Notes ?? "", descriptor.OneTimeCodeLink));
             });
@@ -49,13 +53,15 @@ internal sealed partial class LoginManagement {
             if (FileSpace(space, importing: true) is not { } destination || destination.Profile != profile) return null;
             var existing = new List<ExistingCredential>();
             var inventory = new List<LoginVaultRevision>();
+            bool unreadable = false;
             var status = vault.VisitLogins([space], (revision, descriptor, password) => {
                 inventory.Add(revision);
-                if (descriptor is not null)
+                unreadable |= descriptor is null;
+                if (descriptor is { HttpAuthentication: null })
                     existing.Add(new(revision.Id, descriptor.Origin, descriptor.Username, true, descriptor.UpdatedAt,
                         descriptor.LastUsedAt, Encoding.UTF8.GetString(password), descriptor.Notes, descriptor.OneTimeCodeLink));
             });
-            if (status != LoginVaultStatus.Success || inventory.Count != existing.Count)
+            if (status != LoginVaultStatus.Success || unreadable)
                 return Failed("Crest couldn’t read this Space’s passwords.");
             try {
                 importReview = LoginImportReview.Open(destination, document, existing, inventory);

@@ -39,6 +39,7 @@
 #include "ui/base/ime/text_input_type.h"
 #include "ui/base/models/simple_combobox_model.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
@@ -280,6 +281,119 @@ struct ImportPasswordComparison {
 };
 
 // Plaintext enters the dialog only after verification and display affinity.
+class HttpAuthenticationPanel final : public views::DialogDelegate,
+                                      public views::WidgetObserver {
+ public:
+  HttpAuthenticationPanel(const std::u16string& origin,
+                          const std::u16string& realm,
+                          bool secure,
+                          bool retry,
+                          const std::u16string& saving_space,
+                          HttpAuthenticationAnswer answer)
+      : answer_(std::move(answer)) {
+    SetTitle(u"Sign In to " + origin);
+    SetModalType(ui::mojom::ModalType::kWindow);
+    set_use_custom_frame(false);
+    SetButtonLabel(ui::mojom::DialogButton::kOk, u"Sign In");
+    auto contents = std::make_unique<views::View>();
+    contents->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kVertical, gfx::Insets(16), 8));
+    if (!realm.empty()) {
+      Describe(*contents, u"Realm: " + realm);
+    }
+    if (retry) Describe(*contents, u"The previous credentials were not accepted.");
+    if (!secure) Describe(*contents, u"The connection is not protected by HTTPS.");
+    username_ = Field(*contents, u"Username");
+    password_ = Field(*contents, u"Password");
+    password_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
+    if (!saving_space.empty()) {
+      save_ = contents->AddChildView(std::make_unique<views::Checkbox>(u"Save in " + saving_space));
+      save_->SetChecked(true);
+    }
+    SetContentsView(std::move(contents));
+  }
+
+  ~HttpAuthenticationPanel() override {
+    if (answer_) std::move(answer_).Run(false, {}, {}, false);
+  }
+
+  base::ScopedClosureRunner Show(views::Widget* parent) {
+    widget_ = std::make_unique<views::Widget>();
+    auto params = GetDialogWidgetInitParams(this, nullptr, parent->GetNativeView(), {});
+    params.ownership = views::Widget::InitParams::CLIENT_OWNS_WIDGET;
+    params.native_widget = new views::DesktopNativeWidgetAura(widget_.get());
+    widget_->Init(std::move(params));
+    widget_->AddObserver(this);
+    const HWND window = views::HWNDForWidget(widget_.get());
+    if (window && ::SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE)) {
+      widget_->Show();
+    } else {
+      widget_->Close();
+    }
+    return base::ScopedClosureRunner(
+        base::BindOnce(&HttpAuthenticationPanel::Dismiss, weak_.GetWeakPtr()));
+  }
+
+  void WidgetIsZombie(views::Widget* widget) override {
+    widget->RemoveObserver(this);
+    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE, this);
+  }
+
+  views::View* GetInitiallyFocusedView() override { return username_; }
+
+  bool Accept() override {
+    if (answer_ && widget_->IsActive()) {
+      std::u16string username(username_->GetText());
+      std::u16string password(password_->GetText());
+      ClearFields();
+      std::move(answer_).Run(true, std::move(username), std::move(password),
+                             save_ && save_->GetChecked());
+    }
+    return true;
+  }
+
+  void OnWidgetActivationChanged(views::Widget* widget, bool active) override {
+    if (!active) {
+      ClearFields();
+      widget->Close();
+    }
+  }
+
+ private:
+  static void Describe(views::View& contents, const std::u16string& message) {
+    auto* label = contents.AddChildView(std::make_unique<views::Label>(message));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    label->SetMaximumWidth(320);
+  }
+
+  static views::Textfield* Field(views::View& contents, std::u16string label) {
+    auto* field = contents.AddChildView(std::make_unique<views::Textfield>());
+    field->SetPlaceholderText(label);
+    field->GetViewAccessibility().SetName(label);
+    return field;
+  }
+
+  void ClearFields() {
+    username_->SetText(u"");
+    password_->SetText(u"");
+  }
+
+  void Dismiss() {
+    answer_.Reset();
+    if (!widget_->IsClosed()) {
+      ClearFields();
+      widget_->Close();
+    }
+  }
+
+  HttpAuthenticationAnswer answer_;
+  raw_ptr<views::Textfield> username_ = nullptr;
+  raw_ptr<views::Textfield> password_ = nullptr;
+  raw_ptr<views::Checkbox> save_ = nullptr;
+  std::unique_ptr<views::Widget> widget_;
+  base::WeakPtrFactory<HttpAuthenticationPanel> weak_{this};
+};
+
 class PasswordPanel final : public views::DialogDelegate,
                             public views::WidgetObserver {
  public:
@@ -1495,6 +1609,12 @@ class CardPanel final : public views::DialogDelegate,
 };
 
 }  // namespace
+
+base::ScopedClosureRunner ShowHttpAuthenticationPanel(
+    views::Widget* parent, const std::u16string& origin, const std::u16string& realm,
+    bool secure, bool retry, const std::u16string& saving_space, HttpAuthenticationAnswer answer) {
+  return (new HttpAuthenticationPanel(origin, realm, secure, retry, saving_space, std::move(answer)))->Show(parent);
+}
 
 void ShowPasswordPanel(views::Widget* parent,
                        CoreLibrary* core,

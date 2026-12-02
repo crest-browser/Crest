@@ -76,6 +76,14 @@ class CoreLibrary {
   uint64_t OpenLogin(uint64_t app,
                      const engine::Guid& window,
                      const base::FilePath& profile);
+  using HttpAuthSink = crest_status_t(CREST_CALL*)(
+      void*, const uint8_t*, size_t, const uint8_t*, size_t);
+  bool HasHttpAuthentication() const;
+  std::optional<std::string> BeginHttpAuthentication(uint64_t login, const engine::Bytes& challenge,
+                                                     void* target, HttpAuthSink receive);
+  void SubmitHttpAuthentication(uint64_t login, const engine::Guid& page,
+                                std::string_view username, std::string_view password);
+  void FinishHttpAuthentication(uint64_t login, const engine::Guid& page, bool succeeded);
   CoreReply ReportLogin(uint64_t login,
                         const engine::Bytes& context,
                         std::string_view body);
@@ -181,6 +189,7 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_open_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
   decltype(login_open_) login_open_with_cards_ = nullptr;
+  decltype(login_open_) login_open_with_http_auth_ = nullptr;
   crest_status_t(CREST_CALL* login_choose_with_cards_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink,
       AddressFillSink, int32_t) = nullptr;
@@ -191,6 +200,11 @@ class CoreLibrary {
   decltype(card_list_) card_details_ = nullptr;
   crest_status_t(CREST_CALL* card_save_)(uint64_t, int64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* card_delete_)(uint64_t, const uint8_t*, int64_t) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_begin_)(
+      uint64_t, const uint8_t*, size_t, crest_buffer_t*, void*, HttpAuthSink) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_submit_)(
+      uint64_t, const uint8_t*, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_finish_)(uint64_t, const uint8_t*, int32_t) = nullptr;
   decltype(login_open_) login_open_with_addresses_ = nullptr;
   crest_status_t(CREST_CALL* login_choose_with_addresses_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink, AddressFillSink) = nullptr;

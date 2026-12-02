@@ -95,6 +95,14 @@
     "after": "63e022af3b2aaf956fbf5699d58a6066283d93f86c2305a8d10eb3d4eb6eccd2",
     "before": "7a2fe3460e48a3979816de480c442b83c058e70e6da9ab872d659bc2d4a404ab"
   },
+  "chrome/browser/ui/login/login_tab_helper.cc": {
+    "after": "280e4b686b26c56ce3b7ced16782b580e815a94309692d0bc8c7287a0e7177c9",
+    "before": "c6502b21be5fd5e8bfc90fb79352d3f591017c7a605501b3c53c192a6a41a355"
+  },
+  "chrome/browser/ui/login/login_tab_helper.h": {
+    "after": "d95017d619934410b26e6f17e2d014f5deeb31113900ac1eba8a1094c46ff795",
+    "before": "53c953ac9b5e2f47f4d4fda2322a46a14130db4d1d66101897d0b4372f03c7cf"
+  },
   "chrome/browser/ui/startup/startup_browser_creator.cc": {
     "after": "c8bd32026842a43771521d90abf47b3b2db2ce32f16dfa7d4288dfa82f025a2c",
     "before": "6df5ec55ef11b3e8e7b00d32748bbd716a0df3046ed54503adcc40fcd4319073"

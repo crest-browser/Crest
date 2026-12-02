@@ -55,6 +55,7 @@ enum class InputEventSource;
 namespace crest {
 
 class DesktopBridge;
+class DesktopHttpAuthentication;
 class DesktopLoginPage;
 class DesktopFrame;
 
@@ -144,6 +145,8 @@ enum class KeyStage {
 // places, clips and animates them, so the shell hosts no views of its own
 // beside a page. Everything runs on Chromium's UI thread.
 class DesktopHost : public EngineBinding::Shell {
+  friend class DesktopHttpAuthentication;
+
  public:
   static DesktopHost& Get();
 

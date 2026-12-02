@@ -25,12 +25,16 @@ public sealed record SiteControlTarget(Guid WindowId, Guid PageId, Guid SpaceId,
             Origin: page.SiteControlOrigin);
 
     /// The live page of the window's currently shown, unlocked Space.
-    internal static Page? VisiblePage(CrestApp app, Guid windowId, Guid pageId) {
+    internal static Page? VisiblePage(CrestApp app, Guid windowId, Guid pageId) =>
+        VisibleHostedPage(app, windowId, pageId) is { } page
+        && (page.SiteControlAddress is not null || page.SiteControlShowsError) ? page : null;
+
+    /// The same ownership check before the engine publishes a committed document.
+    internal static Page? VisibleHostedPage(CrestApp app, Guid windowId, Guid pageId) {
         if (app.Device.OpenWindow(windowId) is not { } window || app.Pages.Hosted(pageId) is not { } page
             || window.WorkspaceId != page.WorkspaceId || page.WindowId != windowId || window.ShownSpaceId != page.SpaceId
             || !ReferenceEquals(app.Engines.Registered(page.Engine.Kind), page.Engine)
-            || !page.Phase.HoldsEnginePage || app.Pages.Shown(page) is null
-            || (page.SiteControlAddress is null && !page.SiteControlShowsError))
+            || !page.Phase.HoldsEnginePage || app.Pages.Shown(page) is null)
             return null;
         return page;
     }

@@ -117,11 +117,13 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
                     password, owners, default).Status;
             if (!owners.Contains(revision.Owner)) return LoginVaultStatus.StaleRevision;
             return vault.Edit(revision, owners, (descriptor, previous) => descriptor with {
-                Origin = origin,
-                Username = username.Trim(),
-                AdditionalSites = additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray(),
+                Origin = descriptor.HttpAuthentication is null ? origin : descriptor.Origin,
+                Username = descriptor.HttpAuthentication is null ? username.Trim() : username,
+                AdditionalSites = descriptor.HttpAuthentication is null
+                    ? additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray() : null,
                 Notes = details?.Notes ?? descriptor.Notes,
-                OneTimeCodeLink = details?.CodeChange is null ? descriptor.OneTimeCodeLink : codeLink,
+                OneTimeCodeLink = descriptor.HttpAuthentication is null
+                    ? details?.CodeChange is null ? descriptor.OneTimeCodeLink : codeLink : null,
                 UpdatedAt = now,
                 PasswordChangedAt = previous.SequenceEqual(password.Span) ? descriptor.PasswordChangedAt ?? descriptor.UpdatedAt : now,
             }, password);

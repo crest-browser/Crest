@@ -95,6 +95,14 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_save_v1"));
   core->card_delete_ = reinterpret_cast<decltype(core->card_delete_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_delete_v1"));
+    core->http_auth_begin_ = reinterpret_cast<decltype(core->http_auth_begin_)>(
+        base::GetFunctionPointerFromNativeLibrary(library, "crest_host_http_auth_begin_v1"));
+    core->login_open_with_http_auth_ = reinterpret_cast<decltype(core->login_open_with_http_auth_)>(
+        base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v4"));
+    core->http_auth_submit_ = reinterpret_cast<decltype(core->http_auth_submit_)>(
+        base::GetFunctionPointerFromNativeLibrary(library, "crest_host_http_auth_submit_v1"));
+    core->http_auth_finish_ = reinterpret_cast<decltype(core->http_auth_finish_)>(
+        base::GetFunctionPointerFromNativeLibrary(library, "crest_host_http_auth_finish_v1"));
   core->login_open_with_addresses_ = reinterpret_cast<decltype(core->login_open_with_addresses_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v2"));
   core->login_choose_with_addresses_ = reinterpret_cast<decltype(core->login_choose_with_addresses_)>(
@@ -218,7 +226,8 @@ uint64_t CoreLibrary::OpenLogin(uint64_t app,
   }
   const std::string path = profile.AsUTF8Unsafe();
   uint64_t login = 0;
-  const auto open = HasCards() ? login_open_with_cards_
+  const auto open = HasHttpAuthentication() ? login_open_with_http_auth_
+                                : HasCards() ? login_open_with_cards_
                               : HasAddresses() ? login_open_with_addresses_ : login_open_;
   return open(app, window.data(),
                      reinterpret_cast<const uint8_t*>(path.data()), path.size(),
@@ -254,6 +263,30 @@ crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
   }
   return login_choose_(login, context.data(), context.size(), choice.data(),
                        sink_context, sink);
+}
+
+bool CoreLibrary::HasHttpAuthentication() const {
+  return HasCards() && login_open_with_http_auth_ && http_auth_begin_ &&
+      http_auth_submit_ && http_auth_finish_;
+}
+
+std::optional<std::string> CoreLibrary::BeginHttpAuthentication(
+    uint64_t login, const engine::Bytes& challenge, void* target, HttpAuthSink receive) {
+  crest_buffer_t saving_space{};
+  const auto status = http_auth_begin_(login, challenge.data(), challenge.size(), &saving_space, target, receive);
+  auto name = Take(saving_space);
+  if (status != CREST_OK || name.empty()) return std::nullopt;
+  return std::string(name.begin(), name.end());
+}
+
+void CoreLibrary::SubmitHttpAuthentication(uint64_t login, const engine::Guid& page,
+                                           std::string_view username, std::string_view password) {
+  http_auth_submit_(login, page.data(), reinterpret_cast<const uint8_t*>(username.data()),
+                    username.size(), reinterpret_cast<const uint8_t*>(password.data()), password.size());
+}
+
+void CoreLibrary::FinishHttpAuthentication(uint64_t login, const engine::Guid& page, bool succeeded) {
+  http_auth_finish_(login, page.data(), succeeded ? 1 : 0);
 }
 
 bool CoreLibrary::HasCards() const {

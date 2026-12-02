@@ -132,8 +132,14 @@
 #include "base/i18n/win/preferred_languages.h"
 #include <windows.h>
 
+#include "chrome/browser/ui/crest/crest_desktop_http_authentication.h"
+#include "chrome/browser/ui/crest/crest_engine_prompts.h"
 #include "chrome/browser/win/jumplist_updater.h"
 #include "chrome/install_static/install_util.h"
+#include "content/public/browser/navigation_handle_user_data.h"
+#include "net/base/auth.h"
+#include "net/cert/cert_status_flags.h"
+#include "net/ssl/ssl_info.h"
 #include "ui/display/win/screen_win.h"
 #endif
 
@@ -2388,6 +2394,255 @@ bool DesktopHost::CanOpenInspector(const DesktopBridge* sender,
                                    content::WebContents& contents) const {
   return BridgeShowing(&contents) == sender && !HasFilledLogin(contents);
 }
+
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+bool SecureAuthenticationTransport(content::NavigationHandle& navigation) {
+  const auto& ssl = navigation.GetSSLInfo();
+  return navigation.GetURL().SchemeIs(url::kHttpsScheme) && ssl && ssl->cert &&
+      !net::IsCertStatusError(ssl->cert_status);
+}
+
+// The login throttle replaces a 401 with a blank error document. Chromium
+// clears that document's TLS information, so attest the response beforehand.
+class SecureAuthenticationResponse final
+    : public content::NavigationHandleUserData<SecureAuthenticationResponse> {
+ private:
+  friend class content::NavigationHandleUserData<SecureAuthenticationResponse>;
+  explicit SecureAuthenticationResponse(content::NavigationHandle&) {}
+  NAVIGATION_HANDLE_USER_DATA_KEY_DECL();
+};
+
+NAVIGATION_HANDLE_USER_DATA_KEY_IMPL(SecureAuthenticationResponse);
+
+}  // namespace
+
+void RememberDesktopHttpAuthenticationTransport(content::NavigationHandle& navigation) {
+  if (DesktopHost::Get().LoginDevelopmentEnabled() && SecureAuthenticationTransport(navigation)) {
+    SecureAuthenticationResponse::CreateForNavigationHandle(navigation);
+  }
+}
+
+// LoginTabHelper owns the navigation and the retry. This object owns only the
+// native prompt and a short-lived reference to the vault attempt it opened.
+class DesktopHttpAuthentication final
+    : public content::WebContentsUserData<DesktopHttpAuthentication> {
+ public:
+  ~DesktopHttpAuthentication() override { Clear(); }
+
+  static bool Present(content::NavigationHandle& navigation,
+                      content::LoginDelegate::LoginAuthRequiredCallback* reply) {
+    auto& host = DesktopHost::Get();
+    auto* contents = navigation.GetWebContents();
+    const auto& question = navigation.GetAuthChallengeInfo();
+    const auto method = question ? EnginePrompts::SchemeOf(*question) : std::nullopt;
+    if (!host.LoginDevelopmentEnabled() || !question || question->is_proxy ||
+        !method || !EngineBinding::Get().PageFor(contents)) {
+      return false;
+    }
+    CreateForWebContents(contents);
+    FromWebContents(contents)->Ask(navigation, *question, *method, std::move(*reply));
+    return true;
+  }
+
+  void Started(content::NavigationHandle& navigation, bool authenticated_reload) {
+    rejected_url_ = GURL();
+    if (authenticated_reload && CanReload() && navigation.GetURL() == url_) {
+      retry_navigation_ = navigation.GetNavigationId();
+      awaiting_reload_ = false;
+      return;
+    }
+    Clear();
+  }
+
+  void Finished(content::NavigationHandle& navigation) {
+    if (!retry_navigation_ || *retry_navigation_ != navigation.GetNavigationId()) return;
+    const auto* headers = navigation.GetResponseHeaders();
+    const int status = headers ? headers->response_code() : 0;
+    if (status == net::HTTP_UNAUTHORIZED) rejected_url_ = navigation.GetURL();
+    const bool accepted = navigation.HasCommitted() && !navigation.IsErrorPage() &&
+        navigation.GetURL() == url_ && navigation.GetRedirectChain().size() == 1 &&
+        status >= 200 && status < 300 && !navigation.WasResponseCached() &&
+        SecureAuthenticationTransport(navigation) && VaultFrame(false);
+    Clear(accepted);
+  }
+
+  bool CanReload() {
+    return awaiting_reload_ && Contents().GetLastCommittedURL() == url_ &&
+        Frame() && (!login_ || VaultFrame(false));
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopHttpAuthentication>;
+  explicit DesktopHttpAuthentication(content::WebContents* contents)
+      : content::WebContentsUserData<DesktopHttpAuthentication>(*contents) {}
+
+  content::WebContents& Contents() { return GetWebContents(); }
+
+  DesktopFrame* Frame() {
+    if (Contents().GetVisibility() != content::Visibility::VISIBLE ||
+        content::DevToolsAgentHost::IsDebuggerAttached(&Contents()) ||
+        DevToolsWindow::GetInstanceForInspectedWebContents(&Contents())) {
+      return nullptr;
+    }
+    auto* frame = DesktopHost::Get().FrameShowing(&Contents());
+    return frame && !frame->finishing() ? frame : nullptr;
+  }
+
+  DesktopFrame* VaultFrame(bool require_active) {
+    auto& host = DesktopHost::Get();
+    auto* page = EngineBinding::Get().PageFor(&Contents());
+    return page ? host.LoginFrame(*page, host.BridgeShowing(&Contents()), require_active) : nullptr;
+  }
+
+  void Ask(content::NavigationHandle& navigation, const net::AuthChallengeInfo& question,
+           engine::AuthenticationScheme method, content::LoginDelegate::LoginAuthRequiredCallback reply) {
+    Clear();
+    auto* frame = Frame();
+    if (!frame || !frame->widget()->IsActive()) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(reply), std::nullopt));
+      return;
+    }
+    url_ = navigation.GetURL();
+    reply_ = std::move(reply);
+    const GURL origin = question.challenger.GetURL();
+    const bool retry = std::exchange(rejected_url_, GURL()) == url_;
+    const bool secure = SecureAuthenticationResponse::GetForNavigationHandle(navigation) != nullptr;
+    std::optional<std::string> saving_space;
+    auto& host = DesktopHost::Get();
+    if (secure && !navigation.IsPost() && host.core_->HasHttpAuthentication() && VaultFrame(true)) {
+      auto* page = EngineBinding::Get().PageFor(&Contents());
+      page_ = page->id();
+      auto& window = host.login_windows_[frame->window()];
+      if (!window.handle) {
+        if (const auto id = ParseGuid(frame->window())) {
+          window.handle = host.core_->OpenLogin(host.app_, *id, host.login_test_root_);
+        }
+      }
+      login_ = window.handle;
+      if (login_) {
+        engine::WireWriter context;
+        engine::Write(context, page_);
+        engine::Write(context, origin.GetScheme());
+        engine::Write(context, origin.HostNoBrackets());
+        engine::Write(context, static_cast<int32_t>(question.challenger.port()));
+        engine::Write(context, static_cast<int32_t>(method));
+        engine::Write(context, question.realm);
+        engine::Write(context, retry);
+        std::optional<net::AuthCredentials> stored;
+        saving_space = host.core_->BeginHttpAuthentication(
+            login_, context.Take(), &stored,
+            [](void* target, const uint8_t* user, size_t user_length,
+               const uint8_t* password, size_t password_length) -> crest_status_t {
+              auto* credentials = static_cast<std::optional<net::AuthCredentials>*>(target);
+              auto username = base::UTF8ToUTF16(user_length
+                  ? std::string_view(reinterpret_cast<const char*>(user), user_length) : std::string_view());
+              auto secret = base::UTF8ToUTF16(std::string_view(reinterpret_cast<const char*>(password), password_length));
+              credentials->emplace(username, secret);
+              ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
+              return CREST_OK;
+            });
+        if (stored) {
+          // The cache callback can reload the page. Let DidFinishNavigation
+          // return before handing credentials back to its LoginTabHelper.
+          ScheduleAnswer(std::move(*stored));
+          return;
+        }
+      }
+    }
+    dialog_ = ShowHttpAuthenticationPanel(
+        frame->widget(), base::UTF8ToUTF16(question.challenger.Serialize()),
+        base::UTF8ToUTF16(question.realm.substr(0, 1024)), secure, retry,
+        saving_space ? base::UTF8ToUTF16(*saving_space) : std::u16string(),
+        base::BindOnce(&DesktopHttpAuthentication::Answer, weak_.GetWeakPtr(), saving_space.has_value()));
+  }
+
+  void Answer(bool allows_saving, bool answered, std::u16string username, std::u16string password, bool save) {
+    std::optional<net::AuthCredentials> credentials;
+    if (answered && Frame() && Contents().GetLastCommittedURL() == url_ &&
+        (!login_ || VaultFrame(false))) {
+      if (allows_saving && save) {
+        auto secret = base::UTF16ToUTF8(password);
+        DesktopHost::Get().core_->SubmitHttpAuthentication(login_, page_, base::UTF16ToUTF8(username), secret);
+        ::SecureZeroMemory(secret.data(), secret.size());
+      }
+      credentials.emplace(username, password);
+    }
+    ::SecureZeroMemory(password.data(), password.size() * sizeof(char16_t));
+    ScheduleAnswer(std::move(credentials));
+  }
+
+  void ScheduleAnswer(std::optional<net::AuthCredentials> credentials) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&DesktopHttpAuthentication::SendAnswer, weak_.GetWeakPtr(), std::move(credentials)));
+  }
+
+  void SendAnswer(std::optional<net::AuthCredentials> credentials) {
+    if (!reply_ || Contents().GetLastCommittedURL() != url_) return;
+    if (credentials && (!Frame() || (login_ && !VaultFrame(false)))) credentials.reset();
+    awaiting_reload_ = credentials.has_value();
+    if (awaiting_reload_) {
+      expiry_.Start(FROM_HERE, kLoginOfferLifetime,
+                    base::BindOnce(&DesktopHttpAuthentication::Clear, weak_.GetWeakPtr(), false));
+    }
+    auto reply = std::move(reply_);
+    if (!credentials) Clear();
+    std::move(reply).Run(credentials);
+  }
+
+  void Clear(bool succeeded = false) {
+    weak_.InvalidateWeakPtrs();
+    expiry_.Stop();
+    dialog_.RunAndReset();
+    reply_.Reset();
+    awaiting_reload_ = false;
+    retry_navigation_.reset();
+    if (const uint64_t login = std::exchange(login_, 0)) {
+      if (auto* core = DesktopHost::Get().core_.get()) {
+        core->FinishHttpAuthentication(login, page_, succeeded);
+      }
+    }
+  }
+
+  GURL url_;
+  GURL rejected_url_;
+  content::LoginDelegate::LoginAuthRequiredCallback reply_;
+  base::ScopedClosureRunner dialog_;
+  base::OneShotTimer expiry_;
+  engine::Guid page_{};
+  uint64_t login_ = 0;
+  std::optional<int64_t> retry_navigation_;
+  bool awaiting_reload_ = false;
+  base::WeakPtrFactory<DesktopHttpAuthentication> weak_{this};
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopHttpAuthentication);
+
+void HttpAuthenticationNavigationStarted(content::NavigationHandle& navigation, bool authenticated_reload) {
+  if (auto* auth = DesktopHttpAuthentication::FromWebContents(navigation.GetWebContents())) {
+    auth->Started(navigation, authenticated_reload);
+  }
+}
+
+void HttpAuthenticationNavigationFinished(content::NavigationHandle& navigation) {
+  if (auto* auth = DesktopHttpAuthentication::FromWebContents(navigation.GetWebContents())) {
+    auth->Finished(navigation);
+  }
+}
+
+bool PresentDesktopHttpAuthentication(content::NavigationHandle& navigation,
+                                      content::LoginDelegate::LoginAuthRequiredCallback* reply) {
+  return DesktopHttpAuthentication::Present(navigation, reply);
+}
+
+bool CanReloadDesktopHttpAuthentication(content::WebContents& contents) {
+  auto* auth = DesktopHttpAuthentication::FromWebContents(&contents);
+  return auth && auth->CanReload();
+}
+#endif
 
 void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   if (!LoginDevelopmentEnabled() || !app_ || page.is_private() ||
