@@ -17,10 +17,9 @@ export class DeveloperInspector {
     private area = $state.raw<PageArea | null>(null);
 
     public readonly contentId = $derived.by(() => (this.model.showsInspector ? this.surface : ""));
-    public readonly pageArea = $derived(this.contentId ? this.area : null);
 
     public readonly pageStyle = $derived.by(() => {
-        const area = this.pageArea;
+        const area = this.contentId ? this.area : null;
         return area ? `left:${area.x}px;top:${area.y}px;width:${area.width}px;height:${area.height}px` : undefined;
     });
 
@@ -55,7 +54,8 @@ export class DeveloperInspector {
     }
 
     private layoutPage(): (() => void) | undefined {
-        const { pageId, session, surfaceWidth: width, surfaceHeight: height } = this.model;
+        const { pageId, session, surfaceSize } = this.model;
+        const { width, height } = surfaceSize;
         if (!this.contentId || !width || !height) {
             this.area = null;
             return;

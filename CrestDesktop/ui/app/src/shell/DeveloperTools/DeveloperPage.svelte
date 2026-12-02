@@ -51,18 +51,19 @@
     {#if model.visible}
         <DeveloperToolbar {model} />
     {/if}
-    <div class="developer-available" bind:clientWidth={model.surfaceWidth} bind:clientHeight={model.surfaceHeight}>
-        {#if model.inspector.contentId}
-            <embed
-                class="developer-inspector"
-                type="application/x-chromium-surface-embed"
-                data-content-id={model.inspector.contentId}
-                aria-label={DeveloperInspector.label}
-                tabindex="0"
-            />
-        {/if}
-        <div class="developer-inspected-page" style={model.inspector.pageStyle}>
-            <div class="developer-surface" style={model.surfaceStyle}>
+    <div class="developer-available" bind:clientWidth={model.availableWidth} bind:clientHeight={model.availableHeight}>
+        <div class="developer-surface" style={model.surfaceStyle}>
+            {#if model.inspector.contentId}
+                <embed
+                    class="developer-inspector"
+                    type="application/x-chromium-surface-embed"
+                    data-content-id={model.inspector.contentId}
+                    data-fixed-viewport={model.viewport ? "" : undefined}
+                    aria-label={DeveloperInspector.label}
+                    tabindex="0"
+                />
+            {/if}
+            <div class="developer-inspected-page" style={model.inspector.pageStyle}>
                 {@render surface(!!model.viewport)}
                 {#if model.commandSelection}
                     <RegionCaptureOverlay page={model} />

@@ -74,8 +74,8 @@ export class DeveloperPageModel implements MenuCommandContext {
     public editingViewport = $state(false);
     public siteAnchor = $state<HTMLButtonElement>();
     public permissionsExpanded = $state(true);
-    public surfaceWidth = $state(0);
-    public surfaceHeight = $state(0);
+    public availableWidth = $state(0);
+    public availableHeight = $state(0);
 
     public readonly page = $derived.by<PageState | null>(() => this.session.state.pages.get(this.pageId) ?? null);
     public readonly visible = $derived.by(
@@ -96,7 +96,12 @@ export class DeveloperPageModel implements MenuCommandContext {
         PageFullscreen.includes(this.session.shell, this.pageId) ? null : this.state.viewport,
     );
 
-    /** BrowserDeveloperViewportLayout's fixed CSS viewport and centered presentation. */
+    /** The native surface in BrowserWebContentView includes the docked inspector. */
+    public get surfaceSize(): DeveloperViewportSize {
+        return this.viewport ?? this.availableSize;
+    }
+
+    /** BrowserDeveloperViewportLayout fits the entire surface into the card. */
     public readonly surfaceStyle = $derived.by(() => {
         const size = this.viewport;
         if (!size) return undefined;
@@ -154,7 +159,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     );
 
     private get availableSize(): DeveloperViewportSize {
-        return this.inspector.pageArea ?? { width: this.surfaceWidth, height: this.surfaceHeight };
+        return { width: this.availableWidth, height: this.availableHeight };
     }
 
     private readonly address = $derived(this.page?.live.address ?? "");
