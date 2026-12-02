@@ -9,6 +9,7 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import { AddressSettingsModel } from "./AddressSettingsModel.svelte";
     import PasswordSettings from "./PasswordSettings.svelte";
+    import { PaymentCardSettingsModel } from "./PaymentCardSettingsModel.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsViewModel, type SettingsViewSource } from "./SettingsViewModel.svelte";
     import SpacePage from "./SpacePage.svelte";
@@ -17,6 +18,7 @@
     let source: SettingsViewSource = $props();
     const model = untrack(() => new SettingsViewModel(source));
     const addresses = untrack(() => new AddressSettingsModel(source.session));
+    const cards = untrack(() => new PaymentCardSettingsModel(source.session));
 </script>
 
 {#snippet pageRow(destination: SettingsDestination)}
@@ -170,6 +172,22 @@
                                         <SymbolIcon name={addresses.symbol} />{addresses.title}
                                     </button>
                                     <small>{addresses.caption}</small>
+                                </div>
+                            </section>
+                        </div>
+                    {/if}
+                    {#if cards.available}
+                        <div class="settings-column">
+                            <section class="settings-form" aria-label={cards.title}>
+                                <div class="settings-row">
+                                    <button
+                                        class="sheet-button"
+                                        type="button"
+                                        disabled={!source.acceptsPasswordActions}
+                                        onclick={() => cards.open()}
+                                    >
+                                        <SymbolIcon name={cards.symbol} />{cards.title}
+                                    </button>
                                 </div>
                             </section>
                         </div>

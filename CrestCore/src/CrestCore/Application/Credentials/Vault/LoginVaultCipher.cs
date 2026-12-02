@@ -109,6 +109,36 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
 
     #endregion
 
+    #region Actions - Cards
+
+    internal byte[] SealCard(LoginVaultRevision version, CardRecord card) {
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(card, CardVaultJson.Default.CardRecord);
+        try {
+            return Seal(payload, version, LoginVaultRecordKind.Card, Schema);
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    internal CardRecord? OpenCard(LoginVaultRow row) {
+        if (row.Kind != LoginVaultRecordKind.Card || row.Schema != Schema || row.Version.Id == Guid.Empty
+            || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
+            || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
+            return null;
+        byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
+        try {
+            if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
+            var card = JsonSerializer.Deserialize(payload, CardVaultJson.Default.CardRecord);
+            return card?.Id == row.Version.Id && card.SecurityCode is null ? card.Validated() : null;
+        } catch (Exception error) when (error is JsonException or Rejected) {
+            return null;
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    #endregion
+
     #region Actions - Encryption
 
     private byte[] Seal(ReadOnlySpan<byte> plaintext, LoginVaultRevision version, LoginVaultRecordKind kind, int schema) {

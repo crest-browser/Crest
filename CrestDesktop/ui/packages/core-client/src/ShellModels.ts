@@ -333,6 +333,7 @@ export interface ShellPasswordImportResult {
 
 export interface ShellLoginOffer {
     readonly isAddress?: boolean;
+    readonly isCard?: boolean;
     readonly footnote?: string | null;
     readonly title: string;
     readonly origin: string;

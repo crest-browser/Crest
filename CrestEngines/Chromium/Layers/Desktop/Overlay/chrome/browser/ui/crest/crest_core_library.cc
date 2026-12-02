@@ -81,6 +81,20 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_compare_v1"));
   core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
+  core->login_open_with_cards_ = reinterpret_cast<decltype(core->login_open_with_cards_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v3"));
+  core->login_choose_with_cards_ = reinterpret_cast<decltype(core->login_choose_with_cards_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v6"));
+  core->card_list_ = reinterpret_cast<decltype(core->card_list_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_cards_list_v1"));
+  core->card_read_ = reinterpret_cast<decltype(core->card_read_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_read_v1"));
+  core->card_details_ = reinterpret_cast<decltype(core->card_details_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_details_v1"));
+  core->card_save_ = reinterpret_cast<decltype(core->card_save_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_save_v1"));
+  core->card_delete_ = reinterpret_cast<decltype(core->card_delete_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_card_delete_v1"));
   core->login_open_with_addresses_ = reinterpret_cast<decltype(core->login_open_with_addresses_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v2"));
   core->login_choose_with_addresses_ = reinterpret_cast<decltype(core->login_choose_with_addresses_)>(
@@ -204,7 +218,8 @@ uint64_t CoreLibrary::OpenLogin(uint64_t app,
   }
   const std::string path = profile.AsUTF8Unsafe();
   uint64_t login = 0;
-  const auto open = HasAddresses() ? login_open_with_addresses_ : login_open_;
+  const auto open = HasCards() ? login_open_with_cards_
+                              : HasAddresses() ? login_open_with_addresses_ : login_open_;
   return open(app, window.data(),
                      reinterpret_cast<const uint8_t*>(path.data()), path.size(),
                      &login) == CREST_OK
@@ -227,13 +242,46 @@ crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
                                        const engine::Guid& choice,
                                        void* sink_context,
                                        LoginFillSink sink,
-                                       AddressFillSink address_sink) {
+                                       AddressFillSink address_sink,
+                                       bool card_verified) {
+  if (HasCards()) {
+    return login_choose_with_cards_(login, context.data(), context.size(), choice.data(),
+                                    sink_context, sink, address_sink, card_verified ? 1 : 0);
+  }
   if (HasAddresses()) {
     return login_choose_with_addresses_(login, context.data(), context.size(),
                                         choice.data(), sink_context, sink, address_sink);
   }
   return login_choose_(login, context.data(), context.size(), choice.data(),
                        sink_context, sink);
+}
+
+bool CoreLibrary::HasCards() const {
+  return HasAddresses() && login_open_with_cards_ && login_choose_with_cards_ &&
+         card_list_ && card_read_ && card_details_ && card_save_ && card_delete_;
+}
+
+crest_status_t CoreLibrary::ListCards(uint64_t login, std::string_view search,
+                                      void* target, GeneratedPasswordSink receive) {
+  return card_list_(login, reinterpret_cast<const uint8_t*>(search.data()), search.size(), target, receive);
+}
+
+crest_status_t CoreLibrary::ReadCard(uint64_t login, const engine::Guid& id, int64_t revision,
+                                     void* target, GeneratedPasswordSink receive) {
+  return card_read_(login, id.data(), revision, target, receive);
+}
+
+crest_status_t CoreLibrary::CardDetails(uint64_t login, std::string_view number,
+                                        void* target, GeneratedPasswordSink receive) {
+  return card_details_(login, reinterpret_cast<const uint8_t*>(number.data()), number.size(), target, receive);
+}
+
+crest_status_t CoreLibrary::SaveCard(uint64_t login, int64_t revision, std::string_view record) {
+  return card_save_(login, revision, reinterpret_cast<const uint8_t*>(record.data()), record.size());
+}
+
+crest_status_t CoreLibrary::DeleteCard(uint64_t login, const engine::Guid& id, int64_t revision) {
+  return card_delete_(login, id.data(), revision);
 }
 
 bool CoreLibrary::HasAddresses() const {

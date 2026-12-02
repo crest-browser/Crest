@@ -96,6 +96,13 @@ export class WindowSettings {
         if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords });
     }
 
+    /** Opens Autofill and its protected Payment Cards panel. */
+    public openPaymentCards(): void {
+        if (!this.session.shell?.supportsPaymentCards) return;
+        const space = this.contents.space;
+        if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords }, true);
+    }
+
     /** Leaves the page already here, or dismisses a tab opened just for the engine's manager. */
     public async replaceEngineAutofillPage(pageId: string, empty: boolean): Promise<void> {
         const page = this.session.core.state.pages.get(pageId);
@@ -135,10 +142,10 @@ export class WindowSettings {
     }
 
     /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
-    private show(space: SpaceState, selection: SettingsDestination | null): void {
+    private show(space: SpaceState, selection: SettingsDestination | null, opensPaymentCards = false): void {
         if (!this.session.readyCatalogs) {
             void this.session.catalogs.then(
-                () => this.show(space, selection),
+                () => this.show(space, selection, opensPaymentCards),
                 () => undefined,
             );
             return;
@@ -149,7 +156,10 @@ export class WindowSettings {
         if (selection) SettingsRequests.shared.request(tabId, selection);
         const { windowId, workspaceId } = this.session;
         if (existing) {
-            this.send(ShowTab({ windowId, spaceId: space.id, tabId }));
+            this.observeOpening(
+                this.session.core.send(ShowTab({ windowId, spaceId: space.id, tabId })),
+                opensPaymentCards,
+            );
             return;
         }
         if (opening) return;
@@ -169,11 +179,14 @@ export class WindowSettings {
                 savesInSavedFolder: false,
             }),
         );
-        void opened.catch(() => undefined).finally(() => this.opening.delete(space.id));
+        this.observeOpening(
+            opened.finally(() => this.opening.delete(space.id)),
+            opensPaymentCards,
+        );
     }
 
-    private send(intent: Parameters<Session["core"]["send"]>[0]): void {
-        void this.session.core.send(intent).catch(() => undefined);
+    private observeOpening(opened: Promise<unknown>, opensPaymentCards: boolean): void {
+        void opened.then(() => opensPaymentCards && this.session.shell?.managePaymentCards()).catch(() => undefined);
     }
 
     // #endregion

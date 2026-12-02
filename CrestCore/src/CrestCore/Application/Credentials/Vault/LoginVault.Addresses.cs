@@ -71,7 +71,7 @@ internal sealed partial class LoginVault {
 
     private static LoginVaultStatus VisitAddresses(SqliteConnection database, LoginVaultCipher cipher, Func<SavedAddress, bool> visit) {
         var status = LoginVaultStatus.Success;
-        database.VisitLoginRows(Guid.Empty, row => {
+        database.VisitAutofillRows(LoginVaultRecordKind.Address, row => {
             if (cipher.OpenAddress(row) is not { } address) {
                 status = LoginVaultStatus.BadRecord;
                 return false;

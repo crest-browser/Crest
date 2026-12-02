@@ -60,6 +60,7 @@ interface HelloPayload {
     readonly passwordManagement?: boolean;
     readonly passwordFiles?: boolean;
     readonly addresses?: boolean;
+    readonly paymentCards?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -123,6 +124,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     private passwordManagementAvailable = false;
     private passwordFilesAvailable = false;
     private addressesAvailable = false;
+    private paymentCardsAvailable = false;
+
+    /** Whether the host can open the protected Payment Cards page in this window. */
+    public get supportsPaymentCards(): boolean {
+        return this.paymentCardsAvailable;
+    }
 
     /** Whether the host can open the protected Addresses editor in this window. */
     public get supportsAddresses(): boolean {
@@ -272,6 +279,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.passwordManagementAvailable = payload.passwordManagement === true;
         this.passwordFilesAvailable = payload.passwordFiles === true;
         this.addressesAvailable = payload.addresses === true;
+        this.paymentCardsAvailable = payload.paymentCards === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -455,6 +463,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Chooses a redacted offer by handle, or dismisses it. */
     public async answerLogin(choice: string | null): Promise<boolean> {
         const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Payment Cards page. The shell handles all card entry and verification. */
+    public async managePaymentCards(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.managePaymentCards);
         return ReplyStatus.from(reply.status).isOk;
     }
 

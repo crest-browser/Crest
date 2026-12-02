@@ -17,6 +17,12 @@
       "category": "internal",
       "message": "The Windows development vault can save and fill addresses shared across Spaces.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-development-vault-payment-cards",
+      "category": "internal",
+      "message": "The Windows development vault can save and fill payment cards with device verification.",
+      "platforms": ["windows"]
     }
   ]
 }

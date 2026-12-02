@@ -64,6 +64,11 @@ export class LoginPrompts {
         settings?.openPage(PasswordsDestination.passwords);
     }
 
+    public openPaymentCards(): void {
+        this.dismiss();
+        WindowSettings.of(this.session)?.openPaymentCards();
+    }
+
     public choose(handle: string): void {
         void this.shell?.answerLogin(handle).catch(() => false);
     }

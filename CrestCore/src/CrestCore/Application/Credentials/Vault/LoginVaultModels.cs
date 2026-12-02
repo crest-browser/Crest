@@ -11,7 +11,7 @@ namespace CrestCore.Application;
 /// The outcome of a native vault operation. Results carry no credential values.
 public enum LoginVaultStatus { Success, Unavailable, Cancelled, BadRecord, StaleRevision, NoOffer }
 
-internal enum LoginVaultRecordKind { KeyCheck = 0, WebLogin = 1, Address = 2 }
+internal enum LoginVaultRecordKind { KeyCheck = 0, WebLogin = 1, Address = 2, Card = 3 }
 
 internal sealed record LoginVaultRevision(Guid Id, Guid Owner, long Revision);
 

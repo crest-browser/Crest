@@ -58,8 +58,15 @@ internal sealed partial class SqliteConnection {
     });
 
     internal bool VisitLoginRows(Guid owner, Func<LoginVaultRow, bool> visit) =>
-        Query($"SELECT {LoginVaultColumns} FROM vault_record WHERE owner = ? ORDER BY id", statement => {
+        VisitVaultRows(owner, null, visit);
+
+    internal bool VisitAutofillRows(LoginVaultRecordKind kind, Func<LoginVaultRow, bool> visit) =>
+        VisitVaultRows(Guid.Empty, kind, visit);
+
+    private bool VisitVaultRows(Guid owner, LoginVaultRecordKind? kind, Func<LoginVaultRow, bool> visit) =>
+        Query($"SELECT {LoginVaultColumns} FROM vault_record WHERE owner = ?{(kind is null ? "" : " AND kind = ?")} ORDER BY id", statement => {
             Bind(statement, 1, Spelling(owner));
+            if (kind is { } recordKind) Checked(Sqlite.sqlite3_bind_int64(statement, 2, (int)recordKind));
             while (true) {
                 int result = Sqlite.sqlite3_step(statement);
                 if (result == Sqlite.Done) return true;

@@ -12,7 +12,8 @@ public sealed partial class CrestApp {
 
     /// Composes a native-only page session over the host's local profile root.
     /// The host must select the root and own its ACLs, including in isolated sessions.
-    internal (LoginPageSession Page, LoginManagement Management, HostedAddressSession Addresses) OpenHostedLogins(
+    internal (LoginPageSession Page, LoginManagement Management, HostedAddressSession Addresses, HostedCardSession Cards)
+        OpenHostedLogins(
         Guid windowId, string profileRoot) {
         lock (Gate) {
             var vault = new LoginVault(profileRoot, OperatingSystem.IsWindows()
@@ -20,7 +21,8 @@ public sealed partial class CrestApp {
             access.RequireNativeVerification();
             HasNativeLoginTestSession = true;
             var management = new LoginManagement(this, vault, windowId);
-            return (new(this, vault, windowId), management, new(this, vault, windowId, management));
+            return (new(this, vault, windowId), management, new(this, vault, windowId, management),
+                new(this, vault, windowId, management));
         }
     }
 

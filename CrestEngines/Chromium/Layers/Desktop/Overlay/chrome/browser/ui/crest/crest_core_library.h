@@ -84,7 +84,17 @@ class CoreLibrary {
                             const engine::Guid& choice,
                             void* sink_context,
                             LoginFillSink sink,
-                            AddressFillSink address_sink);
+                            AddressFillSink address_sink,
+                            bool card_verified);
+  bool HasCards() const;
+  crest_status_t ListCards(uint64_t login, std::string_view search,
+                           void* target, GeneratedPasswordSink receive);
+  crest_status_t ReadCard(uint64_t login, const engine::Guid& id, int64_t revision,
+                          void* target, GeneratedPasswordSink receive);
+  crest_status_t CardDetails(uint64_t login, std::string_view number,
+                             void* target, GeneratedPasswordSink receive);
+  crest_status_t SaveCard(uint64_t login, int64_t revision, std::string_view record);
+  crest_status_t DeleteCard(uint64_t login, const engine::Guid& id, int64_t revision);
   bool HasAddresses() const;
   crest_status_t ListAddresses(uint64_t login, std::string_view search,
                                void* target, GeneratedPasswordSink receive);
@@ -170,6 +180,17 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* bridge_source_)(const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_open_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
+  decltype(login_open_) login_open_with_cards_ = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_cards_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink,
+      AddressFillSink, int32_t) = nullptr;
+  crest_status_t(CREST_CALL* card_list_)(
+      uint64_t, const uint8_t*, size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* card_read_)(
+      uint64_t, const uint8_t*, int64_t, void*, GeneratedPasswordSink) = nullptr;
+  decltype(card_list_) card_details_ = nullptr;
+  crest_status_t(CREST_CALL* card_save_)(uint64_t, int64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* card_delete_)(uint64_t, const uint8_t*, int64_t) = nullptr;
   decltype(login_open_) login_open_with_addresses_ = nullptr;
   crest_status_t(CREST_CALL* login_choose_with_addresses_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink, AddressFillSink) = nullptr;

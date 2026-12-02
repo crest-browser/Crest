@@ -54,6 +54,11 @@
                 <SymbolIcon name="key" />Passwords…
             </button>
         {/if}
+        {#if model.showsCardSettings}
+            <button type="button" class="sheet-button" onclick={() => props.prompts.openPaymentCards()}>
+                <SymbolIcon name={model.symbol} />{model.cardSettingsTitle}
+            </button>
+        {/if}
         {#if model.offer.notNow}
             <button type="button" class="sheet-button" onclick={() => model.chooseNotNow()}>
                 {model.offer.notNow.label}

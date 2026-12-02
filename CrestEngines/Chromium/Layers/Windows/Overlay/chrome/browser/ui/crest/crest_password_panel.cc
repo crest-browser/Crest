@@ -850,6 +850,25 @@ class PasswordPanel final : public views::DialogDelegate,
   base::WeakPtrFactory<PasswordPanel> weak_{this};
 };
 
+void Stack(views::View* view, int inset = 0) {
+  view->SetLayoutManager(std::make_unique<views::BoxLayout>(
+      views::BoxLayout::Orientation::kVertical, gfx::Insets(inset), 8));
+}
+
+views::Textfield* Field(views::View* parent, std::u16string_view label) {
+  auto title = std::make_unique<views::Label>(label);
+  title->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+  parent->AddChildView(std::move(title));
+  auto* field = parent->AddChildView(std::make_unique<views::Textfield>());
+  field->GetViewAccessibility().SetName(std::u16string(label));
+  return field;
+}
+
+views::MdTextButton* Button(views::View* parent, std::u16string_view title,
+                                   base::RepeatingClosure action) {
+  return parent->AddChildView(std::make_unique<views::MdTextButton>(std::move(action), std::u16string(title)));
+}
+
 // Native counterpart of BrowserAddressSettingsPane and BrowserAddressEditor.
 // The list, search and editor share the parent Settings window's session.
 class AddressPanel final : public views::DialogDelegate,
@@ -947,25 +966,6 @@ class AddressPanel final : public views::DialogDelegate,
     const char* name;
     raw_ptr<views::Textfield> input;
   };
-
-  static void Stack(views::View* view, int inset = 0) {
-    view->SetLayoutManager(std::make_unique<views::BoxLayout>(
-        views::BoxLayout::Orientation::kVertical, gfx::Insets(inset), 8));
-  }
-
-  static views::Textfield* Field(views::View* parent, std::u16string_view label) {
-    auto title = std::make_unique<views::Label>(label);
-    title->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-    parent->AddChildView(std::move(title));
-    auto* field = parent->AddChildView(std::make_unique<views::Textfield>());
-    field->GetViewAccessibility().SetName(std::u16string(label));
-    return field;
-  }
-
-  static views::MdTextButton* Button(views::View* parent, std::u16string_view title,
-                                     base::RepeatingClosure action) {
-    return parent->AddChildView(std::make_unique<views::MdTextButton>(std::move(action), std::u16string(title)));
-  }
 
   void AddField(views::View* parent, const char* name, std::u16string_view label) {
     fields_.push_back({name, Field(parent, label)});
@@ -1136,6 +1136,364 @@ class AddressPanel final : public views::DialogDelegate,
   std::unique_ptr<views::Widget> widget_;
 };
 
+// BrowserCardSettingsPane's masked list and its native, verified card editor.
+class CardPanel final : public views::DialogDelegate,
+                        public views::WidgetObserver,
+                        public views::TextfieldController {
+ public:
+  CardPanel(CoreLibrary* core, LoginSessionLookup session)
+      : core_(core), session_(std::move(session)), month_model_({}),
+        year_model_({}), billing_model_({}) {
+    SetTitle(u"Payment Cards");
+    SetModalType(ui::mojom::ModalType::kWindow);
+    set_use_custom_frame(false);
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+    SetButtonLabel(ui::mojom::DialogButton::kCancel, u"Close");
+
+    auto contents = std::make_unique<views::View>();
+    Stack(contents.get(), 16);
+    contents->SetPreferredSize(gfx::Size(480, 520));
+    status_ = contents->AddChildView(std::make_unique<views::Label>());
+    status_->SetMultiLine(true);
+    status_->SetVisible(false);
+
+    list_ = contents->AddChildView(std::make_unique<views::View>());
+    Stack(list_);
+    search_ = Field(list_, u"Search payment cards");
+    search_->SetPlaceholderText(u"Search payment cards");
+    search_->SetController(this);
+    rows_ = list_->AddChildView(std::make_unique<views::ScrollView>());
+    rows_->ClipHeightTo(0, 340);
+    Button(list_, u"Add Card", base::BindRepeating(&CardPanel::Add, base::Unretained(this)));
+
+    editor_ = contents->AddChildView(std::make_unique<views::View>());
+    Stack(editor_);
+    nickname_ = Field(editor_, u"Nickname");
+    nickname_->SetPlaceholderText(u"Everyday");
+    cardholder_ = Field(editor_, u"Name on card");
+    number_ = Field(editor_, u"Card number");
+    number_->SetController(this);
+    network_ = editor_->AddChildView(std::make_unique<views::Label>());
+    network_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    editor_->AddChildView(std::make_unique<views::Label>(u"Expires"));
+    auto* expiry = editor_->AddChildView(std::make_unique<views::View>());
+    expiry->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
+    month_ = Choice(expiry, u"Month", &month_model_);
+    year_ = Choice(expiry, u"Year", &year_model_);
+    billing_ = Choice(editor_, u"Billing address", &billing_model_);
+    editor_->AddChildView(std::make_unique<views::Label>(u"Filling a card always asks for Windows Hello."));
+
+    auto* actions = editor_->AddChildView(std::make_unique<views::View>());
+    actions->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
+    remove_ = Button(actions, u"Delete Card…",
+                     base::BindRepeating(&CardPanel::ConfirmDelete, base::Unretained(this)));
+    Button(actions, u"Cancel", base::BindRepeating(&CardPanel::ShowList, base::Unretained(this)));
+    save_ = Button(actions, u"Save", base::BindRepeating(&CardPanel::Save, base::Unretained(this)));
+    editor_->SetVisible(false);
+    SetContentsView(std::move(contents));
+
+    std::vector<ui::SimpleComboboxModel::Item> months;
+    for (int month = 1; month <= 12; ++month)
+      months.emplace_back((month < 10 ? u"0" : u"") + base::NumberToString16(month));
+    month_model_.UpdateItemList(std::move(months));
+  }
+
+  void Show(views::Widget* parent) {
+    widget_ = std::make_unique<views::Widget>();
+    auto params = GetDialogWidgetInitParams(this, nullptr, parent->GetNativeView(), {});
+    params.ownership = views::Widget::InitParams::CLIENT_OWNS_WIDGET;
+    params.native_widget = new views::DesktopNativeWidgetAura(widget_.get());
+    widget_->Init(std::move(params));
+    widget_->AddObserver(this);
+    const HWND window = views::HWNDForWidget(widget_.get());
+    protected_ = window && ::SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
+    widget_->Show();
+    Refresh();
+  }
+
+  void WidgetIsZombie(views::Widget* widget) override {
+    widget->RemoveObserver(this);
+    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE, this);
+  }
+
+  void WindowClosing() override {
+    weak_.InvalidateWeakPtrs();
+    cancel_verification_.RunAndReset();
+    ClearEditor();
+    views::DialogDelegate::WindowClosing();
+  }
+
+  void OnWidgetActivationChanged(views::Widget* widget, bool active) override {
+    if (!active && editor_->GetVisible()) {
+      ClearEditor();
+      widget->Close();
+    }
+    if (active) OpenVerified();
+  }
+
+  void ContentsChanged(views::Textfield* sender, const std::u16string& text) override {
+    if (sender == search_) Refresh();
+    if (sender == number_) ValidateNumber();
+  }
+
+ private:
+  struct Selection {
+    engine::Guid id;
+    int64_t revision;
+  };
+
+  static views::Combobox* Choice(views::View* parent, std::u16string_view name,
+                                 ui::SimpleComboboxModel* model) {
+    auto* column = parent->AddChildView(std::make_unique<views::View>());
+    Stack(column);
+    auto* label = column->AddChildView(std::make_unique<views::Label>(name));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    auto* choice = column->AddChildView(std::make_unique<views::Combobox>(model));
+    choice->GetViewAccessibility().SetName(std::u16string(name));
+    return choice;
+  }
+
+  static crest_status_t ReadJson(void* target, const uint8_t* bytes, size_t size) {
+    auto& response = *static_cast<std::optional<base::DictValue>*>(target);
+    response = base::JSONReader::ReadDict(Bytes(bytes, size), base::JSON_PARSE_RFC);
+    return response ? CREST_OK : CREST_INVALID_MESSAGE;
+  }
+
+  void Status(std::u16string_view message) {
+    status_->SetText(message);
+    status_->SetVisible(!message.empty());
+  }
+
+  void Refresh() {
+    const uint64_t login = session_.Run();
+    std::optional<base::DictValue> response;
+    if (login) core_->ListCards(login, base::UTF16ToUTF8(search_->GetText()), &response, ReadJson);
+    auto contents = std::make_unique<views::View>();
+    Stack(contents.get());
+    Status(response ? u"" : u"Crest couldn’t read your payment cards.");
+    if (response) {
+      ReadBilling(*response);
+      if (const auto* records = response->FindList("rows")) {
+        if (records->empty() && !search_->GetText().empty())
+          contents->AddChildView(std::make_unique<views::Label>(u"No matches"));
+        for (const auto& value : *records) {
+          const auto* record = value.GetIfDict();
+          if (!record) continue;
+          const auto* title = record->FindString("title");
+          const auto* detail = record->FindString("detail");
+          const auto* spelling = record->FindString("id");
+          const auto id = spelling ? ParseGuid(*spelling) : std::nullopt;
+          const auto* revision = record->FindString("revision");
+          int64_t version = 0;
+          if (!id || !title || !detail || !revision || !base::StringToInt64(*revision, &version)) continue;
+          Button(contents.get(), base::UTF8ToUTF16(*title + "\n" + *detail),
+                 base::BindRepeating(&CardPanel::VerifyOpen, base::Unretained(this), Selection{*id, version},
+                                     base::UTF8ToUTF16(*title)));
+        }
+      }
+    }
+    rows_->SetContents(std::move(contents));
+  }
+
+  void ReadBilling(const base::DictValue& list) {
+    billing_ids_ = {""};
+    std::vector<ui::SimpleComboboxModel::Item> choices;
+    choices.emplace_back(u"None");
+    if (const auto* addresses = list.FindList("addresses")) {
+      for (const auto& value : *addresses) {
+        const auto* entry = value.GetIfDict();
+        const auto* id = entry ? entry->FindString("id") : nullptr;
+        const auto* label = entry ? entry->FindString("label") : nullptr;
+        if (!id || !label) continue;
+        billing_ids_.push_back(*id);
+        choices.emplace_back(base::UTF8ToUTF16(*label));
+      }
+    }
+    billing_model_.UpdateItemList(std::move(choices));
+  }
+
+  void VerifyOpen(Selection selection, const std::u16string& title) {
+    if (!CanEdit() || pending_) return;
+    pending_ = selection;
+    cancel_verification_ = VerifyPasswordFile(widget_.get(), u"Authenticate to show " + title + u".",
+        base::BindOnce(&CardPanel::AfterVerification, weak_.GetWeakPtr()));
+  }
+
+  void AfterVerification(bool verified) {
+    cancel_verification_.RunAndReset();
+    if (!verified) {
+      pending_.reset();
+      return;
+    }
+    verified_ = true;
+    OpenVerified();
+  }
+
+  void OpenVerified() {
+    if (!verified_ || !pending_ || !CanEdit()) return;
+    const auto selection = *std::exchange(pending_, std::nullopt);
+    verified_ = false;
+    std::optional<base::DictValue> record;
+    const auto login = session_.Run();
+    if (!login || core_->ReadCard(login, selection.id, selection.revision, &record, ReadJson) != CREST_OK || !record) {
+      Status(u"Crest couldn’t read that card.");
+      return;
+    }
+    Edit(*record, selection.revision);
+    if (auto* number = record->FindString("number"))
+      ::SecureZeroMemory(number->data(), number->size());
+  }
+
+  bool CanEdit() {
+    if (!widget_->IsActive()) return false;
+    if (!protected_) Status(u"Crest couldn’t protect the card editor.");
+    return protected_;
+  }
+
+  void Add() {
+    if (!CanEdit() || pending_) return;
+    Edit(base::DictValue().Set("id", base::Uuid::GenerateRandomV4().AsLowercaseString()), 0);
+  }
+
+  void Edit(const base::DictValue& record, int64_t revision) {
+    const auto* id = record.FindString("id");
+    if (!id) return;
+    id_ = *id;
+    revision_ = revision;
+    const auto write = [&record](views::Textfield* field, std::string_view key) {
+      const auto* value = record.FindString(key);
+      auto text = value ? base::UTF8ToUTF16(*value) : std::u16string();
+      field->SetText(text);
+      ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+    };
+    write(nickname_, "nickname");
+    write(cardholder_, "cardholder");
+    write(number_, "number");
+    SetTitle(std::u16string(revision == 0 ? u"New Card" : nickname_->GetText().empty() ? u"Card" : nickname_->GetText()));
+    base::Time::Exploded now;
+    base::Time::Now().LocalExplode(&now);
+    const int year = record.FindInt("expiryYear").value_or(now.year + 2);
+    first_year_ = std::min(now.year, year);
+    std::vector<ui::SimpleComboboxModel::Item> years;
+    for (int value = first_year_; value <= std::max(now.year + 15, year); ++value)
+      years.emplace_back(base::NumberToString16(value));
+    year_model_.UpdateItemList(std::move(years));
+    year_->SetSelectedIndex(year - first_year_);
+    month_->SetSelectedIndex(record.FindInt("expiryMonth").value_or(1) - 1);
+    const auto* billing = record.FindString("billingAddressId");
+    const auto index = billing ? std::ranges::find(billing_ids_, *billing) : billing_ids_.end();
+    billing_->SetSelectedIndex(index == billing_ids_.end() ? 0 : index - billing_ids_.begin());
+
+    confirming_ = false;
+    Status(u"");
+    list_->SetVisible(false);
+    editor_->SetVisible(true);
+    remove_->SetVisible(revision > 0);
+    remove_->SetText(u"Delete Card…");
+    save_->SetVisible(true);
+    ValidateNumber();
+    nickname_->RequestFocus();
+  }
+
+  void ValidateNumber() {
+    const uint64_t login = session_.Run();
+    std::optional<base::DictValue> details;
+    auto text = base::UTF16ToUTF8(number_->GetText());
+    if (login && !text.empty()) core_->CardDetails(login, text, &details, ReadJson);
+    ::SecureZeroMemory(text.data(), text.size());
+    const auto* network = details ? details->FindString("network") : nullptr;
+    network_->SetVisible(network && !network->empty());
+    network_->SetText(network ? u"Network: " + base::UTF8ToUTF16(*network) : u"");
+    save_->SetEnabled(details && details->FindBool("isValid").value_or(false));
+  }
+
+  void Save() {
+    const uint64_t login = session_.Run();
+    if (!login || !CanEdit() || !save_->GetEnabled()) return;
+    const size_t billing = billing_->GetSelectedIndex().value_or(0);
+    base::DictValue record;
+    record.Set("id", id_);
+    record.Set("nickname", base::UTF16ToUTF8(nickname_->GetText()));
+    record.Set("cardholder", base::UTF16ToUTF8(cardholder_->GetText()));
+    record.Set("number", base::UTF16ToUTF8(number_->GetText()));
+    record.Set("expiryMonth", static_cast<int>(month_->GetSelectedIndex().value_or(0)) + 1);
+    record.Set("expiryYear", first_year_ + static_cast<int>(year_->GetSelectedIndex().value_or(0)));
+    record.Set("billingAddressId", billing && billing < billing_ids_.size() ? base::Value(billing_ids_[billing]) : base::Value());
+    auto json = base::WriteJson(record);
+    if (auto* number = record.FindString("number")) ::SecureZeroMemory(number->data(), number->size());
+    const auto status = json ? core_->SaveCard(login, revision_, *json) : CREST_INTERNAL_ERROR;
+    if (json) ::SecureZeroMemory(json->data(), json->size());
+    if (status == CREST_OK) ShowList(); else Status(u"Crest couldn’t save that card.");
+  }
+
+  void ConfirmDelete() {
+    if (!CanEdit()) return;
+    if (!confirming_) {
+      confirming_ = true;
+      Status(u"Delete Card?");
+      remove_->SetText(u"Delete");
+      save_->SetVisible(false);
+      return;
+    }
+    const uint64_t login = session_.Run();
+    const auto id = ParseGuid(id_);
+    if (login && id && core_->DeleteCard(login, *id, revision_) == CREST_OK) {
+      ShowList();
+    } else {
+      Status(u"Crest couldn’t save that card.");
+    }
+  }
+
+  void ShowList() {
+    ClearEditor();
+    editor_->SetVisible(false);
+    list_->SetVisible(true);
+    SetTitle(u"Payment Cards");
+    Refresh();
+    search_->RequestFocus();
+  }
+
+  void ClearEditor() {
+    nickname_->SetText(u"");
+    cardholder_->SetText(u"");
+    number_->SetText(u"");
+    number_->ClearEditHistory();
+  }
+
+  const raw_ptr<CoreLibrary> core_;
+  LoginSessionLookup session_;
+  ui::SimpleComboboxModel month_model_;
+  ui::SimpleComboboxModel year_model_;
+  ui::SimpleComboboxModel billing_model_;
+  std::vector<std::string> billing_ids_;
+  raw_ptr<views::View> list_ = nullptr;
+  raw_ptr<views::View> editor_ = nullptr;
+  raw_ptr<views::Label> status_ = nullptr;
+  raw_ptr<views::Label> network_ = nullptr;
+  raw_ptr<views::ScrollView> rows_ = nullptr;
+  raw_ptr<views::Textfield> search_ = nullptr;
+  raw_ptr<views::Textfield> nickname_ = nullptr;
+  raw_ptr<views::Textfield> cardholder_ = nullptr;
+  raw_ptr<views::Textfield> number_ = nullptr;
+  raw_ptr<views::Combobox> month_ = nullptr;
+  raw_ptr<views::Combobox> year_ = nullptr;
+  raw_ptr<views::Combobox> billing_ = nullptr;
+  raw_ptr<views::MdTextButton> remove_ = nullptr;
+  raw_ptr<views::MdTextButton> save_ = nullptr;
+  int first_year_ = 0;
+  int64_t revision_ = 0;
+  std::string id_;
+  bool protected_ = false;
+  bool confirming_ = false;
+  bool verified_ = false;
+  std::optional<Selection> pending_;
+  base::ScopedClosureRunner cancel_verification_;
+  std::unique_ptr<views::Widget> widget_;
+  base::WeakPtrFactory<CardPanel> weak_{this};
+};
+
 }  // namespace
 
 void ShowPasswordPanel(views::Widget* parent,
@@ -1148,6 +1506,10 @@ void ShowPasswordPanel(views::Widget* parent,
   auto* panel = new PasswordPanel(core, std::move(session), action,
                                   std::move(selection), std::move(done));
   panel->Show(parent);
+}
+
+void ShowCardPanel(views::Widget* parent, CoreLibrary* core, LoginSessionLookup session) {
+  (new CardPanel(core, std::move(session)))->Show(parent);
 }
 
 void ShowAddressPanel(views::Widget* parent, CoreLibrary* core, LoginSessionLookup session) {

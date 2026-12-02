@@ -1424,8 +1424,12 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
 
 void DesktopHost::FrameStateChanged(DesktopFrame* frame, const base::DictValue& state) {
   if (DesktopBridge* bridge = BridgeFor(frame)) {
-    if (!state.FindBool("active").value_or(false)) {
-      ClearLogin(frame->window(), bridge, LoginLifecycle::kClear);
+    if (state.FindBool("active").value_or(false)) {
+      DeliverVerifiedCard(frame->window(), bridge);
+    } else {
+      const auto login = login_windows_.find(frame->window());
+      if (login == login_windows_.end() || !login->second.card_fill_choice)
+        ClearLogin(frame->window(), bridge, LoginLifecycle::kClear);
     }
     bridge->WindowState(state);
   }
@@ -2420,7 +2424,8 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
 }
 
 DesktopFrame* DesktopHost::LoginFrame(const EnginePage& page,
-                                      DesktopBridge* sender) const {
+                                      DesktopBridge* sender,
+                                      bool require_active) const {
   auto* contents = page.web_contents();
   if (!sender || !sender->IsJavascriptAllowed() || !contents ||
       page.is_private() ||
@@ -2435,7 +2440,7 @@ DesktopFrame* DesktopHost::LoginFrame(const EnginePage& page,
   }
   auto* frame = FrameShowing(contents);
   if (!frame || frame->kind() != WindowKind::kBrowser ||
-      !frame->widget()->IsActive()) {
+      (require_active && !frame->widget()->IsActive())) {
     return nullptr;
   }
   auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
@@ -2454,7 +2459,7 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     return;
   }
   auto* sender = BridgeShowing(page->web_contents());
-  auto* frame = LoginFrame(*page, sender);
+  auto* frame = LoginFrame(*page, sender, /*require_active=*/false);
   if (!frame || !MatchesMainDocument(page->web_contents(), report.frame)) {
     UpdateLoginPage(page->id(), LoginLifecycle::kClear);
     return;
@@ -2464,6 +2469,11 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     return;
   }
   auto& login = session->second;
+  if (!frame->widget()->IsActive()) {
+    if (!login.card_fill_choice || login.page != page->id())
+      UpdateLoginPage(page->id(), LoginLifecycle::kClear);
+    return;
+  }
   if (login.page != engine::Guid{} && login.page != page->id()) {
     ClearLogin(sender, LoginLifecycle::kClear);
   }
@@ -2518,21 +2528,28 @@ void DesktopHost::PresentLogin(DesktopBridge* sender,
   }
   login.frame = frame;
   login.navigation = page.navigation_generation();
-  const bool keeps_offer = login.has_offer && login.offer_revision == revision;
+  const bool keeps_offer = login.has_offer && redacted != "null" && login.offer_revision == revision;
   login.offer_revision = revision;
   login.has_offer = redacted != "null";
   const auto offer = base::JSONReader::ReadDict(redacted, base::JSON_PARSE_RFC);
   login.address_offer = offer && offer->FindBool("isAddress").value_or(false);
+  login.card_offer = offer && offer->FindBool("isCard").value_or(false);
   login.address_save.reset();
-  if (login.address_offer && login.held_form.empty()) {
+  login.card_save.reset();
+  if ((login.address_offer || login.card_offer) && login.held_form.empty()) {
     if (const auto* choices = offer->FindList("choices"); choices && !choices->empty()) {
       if (const auto* primary = choices->front().GetIfDict()) {
-        if (const auto* handle = primary->FindString("handle"))
-          login.address_save = ParseGuid(*handle);
+        if (const auto* handle = primary->FindString("handle")) {
+          auto& save = login.card_offer ? login.card_save : login.address_save;
+          save = ParseGuid(*handle);
+        }
       }
     }
   }
   if (!keeps_offer) {
+    login.card_fill_choice.reset();
+    login.card_verified = false;
+    login.cancel_card_verification.RunAndReset();
     login.choice_input = base::TimeTicks();
   }
   if (!login.has_offer || deferred) {
@@ -2590,6 +2607,11 @@ void DesktopHost::ClearLogin(const std::string& window,
     sender->LoginOffer(GuidText(login.page), 1.0, "null");
   }
   login.has_offer = false;
+  login.card_offer = false;
+  login.card_save.reset();
+  login.card_fill_choice.reset();
+  login.card_verified = false;
+  login.cancel_card_verification.RunAndReset();
   login.address_offer = false;
   login.address_save.reset();
   login.validating_save = false;
@@ -2642,6 +2664,32 @@ void DesktopHost::UpdateLoginPage(const engine::Guid& page,
 
 bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
+}
+
+bool DesktopHost::CardsEnabled() const {
+#if BUILDFLAG(IS_WIN)
+  return LoginManagementEnabled() && core_->HasCards();
+#else
+  return false;
+#endif
+}
+
+CoreReply DesktopHost::ManageCards(DesktopBridge* sender) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!CardsEnabled() || !frame || BridgeFor(frame) != sender || !frame->widget()->IsActive())
+    return {CREST_EMPTY, {}};
+  const auto login = LoginManagementSession(window);
+  if (!login) return {CREST_EMPTY, {}};
+  ShowCardPanel(frame->widget(), core_.get(), base::BindRepeating(
+      [](DesktopHost* host, const std::string& window, uint64_t login) -> uint64_t {
+        return host->LoginManagementSession(window) == login ? login : 0;
+      }, base::Unretained(this), window, login));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
 }
 
 bool DesktopHost::AddressesEnabled() const {
@@ -2778,7 +2826,7 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
     return {CREST_EMPTY, {}};
   }
   auto& login = session->second;
-  if (login.validating_save) {
+  if (login.validating_save || login.card_fill_choice) {
     return {CREST_EMPTY, {}};
   }
   const auto id = ParseGuid(choice);
@@ -2792,7 +2840,8 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   if (!FreshLoginInput(std::exchange(login.choice_input, base::TimeTicks()))) {
     return {CREST_EMPTY, {}};
   }
-  if (login.held_form.empty() && !login.address_offer) {
+  if (login.card_offer && !login.held_form.empty()) return VerifyCardFill(sender, *id);
+  if (login.held_form.empty() && !login.address_offer && !login.card_offer) {
     login.validating_save = EvaluateLogin(
         *page, login.frame,
         "return globalThis.__crestCredentialBridge?.canSaveVisibleLogin() ?? false;",
@@ -2806,8 +2855,53 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   return {DeliverLogin(sender, *id), {}};
 }
 
+CoreReply DesktopHost::VerifyCardFill(DesktopBridge* sender, const engine::Guid& choice) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!frame || !frame->widget()->IsActive()) return {CREST_EMPTY, {}};
+  auto& login = login_windows_.at(window);
+  login.card_fill_choice = choice;
+  login.cancel_card_verification = VerifyPasswordFile(
+      frame->widget(), u"Authenticate to fill your payment card.",
+      base::BindOnce(&DesktopHost::CardVerificationFinished, base::Unretained(this), window, login.offer_revision));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
+}
+
+void DesktopHost::CardVerificationFinished(const std::string& window, uint64_t revision, bool verified) {
+  const auto session = login_windows_.find(window);
+  if (session == login_windows_.end()) return;
+  auto& login = session->second;
+  if (!login.card_fill_choice || login.offer_revision != revision) return;
+  auto* frame = FrameFor(window);
+  auto* sender = frame ? BridgeFor(frame) : nullptr;
+  if (!verified || !sender) {
+    login.card_fill_choice.reset();
+    login.cancel_card_verification.RunAndReset();
+    if (!sender || !frame->widget()->IsActive()) ClearLogin(window, sender, LoginLifecycle::kClear);
+    return;
+  }
+  login.card_verified = true;
+  if (frame->widget()->IsActive()) DeliverVerifiedCard(window, sender);
+}
+
+void DesktopHost::DeliverVerifiedCard(const std::string& window, DesktopBridge* sender) {
+  const auto session = login_windows_.find(window);
+  if (session == login_windows_.end()) return;
+  auto& login = session->second;
+  if (!login.card_verified || !login.card_fill_choice) return;
+  const auto choice = *std::exchange(login.card_fill_choice, std::nullopt);
+  login.card_verified = false;
+  login.cancel_card_verification.RunAndReset();
+  DeliverLogin(sender, choice, /*card_verified=*/true);
+}
+
 crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
-                                         const engine::Guid& choice) {
+                                         const engine::Guid& choice,
+                                         bool card_verified) {
   auto& login = login_windows_.at(sender->Window());
   auto* page = EngineBinding::Get().Find(GuidText(login.page));
   if (!page || !LoginFrame(*page, sender) ||
@@ -2822,6 +2916,7 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
     const engine::ContentFrame& frame;
   } delivery{this, page, login.frame};
   const bool saves_address = login.address_save == choice;
+  const bool saves_card = login.card_save == choice;
   const auto status = core_->ChooseLogin(
       login.handle, LoginContext(page->id(), login.frame, true), choice, &delivery,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
@@ -2881,16 +2976,18 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
               target.page->web_contents()->GetPrimaryMainFrame());
         }
         return accepted ? CREST_OK : CREST_INVALID_STATE;
-      });
+      }, card_verified);
   login.validating_save = false;
   if (status != CREST_OK) {
     if (saves_address) sender->Notice("Crest couldn’t save this.", "confirmation");
+    if (saves_card) sender->Notice("Crest couldn’t save that card.", "confirmation");
     ClearLogin(sender, LoginLifecycle::kClear);
     return status;
   }
   PresentLogin(sender, *page, login.frame, core_->ReportLogin(
       login.handle, LoginContext(page->id(), login.frame, false), {}));
   if (saves_address) sender->Notice("Address saved", "confirmation");
+  if (saves_card) sender->Notice("Card saved", "confirmation");
   return status;
 }
 
@@ -3235,7 +3332,7 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
     auto* frame = FrameFor(window);
     auto* bridge = frame ? BridgeFor(frame) : nullptr;
     auto* page = EngineBinding::Get().Find(GuidText(login.page));
-    if (!page || !LoginFrame(*page, bridge)) {
+    if (!page || !LoginFrame(*page, bridge, /*require_active=*/!login.card_fill_choice)) {
       ClearLogin(window, bridge, LoginLifecycle::kClear);
     } else if (page->navigation_generation() == login.navigation) {
       PresentLogin(bridge, *page, login.frame, core_->ReportLogin(

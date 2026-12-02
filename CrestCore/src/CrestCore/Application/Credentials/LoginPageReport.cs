@@ -78,17 +78,24 @@ internal sealed class LoginPageReport(JsonElement message, ReadOnlyMemory<byte> 
         }
     }
 
-    internal AddressRecord? CaptureAddress(CredentialFormFacts facts, StandaloneContext context) {
+    internal AddressRecord? CaptureAddress(CredentialFormFacts facts, StandaloneContext context) =>
+        CaptureAutofill(facts, context, AutofillSectionKind.Address).Address;
+
+    internal CardRecord? CaptureCard(CredentialFormFacts facts, StandaloneContext context) =>
+        CaptureAutofill(facts, context, AutofillSectionKind.Card).Card;
+
+    private AutofillProposal CaptureAutofill(CredentialFormFacts facts, StandaloneContext context, AutofillSectionKind kind) {
         var values = new List<AutofillValue>();
         var buffer = new byte[MaximumBytes];
         try {
-            foreach (int index in AutofillSection.Read(facts.Fields).Where(section => section.Kind == AutofillSectionKind.Address)
-                         .SelectMany(section => section.Fields).Select(field => field.Field).Distinct()) {
+            foreach (int index in AutofillSection.Read(facts.Fields).Where(section => section.Kind == kind)
+                         .SelectMany(section => section.Fields).Where(field => field.Role != AutofillFieldRole.SecurityCode)
+                         .Select(field => field.Field).Distinct()) {
                 int count = CopyValue(index, buffer);
                 if (count is > 0 and <= AddressRecord.MaximumTextLength * 4)
                     values.Add(new(index, System.Text.Encoding.UTF8.GetString(buffer, 0, count)));
             }
-            return new AutofillCapture(facts.Fields, values).AnswerWithoutApp(context).Address;
+            return new AutofillCapture(facts.Fields, values).AnswerWithoutApp(context);
         } finally {
             CryptographicOperations.ZeroMemory(buffer);
         }
