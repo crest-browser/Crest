@@ -1833,6 +1833,7 @@ void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
 }
 
 void DesktopBridge::LinkPull(base::DictValue report) {
+  if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestLinkPull", base::Value(std::move(report)));
 }
 
