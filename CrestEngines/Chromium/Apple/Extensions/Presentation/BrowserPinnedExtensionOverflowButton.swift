@@ -33,18 +33,28 @@ struct BrowserPinnedExtensionOverflowButton: View {
         .accessibilityLabel("More Pinned Extensions")
         .help("More Pinned Extensions")
         .crestPopover(isPresented: $isPresented, arrowEdge: .bottom) {
-            VStack(spacing: Self.spacing) {
-                ForEach(actions) { action in
-                    BrowserPinnedExtensionActionButton(
-                        action: action,
-                        perform: { _ in run(action) },
-                        prepare: { prepare(action) },
-                        presentMenu: { _ in showMenu(of: action) }
-                    )
-                }
-            }
-            .padding(CrestSpacing.small)
+            overflowContent
         }
+    }
+
+    private var overflowContent: some View {
+        let buttons = actions.map { action in
+            (
+                id: action.id,
+                view: BrowserPinnedExtensionActionButton(
+                    action: action,
+                    perform: { _ in run(action) },
+                    prepare: { prepare(action) },
+                    presentMenu: { _ in showMenu(of: action) }
+                )
+            )
+        }
+        return VStack(spacing: Self.spacing) {
+            ForEach(buttons, id: \.id) { @Sendable button in
+                button.view
+            }
+        }
+        .padding(CrestSpacing.small)
     }
 
     // MARK: - Actions - Extensions

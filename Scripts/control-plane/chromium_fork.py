@@ -1449,7 +1449,9 @@ def deps_dependencies(text):
     spec.loader.exec_module(module)
     with tempfile.TemporaryDirectory(prefix="crest-deps-") as temporary:
         (Path(temporary) / "DEPS").write_bytes(text)
-        return {"src/" + path.removeprefix("src/"): value for path, value in module.deps_dependencies(Path(temporary)).items()}
+        scope = module.deps_scope(Path(temporary))
+        available = module.deps_dependencies(scope, DEPS_HOST)
+        return {"src/" + path.removeprefix("src/"): value for path, value in available.items()}
 
 
 def make_room_for_milestone(root, pinned, workspace, pinned_key, repository=None):

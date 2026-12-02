@@ -220,6 +220,9 @@ private struct BrowserSidebarSplitGroupIcon: View {
             ) { index, member in
                 let isFocused = member.id == configuration.focusedMemberID
                 let shouldAnimateLift = !reduceMotion
+                // Read on the main actor: SwiftUI may build the keyframes on
+                // its render thread, where the closure must not reach back.
+                let liftHeight = -glyphSize * 0.18
 
                 TabStateFaviconView(
                     tab: member,
@@ -255,9 +258,9 @@ private struct BrowserSidebarSplitGroupIcon: View {
                     content.offset(
                         y: isFocused && shouldAnimateLift ? lift : 0
                     )
-                } keyframes: { _ in
+                } keyframes: { @Sendable _ in
                     CubicKeyframe(
-                        -glyphSize * 0.18,
+                        liftHeight,
                         duration: CrestMotion.collectionTransition / 2
                     )
                     CubicKeyframe(
