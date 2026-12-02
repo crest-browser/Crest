@@ -125,9 +125,13 @@ enum BrowserLinkHoverContentBridge {
             if (!event.relatedTarget) point = null;
           }, options);
           addEventListener("scroll", () => { update(null); schedule(); }, options);
-          for (const name of ["pointerdown", "pointercancel", "dragstart", "keydown", "pagehide", "blur"]) {
+          for (const name of ["pointerdown", "pointercancel", "dragstart", "pagehide", "blur"]) {
             addEventListener(name, clear, options);
           }
+          // The preview names what a click with the held modifier does.
+          addEventListener("keydown", event => {
+            if (!["Meta", "Alt", "Shift", "Control"].includes(event.key)) clear();
+          }, options);
           addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, options);
           addEventListener("resize", () => { update(null); schedule(); }, options);
         })();

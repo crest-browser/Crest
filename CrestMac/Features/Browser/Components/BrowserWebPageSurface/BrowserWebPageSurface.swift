@@ -60,7 +60,7 @@ struct BrowserWebPageSurface: View {
 
             BrowserPageLoadingPresentation(page: page, revealsWebContent: revealsWebContent)
 
-            if let hover = page.linkHover { BrowserLinkHoverPreview(hover: hover) }
+            if let hover = page.linkHover { BrowserLinkHoverPreview(hover: hover, page: page.corePage) }
 
             if page.isFindPresented {
                 BrowserFindBar(

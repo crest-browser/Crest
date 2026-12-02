@@ -3,12 +3,18 @@ import Observation
 import WebKit
 
 /// One transient preview per page. Neither the script handler nor event monitor
-/// owns the page, and only published text invalidates the SwiftUI overlay.
+/// owns the page, and only published text and held modifiers invalidate the
+/// SwiftUI overlay.
 @Observable
 @MainActor
 final class BrowserLinkHoverController {
     private(set) var destination: BrowserLinkHoverDestination?
     private(set) var isExpanded = false
+    private(set) var heldModifiers: ShortcutModifiers = []
+    /// Whether the link is in the main frame, since WebKit opens no Peek for a
+    /// link that loads in a subframe. Chromium's modified clicks always count
+    /// as top level, so its hovers keep the default.
+    @ObservationIgnored private(set) var isTopLevel = true
     /// The engine's page view; the preview only shows while the pointer is
     /// over it. WebKit pages also validate each report against the document.
     @ObservationIgnored private weak var contentView: NSView?
@@ -46,11 +52,14 @@ final class BrowserLinkHoverController {
             matching: [
                 .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
                 .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel, .keyDown,
+                .flagsChanged,
             ]
         ) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if event.type != .mouseMoved || !self.canPresent {
+                if event.type == .flagsChanged {
+                    self.publish()
+                } else if event.type != .mouseMoved || !self.canPresent {
                     self.invalidate()
                 }
             }
@@ -126,6 +135,7 @@ final class BrowserLinkHoverController {
         )
         publish()
         let frame = message.frameInfo
+        isTopLevel = frame.isMainFrame
         retireSource = { [weak webView] in
             webView?.callAsyncJavaScript(
                 "globalThis.__crestLinkHover?.retire(documentID, sequence);",
@@ -231,5 +241,7 @@ final class BrowserLinkHoverController {
     private func publish() {
         if destination != state.destination { destination = state.destination }
         if isExpanded != state.isExpanded { isExpanded = state.isExpanded }
+        let held = ShortcutModifiers(NSEvent.modifierFlags)
+        if heldModifiers != held { heldModifiers = held }
     }
 }

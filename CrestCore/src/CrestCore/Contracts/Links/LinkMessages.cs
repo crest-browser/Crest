@@ -56,4 +56,7 @@ public sealed record LinkGesture(bool UserActivated, bool TopLevel, ShortcutModi
 /// What following a link does.
 public sealed record LinkNavigationAnswer(LinkNavigationDecision Decision);
 
+/// What clicking a hovered link opens, or null when the preview names nothing.
+public sealed record HoveredLinkClickAnswer(LinkClickOutcome? Outcome);
+
 #endregion

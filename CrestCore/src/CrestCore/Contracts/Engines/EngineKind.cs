@@ -21,7 +21,8 @@ public sealed class EngineKind {
     #region Static Variables
 
     public static readonly EngineKind Chromium = new(name: "chromium", title: "Chromium", mark: EngineMark.Globe,
-        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false);
+        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false,
+        shiftClickOutcome: LinkClickOutcome.QuickWindow);
     public static readonly EngineKind WebKit = new(name: "webkit", title: "WebKit", mark: EngineMark.StackedTile,
         pageDescription: "Runs in WebKit", supportsPagePerformanceSettings: true);
 
@@ -58,17 +59,22 @@ public sealed class EngineKind {
     /// the Mac. The core's own rule, which no platform reads.
     internal bool SupportsPagePerformanceSettings { get; }
 
+    /// What a Shift-click the core leaves to the engine opens. Chromium asks
+    /// for a window, which the core adopts as a Quick Window.
+    internal LinkClickOutcome? ShiftClickOutcome { get; }
+
     #endregion
 
     #region Constructors
 
     private EngineKind(string name, string title, EngineMark? mark, string pageDescription,
-        bool supportsPagePerformanceSettings) {
+        bool supportsPagePerformanceSettings, LinkClickOutcome? shiftClickOutcome = null) {
         Name = name;
         Title = title;
         Mark = mark;
         PageDescription = pageDescription;
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
+        ShiftClickOutcome = shiftClickOutcome;
     }
 
     #endregion
