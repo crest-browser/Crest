@@ -35,6 +35,21 @@ final class BrowserHostedWebNotificationAuthorizationTests: XCTestCase {
         XCTAssertEqual(center.requestCount, 0)
     }
 
+    /// The person's answer lasts for all of Crest, so a notification taken
+    /// down while the system reports where it stands must not go on to ask.
+    func testNotificationTakenDownWhileTheSystemAnswersDoesNotAsk() async {
+        let center = TestHostedWebNotificationCenter(authorization: .notDetermined, answer: .authorized)
+        var isPosted = true
+        center.whenRead = { isPosted = false }
+
+        let shown = await center.show(
+            Self.delivery("one"), askingSystem: true, while: { isPosted }, eventHandler: { _ in })
+
+        XCTAssertFalse(shown)
+        XCTAssertTrue(center.deliveries.isEmpty)
+        XCTAssertEqual(center.requestCount, 0)
+    }
+
     // MARK: - Actions - Fixtures
 
     private static func delivery(_ identifier: String) -> BrowserHostedWebNotificationDelivery {
@@ -53,6 +68,8 @@ private final class TestHostedWebNotificationCenter: BrowserHostedWebNotificatio
 
     private(set) var deliveries: [BrowserHostedWebNotificationDelivery] = []
     private(set) var requestCount = 0
+    /// Runs each time the center reports where the system stands.
+    var whenRead: (@MainActor () -> Void)?
     private var authorization: BrowserSystemAuthorization
     private let answer: BrowserSystemAuthorization
 
@@ -66,7 +83,8 @@ private final class TestHostedWebNotificationCenter: BrowserHostedWebNotificatio
     // MARK: - Actions - Centering
 
     func currentAuthorization() async -> BrowserSystemAuthorization {
-        authorization
+        whenRead?()
+        return authorization
     }
 
     func requestAuthorization() async -> BrowserSystemAuthorization {

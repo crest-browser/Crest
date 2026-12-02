@@ -23,7 +23,9 @@ extension BrowserHostedWebNotificationCentering {
         while isCurrent: @MainActor () -> Bool,
         eventHandler: @escaping @MainActor (BrowserHostedWebNotificationEvent) -> Void
     ) async -> Bool {
-        guard isCurrent(), await systemAuthorizes(asking: asksSystem), isCurrent() else { return false }
+        guard isCurrent(), await systemAuthorizes(asking: asksSystem, while: isCurrent), isCurrent() else {
+            return false
+        }
         let shown = BrowserHostedWebNotificationDelivery(
             identifier: delivery.identifier,
             title: String(delivery.title.prefix(BrowserHostedWebNotificationDelivery.maximumTitleLength)),
@@ -42,11 +44,13 @@ extension BrowserHostedWebNotificationCentering {
     }
 
     /// Whether the system lets Crest show notifications, asking the person
-    /// when `asks` and it has not decided. Nothing here offers to undo a
-    /// refusal: no page is waiting on the answer.
-    private func systemAuthorizes(asking asks: Bool) async -> Bool {
+    /// when `asks` and it has not decided. The answer lasts for all of Crest,
+    /// so a notification that stopped being current while the system reported
+    /// where it stands does not ask. Nothing here offers to undo a refusal:
+    /// no page is waiting on the answer.
+    private func systemAuthorizes(asking asks: Bool, while isCurrent: @MainActor () -> Bool) async -> Bool {
         let authorization = await currentAuthorization()
-        guard asks else { return authorization == .authorized }
+        guard asks, isCurrent() else { return authorization == .authorized }
         return await authorization.authorizes(
             through: BrowserSystemAuthorizationAccess(
                 current: { [self] in await currentAuthorization() },

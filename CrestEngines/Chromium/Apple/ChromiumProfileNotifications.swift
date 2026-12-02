@@ -28,6 +28,11 @@
         private let center: any BrowserHostedWebNotificationCentering
         private let pages: NativeEnginePages
         private var posted: [String: Posted] = [:]
+        /// The extension's notification that may be asking the system now. One
+        /// asks at a time: those posted while it is current go on without
+        /// asking, so they neither ask again nor wait in `posted` for the
+        /// person's answer. Once it is taken down, the next one may ask.
+        private var asking: (identifier: String, generation: UUID)?
 
         // MARK: - Initializers
 
@@ -56,16 +61,19 @@
                 body: notification.body, origin: notification.origin, isSilent: notification.silent)
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                let isAsked = asking.map { isCurrent($0.identifier, $0.generation) } ?? false
+                let asksSystem = notification.source == .extension && !isAsked
+                if asksSystem { asking = (identifier, generation) }
                 // Revocation or replacement can race system delivery.
                 let shown = await center.show(
-                    delivery, askingSystem: notification.source == .extension,
-                    while: { isCurrent(identifier, generation) }
+                    delivery, askingSystem: asksSystem, while: { isCurrent(identifier, generation) }
                 ) { [weak self] _ in
                     guard let self, isCurrent(identifier, generation) else { return }
                     posted.removeValue(forKey: identifier)
                     NSApp.activate()
                     answer(notification, .clicked)
                 }
+                if asking?.generation == generation { asking = nil }
                 if !shown { decline(identifier, generation) }
             }
         }
