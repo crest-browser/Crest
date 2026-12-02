@@ -11,17 +11,6 @@ import Foundation
 /// username wherever an address carries it whole as a query or fragment
 /// name or value, or as its user, never inside a word such as a host name.
 struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
-    // MARK: - Static Variables
-
-    /// What an answer shows where it held something Crest filled.
-    static let hiddenText = "(hidden by Crest)"
-    /// What may stand before and after a username where an address carries
-    /// it as a form would send it, or as its user: a query's or fragment's
-    /// name or value, or the user before a host. A path segment is left, as
-    /// a site's own addresses, such as a profile's, put it there.
-    private static let addressBefore = #"(?<=[?&=#;]|//)"#
-    private static let addressAfter = #"(?=[&=#;:@,\s"'<>\])\\]|$)"#
-
     // MARK: - Types
 
     /// One saved login Crest filled, with what finds it in an answer: every
@@ -30,13 +19,17 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     private struct Login: Hashable, Sendable {
         let username: String
         let password: String
+        /// The site Crest filled the login into, the only one whose pages
+        /// are handed the password again, to say whether they hold it.
+        let site: CredentialOrigin?
         let passwordSpellings: NSRegularExpression?
         let passwordStart: NSRegularExpression?
         let usernameSpellings: NSRegularExpression?
 
-        init(username: String, password: String) {
+        init(username: String, password: String, site: CredentialOrigin?) {
             self.username = username
             self.password = password
+            self.site = site
             let password = BrowserAgentFill.spellings(of: password)
             let username = BrowserAgentFill.spellings(of: username)
             passwordSpellings = password.isEmpty ? nil : BrowserAgentFill.expression(password.joined())
@@ -49,7 +42,7 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         }
 
         static func == (left: Self, right: Self) -> Bool {
-            left.username == right.username && left.password == right.password
+            left.username == right.username && left.password == right.password && left.site == right.site
         }
 
         func hash(into hasher: inout Hasher) {
@@ -57,6 +50,17 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             hasher.combine(password)
         }
     }
+
+    // MARK: - Static Variables
+
+    /// What an answer shows where it held something Crest filled.
+    static let hiddenText = "(hidden by Crest)"
+    /// What may stand before and after a username where an address carries
+    /// it as a form would send it, or as its user: a query's or fragment's
+    /// name or value, or the user before a host. A path segment is left, as
+    /// a site's own addresses, such as a profile's, put it there.
+    private static let addressBefore = #"(?<=[?&=#;]|//)"#
+    private static let addressAfter = #"(?=[&=#;:@,\s"'<>\])\\]|$)"#
 
     // MARK: - Variables
 
@@ -69,9 +73,9 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     // MARK: - Initializers
 
-    /// What Crest filled from `credential`.
-    init(_ credential: BrowserCredential) {
-        keep(credential)
+    /// What Crest filled from `credential` into a page of `site`.
+    init(_ credential: BrowserCredential, into site: CredentialOrigin?) {
+        keep(credential, into: site)
     }
 
     /// What Crest filled into any of `pages`, or nil when it filled none of
@@ -93,16 +97,30 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     /// Whether an agent's input to `page` now would change what Crest
     /// filled: a field Crest filled for an agent's sign-in that the person
     /// hasn't edited since, or a field that holds one of these passwords.
+    /// Only a page of a site Crest filled is asked, with that site's
+    /// passwords alone; no other site's page is handed one.
     @MainActor func isReached(byInputTo page: BrowserPage) async -> Bool {
-        await page.agentInputReachesFill(passwords: logins.map(\.password))
+        let passwords = passwords(filledInto: page)
+        guard !passwords.isEmpty else { return false }
+        return await page.agentInputReachesFill(passwords: passwords)
     }
 
     // MARK: - Actions - Captures
 
     /// Whether `page` shows one of these passwords now: in a field, a
     /// password field's dots included, which tell its length, or as text.
+    /// Only a page of a site Crest filled is asked, with that site's
+    /// passwords alone; no other site's page is handed one.
     @MainActor func isShown(on page: BrowserPage) async -> Bool {
-        await page.showsAgentFill(passwords: logins.map(\.password))
+        let passwords = passwords(filledInto: page)
+        guard !passwords.isEmpty else { return false }
+        return await page.showsAgentFill(passwords: passwords)
+    }
+
+    /// The passwords Crest filled into pages of the site `page` shows now.
+    @MainActor private func passwords(filledInto page: BrowserPage) -> [String] {
+        guard let site = page.credentialSite else { return [] }
+        return logins.filter { $0.site == site }.map(\.password)
     }
 
     // MARK: - Actions - Answers
@@ -215,9 +233,9 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     // MARK: - Mutators
 
-    /// Keeps what Crest filled from `credential` too.
-    mutating func keep(_ credential: BrowserCredential) {
-        let login = Login(username: credential.descriptor.username, password: credential.password)
+    /// Keeps what Crest filled from `credential` into a page of `site` too.
+    mutating func keep(_ credential: BrowserCredential, into site: CredentialOrigin?) {
+        let login = Login(username: credential.descriptor.username, password: credential.password, site: site)
         if !logins.contains(login) { logins.append(login) }
     }
 }

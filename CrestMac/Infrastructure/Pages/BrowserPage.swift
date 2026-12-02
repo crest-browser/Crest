@@ -852,10 +852,15 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// Crest fills from it until the page goes.
     func keepAgentFill(_ credential: BrowserCredential) {
         if agentFill == nil {
-            agentFill = BrowserAgentFill(credential)
+            agentFill = BrowserAgentFill(credential, into: credentialSite)
         } else {
-            agentFill?.keep(credential)
+            agentFill?.keep(credential, into: credentialSite)
         }
+    }
+
+    /// The site the page shows now, as Crest Passwords tells sites apart.
+    var credentialSite: CredentialOrigin? {
+        live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:))
     }
 
     /// Whether an agent's input now would change what Crest filled for
@@ -864,7 +869,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// `passwords`. The page's credential bridge answers, in its own world.
     func agentInputReachesFill(passwords: [String]) async -> Bool {
         await credentialSession.agentInputReachesFill(
-            passwords: passwords, site: live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:)),
+            passwords: passwords, site: credentialSite,
             evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
     }
 
@@ -874,7 +879,7 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// own world.
     func showsAgentFill(passwords: [String]) async -> Bool {
         await credentialSession.showsAgentFill(
-            passwords: passwords, site: live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:)),
+            passwords: passwords, site: credentialSite,
             evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
     }
 
