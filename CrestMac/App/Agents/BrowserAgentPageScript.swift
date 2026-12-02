@@ -351,6 +351,10 @@ struct BrowserAgentPageScript {
                 """)
     }
 
+    /// The text the page shows now, as `shows` searches it, for Crest to
+    /// search itself once it filled a password for an agent nearby.
+    static let shownText = Self(source: #"return document.body?.innerText ?? "";"#)
+
     /// Whether the page shows `text` now, or, without text, whether it has
     /// finished loading.
     static func shows(_ text: String?) -> Self {

@@ -221,6 +221,20 @@ extension BrowserMacAgents {
             })
     }
 
+    /// What Crest filled for agents into any page, which an answer about no
+    /// one tab, such as a list of tabs or of history, could describe.
+    func agentFill() -> BrowserAgentFill? {
+        BrowserAgentFill(filling: application.pages.runtimeStore.runtimes.values.map(\.page))
+    }
+
+    /// What Crest filled for agents into a page `call`'s answer could
+    /// describe: one of its tab's Space group, or any page for a call that
+    /// names no tab.
+    func agentFill(answering call: BrowserAgentCall) -> BrowserAgentFill? {
+        guard let tabID = call.arguments["tab"]?.string.flatMap(UUID.init(uuidString:)) else { return agentFill() }
+        return agentFill(inGroupOfTab: tabID)
+    }
+
     /// Refuses an agent's input to `page` of tab `tabID` that would change
     /// what Crest filled for agents in the tab's Space group: a field Crest
     /// filled for an agent's sign-in that the person hasn't edited since, or

@@ -71,7 +71,21 @@ struct BrowserAgentTool {
         all.first { $0.definition.name == name }
     }
 
+    /// The tool's answer to `call`, as every answer leaves for an agent:
+    /// without what Crest filled for agents into a page the answer could
+    /// describe, whether Crest filled it before the call or during it, and
+    /// even should that page go before the answer leaves.
     func perform(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
-        try await work(call.agents)(call)
+        let filled = call.agents.agentFill(answering: call)
+        let answer: Result<AgentToolResult, BrowserAgentFailure>
+        do throws(BrowserAgentFailure) {
+            answer = .success(try await work(call.agents)(call))
+        } catch {
+            answer = .failure(error)
+        }
+        guard let fill = BrowserAgentFill(merging: [filled, call.agents.agentFill(answering: call)]) else {
+            return try answer.get()
+        }
+        return try answer.map(fill.redacting).mapError(fill.redacting).get()
     }
 }

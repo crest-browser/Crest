@@ -263,7 +263,13 @@ extension BrowserMacAgents {
             let page = try await self.settledPage(for: reading.tab, call)
             let read = try await self.run(BrowserAgentPageScript.readText(limit: limit), on: page).decoded(
                 PageText.self)
-            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n\(read.text)"
+            // A cut at the agent's limit could leave the start of a password
+            // Crest filled, which no whole spelling of it matches.
+            let body =
+                read.truncated
+                ? self.agentFill(inGroupOfTab: reading.tab)?.redacting(read.text, cutShort: true) ?? read.text
+                : read.text
+            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n\(body)"
             if read.truncated { text += "\n\n(The text was cut short at \(limit) characters.)" }
             return .message(text)
         }
@@ -403,10 +409,16 @@ extension BrowserMacAgents {
             let page = try await self.settledPage(for: waiting.tab, call)
             let deadline = ContinuousClock.now + timeout
             repeat {
+                // A match never lands inside what Crest filled for agents, or
+                // waiting for one character after another would spell it out.
+                let fill = self.agentFill(inGroupOfTab: waiting.tab)
                 if let address = waiting.url {
-                    if page.live.url?.contains(address) == true {
-                        return .message("The tab is at \(page.live.url ?? address).")
+                    if let url = page.live.url, (fill?.redacting(url) ?? url).contains(address) {
+                        return .message("The tab is at \(url).")
                     }
+                } else if let text = waiting.text, let fill {
+                    let shown = try? await self.run(BrowserAgentPageScript.shownText, on: page).string
+                    if let shown, fill.redacting(shown).contains(text) { return .message("The page shows \(text).") }
                 } else if (try? await self.run(BrowserAgentPageScript.shows(waiting.text), on: page)) == .bool(true) {
                     return .message(waiting.text.map { "The page shows \($0)." } ?? "The page finished loading.")
                 }

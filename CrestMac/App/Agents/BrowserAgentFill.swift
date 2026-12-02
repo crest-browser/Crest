@@ -4,13 +4,55 @@ import Foundation
 /// each saved login it filled there. A page keeps it with its mark of having
 /// been filled for an agent, and both go with the page. It never describes
 /// the values, so a log, a debugger or a crash report shows neither.
+///
+/// While the page is open, no answer to an agent holds what Crest filled: a
+/// password is taken out wherever it appears, spelled as it is,
+/// percent-encoded, form-encoded or escaped for JSON once or twice, and a
+/// username wherever it makes up a whole part of an address, such as a path
+/// segment or a query value, never inside a word such as a host name.
 struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    // MARK: - Static Variables
+
+    /// What an answer shows where it held something Crest filled.
+    static let hiddenText = "(hidden by Crest)"
+    /// What may stand before and after a part of an address.
+    private static let addressBefore = #"(?<=[/?#&=;:@])"#
+    private static let addressAfter = #"(?=[/?#&=;:@,\s"'<>\])\\]|$)"#
+
     // MARK: - Types
 
-    /// One saved login Crest filled.
+    /// One saved login Crest filled, with what finds it in an answer: every
+    /// spelling of its password, the start of one that ends a text cut
+    /// short, and every spelling of its username as a part of an address.
     private struct Login: Hashable, Sendable {
         let username: String
         let password: String
+        let passwordSpellings: NSRegularExpression?
+        let passwordStart: NSRegularExpression?
+        let usernameSpellings: NSRegularExpression?
+
+        init(username: String, password: String) {
+            self.username = username
+            self.password = password
+            let password = BrowserAgentFill.spellings(of: password)
+            let username = BrowserAgentFill.spellings(of: username)
+            passwordSpellings = password.isEmpty ? nil : BrowserAgentFill.expression(password.joined())
+            passwordStart = password.isEmpty ? nil : BrowserAgentFill.expression(BrowserAgentFill.start(of: password))
+            usernameSpellings =
+                username.isEmpty
+                ? nil
+                : BrowserAgentFill.expression(
+                    BrowserAgentFill.addressBefore + username.joined() + BrowserAgentFill.addressAfter)
+        }
+
+        static func == (left: Self, right: Self) -> Bool {
+            left.username == right.username && left.password == right.password
+        }
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(username)
+            hasher.combine(password)
+        }
     }
 
     // MARK: - Variables
@@ -32,9 +74,15 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     /// What Crest filled into any of `pages`, or nil when it filled none of
     /// them for an agent.
     @MainActor init?(filling pages: some Sequence<BrowserPage>) {
-        let logins = pages.compactMap(\.agentFill).flatMap(\.logins)
+        self.init(merging: pages.map(\.agentFill))
+    }
+
+    /// Everything `fills` hold, or nil when none holds anything.
+    init?(merging fills: [BrowserAgentFill?]) {
+        for login in fills.compactMap({ $0 }).flatMap(\.logins) where !logins.contains(login) {
+            logins.append(login)
+        }
         guard !logins.isEmpty else { return nil }
-        for login in logins where !self.logins.contains(login) { self.logins.append(login) }
     }
 
     // MARK: - Actions - Input
@@ -44,6 +92,114 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     /// hasn't edited since, or a field that holds one of these passwords.
     @MainActor func isReached(byInputTo page: BrowserPage) async -> Bool {
         await page.agentInputReachesFill(passwords: logins.map(\.password))
+    }
+
+    // MARK: - Actions - Answers
+
+    /// `result` as an agent may read it: its text without what Crest filled.
+    func redacting(_ result: AgentToolResult) -> AgentToolResult {
+        AgentToolResult(
+            content: result.content.map { part in part.text.map { .text(redacting($0)) } ?? part },
+            isError: result.isError)
+    }
+
+    /// `failure` as an agent may read it, without what Crest filled.
+    func redacting(_ failure: BrowserAgentFailure) -> BrowserAgentFailure {
+        BrowserAgentFailure(redacting(failure.message))
+    }
+
+    /// `text` without what Crest filled, each spelling of it replaced by
+    /// `hiddenText`. Text that was `cutShort` also loses a password's start
+    /// it ends with, which the cut left of a whole one.
+    func redacting(_ text: String, cutShort: Bool = false) -> String {
+        var redacted = text
+        for login in logins {
+            if !login.password.isEmpty {
+                redacted = Self.replacing(login.passwordSpellings, in: redacted)
+                if cutShort { redacted = Self.replacing(login.passwordStart, in: redacted, with: "") }
+            }
+            if !login.username.isEmpty { redacted = Self.replacing(login.usernameSpellings, in: redacted) }
+        }
+        return redacted
+    }
+
+    // MARK: - Actions - Spellings
+
+    /// A pattern for each character of `value`, in order, that matches every
+    /// spelling an answer may give it.
+    private static func spellings(of value: String) -> [String] {
+        value.unicodeScalars.map { scalar in
+            let character = String(scalar)
+            let escapedOnce = jsonEscapes(of: character)
+            let escapedTwice = escapedOnce.flatMap(jsonEscapes)
+            var spellings = Set(escapedOnce + escapedTwice)
+            spellings.insert(character)
+            var patterns = spellings.map(NSRegularExpression.escapedPattern(for:))
+            patterns.append(percentEncoded(scalar))
+            if scalar == " " { patterns.append(#"\+"#) }
+            return "(?:" + patterns.sorted { $0.count > $1.count }.joined(separator: "|") + ")"
+        }
+    }
+
+    /// The spellings JSON may give `text`: escaping only what it must, also
+    /// the slash, and every character as a \u escape.
+    private static func jsonEscapes(of text: String) -> [String] {
+        var minimal = ""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": minimal += #"\""#
+            case "\\": minimal += #"\\"#
+            case "\n": minimal += #"\n"#
+            case "\r": minimal += #"\r"#
+            case "\t": minimal += #"\t"#
+            case _ where scalar.value < 0x20: minimal += unicodeEscape(UInt16(scalar.value), uppercase: false)
+            default: minimal.unicodeScalars.append(scalar)
+            }
+        }
+        let units = Array(text.utf16)
+        return [
+            minimal, minimal.replacingOccurrences(of: "/", with: #"\/"#),
+            units.map { unicodeEscape($0, uppercase: false) }.joined(),
+            units.map { unicodeEscape($0, uppercase: true) }.joined(),
+        ]
+    }
+
+    private static func unicodeEscape(_ unit: UInt16, uppercase: Bool) -> String {
+        let hex = String(unit, radix: 16, uppercase: uppercase)
+        return #"\u"# + String(repeating: "0", count: 4 - hex.count) + hex
+    }
+
+    /// A pattern for `scalar` percent-encoded as UTF-8, in either case.
+    private static func percentEncoded(_ scalar: Unicode.Scalar) -> String {
+        String(scalar).utf8.map { byte in
+            let hex = String(byte, radix: 16, uppercase: true)
+            let digits = hex.count == 1 ? "0" + hex : hex
+            return "%" + digits.map { $0.isLetter ? "[\($0)\($0.lowercased())]" : String($0) }.joined()
+        }.joined()
+    }
+
+    /// A pattern for a start of the value `spellings` spell, at least its
+    /// first character, that ends the text.
+    private static func start(of spellings: [String]) -> String {
+        guard let first = spellings.first else { return "$^" }
+        let rest = spellings.dropFirst().reversed().reduce("") { inner, spelling in "(?:" + spelling + inner + ")?" }
+        return first + rest + #"\z"#
+    }
+
+    private static func expression(_ pattern: String) -> NSRegularExpression? {
+        try? NSRegularExpression(pattern: pattern)
+    }
+
+    /// `text` with each match of `expression` replaced; all of it hidden
+    /// when the expression didn't compile, which leaves nothing Crest filled
+    /// behind.
+    private static func replacing(
+        _ expression: NSRegularExpression?, in text: String, with replacement: String = hiddenText
+    ) -> String {
+        guard let expression else { return hiddenText }
+        return expression.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text),
+            withTemplate: NSRegularExpression.escapedTemplate(for: replacement))
     }
 
     // MARK: - Mutators
