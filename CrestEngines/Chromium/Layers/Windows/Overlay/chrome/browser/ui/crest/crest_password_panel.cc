@@ -395,7 +395,8 @@ class HttpAuthenticationPanel final : public views::DialogDelegate,
 };
 
 class PasswordPanel final : public views::DialogDelegate,
-                            public views::WidgetObserver {
+                            public views::WidgetObserver,
+                            public views::TextfieldController {
  public:
   PasswordPanel(CoreLibrary* core,
                 LoginSessionLookup session,
@@ -432,7 +433,6 @@ class PasswordPanel final : public views::DialogDelegate,
       editor_->SetVisible(false);
     }
     if (core_->HasLoginCodes()) {
-      if (action_ == PasswordAction::kEdit) BuildCodeEditor();
       if (action_ == PasswordAction::kShowCode) BuildCodeViewer(contents.get());
     }
     if (action_ == PasswordAction::kNotes) {
@@ -609,14 +609,27 @@ class PasswordPanel final : public views::DialogDelegate,
            const uint8_t* username, size_t username_size,
            const uint8_t* password, size_t password_size,
            const uint8_t* notes, size_t notes_size,
-           const uint8_t* additional_sites, size_t sites_size) -> crest_status_t {
-          return static_cast<PasswordPanel*>(target)->Receive(
+           const uint8_t* additional_sites, size_t sites_size, int32_t supports_codes) -> crest_status_t {
+          auto* panel = static_cast<PasswordPanel*>(target);
+          panel->supports_codes_ = supports_codes != 0;
+          return panel->Receive(
               Bytes(website, website_size), Bytes(username, username_size), Bytes(password, password_size),
               Bytes(notes, notes_size), Bytes(additional_sites, sites_size));
         });
     if (action_ == PasswordAction::kCopy || result != CREST_OK) {
       Finish(copy_result_.value_or(result));
       GetWidget()->Close();
+      return;
+    }
+    if (action_ == PasswordAction::kEdit) {
+      if (supports_codes_ && core_->HasLoginCodes()) {
+        // ReadLogin has released the vault transaction before we read again.
+        BuildCodeEditor();
+        has_stored_code_ = ReadCode(login, std::nullopt) == CREST_OK;
+        UpdateCodeEditor();
+        code_timer_.Start(FROM_HERE, base::Seconds(1), this, &PasswordPanel::RefreshCode);
+      }
+      OpenEditor();
     }
   }
 
@@ -695,12 +708,6 @@ class PasswordPanel final : public views::DialogDelegate,
       password_->SetText(secret);
       additional_sites_->SetText(base::UTF8ToUTF16(additional_sites));
       SetNotes(notes);
-      OpenEditor();
-      if (code_display_) {
-        has_stored_code_ = ReadCode(session_.Run(), std::nullopt) == CREST_OK;
-        UpdateCodeEditor();
-        code_timer_.Start(FROM_HERE, base::Seconds(1), this, &PasswordPanel::RefreshCode);
-      }
     } else if (action_ == PasswordAction::kReveal) {
       status_->SetText(secret);
       revealed_ = true;
@@ -742,6 +749,7 @@ class PasswordPanel final : public views::DialogDelegate,
     code_input_ = editor_->AddChildView(std::make_unique<views::Textfield>());
     code_input_->GetViewAccessibility().SetName(u"Setup key or link");
     code_input_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
+    code_input_->set_controller(this);
     auto* setup = editor_->AddChildView(std::make_unique<views::View>());
     setup->SetLayoutManager(std::make_unique<views::BoxLayout>(
         views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
@@ -782,18 +790,26 @@ class PasswordPanel final : public views::DialogDelegate,
     UpdateCodeEditor();
   }
 
+  void ContentsChanged(views::Textfield* sender, const std::u16string& text) override {
+    if (sender != code_input_) return;
+    EraseCodeInput(code_preview_);
+    RefreshCode();
+    UpdateCodeEditor();
+  }
+
   void ReadCodeInput() {
     if (code_input_->GetText().empty()) return;
     EraseCodeInput(code_preview_);
-    code_preview_ = base::UTF16ToUTF8(code_input_->GetText());
+    auto preview = base::UTF16ToUTF8(code_input_->GetText());
     code_input_->SetText({});
+    code_preview_.emplace(std::move(preview));
     RefreshCode();
     UpdateCodeEditor();
     if (can_add_code_) add_code_->RequestFocus();
   }
 
   void AddCode() {
-    if (!code_preview_ || !can_add_code_) return;
+    if (!code_preview_ || !can_add_code_ || !code_input_->GetText().empty()) return;
     EraseCodeInput(code_change_);
     code_change_.swap(code_preview_);
     CancelCodeSetup();
@@ -953,6 +969,7 @@ class PasswordPanel final : public views::DialogDelegate,
   bool setting_up_code_ = false;
   bool can_add_code_ = false;
   bool has_stored_code_ = false;
+  bool supports_codes_ = false;
   bool pending_ = false;
   bool authorized_ = false;
   bool revealed_ = false;
@@ -1031,7 +1048,6 @@ class AddressPanel final : public views::DialogDelegate,
     street_[0] = Field(form.get(), u"Street");
     street_[1] = Field(form.get(), u"Apartment, suite, etc.");
     street_[2] = Field(form.get(), u"Additional street line");
-    street_[2]->SetVisible(false);
     AddField(form.get(), "city", u"City");
     AddField(form.get(), "region", u"State or region");
     AddField(form.get(), "postalCode", u"Postal code");
@@ -1168,7 +1184,6 @@ class AddressPanel final : public views::DialogDelegate,
       const auto* text = lines && index < lines->size() ? (*lines)[index].GetIfString() : nullptr;
       street_[index]->SetText(text ? base::UTF8ToUTF16(*text) : u"");
     }
-    street_[2]->SetVisible(!street_[2]->GetText().empty());
     const auto* country = record.FindString("country");
     auto found = country ? std::ranges::find(country_codes_, *country) : country_codes_.end();
     if (!country_codes_.empty())

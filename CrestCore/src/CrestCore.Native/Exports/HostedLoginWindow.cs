@@ -34,6 +34,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     internal ulong OfferRevision { get; private set; }
     internal string HeldFormId => fill?.Target?.FormId ?? "";
     internal string Key { get; private set; } = "";
+    private bool ShowsAutofillSave => save is not null && (Offer?.IsAddress == true || Offer?.IsCard == true);
 
     #endregion
 
@@ -41,9 +42,17 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     internal bool Recheck(LoginPageContext context) {
         Key = "";
-        if (session.IsCurrent(context) && (Offer?.IsAddress != true || Addresses?.IsCurrent(context) == true)
+        bool changed = TakeAnswerChange();
+        if (save is { } saved && ShowsAutofillSave) {
+            if (KeepsAutofillSave(context)) return changed;
+            ForgetOffers();
+            if (saved.Matches(context)) OfferAutofillSave(context, saved.Facts);
+            return true;
+        }
+        if (session.IsCurrent(context)
+            && (Offer?.IsAddress != true || Addresses?.IsCurrent(context) == true)
             && (Offer?.IsCard != true || Cards?.IsCurrent(context) == true))
-            return TakeAnswerChange();
+            return changed;
         Clear();
         return true;
     }
@@ -84,8 +93,10 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if ((facts.Event == CredentialCaptureEvent.Submit || facts.Event == CredentialCaptureEvent.Username)
             && report.Target is { } submitted) {
             bool loginCaptured = report.Capture(session, context, submitted, facts) == LoginVaultStatus.Success;
-            if (Cards?.Capture(context, facts, report) == true) return OfferCardSave(context, facts);
-            if (Addresses?.Capture(context, facts, report) == true) return OfferAddressSave(context, facts);
+            bool cardCaptured = Cards?.Capture(context, facts, report) == true;
+            bool addressCaptured = Addresses?.Capture(context, facts, report) == true;
+            if (KeepsAutofillSave(context)) return false;
+            if (cardCaptured || addressCaptured) return OfferAutofillSave(context, facts);
             if (!loginCaptured) return false;
             ForgetOffers();
             return true;
@@ -128,22 +139,31 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     }
 
     private bool OfferSave(LoginPageContext context, CredentialFormFacts facts) {
+        if (KeepsAutofillSave(context)) return false;
+        bool removedAutofillSave = ShowsAutofillSave;
+        if (removedAutofillSave) ForgetOffers();
         if (session.HoldsSave(context)) {
             if (Offer?.Reoffer is not null && save?.Matches(context) == true) return false;
             PresentHeldSave(context, facts);
             return true;
         }
         if (session.OfferSave(context, facts, out var account) != LoginVaultStatus.Success || account is null) {
-            if (!session.HasSaveOffer && (OfferCardSave(context, facts) || OfferAddressSave(context, facts))) return true;
-            if (Offer?.IsCard == true && Cards?.IsCurrent(context) == true) return false;
-            if (Offer?.IsAddress == true && Addresses?.IsCurrent(context) == true) return false;
-            if (save is null || session.HasSaveOffer) return false;
+            if (!session.HasSaveOffer && OfferAutofillSave(context, facts)) return true;
+            if (save is null || session.HasSaveOffer) return removedAutofillSave;
             ForgetOffers();
             return true;
         }
         PresentSave(context, facts, account);
         return true;
     }
+
+    private bool KeepsAutofillSave(LoginPageContext context) =>
+        save?.Matches(context) == true && Offer?.Choices.FirstOrDefault() is { } primary
+        && (Offer.IsCard && Cards?.HasSaveOffer(context, primary.Handle) == true
+            || Offer.IsAddress && Addresses?.HasSaveOffer(context, primary.Handle) == true);
+
+    private bool OfferAutofillSave(LoginPageContext context, CredentialFormFacts facts) =>
+        OfferCardSave(context, facts) || OfferAddressSave(context, facts);
 
     private bool OfferCardSave(LoginPageContext context, CredentialFormFacts facts) {
         if (Cards?.SaveOffer(context) is not { } card || Offer?.Choices.FirstOrDefault()?.Handle == card.Handle) return false;
@@ -197,15 +217,19 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
                 return cards.Fill(context, handle, cardVerified, addressSink);
             if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } card)
                 return LoginVaultStatus.StaleRevision;
-            return shown.NotNow?.Handle == handle ? cards.Save(context, card.Handle, dismiss: true)
+            var status = shown.NotNow?.Handle == handle ? cards.Save(context, card.Handle, dismiss: true)
                 : cards.Save(context, handle, dismiss: false);
+            if (status == LoginVaultStatus.Success) OfferAutofillSave(context, currentSave.Facts);
+            return status;
         }
         if (shown.IsAddress && Addresses is { } addresses) {
             if (currentFill?.Matches(context) == true && addressSink is not null) return addresses.Fill(context, handle, addressSink);
             if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } address)
                 return LoginVaultStatus.StaleRevision;
-            return shown.NotNow?.Handle == handle ? addresses.Save(context, address.Handle, dismiss: true)
+            var status = shown.NotNow?.Handle == handle ? addresses.Save(context, address.Handle, dismiss: true)
                 : addresses.Save(context, handle, dismiss: false);
+            if (status == LoginVaultStatus.Success) OfferAutofillSave(context, currentSave.Facts);
+            return status;
         }
         if (currentFill is { Target: { } target } && currentFill.Matches(context))
             return session.Fill(context, target, currentFill.Facts, handle, sink);

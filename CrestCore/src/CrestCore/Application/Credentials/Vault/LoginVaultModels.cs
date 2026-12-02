@@ -67,6 +67,8 @@ internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string User
             && auth.Realm is { Length: <= MaximumRealmLength } && IsUtf16(auth.Realm)
             && Sites.Count == 0 && OneTimeCodeLink is null);
 
+    [JsonIgnore]
+    internal bool SupportsOneTimeCodes => HttpAuthentication is null;
     internal IReadOnlyList<CredentialOrigin> Sites => AdditionalSites ?? [];
 
     #endregion

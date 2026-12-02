@@ -122,7 +122,7 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
                 AdditionalSites = descriptor.HttpAuthentication is null
                     ? additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray() : null,
                 Notes = details?.Notes ?? descriptor.Notes,
-                OneTimeCodeLink = descriptor.HttpAuthentication is null
+                OneTimeCodeLink = descriptor.SupportsOneTimeCodes
                     ? details?.CodeChange is null ? descriptor.OneTimeCodeLink : codeLink : null,
                 UpdatedAt = now,
                 PasswordChangedAt = previous.SequenceEqual(password.Span) ? descriptor.PasswordChangedAt ?? descriptor.UpdatedAt : now,
@@ -135,7 +135,7 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
         Func<OneTimeCodeReading?, string, int, LoginVaultStatus> sink) =>
         Read(space, revision, (descriptor, _) => {
             var text = preview ?? descriptor.OneTimeCodeLink;
-            if (text is null) return LoginVaultStatus.NoOffer;
+            if (!descriptor.SupportsOneTimeCodes || text is null) return LoginVaultStatus.NoOffer;
             var parsed = ReadSetup(text);
             if (parsed.Setup is not { } setup)
                 return sink(null, (parsed.Refusal ?? CodeSetupRefusal.NotASetup).Message, 0);

@@ -441,6 +441,7 @@ class DesktopHost : public EngineBinding::Shell {
                      std::string source,
                      std::optional<engine::Guid> save_choice = std::nullopt,
                      std::optional<LoginFillRevision> fill_revision = std::nullopt);
+  void ExpireLoginOffer(const engine::Guid& page);
   crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice, bool card_verified = false);
   CoreReply VerifyCardFill(DesktopBridge* sender, const engine::Guid& choice);
   void CardVerificationFinished(const std::string& window, uint64_t revision, bool verified);

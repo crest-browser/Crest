@@ -146,6 +146,13 @@ internal sealed class HostedCardSession(CrestApp app, LoginVault vault, Guid win
 
     #region Actions - Scope
 
+    internal bool HasSaveOffer(LoginPageContext page, Guid handle) {
+        lock (app.Gate) {
+            return save is { } candidate && candidate.Handle == handle
+                && candidate.Page.DocumentId == page.Frame.Id && CanKeep(page, candidate);
+        }
+    }
+
     internal bool IsCurrent(LoginPageContext page) {
         lock (app.Gate) {
             if (save is { } candidate) return candidate.Page.Matches(page, Scope(page, CredentialUse.OfferSave)) && CanKeep(page, candidate);

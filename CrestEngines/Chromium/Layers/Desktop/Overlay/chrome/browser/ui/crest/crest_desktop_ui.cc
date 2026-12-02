@@ -331,6 +331,10 @@ crest_status_t CREST_CALL ReceivePasswordFile(void* target, const uint8_t* bytes
   return CREST_OK;
 }
 
+CoreReply PasswordImportUnavailable() {
+  return Text(R"({"imported":0,"skipped":0,"rejected":0,"error":"Choose the password file again to import it."})");
+}
+
 // The folder the core keeps the session in (see the interface's boot), and
 // its recovery checkpoint's name (BrowserSessionRecovery).
 base::FilePath SessionDirectory() {
@@ -571,7 +575,7 @@ DesktopBridge::DesktopBridge() {
 }
 
 DesktopBridge::~DesktopBridge() {
-  CancelPasswordFile();
+  CancelPasswordFile(/*document_closing=*/true);
   web_toasts_.clear();
   CloseExtensionPopup();
   ObserveWidget(nullptr);
@@ -594,7 +598,7 @@ void DesktopBridge::OnJavascriptDisallowed() {
   Observe(nullptr);
   // Request IDs belong to the document that sent them and can recur on reload.
   weak_factory_.InvalidateWeakPtrs();
-  CancelPasswordFile();
+  CancelPasswordFile(/*document_closing=*/true);
   menu_.reset();
   fetches_.clear();
   ObserveWidget(nullptr);
@@ -758,8 +762,12 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     return;
   }
   if (op == "cancelPasswordImport") {
-    CancelPasswordFile();
-    Reply(arguments[0], {CREST_OK, {}});
+    if (password_file_phase_ == PasswordFilePhase::kIdle && !password_import_) {
+      Reply(arguments[0], {CREST_OK, {}});
+    } else {
+      password_file_cancellations_.push_back(arguments[0].Clone());
+      CancelPasswordFile();
+    }
     return;
   }
   if (op == "managePasswords") {
@@ -772,7 +780,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     const auto* match = std::ranges::find_if(kActions, [&action](const auto& entry) {
       return entry.first == action;
     });
-    if (match == std::end(kActions) || password_action_pending_ || password_file_pending_ || password_import_) {
+    if (match == std::end(kActions) || password_action_pending_ || password_file_phase_ != PasswordFilePhase::kIdle || password_import_) {
       Reply(arguments[0], {CREST_INVALID_ARGUMENT, {}});
       return;
     }
@@ -1104,7 +1112,7 @@ void DesktopBridge::BeginPasswordFile(base::Value id,
   uint64_t session = 0;
   auto* core = host.LoginFileAccess(this, &session, /*require_active=*/true);
   const auto space = ParseGuid(space_text);
-  if (!core || !space || password_action_pending_ || password_file_pending_ ||
+  if (!core || !space || password_action_pending_ || password_file_phase_ != PasswordFilePhase::kIdle ||
       password_import_ || selection.size() > 512 * 1024) {
     Reply(id, {CREST_EMPTY, {}});
     return;
@@ -1120,32 +1128,33 @@ void DesktopBridge::BeginPasswordFile(base::Value id,
     return;
   }
 
-  password_file_pending_ = true;
+  password_file_phase_ = PasswordFilePhase::kWorking;
+  password_file_request_ = std::move(id);
   if (importing) {
-    ChoosePasswordFile(std::move(id), *space, *profile, *name, {}, true);
+    ChoosePasswordFile(*space, *profile, *name, {}, true);
     return;
   }
   password_file_verification_ = VerifyPasswordFile(host.FrameFor(Window())->widget(),
       base::UTF8ToUTF16("Authenticate to export passwords from " + *name + "."),
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space, engine::Guid profile,
+          [](base::WeakPtr<DesktopBridge> bridge, engine::Guid space, engine::Guid profile,
              std::string filename, std::string selection, bool verified) {
             if (!bridge) return;
             uint64_t session = 0;
             if (!verified || !bridge->CurrentPasswordFile(space, profile, /*importing=*/false, &session)) {
-              bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+              bridge->EndPasswordFile({CREST_EMPTY, {}});
               return;
             }
-            bridge->ChoosePasswordFile(std::move(id), space, profile, std::move(filename), std::move(selection), false);
+            bridge->ChoosePasswordFile(space, profile, std::move(filename), std::move(selection), false);
           },
-          password_file_factory_.GetWeakPtr(), std::move(id), *space, *profile, *filename, std::move(selection)));
+          password_file_factory_.GetWeakPtr(), *space, *profile, *filename, std::move(selection)));
 }
 
 CoreLibrary* DesktopBridge::CurrentPasswordFile(const engine::Guid& space,
                                                 const engine::Guid& profile,
                                                 bool importing,
                                                 uint64_t* session) {
-  if (!password_file_pending_) return nullptr;
+  if (password_file_phase_ == PasswordFilePhase::kIdle) return nullptr;
   auto* core = DesktopHost::Get().LoginFileAccess(this, session, /*require_active=*/true);
   if (!core) return nullptr;
   const auto target = core->LoginFileSpace(*session, space, importing);
@@ -1155,8 +1164,7 @@ CoreLibrary* DesktopBridge::CurrentPasswordFile(const engine::Guid& space,
   return current && ParseGuid(*current) == profile ? core : nullptr;
 }
 
-void DesktopBridge::ChoosePasswordFile(base::Value id,
-                                       const engine::Guid& space,
+void DesktopBridge::ChoosePasswordFile(const engine::Guid& space,
                                        const engine::Guid& profile,
                                        std::string name,
                                        std::string selection,
@@ -1166,48 +1174,51 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
   types.extension_description_overrides.push_back(u"Password CSV");
   const base::FilePath suggested = importing ? base::FilePath() :
       base::PathService::CheckedGet(chrome::DIR_DEFAULT_DOWNLOADS).Append(SafeFilename(name));
+  password_file_phase_ = PasswordFilePhase::kPicking;
   FileDialog::Show(web_ui()->GetWebContents(),
       importing ? ui::SelectFileDialog::SELECT_OPEN_FILE : ui::SelectFileDialog::SELECT_SAVEAS_FILE,
       importing ? u"Import Passwords" : u"Export Passwords", suggested, std::move(types),
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space, engine::Guid profile,
+          [](base::WeakPtr<DesktopBridge> bridge, engine::Guid space, engine::Guid profile,
              std::string name, std::string selection, bool importing, std::vector<base::FilePath> paths) {
             if (!bridge) return;
             auto& host = DesktopHost::Get();
             uint64_t session = 0;
-            if (paths.size() != 1 || !paths.front().IsAbsolute() || paths.front().ReferencesParent()) {
-              bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+            const auto phase = std::exchange(bridge->password_file_phase_, PasswordFilePhase::kWorking);
+            if (phase == PasswordFilePhase::kCancellingPicker ||
+                paths.size() != 1 || !paths.front().IsAbsolute() || paths.front().ReferencesParent()) {
+              bridge->EndPasswordFile({CREST_EMPTY, {}});
               return;
             }
             auto* core = bridge->CurrentPasswordFile(space, profile, importing, &session);
             if (!core) {
-              bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+              bridge->EndPasswordFile({CREST_EMPTY, {}});
               return;
             }
             if (importing) {
               bridge->password_file_verification_ = VerifyPasswordFile(host.FrameFor(bridge->Window())->widget(),
                   base::UTF8ToUTF16("Authenticate to import passwords into " + name + "."),
                   base::BindOnce(
-                      [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space, engine::Guid profile,
+                      [](base::WeakPtr<DesktopBridge> bridge, engine::Guid space, engine::Guid profile,
                          base::FilePath path, bool verified) {
                         if (!bridge) return;
                         uint64_t session = 0;
                         if (!verified || !bridge->CurrentPasswordFile(space, profile, /*importing=*/true, &session)) {
-                          bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+                          bridge->EndPasswordFile({CREST_EMPTY, {}});
                           return;
                         }
                         auto worker = base::ThreadPool::CreateTaskRunner(
                             {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
-                        bridge->password_file_tasks_.PostTaskAndReplyWithResult(
+                        if (!bridge->password_file_tasks_.PostTaskAndReplyWithResult(
                             worker.get(), FROM_HERE, base::BindOnce(&ReadPasswordFile, std::move(path)),
                             base::BindOnce(
-                                [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid space,
+                                [](base::WeakPtr<DesktopBridge> bridge, engine::Guid space,
                                    engine::Guid profile, std::unique_ptr<PasswordFileContents> contents) {
                                   if (!bridge) return;
                                   uint64_t session = 0;
                                   auto* core = bridge->CurrentPasswordFile(space, profile, /*importing=*/true, &session);
                                   if (!core || !contents) {
-                                    bridge->EndPasswordFile(id, {core ? CREST_INTERNAL_ERROR : CREST_EMPTY, {}});
+                                    bridge->EndPasswordFile({core ? CREST_INTERNAL_ERROR : CREST_EMPTY, {}});
                                     return;
                                   }
                                   auto reply = core->PreviewLoginImport(session, space, profile, contents->data);
@@ -1220,30 +1231,38 @@ void DesktopBridge::ChoosePasswordFile(base::Value id,
                                   } else {
                                     core->CancelLoginImport(session);
                                   }
-                                  bridge->EndPasswordFile(id, reply);
+                                  bridge->EndPasswordFile(reply);
                                 },
-                                bridge, std::move(id), space, profile));
+                                bridge, space, profile))) {
+                          bridge->EndPasswordFile({CREST_INTERNAL_ERROR, {}});
+                        }
                       },
-                      bridge, std::move(id), space, profile, std::move(paths.front())));
+                      bridge, space, profile, std::move(paths.front())));
               return;
             }
             auto contents = std::make_unique<PasswordFileContents>();
             const auto status = core->ExportLogins(session, space, profile, selection, contents.get(), &ReceivePasswordFile);
             if (status != CREST_OK) {
-              bridge->EndPasswordFile(id, {status, {}});
+              bridge->EndPasswordFile({status, {}});
               return;
             }
-            auto worker = base::ThreadPool::CreateTaskRunner(
-                {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
-            bridge->password_file_tasks_.PostTaskAndReplyWithResult(
-                worker.get(), FROM_HERE, base::BindOnce(&WritePasswordFile, std::move(paths.front()), std::move(contents)),
-                base::BindOnce(
-                    [](base::WeakPtr<DesktopBridge> bridge, base::Value id, bool saved) {
-                      if (bridge) bridge->EndPasswordFile(id, {saved ? CREST_OK : CREST_INTERNAL_ERROR, {}});
-                    },
-                    bridge, std::move(id)));
+            // The picker has approved this destination. From here through
+            // atomic replacement, cancellation waits for the writer's result.
+            bridge->password_file_phase_ = PasswordFilePhase::kWritingExport;
+            if (!base::ThreadPool::PostTaskAndReplyWithResult(
+                    FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+                                base::TaskShutdownBehavior::BLOCK_SHUTDOWN},
+                    base::BindOnce(&WritePasswordFile, std::move(paths.front()), std::move(contents)),
+                    base::BindOnce(
+                        [](base::WeakPtr<DesktopBridge> bridge, bool saved) {
+                          if (!bridge) return;
+                          bridge->EndPasswordFile({saved ? CREST_OK : CREST_INTERNAL_ERROR, {}});
+                        },
+                        bridge))) {
+              bridge->EndPasswordFile({CREST_INTERNAL_ERROR, {}});
+            }
           },
-          password_file_factory_.GetWeakPtr(), std::move(id), space, profile, std::move(name),
+          password_file_factory_.GetWeakPtr(), space, profile, std::move(name),
           std::move(selection), importing));
 }
 
@@ -1255,11 +1274,12 @@ void DesktopBridge::ComparePasswordImport(base::Value id, const std::string& rev
   const auto review = ParseGuid(review_text);
   int account = 0;
   if (!core || !review || !password_import_ || password_import_->review != *review ||
-      password_file_pending_ || !base::StringToInt(account_text, &account) || account <= 0) {
+      password_file_phase_ != PasswordFilePhase::kIdle || !base::StringToInt(account_text, &account) || account <= 0) {
     Reply(id, {CREST_EMPTY, {}});
     return;
   }
-  password_file_pending_ = true;
+  password_file_phase_ = PasswordFilePhase::kWorking;
+  password_file_request_ = std::move(id);
   password_import_panel_ = ShowImportPasswordComparison(
       host.FrameFor(Window())->widget(), core,
       base::BindRepeating(
@@ -1272,10 +1292,10 @@ void DesktopBridge::ComparePasswordImport(base::Value id, const std::string& rev
           password_file_factory_.GetWeakPtr()),
       *review, account,
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
-            if (bridge) bridge->EndPasswordFile(id, {status, {}});
+          [](base::WeakPtr<DesktopBridge> bridge, crest_status_t status) {
+            if (bridge) bridge->EndPasswordFile({status, {}});
           },
-          password_file_factory_.GetWeakPtr(), std::move(id)));
+          password_file_factory_.GetWeakPtr()));
 }
 
 void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& review_text, std::string rows) {
@@ -1283,8 +1303,11 @@ void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& revi
   uint64_t session = 0;
   auto* core = host.LoginFileAccess(this, &session, /*require_active=*/true);
   const auto review = ParseGuid(review_text);
-  if (!core || !review || password_file_pending_ || !password_import_ || password_import_->review != *review ||
-      rows.size() > 512 * 1024) {
+  if (!review || !password_import_ || password_import_->review != *review) {
+    Reply(id, PasswordImportUnavailable());
+    return;
+  }
+  if (!core || password_file_phase_ != PasswordFilePhase::kIdle || rows.size() > 512 * 1024) {
     Reply(id, {CREST_EMPTY, {}});
     return;
   }
@@ -1293,47 +1316,60 @@ void DesktopBridge::CommitPasswordImport(base::Value id, const std::string& revi
   const auto* name = details ? details->FindString("name") : nullptr;
   if (!name) {
     CancelPasswordFile();
-    Reply(id, {CREST_INVALID_STATE, {}});
+    Reply(id, PasswordImportUnavailable());
     return;
   }
-  password_file_pending_ = true;
+  password_file_phase_ = PasswordFilePhase::kWorking;
+  password_file_request_ = std::move(id);
   password_file_verification_ = VerifyPasswordFile(host.FrameFor(Window())->widget(),
       base::UTF8ToUTF16("Authenticate to commit the password import into " + *name + "."),
       base::BindOnce(
-          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, engine::Guid review, std::string rows, bool verified) {
+          [](base::WeakPtr<DesktopBridge> bridge, engine::Guid review, std::string rows, bool verified) {
             if (!bridge) return;
             uint64_t session = 0;
             auto* core = DesktopHost::Get().LoginFileAccess(bridge.get(), &session, /*require_active=*/true);
             if (!verified || !core) {
-              bridge->EndPasswordFile(id, {CREST_EMPTY, {}});
+              bridge->EndPasswordFile({CREST_EMPTY, {}});
               return;
             }
             auto result = core->CommitLoginImport(session, review, rows);
             core->CancelLoginImport(session);
             bridge->password_import_.reset();
-            bridge->EndPasswordFile(id, result);
+            bridge->EndPasswordFile(result.status == CREST_EMPTY ? PasswordImportUnavailable() : result);
           },
-          password_file_factory_.GetWeakPtr(), std::move(id), *review, std::move(rows)));
+          password_file_factory_.GetWeakPtr(), *review, std::move(rows)));
 }
 
-void DesktopBridge::CancelPasswordFile() {
-  if (!password_file_pending_ && !password_import_) return;
+void DesktopBridge::CancelPasswordFile(bool document_closing) {
+  if (password_file_phase_ == PasswordFilePhase::kIdle && !password_import_) return;
+  if (document_closing) {
+    password_file_request_.reset();
+    password_file_cancellations_.clear();
+  }
+  if (password_file_phase_ == PasswordFilePhase::kWritingExport) return;
+  if (password_file_phase_ == PasswordFilePhase::kPicking ||
+      password_file_phase_ == PasswordFilePhase::kCancellingPicker) {
+    password_file_phase_ = PasswordFilePhase::kCancellingPicker;
+    return;
+  }
   password_file_factory_.InvalidateWeakPtrs();
   password_file_tasks_.TryCancelAll();
-  password_import_panel_.RunAndReset();
-  password_file_verification_.RunAndReset();
-  password_file_pending_ = false;
   password_import_.reset();
   uint64_t session = 0;
   if (auto* core = DesktopHost::Get().LoginFileAccess(this, &session, /*require_active=*/false))
     core->CancelLoginImport(session);
+  EndPasswordFile({CREST_EMPTY, {}});
 }
 
-void DesktopBridge::EndPasswordFile(const base::Value& id, const CoreReply& reply) {
-  password_file_pending_ = false;
+void DesktopBridge::EndPasswordFile(const CoreReply& reply) {
+  const auto phase = std::exchange(password_file_phase_, PasswordFilePhase::kIdle);
+  const auto request = std::exchange(password_file_request_, std::nullopt);
+  const auto cancellations = std::exchange(password_file_cancellations_, {});
   password_import_panel_.RunAndReset();
   password_file_verification_.RunAndReset();
-  Reply(id, reply);
+  if (request) Reply(*request, reply);
+  for (const auto& id : cancellations)
+    Reply(id, {phase == PasswordFilePhase::kWritingExport ? CREST_EMPTY : CREST_OK, {}});
 }
 
 

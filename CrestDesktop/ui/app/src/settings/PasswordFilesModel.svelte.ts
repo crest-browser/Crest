@@ -23,6 +23,7 @@ export class PasswordFilesModel {
     // #region Variables
 
     private request: AbortController | null = null;
+    private exporting = false;
     public review = $state.raw<PasswordImportModel | null>(null);
     public warning = $state.raw<PasswordExport | null>(null);
     public busy = $state(false);
@@ -78,10 +79,12 @@ export class PasswordFilesModel {
 
     public stop(): void {
         if (this.request || this.review) void this.session.shell?.cancelPasswordImport().catch(() => undefined);
-        this.request?.abort();
-        this.request = null;
-        this.busy = false;
-        this.importing = false;
+        if (!this.exporting) {
+            this.request?.abort();
+            this.request = null;
+            this.busy = false;
+            this.importing = false;
+        }
         this.review = null;
         this.warning = null;
     }
@@ -96,11 +99,15 @@ export class PasswordFilesModel {
         const shell = this.session.shell;
         if (!warning || !shell || this.busy || warning.selection.space !== this.settings.space) return;
         const request = this.begin();
+        this.exporting = true;
         try {
-            await shell.exportPasswords(warning.selection, request.signal);
+            if (await shell.exportPasswords(warning.selection)) {
+                WindowNotices.shared.post({ message: "Passwords exported", symbol: "checkmark.circle.fill" });
+            }
         } catch {
             this.report(request, "Crest couldn’t export those passwords.");
         } finally {
+            this.exporting = false;
             this.finish(request);
         }
     }

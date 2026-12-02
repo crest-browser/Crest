@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Native;
 
 using Xunit;
 
@@ -69,6 +70,78 @@ public sealed partial class BrowserContractsTests {
         Assert.False(privateAddresses.Capture(privatePage, facts, report));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void NativeSaveOffersKeepTheirHandleUntilAnsweredOrExpired(bool cardFirst, bool expires) {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var vault = host.Profile.Vault;
+        var management = new LoginManagement(host.App, vault, host.Window);
+        using var window = new HostedLoginWindow(host.Window, host.Session, management,
+            new(host.App, vault, host.Window, management), new(host.App, vault, host.Window, management),
+            new(host.App, vault, host.Window));
+        var page = host.OpenPage(host.Space, VaultLoginOrigin);
+        const string address = """
+            {
+                "version": 2, "event": "username", "trusted": true, "formID": "address", "readingID": 1,
+                "fields": [
+                    { "index": 0, "type": "text", "autocomplete": "shipping given-name", "visible": true, "entered": true },
+                    { "index": 1, "type": "text", "autocomplete": "shipping address-line1", "visible": true, "entered": true },
+                    { "index": 2, "type": "text", "autocomplete": "shipping address-level2", "visible": true, "entered": true },
+                    { "index": 3, "type": "text", "autocomplete": "shipping country", "visible": true, "entered": true }
+                ],
+                "values": { "0": "Fixture", "1": "41 Invented Walk", "2": "Example City", "3": "US" },
+                "submission": { "trigger": "submit", "inForm": true, "label": "Continue" }
+            }
+            """;
+        const string card = """
+            {
+                "version": 2, "event": "username", "trusted": true, "formID": "card", "readingID": 1,
+                "fields": [
+                    { "index": 0, "type": "text", "autocomplete": "cc-number", "visible": true, "entered": true },
+                    { "index": 1, "type": "text", "autocomplete": "cc-exp", "visible": true, "entered": true }
+                ],
+                "values": { "0": "4242 4242 4242 4242", "1": "08/29" },
+                "submission": { "trigger": "submit", "inForm": true, "label": "Continue" }
+            }
+            """;
+        const string document = """{"version":2,"event":"documentState"}""";
+
+        Assert.True(Observe(cardFirst ? card : address));
+        var first = Assert.IsType<HostedLoginOffer>(window.Offer);
+        Assert.Equal(cardFirst, first.IsCard);
+        ulong revision = window.OfferRevision;
+        host.Clock.Now += TimeSpan.FromSeconds(15);
+        Assert.False(Observe(cardFirst ? address : card));
+        Assert.False(Observe(document));
+        Assert.False(window.Recheck(page));
+        Assert.Same(first, window.Offer);
+        Assert.Equal(revision, window.OfferRevision);
+
+        if (expires) {
+            host.Clock.Now += TimeSpan.FromSeconds(31);
+        } else {
+            Assert.Equal(LoginVaultStatus.Success,
+                window.Choose(page, first.NotNow!.Handle, MustNotDeliver, addressSink: null, cardVerified: false));
+        }
+        Assert.True(window.Recheck(page));
+        var second = Assert.IsType<HostedLoginOffer>(window.Offer);
+        Assert.Equal(!cardFirst, second.IsCard);
+        Assert.NotEqual(Assert.Single(first.Choices).Handle, Assert.Single(second.Choices).Handle);
+        Assert.False(Observe(document));
+        host.Clock.Now += TimeSpan.FromSeconds(46);
+        Assert.True(window.Recheck(page));
+        Assert.Null(window.Offer);
+        Assert.Equal(LoginVaultStatus.StaleRevision,
+            window.Choose(page, Assert.Single(second.Choices).Handle, MustNotDeliver, addressSink: null, cardVerified: false));
+
+        bool Observe(string report) {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(report);
+            using var json = JsonDocument.Parse(bytes);
+            return window.Observe(page, json.RootElement, bytes);
+        }
+    }
+
     [Fact]
     public void ProfileAddressEditsAndDeletionCompareRevisionsAfterReopeningTheVault() {
         using var profile = new LoginVaultProfile();
@@ -86,6 +159,20 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.Success, profile.Vault.RemoveAddress(address.Id, Assert.Single(list).Revision));
         Assert.Equal(LoginVaultStatus.Success, reopened.ReadAddresses(out list));
         Assert.Empty(list);
+
+        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address, 0, submitted: true));
+        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+            Id = Guid.NewGuid(),
+            City = "Other City",
+        }, 0, submitted: true));
+        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+            Id = Guid.NewGuid(),
+            Region = "Other Region",
+        }, 0, submitted: true));
+        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+            Id = Guid.NewGuid(),
+            Country = "CA",
+        }, 0, submitted: true));
     }
 
     #endregion

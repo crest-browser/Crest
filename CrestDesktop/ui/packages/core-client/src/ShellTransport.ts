@@ -417,12 +417,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Exports selected revisions or the entire selected Space through the native host. */
-    public async exportPasswords(selection: ShellPasswordSelection, signal: AbortSignal): Promise<boolean> {
-        const reply = await this.channel.callMany(
-            ShellRequest.exportPasswords,
-            [selection.space, JSON.stringify(selection)],
-            signal,
-        );
+    public async exportPasswords(selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.exportPasswords, [
+            selection.space,
+            JSON.stringify(selection),
+        ]);
         if (reply.status === CoreStatus.empty) return false;
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.exportPasswords.name);
         return true;

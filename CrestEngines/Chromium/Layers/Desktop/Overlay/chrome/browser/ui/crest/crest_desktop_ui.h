@@ -261,12 +261,12 @@ class DesktopBridge : public content::WebUIMessageHandler,
                                    const engine::Guid& profile,
                                    bool importing,
                                    uint64_t* session);
-  void ChoosePasswordFile(base::Value id, const engine::Guid& space, const engine::Guid& profile,
+  void ChoosePasswordFile(const engine::Guid& space, const engine::Guid& profile,
                           std::string name, std::string selection, bool importing);
   void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
   void ComparePasswordImport(base::Value id, const std::string& review, const std::string& account);
-  void CancelPasswordFile();
-  void EndPasswordFile(const base::Value& id, const CoreReply& reply);
+  void CancelPasswordFile(bool document_closing = false);
+  void EndPasswordFile(const CoreReply& reply);
   void SaveFile(base::Value id,
                 const std::string& suggested,
                 const std::string& description,
@@ -377,7 +377,10 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // The native password panel can finish after its interface has reloaded.
   base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
   // Invalidated when the current interface document can no longer receive replies.
-  bool password_file_pending_ = false;
+  enum class PasswordFilePhase { kIdle, kWorking, kPicking, kCancellingPicker, kWritingExport };
+  PasswordFilePhase password_file_phase_ = PasswordFilePhase::kIdle;
+  std::optional<base::Value> password_file_request_;
+  std::vector<base::Value> password_file_cancellations_;
   struct PasswordImport {
     engine::Guid space;
     engine::Guid review;

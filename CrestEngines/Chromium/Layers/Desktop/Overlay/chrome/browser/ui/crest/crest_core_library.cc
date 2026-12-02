@@ -57,6 +57,9 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_generate_v1"));
   core->login_read_ = reinterpret_cast<decltype(core->login_read_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v2"));
+  core->login_read_with_capabilities_ =
+      reinterpret_cast<decltype(core->login_read_with_capabilities_)>(
+          base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_read_v3"));
   core->login_save_ = reinterpret_cast<decltype(core->login_save_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_save_v2"));
   core->login_save_code_ = reinterpret_cast<decltype(core->login_save_code_)>(
@@ -117,6 +120,15 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v2"));
   core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v4"));
+  core->login_choose_with_revision_ = reinterpret_cast<decltype(core->login_choose_with_revision_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v3"));
+  if (core->login_open_ && !core->login_choose_) {
+    if (core->login_choose_with_revision_) {
+      LOG(WARNING) << "The native core lacks crest_host_login_choose_v4; using v3 password fills.";
+    } else {
+      LOG(ERROR) << "The native core lacks compatible login choice exports; the login vault is unavailable.";
+    }
+  }
   core->login_confirm_fill_ = reinterpret_cast<decltype(core->login_confirm_fill_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_confirm_fill_v1"));
   core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
@@ -220,8 +232,8 @@ std::string CoreLibrary::BridgeSource(std::string_view name) {
 uint64_t CoreLibrary::OpenLogin(uint64_t app,
                                 const engine::Guid& window,
                                 const base::FilePath& profile) {
-  if (!login_open_ || !login_report_ || !login_choose_ || !login_confirm_fill_ ||
-      !login_lifecycle_) {
+  if (!login_open_ || !login_report_ || (!login_choose_ && !login_choose_with_revision_) ||
+      !login_confirm_fill_ || !login_lifecycle_) {
     return 0;
   }
   const std::string path = profile.AsUTF8Unsafe();
@@ -261,8 +273,26 @@ crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
     return login_choose_with_addresses_(login, context.data(), context.size(),
                                         choice.data(), sink_context, sink, address_sink);
   }
-  return login_choose_(login, context.data(), context.size(), choice.data(),
-                       sink_context, sink);
+  if (login_choose_) {
+    return login_choose_(login, context.data(), context.size(), choice.data(), sink_context, sink);
+  }
+  if (!login_choose_with_revision_ || !sink) return CREST_INVALID_STATE;
+  struct Delivery {
+    void* target;
+    LoginFillSink receive;
+  } delivery{sink_context, sink};
+  return login_choose_with_revision_(
+      login, context.data(), context.size(), choice.data(), &delivery,
+      [](void* data, const uint8_t* form, size_t form_size, int32_t reading,
+         int32_t user_index, const uint8_t* user, size_t user_size,
+         int32_t secret_index, const uint8_t* secret, size_t secret_size,
+         const int32_t* fields, size_t field_count, const uint8_t* id,
+         const uint8_t* owner, int64_t revision) -> crest_status_t {
+        auto& sink = *static_cast<Delivery*>(data);
+        return sink.receive(sink.target, form, form_size, reading, user_index, user, user_size,
+                            secret_index, secret, secret_size, fields, field_count, id, owner,
+                            revision, /*fills_code=*/0);
+      });
 }
 
 bool CoreLibrary::HasHttpAuthentication() const {
@@ -377,8 +407,23 @@ crest_status_t CoreLibrary::GeneratePassword(uint64_t login, void* target, Gener
 
 crest_status_t CoreLibrary::ReadLogin(uint64_t login, std::string_view selection,
                                      void* target, LoginRecordSink sink) {
-  return login_read_(login, reinterpret_cast<const uint8_t*>(selection.data()),
-                     selection.size(), target, sink);
+  const auto* request = reinterpret_cast<const uint8_t*>(selection.data());
+  if (login_read_with_capabilities_)
+    return login_read_with_capabilities_(login, request, selection.size(), target, sink);
+  if (!login_read_ || !sink) return CREST_INVALID_STATE;
+  struct Delivery {
+    void* target;
+    LoginRecordSink receive;
+  } delivery{target, sink};
+  return login_read_(
+      login, request, selection.size(), &delivery,
+      [](void* data, const uint8_t* site, size_t site_size, const uint8_t* user, size_t user_size,
+         const uint8_t* password, size_t password_size, const uint8_t* notes, size_t notes_size,
+         const uint8_t* sites, size_t sites_size) -> crest_status_t {
+        auto& sink = *static_cast<Delivery*>(data);
+        return sink.receive(sink.target, site, site_size, user, user_size, password, password_size,
+                            notes, notes_size, sites, sites_size, /*supports_codes=*/0);
+      });
 }
 
 bool CoreLibrary::HasLoginCodes() const {

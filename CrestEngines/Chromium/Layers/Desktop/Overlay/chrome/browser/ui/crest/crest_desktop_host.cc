@@ -178,6 +178,7 @@ constexpr char kLoginHandler[] = "crestCredentials";
 constexpr char kLoginSwitch[] = "crest-develop-login-vault";
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
+constexpr auto kCardVerificationLifetime = base::Seconds(60);
 constexpr size_t kMaximumCosmeticAnswer = 4 * 1024 * 1024;
 constexpr int64_t kMaximumFilterDownloadBytes = 15 * 1024 * 1024;  // FilterLibrary.MaximumListBytes
 
@@ -2858,12 +2859,38 @@ void DesktopHost::PresentLogin(DesktopBridge* sender,
   } else if (!keeps_offer) {
     login.expiry.Start(
         FROM_HERE, kLoginOfferLifetime,
-        base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
-                       page.id(), LoginLifecycle::kClear));
+        base::BindOnce(&DesktopHost::ExpireLoginOffer, base::Unretained(this), page.id()));
   }
   const double zoom = blink::ZoomLevelToZoomFactor(
       content::HostZoomMap::GetZoomLevel(page.web_contents()));
   sender->LoginOffer(page.key(), zoom, redacted);
+}
+
+void DesktopHost::ExpireLoginOffer(const engine::Guid& page_id) {
+  auto* page = EngineBinding::Get().Find(GuidText(page_id));
+  auto* sender = page && page->web_contents() ? BridgeShowing(page->web_contents()) : nullptr;
+  if (page && sender && LoginFrame(*page, sender)) {
+    const auto session = login_windows_.find(sender->Window());
+    if (session != login_windows_.end()) {
+      auto& login = session->second;
+      if ((login.card_save || login.address_save) && login.page == page_id &&
+          page->navigation_generation() == login.navigation &&
+          MatchesMainDocument(page->web_contents(), login.frame)) {
+        const auto reply = core_->ReportLogin(
+            login.handle, LoginContext(page_id, login.frame, false), {});
+        if (reply.status != CREST_EMPTY) {
+          PresentLogin(sender, *page, login.frame, reply);
+        } else {
+          // The core's candidate timer can settle just after the host timer.
+          login.expiry.Start(
+              FROM_HERE, base::Milliseconds(50),
+              base::BindOnce(&DesktopHost::ExpireLoginOffer, base::Unretained(this), page_id));
+        }
+        return;
+      }
+    }
+  }
+  UpdateLoginPage(page_id, LoginLifecycle::kClear);
 }
 
 void DesktopHost::ObserveLoginInput(DesktopBridge* sender,
@@ -3163,6 +3190,10 @@ CoreReply DesktopHost::VerifyCardFill(DesktopBridge* sender, const engine::Guid&
   if (!frame || !frame->widget()->IsActive()) return {CREST_EMPTY, {}};
   auto& login = login_windows_.at(window);
   login.card_fill_choice = choice;
+  login.expiry.Start(
+      FROM_HERE, kCardVerificationLifetime,
+      base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
+                     login.page, LoginLifecycle::kClear));
   login.cancel_card_verification = VerifyPasswordFile(
       frame->widget(), u"Authenticate to fill your payment card.",
       base::BindOnce(&DesktopHost::CardVerificationFinished, base::Unretained(this), window, login.offer_revision));
@@ -3282,6 +3313,7 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
   if (status != CREST_OK) {
     if (saves_address) sender->Notice("Crest couldn’t save this.", "confirmation");
     if (saves_card) sender->Notice("Crest couldn’t save that card.", "confirmation");
+    if (card_verified) sender->Notice("Crest couldn’t fill that card. Select it again.", "confirmation");
     ClearLogin(sender, LoginLifecycle::kClear);
     return status;
   }

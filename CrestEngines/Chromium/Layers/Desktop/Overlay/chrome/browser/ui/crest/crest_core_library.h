@@ -36,11 +36,19 @@ using LoginFillSink = crest_status_t(CREST_CALL*)(
     int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
     const uint8_t*, int64_t, int32_t);
 
+using LoginFillWithRevisionSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
+    int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
+    const uint8_t*, int64_t);
+
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
 using AddressFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t);
 
 using LoginRecordSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
+    const uint8_t*, size_t, const uint8_t*, size_t, int32_t);
+using LegacyLoginRecordSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
     const uint8_t*, size_t, const uint8_t*, size_t);
 
@@ -218,6 +226,8 @@ class CoreLibrary {
   crest_status_t(CREST_CALL* login_choose_)(uint64_t, const uint8_t*, size_t,
                                            const uint8_t*, void*,
                                            LoginFillSink) = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_revision_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillWithRevisionSink) = nullptr;
   crest_status_t(CREST_CALL* login_confirm_fill_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, const uint8_t*, int64_t) = nullptr;
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
@@ -228,6 +238,8 @@ class CoreLibrary {
       uint64_t, const uint8_t*, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_generate_)(uint64_t, void*, GeneratedPasswordSink) = nullptr;
   crest_status_t(CREST_CALL* login_read_)(
+      uint64_t, const uint8_t*, size_t, void*, LegacyLoginRecordSink) = nullptr;
+  crest_status_t(CREST_CALL* login_read_with_capabilities_)(
       uint64_t, const uint8_t*, size_t, void*, LoginRecordSink) = nullptr;
   crest_status_t(CREST_CALL* login_save_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,

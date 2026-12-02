@@ -23,6 +23,9 @@ internal sealed record HostedLoginRevision(Guid Id, Guid Owner, string Revision)
 
 internal sealed record HostedLoginSelection(Guid Space, HostedLoginRevision[] Records, Guid Destination);
 
+internal unsafe delegate int HostedLoginRecordSink(byte* site, nuint siteLength, byte* user, nuint userLength,
+    byte* secret, nuint secretLength, byte* notes, nuint notesLength, byte* sites, nuint sitesLength, int supportsCodes);
+
 #endregion
 
 public static unsafe partial class Exports {
@@ -59,7 +62,24 @@ public static unsafe partial class Exports {
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_read_v2", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginRead(ulong handle, byte* selection, nuint length, nint target,
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, int> sink) {
-        if (sink == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ReadHostedLogin(handle, selection, length, (site, siteLength, user, userLength, secret, secretLength,
+            notes, notesLength, sites, sitesLength, _) => sink(target, site, siteLength, user, userLength,
+                secret, secretLength, notes, notesLength, sites, sitesLength));
+    }
+
+    /// Adds a record-level code capability to the native-only inventory read.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_read_v3", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginReadWithCapabilities(ulong handle, byte* selection, nuint length, nint target,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, byte*, nuint, int, int> sink) {
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ReadHostedLogin(handle, selection, length, (site, siteLength, user, userLength, secret, secretLength,
+            notes, notesLength, sites, sitesLength, supportsCodes) => sink(target, site, siteLength, user, userLength,
+                secret, secretLength, notes, notesLength, sites, sitesLength, supportsCodes));
+    }
+
+    private static int ReadHostedLogin(ulong handle, byte* selection, nuint length, HostedLoginRecordSink sink) {
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
         try {
             if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             if (ReadLoginSelection(selection, length) is not { Records: [var record] } request) return CoreStatus.InvalidMessage;
@@ -70,8 +90,9 @@ public static unsafe partial class Exports {
                 var sites = StrictLoginText.GetBytes(string.Join('\n', descriptor.Sites.Select(origin => origin.Spelling)));
                 try {
                     fixed (byte* website = site, username = user, secret = password, annotations = notes, additional = sites) {
-                        return sink(target, website, (nuint)site.Length, username, (nuint)user.Length, secret, (nuint)password.Length,
-                            annotations, (nuint)notes.Length, additional, (nuint)sites.Length) == CoreStatus.Ok
+                        return sink(website, (nuint)site.Length, username, (nuint)user.Length, secret, (nuint)password.Length,
+                            annotations, (nuint)notes.Length, additional, (nuint)sites.Length,
+                            descriptor.SupportsOneTimeCodes ? 1 : 0) == CoreStatus.Ok
                             ? LoginVaultStatus.Success : LoginVaultStatus.Cancelled;
                     }
                 } finally {

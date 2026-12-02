@@ -14,6 +14,15 @@ import type { WindowContents } from "../shell/WindowContents.svelte";
 import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";
 
+// #region Types
+
+interface SettingsOpening {
+    readonly tabId: string;
+    opensPaymentCards: boolean;
+}
+
+// #endregion
+
 /**
  * A window's Settings, as the Mac's Settings presentation: a tab of a Space,
  * one to a Space. Ctrl+, shows the shown Space's Settings tab, or opens one
@@ -43,7 +52,7 @@ export class WindowSettings {
      * a second request in the same turn, as New Space asks for its
      * appearance and its name together, shows that tab rather than another.
      */
-    private readonly opening = new Map<string, string>();
+    private readonly opening = new Map<string, SettingsOpening>();
 
     // #endregion
 
@@ -152,19 +161,24 @@ export class WindowSettings {
         }
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
         const opening = this.opening.get(space.id);
-        const tabId = existing?.id ?? opening ?? crypto.randomUUID();
+        const tabId = opening?.tabId ?? existing?.id ?? crypto.randomUUID();
         if (selection) SettingsRequests.shared.request(tabId, selection);
         const { windowId, workspaceId } = this.session;
+        if (opening) {
+            opening.opensPaymentCards ||= opensPaymentCards;
+            return;
+        }
         if (existing) {
             this.observeOpening(
                 this.session.core.send(ShowTab({ windowId, spaceId: space.id, tabId })),
-                opensPaymentCards,
+                tabId,
+                () => opensPaymentCards,
             );
             return;
         }
-        if (opening) return;
         const shownSpace = this.contents.space;
-        this.opening.set(space.id, tabId);
+        const pending = { tabId, opensPaymentCards };
+        this.opening.set(space.id, pending);
         const opened = this.session.core.send(
             OpenTab({
                 workspaceId,
@@ -181,12 +195,19 @@ export class WindowSettings {
         );
         this.observeOpening(
             opened.finally(() => this.opening.delete(space.id)),
-            opensPaymentCards,
+            tabId,
+            () => pending.opensPaymentCards,
         );
     }
 
-    private observeOpening(opened: Promise<unknown>, opensPaymentCards: boolean): void {
-        void opened.then(() => opensPaymentCards && this.session.shell?.managePaymentCards()).catch(() => undefined);
+    private observeOpening(opened: Promise<unknown>, tabId: string, opensPaymentCards: () => boolean): void {
+        void opened
+            .then(() => {
+                if (opensPaymentCards() && this.contents.tabId === tabId) {
+                    return this.session.shell?.managePaymentCards();
+                }
+            })
+            .catch(() => undefined);
     }
 
     // #endregion

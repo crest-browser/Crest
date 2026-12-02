@@ -32,6 +32,11 @@ public sealed partial class BrowserContractsTests {
         var entry = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);
         Assert.True(entry.Descriptor?.MatchesProtectionSpace(VaultLoginOrigin, challenge.ProtectionSpace));
         Assert.False(entry.Descriptor?.Fills(VaultLoginOrigin));
+        Assert.False(entry.Descriptor?.SupportsOneTimeCodes);
+        var manager = new LoginManagement(host.App, host.Profile.Vault, host.Window);
+        const string setup = "otpauth://totp/Fixture?secret=JBSWY3DPEHPK3PXP";
+        Assert.Equal(LoginVaultStatus.NoOffer, manager.ReadCode(host.Space, entry.Version, setup,
+            (_, _, _) => throw new InvalidOperationException("HTTP authentication must not preview a one-time code.")));
 
         int delivered = 0;
         Assert.NotNull(authentication.Begin(challenge, retry: false, (username, password) => {

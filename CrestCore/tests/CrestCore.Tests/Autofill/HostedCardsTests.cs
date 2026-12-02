@@ -72,6 +72,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.StaleRevision, cards.Fill(navigated, offered.Handle, verified: true, UnexpectedFill));
 
         offered = Assert.Single(cards.OfferFill(navigated, target, focus));
+        Assert.Equal(LoginVaultStatus.Success, vault.SaveCard(card with { Cardholder = "Edited fixture", BillingAddressId = billing.Id },
+            summary.Revision + 1));
+        Assert.Equal(LoginVaultStatus.StaleRevision, cards.Fill(navigated, offered.Handle, verified: true, UnexpectedFill));
+
+        offered = Assert.Single(cards.OfferFill(navigated, target, focus));
         Assert.Equal(LoginVaultStatus.Success, cards.Fill(navigated, offered.Handle, verified: true, (form, focused, values) => {
             Assert.Equal(target, form);
             Assert.Equal(0, focused);

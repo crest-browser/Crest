@@ -179,6 +179,37 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.NoOffer, host.Session.OfferFill(context, VaultLoginTarget, focus, out _));
     }
 
+    [Fact]
+    public void CodeDeliveryUsesTheNewPeriodWhenTheVaultReadCrossesTheBoundary() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var page = host.OpenPage(host.Space, VaultLoginOrigin);
+        host.Clock.Now += TimeSpan.FromSeconds(29);
+        bool advanceOnRead = false;
+        using var profile = new LoginVaultProfile(() => {
+            if (advanceOnRead) host.Clock.Now += TimeSpan.FromSeconds(2);
+        });
+        using var session = new LoginPageSession(host.App, profile.Vault, host.Window);
+        const string link = "otpauth://totp/Fixture?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 0, 0, null, null, OneTimeCodeLink: link);
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Create(host.Space, descriptor, "invented-password"u8.ToArray()).Status);
+        var focus = LoginFacts(CredentialCaptureEvent.Focus) with {
+            Fields = [VaultUsername with { Autocomplete = "one-time-code" }],
+            FocusedField = 0,
+        };
+        Assert.Equal(LoginVaultStatus.Success, session.OfferFill(page, VaultLoginTarget, focus, out var offer));
+        var handle = Assert.Single(offer!.Suggestions).Handle;
+        var setup = Assert.IsType<OneTimeCodeSetup>(OneTimeCodeSetup.Read(link).Setup);
+        var before = setup.ReadingAt(host.Clock.Now.ToUnixTimeSeconds());
+
+        advanceOnRead = true;
+        Assert.Equal(LoginVaultStatus.Success, session.Fill(page, VaultLoginTarget, focus, handle, (_, _, _, _, code, _) => {
+            var after = setup.ReadingAt(host.Clock.Now.ToUnixTimeSeconds());
+            Assert.Equal(before.ValidUntil, after.ValidFrom);
+            Assert.Equal(after.Code, Encoding.ASCII.GetString(code));
+            return LoginVaultStatus.Success;
+        }));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -516,7 +547,7 @@ public sealed partial class BrowserContractsTests {
         internal Guid Space { get; }
         internal Guid OtherSpace { get; }
         internal LoginPageSession Session { get; }
-        private readonly TestClock clock = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        internal TestClock Clock { get; } = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
         private readonly Engine engine;
 
         #endregion
@@ -524,7 +555,7 @@ public sealed partial class BrowserContractsTests {
         #region Constructors
 
         internal LoginPageTestHost(WorkspaceKind kind) {
-            App = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), clock, new TestIds());
+            App = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), Clock, new TestIds());
             engine = App.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
                 new RecordingEngine().Run);
             Workspace = kind.IsPrivate ? TestWorkspaces.Opened(App.Send(new OpenWorkspace(kind, Seed: null)))
@@ -546,7 +577,7 @@ public sealed partial class BrowserContractsTests {
 
         internal LoginPageContext OpenPage(Guid space, CredentialOrigin origin) {
             App.Send(new ShowSpace(Window, space));
-            var (_, pageId) = ShowNewTab(App, engine, clock, Workspace, Window, space, origin.Spelling);
+            var (_, pageId) = ShowNewTab(App, engine, Clock, Workspace, Window, space, origin.Spelling);
             return Navigate(new(Window, pageId, new("", true, "", "", 0, false, 0, 0), IsForeground: true,
                 HasPrivateCredentialChannel: true, PasswordsHandledElsewhere: false, HasTrustedInput: true,
                 new HashSet<SpaceAccessAssignment>()), origin, "first-document");
