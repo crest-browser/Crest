@@ -109,8 +109,18 @@ export class MenuLayer {
     /** Waits until the dismissed menu has faded from the window. */
     public async waitForDismissal(): Promise<void> {
         await tick();
-        if (this.isOpen || !this.element) return;
-        await Promise.allSettled(this.element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+        if (this.isOpen || !this.element?.isConnected) return;
+        const departing = Array.from(this.element.children);
+        if (departing.length === 0) return;
+        // Svelte keeps the panels in the DOM until their outros finish.
+        await new Promise<void>((resolve) => {
+            const removal = new MutationObserver(() => {
+                if (departing.some((panel) => panel.isConnected)) return;
+                removal.disconnect();
+                resolve();
+            });
+            removal.observe(document.body, { childList: true, subtree: true });
+        });
     }
 
     /** A press on the layer itself, outside every panel, closes the menu. */
