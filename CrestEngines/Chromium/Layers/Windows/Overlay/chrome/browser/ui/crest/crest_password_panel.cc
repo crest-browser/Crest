@@ -16,12 +16,14 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/threading/platform_thread.h"
 #include "base/timer/timer.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
@@ -46,6 +48,7 @@ namespace {
 
 constexpr auto kRevealLifetime = base::Seconds(30);
 constexpr auto kClipboardLifetime = base::Seconds(60);
+constexpr auto kClipboardShutdownWait = base::Seconds(1);
 
 std::string_view Bytes(const uint8_t* bytes, size_t count) {
   return count ? std::string_view(reinterpret_cast<const char*>(bytes), count)
@@ -91,24 +94,35 @@ class ProtectedClipboard {
     return written;
   }
 
-  void Clear() {
+  void ClearForShutdown() {
     timer_.Stop();
-    if (!copy_ || !HasCopy()) {
-      copy_.reset();
-      return;
+    // Both quit and end-session can exit before the UI loop runs again.
+    const auto deadline = base::TimeTicks::Now() + kClipboardShutdownWait;
+    while (!TryClear()) {
+      if (base::TimeTicks::Now() >= deadline) {
+        LOG(ERROR) << "Could not clear the protected password from the clipboard before shutdown";
+        return;
+      }
+      base::PlatformThread::Sleep(base::Milliseconds(20));
     }
-    if (!::OpenClipboard(nullptr)) {
-      timer_.Start(FROM_HERE, base::Milliseconds(200), this, &ProtectedClipboard::Clear);
-      return;
-    }
-    if (copy_->StillOnClipboard()) {
-      ::EmptyClipboard();
-    }
-    ::CloseClipboard();
-    copy_.reset();
   }
 
  private:
+  void Clear() {
+    if (!TryClear()) {
+      timer_.Start(FROM_HERE, base::Milliseconds(200), this, &ProtectedClipboard::Clear);
+    }
+  }
+
+  bool TryClear() {
+    if (!copy_) return true;
+    if (!::OpenClipboard(nullptr)) return false;
+    const bool cleared = !copy_->StillOnClipboard() || ::EmptyClipboard();
+    ::CloseClipboard();
+    if (cleared) copy_.reset();
+    return cleared;
+  }
+
   static UINT MarkerFormat() {
     static const UINT format = ::RegisterClipboardFormatW(L"CrestProtectedPassword-v1");
     return format;
@@ -176,34 +190,35 @@ class ProtectedClipboard {
   base::OneShotTimer timer_;
 };
 
+using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
+using VerificationOperation = ABI::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult>;
 using Verified = base::OnceCallback<void(bool)>;
 
-void Verify(HWND owner, const std::u16string& prompt, Verified done) {
+Microsoft::WRL::ComPtr<VerificationOperation> Verify(
+    HWND owner, const std::u16string& prompt, Verified done) {
   // Only the host's isolated development vault can open this panel.
   const auto mode = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
       "crest-develop-login-verification");
   if (mode == "allow" || mode == "deny") {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(done), mode == "allow"));
-    return;
+    return nullptr;
   }
 
-  using ABI::Windows::Foundation::IAsyncOperation;
-  using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
   Microsoft::WRL::ComPtr<IUserConsentVerifierInterop> verifier;
   HRESULT result = base::win::GetActivationFactory<
       IUserConsentVerifierInterop,
       RuntimeClass_Windows_Security_Credentials_UI_UserConsentVerifier>(&verifier);
-  Microsoft::WRL::ComPtr<IAsyncOperation<UserConsentVerificationResult>> verification;
+  Microsoft::WRL::ComPtr<VerificationOperation> verification;
   if (SUCCEEDED(result)) {
     result = verifier->RequestVerificationForWindowAsync(
         owner, base::win::HStringReference(base::UTF16ToWide(prompt).c_str()).Get(),
-        __uuidof(IAsyncOperation<UserConsentVerificationResult>), &verification);
+        __uuidof(VerificationOperation), &verification);
   }
   if (FAILED(result)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(done), false));
-    return;
+    return nullptr;
   }
   auto [completion, fallback] = base::SplitOnceCallback(std::move(done));
   auto [success, failure] = base::SplitOnceCallback(std::move(completion));
@@ -219,7 +234,9 @@ void Verify(HWND owner, const std::u16string& prompt, Verified done) {
   if (FAILED(result)) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(fallback), false));
+    return nullptr;
   }
+  return verification;
 }
 
 struct PanelLabels {
@@ -330,8 +347,8 @@ class PasswordPanel final : public views::DialogDelegate,
     if (!window) return true;
     pending_ = true;
     timeout_.Start(FROM_HERE, base::Minutes(2), GetWidget(), &views::Widget::Close);
-    Verify(window, GetWindowTitle(),
-           base::BindOnce(&PasswordPanel::AfterVerification, weak_.GetWeakPtr()));
+    verification_ = Verify(window, GetWindowTitle(),
+                           base::BindOnce(&PasswordPanel::AfterVerification, weak_.GetWeakPtr()));
     return false;
   }
 
@@ -344,6 +361,11 @@ class PasswordPanel final : public views::DialogDelegate,
 
   void WindowClosing() override {
     weak_.InvalidateWeakPtrs();
+    if (verification_) {
+      Microsoft::WRL::ComPtr<ABI::Windows::Foundation::IAsyncInfo> operation;
+      if (SUCCEEDED(verification_.As(&operation))) operation->Cancel();
+      verification_.Reset();
+    }
     timeout_.Stop();
     ClearFields();
     views::DialogDelegate::WindowClosing();
@@ -405,6 +427,7 @@ class PasswordPanel final : public views::DialogDelegate,
   }
 
   void AfterVerification(bool verified) {
+    verification_.Reset();
     pending_ = false;
     timeout_.Stop();
     const uint64_t login = session_.Run();
@@ -436,7 +459,7 @@ class PasswordPanel final : public views::DialogDelegate,
               Bytes(notes, notes_size), Bytes(additional_sites, sites_size));
         });
     if (action_ == PasswordAction::kCopy || result != CREST_OK) {
-      Finish(result);
+      Finish(copy_result_.value_or(result));
       GetWidget()->Close();
     }
   }
@@ -452,7 +475,6 @@ class PasswordPanel final : public views::DialogDelegate,
       return CREST_OK;
     }
     std::u16string secret = base::UTF8ToUTF16(password);
-    bool delivered = true;
     if (action_ == PasswordAction::kEdit) {
       site_->SetText(base::UTF8ToUTF16(website));
       username_->SetText(base::UTF8ToUTF16(username));
@@ -466,10 +488,13 @@ class PasswordPanel final : public views::DialogDelegate,
       Resize();
       timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
     } else {
-      delivered = ProtectedClipboard::Get().Write(views::HWNDForWidget(GetWidget()), secret);
+      // The vault reports a rejected sink as cancellation. Keep the result
+      // of delivering the password to the clipboard separate.
+      copy_result_ = ProtectedClipboard::Get().Write(views::HWNDForWidget(GetWidget()), secret)
+                         ? CREST_OK : CREST_INTERNAL_ERROR;
     }
     ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
-    return delivered ? CREST_OK : CREST_INTERNAL_ERROR;
+    return copy_result_.value_or(CREST_OK);
   }
 
   void SetNotes(std::string_view notes) {
@@ -519,6 +544,8 @@ class PasswordPanel final : public views::DialogDelegate,
   raw_ptr<views::Textarea> additional_sites_ = nullptr;
   bool pending_ = false;
   bool authorized_ = false;
+  std::optional<crest_status_t> copy_result_;
+  Microsoft::WRL::ComPtr<VerificationOperation> verification_;
   base::OneShotTimer timeout_;
   std::unique_ptr<views::Widget> widget_;
   base::WeakPtrFactory<PasswordPanel> weak_{this};
@@ -543,7 +570,7 @@ bool HasProtectedPasswordClipboard() {
 }
 
 void ClearProtectedPasswordClipboard() {
-  ProtectedClipboard::Get().Clear();
+  ProtectedClipboard::Get().ClearForShutdown();
 }
 
 }  // namespace crest
