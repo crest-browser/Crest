@@ -96,7 +96,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 || Scope(context, CredentialUse.Fill) is not { } scope || !request.Scope.SameAssignment(scope)
                 || new LoginPageForm(facts, scope.Origin, Seconds(now)).FillFields() != request.Fields)
                 return LoginVaultStatus.StaleRevision;
-            var delivered = vault.Read(version, (descriptor, password) => {
+            return vault.Read(version, (descriptor, password) => {
                 cancellation.ThrowIfCancellationRequested();
                 if (!descriptor.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
                 bool usernameStep = request.Fields.Password < 0;
@@ -105,8 +105,6 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                     rememberedUsername = new(scope, context.PageId, descriptor.Username, new(scope.Origin, scope.Origin, Seconds(now)));
                 return status;
             }, cancellation);
-            if (delivered == LoginVaultStatus.Success) _ = vault.NoteUse(version, Seconds(now));
-            return delivered;
         }
     }
 
@@ -144,8 +142,12 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 var currentPassword = value(currentField).ToArray();
                 try {
                     if (!LoginVaultCipher.ValidPassword(currentPassword)) return LoginVaultStatus.BadRecord;
-                    var status = Match(scope, null, currentPassword, cancellation, out matchedByPassword);
+                    var status = MatchCurrentPassword(scope, currentPassword, cancellation, out matchedByPassword);
                     if (status != LoginVaultStatus.Success) return status;
+                    if (matchedByPassword is null) {
+                        ClearSubmission();
+                        return LoginVaultStatus.NoOffer;
+                    }
                     username = matchedByPassword?.Descriptor?.Username;
                 } finally {
                     CryptographicOperations.ZeroMemory(currentPassword);
@@ -272,7 +274,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
         update = null;
         var match = current.MatchedByPassword;
         if (match is null) {
-            var status = Match(current.Scope, current.Descriptor, null, cancellation, out var account);
+            var status = MatchAccount(current.Scope, current.Descriptor, cancellation, out var account);
             if (status != LoginVaultStatus.Success) return status;
             match = account?.Version;
         }
@@ -291,25 +293,31 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
         return LoginVaultStatus.Success;
     }
 
-    private LoginVaultStatus Match(LoginPageScope scope, LoginVaultDescriptor? candidate, byte[]? password,
+    private LoginVaultStatus MatchAccount(LoginPageScope scope, LoginVaultDescriptor candidate,
         CancellationToken cancellation, out LoginVaultEntry? match) {
         LoginVaultEntry? best = null;
-        void Consider(LoginVaultEntry entry) {
+        var status = vault.Visit(scope.Owners, entry => {
+            if (!LoginVault.Matches(entry, candidate)) return true;
             var account = entry.Descriptor!.Account(entry.Version.Id);
-            if (best is { Descriptor: { } prior } && !prior.Account(best.Version.Id).IsLessRecentThan(account)) return;
-            best = entry;
-        }
-
-        var status = candidate is not null
-            ? vault.Visit(scope.Owners, entry => {
-                if (LoginVault.Matches(entry, candidate)) Consider(entry);
-                return true;
-            }, cancellation)
-            : vault.VisitLogins(scope.Owners, (version, descriptor, stored) => {
-                if (descriptor?.Fills(scope.Origin) == true && CryptographicOperations.FixedTimeEquals(stored, password))
-                    Consider(new(version, descriptor));
-            }, cancellation);
+            if (best?.Descriptor is not { } prior || prior.Account(best.Version.Id).IsLessRecentThan(account)) best = entry;
+            return true;
+        }, cancellation);
         match = best;
+        return status;
+    }
+
+    private LoginVaultStatus MatchCurrentPassword(LoginPageScope scope, byte[] password, CancellationToken cancellation,
+        out LoginVaultEntry? match) {
+        LoginVaultEntry? sole = null;
+        bool ambiguous = false;
+        var status = vault.VisitLogins(scope.Owners, (version, descriptor, stored) => {
+            if (ambiguous || descriptor?.Fills(scope.Origin) != true || !CryptographicOperations.FixedTimeEquals(stored, password))
+                return;
+            ambiguous = sole is not null;
+            sole = new(version, descriptor);
+        }, cancellation);
+        // A redacted save offer cannot identify which account should change.
+        match = ambiguous ? null : sole;
         return status;
     }
 

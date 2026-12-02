@@ -157,21 +157,6 @@ internal sealed class LoginVault {
         });
     }
 
-    /// Updates recency after the native sink accepts a fill.
-    internal LoginVaultStatus NoteUse(LoginVaultRevision expected, double timestamp) {
-        if (!ValidRevision(expected) || expected.Revision == long.MaxValue || !double.IsFinite(timestamp))
-            return LoginVaultStatus.BadRecord;
-        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
-            if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
-            return cipher.OpenLogin(row, (descriptor, password) => {
-                if (descriptor.LastUsedAt is { } last && last >= timestamp) return LoginVaultStatus.Success;
-                var next = expected with { Revision = expected.Revision + 1 };
-                database.ReplaceLogin(next, cipher.SealLogin(next, descriptor with { LastUsedAt = timestamp }, password));
-                return LoginVaultStatus.Success;
-            });
-        });
-    }
-
     internal LoginVaultStatus Move(IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
         if (destination == Guid.Empty || !ValidSelection(revisions)) return LoginVaultStatus.BadRecord;
         return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {

@@ -34,7 +34,7 @@ internal sealed record LoginFormTarget(string FormId, int ReadingId);
 
 internal sealed record LoginFillFields(int? Username, int Password, IReadOnlyList<int>? GeneratedFields = null);
 
-internal sealed record LoginGenerationFields(PasswordRequirements Requirements, IReadOnlyList<int> Fields);
+internal sealed record LoginGenerationFields(IReadOnlyList<PasswordRequirements> Requirements, IReadOnlyList<int> Fields);
 
 /// Supplies a value from the authenticated native submission's current reading.
 internal delegate ReadOnlySpan<byte> SubmittedLoginValue(int field);

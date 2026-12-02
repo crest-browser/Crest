@@ -29,10 +29,13 @@ internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin 
         var focused = facts.FocusedField;
         if (!HasFocusedField()) return null;
         var decision = Decide();
+        var fields = decision.Form.NewPasswords;
         if (decision.Action != CredentialCaptureAction.OfferFill || decision.PasswordKind != CredentialPasswordKind.New
-            || focused is not { } index || !decision.Form.NewPasswords.Contains(index)
-            || SignInForm.FieldAt(facts.Fields, decision.Form.NewPassword) is not { } field) return null;
-        return new(new(field.MinLength, field.MaxLength, field.PasswordRules), decision.Form.NewPasswords);
+            || focused is not { } index || !fields.Contains(index)) return null;
+        return new([.. fields.Select(position => {
+            var field = facts.Fields[position];
+            return new PasswordRequirements(field.MinLength, field.MaxLength, field.PasswordRules);
+        })], fields);
     }
 
     private bool HasFocusedField() =>
