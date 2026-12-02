@@ -231,6 +231,17 @@ in-kind support, does not buy roadmap priority or private access.
 
 Blacksmith sponsors the CI minutes that build and check changes to Crest.
 
+<p>
+  <a href="https://testingbot.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="Documentation/Images/testingbot-logo-dark.png">
+      <img src="Documentation/Images/testingbot-logo.png" width="230" alt="TestingBot">
+    </picture>
+  </a>
+</p>
+
+TestingBot sponsors access to its browser and mobile device testing cloud.
+
 Monthly support helps pay for hosting, signing, testing, and development across
 Paul's open source projects. Monthly supporters are listed on the
 [credits page](https://crestbrowser.com/credits/#supporters) at one of three
