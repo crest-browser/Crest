@@ -905,9 +905,15 @@ class DesktopHost::FilterUpdater {
     Finish(status_);
   }
 
-  void Redirected(const GURL&, const net::RedirectInfo& redirect,
-                  const network::mojom::URLResponseHead&, std::vector<std::string>*) {
-    if (Allowed(redirect.new_url)) return;
+  void Redirected(const GURL& previous, const net::RedirectInfo& redirect,
+                  const network::mojom::URLResponseHead&, std::vector<std::string>* removed_headers) {
+    if (Allowed(redirect.new_url)) {
+      if (!previous.EqualsIgnoringRef(redirect.new_url)) {
+        removed_headers->push_back(net::HttpRequestHeaders::kIfNoneMatch);
+        removed_headers->push_back(net::HttpRequestHeaders::kIfModifiedSince);
+      }
+      return;
+    }
     loader_.reset();
     Report(Outcome::kFailed);
     Advance();
@@ -939,8 +945,11 @@ class DesktopHost::FilterUpdater {
       Report(Outcome::kTooLarge);
     } else if (text && headers && headers->response_code() == net::HTTP_OK &&
                base::IsStringUTF8AllowingNoncharacters(*text)) {
-      Report(Outcome::kFetched, *text, headers->GetNormalizedHeader("ETag").value_or(""),
-             headers->GetNormalizedHeader("Last-Modified").value_or(""));
+      // The core stores these validators under the subscription's address.
+      const bool original_address = loader_->GetFinalURL().EqualsIgnoringRef(GURL(due_.back().address));
+      Report(Outcome::kFetched, *text,
+             original_address ? headers->GetNormalizedHeader("ETag").value_or("") : "",
+             original_address ? headers->GetNormalizedHeader("Last-Modified").value_or("") : "");
     } else {
       Report(Outcome::kFailed);
     }
