@@ -133,6 +133,7 @@ struct MobileBrowserTransientUnlockedContent: View {
         BrowserTransientCardActions(
             dismiss: dismiss,
             promote: promote,
+            promoteInBackground: promoteInBackground,
             restore: model.restorePage,
             linkMenu: model.linkMenu
         )
@@ -178,5 +179,12 @@ struct MobileBrowserTransientUnlockedContent: View {
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
         _ = model.promote(to: assignment)
+    }
+
+    /// Holding Open In keeps a Peek in the background; a Quick Window, which
+    /// has no link menu either, has no hold.
+    private var promoteInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? {
+        guard !model.request.isQuickWindow else { return nil }
+        return { [model] assignment in _ = model.promoteInBackground(to: assignment) }
     }
 }

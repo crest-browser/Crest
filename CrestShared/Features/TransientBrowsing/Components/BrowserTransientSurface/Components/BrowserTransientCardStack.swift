@@ -93,6 +93,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
             closeHelp: vocabulary.closeHelp,
             dismiss: actions.dismiss,
             openInSpace: actions.promote,
+            openInSpaceInBackground: actions.promoteInBackground,
             showLinkMenu: linkMenuOpener
         )
         .modifier(BrowserTransientControlBarWidth(arrangement: arrangement))

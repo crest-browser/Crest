@@ -21,21 +21,46 @@ struct BrowserPeekDestinationPrimaryButton: View {
         }
     }
 
+    /// Crest's press feedback, reporting each press as it starts and ends.
+    private struct PressReportingStyle: ButtonStyle {
+        let pressChanged: (Bool) -> Void
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .crestPressFeedback(isPressed: configuration.isPressed, isEnabled: true)
+                .onChange(of: configuration.isPressed) { _, isPressed in pressChanged(isPressed) }
+        }
+    }
+
     // MARK: - Static Variables
 
     private static let contentSpacing = CrestSpacing.small
     private static let title = "Open In…"
+    /// Lets the held title shrink a little rather than cut off on an iPhone's narrow bar.
+    private static let heldTitleMinimumScale: CGFloat = 0.8
 
     // MARK: - Variables
 
     let selectedSpace: BrowserSpaceIdentity?
     var style = BrowserPeekControlStyle.actionBar
     let openInSelectedSpace: () -> Void
+    /// What letting go of a held Open In does; no hold without one.
+    var openInSelectedSpaceInBackground: (() -> Void)? = nil
+
+    @State private var isPressed = false
+    /// Whether the press has been held long enough that letting go opens the
+    /// page in the background.
+    @State private var isHeldForBackground = false
 
     /// "Open in" and the Space's name where the style has room for it, cut
-    /// short when the name is long, or else "Open In…".
+    /// short when the name is long, or else "Open In…". A held press says
+    /// where letting go puts the page instead.
     @ViewBuilder private var title: some View {
-        if let width = style.spaceNameWidth, let selectedSpace {
+        if isHeldForBackground {
+            Text("Open in Background")
+                .lineLimit(1)
+                .minimumScaleFactor(Self.heldTitleMinimumScale)
+        } else if let width = style.spaceNameWidth, let selectedSpace {
             CappedWidth(maximumWidth: width) {
                 Text("Open in \(selectedSpace.name)")
                     .lineLimit(1)
@@ -48,7 +73,29 @@ struct BrowserPeekDestinationPrimaryButton: View {
     }
 
     var body: some View {
-        Button(action: openInSelectedSpace) {
+        armingBackgroundOpenOnHold(openButton)
+            .keyboardShortcut("o", modifiers: .command)
+            .accessibilityLabel(Text(Self.title))
+            .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
+            .accessibilityIdentifier("peek-open-selected-space")
+            .help("Open in \(selectedSpace?.name ?? "Space") (⌘O)")
+    }
+
+    /// `button`, which a hold arms to open the page in the background where
+    /// the shell offers that.
+    @ViewBuilder private func armingBackgroundOpenOnHold(_ button: some View) -> some View {
+        if openInSelectedSpaceInBackground != nil {
+            button
+                .buttonStyle(PressReportingStyle(pressChanged: pressChanged))
+                .task(id: isPressed) { await armBackgroundAfterHold() }
+                .sensoryFeedback(.impact(weight: .light), trigger: isHeldForBackground) { _, isHeld in isHeld }
+        } else {
+            button
+        }
+    }
+
+    private var openButton: some View {
+        Button(action: openInSelectedSpaceOrBackground) {
             HStack(spacing: Self.contentSpacing) {
                 if let selectedSpace {
                     BrowserSpaceIdentityIcon(
@@ -66,11 +113,31 @@ struct BrowserPeekDestinationPrimaryButton: View {
             .frame(height: style.height)
             .contentShape(.rect)
         }
-        .keyboardShortcut("o", modifiers: .command)
-        .accessibilityLabel(Text(Self.title))
-        .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
-        .accessibilityIdentifier("peek-open-selected-space")
-        .help("Open in \(selectedSpace?.name ?? "Space") (⌘O)")
+    }
+
+    /// Letting go after a hold opens the page in the background; a tap, or
+    /// ⌘O, opens it and shows it. The button calls this before its style
+    /// reports the press ending, so a held press is still armed here.
+    private func openInSelectedSpaceOrBackground() {
+        if isHeldForBackground, let openInSelectedSpaceInBackground {
+            openInSelectedSpaceInBackground()
+        } else {
+            openInSelectedSpace()
+        }
+    }
+
+    /// A press that ends, by letting go or by sliding off the button,
+    /// disarms the hold.
+    private func pressChanged(_ isPressed: Bool) {
+        self.isPressed = isPressed
+        if !isPressed { isHeldForBackground = false }
+    }
+
+    private func armBackgroundAfterHold() async {
+        guard isPressed else { return }
+        try? await Task.sleep(for: .seconds(CrestMotion.longPressRecognitionDelay))
+        guard !Task.isCancelled, isPressed else { return }
+        isHeldForBackground = true
     }
 }
 

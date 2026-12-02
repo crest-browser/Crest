@@ -161,8 +161,24 @@ final class MobileBrowserTransientOverlayModel {
         pageLease.restore()
     }
 
+    /// Keeps the page as a tab of `destinationAssignment`'s Space and shows it.
     @discardableResult
     func promote(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard keepPage(in: destinationAssignment, shows: true) else { return false }
+        didPromote()
+        return true
+    }
+
+    /// Keeps the page as a tab of `destinationAssignment`'s Space behind the
+    /// one on screen, so the person stays on the page they opened it from.
+    @discardableResult
+    func promoteInBackground(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard keepPage(in: destinationAssignment, shows: false) else { return false }
+        BrowserNoticeCenter.shared.post(.openedInBackgroundTab)
+        return true
+    }
+
+    private func keepPage(in destinationAssignment: BrowserSpaceRuntimeAssignment, shows: Bool) -> Bool {
         activityClock.recordActivity(restartsTimerImmediately: true)
         guard let pages,
             isCurrentRequest,
@@ -172,7 +188,8 @@ final class MobileBrowserTransientOverlayModel {
             let outcome = BrowserTransientPagePromotion(
                 page: page.corePage,
                 url: page.live.documentURL ?? request.url,
-                destinationAssignment: destinationAssignment
+                destinationAssignment: destinationAssignment,
+                shows: shows
             ).perform(
                 in: browser,
                 isLocked: spaceAccess.isLocked,
@@ -189,7 +206,6 @@ final class MobileBrowserTransientOverlayModel {
             pages.select()
         }
         dismissCoordinatorRequest()
-        didPromote()
         return true
     }
 

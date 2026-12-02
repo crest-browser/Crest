@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x2e, 0xef, 0xc1, 0xcc, 0xa8, 0x54, 0x35, 0x5c, 0xef, 0xa3, 0x08, 0xbf, 0x31, 0xfd, 0x93, 0x29, 0x9c, 0xee, 0x82, 0xe6, 0x27, 0x4b, 0x75, 0xf9, 0x3b, 0xbc, 0x2b, 0x54, 0x98, 0x1f, 0x0d, 0x49
+        0x12, 0x96, 0x71, 0x3e, 0xe1, 0x0c, 0x62, 0xa4, 0x0b, 0xa2, 0x06, 0x47, 0x9b, 0x5e, 0xf6, 0x9e, 0x62, 0x1e, 0x5f, 0xd8, 0x4b, 0x89, 0xde, 0xa2, 0x57, 0x2b, 0xfa, 0x52, 0x1d, 0x56, 0x30, 0xbc
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -27467,7 +27467,8 @@ extension PromoteTransientPage {
         let pageID = try reader.readUUID()
         let spaceID = try reader.readUUID()
         let placement = try TabPlacement(from: &reader)
-        self.init(workspaceID: workspaceID, windowID: windowID, pageID: pageID, spaceID: spaceID, placement: placement)
+        let shows = try reader.readBool()
+        self.init(workspaceID: workspaceID, windowID: windowID, pageID: pageID, spaceID: spaceID, placement: placement, shows: shows)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -27476,6 +27477,7 @@ extension PromoteTransientPage {
         writer.writeUUID(pageID)
         writer.writeUUID(spaceID)
         placement.encode(into: &writer)
+        writer.writeBool(shows)
     }
 
     func encodeIntent(into writer: inout WireWriter) {

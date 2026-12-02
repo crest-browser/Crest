@@ -476,6 +476,8 @@ final class MobileBrowserPageStore:
         return page
     }
 
+    /// Moves a Peek's or Quick Window's live page into `tabID`, and brings the
+    /// tab forward when the core shows it in this window.
     @discardableResult
     func adoptTransientPage(
         _ lease: MobileBrowserTransientPageLease,
@@ -487,7 +489,7 @@ final class MobileBrowserPageStore:
         else { return false }
         page.adopt(tabID: tabID, tab: BrowserPageTab(tab, images: browser.core.state.favicons))
         host.retain(page, for: tabID)
-        activate(page)
+        if browser.shownTab?.id == tabID { activate(page) }
         return true
     }
 

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x2e, 0xef, 0xc1, 0xcc, 0xa8, 0x54, 0x35, 0x5c, 0xef, 0xa3, 0x08, 0xbf, 0x31, 0xfd, 0x93, 0x29, 0x9c, 0xee, 0x82, 0xe6, 0x27, 0x4b, 0x75, 0xf9, 0x3b, 0xbc, 0x2b, 0x54, 0x98, 0x1f, 0x0d, 0x49);
+export const fingerprint = Uint8Array.of(0x12, 0x96, 0x71, 0x3e, 0xe1, 0x0c, 0x62, 0xa4, 0x0b, 0xa2, 0x06, 0x47, 0x9b, 0x5e, 0xf6, 0x9e, 0x62, 0x1e, 0x5f, 0xd8, 0x4b, 0x89, 0xde, 0xa2, 0x57, 0x2b, 0xfa, 0x52, 0x1d, 0x56, 0x30, 0xbc);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
@@ -21294,6 +21294,7 @@ export interface PromoteTransientPage {
     readonly pageId: string;
     readonly spaceId: string;
     readonly placement: TabPlacement;
+    readonly shows: boolean;
 }
 export function PromoteTransientPage(fields: Omit<PromoteTransientPage, "$kind">): PromoteTransientPage {
     return { $kind: "PromoteTransientPage", ...fields };
@@ -49970,7 +49971,8 @@ export function readPromoteTransientPage(reader: WireReader): PromoteTransientPa
     const pageId = reader.readGuid();
     const spaceId = reader.readGuid();
     const placement = readTabPlacement(reader);
-    return { $kind: "PromoteTransientPage", workspaceId, windowId, pageId, spaceId, placement };
+    const shows = reader.readBool();
+    return { $kind: "PromoteTransientPage", workspaceId, windowId, pageId, spaceId, placement, shows };
 }
 export function writePromoteTransientPage(writer: WireWriter, value: PromoteTransientPage): void {
     writer.writeGuid(value.workspaceId);
@@ -49978,6 +49980,7 @@ export function writePromoteTransientPage(writer: WireWriter, value: PromoteTran
     writer.writeGuid(value.pageId);
     writer.writeGuid(value.spaceId);
     writeTabPlacement(writer, value.placement);
+    writer.writeBool(value.shows);
 }
 
 export function readPromptAction(reader: WireReader): PromptAction {

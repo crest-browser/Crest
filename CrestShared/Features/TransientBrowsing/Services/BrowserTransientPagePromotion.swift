@@ -9,6 +9,8 @@ struct BrowserTransientPagePromotion {
     /// Where the page is, or nil when it has not been anywhere worth keeping.
     let url: URL?
     let destinationAssignment: BrowserSpaceRuntimeAssignment
+    /// Whether the window shows the new tab, or keeps it behind the one it shows.
+    var shows = true
     /// Whether this platform can move the live page into the tab's window.
     var supportsLiveAdoption = true
 
@@ -32,7 +34,7 @@ struct BrowserTransientPagePromotion {
             browser.selectSpace(destination.id)
             return .selectedSpace
         }
-        guard let page, let promoted = browser.promoteTransientPage(page, into: destination.id),
+        guard let page, let promoted = browser.promoteTransientPage(page, into: destination.id, shows: shows),
             let currentDestination = browser.spaceModel(matching: destinationAssignment)
         else { return nil }
         let adoptedLivePage =
