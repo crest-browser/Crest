@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "apple-animation-callback-isolation",
+    "development": "palette-oversized-clipboard",
     "nightly": "windows-protected-web-inspector"
   }
 }
