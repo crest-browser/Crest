@@ -13,9 +13,10 @@ public sealed partial class BrowserContractsTests {
     /// A memory-only app over a two-Space saved session, with Chromium, which
     /// keeps extensions, as its default engine and WebKit, which keeps none.
     private static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid First, Guid Second,
-        Guid FirstProfile, Guid SecondProfile) ExtensionHost() {
+        Guid FirstProfile, Guid SecondProfile) ExtensionHost(DevicePlatform? platform = null, string? copyName = null) {
         var session = TwoSpaceSession();
-        var app = new CrestApp();
+        if (copyName is not null) session["spaces"]![1]!["name"] = copyName;
+        var app = platform is null ? new CrestApp() : new CrestApp(new AppConfiguration(null, platform));
         var binding = new RecordingEngine();
         var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
             [.. EngineCapability.Required, EngineCapability.Extensions], IsDefault: true), binding.Run);

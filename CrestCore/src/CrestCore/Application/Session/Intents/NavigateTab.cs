@@ -14,6 +14,13 @@ namespace CrestCore.Contracts;
 /// or being deleted, or `Input` names nothing a page can load, as blank input
 /// does.
 public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, string Input) : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// A palette can replace an unhosted tab's address before its page opens.
+    internal bool ReplacesUnhostedPage { get; init; }
+
+    #endregion
+
     #region Actions - Session
 
     /// Gives a tab that shows no web page the address the intent's input
@@ -27,7 +34,7 @@ public sealed record NavigateTab(Guid WorkspaceId, Guid SpaceId, Guid TabId, str
         var url = AddressResolution.Loading(Input, workspace.SearchCatalog.For(space.Settings.BrowsingPreferences, workspace.Kind.IsPrivate),
             turn.Pages?.OpensInternalPages ?? false);
         var tab = BrowserTab.Restore(stored);
-        if (tab.Content.IsWebPage) return new(turn.Basis, SyncStaging.PageReport);
+        if (tab.Content.IsWebPage && !ReplacesUnhostedPage) return new(turn.Basis, SyncStaging.PageReport);
         var address = new Uri(url);
         tab.ObserveAppearance(url, address.Host.Length > 0 ? address.Host : url);
         tab.BelongToShownAddressIfNone();

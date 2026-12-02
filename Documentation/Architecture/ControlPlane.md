@@ -124,11 +124,22 @@ the generated files are stale.
   struct with the same members. A member's wire tag is its index in `All`, so
   `All` only grows at the end. A set with runtime members, such as a Space's
   custom search engines, is `[OpenSet]` and never crosses by tag.
+  `[Localized(AllowsFormat = true)]` accepts two counts written as
+  `%lld of %lld`. Swift interpolates both in source order so the catalog
+  can reorder them with positional specifiers. TypeScript selects English
+  plural variants using the catalog's substitution argument when present,
+  or the first count for a top-level plural variation.
 - A record whose constructor normalizes its fields, such as `SiteOrigin`, is
   `[NormalizedOnConstruction]`; Swift gets only a labeled wire initializer and
   a normalizing platform initializer.
 - A message's byte limit is data on its type (`[MessageLimit]`), which the
   dispatcher checks before it reads the message.
+- A positional or `[Resolved]` property marked `[Sensitive]` keeps its wire
+  value and is concealed in generated Swift descriptions and mirrors and
+  TypeScript enumeration and inspection. The C# record must declare a
+  redacting `ToString` override. TypeScript readers and factories produce
+  records whose marked fields remain available by name and are dropped when
+  the record itself is spread or structured-cloned.
 - A record that holds a password is `[HoldsSecrets]`: its text names no
   secret, and a containment test proves no change, intent, stored session,
   device record or sync journal reaches it. An answer buffer is cleared when

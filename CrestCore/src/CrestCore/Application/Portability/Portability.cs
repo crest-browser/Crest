@@ -8,7 +8,8 @@ namespace CrestCore.Application;
 /// platform asks away from the main thread while the core goes on; the Spaces
 /// it reads reach a workspace only through `ImportSpaces` and the other
 /// imports, which check them again.
-internal sealed class Portability(IReadOnlyList<ImportSpaceNames>? names, IClock clock, IIdSource ids) {
+internal sealed class Portability(IReadOnlyList<ImportSpaceNames>? names, IClock clock, IIdSource ids,
+    InstalledImportFolders installed) {
     #region Variables
 
     /// The time an import stamps what it reads with.
@@ -16,6 +17,9 @@ internal sealed class Portability(IReadOnlyList<ImportSpaceNames>? names, IClock
 
     /// Where the identities an import gives what it reads come from.
     internal IIdSource Ids => ids;
+
+    /// The installed sources the host lets the core find.
+    internal InstalledImportFolders Installed => installed;
 
     #endregion
 

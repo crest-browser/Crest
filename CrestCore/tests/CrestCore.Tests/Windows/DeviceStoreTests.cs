@@ -278,4 +278,22 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([new ReleaseNotesDue("0.10.101")], TakenNotes(updated));
     }
 
+    [Fact]
+    public void ReleaseNotesStayDueUntilAWindowOpensThem() {
+        using var directory = new StorageDirectory();
+        var (app, workspace, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        app.Send(new AdoptSetupCompletion(Completed: true));
+        app.Send(new NoteLaunchRelease("0.10.101"));
+        var window = Guid.NewGuid();
+        var opens = new OpenDueReleaseNotes(window, Channel: null);
+
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() => app.Send(opens)).Rejection);
+        app.Send(new OpenWindow(window, workspace, Saved: true, CopyingWindowId: null, ShowingSpaceId: SpaceId(spaces[0]!),
+            ShowingTabs: [], RestoresTabs: true));
+        Assert.Contains(app.Send(opens), change => change is TabsOpened);
+        Assert.Empty(app.Send(opens).OfType<TabsOpened>());
+        Assert.Empty(TakenNotes(app));
+    }
+
 }

@@ -20,6 +20,14 @@ public sealed partial class CrestApp {
     /// The questions still waiting on the person, as the changes that asked them.
     internal AskedQuestions AskedQuestions => asked;
 
+    /// The changes waiting in the pending batch now, oldest first, which a
+    /// turn reads to learn what a commit it made announced there.
+    internal IReadOnlyList<Change> PendingChanges {
+        get {
+            lock (pendingGate) return [.. pending];
+        }
+    }
+
     #endregion
 
     #region Actions - Changes
@@ -101,6 +109,11 @@ public sealed partial class CrestApp {
                     pending.RemoveAll(waiting => waiting is PageChanged older && older.Page.Id == pageId);
                 pending.Add(change);
             }
+        }
+        if (change is TabPagePutAway putAway && device.Platform.Tabs.PreparesTabDismissal) {
+            var changes = new ChangeFeed();
+            pages.PutAway(putAway, new PageTurn(changes, Issue, closePreparations));
+            foreach (var released in changes.Published) Announce(released);
         }
         if (!wakes) return;
         if (gate.IsHeldByCurrentThread) Volatile.Write(ref wakeOwed, true);

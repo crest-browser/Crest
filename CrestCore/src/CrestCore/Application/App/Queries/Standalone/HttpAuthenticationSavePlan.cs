@@ -9,13 +9,12 @@ public sealed record HttpAuthenticationSavePlan(
     bool AllowsCredentialSaving,
     bool IsSecureOrigin,
     bool UserRequestedSave,
-    string SubmittedUsername,
-    string? RejectedUsername) : StandaloneQuery<HttpAuthenticationSaveDecision> {
+    bool MatchesRejectedAccount) : StandaloneQuery<HttpAuthenticationSaveDecision> {
     #region Actions - Answering
 
     internal override HttpAuthenticationSaveDecision Answer(StandaloneContext context) {
         var shouldSave = AllowsCredentialSaving && UserRequestedSave && IsSecureOrigin;
-        var replaces = shouldSave && RejectedUsername is not null && RejectedUsername == SubmittedUsername;
+        var replaces = shouldSave && MatchesRejectedAccount;
         return new(shouldSave, replaces);
     }
 

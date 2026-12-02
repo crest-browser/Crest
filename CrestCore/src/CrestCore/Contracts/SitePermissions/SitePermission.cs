@@ -32,15 +32,16 @@ public sealed class SitePermission {
     public static readonly SitePermission ExternalApplications = new(name: "externalApplications", title: "External Apps",
         symbol: "arrow.up.forward.app", requestTitle: "Requests permission", question: "Open another app?");
     // The system's sharing picker asks each time; a site can only be blocked.
-    // A page on iPhone or iPad cannot share the screen at all.
+    // A page on iPhone or iPad cannot share the screen at all. On Windows the
+    // shared engine asks through the same picker (crest_engine_prompts.cc).
     public static readonly SitePermission ScreenSharing = new(name: "screenSharing", title: "Screen Sharing",
         symbol: "rectangle.inset.filled.and.person.filled", requestTitle: "Wants to share your screen",
-        question: "Share your screen?", isAskedBySystem: true, platforms: [DevicePlatform.Desktop]);
+        question: "Share your screen?", isAskedBySystem: true, platforms: [DevicePlatform.Desktop, DevicePlatform.Windows]);
     // Crest starts this presentation automatically according to its app settings.
     public static readonly SitePermission AutomaticPictureInPicture = new(name: "automaticPictureInPicture",
         title: "Automatic Picture in Picture", symbol: "pip", requestTitle: "Automatic Picture in Picture",
         question: "Float video automatically?", askTitle: "Use App Settings", askChoiceTitle: "Use App Settings",
-        platforms: [DevicePlatform.Desktop]);
+        followsAppSettings: true, platforms: [.. DevicePlatform.All.Where(platform => platform.Pages.SupportsAutomaticPictureInPicture)]);
 
     public static IReadOnlyList<SitePermission> All { get; } =
         [Camera, Microphone, CameraAndMicrophone, Location, Notifications, Popups, AutomaticDownloads, ExternalApplications,
@@ -90,6 +91,11 @@ public sealed class SitePermission {
     /// ahead of it.
     public bool IsAskedBySystem { get; }
 
+    /// Crest's app settings decide when the capability starts, so a site's
+    /// saved choice can only block it, and forgetting the choice returns the
+    /// site to those settings rather than asking it again.
+    public bool FollowsAppSettings { get; }
+
     /// The capabilities a combined request asks for together, empty for one
     /// that stands alone. A decision for the combination answers for each of
     /// them, and a block on any of them blocks the combination.
@@ -105,7 +111,8 @@ public sealed class SitePermission {
 
     private SitePermission(string name, string title, string symbol, string requestTitle, string question, bool isMedia = false,
         IReadOnlyList<SitePermission>? components = null, string askTitle = "Ask", string askChoiceTitle = "Ask",
-        bool isEngineEnforced = false, bool isAskedBySystem = false, IReadOnlyList<DevicePlatform>? platforms = null) {
+        bool isEngineEnforced = false, bool isAskedBySystem = false, bool followsAppSettings = false,
+        IReadOnlyList<DevicePlatform>? platforms = null) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -116,6 +123,7 @@ public sealed class SitePermission {
         IsMedia = isMedia;
         IsEngineEnforced = isEngineEnforced;
         IsAskedBySystem = isAskedBySystem;
+        FollowsAppSettings = followsAppSettings;
         Components = components ?? [];
         Platforms = platforms ?? DevicePlatform.All;
     }

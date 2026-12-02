@@ -1,41 +1,83 @@
 <script lang="ts">
-  import type { SiteOrigin } from "@crest/contracts";
+    import type { SiteBlockingReading, SiteControlPageLink } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
-  import type { Session } from "../../boot";
-  import SymbolIcon from "../../SymbolIcon.svelte";
-  import { setSiteContentBlocking, useSiteContentBlocking } from "../site-control.svelte";
+    import { Switch } from "../../settings/controls";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { SiteControlPanelModel } from "./SiteControlPanelModel.svelte";
 
-  /**
-   * Whether the Space blocks ads and trackers on the site, which the Mac offers
-   * among a page's actions ("Turn Off Blocking on example.com") and Windows
-   * offers where its browsers keep a site's tracking prevention: beside how
-   * the connection is secured. Shown only where the Space blocks.
-   */
-  let { session, spaceId, origin, onChanged }: {
-    session: Session;
-    spaceId: string;
-    origin: SiteOrigin;
-    /** Reloads the page, so the change shows. */
-    onChanged: () => void;
-  } = $props();
-
-  const blocking = useSiteContentBlocking(() => ({ session, spaceId, origin }));
-  const title = "Block Ads and Trackers";
+    /** The Settings switch and labels the core prepared for the document. */
+    let {
+        reading,
+        detail,
+        link,
+        panel,
+        onToggle,
+    }: {
+        reading: SiteBlockingReading;
+        detail?: string;
+        link?: SiteControlPageLink;
+        panel: SiteControlPanelModel;
+        onToggle: () => void;
+    } = $props();
 </script>
 
-{#if blocking.current !== null}
-  {@const blocks = blocking.current}
-  <div class="site-control-divider"></div>
-  <div class="site-blocking">
-    <span class="site-permission-label">
-      <SymbolIcon name="shield" size={12} />
-      {title}
-    </span>
-    <button type="button" role="switch" aria-checked={blocks} aria-label="{title} on {origin.host}"
-      title={blocks ? `Turn Off Blocking on ${origin.host}` : `Turn On Blocking on ${origin.host}`}
-      class={["site-blocking-switch", blocks && "on"]}
-      onclick={() => void setSiteContentBlocking(session.core, spaceId, origin, !blocks).then((changed) => changed && onChanged())}>
-      <span class="site-blocking-knob"></span>
-    </button>
-  </div>
-{/if}
+<div class="site-blocking">
+    {#if link}
+        <button
+            type="button"
+            class="site-permission-label opens"
+            data-site-page={link.title.name}
+            onclick={() => panel.open(link)}
+        >
+            <SymbolIcon name={link.symbol} role={glyphs.row} />
+            <span class="words">
+                {link.title.text}{#if detail}<small>{detail}</small>{/if}
+            </span>
+            <SymbolIcon name="chevron.right" role={glyphs.badge} />
+        </button>
+    {:else}
+        <span class="site-permission-label">
+            <SymbolIcon name="shield" role={glyphs.row} />
+            <span class="words">
+                {reading.title}{#if detail}<small>{detail}</small>{/if}
+            </span>
+        </span>
+    {/if}
+    <Switch
+        checked={reading.switch.isOn}
+        label={reading.accessibilityTitle}
+        title={reading.accessibilityTitle}
+        classes="site-blocking-switch"
+        knobClass="site-blocking-knob"
+        onChange={onToggle}
+    />
+</div>
+
+<style>
+    .opens {
+        flex: 1;
+        align-self: stretch;
+        min-height: var(--crest-layout-site-controls-row-height);
+        padding-inline: var(--crest-space-extraSmall);
+        border-radius: var(--crest-radius-compact);
+    }
+
+    .words {
+        display: grid;
+        min-width: 0;
+        text-align: start;
+    }
+
+    small {
+        color: var(--prompt-ink-secondary);
+        font: var(--crest-type-metadata);
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .opens:hover {
+        background: var(--site-tile-hover);
+    }
+</style>

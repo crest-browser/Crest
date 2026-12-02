@@ -37,6 +37,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     private readonly ClosePreparations closePreparations;
     /// Erasing what every engine keeps for a profile.
     private readonly DataDeletions dataDeletions;
+    private readonly Dictionary<Guid, Guid> privateWindowWorkspaces = [];
+    private readonly HashSet<Guid> closedPrivateProfiles = [];
     /// Listing the sites that keep data in a profile's engines.
     private readonly SiteDataReads siteDataReads;
     /// Which Spaces this process may show.
@@ -87,13 +89,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     public CrestApp(AppConfiguration configuration) : this(configuration, new SystemClock(), new SystemIdSource()) { }
 
     /// A core that reads the time from `clock` and draws new identities from `ids`.
-    internal CrestApp(AppConfiguration configuration, IClock clock, IIdSource ids) {
+    internal CrestApp(AppConfiguration configuration, IClock clock, IIdSource ids, InstalledImportFolders? installedImports = null) {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(ids);
         this.clock = clock;
         this.ids = ids;
-        portability = new(configuration.ImportNames, clock, ids);
+        portability = new(configuration.ImportNames, clock, ids, installedImports ?? InstalledImportFolders.For(configuration));
         dataDeletions = new(engines, ids, clock);
         siteDataReads = new(engines, ids);
         // One grant authority for the process: every session the device shows
@@ -112,7 +114,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         prompts = new(device, pages);
         extensions = new(device, engines, prompts);
         engineDownloads = new(downloads, device, pages, ids);
-        closePreparations = new(device, pages, downloads, dataDeletions, ids);
+        closePreparations = new(device, pages, prompts, downloads, dataDeletions, ids);
         access = new(device, grants);
         cloudTransport = new(storage, device);
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
@@ -141,6 +143,16 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         return intent.Route(this);
     }
 
+    /// Checks where the live page can move without changing its placement.
+    internal void CheckShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
+        lock (gate) pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId).Destination(pages);
+    }
+
+    /// Publishes the page's placement once the desktop host has moved it.
+    internal IReadOnlyList<Change> CommitShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) =>
+        Turn(changes => pages.ShownPageHandoff(pageId, sourceWindowId, destinationWindowId)
+            .Apply(pages, new PageTurn(changes, Issue, closePreparations)));
+
     /// Runs `apply` in one turn under the core's lock, with the feed it
     /// publishes to, and answers the changes still pending and then those it
     /// published. Afterwards each engine tab group follows the folder that
@@ -150,13 +162,18 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// page forgets the tab that opened it, what a page that went had asked
     /// no longer waits, and an extension install whose Space went out of
     /// reach ends. The engine commands the turn caused are delivered once the
-    /// lock is released.
+    /// lock is released. Where the platform refuses them, a page's question
+    /// whose page moved to another window or Space is refused to the engine
+    /// that still waits for it; a download's question whose window closed
+    /// goes to the window its workspace returns to.
     internal IReadOnlyList<Change> Turn(Action<ChangeFeed> apply) {
         IReadOnlyList<Change> published;
         storedSync?.RequireNoTransactionHeldHere();
         lock (gate) {
             var changes = new ChangeFeed();
             apply(changes);
+            pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
+            PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(Issue);
             // Which pages windows show now, ending the Picture in Picture of
@@ -166,7 +183,9 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneRestoreStates();
             pages.PruneOpeners(changes);
             // What a page that went had asked no longer waits.
-            prompts.Prune(changes);
+            prompts.Prune(changes, Issue);
+            // A download's question whose window closed goes to another.
+            engineDownloads.Reattach();
             closePreparations.Prune(changes, Issue);
             extensions.Prune(changes, Issue);
             // Agents let go of the tabs they may no longer use.

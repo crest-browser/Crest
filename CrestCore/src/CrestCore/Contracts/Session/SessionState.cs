@@ -2,13 +2,11 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// The browsing session: its Spaces in order, the Space a launch opens, the marker of
 /// a disposable first-install seed, Space deletions under way on this device and the
 /// app-wide preferences. What each window shows is window state and never part of it.
 /// <see cref="AppPreferences"/> is null until the settings kept before the core owned
 /// them are imported.
-/// </summary>
 public sealed record SessionState(
     IReadOnlyList<SpaceState> Spaces,
     Guid? DefaultSpaceId,
@@ -97,6 +95,46 @@ public sealed record SessionState(
     /// The group that holds the Space `spaceId` names, or null when none does.
     internal SpaceGroup? GroupOf(Guid spaceId) => Groups.FirstOrDefault(group => group.Members.Any(member => member.Id == spaceId));
 
+    /// The order of every Space with `spaceId` moved one place by `step`,
+    /// back for -1 and on for +1, or null when it cannot move that way, as the
+    /// Mac's `BrowserSpaceOrderActions` moves it: a primary moves its whole
+    /// group past the next group, a Sub-Space moves among its group's other
+    /// Sub-Spaces, and a Space being deleted moves nowhere and keeps its place
+    /// at the end.
+    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, int step) {
+        if (PendingDeletion(spaceId) is not null) return null;
+        var groups = Groups.Select(group => group.Members.Select(member => member.Id).ToList()).ToList();
+        int groupIndex = groups.FindIndex(group => group.Contains(spaceId));
+        if (groupIndex < 0) return null;
+        int member = groups[groupIndex].IndexOf(spaceId);
+        if (member > 0) {
+            int target = member + step;
+            if (target <= 0 || target >= groups[groupIndex].Count) return null;
+            (groups[groupIndex][member], groups[groupIndex][target]) = (groups[groupIndex][target], groups[groupIndex][member]);
+        } else {
+            int target = groupIndex + step;
+            if (target < 0 || target >= groups.Count) return null;
+            (groups[groupIndex], groups[target]) = (groups[target], groups[groupIndex]);
+        }
+        return [.. groups.SelectMany(group => group), .. Spaces.Select(space => space.Id).Where(id => PendingDeletion(id) is not null)];
+    }
+
+    /// `spaces` in runs of consecutive Spaces that share a group, in the order
+    /// given, as a "Move to Space" menu separates them.
+    internal static IReadOnlyList<IReadOnlyList<SpaceState>> GroupedSpaces(IReadOnlyList<SpaceState> spaces) {
+        var runs = new List<IReadOnlyList<SpaceState>>();
+        var run = new List<SpaceState>();
+        foreach (var space in spaces) {
+            if (run.Count > 0 && (run[^1].PrimaryId ?? run[^1].Id) != (space.PrimaryId ?? space.Id)) {
+                runs.Add(run);
+                run = [];
+            }
+            run.Add(space);
+        }
+        if (run.Count > 0) runs.Add(run);
+        return runs;
+    }
+
     /// The session with each of `edited` in place of the Space of its id; the
     /// first of `edited` for an id wins. A Space as its sidebar shows it (see
     /// `Viewed`) goes back to being stored: its own hidden pinned tabs stay as
@@ -136,6 +174,22 @@ public sealed record SessionState(
     /// The Space `id` names as its sidebar shows it (see `Viewed`), or null
     /// when the session holds none.
     internal SpaceState? ViewedSpace(Guid id) => Space(id) is { } space ? Viewed(space) : null;
+
+    /// The shared-pin view the read model shows, with local records still
+    /// owned by their original Space.
+    internal SharedPinSidebar? SharedPinsOf(SpaceState space) {
+        var view = Viewed(space);
+        return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
+    }
+
+    /// A Space's stored records and, when it shares pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        SharedPinsOf(space) is { } pins ? space with { PublishedSharedPins = pins } : space;
+
+    /// The workspace snapshot a reader opens, with each shared sidebar ready
+    /// to display.
+    internal SessionState Presented() => Spaces.Any(space => space.PinOwnerId is not null)
+        ? this with { Spaces = [.. Spaces.Select(Presenting)] } : this;
 
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the

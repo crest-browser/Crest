@@ -1,11 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// What a Space's sidebar lists, in pieces a platform observes apart: the top level of
 /// each section in <see cref="TabPlacement.All"/> order, then the inside of each folder
 /// in the order the Space keeps its folders. A list holds its rows whether or not its
 /// folder or section is collapsed; <see cref="Shown"/> is what a person sees.
-/// </summary>
 /// <remarks>
 /// A Start Page is listed nowhere. A section that holds splits shows the first run of
 /// at least <see cref="SplitGroupState.MinimumMembers"/> tabs of one split as one
@@ -41,13 +39,13 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
 
     #region Actions - Building
 
-    /// <summary>The outline a Space with these tabs and folders shows.</summary>
+    /// The outline a Space with these tabs and folders shows.
     public static SidebarOutline Of(IReadOnlyList<TabState> tabs, IReadOnlyList<FolderState> folders) {
         ArgumentNullException.ThrowIfNull(tabs);
         ArgumentNullException.ThrowIfNull(folders);
         var nodes = FolderNodes(folders);
         var insides = new Dictionary<Guid, List<SidebarRow>>();
-        var lists = new List<SidebarList>(TabPlacement.All.Count + folders.Count);
+        var tops = new List<(TabPlacement Section, IReadOnlyList<SidebarRow> Rows)>(TabPlacement.All.Count);
         foreach (var section in TabPlacement.All) {
             var listed = new List<TabState>();
             foreach (var tab in tabs)
@@ -56,13 +54,45 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
             IReadOnlyList<SidebarRow> top = section.HoldsFolders
                 ? [.. Nest(section, items, listed, nodes, insides)]
                 : [.. items.Select(item => item.Row(parentFolderId: null, depth: 0))];
-            lists.Add(new SidebarList(section, FolderId: null, top));
+            tops.Add((section, top));
         }
+        var counts = TabCounts(insides);
+        var lists = new List<SidebarList>(TabPlacement.All.Count + folders.Count);
+        foreach (var (section, top) in tops)
+            lists.Add(new SidebarList(section, FolderId: null, top) { DescendantTabCount = TabCount(top, counts) });
         var seen = new HashSet<Guid>();
         foreach (var folder in folders)
             if (seen.Add(folder.Id))
-                lists.Add(new SidebarList(folder.Location, folder.Id, insides.TryGetValue(folder.Id, out var rows) ? [.. rows] : []));
+                lists.Add(new SidebarList(folder.Location, folder.Id, insides.TryGetValue(folder.Id, out var rows) ? [.. rows] : []) {
+                    DescendantTabCount = counts.GetValueOrDefault(folder.Id)
+                });
         return new([.. lists]);
+    }
+
+    /// How many tabs the inside of each folder of `insides` holds, its own
+    /// folders' included, counted once each in one pass from the deepest up.
+    /// A folder met again on its own way down counts nothing there, so no
+    /// shape of folders can count forever.
+    private static Dictionary<Guid, int> TabCounts(Dictionary<Guid, List<SidebarRow>> insides) {
+        var counts = new Dictionary<Guid, int>(insides.Count);
+        int Count(Guid folderId) {
+            if (counts.TryGetValue(folderId, out int counted)) return counted;
+            counts[folderId] = 0;
+            int total = 0;
+            if (insides.TryGetValue(folderId, out var rows))
+                foreach (var row in rows) total += row.Kind.OpensList ? Count(row.Id) : row.Members.Count;
+            return counts[folderId] = total;
+        }
+        foreach (var folderId in insides.Keys) Count(folderId);
+        return counts;
+    }
+
+    /// How many tabs `rows` hold, with the inside of each folder among them
+    /// as `counts` holds it.
+    private static int TabCount(IReadOnlyList<SidebarRow> rows, Dictionary<Guid, int> counts) {
+        int total = 0;
+        foreach (var row in rows) total += row.Kind.OpensList ? counts.GetValueOrDefault(row.Id) : row.Members.Count;
+        return total;
     }
 
     /// The folders the sidebar can list, top-level folders first in the Space's order,
@@ -182,18 +212,18 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
 
     #region Actions - Reading
 
-    /// <summary>Where each tab and folder falls in the sidebar's order, counting from
+    /// Where each tab and folder falls in the sidebar's order, counting from
     /// zero: each section in turn, and each folder followed by its inside, collapsed or
-    /// not. A Start Page has no place.</summary>
+    /// not. A Start Page has no place.
     public Dictionary<Guid, int> Positions() {
         var positions = new Dictionary<Guid, int>();
         foreach (var id in Walk(_ => true, _ => true)) positions.TryAdd(id, positions.Count);
         return positions;
     }
 
-    /// <summary>The tabs and folders a person sees, in order: the sections
+    /// The tabs and folders a person sees, in order: the sections
     /// <paramref name="isSectionExpanded"/> answers for, skipping the inside of every folder
-    /// of <paramref name="folders"/> that is collapsed.</summary>
+    /// of <paramref name="folders"/> that is collapsed.
     public IEnumerable<Guid> Shown(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(isSectionExpanded);
@@ -201,11 +231,11 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return Walk(isSectionExpanded, id => !collapsed.Contains(id));
     }
 
-    /// <summary>The tab a Space with <paramref name="tabs"/>, the tabs this outline lists,
+    /// The tab a Space with <paramref name="tabs"/>, the tabs this outline lists,
     /// falls back to: by <see cref="TabPlacement.Fallback"/>, in the Space's tab order, among
     /// the tabs a person sees, as <see cref="Shown"/> answers, and its Start Pages, which have
     /// no row. Null when none is seen, so a tab inside a collapsed folder or section is never
-    /// chosen.</summary>
+    /// chosen.
     public Guid? FallbackTab(IReadOnlyList<TabState> tabs, IReadOnlyList<FolderState> folders,
         Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(tabs);
@@ -214,10 +244,10 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return TabPlacement.Fallback([.. seen.Select(tab => tab.Placement)]) is { } index ? seen[index].Id : null;
     }
 
-    /// <summary>The rows a person steps through, in the order the sidebar shows them: each
+    /// The rows a person steps through, in the order the sidebar shows them: each
     /// tab and split row of the sections <paramref name="isSectionExpanded"/> answers for,
     /// skipping the inside of every folder of <paramref name="folders"/> that is collapsed.
-    /// A split is one stop; a folder and a Start Page are none.</summary>
+    /// A split is one stop; a folder and a Start Page are none.
     public IReadOnlyList<SidebarRow> Stops(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(isSectionExpanded);
@@ -225,12 +255,12 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return [.. Rows(isSectionExpanded, id => !collapsed.Contains(id)).Where(row => !row.Kind.OpensList)];
     }
 
-    /// <summary>The tab one step in <paramref name="direction"/> from the shown tab
+    /// The tab one step in <paramref name="direction"/> from the shown tab
     /// <paramref name="shownTabId"/> shows among the <see cref="Stops"/>, wrapping at both
     /// ends: the first tab of the stop the step reaches, or null when there is no stop or
     /// the step reaches the stop that shows it. A tab no stop shows steps from where it
     /// lives in the sidebar's order, inside a collapsed folder or section, or from the ends
-    /// when it has no place there, as a Start Page has none.</summary>
+    /// when it has no place there, as a Start Page has none.
     public Guid? Step(Guid shownTabId, AdjacentDirection direction, IReadOnlyList<FolderState> folders,
         Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(direction);
@@ -250,13 +280,13 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return reached == shown ? null : stops[reached].Members[0];
     }
 
-    /// <summary>The tab beside <paramref name="tabId"/> among the <see cref="Stops"/> that
+    /// The tab beside <paramref name="tabId"/> among the <see cref="Stops"/> that
     /// <paramref name="available"/> holds, which a window that shows it shows once it goes and
     /// nothing it showed before is left: another card of the stop that shows it, else the first
     /// card of the nearest stop after it, else the last card of the nearest stop before it,
     /// never wrapping. A tab no stop shows looks from where it lives, inside a collapsed folder
     /// or section. Null for a tab with no place there, as a Start Page has none, and when no
-    /// stop shows an available tab.</summary>
+    /// stop shows an available tab.
     public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available, IReadOnlyList<FolderState> folders,
         Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(available);
@@ -282,12 +312,12 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         IEnumerable<Guid?> Available(IEnumerable<Guid> members) => members.Where(available.Contains).Cast<Guid?>();
     }
 
-    /// <summary>The tab a swipe in <paramref name="direction"/> from the shown tab
+    /// The tab a swipe in <paramref name="direction"/> from the shown tab
     /// <paramref name="shownTabId"/> reaches among the <see cref="Stops"/>, which stops at
     /// both ends: the next card of the split that shows it, or past its last card, the
     /// next stop, entered at its nearest card. Null past either end. A tab no stop shows
     /// swipes from where it lives, as <see cref="Step"/> steps, and a tab with no place
-    /// from before the first stop.</summary>
+    /// from before the first stop.
     public Guid? Swipe(Guid shownTabId, AdjacentDirection direction, IReadOnlyList<FolderState> folders,
         Func<TabPlacement, bool> isSectionExpanded) {
         ArgumentNullException.ThrowIfNull(direction);
@@ -338,10 +368,10 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
 
     #region Actions - Changes
 
-    /// <summary>Whether two versions of a Space's tabs and folders list the same outline,
+    /// Whether two versions of a Space's tabs and folders list the same outline,
     /// read without building either: the same tabs and folders in the same order, each
     /// with the same place, folder, split and Start Page state, and each folder with the
-    /// same section, parent and anchor. A new title, address or icon lists the same.</summary>
+    /// same section, parent and anchor. A new title, address or icon lists the same.
     public static bool ListsAlike(IReadOnlyList<TabState> tabs, IReadOnlyList<TabState> otherTabs, IReadOnlyList<FolderState> folders,
         IReadOnlyList<FolderState> otherFolders) {
         ArgumentNullException.ThrowIfNull(tabs);
@@ -367,8 +397,8 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         return true;
     }
 
-    /// <summary>The lists of this outline that <paramref name="previous"/> lacks or holds
-    /// otherwise, and the folders whose lists this outline no longer has.</summary>
+    /// The lists of this outline that <paramref name="previous"/> lacks or holds
+    /// otherwise, and the folders whose lists this outline no longer has.
     public (IReadOnlyList<SidebarList> Changed, IReadOnlyList<Guid> RemovedFolderIds) Since(SidebarOutline previous) {
         ArgumentNullException.ThrowIfNull(previous);
         var sections = new Dictionary<TabPlacement, SidebarList>();

@@ -19,7 +19,11 @@ final class CoreReadModelTests: XCTestCase {
             id: UUID(), workspaceID: UUID(), shownSpaceID: UUID(),
             shownTabs: [ShownTab(spaceID: UUID(), tabID: UUID())],
             splitColumnShares: [SplitColumnShares(groupID: UUID(), shares: [0.5, 0.5])],
-            cards: [ShownCards(spaceID: UUID(), tabIDs: [UUID(), UUID()], splitGroupID: UUID())],
+            cards: [
+                ShownCards(
+                    spaceID: UUID(), tabIDs: [UUID(), UUID()], splitGroupID: UUID(), canClearOthers: false,
+                    focusedDeck: [], columnShares: [], heldUnloadedTabIDs: [])
+            ],
             unavailableCommands: [.duplicateTab, .archiveTab])
         let model = WindowStateModel(value)
         XCTAssertEqual(model.value, value)
@@ -162,7 +166,7 @@ final class CoreReadModelTests: XCTestCase {
                 PageOpened(
                     page: PageState(
                         id: pageID, workspaceID: workspaceID, spaceID: UUID(), tabID: nil, engine: .webKit,
-                        phase: .opening, live: .blank)
+                        phase: .opening, live: .blank, siteControlDocument: nil, windowID: windowID)
                 ).apply(to: detached)
             })
         assertStoredFirst(

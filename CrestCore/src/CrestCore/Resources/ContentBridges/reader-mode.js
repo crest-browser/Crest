@@ -1,5 +1,6 @@
 const makeBridge = () => {
   const hostIdentifier = "crest-reader-mode-host";
+  const printLayout = typeof readerModePrintLayout !== "undefined" && readerModePrintLayout;
   let host = null;
   let shadow = null;
   let articleRoot = null;
@@ -164,6 +165,12 @@ const makeBridge = () => {
       overflow: "auto", background: "Canvas", color: "CanvasText",
       colorScheme: "light dark", contain: "strict"
     };
+    if (printLayout) {
+      // Keep the Reader pane fixed on screen and let the article paginate on paper.
+      hostStyles.position = "var(--crest-reader-position, fixed)";
+      hostStyles.overflow = "var(--crest-reader-overflow, auto)";
+      hostStyles.contain = "var(--crest-reader-containment, strict)";
+    }
     for (const [property, value] of Object.entries(hostStyles)) {
       const cssName = property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
       host.style.setProperty(cssName, value, "important");
@@ -219,6 +226,15 @@ const makeBridge = () => {
         .surface { padding: 32px 20px 72px; font-size: 19px; }
         h1 { font-size: 38px; }
       }
+      ${printLayout ? `@media print {
+        .surface { min-height: 0; padding: 0; background: white; color: #25231f; font-size: 12pt; }
+        h1 { font-size: 26pt; }
+        .byline, figcaption { color: #6f6a60; }
+        a { color: #315f9a; }
+        blockquote { border-color: #c5bfb4; color: #58534c; }
+        pre { background: #efede8; }
+        th, td { border-color: #d5d0c7; }
+      }` : ""}
     `;
     const surface = document.createElement("div");
     surface.className = "surface";
@@ -243,8 +259,22 @@ const makeBridge = () => {
 
     const root = document.documentElement;
     const body = document.body;
+    const printSheet = printLayout ? new CSSStyleSheet() : null;
+    if (printSheet) {
+      printSheet.replaceSync(`@media print {
+        html { --crest-reader-root-overflow: visible !important; }
+        html > body[inert] { display: none !important; }
+        #${hostIdentifier} {
+          --crest-reader-position: static !important;
+          --crest-reader-overflow: visible !important;
+          --crest-reader-containment: none !important;
+        }
+      }`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, printSheet];
+    }
     savedPageState = {
       root,
+      printSheet,
       overflowX: root.style.getPropertyValue("overflow-x"),
       overflowXPriority: root.style.getPropertyPriority("overflow-x"),
       overflowY: root.style.getPropertyValue("overflow-y"),
@@ -256,8 +286,9 @@ const makeBridge = () => {
     };
     body.setAttribute("aria-hidden", "true");
     body.inert = true;
-    root.style.setProperty("overflow-x", "hidden", "important");
-    root.style.setProperty("overflow-y", "hidden", "important");
+    const overflow = printLayout ? "var(--crest-reader-root-overflow, hidden)" : "hidden";
+    root.style.setProperty("overflow-x", overflow, "important");
+    root.style.setProperty("overflow-y", overflow, "important");
     root.appendChild(host);
     host.scrollTop = 0;
     return true;
@@ -271,6 +302,10 @@ const makeBridge = () => {
     const previous = savedPageState;
     if (!previous) return true;
     savedPageState = null;
+
+    if (previous.printSheet) {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== previous.printSheet);
+    }
 
     restoreOverflow(previous.root.style, "overflow-x", previous.overflowX, previous.overflowXPriority);
     restoreOverflow(previous.root.style, "overflow-y", previous.overflowY, previous.overflowYPriority);

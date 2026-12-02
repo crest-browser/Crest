@@ -47,7 +47,7 @@ final class WebKitEnginePage: EngineHostedPage {
         }
         return EnginePage(
             id: id, pages: pages, historyFamily: .webKit, historyVersion: { BrowserTabStateEnvelope.currentOSBuild },
-            inspectorPanels: Set(InspectorPanel.allCases))
+            inspectorPanels: Set(InspectorPanel.allCases), findExecutor: webView)
     }
 
     // MARK: - Initializers

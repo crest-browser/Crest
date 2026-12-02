@@ -2,12 +2,10 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
-/// <summary>
 /// A primary Space and the Sub-Spaces that joined its session, in order. Every member
 /// browses with the primary's profile, and they sit together: the primary, then its
 /// Sub-Spaces. A Space on its own is a group of one, and no two groups browse with one
 /// profile.
-/// </summary>
 /// <remarks>
 /// Only Spaces that stay count. A Sub-Space whose deletion is under way belongs to no
 /// group and is left as it is; a primary whose deletion is under way still leads the
@@ -68,6 +66,88 @@ internal sealed record SpaceGroup(SpaceState Primary, IReadOnlyList<SpaceState> 
             if (leading != primaryId || space.ProfileId != primary.ProfileId) return SessionFlaw.ScatteredGroup;
         }
         return null;
+    }
+
+    #endregion
+
+    #region Actions - Questions
+
+    /// What separating `space`, a Sub-Space of this group, asks the person and
+    /// commits once confirmed, matching `BrowserSpaceGroupChange.separating`.
+    /// Null when `space` is not a Sub-Space of this group.
+    internal ConfirmSeparateSpace? SeparationQuestion(Guid workspaceId, SpaceState space) {
+        if (space.PrimaryId != Primary.Id) return null;
+        string name = space.Settings.Name;
+        var question = new SettingsConfirmedCommit(
+            SpaceQuestionLabel.SeparateTitle.WithPair(name, Primary.Settings.Name),
+            SpaceQuestionLabel.SeparateMessage.WithName(name),
+            SpaceQuestionLabel.SeparateConfirm.Plain(),
+            IsDestructive: false,
+            new SeparateSpace(workspaceId, space.Id));
+        return new(space.Id, [space.Id], question);
+    }
+
+    /// What joining `space` into this group asks the person and commits once
+    /// confirmed, matching `BrowserSpaceGroupChange.joining`.
+    internal ConfirmJoinSpaceGroup JoinQuestion(Guid workspaceId, SpaceState space) {
+        string name = space.Settings.Name;
+        string targetName = Primary.Settings.Name;
+        var question = new SettingsConfirmedCommit(
+            SpaceQuestionLabel.JoinTitle.WithPair(name, targetName),
+            SpaceQuestionLabel.JoinMessage.WithPair(name, targetName),
+            SpaceQuestionLabel.JoinConfirm.Plain(),
+            IsDestructive: false,
+            new JoinSpace(workspaceId, space.Id, Primary.Id));
+        return new(space.Id, Primary.Id, [space.Id, Primary.Id], question, SpaceQuestionLabel.GroupUpdateNotice.Plain());
+    }
+
+    /// What deleting `space`, a member of this group, asks the person and
+    /// commits once confirmed, matching `BrowserSpaceDeletionPlan`.
+    internal ConfirmDeleteSpace DeletionQuestion(Guid workspaceId, Guid windowId, SpaceState space, Guid operationId) {
+        string name = space.Settings.Name;
+        if (space.PrimaryId is not null) {
+            var subSpaceQuestion = new SettingsConfirmedCommit(
+                SpaceQuestionLabel.DeleteSpaceTitle.WithName(name),
+                SpaceQuestionLabel.DeleteSubSpaceMessage.WithName(Primary.Settings.Name),
+                SpaceQuestionLabel.DeleteSubSpaceConfirm.Plain(),
+                IsDestructive: true,
+                new BeginDeletingSpace(workspaceId, windowId, space.Id, operationId));
+            return new(space.Id, [], subSpaceQuestion, []);
+        }
+        if (SubSpaces.Count == 0) {
+            var standaloneQuestion = new SettingsConfirmedCommit(
+                SpaceQuestionLabel.DeleteSpaceTitle.WithName(name),
+                SpaceQuestionLabel.DeleteStandaloneMessage.Plain(),
+                SpaceQuestionLabel.DeleteStandaloneConfirm.Plain(),
+                IsDestructive: true,
+                new BeginDeletingSpace(workspaceId, windowId, space.Id, operationId));
+            return new(space.Id, [], standaloneQuestion, []);
+        }
+        IReadOnlyList<SpaceDeletionSuccessor> successors = [.. SubSpaces.Select(subSpace => new SpaceDeletionSuccessor(
+            subSpace.Id,
+            subSpace.Settings.Name,
+            new BeginDeletingSpace(workspaceId, windowId, space.Id, operationId, subSpace.Id)))];
+        var primaryQuestion = new SettingsConfirmedCommit(
+            SpaceQuestionLabel.DeleteSpaceTitle.WithName(name),
+            SpaceQuestionLabel.DeletePrimaryMessage.WithName(name),
+            SpaceQuestionLabel.DeletePrimaryConfirm.WithName(name),
+            IsDestructive: true,
+            successors[0].Intent);
+        return new(space.Id, [space.Id], primaryQuestion, successors);
+    }
+
+    /// What deleting this primary together with its staying Sub-Spaces asks
+    /// the person and commits once confirmed, matching `BrowserSpaceDeletionPlan`
+    /// with `includesSubSpaces`. Null when this group has no staying Sub-Spaces.
+    internal ConfirmDeleteSpaceWithSubSpaces? GroupDeletionQuestion(Guid workspaceId, Guid windowId) {
+        if (SubSpaces.Count == 0) return null;
+        var question = new SettingsConfirmedCommit(
+            SpaceQuestionLabel.DeleteGroupTitle.WithCount(Primary.Settings.Name, SubSpaces.Count),
+            SpaceQuestionLabel.DeleteGroupMessage.Plain(),
+            SpaceQuestionLabel.DeleteGroupConfirm.Plain(),
+            IsDestructive: true,
+            new BeginDeletingSpaceGroup(workspaceId, windowId, Primary.Id));
+        return new(Primary.Id, question);
     }
 
     #endregion

@@ -96,6 +96,19 @@ internal sealed class ContentBlockingLedger {
         return true;
     }
 
+    /// Whether `url` can be added as a custom filter list now, or why not.
+    public CustomFilterListCheck CheckCustomFilterList(string url) {
+        string address = url.Trim();
+        if (address.Length > MaximumFilterListAddressLength || !Uri.TryCreate(address, UriKind.Absolute, out var parsed)
+            || WebScheme.Spelled(parsed.Scheme) != WebScheme.Https || string.IsNullOrEmpty(parsed.Host))
+            return new CustomFilterListRejected(new SettingsLabelText(SettingsLabel.EnterHttpsAddress));
+        if (customFilterLists.Any(list => list.Url == parsed.AbsoluteUri)) return new CustomFilterListReady();
+        if (customFilterLists.Count >= MaximumCustomFilterLists)
+            return new CustomFilterListRejected(new SettingsCountText(SettingsLabel.CustomFilterListLimitReached,
+                MaximumCustomFilterLists));
+        return new CustomFilterListReady();
+    }
+
     /// Adds the list at `url` as `id`, on. Answers whether anything changed.
     public bool AddCustomFilterList(Guid id, string url) {
         string address = url.Trim();

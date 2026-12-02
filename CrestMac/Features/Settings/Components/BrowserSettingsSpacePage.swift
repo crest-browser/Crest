@@ -142,7 +142,7 @@ struct BrowserSettingsSpacePage: View {
 
     @ViewBuilder
     private var tabContent: some View {
-        switch tab.kind {
+        switch tab {
         case .appearance:
             BrowserSpaceEditorView(browser: browser, space: space)
         case .browsing:
@@ -156,24 +156,8 @@ struct BrowserSettingsSpacePage: View {
             )
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess, spaceID: space.id)
-        }
-    }
-
-    /// The way into Autofill on this Space, where its passwords and codes live.
-    private var autofillRow: some View {
-        Section {
-            Button {
-                tabState.navigation.selection = .destination(.passwords)
-            } label: {
-                LabeledContent {
-                    CrestFormDisclosureChevron()
-                } label: {
-                    Label("Passwords and Autofill", systemImage: "key.fill")
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("space-settings-autofill")
+        default:
+            EmptyView()
         }
     }
 
@@ -181,10 +165,20 @@ struct BrowserSettingsSpacePage: View {
     /// settings read fresh whenever the Space changes.
     private var browsingPane: some View {
         BrowserSettingsPane(.spaces) {
-            BrowserSpaceBrowsingSection(browser: browser, space: space)
-            autofillRow
-            BrowserSpaceGroupPinnedTabsSection(browser: browser, space: space)
-            BrowserSpaceDownloadsSection(settings: downloads.settings(for: space))
+            BrowserSettingsCorePage(
+                destination: .spaces, core: browser.core,
+                question: SettingsSpaceTabContent(
+                    tab: .browsing, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
+                    spaceID: space.id, systemFeatures: []
+                ),
+                surfaces: BrowserSettingsSurfaceViews(
+                    browser: browser, space: space,
+                    downloadSettings: downloads.settings(for: space)
+                ),
+                openDestination: { tabState.navigation.selection = .destination($0) },
+                wrapsForm: false
+            )
+            .id(space.id)
             BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
         }
         .task(id: space.id) { downloads.refresh(for: space.id) }

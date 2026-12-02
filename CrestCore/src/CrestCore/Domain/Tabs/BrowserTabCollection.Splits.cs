@@ -111,16 +111,23 @@ public sealed partial class BrowserTabCollection {
         for (int index = 0; index < tabs.Count; index++) tabs[index].SetSplit(groups[index]);
     }
 
+    /// Where the split run that holds the tab at `index` of `tabs` starts and
+    /// ends, `group` reading each tab's split: the tabs on either side of it
+    /// in its split, unbroken, or the tab alone when it is in none.
+    internal static (int First, int Last) SplitRun<T>(IReadOnlyList<T> tabs, int index, Func<T, Guid?> group) {
+        if (group(tabs[index]) is not { } split) return (index, index);
+        int first = index, last = index;
+        while (first > 0 && group(tabs[first - 1]) == split) first--;
+        while (last + 1 < tabs.Count && group(tabs[last + 1]) == split) last++;
+        return (first, last);
+    }
+
     #endregion
 
     #region Mutators
 
     public IReadOnlyList<BrowserTab> SplitMembers(Guid id) {
-        var tab = Tab(id);
-        if (tab.SplitGroupId is not { } group) return [tab];
-        int index = tabs.IndexOf(tab), first = index, last = index;
-        while (first > 0 && tabs[first - 1].SplitGroupId == group) first--;
-        while (last + 1 < tabs.Count && tabs[last + 1].SplitGroupId == group) last++;
+        var (first, last) = SplitRun(tabs, tabs.IndexOf(Tab(id)), tab => tab.SplitGroupId);
         return tabs.GetRange(first, last - first + 1);
     }
 

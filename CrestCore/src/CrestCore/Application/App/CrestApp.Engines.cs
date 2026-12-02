@@ -39,11 +39,18 @@ public sealed partial class CrestApp {
         return engine;
     }
 
-    /// Removes a binding. Commands still waiting for it are dropped.
+    /// Removes a binding. Commands still waiting for it are dropped. Where the
+    /// platform refuses stranded page prompts, the questions the binding's
+    /// pages asked settle, since no engine waits for them.
     public void UnregisterEngine(Engine engine) {
         lock (gate) {
             engines.Unregister(engine);
             PublishEngines(Announce);
+            if (device.Platform.Prompts.RefusesStrandedPagePrompts) {
+                var changes = new ChangeFeed();
+                prompts.Prune(changes, Issue);
+                foreach (var change in changes.Published) Announce(change);
+            }
         }
         WakeIfOwed();
     }
@@ -60,10 +67,10 @@ public sealed partial class CrestApp {
     internal void PublishEngines(Action<Change> publish) {
         var current = RegisteredEngines();
         if (current.SameAs(publishedEngines)) return;
-        var before = Engines.OfferedCommands(publishedEngines);
+        var before = Engines.OfferedCommands(publishedEngines, device.Platform);
         publishedEngines = current;
         publish(new EnginesChanged(current));
-        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current)) is { } changed) publish(changed);
+        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device.Platform)) is { } changed) publish(changed);
     }
 
     /// Applies what an engine saw happen to one of its pages. A report is
@@ -87,13 +94,17 @@ public sealed partial class CrestApp {
 
     /// A report that moved a page to another engine, or offered one that may
     /// be the first a registered engine hosts, changes what the engines offer,
-    /// a tab group follows the pages and folders that show it, and what a page
-    /// that went had asked no longer waits. The caller holds the lock.
+    /// a tab group follows the pages and folders that show it, what a page
+    /// that went had asked no longer waits, and an extension review whose
+    /// store listing's page went before the person consented ends. The caller
+    /// holds the lock.
     internal void AfterPageReport(ChangeFeed changes) {
+        pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);
-        prompts.Prune(changes);
+        prompts.Prune(changes, Issue);
         closePreparations.Prune(changes, Issue);
+        extensions.PruneReviews(changes, Issue);
     }
 
     /// Answers what an engine asks about one of its pages while the engine

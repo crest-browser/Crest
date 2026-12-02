@@ -12,9 +12,8 @@ struct MobilePadSetup: View {
 
     let browser: BrowserStore
     let setup: BrowserManualSetupModel
+    let state: SetupFlowState
     let welcome: BrowserOnboardingWelcomeAction
-    /// Whether setup was opened for one step, so the welcome offers Cancel.
-    let closes: Bool
     let errorMessage: String?
     /// Whether setup is finishing, which holds every action.
     let isFinishing: Bool
@@ -23,7 +22,6 @@ struct MobilePadSetup: View {
     /// The live copy beside the steps, which setup keeps across a turn of
     /// the device.
     let live: BrowserSetupLiveSession
-    @Binding var path: [BrowserSetupDestination]
     @Binding var shownSpaceID: UUID?
     let setUpWithoutCloud: () -> Void
     /// Finishes setup, carrying what the person changed in the copy's tabs
@@ -47,8 +45,10 @@ struct MobilePadSetup: View {
     /// Whether the welcome fills the screen, before the steps or the
     /// take-over.
     private var isLanding: Bool {
-        path.isEmpty && !isTakingOver
+        isWelcome && !isTakingOver
     }
+
+    private var isWelcome: Bool { state.place == .setupWelcomePlace(SetupWelcomePlace()) }
 
     // MARK: - Actions - Drawing
 
@@ -118,13 +118,13 @@ struct MobilePadSetup: View {
     /// keeps its own width as it slides, so nothing on it lays out again.
     private func sheet(stepsWidth: CGFloat, screenWidth: CGFloat, width: CGFloat) -> some View {
         MobileSetupSteps(
-            browser: browser, setup: setup, welcome: welcome, standsAlone: false, closes: closes,
-            errorMessage: errorMessage, isFinishing: isFinishing, isTakingOver: false, path: $path,
+            browser: browser, setup: setup, state: state, welcome: welcome, standsAlone: false,
+            errorMessage: errorMessage, isFinishing: isFinishing, isTakingOver: false,
             shownSpaceID: $shownSpaceID, setUpWithoutCloud: setUpWithoutCloud,
             startBrowsing: { startBrowsing(live.edits) }, prepareCrest: prepareCrest, openCrest: openCrest,
             close: close
         )
-        .frame(width: path.isEmpty ? screenWidth : stepsWidth)
+        .frame(width: isWelcome ? screenWidth : stepsWidth)
         .frame(width: screenWidth, alignment: .leading)
         .frame(width: width, alignment: .leading)
         .frame(maxHeight: .infinity)

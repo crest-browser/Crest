@@ -15,8 +15,9 @@ internal sealed record StandaloneContext(DateTimeOffset Now);
 /// addresses history keeps for others, how translation languages match, which
 /// translation rule applies, what an address typed outside any workspace
 /// loads, how a launch treats the person's data, the session a seed opens
-/// as, branding as a Space keeps it, what a page surface shows, which
-/// addresses and schemes Crest takes from outside, how it answers an
+/// as, branding as a Space keeps it, a look's paint, the setup room's colors,
+/// a favicon's colors, the color a gradient adds, what a page surface shows,
+/// which addresses and schemes Crest takes from outside, how it answers an
 /// authentication challenge, how page media sessions order, what a site's
 /// origin, notification request, blocked popup or automatic download leads
 /// to, and the capacities the core enforces. A host asks them before it has

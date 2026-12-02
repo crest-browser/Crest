@@ -1,0 +1,576 @@
+#include "chrome/browser/ui/crest/crest_password_panel.h"
+
+#include <windows.h>
+#include <userconsentverifierinterop.h>
+#include <windows.security.credentials.ui.h>
+#include <wrl/client.h>
+
+#include <array>
+#include <cstring>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <utility>
+
+#include "base/command_line.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/logging.h"
+#include "base/no_destructor.h"
+#include "base/rand_util.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/threading/platform_thread.h"
+#include "base/timer/timer.h"
+#include "base/win/core_winrt_util.h"
+#include "base/win/hstring_reference.h"
+#include "base/win/post_async_results.h"
+#include "crypto/hmac.h"
+#include "ui/base/ime/text_input_type.h"
+#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/label.h"
+#include "ui/views/controls/textarea/textarea.h"
+#include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/layout/box_layout.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/win/hwnd_util.h"
+#include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
+#include "ui/views/widget/widget_observer.h"
+#include "ui/views/window/dialog_delegate.h"
+#include "ui/views/window/non_client_view.h"
+
+namespace crest {
+namespace {
+
+constexpr auto kRevealLifetime = base::Seconds(30);
+constexpr auto kClipboardLifetime = base::Seconds(60);
+constexpr auto kClipboardShutdownWait = base::Seconds(1);
+
+std::string_view Bytes(const uint8_t* bytes, size_t count) {
+  return count ? std::string_view(reinterpret_cast<const char*>(bytes), count)
+               : std::string_view();
+}
+
+// Check ownership under the same clipboard lock used to clear the data.
+class ProtectedClipboard {
+ public:
+  static ProtectedClipboard& Get() {
+    static base::NoDestructor<ProtectedClipboard> clipboard;
+    return *clipboard;
+  }
+
+  static bool HasCopy() {
+    const auto format = MarkerFormat();
+    return format && ::IsClipboardFormatAvailable(format);
+  }
+
+  bool Write(HWND owner, std::u16string_view password) {
+    if (!owner || password.empty() || password.find(u'\0') != std::u16string_view::npos ||
+        !::OpenClipboard(owner)) {
+      return false;
+    }
+    const UINT exclusion =
+        ::RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
+    constexpr DWORD exclude = 1;
+    const UINT marker = MarkerFormat();
+    const bool opened = exclusion && marker && ::EmptyClipboard();
+    Copy copy(password);
+    const bool written = opened && Put(exclusion, &exclude, sizeof(exclude)) &&
+                         Put(marker, copy.ticket.data(), copy.ticket.size()) &&
+                         Put(CF_UNICODETEXT, password.data(),
+                             password.size() * sizeof(char16_t), sizeof(char16_t));
+    if (written) {
+      copy_ = copy;
+      timer_.Start(FROM_HERE, kClipboardLifetime, this, &ProtectedClipboard::Clear);
+    } else if (opened) {
+      ::EmptyClipboard();
+      copy_.reset();
+    }
+    ::CloseClipboard();
+    return written;
+  }
+
+  void ClearForShutdown() {
+    timer_.Stop();
+    // Both quit and end-session can exit before the UI loop runs again.
+    const auto deadline = base::TimeTicks::Now() + kClipboardShutdownWait;
+    while (!TryClear()) {
+      if (base::TimeTicks::Now() >= deadline) {
+        LOG(ERROR) << "Could not clear the protected password from the clipboard before shutdown";
+        return;
+      }
+      base::PlatformThread::Sleep(base::Milliseconds(20));
+    }
+  }
+
+ private:
+  void Clear() {
+    if (!TryClear()) {
+      timer_.Start(FROM_HERE, base::Milliseconds(200), this, &ProtectedClipboard::Clear);
+    }
+  }
+
+  bool TryClear() {
+    if (!copy_) return true;
+    if (!::OpenClipboard(nullptr)) return false;
+    const bool cleared = !copy_->StillOnClipboard() || ::EmptyClipboard();
+    ::CloseClipboard();
+    if (cleared) copy_.reset();
+    return cleared;
+  }
+
+  static UINT MarkerFormat() {
+    static const UINT format = ::RegisterClipboardFormatW(L"CrestProtectedPassword-v1");
+    return format;
+  }
+
+  // Windows may advance its sequence as it synthesizes other text formats.
+  // The ticket survives those changes. A keyed comparison also checks that the
+  // text stayed the same, even if a clipboard manager cloned our other formats.
+  struct Copy {
+    std::array<uint8_t, 16> ticket;
+    std::array<uint8_t, 32> hash_key;
+    std::array<uint8_t, crypto::hash::kSha256Size> digest;
+    size_t length;
+
+    explicit Copy(std::u16string_view password) : length(password.size()) {
+      base::RandBytes(ticket);
+      base::RandBytes(hash_key);
+      digest = Digest(password);
+    }
+
+    std::array<uint8_t, crypto::hash::kSha256Size> Digest(std::u16string_view text) const {
+      return crypto::hmac::SignSha256(hash_key, base::as_byte_span(text));
+    }
+
+    bool StillOnClipboard() const {
+      HGLOBAL marker = ::GetClipboardData(MarkerFormat());
+      if (!marker || ::GlobalSize(marker) < ticket.size()) return false;
+      const void* bytes = ::GlobalLock(marker);
+      if (!bytes) return false;
+      const bool same_ticket = !memcmp(bytes, ticket.data(), ticket.size());
+      ::GlobalUnlock(marker);
+      if (!same_ticket) return false;
+
+      HGLOBAL text = ::GetClipboardData(CF_UNICODETEXT);
+      if (!text || ::GlobalSize(text) < (length + 1) * sizeof(char16_t)) return false;
+      const auto* value = static_cast<const char16_t*>(::GlobalLock(text));
+      if (!value) return false;
+      const bool unchanged = value[length] == u'\0' && Digest({value, length}) == digest;
+      ::GlobalUnlock(text);
+      return unchanged;
+    }
+  };
+
+  static bool Put(UINT format, const void* data, size_t length, size_t suffix = 0) {
+    HGLOBAL storage = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, length + suffix);
+    if (!storage) {
+      return false;
+    }
+    if (void* target = ::GlobalLock(storage)) {
+      memcpy(target, data, length);
+      ::GlobalUnlock(storage);
+      if (::SetClipboardData(format, storage)) {
+        return true;
+      }
+      if (void* failed = ::GlobalLock(storage)) {
+        ::SecureZeroMemory(failed, length + suffix);
+        ::GlobalUnlock(storage);
+      }
+    }
+    ::GlobalFree(storage);
+    return false;
+  }
+
+  std::optional<Copy> copy_;
+  base::OneShotTimer timer_;
+};
+
+using ABI::Windows::Security::Credentials::UI::UserConsentVerificationResult;
+using VerificationOperation = ABI::Windows::Foundation::IAsyncOperation<UserConsentVerificationResult>;
+using Verified = base::OnceCallback<void(bool)>;
+
+Microsoft::WRL::ComPtr<VerificationOperation> Verify(
+    HWND owner, const std::u16string& prompt, Verified done) {
+  // Only the host's isolated development vault can open this panel.
+  const auto mode = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+      "crest-develop-login-verification");
+  if (mode == "allow" || mode == "deny") {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(done), mode == "allow"));
+    return nullptr;
+  }
+
+  Microsoft::WRL::ComPtr<IUserConsentVerifierInterop> verifier;
+  HRESULT result = base::win::GetActivationFactory<
+      IUserConsentVerifierInterop,
+      RuntimeClass_Windows_Security_Credentials_UI_UserConsentVerifier>(&verifier);
+  Microsoft::WRL::ComPtr<VerificationOperation> verification;
+  if (SUCCEEDED(result)) {
+    result = verifier->RequestVerificationForWindowAsync(
+        owner, base::win::HStringReference(base::UTF16ToWide(prompt).c_str()).Get(),
+        __uuidof(VerificationOperation), &verification);
+  }
+  if (FAILED(result)) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(done), false));
+    return nullptr;
+  }
+  auto [completion, fallback] = base::SplitOnceCallback(std::move(done));
+  auto [success, failure] = base::SplitOnceCallback(std::move(completion));
+  result = base::win::PostAsyncHandlers(
+      verification.Get(),
+      base::BindOnce(
+          [](Verified callback, UserConsentVerificationResult answer) {
+            std::move(callback).Run(answer == ABI::Windows::Security::Credentials::UI::
+                UserConsentVerificationResult_Verified);
+          }, std::move(success)),
+      base::BindOnce([](Verified callback, HRESULT) { std::move(callback).Run(false); },
+                     std::move(failure)));
+  if (FAILED(result)) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(fallback), false));
+    return nullptr;
+  }
+  return verification;
+}
+
+struct PanelLabels {
+  const char16_t* title;
+  const char16_t* button;
+  bool editor;
+  bool verify;
+};
+
+PanelLabels Labels(PasswordAction action) {
+  switch (action) {
+    case PasswordAction::kAdd: return {u"Add Password", u"Continue", true, true};
+    case PasswordAction::kEdit: return {u"Edit Password", u"Continue", true, true};
+    case PasswordAction::kReveal: return {u"Reveal Password", u"Reveal", false, true};
+    case PasswordAction::kNotes: return {u"Notes", u"Show Notes", false, true};
+    case PasswordAction::kCopy: return {u"Copy Password", u"Copy", false, true};
+    case PasswordAction::kRemove: return {u"Delete Selected Passwords?", u"Delete", false, false};
+    case PasswordAction::kRemoveUnreadable:
+      return {u"Remove Passwords Crest Can’t Read?", u"Remove", false, false};
+    case PasswordAction::kMove: return {u"Move Selected Passwords?", u"Move", false, false};
+  }
+}
+
+// Plaintext enters the dialog only after verification and display affinity.
+class PasswordPanel final : public views::DialogDelegate,
+                            public views::WidgetObserver {
+ public:
+  PasswordPanel(CoreLibrary* core,
+                LoginSessionLookup session,
+                PasswordAction action,
+                std::string selection,
+                LoginActionDone done)
+      : core_(core), session_(std::move(session)), action_(action),
+        selection_(std::move(selection)), done_(std::move(done)) {
+    const auto labels = Labels(action_);
+    SetTitle(labels.title);
+    SetModalType(ui::mojom::ModalType::kWindow);
+    set_use_custom_frame(false);
+    SetButtonLabel(ui::mojom::DialogButton::kOk, labels.button);
+    auto contents = std::make_unique<views::View>();
+    contents->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kVertical, gfx::Insets(16), 8));
+    status_ = contents->AddChildView(std::make_unique<views::Label>());
+    status_->SetMultiLine(true);
+    status_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    if (labels.editor) {
+      editor_ = contents->AddChildView(std::make_unique<views::View>());
+      editor_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+          views::BoxLayout::Orientation::kVertical, gfx::Insets(), 8));
+      site_ = Field(u"Website");
+      username_ = Field(u"Username");
+      password_ = Field(u"Password");
+      password_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
+      editor_->AddChildView(std::make_unique<views::MdTextButton>(
+          base::BindRepeating(&PasswordPanel::Generate, base::Unretained(this)),
+          u"Use Strong Password"));
+      additional_sites_ = Multiline(editor_, u"Additional Websites (one per line)");
+      notes_ = Multiline(editor_, u"Notes");
+      editor_->SetVisible(false);
+    }
+    if (action_ == PasswordAction::kNotes) {
+      notes_ = Multiline(contents.get(), u"Notes");
+      notes_->SetReadOnly(true);
+      notes_->SetVisible(false);
+    }
+    if (action_ == PasswordAction::kRemove || action_ == PasswordAction::kRemoveUnreadable) {
+      status_->SetText(u"This cannot be undone.");
+    }
+    SetContentsView(std::move(contents));
+  }
+
+  ~PasswordPanel() override {
+    Finish(CREST_EMPTY);
+  }
+
+  void Show(views::Widget* parent) {
+    widget_ = std::make_unique<views::Widget>();
+    auto params = GetDialogWidgetInitParams(this, nullptr, parent->GetNativeView(), {});
+    params.ownership = views::Widget::InitParams::CLIENT_OWNS_WIDGET;
+    params.native_widget = new views::DesktopNativeWidgetAura(widget_.get());
+    widget_->Init(std::move(params));
+    widget_->AddObserver(this);
+    widget_->Show();
+  }
+
+  void WidgetIsZombie(views::Widget* widget) override {
+    widget->RemoveObserver(this);
+    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE, this);
+  }
+
+  bool Accept() override {
+    const uint64_t login = session_.Run();
+    if (!login) {
+      return true;
+    }
+    if (!Labels(action_).verify) {
+      Finish(action_ == PasswordAction::kMove ? core_->MoveLogins(login, selection_)
+                                            : core_->RemoveLogins(login, selection_));
+      return true;
+    }
+    if (authorized_ && password_) {
+      return Save(login);
+    }
+    if (pending_ || authorized_) {
+      return false;
+    }
+    const HWND window = views::HWNDForWidget(GetWidget());
+    if (!window) return true;
+    pending_ = true;
+    timeout_.Start(FROM_HERE, base::Minutes(2), GetWidget(), &views::Widget::Close);
+    verification_ = Verify(window, GetWindowTitle(),
+                           base::BindOnce(&PasswordPanel::AfterVerification, weak_.GetWeakPtr()));
+    return false;
+  }
+
+  void OnWidgetActivationChanged(views::Widget* widget, bool active) override {
+    if (authorized_ && !active) {
+      ClearFields();
+      widget->Close();
+    }
+  }
+
+  void WindowClosing() override {
+    weak_.InvalidateWeakPtrs();
+    if (verification_) {
+      Microsoft::WRL::ComPtr<ABI::Windows::Foundation::IAsyncInfo> operation;
+      if (SUCCEEDED(verification_.As(&operation))) operation->Cancel();
+      verification_.Reset();
+    }
+    timeout_.Stop();
+    ClearFields();
+    views::DialogDelegate::WindowClosing();
+  }
+
+ private:
+  views::Textfield* Field(const std::u16string& name) {
+    auto* label = editor_->AddChildView(std::make_unique<views::Label>(name));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    auto* field = editor_->AddChildView(std::make_unique<views::Textfield>());
+    field->GetViewAccessibility().SetName(name);
+    return field;
+  }
+
+  views::Textarea* Multiline(views::View* parent, const std::u16string& name) {
+    auto* label = parent->AddChildView(std::make_unique<views::Label>(name));
+    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    auto* field = parent->AddChildView(std::make_unique<views::Textarea>());
+    field->GetViewAccessibility().SetName(name);
+    field->SetPreferredSize(gfx::Size(320, 72));
+    return field;
+  }
+
+  void Generate() {
+    const uint64_t login = session_.Run();
+    if (!login || !authorized_ || !password_) {
+      return;
+    }
+    const auto result = core_->GeneratePassword(
+        login, password_.get(),
+        [](void* target, const uint8_t* password, size_t size) -> crest_status_t {
+          auto text = base::UTF8ToUTF16(Bytes(password, size));
+          auto* field = static_cast<views::Textfield*>(target);
+          field->SetText(text);
+          ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+          field->RequestFocus();
+          return CREST_OK;
+        });
+    if (result != CREST_OK) {
+      status_->SetText(u"Crest couldn’t generate a password.");
+    }
+  }
+
+  bool Save(uint64_t login) {
+    std::string secret = base::UTF16ToUTF8(password_->GetText());
+    std::string annotation = base::UTF16ToUTF8(notes_->GetText());
+    const auto status = core_->SaveLogin(login, selection_, base::UTF16ToUTF8(site_->GetText()),
+                                        base::UTF16ToUTF8(username_->GetText()), secret, annotation,
+                                        base::UTF16ToUTF8(additional_sites_->GetText()));
+    ::SecureZeroMemory(secret.data(), secret.size());
+    ::SecureZeroMemory(annotation.data(), annotation.size());
+    if (status != CREST_OK) {
+      status_->SetText(u"Check the websites, password and notes. This account may already be saved.");
+      return false;
+    }
+    ClearFields();
+    Finish(CREST_OK);
+    return true;
+  }
+
+  void AfterVerification(bool verified) {
+    verification_.Reset();
+    pending_ = false;
+    timeout_.Stop();
+    const uint64_t login = session_.Run();
+    if (!verified || !login) {
+      GetWidget()->Close();
+      return;
+    }
+    const HWND window = views::HWNDForWidget(GetWidget());
+    if (!window || (action_ != PasswordAction::kCopy &&
+                    !::SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE))) {
+      Finish(CREST_INTERNAL_ERROR);
+      GetWidget()->Close();
+      return;
+    }
+    authorized_ = true;
+    if (action_ == PasswordAction::kAdd) {
+      OpenEditor();
+      return;
+    }
+    const auto result = core_->ReadLogin(
+        login, selection_, this,
+        [](void* target, const uint8_t* website, size_t website_size,
+           const uint8_t* username, size_t username_size,
+           const uint8_t* password, size_t password_size,
+           const uint8_t* notes, size_t notes_size,
+           const uint8_t* additional_sites, size_t sites_size) -> crest_status_t {
+          return static_cast<PasswordPanel*>(target)->Receive(
+              Bytes(website, website_size), Bytes(username, username_size), Bytes(password, password_size),
+              Bytes(notes, notes_size), Bytes(additional_sites, sites_size));
+        });
+    if (action_ == PasswordAction::kCopy || result != CREST_OK) {
+      Finish(copy_result_.value_or(result));
+      GetWidget()->Close();
+    }
+  }
+
+  crest_status_t Receive(std::string_view website, std::string_view username, std::string_view password,
+                          std::string_view notes, std::string_view additional_sites) {
+    if (action_ == PasswordAction::kNotes) {
+      SetNotes(notes);
+      notes_->SetVisible(true);
+      SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+      Resize();
+      timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
+      return CREST_OK;
+    }
+    std::u16string secret = base::UTF8ToUTF16(password);
+    if (action_ == PasswordAction::kEdit) {
+      site_->SetText(base::UTF8ToUTF16(website));
+      username_->SetText(base::UTF8ToUTF16(username));
+      password_->SetText(secret);
+      additional_sites_->SetText(base::UTF8ToUTF16(additional_sites));
+      SetNotes(notes);
+      OpenEditor();
+    } else if (action_ == PasswordAction::kReveal) {
+      status_->SetText(secret);
+      SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+      Resize();
+      timeout_.Start(FROM_HERE, kRevealLifetime, this, &PasswordPanel::ExpireReveal);
+    } else {
+      // The vault reports a rejected sink as cancellation. Keep the result
+      // of delivering the password to the clipboard separate.
+      copy_result_ = ProtectedClipboard::Get().Write(views::HWNDForWidget(GetWidget()), secret)
+                         ? CREST_OK : CREST_INTERNAL_ERROR;
+    }
+    ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
+    return copy_result_.value_or(CREST_OK);
+  }
+
+  void SetNotes(std::string_view notes) {
+    auto text = base::UTF8ToUTF16(notes);
+    notes_->SetText(text);
+    ::SecureZeroMemory(text.data(), text.size() * sizeof(char16_t));
+  }
+
+  void OpenEditor() {
+    SetButtonLabel(ui::mojom::DialogButton::kOk, u"Save");
+    editor_->SetVisible(true);
+    Resize();
+    site_->RequestFocus();
+  }
+
+  void Resize() {
+    GetWidget()->SetSize(GetWidget()->non_client_view()->GetPreferredSize());
+  }
+
+  void ExpireReveal() {
+    ClearFields();
+    Finish(CREST_OK);
+    GetWidget()->Close();
+  }
+
+  void ClearFields() {
+    status_->SetText({});
+    if (password_) password_->SetText({});
+    if (notes_) notes_->SetText({});
+  }
+
+  void Finish(crest_status_t status) {
+    if (done_) std::move(done_).Run(status);
+  }
+
+  const raw_ptr<CoreLibrary> core_;
+  LoginSessionLookup session_;
+  const PasswordAction action_;
+  const std::string selection_;
+  LoginActionDone done_;
+  raw_ptr<views::Label> status_ = nullptr;
+  raw_ptr<views::View> editor_ = nullptr;
+  raw_ptr<views::Textfield> site_ = nullptr;
+  raw_ptr<views::Textfield> username_ = nullptr;
+  raw_ptr<views::Textfield> password_ = nullptr;
+  raw_ptr<views::Textarea> notes_ = nullptr;
+  raw_ptr<views::Textarea> additional_sites_ = nullptr;
+  bool pending_ = false;
+  bool authorized_ = false;
+  std::optional<crest_status_t> copy_result_;
+  Microsoft::WRL::ComPtr<VerificationOperation> verification_;
+  base::OneShotTimer timeout_;
+  std::unique_ptr<views::Widget> widget_;
+  base::WeakPtrFactory<PasswordPanel> weak_{this};
+};
+
+}  // namespace
+
+void ShowPasswordPanel(views::Widget* parent,
+                       CoreLibrary* core,
+                       LoginSessionLookup session,
+                       PasswordAction action,
+                       std::string selection,
+                       LoginActionDone done) {
+  // The widget's close releases the panel through WidgetIsZombie.
+  auto* panel = new PasswordPanel(core, std::move(session), action,
+                                  std::move(selection), std::move(done));
+  panel->Show(parent);
+}
+
+bool HasProtectedPasswordClipboard() {
+  return ProtectedClipboard::HasCopy();
+}
+
+void ClearProtectedPasswordClipboard() {
+  ProtectedClipboard::Get().ClearForShutdown();
+}
+
+}  // namespace crest

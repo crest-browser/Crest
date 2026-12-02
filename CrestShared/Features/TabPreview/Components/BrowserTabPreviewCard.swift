@@ -32,7 +32,7 @@ struct BrowserTabPreviewCard: View {
     @Environment(\.browserTabPreviewCardWidth) private var width
 
     private var address: String? {
-        tab.address.map { BrowserAddressPresentation($0.absoluteString).domain }
+        tab.displayAddress?.domain
     }
 
     // MARK: - Actions - Presentation

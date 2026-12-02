@@ -139,10 +139,10 @@ struct MobileBrowserDetailView: View {
                     MobileCompactCommandPaletteLayer(
                         mode: paletteMode,
                         browser: browser,
+                        pageID: pages.activePage?.corePage.id,
+                        didCommit: { pages.select() },
                         commands: commands,
                         isSourceAvailable: isPaletteSourceAvailable,
-                        selectTab: selectStartPageTab,
-                        openURL: openStartPageURL,
                         fieldFrame: anchor.map { proxy[$0] },
                         morphNamespace: compactPaletteNamespace
                     )
@@ -307,7 +307,11 @@ struct MobileBrowserDetailView: View {
                     headerColorScheme: startPageHeaderColorScheme,
                     emptySelectionActions: emptySelectionPaletteActions,
                     commands: commands,
-                    endEditing: endStartPageEditing
+                    endEditing: endStartPageEditing,
+                    didCommitPalettePick: {
+                        endStartPageEditing()
+                        pages.select()
+                    }
                 )
                 .onChange(of: isCompact, initial: true) { _, compact in
                     if compact { address = "" }

@@ -36,8 +36,8 @@ public sealed partial class BrowserContractsTests {
     /// A memory-only app hosting the pages of a workspace of `kind`, opened
     /// from `session`, on a default WebKit binding, with one window open over it.
     private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Workspace, Guid Window) PageHost(
-        JsonNode session, WorkspaceKind? kind = null) {
-        var app = new CrestApp();
+        JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null) {
+        var app = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Desktop));
         var binding = new RecordingEngine();
         var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
         var workspace = TestWorkspaces.Open(app, session, kind);
@@ -58,6 +58,33 @@ public sealed partial class BrowserContractsTests {
     private static Rejection Refusal(CrestApp app, Intent intent) => Assert.Throws<Rejected>(() => app.Send(intent)).Rejection;
 
     [Fact]
+    public void ADesktopHandoffPublishesOnlyWhileTheSourceStillOwnsThePageAndTheDestinationShowsItsTab() {
+        var session = SavedSession().Document["session"]!;
+        var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var destination = Guid.NewGuid();
+        var page = Guid.NewGuid();
+        app.Send(new OpenWindow(destination, workspace, Saved: false, space, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, space, tab, source));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        app.Send(new ShowTab(destination, space, tab));
+        app.CheckShownPageHandoff(page, source, destination);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, null));
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CommitShownPageHandoff(page, source, destination)).Rejection);
+        Assert.Equal(source, app.Pages.Known(page).WindowId);
+
+        app.Send(new ShowTab(destination, space, tab));
+        var changes = app.CommitShownPageHandoff(page, source, destination);
+        Assert.Contains(changes, change => change is PageChanged { Page: var moved } && moved.Id == page && moved.WindowId == destination);
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CheckShownPageHandoff(page, source, destination)).Rejection);
+    }
+
+    [Fact]
     public void APageOpensOnTheDefaultEngineGoesLiveWhenCreatedAndIsGoneOnceReleased() {
         var session = TwoSpaceSession();
         var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
@@ -66,7 +93,8 @@ public sealed partial class BrowserContractsTests {
         var page = Guid.NewGuid();
 
         var opened = Assert.IsType<PageOpened>(Assert.Single(app.Send(new OpenPage(page, workspace, space, tab, window)))).Page;
-        Assert.Equal(new PageState(page, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank), opened);
+        Assert.Equal(new PageState(page, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank, WindowId: window),
+            opened);
         Assert.Equal([new CreatePage(page, ProfileId(session["spaces"]![0]!), IsPrivate: false, window, RestoreState: null)], binding.Commands);
         app.Report(engine, new PageCreated(page));
         Assert.Equal(opened with { Phase = PagePhase.Live }, Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page);
@@ -124,6 +152,27 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new SpaceBeingDeleted(open), Refusal(app, new OpenPage(Guid.NewGuid(), workspace, open, null, window)));
         Assert.Equal(new UnknownWorkspace(borrowed), Refusal(app, new OpenPage(Guid.NewGuid(), borrowed, open, null, window)));
         Assert.Single(binding.Commands);
+    }
+
+    [Fact]
+    public void AFailedViewCanBeCreatedAgainForTheSameTab() {
+        var fixture = SavedSession();
+        var (app, engine, binding, workspace, window) = PageHost(fixture.Document["session"]!);
+        using var disposal = app;
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        var creation = Assert.IsType<CreatePage>(binding.Commands[^1]);
+        var address = app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs.Single(tab => tab.Id == fixture.Tab).Url;
+        Assert.NotNull(address);
+        app.Report(engine, new PageCreationFailed(page));
+        app.Drain();
+
+        Assert.Contains(app.Send(new RetryPageCreation(page)), change => change is PageChanged { Page.Phase: var phase }
+            && phase == PagePhase.Opening);
+        Assert.Equal(creation, binding.Commands[^1]);
+        app.Report(engine, new PageCreated(page));
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+        Assert.Equal(fixture.Tab, app.Pages.Hosted(page)?.TabId);
     }
 
     [Fact]
@@ -214,7 +263,8 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new TabAlreadyHasPage(tab, resident), Refusal(app, new MovePage(transient, workspace, space, tab, window)));
         app.Send(new ReleasePage(resident, KeepsState: false));
         var adopted = Assert.IsType<PageChanged>(Assert.Single(app.Send(new MovePage(transient, workspace, space, tab, window)))).Page;
-        Assert.Equal(new PageState(transient, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank), adopted);
+        Assert.Equal(new PageState(transient, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank,
+            WindowId: window), adopted);
 
         // The borrowed workspace shows the same Space in the same profile.
         var moved = Assert.IsType<PageChanged>(Assert.Single(app.Send(new MovePage(transient, borrowed, space, tab, borrowedWindow)))).Page;

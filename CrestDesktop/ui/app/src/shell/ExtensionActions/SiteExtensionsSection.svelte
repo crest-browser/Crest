@@ -1,68 +1,148 @@
 <script lang="ts">
-  import { ExtensionChange, type SpaceState } from "@crest/contracts";
+    import { untrack } from "svelte";
 
-  import type { Session } from "../../boot";
-  import { change, extensions } from "../../extensions";
-  import SymbolIcon from "../../SymbolIcon.svelte";
-  import ActionArtwork from "./ActionArtwork.svelte";
-  import { extensionMenu, runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { type ExtensionAction, ExtensionActionLabel, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
-  /**
-   * The Mac's BrowserSiteExtensionsSection in Site Controls: every action the
-   * page offers, four to a row, each running on a click, with a pin that shows
-   * on hover; and the way to manage extensions.
-   */
-  let { session, space, pageId, pageKey, onRun, onManage }: {
-    session: Session;
-    space: SpaceState;
-    pageId: string;
-    pageKey: string;
-    /** Puts Site Controls away before an action runs, so its popup opens over the page. */
-    onRun: (run: () => void) => void;
-    onManage: () => void;
-  } = $props();
+    import type { Session } from "../../Session";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import ActionArtwork from "./ActionArtwork.svelte";
+    import { SiteExtensions } from "./SiteExtensions";
 
-  // A window's session is its own for as long as it is open.
-  // svelte-ignore state_referenced_locally
-  const actions = useExtensionActions(session, () => space.profileId, () => pageId, () => pageKey);
-  const page = $derived(actions.current.page);
+    /**
+     * The Mac's BrowserSiteExtensionsSection in Site Controls: every action the
+     * page offers, four to a row, each running on a click, with a pin that shows
+     * on hover; and the way to manage extensions.
+     */
+    let {
+        session,
+        menus,
+        space,
+        pageId,
+        pageKey,
+        prepared,
+        hasInstall,
+        expanded = false,
+        onRun,
+        onManage,
+    }: {
+        session: Session;
+        /** The window's menus, which an action's own opens on. */
+        menus: CoreMenuPresenter;
+        space: SpaceState;
+        pageId: string;
+        pageKey: string;
+        prepared: readonly ExtensionAction[];
+        hasInstall: boolean;
+        expanded?: boolean;
+        /** Puts Site Controls away before an action runs, so its popup opens over the page. */
+        onRun: (run: () => void) => void;
+        onManage: () => void;
+    } = $props();
+
+    const actions = untrack(
+        () =>
+            new SiteExtensions(
+                {
+                    get space() {
+                        return space;
+                    },
+                    get profileId() {
+                        return space.profileId;
+                    },
+                    get pageId() {
+                        return pageId;
+                    },
+                    get pageKey() {
+                        return pageKey;
+                    },
+                    get expanded() {
+                        return expanded;
+                    },
+                    get hasInstall() {
+                        return hasInstall;
+                    },
+                },
+                session,
+                menus,
+                prepared,
+            ),
+    );
 </script>
 
 <div class="site-extensions">
-  <div class="site-extensions-header">
-    <span>Extensions</span>
-    <button type="button" class="site-extensions-manage" aria-label="Manage Extensions" title="Manage Extensions" onclick={onManage}>
-      <SymbolIcon name="plus" size={11} strokeWidth={2.5} />
-    </button>
-  </div>
-  {#if page.length === 0}
-    <span class="site-extensions-empty"><SymbolIcon name="puzzlepiece.extension" size={12} /> No extension actions for this page</span>
-  {:else}
-    <div class="site-extensions-grid">
-      {#each page as action (action.id)}
-        <div class="site-extension">
-          <button type="button" class={["site-extension-action", !action.enabled && "unavailable"]} aria-label={action.name}
-            title={action.name}
-            onclick={(event) => {
-              const button = event.currentTarget;
-              const bounds = button.getBoundingClientRect();
-              // The popup opens where the button was, once the panel has gone.
-              onRun(() => void runExtensionAction(session, action, pageId, { getBoundingClientRect: () => bounds } as Element));
-            }}
-            oncontextmenu={(event) => {
-              event.preventDefault();
-              extensionMenu(session, space, action, event);
-            }}>
-            <ActionArtwork {action} size={17} />
-          </button>
-          <button type="button" class={["site-extension-pin", action.pinned && "pinned"]}
-            aria-label={action.pinned ? `Unpin ${action.name}` : `Pin ${action.name}`} title={action.pinned ? "Unpin" : "Pin to Sidebar"}
-            onclick={() => void change(session, space.id, action.id, action.pinned ? ExtensionChange.Unpin : ExtensionChange.Pin)
-              .then(() => extensions.changedHere())}>
-            <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
-          </button>
-        </div>
-      {/each}
+    <div class="site-extensions-header">
+        <span>{SiteControlLabel.extensions.text}</span>
+        <button
+            type="button"
+            data-site-page={expanded ? undefined : SiteControlLabel.extensions.name}
+            class="site-extensions-manage"
+            aria-label={SiteControlLabel.manageExtensions.text}
+            title={SiteControlLabel.manageExtensions.text}
+            onclick={onManage}
+        >
+            <SymbolIcon name="plus" size={11} strokeWidth={2.5} />
+        </button>
     </div>
-  {/if}
+    {#if actions.isEmpty}
+        <span class="site-extensions-empty">
+            <SymbolIcon name="puzzlepiece.extension" size={12} />
+            {SiteControlLabel.noExtensionActions.text}
+        </span>
+    {/if}
+    {#if actions.shown.length > 0}
+        <div class="site-extensions-grid">
+            {#each actions.shown as action (action.id)}
+                {@const pin = actions.pinTitle(action)}
+                <div class="site-extension">
+                    <button
+                        type="button"
+                        class={["site-extension-action", !action.enabled && "unavailable"]}
+                        aria-label={action.name}
+                        title={action.name}
+                        onclick={(event) => onRun(actions.anchored(action, event.currentTarget))}
+                        oncontextmenu={(event) => actions.menu(event, action)}
+                    >
+                        <ActionArtwork {action} size={17} />
+                    </button>
+                    <button
+                        type="button"
+                        class={["site-extension-pin", action.pinned && "pinned"]}
+                        aria-label={pin}
+                        title={pin}
+                        onclick={() => void actions.pin(action)}
+                    >
+                        <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
+                    </button>
+                </div>
+            {/each}
+            {#if actions.hasMore}
+                <button
+                    type="button"
+                    class="site-extension-action site-extension-overflow"
+                    aria-label={ExtensionActionLabel.allExtensions.text}
+                    title={ExtensionActionLabel.allExtensions.text}
+                    onclick={onManage}
+                >
+                    <SymbolIcon name="ellipsis" size={17} />
+                    <span aria-hidden="true">+{actions.moreCount}</span>
+                </button>
+            {/if}
+        </div>
+    {/if}
 </div>
+
+<style>
+    .site-extension-overflow {
+        position: relative;
+    }
+
+    .site-extension-overflow span {
+        position: absolute;
+        inset-block-start: 2px;
+        inset-inline-end: 4px;
+        color: var(--prompt-ink-secondary);
+        font-size: 10px;
+        font-weight: 700;
+    }
+</style>

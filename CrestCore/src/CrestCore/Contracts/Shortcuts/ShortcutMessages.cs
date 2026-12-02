@@ -5,6 +5,19 @@ namespace CrestCore.Contracts;
 /// Each numbered command that reaches something, in catalog order.
 public sealed record NumberedSelectionList(IReadOnlyList<NumberedSelection> Selections);
 
+/// What pressing keys for a command in Shortcuts does: a commit that binds
+/// them (at once, or once the person confirms replacing the command that holds
+/// them), or a warning explaining why those keys cannot be bound. Each
+/// platform handles every case through its visitor.
+[ContractUnion(HasVisitor = true)]
+public abstract record ShortcutAssignment;
+
+/// The keys can be bound to the command by committing `Commit`.
+public sealed record ShortcutAssignmentAccepted(SettingsCommit Commit) : ShortcutAssignment;
+
+/// The keys cannot be bound, with the warning `Message` Settings shows.
+public sealed record ShortcutAssignmentRejected(SettingsText Message) : ShortcutAssignment;
+
 #endregion
 
 #region Changes

@@ -122,29 +122,7 @@ enum BrowserChromeAppearancePreference {
     static let defaults = defaults(for: .current)
 
     static func defaults(for environment: BrowserLaunchEnvironment) -> UserDefaults {
-        let defaults = environment.deviceDefaults
-        migrateLegacyMobilePreference(in: defaults)
-        migrateBorderWidth(in: defaults)
-        return defaults
-    }
-}
-
-extension BrowserChromeAppearancePreference {
-    static func migrateBorderWidth(in defaults: UserDefaults) {
-        guard defaults.object(forKey: borderWidthKey) == nil else { return }
-        defaults.set(
-            defaults.bool(forKey: borderlessKey) ? 0 : BrowserChromeAppearance.defaultBorderWidth,
-            forKey: borderWidthKey
-        )
-    }
-
-    static func migrateLegacyMobilePreference(in defaults: UserDefaults) {
-        let legacyKey = "crest.sidebar.collapsed.fullscreen.mobile"
-        guard defaults.object(forKey: legacyKey) != nil else { return }
-        if defaults.object(forKey: borderlessKey) == nil {
-            defaults.set(defaults.bool(forKey: legacyKey), forKey: borderlessKey)
-        }
-        defaults.removeObject(forKey: legacyKey)
+        environment.deviceDefaults
     }
 }
 

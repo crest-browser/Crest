@@ -41,7 +41,7 @@ struct BrowserCommandPaletteSearchField: View {
             offer
 
             if presentation.showsCloseButton {
-                Button("Close", systemImage: "xmark", action: model.dismiss)
+                Button(PaletteLabel.close.text, systemImage: "xmark", action: model.dismiss)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -63,8 +63,8 @@ struct BrowserCommandPaletteSearchField: View {
                     provider: provider, showsCloseControl: true, isInteractive: true, profileID: model.space?.profileID)
             }
             .buttonStyle(.browserPaletteChip)
-            .help("Stop searching \(provider.title)")
-            .accessibilityLabel("Stop searching \(provider.title)")
+            .help(model.leaveSearchTitle ?? "")
+            .accessibilityLabel(model.leaveSearchLabel ?? "")
             .accessibilityIdentifier("command-palette-provider-token")
         } else if let scope = model.activeScope {
             Button {
@@ -73,8 +73,8 @@ struct BrowserCommandPaletteSearchField: View {
                 BrowserPaletteScopeChip(scope: scope, showsCloseControl: true, isInteractive: true)
             }
             .buttonStyle(.browserPaletteChip)
-            .help("Show all results")
-            .accessibilityLabel(Text("Stop searching \(Text(scope.title))"))
+            .help(model.leaveSearchTitle ?? "")
+            .accessibilityLabel(model.leaveSearchLabel ?? "")
             .accessibilityIdentifier("command-palette-scope-token")
         }
     }
@@ -83,20 +83,20 @@ struct BrowserCommandPaletteSearchField: View {
     /// accept the completion, or enter the provider or scope the text names.
     @ViewBuilder
     private var offer: some View {
-        if let provider = model.providerOffer {
+        if let offer = model.providerOffer {
             Button {
-                model.enter(provider)
+                model.takeOffer(.paletteProviderMove(offer))
             } label: {
                 HStack(spacing: CrestSpacing.small) {
                     BrowserSearchProviderPill(
-                        provider: provider, isInteractive: true, profileID: model.space?.profileID)
+                        provider: offer.provider, isInteractive: true, profileID: model.space?.profileID)
                     tabHint
                         .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.browserPaletteChip)
-            .help("Press Tab to \(provider.actionTitle)")
-            .accessibilityLabel(Text(verbatim: provider.actionTitle))
+            .help("Press Tab to \(offer.provider.actionTitle)")
+            .accessibilityLabel(Text(verbatim: offer.provider.actionTitle))
             .accessibilityHint("Press Tab, enter your query, then press Return.")
             .accessibilityIdentifier("command-palette-provider-offer")
         } else if let completion = model.urlCompletion {
@@ -107,30 +107,30 @@ struct BrowserCommandPaletteSearchField: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help("Accept URL completion (Tab or Right Arrow)")
-            .accessibilityLabel("Accept URL completion")
+            .help(Text(PaletteLabel.acceptCompletionHelp.text))
+            .accessibilityLabel(Text(PaletteLabel.acceptCompletion.text))
             .accessibilityValue(completion.accepted)
             .accessibilityHint("Fills the address without opening it. Press Tab or Right Arrow to accept.")
             .accessibilityIdentifier("command-palette-accept-completion")
-        } else if let scope = model.scopeOffer {
+        } else if let offer = model.scopeOffer {
             Button {
-                model.enter(scope)
+                model.takeOffer(.paletteScopeMove(offer))
             } label: {
                 HStack(spacing: CrestSpacing.small) {
-                    BrowserPaletteScopeChip(scope: scope, isInteractive: true)
+                    BrowserPaletteScopeChip(scope: offer.scope, isInteractive: true)
                     tabHint
                         .foregroundStyle(.secondary)
                 }
             }
             .buttonStyle(.browserPaletteChip)
-            .accessibilityLabel(Text("Search \(Text(scope.title))"))
+            .accessibilityLabel(Text("Search \(Text(offer.scope.title))"))
             .accessibilityIdentifier("command-palette-scope-offer")
         }
     }
 
     private var tabHint: some View {
         #if os(macOS)
-            Label("Tab", systemImage: "arrow.right.to.line")
+            Label(PaletteLabel.tabKey.text, systemImage: "arrow.right.to.line")
                 .font(.caption)
         #else
             Image(systemName: "arrow.right.to.line")

@@ -23,6 +23,7 @@ final class EnginePage: BrowserFindExecuting {
     private let inspectorPanels: Set<InspectorPanel>
     /// What waits for the engine: the latest find's count, and each capture
     /// and export by its identity.
+    private let findExecutor: (any BrowserFindExecuting)?
     var findCompletion: (@MainActor (BrowserFindResult) -> Void)?
     var captures: [UUID: @MainActor (Data?) -> Void] = [:]
     var exports: [UUID: CheckedContinuation<Data, any Error>] = [:]
@@ -41,13 +42,15 @@ final class EnginePage: BrowserFindExecuting {
     /// inspector starts on `inspectorPanels`.
     init(
         id: UUID, pages: any EnginePages, historyFamily: BrowserEngineImplementation.Family,
-        historyVersion: @escaping @MainActor () -> String?, inspectorPanels: Set<InspectorPanel>
+        historyVersion: @escaping @MainActor () -> String?, inspectorPanels: Set<InspectorPanel>,
+        findExecutor: (any BrowserFindExecuting)? = nil
     ) {
         self.id = id
         self.pages = pages
         self.historyFamily = historyFamily
         self.historyVersion = historyVersion
         self.inspectorPanels = inspectorPanels
+        self.findExecutor = findExecutor
         pages.attach(self)
     }
 
@@ -124,6 +127,14 @@ final class EnginePage: BrowserFindExecuting {
         _ query: String, configuration: BrowserFindConfiguration,
         completion: @escaping @MainActor (BrowserFindResult) -> Void
     ) {
+        if let findExecutor {
+            guard !closed else {
+                completion(.unavailable)
+                return
+            }
+            findExecutor.performFind(query, configuration: configuration, completion: completion)
+            return
+        }
         findCompletion = nil
         guard
             pages.request(

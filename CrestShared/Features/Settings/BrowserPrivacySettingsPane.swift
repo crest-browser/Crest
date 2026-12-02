@@ -28,36 +28,9 @@ struct BrowserPrivacySettingsPane: View {
                 )
             }
 
-            if canRevealSelectedSpaceData {
-                if fixedSpaceID != nil, let selectedSpace {
-                    BrowserSpaceAccessPolicySection(browser: browser, space: selectedSpace, spaceAccess: spaceAccess)
-                }
-
-                if let selectedSpaceID {
-                    BrowserDataRetentionSettingsSection(
-                        browser: browser,
-                        spaceID: selectedSpaceID
-                    )
-                }
-
-                if browser.core.state.offers(.permissions) {
-                    BrowserSavedSitePermissionSection(
-                        records: records,
-                        permissionCenter: permissionCenter,
-                        resetAll: { confirmsReset = true }
-                    )
-                }
-
-                if let selectedSpace {
-                    BrowserWebsiteDataSection(
-                        list: websiteData?.profileID == selectedSpace.profileID ? websiteData : nil,
-                        spaceName: selectedSpace.settings.name,
-                        isSharedByGroup: browser.groupMembers(of: selectedSpace).count > 1)
-                    BrowserClearBrowsingDataSection(browser: browser, space: selectedSpace) {
-                        Task { await websiteData?.read() }
-                    }
-                }
-                BrowserSpaceGroupSharingNote(browser: browser, spaceID: selectedSpaceID)
+            if canRevealSelectedSpaceData, let selectedSpace {
+                spacePage(selectedSpace)
+                    .id(selectedSpace.id)
             } else if let selectedSpace {
                 BrowserSettingsPrivateSpaceAccessSection(
                     space: selectedSpace,
@@ -96,6 +69,33 @@ struct BrowserPrivacySettingsPane: View {
                 Text("Makes every site ask again in this Space")
             }
         }
+    }
+
+    private func spacePage(_ space: SpaceModel) -> some View {
+        BrowserSettingsCorePage(
+            destination: .privacy, core: browser.core,
+            question: SettingsSpaceTabContent(
+                tab: .privacy, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
+                spaceID: space.id, systemFeatures: []
+            ),
+            surfaces: BrowserSettingsSurfaceViews(
+                spaceLockView: BrowserSpaceAccessPolicySection(
+                    browser: browser, space: space, spaceAccess: spaceAccess),
+                savedSitePermissionsView: BrowserSavedSitePermissionSection(
+                    records: records, permissionCenter: permissionCenter, resetAll: { confirmsReset = true }
+                ),
+                websiteDataView: BrowserWebsiteDataSection(
+                    list: websiteData?.profileID == space.profileID ? websiteData : nil,
+                    spaceName: space.settings.name,
+                    isSharedByGroup: browser.groupMembers(of: space).count > 1
+                ),
+                clearBrowsingDataView: BrowserClearBrowsingDataSection(browser: browser, space: space) {
+                    Task { await websiteData?.read() }
+                }
+            ),
+            wrapsForm: false,
+            hidesSpaceLock: fixedSpaceID == nil
+        )
     }
 
     private var records: [SitePermissionRecordState] {

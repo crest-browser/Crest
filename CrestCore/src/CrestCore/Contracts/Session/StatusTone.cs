@@ -9,17 +9,29 @@ public sealed class StatusTone {
     #region Static Variables
 
     /// Something is settled and fine: allowed, secure, ready.
-    public static readonly StatusTone Success = new(name: "success");
+    public static readonly StatusTone Success = new(
+        name: "success",
+        light: new(Red: 47, Green: 112, Blue: 66),
+        dark: new(Red: 134, Green: 196, Blue: 142));
 
     /// Something needs the person: a decision, a fix, or a caution to read.
-    public static readonly StatusTone Warning = new(name: "warning");
+    public static readonly StatusTone Warning = new(
+        name: "warning",
+        light: new(Red: 138, Green: 90, Blue: 8),
+        dark: new(Red: 236, Green: 190, Blue: 92));
 
     /// Something failed, was refused, is unsafe or was deleted.
-    public static readonly StatusTone Danger = new(name: "danger");
+    public static readonly StatusTone Danger = new(
+        name: "danger",
+        light: new(Red: 178, Green: 50, Blue: 37),
+        dark: new(Red: 238, Green: 106, Blue: 92));
 
     /// Something is under way, or happened without the person, and needs
     /// nothing from them.
-    public static readonly StatusTone Info = new(name: "info");
+    public static readonly StatusTone Info = new(
+        name: "info",
+        light: DesignBrandTheme.Accent.Light,
+        dark: DesignBrandTheme.Accent.Dark);
 
     public static IReadOnlyList<StatusTone> All { get; } = [Success, Warning, Danger, Info];
 
@@ -27,14 +39,23 @@ public sealed class StatusTone {
 
     #region Variables
 
+    /// The tone's stable name.
     public string Name { get; }
+
+    /// The tone's color in light appearance, clearing 4.5:1 as text on Crest's surfaces.
+    public DesignRgb Light { get; }
+
+    /// The tone's color in dark appearance, clearing 4.5:1 as text on Crest's surfaces.
+    public DesignRgb Dark { get; }
 
     #endregion
 
     #region Constructors
 
-    private StatusTone(string name) {
+    private StatusTone(string name, DesignRgb light, DesignRgb dark) {
         Name = name;
+        Light = light;
+        Dark = dark;
     }
 
     #endregion

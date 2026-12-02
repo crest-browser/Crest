@@ -1,3 +1,9 @@
+/// Which way find steps through the page's matches.
+enum BrowserFindDirection: Equatable, Sendable {
+    case forward
+    case backward
+}
+
 /// Page search options shared by native engine adapters. Every engine's find
 /// wraps at the end of the page; Crest never asks for anything else.
 struct BrowserFindConfiguration {
@@ -15,14 +21,17 @@ struct BrowserFindMatches: Equatable, Sendable {
 /// What one search found. `matches` is nil when the engine cannot count them.
 struct BrowserFindResult: Equatable, Sendable {
     let matchFound: Bool
+    let isAvailable: Bool
     let matches: BrowserFindMatches?
 
     static let notFound = BrowserFindResult(matchFound: false, matches: nil)
+    static let unavailable = BrowserFindResult(matchFound: false, isAvailable: false)
 
     // MARK: - Initializers
 
-    init(matchFound: Bool, matches: BrowserFindMatches? = nil) {
+    init(matchFound: Bool, matches: BrowserFindMatches? = nil, isAvailable: Bool = true) {
         self.matchFound = matchFound
+        self.isAvailable = isAvailable
         self.matches = matches
     }
 

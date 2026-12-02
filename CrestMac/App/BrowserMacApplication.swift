@@ -49,7 +49,6 @@ final class BrowserMacApplication {
     /// Follows the system's memory pressure for every window's pages; nil in
     /// an isolated launch, which leaves its pages alone.
     let memoryPressure: BrowserMemoryPressureMonitor?
-    let systemNowPlaying: BrowserSystemNowPlayingCoordinator?
     let startupBehavior: StartupBehavior
     /// The window that opens on `startupBehavior`: the frontmost of the
     /// windows the launch opened, or none when setup handed the launch the
@@ -125,6 +124,7 @@ final class BrowserMacApplication {
         // The core's device store keeps what an older release kept in its
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
+        BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page and download preferences come next, since every page reads
@@ -176,18 +176,18 @@ final class BrowserMacApplication {
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
+        // The engines publish to macOS Now Playing and handle its commands.
+        // Crest observes their sessions for its own media controls.
         let mediaSessions = BrowserMediaSessionStore()
-        let systemNowPlaying =
-            presentsInstalledApplicationUI
-            ? BrowserSystemNowPlayingCoordinator(store: mediaSessions)
-            : nil
-        systemNowPlaying?.start()
         let isolatedSoftwareUpdateFeed =
             launchEnvironment.isolatedSoftwareUpdateFeedURL
+        let updatePreferences =
+            usesIsolatedLaunch && (launchEnvironment.persistentIsolationID == nil || isolatedSoftwareUpdateFeed != nil)
+            ? nil : launchEnvironment.deviceDefaults
         let softwareUpdates = BrowserSoftwareUpdateService(
             isEnabled: presentsInstalledApplicationUI
                 && (!usesIsolatedLaunch || isolatedSoftwareUpdateFeed != nil),
-            preferences: usesIsolatedLaunch ? nil : .standard,
+            preferences: updatePreferences,
             defaultChannel: isolatedSoftwareUpdateFeed.map { _ in .development },
             feedURLOverride: isolatedSoftwareUpdateFeed
         )
@@ -326,7 +326,6 @@ final class BrowserMacApplication {
             }
             return await downloadDialogs.approveDownload(asked, spaceName: spaceName, dismissal: dismissal)
         }
-        self.systemNowPlaying = systemNowPlaying
         self.startupBehavior = startupBehavior
         self.launchEnvironment = launchEnvironment.coreEnvironment
         memoryPressure =

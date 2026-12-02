@@ -93,6 +93,13 @@ internal sealed partial class Device {
         return UpdateContentBlocking(ledger => ledger.ChooseFilterList(list, isOn));
     }
 
+    /// Whether `url` can be added as a custom filter list now, or the message
+    /// Settings shows under the field when it cannot.
+    internal CustomFilterListCheck CheckCustomFilterList(string url) {
+        ArgumentNullException.ThrowIfNull(url);
+        lock (gate) return contentBlocking.CheckCustomFilterList(url);
+    }
+
     /// Adds the list at `url` as `id`, on. Answers whether that changed
     /// anything: adding an address already added changes nothing. Refused for
     /// an address that is not https, so no one on the network can change the

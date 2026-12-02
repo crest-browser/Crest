@@ -281,7 +281,7 @@ extension BrowserRootModel {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
             } else {
-                pages.selectSpace(in: browser)
+                pages.selectSpace(accessController: spaceAccess)
             }
             showAddressAtOnce(selectedSpaceIsLocked ? "" : browser.shownTab?.url ?? "")
             return
@@ -323,7 +323,7 @@ extension BrowserRootModel {
         _ action: BrowserSidebarMouseButtonAction
     ) {
         guard browser.selectAdjacentSpace(action.spaceDirection) != nil else { return }
-        pages.selectSpace(in: browser)
+        pages.selectSpace(accessController: spaceAccess)
     }
 }
 
@@ -644,7 +644,7 @@ extension BrowserRootModel {
     ) -> BrowserCommandPaletteCommandRegistry {
         commandActions(windows: windows, layoutDirection: layoutDirection)
             .paletteRegistry(shortcuts: shortcuts) { [weak self] destination in
-                self?.openPaletteSettings(destination, in: settings)
+                self?.openPaletteSettings(destination, in: settings) ?? false
             }
     }
 
@@ -658,66 +658,30 @@ extension BrowserRootModel {
     /// Opens Settings at `destination`, which `settings` presents.
     func openPaletteSettings(
         _ destination: BrowserSettingsDestination, in settings: BrowserSpaceSettingsPresentationState?
-    ) {
-        guard let space = browser.shownSpace else { return }
+    ) -> Bool {
+        guard let space = browser.shownSpace else { return false }
         settings?.present(destination, assignment: BrowserSpaceRuntimeAssignment(space: space))
         browser.openSettings()
         pages.select()
-    }
-
-    @discardableResult
-    func selectPaletteTab(
-        from source: BrowserTabRuntimeAssignment,
-        to target: BrowserTabRuntimeAssignment
-    ) -> Bool {
-        guard
-            let destination = browser.paletteTarget(target, from: source, accessController: spaceAccess)
-        else { return false }
-        browser.selectSpace(destination.space.id)
-        browser.selectTab(destination.tab.id)
-        pages.select()
-        address = browser.shownTab?.url ?? ""
         return true
     }
 
-    /// Opens `url` from the palette where `opening` says, from `source`, once
-    /// the source's Space may still act.
-    @discardableResult
-    func openPaletteURL(
-        _ url: URL,
-        mode: BrowserCommandPaletteMode,
-        from source: BrowserTabRuntimeAssignment,
-        opening: BrowserCommandPaletteOpening = .here,
-        windows: BrowserMacWindows? = nil
-    ) -> Bool {
-        guard isPaletteSourceAvailable(source) else { return false }
-        let opener = BrowserStandardPaletteOpener(
-            browser: browser,
-            mode: mode,
-            loadInShownPage: { [weak self] in self?.showLoading($0) },
-            openSplit: { [browser] url, source in
-                let assignment = BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
-                return browser.openLinkInSplit(url: url, joining: source.tabID, matching: assignment) != nil
-            },
-            openQuickWindow: { [windowID, windows] url, source in
-                guard let windows else { return false }
-                windows.openQuickWindow(
-                    BrowserQuickWindowRequest(
-                        url: url,
-                        spaceAssignment: BrowserSpaceRuntimeAssignment(
-                            spaceID: source.spaceID, profileID: source.profileID),
-                        targetWindowID: windowID))
-                return true
-            }
-        )
-        return opening.open(url, from: source, with: opener)
+    func paletteDidCommit() {
+        pages.select()
+        address = browser.shownTab?.url ?? ""
     }
 
-    /// Loads `url` in the page the window shows and shows it in the address field.
-    private func showLoading(_ url: URL) {
-        pages.select()
-        pages.load(url)
-        address = url.absoluteString
+    /// Opens a palette address in a Quick Window from the live source tab.
+    func openPaletteQuickWindow(
+        _ url: URL, from source: BrowserTabRuntimeAssignment, fallbackInput: String?, windows: BrowserMacWindows?
+    ) -> Bool {
+        guard isPaletteSourceAvailable(source), let windows else { return false }
+        windows.openQuickWindow(
+            BrowserQuickWindowRequest(
+                url: url,
+                spaceAssignment: BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID),
+                targetWindowID: windowID, paletteFallbackInput: fallbackInput))
+        return true
     }
 }
 

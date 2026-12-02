@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BrowserWebKitFeatureFlagSettingsPane: View {
     let store: BrowserWebKitFeatureFlagStore
+    let browser: BrowserStore
 
     @Environment(\.browserSettingsTabState) private var tabState
     @State private var localFilter = BrowserWebKitFeatureFlagFilter()
@@ -42,7 +43,7 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-            BrowserWebKitPerformanceSettings(store: store)
+            BrowserWebKitPerformanceSettings(store: store, browser: browser)
 
             if store.requiresRestart {
                 Label(
@@ -90,47 +91,62 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
 }
 
 private struct BrowserWebKitPerformanceSettings: View {
-    @Bindable var store: BrowserWebKitFeatureFlagStore
+    // MARK: - Variables
 
-    var body: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: CrestSpacing.medium) {
-                backgroundActivityPicker
+    @State private var presenter: BrowserSettingsPagePresenter
+    let store: BrowserWebKitFeatureFlagStore
 
-                if store.canConfigureAllow120FPS {
-                    Toggle("Allow 120 FPS", isOn: $store.allows120FPS)
-                        .accessibilityIdentifier("webkit-performance-allow-120-fps")
-                }
-            }
-            .padding(CrestSpacing.extraSmall)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            Text("Performance")
-        }
-        .accessibilityIdentifier("webkit-performance-settings")
+    // MARK: - Initializers
+
+    init(store: BrowserWebKitFeatureFlagStore, browser: BrowserStore) {
+        self.store = store
+        _presenter = State(
+            initialValue: BrowserSettingsPagePresenter(
+                core: browser.core,
+                question: SettingsPageContent(
+                    destination: .featureFlags, workspaceID: browser.family.workspaceID,
+                    systemFeatures: store.canConfigureAllow120FPS ? [.highFrameRateFeatureFlag] : [],
+                    windowID: browser.windowID
+                )
+            ))
     }
 
-    private var backgroundActivityPicker: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
-            Picker(
-                "Background tab activity",
-                selection: Binding(
-                    get: { store.backgroundActivity },
-                    set: { store.setBackgroundActivity($0) }
-                )
-            ) {
-                Text("Suspend").tag(BackgroundPageActivity.suspend)
-                Text("Throttle").tag(BackgroundPageActivity.throttle)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier(
-                "webkit-performance-background-tab-activity"
-            )
+    // MARK: - Actions - Drawing
 
-            Text("Throttle keeps background tabs working and uses more power. Applies to new tabs.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        if let performance = presenter.content?.sections.first(where: { $0.section == .performance }) {
+            GroupBox {
+                VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+                    ForEach(performance.rows, id: \.item) { row in
+                        if row.item == .backgroundTabActivity {
+                            VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+                                control(row)
+                                Text("Throttle keeps background tabs working and uses more power. Applies to new tabs.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } else {
+                            control(row)
+                        }
+                    }
+                }
+                .padding(CrestSpacing.extraSmall)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+                if let title = performance.title { Text(title) }
+            }
+            .accessibilityIdentifier("webkit-performance-settings")
+            .onChange(of: store.backgroundActivity) { store.performancePreferencesChanged() }
+            .onChange(of: store.allows120FPS) { store.performancePreferencesChanged() }
         }
+    }
+
+    private func control(_ row: SettingsRow) -> some View {
+        BrowserSettingsControlView(
+            row: row, presenter: presenter,
+            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil, widgetRuntime: nil),
+            openDestination: { _ in }, openSpace: nil
+        )
     }
 }

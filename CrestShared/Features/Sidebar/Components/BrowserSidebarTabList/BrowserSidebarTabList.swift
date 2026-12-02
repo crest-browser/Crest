@@ -42,13 +42,14 @@ private struct BrowserCurrentTabsSeam: View {
 
     var body: some View {
         let sidebar = context.space.sidebar
+        let canClearAll = context.isCurrentAndUnlocked && sidebar.section(.current).hasTabs
         BrowserCurrentTabsDivider(
             capabilities: context.capabilities,
             hasSavedTabsEndBand: isSavedTabsExpanded
                 && (context.capabilities.reservesReorderSectionZones || !sidebar.section(.saved).holdsTabRows),
             showsClearAction: showsClearAction,
-            canClearOthers: holdsCurrentTabs && holdsTabsBesideShownTab,
-            canClearAll: holdsCurrentTabs,
+            canClearOthers: canClearAll && context.window.canClearOthers(in: context.space.id),
+            canClearAll: canClearAll,
             clearOthers: { _ = context.tabActions.clearCurrentTabs(keepingShownTab: true) },
             clearAll: { _ = context.tabActions.clearCurrentTabs(keepingShownTab: false) },
             canTidy: context.tabActions.canTidy,
@@ -60,22 +61,6 @@ private struct BrowserCurrentTabsSeam: View {
         .background { BrowserTidyBackgroundWork(context: context) }
     }
 
-    /// Whether the current run holds a tab other than the one the window
-    /// shows and the rest of its split, which Clear keeps.
-    private var holdsTabsBesideShownTab: Bool {
-        !context.browser.clearedTabIDs(of: context.space, keepingShownTab: true).isEmpty
-    }
-
-    /// Whether the current section holds a tab, at its top level or in one of
-    /// its folders. Its rows are read only when the top level holds folders
-    /// and no tab.
-    private var holdsCurrentTabs: Bool {
-        let space = context.space
-        let current = space.sidebar.section(.current)
-        guard !current.holdsTabRows else { return true }
-        guard !current.isEmpty else { return false }
-        return current.rows.contains { $0.kind.opensList && !space.tabIDs(inFolder: $0.id).isEmpty }
-    }
 }
 
 /// Has the shown Space's loose tabs described in the background while Tidy

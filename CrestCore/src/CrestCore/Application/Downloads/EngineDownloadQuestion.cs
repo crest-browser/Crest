@@ -9,16 +9,24 @@ namespace CrestCore.Application;
 internal sealed class EngineDownloadQuestion {
     #region Static Variables
 
+    /// The question the platform's file chooser answers.
     public static readonly EngineDownloadQuestion Destination = new(asksAboutEngineWarning: false, answerApproval: Mismatched,
         answerDestination: (app, answer, prompt, changes) => {
             var engineDownloads = app.EngineDownloads;
             var download = prompt.Download;
+            // A path that names no file on this device is refused before anything settles, so the
+            // question keeps waiting, and the record it makes is ready before the prompt goes.
+            SetDownloadDestination? destined = null;
+            var requiresFilename = app.Device.Platform.Downloads.RequiresDestinationFilename;
+            if (answer.Path is { } path && (path.Length > 0 || requiresFilename)) {
+                if (EngineDownloads.LocalFileAddress(path, requiresFilename) is not { } address)
+                    throw new Rejected(new InvalidDownloadDestination(answer.PromptId));
+                if (download.IsLive) destined = new(download.DownloadId, address, System.IO.Path.GetFileName(path));
+            }
             engineDownloads.Settle(answer.PromptId, changes);
-            if (answer.Path is { Length: > 0 } path && download.IsLive)
-                engineDownloads.Record(new SetDownloadDestination(download.DownloadId, EngineDownloads.FileAddress(path),
-                    System.IO.Path.GetFileName(path)), changes);
+            if (destined is not null) engineDownloads.Record(destined, changes);
             app.Issue(download.Engine, new SettleDownloadDestination(answer.PromptId, answer.Path));
-        });
+        }, asksForDestination: true);
     public static readonly EngineDownloadQuestion Approval = new(asksAboutEngineWarning: true,
         answerApproval: (app, answer, prompt, changes) => {
             var engineDownloads = app.EngineDownloads;
@@ -59,6 +67,9 @@ internal sealed class EngineDownloadQuestion {
     /// the engine resolves that warning or raises another.
     public bool AsksAboutEngineWarning { get; }
 
+    /// The platform's file chooser answers this question.
+    public bool AsksForDestination { get; }
+
     private readonly Action<CrestApp, AnswerDownloadApproval, EngineDownloads.Waiting, ChangeFeed> answerApproval;
     private readonly Action<CrestApp, AnswerDownloadDestination, EngineDownloads.Waiting, ChangeFeed> answerDestination;
 
@@ -68,8 +79,10 @@ internal sealed class EngineDownloadQuestion {
 
     private EngineDownloadQuestion(bool asksAboutEngineWarning,
         Action<CrestApp, AnswerDownloadApproval, EngineDownloads.Waiting, ChangeFeed> answerApproval,
-        Action<CrestApp, AnswerDownloadDestination, EngineDownloads.Waiting, ChangeFeed> answerDestination) {
+        Action<CrestApp, AnswerDownloadDestination, EngineDownloads.Waiting, ChangeFeed> answerDestination,
+        bool asksForDestination = false) {
         AsksAboutEngineWarning = asksAboutEngineWarning;
+        AsksForDestination = asksForDestination;
         this.answerApproval = answerApproval;
         this.answerDestination = answerDestination;
     }

@@ -16,7 +16,7 @@ enum BrowserSettingsSidebarItem: Hashable {
     var row: BrowserSettingsSidebarItem {
         switch self {
         case .destination(let destination):
-            .destination(BrowserPlatformSettingsDestinationCatalog.parent(of: destination) ?? destination)
+            .destination(destination.parent ?? destination)
         case .space:
             self
         }

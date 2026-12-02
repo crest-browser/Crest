@@ -7,36 +7,14 @@ struct BrowserSystemPrivacySettingsPane: View {
     let spaceAccess: BrowserSpaceAccessController
 
     var body: some View {
-        BrowserSettingsPane(.privacy) {
-            BrowserSystemPermissionSettingsSection(browser: browser, spaceAccess: spaceAccess)
-
-            if let openSpace {
-                Section {
-                    ForEach(browser.spaceModels) { space in
-                        Button {
-                            openSpace(space.id, tab: .privacy)
-                        } label: {
-                            LabeledContent {
-                                CrestFormDisclosureChevron()
-                            } label: {
-                                Label {
-                                    Text(space.settings.name)
-                                } icon: {
-                                    BrowserSpaceIdentityIcon(space: space, size: 18)
-                                }
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("settings-space-privacy-\(space.id)")
-                    }
-                } header: {
-                    Text("Spaces")
-                } footer: {
-                    CrestFormFootnote("Each Space keeps its own history and site permissions.")
-                }
-            }
-        }
+        BrowserSettingsCoreDestination(
+            destination: .privacy, browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                systemPermissionsView: BrowserSystemPermissionSettingsSection(
+                    browser: browser, spaceAccess: spaceAccess)
+            ),
+            openSpace: openSpace.map { route in { spaceID, tab in route(spaceID, tab: tab) } }
+        )
     }
 }
 

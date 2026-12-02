@@ -7,11 +7,9 @@ import SwiftUI
 struct BrowserSetupLanding<Leading: View, Forward: View>: View {
     // MARK: - Variables
 
-    /// The steps the walk takes, ending with starting Crest.
-    let steps: [BrowserSetupStep]
+    let walk: SetupWalk
+    let open: ((SetupWalkChip) -> Void)?
     let welcome: BrowserOnboardingWelcomeAction
-    /// Opens a step from its chip, when the welcome leads straight to one.
-    let open: ((BrowserSetupStep) -> Void)?
     /// What the welcome offers beside the way in, if anything.
     let leading: Leading
     /// The way in.
@@ -20,13 +18,13 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
     // MARK: - Initializers
 
     init(
-        steps: [BrowserSetupStep], welcome: BrowserOnboardingWelcomeAction,
-        open: ((BrowserSetupStep) -> Void)? = nil, @ViewBuilder leading: () -> Leading,
+        walk: SetupWalk, welcome: BrowserOnboardingWelcomeAction,
+        open: ((SetupWalkChip) -> Void)? = nil, @ViewBuilder leading: () -> Leading,
         @ViewBuilder forward: () -> Forward
     ) {
-        self.steps = steps
-        self.welcome = welcome
+        self.walk = walk
         self.open = open
+        self.welcome = welcome
         self.leading = leading()
         self.forward = forward()
     }
@@ -38,18 +36,20 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
             CrestStartPageMark()
                 .frame(width: BrowserSetupLandingMetrics.markSize, height: BrowserSetupLandingMetrics.markSize)
                 .accessibilityHidden(true)
-            BrowserSetupStepChips(steps: steps, current: nil, size: .welcome, open: open)
+            BrowserSetupStepChips(chips: walk.chips, size: .welcome, open: open)
             Text("Welcome to Crest")
                 .font(CrestTypography.display(BrowserSetupLandingMetrics.titleSize))
                 .tracking(BrowserSetupLandingMetrics.titleTracking)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(
-                welcome.opensCrest
-                    ? "Your Spaces came in from iCloud, ready to use."
-                    : "Bring your tabs over, then set up your Spaces."
-            )
+            Group {
+                if welcome.opensCrest {
+                    Text("Your Spaces came in from iCloud, ready to use.")
+                } else if let greeting = walk.opening.greeting {
+                    Text(greeting)
+                }
+            }
             .font(CrestTypography.lead)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

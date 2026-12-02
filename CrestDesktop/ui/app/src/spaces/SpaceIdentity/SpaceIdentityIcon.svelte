@@ -1,23 +1,46 @@
 <script lang="ts">
-  import { type SpaceBranding, SpaceIconStyleKinds } from "@crest/contracts";
+    import { type SpaceBranding, SpaceIconStyleKinds, type SpacePaint, SpaceWell } from "@crest/contracts";
 
-  import { css, emojiOf } from "../../branding";
-  import SymbolIcon from "../../SymbolIcon.svelte";
-  import { accentFill, fillColorAt } from "../space-fills";
-  import SpaceCrestIcon from "./SpaceCrestIcon.svelte";
+    import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+    import { EmojiIcon } from "../../appearance/EmojiIcon";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import SpaceCrestIcon from "./SpaceCrestIcon.svelte";
 
-  /** BrowserSpaceIdentityIcon: the crest, or the symbol at 56% of the icon, or the emoji at 68%. */
-  let { symbol, branding, size }: { symbol: string; branding: SpaceBranding; size: number } = $props();
+    /**
+     * BrowserSpaceIdentityIcon: the crest, or the symbol at 56% of the icon in
+     * the middle of the Accent, or the emoji at 68%, in the colors the core
+     * draws the look in (`paint`).
+     */
+    let {
+        symbol,
+        branding,
+        paint,
+        size,
+    }: { symbol: string; branding: SpaceBranding; paint: SpacePaint; size: number } = $props();
 
-  const emoji = $derived(emojiOf(symbol));
+    const emoji = $derived(EmojiIcon.emojiOf(symbol));
+    const accent = $derived(paint.wells[SpaceWell.accent.slot]);
 </script>
 
 {#if branding.iconStyle.kind === SpaceIconStyleKinds.LayeredCrest}
-  <SpaceCrestIcon {branding} {size} />
+    <SpaceCrestIcon {branding} {paint} {size} />
 {:else if emoji}
-  <span class="space-identity-emoji" style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.68}px">{emoji}</span>
+    <span
+        class="space-identity-emoji"
+        aria-hidden="true"
+        style:width="{size}px"
+        style:height="{size}px"
+        style:font-size="{size * 0.68}px"
+    >
+        {emoji}
+    </span>
 {:else}
-  <span class="space-identity-symbol" style:width="{size}px" style:height="{size}px" style:color={css(fillColorAt(accentFill(branding), 0.5))}>
-    <SymbolIcon name={symbol} size={size * 0.56} strokeWidth={2.25} />
-  </span>
+    <span
+        class="space-identity-symbol"
+        style:width="{size}px"
+        style:height="{size}px"
+        style:color={BrandColorStyle.css(accent.middle)}
+    >
+        <SymbolIcon name={symbol} size={size * 0.56} strokeWidth={2.25} />
+    </span>
 {/if}

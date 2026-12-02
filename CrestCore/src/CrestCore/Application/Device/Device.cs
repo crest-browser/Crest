@@ -126,6 +126,7 @@ internal sealed partial class Device {
         searchCatalog = records.SearchCatalog;
         RestoreContentBlocking(records);
         pages = records.Pages;
+        appearance = records.Appearance;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -180,7 +181,10 @@ internal sealed partial class Device {
         lock (gate) {
             if (!workspaces.Remove(workspaceId)) return;
             closed = [.. open.Values.Where(window => window.WorkspaceId == workspaceId)];
-            foreach (var window in closed) open.Remove(window.Id);
+            foreach (var window in closed) {
+                open.Remove(window.Id);
+                published.Remove(window.Id);
+            }
         }
         foreach (var window in closed) announce(new WindowClosed(window.Id));
         ForgetPassingSiteZoom();
@@ -250,12 +254,17 @@ internal sealed partial class Device {
         lock (gate) {
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
-                window.Repair(next);
+                window.Repair(previous, next, platform.Tabs.KeepsSplitProportions);
                 if (followUp is not null)
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);
             }, next));
-            if (FollowingSpaces(workspaceId, next) is { } setup) changes.Add(setup);
+            if (FollowingSpaces(workspaceId, next) is { } setup) {
+                changes.Add(setup);
+                var follow = new ChangeFeed();
+                FollowWalk(follow);
+                changes.AddRange(follow.Published);
+            }
             owner = workspaces.GetValueOrDefault(workspaceId);
         }
         foreach (var change in changes) announce(change);
@@ -303,6 +312,7 @@ internal sealed partial class Device {
         foreach (var window in windows.ToArray()) {
             edit(window);
             window.SeeOnScreen(session);
+            window.RetainHeldCards(session);
             if (Publishing(window, session) is { } change) changes.Add(change);
         }
         return changes;
@@ -372,7 +382,8 @@ internal sealed partial class Device {
         Downloads = [.. downloads],
         SyncsWithICloud = syncsWithICloud,
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
-        SiteZoom = [.. keptSiteZoom.Choices]
+        SiteZoom = [.. keptSiteZoom.Choices],
+        Appearance = appearance
     };
 
     #endregion

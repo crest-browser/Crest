@@ -74,6 +74,19 @@ public sealed record UnknownExtension(string ExtensionId) : Rejection {
     #endregion
 }
 
+/// The store listing a review names is not on the page `PageId` in the
+/// review's window and Space, on the install's engine, or that page is gone.
+public sealed record ExtensionReviewPageMismatch(Guid PageId) : Rejection;
+
+/// The review of the extension install `InstallId` is not one the window
+/// `WindowId` shows now, which may not cancel it.
+public sealed record ExtensionReviewNotInWindow(Guid InstallId, Guid WindowId) : Rejection;
+
+/// The install `InstallId` was started or canceled bare, where the platform
+/// installs only through a review a window shows: `BeginExtensionReview`
+/// starts one and `CancelExtensionReview` cancels it.
+public sealed record ExtensionInstallNeedsReview(Guid InstallId) : Rejection;
+
 /// The person may not change the extension, as one a policy installed.
 public sealed record ExtensionNotChangeable(string ExtensionId) : Rejection {
     #region Variables

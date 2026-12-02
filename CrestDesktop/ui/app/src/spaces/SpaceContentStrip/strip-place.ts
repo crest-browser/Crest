@@ -9,8 +9,8 @@
  * the strip as it moves.
  */
 export interface StripPlace {
-  readonly id: string;
-  readonly waits: boolean;
+    readonly id: string;
+    readonly waits: boolean;
 }
 
 export const StripPlace = Symbol("StripPlace");

@@ -34,31 +34,28 @@ public sealed record WorkspaceBusy(Guid WorkspaceId) : Rejection;
 
 #region Models - Spaces
 
-/// <summary>Whether a Space opens freely or asks the device owner to authenticate first.</summary>
+/// Whether a Space opens freely or asks the device owner to authenticate first.
 public enum SpaceAccessPolicy { Open, DeviceOwnerAuthentication }
 
 #endregion
 
 #region Models - Tabs
 
-/// <summary>A tab in its Space's archive, when it arrived there and why.</summary>
+/// A tab in its Space's archive, when it arrived there and why.
 public sealed record ArchivedTabState(TabState Tab, DateTimeOffset ArchivedAt, ArchiveReason Reason);
 
-/// <summary>A native view a tab shows instead of a web page. <see cref="Kind"/> stays
+/// A native view a tab shows instead of a web page. <see cref="Kind"/> stays
 /// open so a view another build added survives here; <see cref="ResourceId"/> names a
-/// separately stored document the view shows.</summary>
+/// separately stored document the view shows.
 public sealed record NativeTabContent(string Kind, Guid? ResourceId = null);
-
-/// <summary>The color a tab's icon sits on, taken from its page. Components run 0 through 1.</summary>
-public sealed record TabIconAccent(double Red, double Green, double Blue);
 
 #endregion
 
 #region Models - Preferences
 
-/// <summary>Whether a Space offers to save and fill passwords, where it keeps them, and
+/// Whether a Space offers to save and fill passwords, where it keeps them, and
 /// the sites the person asked it never to offer to save for. Only whether it offers
-/// them reaches the person's other devices.</summary>
+/// them reaches the person's other devices.
 public sealed record CredentialPreferences(bool IsEnabled, bool SyncsCrestPasswordsWithICloud, bool AlsoOffersSaveToSystemPasswords,
     IReadOnlyList<CredentialOrigin> NeverSavedSites) {
     #region Static Variables
@@ -99,17 +96,10 @@ public sealed record CredentialPreferences(bool IsEnabled, bool SyncsCrestPasswo
     #endregion
 }
 
-/// <summary>How long a Space keeps its history, archived tabs and downloads.</summary>
+/// How long a Space keeps its history, archived tabs and downloads.
 public sealed record DataRetentionPreferences(DataRetention History, DataRetention Archive, DataRetention Downloads);
 
-/// <summary>A source language's chosen destination. Disabling keeps the destination.</summary>
+/// A source language's chosen destination. Disabling keeps the destination.
 public sealed record TranslationRule(string SourceLanguage, string TargetId, bool IsEnabled);
-
-#endregion
-
-#region Models - Colors
-
-/// <summary>A color a person chose for a Space, folder or split. Components run 0 through 1.</summary>
-public sealed record BrandColor(double Red, double Green, double Blue, double Alpha = 1);
 
 #endregion

@@ -52,7 +52,8 @@ struct BrowserStartPageContent: View {
                 // The page shows the Space's backdrop, so its title reads in
                 // the Space's scheme, as the sidebar's text does.
                 headerColorScheme: space.settings.look.shown.colorScheme(over: colorScheme),
-                commands: resolvedCommands
+                commands: resolvedCommands,
+                didCommitPalettePick: { pages.select() }
             )
         } else {
             BrowserUnloadedPageSurface()

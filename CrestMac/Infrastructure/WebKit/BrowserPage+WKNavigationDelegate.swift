@@ -7,6 +7,7 @@ import WebKit
 
 extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        invalidateFindDocument()
         translation.reset()
         linkHover?.beginNavigation()
         linkDrag?.beginNavigation()
@@ -36,6 +37,7 @@ extension BrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
+        invalidateFindDocument()
         if let reload = webKitAdapter?.webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
             return
@@ -220,6 +222,7 @@ extension BrowserPage: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         faviconSession?.invalidate()
+        invalidateFindDocument()
         translation.reset()
         readerModeSession?.invalidate()
         linkHover?.beginNavigation()

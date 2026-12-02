@@ -7,6 +7,8 @@
 #include <type_traits>
 
 #include "base/functional/bind.h"
+#include "base/strings/string_util.h"
+#include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
@@ -16,7 +18,10 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/crest/crest_browser_window.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
+#include "chrome/browser/ui/crest/crest_desktop_frame.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
+#include "chrome/browser/ui/crest/crest_engine_binding.h"
+#include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
@@ -27,6 +32,8 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/web_modal/modal_dialog_host.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/emoji/emoji_panel_helper.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -46,108 +53,113 @@ views::Widget* WidgetFor(const Browser* browser) {
   return crest::DesktopHost::Get().WidgetForBrowser(browser);
 }
 
-void Unavailable(UnavailableFeature feature) {
-  crest::DesktopHost::Get().ShowUnavailable(feature);
+views::Widget* FullscreenWidgetFor(const Browser* browser) {
+  if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser)) return frame->widget();
+  return WidgetFor(browser);
+}
+
+void Unavailable(UnavailableFeature feature, content::WebContents* contents = nullptr) {
+  crest::DesktopHost::Get().ShowUnavailable(feature, contents);
 }
 
 class CrestAutofillBubbleHandler final : public autofill::AutofillBubbleHandler {
  public:
-  autofill::AutofillBubbleBase* ShowSaveCreditCardBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveCreditCardBubble(content::WebContents* contents,
                                                          autofill::SaveCardBubbleController*,
                                                          bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowIbanBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowIbanBubble(content::WebContents* contents,
                                                autofill::IbanBubbleController*,
                                                bool,
                                                autofill::IbanBubbleType) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowOfferNotificationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowOfferNotificationBubble(content::WebContents* contents,
                                                             autofill::OfferNotificationBubbleController*,
                                                             bool) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveAutofillAiDataBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveAutofillAiDataBubble(content::WebContents* contents,
                                                              autofill::AutofillAiImportDataController*) override {
-    return Refuse(UnavailableFeature::kAutofillAI);
+    return Refuse(UnavailableFeature::kAutofillAI, contents);
   }
   autofill::AutofillBubbleBase* ShowAutofillAiLocalSaveNotification(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::AutofillAiImportDataController*) override {
-    return Refuse(UnavailableFeature::kAutofillAI);
+    return Refuse(UnavailableFeature::kAutofillAI, contents);
   }
   autofill::AutofillBubbleBase* ShowSaveAddressProfileBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       std::unique_ptr<autofill::SaveAddressBubbleController>,
       bool) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  autofill::AutofillBubbleBase* ShowAddressSignInPromo(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowAddressSignInPromo(content::WebContents* contents,
                                                        const autofill::AutofillProfile&) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
 #endif
   autofill::AutofillBubbleBase* ShowUpdateAddressProfileBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       std::unique_ptr<autofill::UpdateAddressBubbleController>,
       bool) override {
-    return Refuse(UnavailableFeature::kAddressAutofill);
+    return Refuse(UnavailableFeature::kAddressAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowFilledCardInformationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::FilledCardInformationBubbleController*,
       bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowVirtualCardEnrollBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowVirtualCardEnrollBubble(content::WebContents* contents,
                                                             autofill::VirtualCardEnrollBubbleController*,
                                                             bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowVirtualCardEnrollConfirmationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::VirtualCardEnrollBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowMandatoryReauthBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowMandatoryReauthBubble(content::WebContents* contents,
                                                           autofill::MandatoryReauthBubbleController*,
                                                           bool,
                                                           autofill::MandatoryReauthBubbleType) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveCardConfirmationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveCardConfirmationBubble(content::WebContents* contents,
                                                                autofill::SaveCardBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowSaveIbanConfirmationBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowSaveIbanConfirmationBubble(content::WebContents* contents,
                                                                autofill::IbanBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowOmniboxAutofillBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowOmniboxAutofillBubble(content::WebContents* contents,
                                                           autofill::OmniboxAutofillBubbleController*) override {
-    return Refuse(UnavailableFeature::kAutofill);
+    return Refuse(UnavailableFeature::kAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersBubble(content::WebContents* contents,
                                                                autofill::PaymentsChurnedUsersBubbleController*,
                                                                bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
   autofill::AutofillBubbleBase* ShowPaymentsChurnedUsersConfirmationBubble(
-      content::WebContents*,
+      content::WebContents* contents,
       autofill::PaymentsChurnedUsersBubbleController*) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
-  autofill::AutofillBubbleBase* ShowWalletReminderNoticeBubble(content::WebContents*,
+  autofill::AutofillBubbleBase* ShowWalletReminderNoticeBubble(content::WebContents* contents,
                                                                autofill::WalletReminderNoticeBubbleController*,
                                                                bool) override {
-    return Refuse(UnavailableFeature::kPaymentAutofill);
+    return Refuse(UnavailableFeature::kPaymentAutofill, contents);
   }
 
  private:
-  static autofill::AutofillBubbleBase* Refuse(UnavailableFeature feature) {
-    Unavailable(feature);
+  static autofill::AutofillBubbleBase* Refuse(UnavailableFeature feature, content::WebContents* contents) {
+    Unavailable(feature, contents);
     return nullptr;
   }
 };
@@ -303,6 +315,7 @@ CrestExclusiveAccessContext::CrestExclusiveAccessContext(Browser* browser) : bro
 
 CrestExclusiveAccessContext::~CrestExclusiveAccessContext() {
   HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
+  EndContentFullscreen();
 }
 
 Profile* CrestExclusiveAccessContext::GetProfile() {
@@ -310,36 +323,31 @@ Profile* CrestExclusiveAccessContext::GetProfile() {
 }
 
 bool CrestExclusiveAccessContext::IsFullscreen() const {
-  views::Widget* widget = WidgetFor(browser_);
+  views::Widget* widget = FullscreenWidgetFor(browser_);
   return widget && widget->IsFullscreen();
 }
 
 void CrestExclusiveAccessContext::EnterFullscreen(const url::Origin& origin,
                                                   ExclusiveAccessBubbleType bubble_type,
                                                   FullscreenTabParams fullscreen_tab_params) {
-  // Only a page's own request shows the page alone; the browser's keeps
-  // Crest's chrome around the page.
-  content::WebContents* contents = GetWebContentsForExclusiveAccess();
-  if (contents && !exclusive_access_bubble::IsExclusiveAccessModeBrowserFullscreen(bubble_type)) {
-    content_fullscreen_ = contents->GetWeakPtr();
-    crest::ReportContentFullscreen(contents, true);
-  }
-  views::Widget* widget = WidgetFor(browser_);
+  auto* controller = ExclusiveAccessManager::From(browser_)->fullscreen_controller();
+  auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
+  // A tab may only enter fullscreen in the frame presenting that tab.
+  if (controller->exclusive_access_tab() && !frame) return;
+  views::Widget* widget = frame ? frame->widget() : WidgetFor(browser_);
   if (widget && !widget->IsFullscreen()) {
-    widget->SetFullscreen(true);
+    widget->SetFullscreen(true, fullscreen_tab_params.display_id);
     WindowFullscreenChanged(true);
   }
-  UpdateExclusiveAccessBubble({.origin = origin, .type = bubble_type}, {});
 }
 
 void CrestExclusiveAccessContext::ExitFullscreen() {
-  EndContentFullscreen();
-  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
-  views::Widget* widget = WidgetFor(browser_);
-  if (widget && widget->IsFullscreen()) {
+  if (views::Widget* widget = FullscreenWidgetFor(browser_); widget && widget->IsFullscreen()) {
     widget->SetFullscreen(false);
     WindowFullscreenChanged(false);
   }
+  HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
+  EndContentFullscreen();
 }
 
 void CrestExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
@@ -348,11 +356,34 @@ void CrestExclusiveAccessContext::WindowFullscreenChanged(bool entered) {
 }
 
 void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
-  content::WebContents* contents = GetWebContentsForExclusiveAccess();
   FullscreenController* controller = ExclusiveAccessManager::From(browser_)->fullscreen_controller();
-  if (contents && controller->exclusive_access_tab() == contents) {
-    content_fullscreen_ = contents->GetWeakPtr();
-    crest::ReportContentFullscreen(contents, true);
+  if (content::WebContents* contents = controller->exclusive_access_tab()) {
+    auto& host = crest::DesktopHost::Get();
+    auto* frame = host.FrameShowing(contents);
+    auto* page = crest::EngineBinding::Get().PageFor(contents);
+    if (frame && page) {
+      content_fullscreen_ = contents->GetWeakPtr();
+      frame->BeginPageFullscreen(browser_, contents, base::ToLowerASCII(page->key()));
+      crest::ReportContentFullscreen(contents, true);
+    } else {
+      // The connector can disappear after the entry check. Wait for the
+      // controller to record the previous window state before cancelling.
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce([](base::WeakPtr<FullscreenController> controller,
+                            base::WeakPtr<content::WebContents> contents) {
+            if (!controller || !contents || controller->exclusive_access_tab() != contents.get()) return;
+            if (controller->IsFullscreenForBrowser()) {
+              controller->ExitFullscreenModeForTab(contents.get());
+              return;
+            }
+            controller->WindowFullscreenStateChanged();
+            // No widget was resized to tell the renderer about the exit.
+            if (auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr) {
+              view->GetRenderWidgetHost()->SynchronizeVisualProperties();
+            }
+          }, controller->GetWeakPtr(), contents->GetWeakPtr()));
+    }
     return;
   }
   if (content_fullscreen_) page_left_fullscreen_window_ = base::TimeTicks::Now();
@@ -362,6 +393,7 @@ void CrestExclusiveAccessContext::UpdateUIForTabFullscreen() {
 void CrestExclusiveAccessContext::EndContentFullscreen() {
   content::WebContents* contents = content_fullscreen_.get();
   content_fullscreen_.reset();
+  if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_)) frame->EndPageFullscreen();
   if (contents) crest::ReportContentFullscreen(contents, false);
 }
 
@@ -384,7 +416,18 @@ bool CrestExclusiveAccessContext::IsExclusiveAccessBubbleDisplayed() const {
 void CrestExclusiveAccessContext::OnExclusiveAccessUserInput() {}
 
 content::WebContents* CrestExclusiveAccessContext::GetWebContentsForExclusiveAccess() {
-  return browser_->tab_strip_model()->GetActiveWebContents();
+  auto& host = crest::DesktopHost::Get();
+  if (auto* frame = host.FrameForPageFullscreen(browser_)) return frame->fullscreen_contents();
+
+  // In Split View and Peek, the focused embed can differ from the Browser's active tab.
+  auto* tabs = browser_->tab_strip_model();
+  for (int index = 0; index < tabs->count(); ++index) {
+    auto* contents = tabs->GetWebContentsAt(index);
+    if (!contents->ContainsOrIsFocusedWebContents()) continue;
+    auto* frame = host.FrameShowing(contents);
+    if (frame && !frame->fullscreen_browser() && crest::EngineBinding::Get().PageFor(contents)) return contents;
+  }
+  return nullptr;
 }
 
 bool CrestExclusiveAccessContext::CanUserEnterFullscreen() const {
@@ -397,13 +440,18 @@ bool CrestExclusiveAccessContext::CanUserExitFullscreen() const {
   return base::TimeTicks::Now() - page_left_fullscreen_window_ > base::Milliseconds(2000);
 }
 
-// TODO(crest): the interface shows the page's origin and how to leave, as the
-// Mac's disclosure panel does. Until then the disclosure is only its timing.
+// The interface draws the Mac's disclosure panel in the embedding frame.
 void CrestExclusiveAccessContext::ShowFullscreenDisclosure(const url::Origin& origin,
                                                            ExclusiveAccessBubbleHideCallback first_hide_callback) {
+  auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_);
+  if (!frame) {
+    if (first_hide_callback) std::move(first_hide_callback).Run(ExclusiveAccessBubbleHideReason::kNotShown);
+    return;
+  }
   HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason::kInterrupted);
   fullscreen_disclosure_hide_callback_ = std::move(first_hide_callback);
   exclusive_access_bubble_visible_ = true;
+  frame->SetFullscreenDisclosure(origin.opaque() ? "Crest Browser" : origin.Serialize());
   fullscreen_disclosure_timer_.Start(
       FROM_HERE, ExclusiveAccessBubble::kShowTime,
       base::BindOnce(&CrestExclusiveAccessContext::HideFullscreenDisclosure, base::Unretained(this),
@@ -412,6 +460,11 @@ void CrestExclusiveAccessContext::ShowFullscreenDisclosure(const url::Origin& or
 
 void CrestExclusiveAccessContext::HideFullscreenDisclosure(ExclusiveAccessBubbleHideReason reason) {
   fullscreen_disclosure_timer_.Stop();
+  if (exclusive_access_bubble_visible_) {
+    if (auto* frame = crest::DesktopHost::Get().FrameForPageFullscreen(browser_)) {
+      frame->SetFullscreenDisclosure(std::nullopt);
+    }
+  }
   exclusive_access_bubble_visible_ = false;
   if (fullscreen_disclosure_hide_callback_) std::move(fullscreen_disclosure_hide_callback_).Run(reason);
 }
@@ -630,8 +683,9 @@ PinnedToolbarActions* CrestBrowserWindow::GetPinnedToolbarActions() {
   return nullptr;
 }
 
-// TODO(crest): the interface focuses its address field.
-void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {}
+void CrestBrowserWindow::SetFocusToLocationBar(bool is_user_initiated) {
+  crest::DesktopHost::Get().FocusLocation(browser_);
+}
 
 void CrestBrowserWindow::UpdateReloadStopState(bool is_loading, bool force) {}
 void CrestBrowserWindow::UpdateToolbar(content::WebContents* contents) {}
@@ -679,7 +733,7 @@ ShowTranslateBubbleResult CrestBrowserWindow::ShowTranslateBubble(content::WebCo
                                                                   const std::string& target_language,
                                                                   translate::TranslateErrors error_type,
                                                                   bool is_user_gesture) {
-  if (contents) Unavailable(UnavailableFeature::kTranslation);
+  if (contents) Unavailable(UnavailableFeature::kTranslation, contents);
   return {};
 }
 

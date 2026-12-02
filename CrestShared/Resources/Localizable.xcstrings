@@ -2810,6 +2810,9 @@
         }
       }
     },
+    "Authenticate to protect the %@ Space in Crest." : {
+
+    },
     "Authenticate to reveal the Crest password for %@." : {
       "localizations" : {
         "ar" : {
@@ -3351,6 +3354,9 @@
 
     },
     "Bring All to Front" : {
+
+    },
+    "Make It Home" : {
 
     },
     "Bring Tabs" : {
@@ -7648,6 +7654,9 @@
         }
       }
     },
+    "If the Dock shows the standard icon after Crest quits, refresh the Dock." : {
+
+    },
     "If you use a VPN or proxy, confirm that it is connected." : {
       "localizations" : {
         "ar" : {
@@ -11287,6 +11296,9 @@
     "Refresh" : {
 
     },
+    "Refresh Dock" : {
+
+    },
     "Region" : {
 
     },
@@ -12977,6 +12989,9 @@
     "Services" : {
 
     },
+    "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options." : {
+
+    },
     "Set Up Code" : {
 
     },
@@ -13019,6 +13034,9 @@
 
     },
     "Setup key or link" : {
+
+    },
+    "Setup steps" : {
 
     },
     "Setup progress" : {

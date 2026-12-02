@@ -30,6 +30,9 @@ final class BrowserSidebarReorderState {
     /// Backstop for a provider query that never starts or completes a native drag.
     static let stagedLiftExpiration = BrowserTabDragState.sessionExpiration
 
+    /// Backstop for a landing whose animation or display callback is lost.
+    private static let landingExpiration: Duration = .seconds(1)
+
     /// Taller blocks use their moving edge when crossing another row.
     static let movingEdgeProbeMinimumHeight = CrestLayout.sidebarRowHeight * 1.5
 
@@ -49,24 +52,30 @@ final class BrowserSidebarReorderState {
     private(set) var layout = BrowserSidebarReorderLayout()
     private var lastPreviewShape: BrowserTabDragPreviewShape?
     private(set) var landingPreview: BrowserSidebarFloatingLift?
-    private(set) var landingSessionToken: BrowserDragSessionToken?
+    @ObservationIgnored weak var landingPresenter: (any BrowserSidebarLandingPresenter)?
     @ObservationIgnored private var landingExpirationTask: Task<Void, Never>?
-    @ObservationIgnored private var needsLandingMeasurement = false
-    @ObservationIgnored private var landingSection: BrowserSidebarReorderSection?
-    /// The view the landing row was lifted from, when the lift landed in
-    /// another list. That view is leaving, and it measures itself once more
-    /// on its way out: it reads the row's own model, so it names the list the
-    /// row joined, from the slot the row left. The section alone cannot tell
-    /// it from the view that arrived, so it never measures the landing.
-    @ObservationIgnored private var landingDepartingOwner: UUID?
-    /// The rows the landing preview carries, kept with it.
-    @ObservationIgnored private var landingRowIDs: Set<BrowserSidebarReorderItemID> = []
+    @ObservationIgnored private var landingDestination: BrowserSidebarDropReceipt?
+    @ObservationIgnored private var landingRowHeights: [BrowserSidebarReorderItemID: CGFloat] = [:]
     /// The section order a lift's insertion reads, worked out once per target
     /// and row registration rather than by every row as it renders.
     @ObservationIgnored private var insertionOrder: InsertionOrder?
 
-    func isRevealing(_ id: BrowserSidebarReorderItemID) -> Bool {
-        landingPreview?.landing?.isRevealing == true && landingRowIDs.contains(id)
+    func landingRevealID(for item: BrowserSidebarReorderItem) -> UUID? {
+        guard let landing = landingPreview?.landing, landing.isRevealing,
+            receivesLanding(item)
+        else { return nil }
+        return landing.id
+    }
+
+    func landingHeight(for item: BrowserSidebarReorderItem) -> CGFloat? {
+        guard landingPreview != nil, receivesLanding(item) else { return nil }
+        return landingRowHeights[item.id]
+    }
+
+    func holdsLandingHeight(for folder: BrowserFolderRuntimeAssignment) -> Bool {
+        landingPreview != nil && landingDestination?.assignment.spaceID == folder.spaceID
+            && landingDestination?.assignment.profileID == folder.profileID
+            && landingRowHeights[.folder(folder.folderID)] != nil
     }
 
     func revealLanding(_ id: UUID) {
@@ -74,26 +83,28 @@ final class BrowserSidebarReorderState {
         landingPreview?.landing?.isRevealing = true
     }
 
-    func hidesSource(_ id: BrowserSidebarReorderItemID) -> Bool {
-        isLifted(id) || landingPreview != nil && landingRowIDs.contains(id)
+    func landingRowIsReady(_ id: UUID) {
+        guard landingPreview?.landing?.id == id else { return }
+        landingPresenter?.landingRowIsReady(id)
+    }
+
+    func hidesSource(_ item: BrowserSidebarReorderItem) -> Bool {
+        isLifted(item.id) || (landingPreview?.landing?.isRevealing == false && receivesLanding(item))
+    }
+
+    private func receivesLanding(_ item: BrowserSidebarReorderItem) -> Bool {
+        landingPreview?.landing?.joinsSurface == false && landingDestination?.assignment == item.spaceAssignment
+            && landingDestination?.rows.contains(item.id) == true
     }
 
     func finishLanding(_ id: UUID) {
         guard landingPreview?.landing?.id == id else { return }
-        landingPreview = nil
-        landingRowIDs = []
-        landingSessionToken = nil
-        needsLandingMeasurement = false
-        landingSection = nil
-        landingDepartingOwner = nil
         landingExpirationTask?.cancel()
         landingExpirationTask = nil
-    }
-
-    // Native completion keeps its token when a new measurement replaces the landing ID.
-    func finishLanding(session: BrowserDragSessionToken) {
-        guard landingSessionToken == session, let id = landingPreview?.landing?.id else { return }
-        finishLanding(id)
+        landingPreview = nil
+        landingDestination = nil
+        landingRowHeights = [:]
+        landingPresenter?.removeLanding(id)
     }
 
     @ObservationIgnored private var verticalDirection: CGFloat = 0
@@ -105,7 +116,7 @@ final class BrowserSidebarReorderState {
         (item: BrowserSidebarReorderItem, section: BrowserSidebarReorderSection, plan: BrowserSidebarLiftPlan?)?
     @ObservationIgnored private var stagedLiftExpirationTask: Task<Void, Never>?
     @ObservationIgnored private let stagedLiftExpiration: Duration
-    /// The clock a stage's expiry waits on.
+    /// The clock the drag's recovery deadlines wait on.
     @ObservationIgnored private let clock: any Clock<Duration>
 
     init(
@@ -181,17 +192,6 @@ final class BrowserSidebarReorderState {
         geometry.register(
             row: row, owner: owner, scrollRegionID: scrollRegionID,
             isContentRelative: isContentRelative)
-        // A Sub-Space beside this one lists the pins its group shares too.
-        if needsLandingMeasurement, var preview = landingPreview, preview.item.id == globalRow.id,
-            globalRow.space == preview.item.spaceAssignment,
-            owner != landingDepartingOwner, !globalRow.frame.isEmpty,
-            landingSection == nil || landingSection == globalRow.section,
-            preview.landing?.frame != globalRow.frame, preview.landing?.isRevealing != true
-        {
-            preview.landing = BrowserSidebarReorderLanding(
-                frame: globalRow.frame, contentIndent: contentIndent(of: globalRow.section, in: globalRow.space))
-            landingPreview = preview
-        }
         return globalRow
     }
 
@@ -205,19 +205,7 @@ final class BrowserSidebarReorderState {
             return
         }
         geometry.register(virtualRun: run)
-        if needsLandingMeasurement, var preview = landingPreview,
-            run.space == preview.item.spaceAssignment,
-            landingSection == nil || landingSection == run.section,
-            let resolved = run.itemIndexByID[preview.item.id].map({
-                geometry.globalRow(run.row(at: $0), scrollRegionID: run.scrollRegionID, isContentRelative: true)
-            }),
-            !resolved.frame.isEmpty,
-            preview.landing?.frame != resolved.frame, preview.landing?.isRevealing != true
-        {
-            preview.landing = BrowserSidebarReorderLanding(
-                frame: resolved.frame, contentIndent: contentIndent(of: resolved.section, in: resolved.space))
-            landingPreview = preview
-        }
+
     }
 
     func updateVirtualRunVisibleIndices(
@@ -428,7 +416,10 @@ final class BrowserSidebarReorderState {
     }
 
     private var pinnedGeometry: (layout: BrowserPinnedTabReorderLayout, frame: CGRect, emptyHeight: CGFloat)? {
-        guard let lift, let source = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) else { return nil }
+        guard let lift else { return nil }
+        // The dragged row can leave a recycled run before the grid takes it.
+        let source = frame(ofRow: lift.item.id, in: lift.item.spaceAssignment) ?? layout.sourceFrame
+        guard !source.isEmpty else { return nil }
         let section = BrowserSidebarReorderSection.tabs(placement: .pinned, folderID: nil)
         guard let zone = restingZone(for: section, inColumn: source) else { return nil }
         let ordered = section.rows(from: registeredRows(in: lift.item.spaceAssignment))
@@ -571,38 +562,50 @@ final class BrowserSidebarReorderState {
         resolveTarget()
     }
 
-    func end(
-        retainingPreview: Bool = false, landingTimeout: Duration? = .seconds(1),
-        suppressReleaseActivation: Bool = true
-    ) -> BrowserSidebarReorderDrop? {
-        if retainingPreview, constraintMessage == nil, var preview = liftPreview,
-            let frame = landingFrame
-        {
-            preview.landing = BrowserSidebarReorderLanding(
-                frame: frame,
-                contentIndent: lift.map {
-                    contentIndent(of: resolvedTarget?.section ?? $0.section, in: $0.item.spaceAssignment)
-                } ?? 0)
-            landingRowIDs = lift?.rowIDs ?? preview.item.selectionRowIDs
-            landingPreview = preview
-            landingSessionToken = sessionToken
-            needsLandingMeasurement = true
-            landingSection = resolvedTarget == nil ? lift?.section : resolvedTarget?.section
-            // Within one list the view the row was lifted from is the one it
-            // lands in; any other landing leaves that view behind.
-            landingDepartingOwner =
-                landingSection == lift?.section
-                ? nil : lift.flatMap { geometry.row($0.item.id, in: $0.item.spaceAssignment)?.owner }
-            landingExpirationTask?.cancel()
-            landingExpirationTask = nil
-            if let landingTimeout {
-                landingExpirationTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: landingTimeout)
-                    guard !Task.isCancelled, let self, let id = landingPreview?.landing?.id else { return }
-                    finishLanding(id)
-                }
+    /// Captures the projected slot and keeps the art while the core places the lift.
+    func prepareLanding() -> BrowserSidebarFloatingLift? {
+        guard constraintMessage == nil, var preview = liftPreview else { return nil }
+        let zone = resolvedTarget?.kind.landingZone
+        let frame =
+            landingFrame
+            ?? zone.flatMap { target in
+                visibleZones.first { $0.target == target && $0.frame.contains(pointer) }?.frame
+            }
+        guard let frame, !frame.isEmpty else { return nil }
+        let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
+        guard landingPresenter?.retainPreview(for: landing, of: preview.item) == true else { return nil }
+        preview.landing = landing
+        return preview
+    }
+
+    /// The row stays hidden during the flight, in the Space where the core
+    /// placed it. A folder or Space button has its own visible surface.
+    func land(_ preview: BrowserSidebarFloatingLift, receipt: BrowserSidebarDropReceipt?) {
+        guard let landing = preview.landing else { return }
+        guard let receipt, landingPresenter?.animateLanding(landing) == true else {
+            landingPresenter?.removeLanding(landing.id)
+            return
+        }
+        landingDestination = receipt
+        if !landing.joinsSurface {
+            for row in preview.previewRows where row.id.folderID != nil && receipt.rows.contains(row.id) {
+                landingRowHeights[row.id] = row.frame.height
+            }
+            if preview.item.id.folderID != nil, receipt.rows.contains(preview.item.id) {
+                landingRowHeights[preview.item.id] = preview.sourceSize.height
             }
         }
+        landingPreview = preview
+        let clock = clock
+        let id = landing.id
+        landingExpirationTask = Task { [weak self] in
+            try? await clock.sleep(for: Self.landingExpiration)
+            guard !Task.isCancelled else { return }
+            self?.finishLanding(id)
+        }
+    }
+
+    func end(suppressReleaseActivation: Bool = true) -> BrowserSidebarReorderDrop? {
         defer {
             pointerContinuation = nil
             lastPointerEvent = nil

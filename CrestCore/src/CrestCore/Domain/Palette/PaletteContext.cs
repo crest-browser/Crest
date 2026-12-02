@@ -31,6 +31,9 @@ internal sealed class PaletteContext {
     /// Whether the Space suggests searches as a person types.
     public bool Suggests { get; }
 
+    /// Whether this path searches the command catalog's extra terms.
+    internal bool SearchesCommandTerms { get; set; }
+
     public PaletteMemory Memory { get; }
 
     /// The workspace's other Spaces the palette may offer.

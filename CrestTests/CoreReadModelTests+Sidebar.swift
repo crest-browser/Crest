@@ -288,10 +288,7 @@ extension SidebarBodies {
         Child(
             key: key, input: AnyEquatable([AnyEquatable(ObjectIdentifier(list)), AnyEquatable(keptTabIDs)]),
             node: Node(kind: .section) {
-                BrowserSidebarListItem.items(of: list, in: context.space).filter { item in
-                    keptTabIDs.map { kept in kept.contains { item.content.contains(tabID: $0, in: context.space) } }
-                        ?? true
-                }.map {
+                BrowserSidebarListItem.items(of: list, in: context.space, keeping: keptTabIDs).map {
                     Child(
                         key: "\(key)-\($0.id)", input: AnyEquatable([AnyEquatable($0), AnyEquatable(keptTabIDs)]),
                         node: node(for: $0, context: context, interaction: interaction, keptTabIDs: keptTabIDs))
@@ -329,7 +326,7 @@ extension SidebarBodies {
                     Child(
                         key: "count-\(folder.id)", input: AnyEquatable(ObjectIdentifier(folder)),
                         node: Node(kind: .row) {
-                            _ = context.space.tabIDs(inFolder: folder.id).count
+                            _ = context.space.sidebar.inside(folder.id).tabCount
                             return []
                         })
                 ]
@@ -475,8 +472,8 @@ enum SidebarReads {
         if isSavedTabsExpanded, !context.capabilities.reservesReorderSectionZones {
             _ = sidebar.section(.saved).holdsTabRows
         }
-        let current = sidebar.section(.current)
-        guard !current.holdsTabRows, !current.isEmpty else { return }
-        _ = current.rows.map { context.space.tabIDs(inFolder: $0.id) }
+        if context.isCurrentAndUnlocked, sidebar.section(.current).hasTabs {
+            _ = context.window.canClearOthers(in: context.space.id)
+        }
     }
 }

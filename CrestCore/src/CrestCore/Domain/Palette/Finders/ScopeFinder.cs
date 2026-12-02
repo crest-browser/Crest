@@ -8,7 +8,7 @@ namespace CrestCore.Domain;
 internal sealed class ScopeFinder : PaletteFinder {
     #region Actions - Finding
 
-    internal override IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteSuggestions question) {
+    internal override IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteRankingInput question) {
         if (!query.Text.StartsWith('@')) return [];
         return PaletteScope.All.Where(scope => context.Preferences.Offers(scope.Source)
                 && scope.Keyword.StartsWith(query.Text, StringComparison.OrdinalIgnoreCase))

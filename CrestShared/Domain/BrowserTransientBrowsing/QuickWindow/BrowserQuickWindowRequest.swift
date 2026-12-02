@@ -17,6 +17,8 @@ struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
     /// page asked for, which its target window hosts until the Quick Window
     /// takes it. A window a relaunch restores has none and loads `url`.
     let openedPageID: UUID?
+    /// The schemeless input validated for the initial palette navigation.
+    let paletteFallbackInput: String?
 
     var spaceID: UUID { spaceAssignment.spaceID }
 
@@ -30,7 +32,8 @@ struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
         spaceAssignment: BrowserSpaceRuntimeAssignment,
         targetWindowID: UUID? = nil,
         sourcePresentation: BrowserPeekSourcePresentation? = nil,
-        openedPageID: UUID? = nil
+        openedPageID: UUID? = nil,
+        paletteFallbackInput: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -38,6 +41,7 @@ struct BrowserQuickWindowRequest: Hashable, Identifiable, Sendable {
         self.targetWindowID = targetWindowID
         self.sourcePresentation = sourcePresentation
         self.openedPageID = openedPageID
+        self.paletteFallbackInput = paletteFallbackInput
     }
 
     static func empty(

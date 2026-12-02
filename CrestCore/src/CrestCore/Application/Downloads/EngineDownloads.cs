@@ -49,9 +49,20 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         public bool ReasonsApproved { get; set; }
         /// The host its file came from, which an approval shows.
         public string? SourceHost { get; set; }
+        /// Who its questions belong to: the window and Space it began in,
+        /// which it keeps when its page goes; null while no window over its
+        /// Space is open.
+        public PromptOwner? Owner { get; set; }
     }
 
-    internal sealed record Waiting(Tracked Download, EngineDownloadQuestion Question, EngineDownloadDestinationRequested? Held = null);
+    /// One of the downloads' prompts waiting on the person: the download it
+    /// is about, what it asks, the destination request a risk question holds
+    /// back, and how its window describes it. `Arrival` orders it among every
+    /// prompt waiting.
+    internal sealed record Waiting(Tracked Download, EngineDownloadQuestion Question, Func<PromptContext, PromptSurface> Describe,
+        EngineDownloadDestinationRequested? Held = null) {
+        public long Arrival { get; } = Prompts.NextArrival();
+    }
 
     #endregion
 
@@ -84,10 +95,26 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// Applies what `engine` reported about one of its downloads.
     public void Report(EngineDownloadEvent report, Engine engine, EngineDownloadTurn turn) => report.Apply(this, engine, turn);
 
+    /// Asks where the file `requested` is about goes, for Space `space`. Its
+    /// window describes it as the platform's own chooser, which asks the
+    /// person when the engine or the Space asks every time.
     internal void AskDestination(Tracked download, EngineDownloadDestinationRequested requested, Guid space, ChangeFeed changes) {
-        waiting[requested.PromptId] = new(download, EngineDownloadQuestion.Destination);
-        changes.Publish(new DownloadDestinationAsked(requested.PromptId, download.DownloadId, space,
-            DownloadFilename.Safe(requested.SuggestedFilename), requested.ForcesPrompt));
+        Claim(download, requested.Download);
+        var asked = new DownloadDestinationAsked(requested.PromptId, download.DownloadId, space,
+            DownloadFilename.Safe(requested.SuggestedFilename), requested.ForcesPrompt);
+        waiting[requested.PromptId] = new(download, EngineDownloadQuestion.Destination, _ => new FileDestinationPrompt(asked.DownloadId,
+            asked.SuggestedFilename, asked.ForcesPrompt || device.Downloads.Any(preferences => preferences.SpaceId == space && preferences.AsksWhereToSave)));
+        changes.Publish(asked);
+    }
+
+    /// Asks whether to keep, or go on with, the file `asked` is about, as
+    /// `surface` shows that question, holding back `held` where the
+    /// question comes before its destination.
+    internal void AskApproval(Tracked download, EngineDownloadQuestion question, DownloadApprovalSurface surface, DownloadApprovalAsked asked,
+        EngineDownload reported, ChangeFeed changes, EngineDownloadDestinationRequested? held = null) {
+        Claim(download, reported);
+        waiting[asked.PromptId] = new(download, question, context => surface.Surface(asked, context), held);
+        changes.Publish(asked);
     }
 
     /// The record of an engine download, begun on its first report in the
@@ -96,7 +123,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         var key = (engine, reported.ProfileId, reported.DownloadId);
         if (tracked.TryGetValue(key, out var known)) return known;
         if (SpaceOf(reported) is null) return null;
-        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next());
+        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next()) { Owner = OwnerOf(reported) };
         tracked[key] = download;
         byDownload[download.DownloadId] = download;
         // A download the engine restored from an earlier run is already known to the person.
@@ -122,7 +149,70 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     #endregion
 
+    #region Actions - Routing
+
+    /// The prompts waiting in `window`, each with its place among every
+    /// prompt asked.
+    internal IEnumerable<(long Arrival, RoutedPrompt Prompt)> Routed(PromptWindow window) =>
+        waiting.Where(entry => entry.Value.Download.Owner is { } owner && window.Lists(owner))
+            .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
+
+    /// Hands the questions of each download that waits on the person to a
+    /// window that may show them: one whose window closed goes to the window
+    /// its workspace returns to for its Space, as `Device.ReturnWindow`
+    /// chooses it, and one that belongs to no window, as one asked before any
+    /// window was open, to the window over its Space once one is open. One
+    /// whose workspace has no window open keeps waiting until one opens.
+    internal void Reattach() {
+        foreach (var download in waiting.Values.Select(prompt => prompt.Download).Distinct())
+            download.Owner = download.Owner is { } owner ? Reattached(owner) : ProfileOwner(download.ProfileId);
+    }
+
+    /// Gives `download` the owner `reported` says it has, if it had none
+    /// yet, as when no window over its Space was open when it began, or the
+    /// window its workspace returns to when its own closed.
+    private void Claim(Tracked download, EngineDownload reported) =>
+        download.Owner = download.Owner is { } owner ? Reattached(owner) : OwnerOf(reported);
+
+    /// `owner`, or, when its window closed, the same owner in the window its
+    /// workspace returns to for its Space, while one is open.
+    private PromptOwner Reattached(PromptOwner owner) =>
+        device.OpenWindow(owner.WindowId) is null && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
+            ? owner with { WindowId = window } : owner;
+
+    /// Who the questions of the download `reported` describes belong to: the
+    /// workspace, window and Space of the page it began on, while that page
+    /// lives in a Space of the download's profile the person may see; or else
+    /// as `ProfileOwner` says. It names no page, since the question outlives
+    /// the page.
+    private PromptOwner? OwnerOf(EngineDownload reported) =>
+        reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page
+            ? new(page.WorkspaceId, page.WindowId, space, PageId: null)
+            : ProfileOwner(reported.ProfileId);
+
+    /// The one Space of `profileId` the person may see, in the window over its
+    /// workspace that shows it, else any window over that workspace; null
+    /// while no such window is open.
+    private PromptOwner? ProfileOwner(Guid profileId) =>
+        device.ShowableSpaceOf(profileId) is { } showable
+            && device.ReturnWindow(showable.WorkspaceId, showable.SpaceId, hostId: Guid.Empty) is { } window
+            ? new(showable.WorkspaceId, window, showable.SpaceId, PageId: null) : null;
+
+    #endregion
+
     #region Actions - Rules
+
+    /// Requires the owner of a waiting download question to cancel it on
+    /// platforms that scope cancellation to that window.
+    internal void RequireCancellationOwner(Guid downloadId, Guid? windowId) {
+        if (!device.Platform.Downloads.RequiresOwningWindowToCancelWhenPrompted || Tracking(downloadId) is not { } download) return;
+        foreach (var (promptId, prompt) in waiting) {
+            if (prompt.Download != download) continue;
+            if (windowId is not { } window) throw new Rejected(new PromptAnswerNeedsWindow(promptId));
+            if (download.Owner?.WindowId != window) throw new Rejected(new PromptNotInWindow(promptId, window));
+            return;
+        }
+    }
 
     /// The engine download the ledger records as `downloadId`, or null.
     internal Tracked? Tracking(Guid downloadId) => byDownload.GetValueOrDefault(downloadId);
@@ -216,6 +306,19 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// The file's address as the ledger names destinations.
     internal static string FileAddress(string path) => new Uri(path).AbsoluteUri;
+
+    /// The address of the file `path` names, when it is a full path on this
+    /// device, as the platforms answer a destination: the Mac, iPhone and
+    /// iPad send a file URL's POSIX path (`BrowserDownloadDestinationChosen`),
+    /// and the Windows shell a full Windows path (`DesktopBridge::
+    /// AnswerDownloadDestination`). Null for anything else: a relative path,
+    /// or an address such as `https:` or `file:` itself. When
+    /// `requiresFilename`, the path must have a filename and may end in neither separator.
+    internal static string? LocalFileAddress(string path, bool requiresFilename) =>
+        System.IO.Path.IsPathFullyQualified(path)
+            && (!requiresFilename || path[^1] is not ('/' or '\\') && !System.IO.Path.GetFileName(path.AsSpan()).IsEmpty)
+            && Uri.TryCreate(path, UriKind.Absolute, out var address) && address.IsFile
+            ? address.AbsoluteUri : null;
 
     /// A monotonic clock in seconds, which transfer rates are measured by.
     internal static double Uptime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;

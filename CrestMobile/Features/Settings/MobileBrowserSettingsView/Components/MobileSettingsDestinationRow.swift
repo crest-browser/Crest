@@ -8,7 +8,7 @@ struct MobileSettingsDestinationRow: View {
             title: destination.title,
             subtitle: destination.subtitle,
             systemImage: destination.symbol,
-            color: destination.color
+            color: destination.color.color
         )
         .padding(.vertical, CrestSpacing.extraExtraSmall)
         .accessibilityElement(children: .contain)

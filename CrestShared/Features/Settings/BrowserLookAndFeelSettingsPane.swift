@@ -46,41 +46,9 @@ struct BrowserLookAndFeelSettingsPane: View {
 
     private func form(showsInlinePreviews: Bool) -> some View {
         BrowserSettingsPane(.lookAndFeel) {
-            BrowserPlatformAddressBarSettingsSection()
-            Group {
-                BrowserSpaceIconsAppearanceGroup()
-                groups(showsInlinePreviews: showsInlinePreviews)
-            }
-            .environment(\.browserAppearanceSettingFilter, .page)
-            BrowserPlatformAppIconSettingsSection()
-            BrowserMoreCustomizationHeader(isExpanded: $showsMore)
-            if showsMore {
-                Group {
-                    BrowserSpaceIconsAppearanceGroup()
-                    groups(showsInlinePreviews: showsInlinePreviews)
-                }
-                .environment(\.browserAppearanceSettingFilter, .more)
-            }
-            BrowserPlatformLookAndFeelResetSection()
-        }
-    }
-
-    /// Every group whose rows may wait in More Customization, each showing
-    /// the rows its part of the page keeps.
-    @ViewBuilder private func groups(showsInlinePreviews: Bool) -> some View {
-        BrowserPlatformAppearanceSettingsSection(space: space, showsPreview: showsInlinePreviews)
-        if !usesLiveSidebar {
-            BrowserDefaultPageZoomSettingsSection(
-                preferences: .shared, space: space, showsPreview: showsInlinePreviews)
-        }
-        BrowserTabAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-        BrowserTabStatusAppearanceGroup()
-        BrowserAddressAppearanceGroup(space: space, showsPreview: showsInlinePreviews, links: browser.linkPreferences)
-        BrowserFolderAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-        BrowserGroupAppearanceGroup()
-        BrowserHoverPreviewAppearanceGroup()
-        if usesLiveSidebar {
-            BrowserDefaultPageZoomSettingsSection(preferences: .shared, space: space, showsPreview: false)
+            BrowserSettingsAppearanceGroups(
+                browser: browser, space: space, showsInlinePreviews: showsInlinePreviews, showsMore: $showsMore
+            )
         }
     }
 }

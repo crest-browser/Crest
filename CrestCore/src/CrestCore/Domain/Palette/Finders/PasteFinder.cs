@@ -16,12 +16,12 @@ internal sealed class PasteFinder : PaletteFinder {
 
     #region Actions - Finding
 
-    internal override IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteSuggestions question) => Pasted(context, question);
+    internal override IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteRankingInput question) => Pasted(context, question);
 
-    internal override IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteSuggestions question) =>
+    internal override IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteRankingInput question) =>
         Pasted(context, question);
 
-    private static IEnumerable<PaletteRow> Pasted(PaletteContext context, PaletteSuggestions question) {
+    private static IEnumerable<PaletteRow> Pasted(PaletteContext context, PaletteRankingInput question) {
         if (question.Pasteboard is not { Length: <= MaximumLength } pasteboard) yield break;
         AddressResolution? resolution;
         try {

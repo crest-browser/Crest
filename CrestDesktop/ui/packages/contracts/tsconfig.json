@@ -1,5 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "rootDir": "src", "outDir": "../../node_modules/.cache/tsc/contracts", "tsBuildInfoFile": "../../node_modules/.cache/tsc/contracts.tsbuildinfo" },
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "ES2025.Intl"],
+    "rootDir": "src",
+    "outDir": "../../node_modules/.cache/tsc/contracts",
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/contracts.tsbuildinfo"
+  },
   "include": ["src"]
 }

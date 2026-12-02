@@ -1,6 +1,4 @@
-import { createContext } from "svelte";
 import markup from "../../../../../CrestMac/Features/TransientBrowsing/Models/PeekSample.html?raw";
 
-/** Opens the native Settings sample in the Peek belonging to this window. */
-export const [getSamplePeek, setSamplePeek] = createContext<() => void>();
+/** The native Settings sample a window's Peek opens for Test Peek. */
 export const sampleAddress = "data:text/html;charset=utf-8," + encodeURIComponent(markup);

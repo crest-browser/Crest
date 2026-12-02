@@ -72,8 +72,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     /// card will drop back into.
     let liftedTabID: UUID?
     @Binding var widthTransaction: BrowserSplitWidthTransaction
+    var settledCards: ShownCards?
     /// The fractions a completed divider drag settled on, worth persisting.
-    let onResizeCommit: ([Double]) -> Void
+    let onResizeCommit: (BrowserSplitWidthTransaction.Resize) -> Void
     /// A request to make one card the focused one.
     let onFocus: (UUID) -> Void
     let usesTransparentInnerSurface: (Member) -> Bool
@@ -101,6 +102,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             columns(containerWidth: proxy.size.width, cards: cards)
         }
         .padding(currentRowInsets)
+        .onChange(of: settledCards, initial: true) { _, cards in
+            if let cards { widthTransaction.synchronize(with: cards) }
+        }
         // Snap the lone-card top-section layout change once and glide on the
         // GPU so moving the address bar never resizes the page card, its
         // compositing group, or live web/Settings content on every frame.
@@ -278,7 +282,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                 commit: {
                     guard let committed = widthTransaction.commit() else { return }
                     onResizeCommit(committed)
-                }
+                },
+                begin: { widthTransaction.cancel() },
+                cancel: { widthTransaction.cancel() }
             )
             .offset(
                 x: layoutDirection.leadingOffset(
@@ -302,10 +308,9 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
+            if let settledCards { widthTransaction.synchronize(with: settledCards) }
             widthTransaction.resize(
-                dividerIndex: dividerIndex,
-                delta: delta,
-                containerWidth: containerWidth
+                dividerIndex: dividerIndex, delta: delta, containerWidth: containerWidth, gap: interCardGap
             )
         }
     }
@@ -416,13 +421,8 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
         )
     }
 
-    /// The live fractions, or equal columns while the transaction is still a
-    /// membership behind. Seeding runs on a change the row has already drawn.
     private var resolvedFractions: [Double] {
-        BrowserSplitColumnLayout.seedFractions(
-            persisted: widthTransaction.fractions,
-            memberCount: members.count
-        )
+        widthTransaction.shares(drawing: members.map(\.id), cards: settledCards)
     }
 
     private var resolvedPlaceholderIndex: Int? {
@@ -449,8 +449,8 @@ extension BrowserSplitColumnsView where Panel == EmptyView {
     init(
         members: [Member], focusedTabID: UUID?, frameInsets: EdgeInsets,
         accent: Color, placeholderIndex: Int?, liftedTabID: UUID?,
-        widthTransaction: Binding<BrowserSplitWidthTransaction>,
-        onResizeCommit: @escaping ([Double]) -> Void,
+        widthTransaction: Binding<BrowserSplitWidthTransaction>, settledCards: ShownCards? = nil,
+        onResizeCommit: @escaping (BrowserSplitWidthTransaction.Resize) -> Void,
         onFocus: @escaping (UUID) -> Void,
         usesTransparentInnerSurface: @escaping (Member) -> Bool,
         @ViewBuilder content: @escaping (Member, Bool) -> Content
@@ -458,7 +458,7 @@ extension BrowserSplitColumnsView where Panel == EmptyView {
         self.init(
             members: members, focusedTabID: focusedTabID, frameInsets: frameInsets,
             accent: accent, placeholderIndex: placeholderIndex, liftedTabID: liftedTabID,
-            widthTransaction: widthTransaction, onResizeCommit: onResizeCommit,
+            widthTransaction: widthTransaction, settledCards: settledCards, onResizeCommit: onResizeCommit,
             onFocus: onFocus, usesTransparentInnerSurface: usesTransparentInnerSurface,
             content: content, panel: nil, onPanelResizeCommit: { _ in },
             panelContent: { EmptyView() }

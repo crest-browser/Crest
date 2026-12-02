@@ -86,13 +86,6 @@ extension BrowserOnboardingFlow {
 
     // MARK: - Actions - Live setup
 
-    /// Starts the manual setup with setup, so the Spaces step and the preview
-    /// work from the first page.
-    func beginLiveSetup() {
-        guard manualSetup.draft == nil, state?.phase.isBusy != true else { return }
-        show(.manualSetup)
-    }
-
     /// Chooses `source` as the one browser to bring tabs from, reading it at
     /// once, or leaves it out when it is the one chosen.
     func chooseSource(_ source: BrowserInstalledImportSource) {
@@ -135,6 +128,7 @@ extension BrowserOnboardingFlow {
     /// what the person changed in the preview's tabs and folders, in Crest
     /// before it opens.
     func startBrowsing(
+        _ move: SetupFinishMove,
         progress: BrowserOnboardingProgressStore,
         spaceAccess: BrowserSpaceAccessController,
         carrying edits: BrowserSetupCopyEdits? = nil,
@@ -144,13 +138,12 @@ extension BrowserOnboardingFlow {
         let browser = self.browser
         let finish: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
-            show(.manualSetup)
             completeSetup(progress: progress, spaceAccess: spaceAccess) {
                 edits?.replay(into: browser)
                 onCompleted()
             }
         }
-        guard hasIncomingSpaces else {
+        guard move.importsFirst else {
             finish()
             return
         }

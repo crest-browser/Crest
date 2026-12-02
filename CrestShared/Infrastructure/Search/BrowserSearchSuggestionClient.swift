@@ -28,7 +28,7 @@ actor BrowserSearchSuggestionClient {
         self.session = session ?? URLSession(configuration: Self.sessionConfiguration)
     }
 
-    func suggestions(from address: URL) async throws -> [String] {
+    func response(from address: URL) async throws -> Data {
         var request = URLRequest(url: address)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -38,14 +38,14 @@ actor BrowserSearchSuggestionClient {
             (200...299).contains(response.statusCode),
             response.expectedContentLength <= 0
                 || response.expectedContentLength <= Self.maximumResponseByteCount
-        else { return [] }
+        else { return Data() }
 
         var data = Data()
         data.reserveCapacity(min(Self.maximumResponseByteCount, 8 * 1_024))
         for try await byte in bytes {
-            guard data.count < Self.maximumResponseByteCount else { return [] }
+            guard data.count < Self.maximumResponseByteCount else { return Data() }
             data.append(byte)
         }
-        return BrowserSearchSuggestionResponseParser.suggestions(from: data)
+        return data
     }
 }

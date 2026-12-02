@@ -22,7 +22,13 @@ public sealed record SelectionPreview(Guid WorkspaceId, Guid SpaceId, IReadOnlyL
             var session = workspace.AcceptedSession;
             space = session.Viewed(session.KnownSpace(SpaceId));
         }
-        var resolved = BrowserTabCollection.Restore(space).Preview(TabIds, FolderIds);
+        return Answer(space, TabIds, FolderIds);
+    }
+
+    /// What picking `tabIds` and `folderIds` holds in `space`, as its sidebar
+    /// shows it.
+    internal static SelectedTabs Answer(SpaceState space, IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds) {
+        var resolved = BrowserTabCollection.Restore(space).Preview(tabIds, folderIds);
         var positions = space.Sidebar.Positions();
         int Place(Guid id) => positions.GetValueOrDefault(id, int.MaxValue);
         SelectedRoot[] roots = [.. resolved.Roots.Select(root => new SelectedRoot(root.Id, root.Kind))];

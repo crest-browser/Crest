@@ -78,4 +78,33 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(EngineKind.Chromium, CreatedOn(chosen, chromiumBinding, webKitBinding));
     }
 
+    [Fact]
+    public void AShownPageWithoutAnEngineForProtectedMediaReportsUnplayableOncePerDocument() {
+        var (app, chromium, _, _, _, page, workspace, _, space, tab) = ChromiumPage(webKitPlays: false);
+        using var disposal = app;
+        var url = TabUrl(app, workspace, space, tab);
+
+        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
+        Assert.Equal(new ProtectedMediaUnplayable(page, KeySystem.Widevine),
+            Assert.Single(app.Drain().OfType<ProtectedMediaUnplayable>()));
+
+        // A second report for the same document yields nothing.
+        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
+        Assert.Empty(app.Drain().OfType<ProtectedMediaUnplayable>());
+
+        // A new committed document can yield it again.
+        app.Report(chromium, new NavigationCommitted(page, "https://video.example.com/watch", SameDocument: false));
+        app.Drain();
+        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.PlayReady));
+        Assert.Equal(new ProtectedMediaUnplayable(page, KeySystem.PlayReady),
+            Assert.Single(app.Drain().OfType<ProtectedMediaUnplayable>()));
+
+        // An explicit site engine choice suppresses the change.
+        app.Send(new ChooseSiteEngine(space, new WebAddress(url).Origin!, EngineKind.Chromium));
+        app.Report(chromium, new NavigationCommitted(page, url, SameDocument: false));
+        app.Drain();
+        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
+        Assert.Empty(app.Drain().OfType<ProtectedMediaUnplayable>());
+    }
+
 }

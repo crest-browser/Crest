@@ -105,10 +105,9 @@ internal sealed class EngineDownloadStage {
         if (download.ApprovalToken == reported.ApprovalToken) return;
         engineDownloads.SettleApproval(download, turn.Changes);
         download.ApprovalToken = reported.ApprovalToken;
-        var prompt = engineDownloads.Ids.Next();
-        engineDownloads.WaitingPrompts[prompt] = new(download, EngineDownloadQuestion.Approval);
-        turn.Changes.Publish(new DownloadApprovalAsked(prompt, download.DownloadId, engineDownloads.SpaceOf(reported),
-            DownloadFilename.Safe(reported.Filename), download.Reasons, DownloadWarning.Of(warning), download.SourceHost));
+        var asked = new DownloadApprovalAsked(engineDownloads.Ids.Next(), download.DownloadId, engineDownloads.SpaceOf(reported),
+            DownloadFilename.Safe(reported.Filename), download.Reasons, DownloadWarning.Of(warning), download.SourceHost);
+        engineDownloads.AskApproval(download, EngineDownloadQuestion.Approval, DownloadApprovalSurface.Keeping, asked, reported, turn.Changes);
     }
 
     #endregion

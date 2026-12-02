@@ -1,8 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// <summary>The gradient each of a palette's colors runs on into, by the color's
+/// The gradient each of a palette's colors runs on into, by the color's
 /// index. A color past the end of <see cref="Slots"/>, or whose gradient has no
-/// colors, is plain. Equal to another that holds the same gradients.</summary>
+/// colors, is plain. Equal to another that holds the same gradients.
 public sealed record PaletteGradients(IReadOnlyList<BrandGradient> Slots) {
     #region Variables
 

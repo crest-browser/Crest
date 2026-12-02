@@ -1,17 +1,15 @@
 import SwiftUI
 
-/// Setup on iPhone and iPad. The core holds the step, the manual setup, and
-/// what finishing does. The welcome, the look and the manual setup are one
-/// screen of steps beside a live preview; the tour of Crest's features and
-/// bringing tabs in on a Mac have pages of their own.
+/// Setup on iPhone and iPad, following the core's walk from the welcome
+/// to the live preview and the hand-over into Crest.
 struct MobileBrowserOnboardingView: View {
+    // MARK: - Variables
+
     let request: BrowserOnboardingRequest
     let browser: BrowserStore
     @Bindable var cloudSync: BrowserCloudSyncController
     @Bindable var progress: BrowserOnboardingProgressStore
     @Bindable var coordinator: BrowserOnboardingCoordinator
-    let tutorialPersonalSpace: SpaceModel
-    let tutorialWorkSpace: SpaceModel
     let spaceAccess: BrowserSpaceAccessController
     let didOpenGettingStarted: (BrowserTabRuntimeAssignment) -> Void
 
@@ -24,8 +22,6 @@ struct MobileBrowserOnboardingView: View {
     @State private var cloudWait = BrowserOnboardingCloudWait()
     @State private var errorMessage: String?
     @State private var completionTask: Task<Void, Never>?
-    /// The step shown while finishing, which stays as the sheet goes.
-    @State private var finishingStep: SetupStep?
     /// Whether setup finished and its copy of Crest grows to fill the screen
     /// before Crest shows in its place.
     @State private var isTakingOver = false
@@ -33,77 +29,8 @@ struct MobileBrowserOnboardingView: View {
     /// Crest takes once setup finishes.
     @State private var carriedEdits: BrowserSetupCopyEdits?
 
-    init(
-        request: BrowserOnboardingRequest,
-        browser: BrowserStore,
-        cloudSync: BrowserCloudSyncController,
-        progress: BrowserOnboardingProgressStore,
-        coordinator: BrowserOnboardingCoordinator,
-        spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
-        didOpenGettingStarted: @escaping (BrowserTabRuntimeAssignment) -> Void = { _ in },
-        tutorialPersonalSpace: SpaceModel =
-            MobileOnboardingPreviewFixtures.tutorialPersonalSpace,
-        tutorialWorkSpace: SpaceModel =
-            MobileOnboardingPreviewFixtures.tutorialWorkSpace
-    ) {
-        self.request = request
-        self.browser = browser
-        self.cloudSync = cloudSync
-        self.progress = progress
-        self.coordinator = coordinator
-        self.didOpenGettingStarted = didOpenGettingStarted
-        self.spaceAccess = spaceAccess
-        self.tutorialPersonalSpace = tutorialPersonalSpace
-        self.tutorialWorkSpace = tutorialWorkSpace
-        _setup = State(initialValue: BrowserManualSetupModel(core: browser.core))
-    }
-
     /// Setup as the core holds it, or nil before it opens.
     private var flow: SetupFlowState? { browser.core.state.setupFlow }
-
-    private var step: SetupStep { finishingStep ?? flow?.step ?? request.entryPoint.firstStep }
-
-    var body: some View {
-        ZStack {
-            // Crest's paper, which setup draws on too. Clear as setup hands
-            // over, so Crest shows through as the steps slide away.
-            BrowserSetupPaper()
-                .ignoresSafeArea()
-                .opacity(isTakingOver ? 0 : 1)
-
-            if showsSetup {
-                setupView
-            } else {
-                MobileOnboardingCurrentPage(context: pageContext)
-                    .browserSetupPaperContent()
-                    .transition(.opacity)
-            }
-        }
-        .crestFieldSurfaceRole(.brand)
-        .modifier(lifecycleModifier)
-        .task { await cloudWait.run() }
-        .disabled(completionTask != nil)
-        .onDisappear { completionTask?.cancel() }
-    }
-
-    /// Whether the step is one the setup screen draws: the welcome, the look
-    /// and the manual setup, which it shows as one screen of steps beside a
-    /// live preview.
-    private var showsSetup: Bool {
-        step == .welcome || step == .look || step == .manualSetup
-    }
-
-    private var setupView: some View {
-        MobileSetupView(
-            browser: browser, setup: setup, welcome: welcomeAction,
-            firstPath: request.entryPoint.firstStep == .manualSetup ? [.spaces] : [],
-            closes: !request.entryPoint.isGuided, errorMessage: errorMessage,
-            isFinishing: completionTask != nil || coordinator.isHandingOver,
-            isTakingOver: isTakingOver, setUpWithoutCloud: cloudWait.setUpWithoutCloud,
-            startBrowsing: startBrowsing,
-            prepareCrest: { coordinator.preparesBrowser = true },
-            openCrest: completeSetup, close: close)
-    }
 
     private var lifecycleModifier: MobileOnboardingLifecycleModifier {
         MobileOnboardingLifecycleModifier(
@@ -113,60 +40,70 @@ struct MobileBrowserOnboardingView: View {
         )
     }
 
-    private var pageContext: MobileOnboardingPageContext {
-        MobileOnboardingPageContext(
-            step: step,
-            previewWidth: previewWidth,
-            personalSpace: tutorialPersonalSpace,
-            workSpace: tutorialWorkSpace,
-            featureCloseTitle: featureCloseTitle,
-            featureCloseAction: featureCloseAction,
-            advance: advance,
-            close: close,
-            reviewFeatures: { move(to: .featureSpaces) }
-        )
-    }
-
     private var welcomeAction: BrowserOnboardingWelcomeAction {
         BrowserOnboardingWelcomeAction(
             flow: flow, cloudPhase: cloudSync.phase, wait: cloudWait.stage, forcesSetup: progress.forcesSetup)
     }
 
-    private var featureCloseTitle: String? {
-        request.entryPoint == .firstRun ? nil : "Close"
+    // MARK: - Initializers
+
+    init(
+        request: BrowserOnboardingRequest,
+        browser: BrowserStore,
+        cloudSync: BrowserCloudSyncController,
+        progress: BrowserOnboardingProgressStore,
+        coordinator: BrowserOnboardingCoordinator,
+        spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
+        didOpenGettingStarted: @escaping (BrowserTabRuntimeAssignment) -> Void = { _ in }
+    ) {
+        self.request = request
+        self.browser = browser
+        self.cloudSync = cloudSync
+        self.progress = progress
+        self.coordinator = coordinator
+        self.didOpenGettingStarted = didOpenGettingStarted
+        self.spaceAccess = spaceAccess
+        _setup = State(initialValue: BrowserManualSetupModel(core: browser.core))
     }
 
-    private var featureCloseAction: (() -> Void)? {
-        guard request.entryPoint != .firstRun else { return nil }
-        return { close() }
+    // MARK: - Actions - Drawing
+
+    var body: some View {
+        ZStack {
+            // Crest's paper, which setup draws on too. Clear as setup hands
+            // over, so Crest shows through as the steps slide away.
+            BrowserSetupPaper()
+                .ignoresSafeArea()
+                .opacity(isTakingOver ? 0 : 1)
+
+            if let flow {
+                setupView(flow)
+            }
+        }
+        .crestFieldSurfaceRole(.brand)
+        .modifier(lifecycleModifier)
+        .task { await cloudWait.run() }
+        .disabled(completionTask != nil)
+        .onDisappear { completionTask?.cancel() }
     }
 
-    private var previewWidth: CGFloat {
-        horizontalSizeClass == .regular
-            ? MobileOnboardingLayout.regularPreviewWidth
-            : MobileOnboardingLayout.compactPreviewWidth
+    private func setupView(_ flow: SetupFlowState) -> some View {
+        MobileSetupView(
+            browser: browser, setup: setup, state: flow, welcome: welcomeAction, errorMessage: errorMessage,
+            isFinishing: completionTask != nil || coordinator.isHandingOver,
+            isTakingOver: isTakingOver, setUpWithoutCloud: cloudWait.setUpWithoutCloud,
+            startBrowsing: startBrowsing,
+            prepareCrest: { coordinator.preparesBrowser = true },
+            openCrest: completeSetup, close: close)
     }
+
+    // MARK: - Actions - Lifecycle
 
     /// Finishes setup with the manual setup applied, then makes `edits`,
     /// what the person changed in the preview's tabs and folders, in Crest.
     private func startBrowsing(_ edits: BrowserSetupCopyEdits?) {
-        if step != .manualSetup { move(to: .manualSetup) }
         carriedEdits = edits
         completeSetup()
-    }
-
-    /// Goes on to the step the core says follows this one.
-    private func advance() {
-        guard let next = flow?.nextStep else { return }
-        move(to: next)
-    }
-
-    private func move(to newStep: SetupStep) {
-        withAnimation(
-            CrestMotion.selection.unlessReducingMotion(reduceMotion)
-        ) {
-            _ = try? browser.core.send(ShowSetupStep(step: newStep))
-        }
     }
 
     private func reset(for request: BrowserOnboardingRequest) {
@@ -180,12 +117,8 @@ struct MobileBrowserOnboardingView: View {
     /// manual setup it kept, following Spaces changed meanwhile; a rerun
     /// starts it over.
     private func start(_ request: BrowserOnboardingRequest) {
-        finishingStep = nil
         isTakingOver = false
         _ = try? browser.core.send(StartSetup(workspaceID: browser.family.workspaceID, entry: request.entryPoint))
-        if request.entryPoint.firstStep != .importBrowser, setup.draft == nil {
-            _ = try? browser.core.send(ShowSetupStep(step: .manualSetup))
-        }
     }
 
     /// Finishes setup: the core applies the manual setup and completes setup
@@ -194,7 +127,6 @@ struct MobileBrowserOnboardingView: View {
     /// Crest comes up behind it if it has not already.
     private func completeSetup() {
         guard completionTask == nil else { return }
-        finishingStep = step
         completionTask = Task { @MainActor in
             try? await Task.sleep(for: MobileBrowserOnboardingMetrics.feedbackFrame)
             coordinator.preparesBrowser = true
@@ -221,7 +153,7 @@ extension MobileBrowserOnboardingView: BrowserSetupFinishReceiver {
         // so setup goes over a finished page rather than one still coming up.
         coordinator.isHandingOver = true
         if let guide { didOpenGettingStarted(guide) }
-        guard showsSetup, !reduceMotion else {
+        guard flow != nil, !reduceMotion else {
             finishPresentation()
             return
         }
@@ -255,12 +187,10 @@ extension MobileBrowserOnboardingView: BrowserSetupFinishReceiver {
     }
 
     func setupCancelled() {
-        finishingStep = nil
         errorMessage = String(localized: "Unlock your first Space to open Getting Started.")
     }
 
     func setupRefused(_ message: String) {
-        finishingStep = nil
         errorMessage = message
     }
 }
@@ -282,9 +212,7 @@ extension MobileBrowserOnboardingView: BrowserSetupFinishReceiver {
         browser: fixture.browser,
         cloudSync: fixture.cloudSync,
         progress: progress,
-        coordinator: fixture.onboardingCoordinator,
-        tutorialPersonalSpace: fixture.alternateSpace,
-        tutorialWorkSpace: fixture.space
+        coordinator: fixture.onboardingCoordinator
     )
 }
 

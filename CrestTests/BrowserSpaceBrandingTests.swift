@@ -38,6 +38,35 @@ final class BrowserSpaceBrandingTests: XCTestCase {
         XCTAssertEqual(restored.tabs.hoverFill, 0.5)
     }
 
+    func testAppearanceAdoptionKeepsTheOldDefaultsForRollback() throws {
+        let name = "crest-test-appearance-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: name)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        defaults.set(0.0, forKey: BrowserChromeAppearancePreference.borderWidthKey)
+        defaults.set(240.0, forKey: BrowserDeviceAppearanceStore.legacySidebarSlideDurationKey)
+        defaults.set(true, forKey: BrowserDeviceAppearanceStore.shortcutRevealKey)
+        defaults.set(false, forKey: SpacePageMotionPreference.key)
+        let store = BrowserDeviceAppearanceStore(defaults: defaults)
+        let core = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
+        let environment = BrowserLaunchEnvironment(values: [:], isXCTestRuntime: false)
+
+        store.adopt(into: core, environment: environment)
+        XCTAssertEqual(core.state.deviceAppearance.windowBorderWidth, 0)
+        XCTAssertEqual(core.state.deviceAppearance.sidebarSlideLength, 160)
+        XCTAssertTrue(core.state.deviceAppearance.revealsSidebarOnSpaceShortcut)
+        XCTAssertFalse(core.state.deviceAppearance.animatesSpacePages)
+
+        try core.send(SetAppearanceNumber(number: .windowBorderWidth, value: 6))
+        XCTAssertEqual(store.windowBorderWidth, 6)
+        XCTAssertEqual(defaults.double(forKey: BrowserChromeAppearancePreference.borderWidthKey), 0)
+        XCTAssertEqual(defaults.double(forKey: BrowserDeviceAppearanceStore.legacySidebarSlideDurationKey), 240)
+    }
+
     func testTabChoicesSavedBeforeTheSelectedTabStyleKeepTheirOwnAndTakeTheStandardStyle() throws {
         let name = "crest-test-appearance-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

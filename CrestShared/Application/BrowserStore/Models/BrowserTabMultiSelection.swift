@@ -66,6 +66,8 @@ final class BrowserTabMultiSelection {
         set { publish(newValue, into: \.pinnedRejectionGenerationStorage, as: \.pinnedRejectionGeneration) }
     }
     @ObservationIgnored private var pinnedRejectionGenerationStorage = 0
+    /// User transitions invalidate actions captured by an earlier press.
+    @ObservationIgnored private(set) var interactionRevision = 0
     @ObservationIgnored private var rangeBase: Set<BrowserSelectionItemID>?
 
     // MARK: - Actions - Reading
@@ -86,6 +88,7 @@ final class BrowserTabMultiSelection {
         activeItem: BrowserSelectionItemID? = nil
     ) {
         guard let target = units.firstIndex(where: { $0.contains(id) }) else { return }
+        interactionRevision &+= 1
         focusedItem = units[target].first
         ownsKeyboardFocus = true
         if shift, anchorItem == nil, let activeItem, let active = units.first(where: { $0.contains(activeItem) }) {
@@ -112,6 +115,7 @@ final class BrowserTabMultiSelection {
     }
 
     func selectAll(units: [[BrowserSelectionItemID]]) {
+        interactionRevision &+= 1
         select(Set(units.flatMap { $0 }))
         anchorItem = units.first?.first
         focusedItem = units.last?.first
@@ -129,18 +133,17 @@ final class BrowserTabMultiSelection {
     /// that changed under the selection.
     func reconcile(units: [[BrowserSelectionItemID]]) {
         let available = Set(units.flatMap { $0 })
-        var next = members.members.intersection(available)
-        rangeBase = rangeBase.map { $0.intersection(available) }
+        func reconciled(_ items: Set<BrowserSelectionItemID>) -> Set<BrowserSelectionItemID> {
+            Set(units.lazy.filter { items.isSuperset(of: $0) }.joined())
+        }
+        rangeBase = rangeBase.map(reconciled)
         if let anchorItem, !available.contains(anchorItem) { self.anchorItem = nil }
         if let focusedItem, !available.contains(focusedItem) { self.focusedItem = nil }
-        // A changed group is never partially selected after a live update.
-        for unit in units where !next.isDisjoint(with: unit) {
-            if !Set(unit).isSubset(of: next) { next.subtract(unit) }
-        }
-        select(next)
+        select(reconciled(members.members))
     }
 
     func clear() {
+        interactionRevision &+= 1
         select([])
         anchorItem = nil
         focusedItem = nil
@@ -149,20 +152,16 @@ final class BrowserTabMultiSelection {
         ownsKeyboardFocus = false
     }
 
-    /// Lets go of the pinned tabs a drag would carry with other tabs or
-    /// folders, which move apart, and shakes them; answers the items the drag
-    /// still carries, or the capture unchanged when it holds no such pins.
-    func releasePinnedTabs(from captured: BrowserCapturedSelection) -> [BrowserSelectionItemID]? {
-        let pins = Set(captured.members.filter { $0.placement == .pinned }.map(\.id))
-        guard !pins.isEmpty, pins.count < captured.ids.count || captured.hasFolders else { return nil }
+    /// Lets go of the pins the core left behind, and shakes them.
+    func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID]) {
+        let pins = Set(ids)
+        interactionRevision &+= 1
         rejectedPinnedIDs = pins
         pinnedRejectionGeneration &+= 1
         select(members.members.subtracting(pins.map(BrowserSelectionItemID.tab)))
         rangeBase = nil
-        let remaining = captured.ids.filter { !pins.contains($0) }
         if let anchorID, pins.contains(anchorID) { anchorItem = remaining.first.map(BrowserSelectionItemID.tab) }
         if let focusedID, pins.contains(focusedID) { focusedItem = remaining.first.map(BrowserSelectionItemID.tab) }
-        return captured.rootItems.filter { $0.tabID.map(pins.contains) != true }
     }
 
     func click(_ id: UUID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false) {

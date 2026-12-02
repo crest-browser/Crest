@@ -9,7 +9,6 @@ struct BrowserSetupBringPage: View {
     // MARK: - Variables
 
     let flow: BrowserOnboardingFlow
-    let open: () -> Void
 
     // MARK: - Actions - Drawing
 
@@ -74,7 +73,11 @@ struct BrowserSetupBringPage: View {
             .accessibilityValue(Text(isChosen ? "On" : "Off"))
             .accessibilityIdentifier("setup-source-\(source.application.name)")
             Button {
-                if isReady { open() } else { flow.chooseSource(source) }
+                if isReady {
+                    flow.show(.setupSourcePlace(SetupSourcePlace(source: source.application)))
+                } else {
+                    flow.chooseSource(source)
+                }
             } label: {
                 HStack(spacing: CrestSpacing.medium) {
                     Image(nsImage: source.icon)

@@ -4,6 +4,17 @@ struct BrowserAddressPresentation: Equatable {
     let domain: String
     let route: String?
 
+    /// A host-only surface must reject the core's raw-spelling fallback.
+    static func publishedHost(_ lines: AddressLines?, spelling: String?) -> String? {
+        guard let lines, lines.domain != spelling else { return nil }
+        return lines.domain
+    }
+
+    init(_ lines: AddressLines) {
+        domain = lines.domain
+        route = lines.route
+    }
+
     init(_ text: String) {
         guard !text.isEmpty,
             let components = URLComponents(string: text),

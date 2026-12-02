@@ -9,8 +9,8 @@ import SwiftUI
 /// anything before a search has been asked for. An engine that counts its
 /// matches has them shown as "3 of 12" in either spelling.
 struct BrowserFindMatchStatus: View {
-    let state: BrowserFindMatchState
-    var matches: BrowserFindMatches?
+    let state: FindBarStatus
+    var matches: FindBarCount?
     let metrics: BrowserFindBarMetrics
 
     @ViewBuilder
@@ -27,14 +27,14 @@ struct BrowserFindMatchStatus: View {
     @ViewBuilder
     private var spelledOut: some View {
         if let counted {
-            Text("\(counted.active) of \(counted.total)")
+            Text(matchPosition(.matchPosition, counted))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(
                     minWidth: metrics.matchStatusWidth,
                     alignment: .trailing
                 )
-                .accessibilityLabel(Text("Match \(counted.active) of \(counted.total)"))
+                .accessibilityLabel(Text(matchPosition(.matchPositionSpoken, counted)))
                 .accessibilityIdentifier("find-result")
         } else if let label = state.label {
             Text(label)
@@ -53,7 +53,7 @@ struct BrowserFindMatchStatus: View {
     @ViewBuilder
     private var drawn: some View {
         if let counted {
-            Text("\(counted.active)/\(counted.total)")
+            Text("\(counted.ordinal)/\(counted.total)")
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -62,7 +62,7 @@ struct BrowserFindMatchStatus: View {
                     width: metrics.matchStatusWidth,
                     height: metrics.barHeight
                 )
-                .accessibilityLabel(Text("Match \(counted.active) of \(counted.total)"))
+                .accessibilityLabel(Text(matchPosition(.matchPositionSpoken, counted)))
                 .accessibilityIdentifier("find-result")
         } else if let label = state.label {
             symbol
@@ -76,8 +76,12 @@ struct BrowserFindMatchStatus: View {
     }
 
     /// The counts, only for a search that found something.
-    private var counted: BrowserFindMatches? {
-        state == .found ? matches : nil
+    private var counted: FindBarCount? {
+        matches
+    }
+
+    private func matchPosition(_ label: FindLabel, _ count: FindBarCount) -> String {
+        (try? label.localizedText(first: count.ordinal, second: count.total)) ?? ""
     }
 
     @ViewBuilder
@@ -109,13 +113,13 @@ struct BrowserFindMatchStatus: View {
                 BrowserFindMatchStatus(state: .searching, metrics: .pointer)
                 BrowserFindMatchStatus(state: .found, metrics: .pointer)
                 BrowserFindMatchStatus(
-                    state: .found, matches: BrowserFindMatches(active: 3, total: 12), metrics: .pointer)
-                BrowserFindMatchStatus(state: .notFound, metrics: .pointer)
+                    state: .found, matches: FindBarCount(ordinal: 3, total: 12), metrics: .pointer)
+                BrowserFindMatchStatus(state: .noMatch, metrics: .pointer)
             }
             HStack {
                 BrowserFindMatchStatus(state: .searching, metrics: .touch)
                 BrowserFindMatchStatus(state: .found, metrics: .touch)
-                BrowserFindMatchStatus(state: .notFound, metrics: .touch)
+                BrowserFindMatchStatus(state: .noMatch, metrics: .touch)
             }
         }.padding()
     }

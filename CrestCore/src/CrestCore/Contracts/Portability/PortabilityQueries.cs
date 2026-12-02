@@ -8,6 +8,9 @@ public sealed record ExportedDocument(byte[] Contents, ExportFormat Format);
 /// meets them there.
 public sealed record ImportData(IReadOnlyList<ImportProfile> Profiles, IReadOnlyList<ImportPasswordStore> PasswordStores);
 
+/// A profile offered for import from a known installation. Its files stay in the core.
+public sealed record InstalledImportProfile(string Id, string Name);
+
 /// A profile's store of saved passwords: `Id`, the name the browser keeps the
 /// profile under, the `ProfileName` the person gave it, and the store's path.
 public sealed record ImportPasswordStore(string Id, string ProfileName, string Path);

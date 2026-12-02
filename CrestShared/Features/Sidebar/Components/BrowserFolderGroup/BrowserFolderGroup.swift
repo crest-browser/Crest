@@ -47,24 +47,27 @@ struct BrowserFolderGroup: View {
     @State private var iconRequest: BrowserFolderRuntimeAssignment?
     @State private var colorRequest: BrowserFolderRuntimeAssignment?
     @State private var deletionRequest: BrowserFolderRuntimeAssignment?
-    #if os(macOS)
-        private var collapsedTabVisibility: BrowserCollapsedFolderTabVisibilityState {
-            get { collapsedVisibilityOwner.state }
-            nonmutating set { collapsedVisibilityOwner.state = newValue }
-        }
+    private var collapsedTabVisibility: BrowserCollapsedFolderTabVisibilityState {
+        get { collapsedVisibilityOwner.state }
+        nonmutating set { collapsedVisibilityOwner.state = newValue }
+    }
 
-        private var collapsedVisibilityOwner: BrowserSidebarFolderVisibility {
-            sidebarInteraction.collapsedFolderVisibility(
-                for: BrowserFolderRuntimeAssignment(
-                    folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID))
-        }
-    #else
-        @State private var collapsedTabVisibility = BrowserCollapsedFolderTabVisibilityState()
-    #endif
+    private var collapsedVisibilityOwner: BrowserSidebarFolderVisibility {
+        sidebarInteraction.collapsedFolderVisibility(
+            for: BrowserFolderRuntimeAssignment(
+                folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID))
+    }
 
     /// Whether what the folder holds waits for its turn now.
     private var isHoldingContents: Bool {
-        holdsContents && !isDrawnAgain && !isVoiceOverEnabled && !isSwitchControlEnabled
+        holdsContents && !isReceivingLanding && !isDrawnAgain && !isVoiceOverEnabled && !isSwitchControlEnabled
+    }
+
+    private var isReceivingLanding: Bool {
+        sidebarInteraction.sidebarReorderState.holdsLandingHeight(
+            for: BrowserFolderRuntimeAssignment(
+                folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID)
+        )
     }
 
     private var configuration: BrowserFolderGroupConfiguration {
@@ -180,6 +183,9 @@ struct BrowserFolderGroup: View {
         )
         .onChange(of: configuration.folderRuntimeAssignment) { _, _ in
             clearUnavailableDeferredActions()
+        }
+        .onChange(of: isReceivingLanding, initial: true) { _, isReceivingLanding in
+            if isReceivingLanding { holdsContents = false }
         }
         .modifier(
             SidebarSpaceRoleCleanupModifier(

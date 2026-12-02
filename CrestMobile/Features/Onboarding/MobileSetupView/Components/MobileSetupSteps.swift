@@ -13,18 +13,16 @@ struct MobileSetupSteps: View {
 
     let browser: BrowserStore
     let setup: BrowserManualSetupModel
+    let state: SetupFlowState
     let welcome: BrowserOnboardingWelcomeAction
     /// Whether the steps fill the screen with no copy of Crest beside them.
     let standsAlone: Bool
-    /// Whether setup was opened for one step, so the welcome offers Cancel.
-    let closes: Bool
     let errorMessage: String?
     /// Whether setup is finishing, which holds every action.
     let isFinishing: Bool
     /// Whether setup is handing over to Crest, which slides steps standing
     /// alone away over it.
     let isTakingOver: Bool
-    @Binding var path: [BrowserSetupDestination]
     @Binding var shownSpaceID: UUID?
     let setUpWithoutCloud: () -> Void
     let startBrowsing: () -> Void
@@ -35,9 +33,6 @@ struct MobileSetupSteps: View {
     let close: () -> Void
 
     @State private var draftPreview = BrowserSetupDraftPreview()
-    /// Whether the last move went back, which the pages slide toward the
-    /// trailing edge.
-    @State private var isGoingBack = false
     /// The Space Preview shows, while it does.
     @State private var previewedSpace: BrowserSetupPreviewedSpace?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -47,21 +42,16 @@ struct MobileSetupSteps: View {
         draftPreview.preview(of: setup, in: browser)
     }
 
-    /// The order of the steps: Bring Tabs, which on this device points to a
-    /// Mac, then the person's first Space and any more, then the choices that
-    /// make Crest home.
-    private var walk: BrowserSetupWalk {
-        BrowserSetupWalk(imports: false)
-    }
+    private var isLanding: Bool { state.place == .setupWelcomePlace(SetupWelcomePlace()) }
 
     /// Whether the welcome waits on iCloud and offers no way past it yet.
-    private var isCheckingCloud: Bool { moves.isCheckingCloud(path) }
+    private var isCheckingCloud: Bool {
+        isLanding && welcome.waitsOnCloud && !welcome.offersSetupWithoutCloud
+    }
 
-    /// How the steps move, as on every platform.
-    private var moves: BrowserSetupStepMoves {
-        BrowserSetupStepMoves(
-            walk: walk, welcome: welcome, firstSpaceID: setup.spaces.first?.spaceID,
-            setUpWithoutCloud: setUpWithoutCloud)
+    private var welcomeOpener: ((SetupWalkChip) -> Void)? {
+        guard !isCheckingCloud else { return nil }
+        return openStep
     }
 
     /// Whether the welcome's buttons run the width of a phone.
@@ -71,9 +61,7 @@ struct MobileSetupSteps: View {
 
     /// The Space whose page is open now, which steps standing alone wear.
     private var openSpace: SetupDraftSpace? {
-        guard let current = path.last else { return nil }
-        if current == .yourSpace { return setup.spaces.first }
-        return current.spaceID.flatMap { setup.space($0) }
+        setup.space(state.walk.editedSpaceID)
     }
 
     /// The look the steps wear: the open Space's, when they stand alone.
@@ -85,7 +73,7 @@ struct MobileSetupSteps: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if path.isEmpty {
+            if isLanding {
                 landing
                     .transition(.opacity)
             } else {
@@ -128,7 +116,7 @@ struct MobileSetupSteps: View {
     private var landing: some View {
         if fillsWidth {
             MobileSetupPhoneLanding(
-                steps: walk.steps, welcome: welcome, errorMessage: errorMessage, open: welcomeOpener
+                walk: state.walk, welcome: welcome, errorMessage: errorMessage, open: welcomeOpener
             ) {
                 continueButton
             } other: {
@@ -139,7 +127,7 @@ struct MobileSetupSteps: View {
             // so it scrolls rather than hide the way in.
             GeometryReader { geometry in
                 ScrollView {
-                    BrowserSetupLanding(steps: walk.steps, welcome: welcome, open: welcomeOpener) {
+                    BrowserSetupLanding(walk: state.walk, welcome: welcome, open: welcomeOpener) {
                         otherWayIn
                     } forward: {
                         continueButton
@@ -162,31 +150,36 @@ struct MobileSetupSteps: View {
 
     /// The way in.
     private var continueButton: some View {
-        Button {
-            if welcome.waitsOnCloud { setUpWithoutCloud() }
-            go(to: .bring)
+        let offered = state.walk.forward
+        return Button {
+            guard !isCheckingCloud else { return }
+            leaveCloudWait()
+            press(offered)
         } label: {
             HStack(spacing: CrestSpacing.small) {
                 if isCheckingCloud { ProgressView() }
-                Text("Continue")
+                Text(offered.button.title)
             }
             .frame(maxWidth: fillsWidth ? .infinity : nil)
         }
         .buttonStyle(.crestPrimary)
-        .disabled(isCheckingCloud)
-        .accessibilityIdentifier(BrowserSetupAccessibilityID.continue)
+        .disabled(isCheckingCloud || !offered.isEnabled)
+        .accessibilityIdentifier(offered.button.accessibilityIdentifier)
     }
 
     /// What the welcome offers beside the way in: Cancel when setup was
     /// opened for one step, or Crest as iCloud brought it.
     @ViewBuilder
     private var otherWayIn: some View {
-        if closes {
-            Button(action: close) {
-                Text("Cancel").frame(maxWidth: fillsWidth ? .infinity : nil)
+        if let leading = state.walk.leading {
+            Button {
+                press(leading)
+            } label: {
+                Text(leading.button.title).frame(maxWidth: fillsWidth ? .infinity : nil)
             }
             .buttonStyle(.crestSecondary)
-            .accessibilityIdentifier(BrowserSetupAccessibilityID.cancel)
+            .disabled(!leading.isEnabled)
+            .accessibilityIdentifier(leading.button.accessibilityIdentifier)
         } else if welcome.opensCrest {
             Button(action: openCrest) {
                 Text("Start Browsing").frame(maxWidth: fillsWidth ? .infinity : nil)
@@ -209,9 +202,12 @@ struct MobileSetupSteps: View {
     /// The page under the chips and the buttons, its end clear of the
     /// buttons and of `bottomInset`, the screen's own room at the bottom.
     private func stepsLayers(bottomInset: CGFloat) -> some View {
-        ZStack {
-            BrowserSetupPageStack(path: path, isGoingBack: isGoingBack) { destination in
-                page(destination)
+        let pages = MobileSetupPages(
+            setup: setup, preview: { preview }, standsAlone: standsAlone, shownSpaceID: $shownSpaceID,
+            openSpace: openSpacePage, previewSpace: previewSpace, prepareCrest: prepareCrest)
+        return ZStack {
+            BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in
+                place?.drawn(by: pages)
             }
             .contentMargins(.top, MobileSetupStepsMetrics.headerBand, for: .scrollContent)
             .contentMargins(.bottom, MobileSetupStepsMetrics.footerBand + bottomInset, for: .scrollContent)
@@ -224,7 +220,7 @@ struct MobileSetupSteps: View {
             }
             .ignoresSafeArea(.container, edges: .bottom)
             VStack(spacing: 0) {
-                BrowserSetupStepChips(steps: walk.steps, current: path.first?.step, size: .compact, open: openStep)
+                BrowserSetupStepChips(chips: state.walk.chips, size: .compact, open: openStep)
                     .padding(.horizontal, MobileSetupStepsMetrics.headerInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: MobileSetupStepsMetrics.headerHeight)
@@ -233,47 +229,6 @@ struct MobileSetupSteps: View {
                 footer
             }
         }
-    }
-
-    @ViewBuilder
-    private func page(_ destination: BrowserSetupDestination?) -> some View {
-        if let destination {
-            switch destination.kind {
-            case .bring, .source:
-                MobileSetupBringPage()
-            case .yourSpace:
-                if let space = setup.spaces.first {
-                    spacePage(space, title: "Your Space")
-                }
-            case .spaces:
-                BrowserSetupSpacesPage(preview: preview, setup: setup) { spaceID in
-                    shownSpaceID = spaceID
-                    go(to: .space(spaceID))
-                }
-            case .space:
-                if let space = setup.space(destination.spaceID) {
-                    spacePage(space, title: nil)
-                }
-            case .home:
-                BrowserSetupHomePage(core: setup.core)
-                    .task {
-                        // Once the page has come on, Crest comes up behind setup.
-                        try? await Task.sleep(for: MobileSetupStepsMetrics.prepareDelay)
-                        if !Task.isCancelled { prepareCrest() }
-                    }
-            }
-        }
-    }
-
-    /// A Space's page, showing the Space large above its name, with Preview
-    /// beside it, where no copy of Crest shows it.
-    private func spacePage(_ space: SetupDraftSpace, title: LocalizedStringResource?) -> some View {
-        BrowserSetupSpacePage(
-            editor: BrowserSetupSpaceEditor(setup: setup, spaceID: space.spaceID), spaceID: space.spaceID,
-            title: title, icon: standsAlone ? BrowserSpaceIdentity(draft: space) : nil,
-            preview: standsAlone ? { previewedSpace = BrowserSetupPreviewedSpace(id: space.spaceID) } : nil
-        )
-        .onAppear { shownSpaceID = space.spaceID }
     }
 
     /// Back on the leading side, to the page before; the way on, on the
@@ -289,10 +244,11 @@ struct MobileSetupSteps: View {
             HStack(spacing: CrestSpacing.small) {
                 // Frosted glass under the quiet pill, so the page scrolling
                 // behind it doesn't show through its title.
-                Button("Back", systemImage: "chevron.left", action: goBack)
-                    .buttonStyle(.crestSecondary)
-                    .glassEffect(.regular, in: .capsule)
-                    .accessibilityIdentifier(BrowserSetupAccessibilityID.back)
+                if let leading = state.walk.leading {
+                    BrowserSetupWalkButton(offered: leading) { press(leading) }
+                        .buttonStyle(.crestSecondary)
+                        .glassEffect(.regular, in: .capsule)
+                }
                 Spacer(minLength: 0)
                 if isFinishing { ProgressView() }
                 forward
@@ -302,43 +258,57 @@ struct MobileSetupSteps: View {
         .padding(MobileSetupStepsMetrics.footerInset)
     }
 
-    /// The way on: on to the next step, back up from a page deeper in a
-    /// step, or into Crest.
-    @ViewBuilder
     private var forward: some View {
-        if let current = path.last {
-            if current.stepPage != nil {
-                Button("Done", action: goBack)
-                    .accessibilityIdentifier(BrowserSetupAccessibilityID.done)
-            } else if let next = walk.page(after: current) {
-                Button("Continue") { go(to: next, replacing: true) }
-                    .accessibilityIdentifier(BrowserSetupAccessibilityID.continue)
-            } else {
-                Button("Start Browsing", action: startBrowsing)
-                    .accessibilityIdentifier(BrowserSetupAccessibilityID.startBrowsing)
-            }
+        let offered = state.walk.forward
+        return BrowserSetupWalkButton(offered: offered) { press(offered) }
+    }
+
+    // MARK: - Actions - Walking
+
+    private func press(_ offered: SetupOfferedButton) {
+        guard offered.isEnabled, !isFinishing else { return }
+        offered.move.perform(on: self)
+    }
+
+    private func openStep(_ chip: SetupWalkChip) {
+        guard !isCheckingCloud, chip.open.place != state.place else { return }
+        leaveCloudWait()
+        show(chip.open)
+    }
+
+    private func openSpacePage(_ spaceID: UUID) {
+        show(ShowSetupPlace(place: .setupSpacePlace(SetupSpacePlace(spaceID: spaceID))))
+        if let editedSpaceID = browser.core.state.setupFlow?.walk.editedSpaceID {
+            shownSpaceID = editedSpaceID
         }
     }
 
-    // MARK: - Mutators
-
-    private func go(to destination: BrowserSetupDestination, replacing: Bool = false) {
-        moves.go(
-            to: destination, replacing: replacing, path: &path, isGoingBack: &isGoingBack, shownSpaceID: &shownSpaceID)
+    private func leaveCloudWait() {
+        if isLanding && welcome.waitsOnCloud { setUpWithoutCloud() }
     }
 
-    /// What the welcome's chips open, once nothing holds the way in.
-    private var welcomeOpener: ((BrowserSetupStep) -> Void)? {
-        guard !isCheckingCloud else { return nil }
-        return { step in openStep(step) }
+    private func show(_ intent: ShowSetupPlace) {
+        _ = try? browser.core.send(intent)
     }
 
-    private func openStep(_ step: BrowserSetupStep) {
-        moves.open(step, path: &path, isGoingBack: &isGoingBack, shownSpaceID: &shownSpaceID)
+    private func previewSpace(_ spaceID: UUID) {
+        previewedSpace = BrowserSetupPreviewedSpace(id: spaceID)
+    }
+}
+
+extension MobileSetupSteps: SetupMovePerformer {
+    // MARK: - Actions - Performing moves
+
+    func setupGoMove(_ value: SetupGoMove) {
+        show(value.show)
     }
 
-    private func goBack() {
-        moves.back(path: &path, isGoingBack: &isGoingBack)
+    func setupFinishMove(_ value: SetupFinishMove) {
+        startBrowsing()
+    }
+
+    func setupLeaveMove(_ value: SetupLeaveMove) {
+        close()
     }
 }
 

@@ -21,39 +21,30 @@ enum BrowserSidebarSelection {
             guard let access = interaction?.sidebarSpaceAccess, !access.isLocked(space) else { return [] }
         }
         var units: [[BrowserSelectionItemID]] = []
-        func unit(of row: SidebarRow) -> [BrowserSelectionItemID] {
-            row.kind.groupsTabs ? row.members.map(BrowserSelectionItemID.tab) : [.tab(row.id)]
-        }
-        func walk(_ list: SidebarListModel, keeping kept: Set<UUID>) {
-            for row in list.rows {
-                let tabIDs = row.kind.opensList ? space.tabIDs(inFolder: row.id) : row.members
-                guard !kept.isDisjoint(with: tabIDs) else { continue }
-                guard row.kind.opensList else {
-                    units.append(unit(of: row))
-                    continue
-                }
-                units.append([.folder(row.id)])
-                walk(space.sidebar.inside(row.id), keeping: kept)
-            }
-        }
-        func walk(_ list: SidebarListModel) {
-            for row in list.rows {
-                guard row.kind.opensList else {
-                    units.append(unit(of: row))
-                    continue
-                }
-                units.append([.folder(row.id)])
-                let inside = space.sidebar.inside(row.id)
-                guard space.folders.model(row.id)?.isCollapsed == true else {
-                    walk(inside)
-                    continue
-                }
-                let kept =
-                    interaction?.collapsedFolderVisibility(
+        func walk(_ list: SidebarListModel, keeping kept: Set<UUID>? = nil) {
+            for item in BrowserSidebarListItem.items(of: list, in: space, keeping: kept) {
+                switch item.content {
+                case .tab(let tab):
+                    units.append([.tab(tab.id)])
+                case .split(_, let members):
+                    units.append(members.map { .tab($0.id) })
+                case .folder(let folder):
+                    units.append([.folder(folder.id)])
+                    let state = interaction?.collapsedFolderVisibility(
                         for: BrowserFolderRuntimeAssignment(
-                            folderID: row.id, spaceID: space.id, profileID: space.profileID)
-                    ).state.keptTabIDs ?? []
-                if !kept.isEmpty { walk(inside, keeping: kept) }
+                            folderID: folder.id, spaceID: space.id, profileID: space.profileID)
+                    ).state
+                    let showsAll = BrowserFolderGroupConfiguration.showsAllContents(
+                        isCollapsed: folder.isCollapsed, inheritedKeptTabIDs: kept,
+                        isOpenInClosedFolder: state?.isOpenInClosedFolder == true)
+                    let inside = space.sidebar.inside(folder.id)
+                    if showsAll {
+                        walk(inside)
+                    } else {
+                        let restricted = kept ?? state?.keptTabIDs ?? []
+                        if !restricted.isEmpty { walk(inside, keeping: restricted) }
+                    }
+                }
             }
         }
         walk(space.pinSource.sidebar.section(.pinned))
@@ -73,11 +64,16 @@ enum BrowserSidebarSelection {
     /// `item`: the Space the window shows, and the picks the selection holds
     /// in sidebar order. Nil when the selection does not hold the item.
     static func capture(for item: BrowserSelectionItemID, in browser: BrowserStore) -> BrowserCapturedSelection? {
+        guard let items = picks(for: item, in: browser) else { return nil }
+        return capture(items, in: browser)
+    }
+
+    /// Takes the selected roots in the order the visible projection supplies.
+    static func picks(for item: BrowserSelectionItemID, in browser: BrowserStore) -> [BrowserSelectionItemID]? {
         let selection = browser.tabMultiSelection
         guard selection.contains(item) else { return nil }
         let items = itemUnits(in: browser).flatMap { $0 }.filter { selection.selectedItems.contains($0) }
-        guard items.contains(item) else { return nil }
-        return capture(items, in: browser)
+        return items.contains(item) ? items : nil
     }
 
     /// What `items`, picked in the Space the window shows, hold there, as the

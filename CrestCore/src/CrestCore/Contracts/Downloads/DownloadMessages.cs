@@ -61,6 +61,10 @@ public sealed record InvalidDownloadProgress() : Rejection;
 /// A progress sample's estimator state or clock reading is not valid.
 public sealed record InvalidDownloadSample() : Rejection;
 
+/// The destination answering the download prompt `PromptId` is not a full
+/// path to a file on this device, so the question keeps waiting.
+public sealed record InvalidDownloadDestination(Guid PromptId) : Rejection;
+
 /// A download's text field is empty or longer than its limit.
 public sealed record InvalidDownloadText(DownloadTextField Field) : Rejection;
 

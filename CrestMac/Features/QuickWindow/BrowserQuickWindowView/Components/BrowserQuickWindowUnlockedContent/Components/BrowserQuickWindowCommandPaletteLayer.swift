@@ -39,9 +39,9 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
                     selectedTabID: nil,
                     initialQuery: mode.initialQuery(over: model.address),
                     commands: commands,
+                    surface: .detached,
+                    pageID: model.page?.corePage.id,
                     isSourceAvailable: { _ in false },
-                    selectTab: { _, _ in false },
-                    openURL: { _, _, _ in false },
                     dismiss: chrome.dismissCommandPalette,
                     presentation: .dropping,
                     morphNamespace: morphNamespace,
@@ -51,6 +51,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
                     readPasteboard: BrowserPasteboardStringCache.currentString
                 )
                 .id(BrowserCommandPalettePresentationIdentity(mode: mode, space: space, source: nil))
+                .id(model.page?.corePage.id)
                 .transition(.browserCommandPaletteOverlay)
             }
         }
@@ -66,8 +67,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     /// so the palette offers none.
     private var commands: BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            commands: [],
-            perform: { _ in },
+            perform: { _ in false },
             switchSpace: moveToSpace,
             reopenArchivedTab: reopenArchivedTab,
             copy: copy
@@ -85,14 +85,16 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
         return true
     }
 
-    private func moveToSpace(_ id: UUID) {
-        guard let space = model.availableSpaceModels.first(where: { $0.id == id }) else { return }
+    private func moveToSpace(_ id: UUID) -> Bool {
+        guard let space = model.availableSpaceModels.first(where: { $0.id == id }) else { return false }
         model.selectSpace(BrowserSpaceRuntimeAssignment(space: space))
+        return true
     }
 
-    private func reopenArchivedTab(_ id: UUID) {
+    private func reopenArchivedTab(_ id: UUID) -> Bool {
         model.browser.restoreArchivedTab(id)
         openBrowserWindow()
+        return true
     }
 
     private func copy(_ text: String) {

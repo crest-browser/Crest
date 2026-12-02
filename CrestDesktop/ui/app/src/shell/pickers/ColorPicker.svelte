@@ -1,78 +1,55 @@
-<script lang="ts" module>
-  import { type BrandColor, Tincture } from "@crest/contracts";
-
-  /** The Mac's folderDefault (Slate), the colour a folder or split wears until one is chosen. */
-  export const folderDefault: BrandColor = { red: 0.43, green: 0.48, blue: 0.54, alpha: 1 };
-
-  /** BrowserFolderColorPalette: Slate, then the core's tinctures. */
-  const colorChoices: readonly { readonly title: string; readonly value: BrandColor }[] = [
-    { title: "Slate", value: folderDefault },
-    ...["ink", "indigo", "ocean", "sky", "teal", "sage", "gold", "ember", "rose", "sand"].map((name) => {
-      const tincture = Tincture.named(name)!;
-      return { title: tincture.title, value: tincture.color };
-    }),
-  ];
-
-  function sameColor(left: BrandColor, right: BrandColor): boolean {
-    const near = (a: number, b: number) => Math.abs(a - b) < 0.004;
-    return near(left.red, right.red) && near(left.green, right.green) && near(left.blue, right.blue);
-  }
-
-  function hexOf(color: BrandColor): string {
-    return `#${[color.red, color.green, color.blue].map((part) => Math.round(part * 255).toString(16).padStart(2, "0")).join("")}`;
-  }
-
-  function colorOfHex(hex: string): BrandColor {
-    const value = Number.parseInt(hex.slice(1), 16);
-    return { red: ((value >> 16) & 255) / 255, green: ((value >> 8) & 255) / 255, blue: (value & 255) / 255, alpha: 1 };
-  }
-</script>
-
 <script lang="ts">
-  import { entranceScale, motion as tokens } from "@crest/design";
+    import { untrack } from "svelte";
 
-  import { css } from "../../branding";
-  import { presence } from "../../motion";
-  import SymbolIcon from "../../SymbolIcon.svelte";
+    import { PickerLabel } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
-  /**
-   * BrowserFolderColorPicker: the title, a reset beside it once a colour was
-   * chosen, the house colours as swatches six to a line, and the system's own
-   * colour picker for any other.
-   */
-  let { title, color, resetTitle, onChoose, onReset }: {
-    title: string;
-    color: BrandColor;
-    /** What the reset says, shown while a colour of the person's own is set. */
-    resetTitle: string | null;
-    onChoose: (color: BrandColor) => void;
-    onReset: () => void;
-  } = $props();
+    import { Presence } from "../../animation/Presence";
+    import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import { RovingFocus } from "../RovingFocus";
+    import { ColorPickerModel, type ColorPickerProps } from "./ColorPickerModel";
+    import { PopoverModel } from "./PopoverModel.svelte";
+
+    const props: ColorPickerProps = $props();
+    const model = new ColorPickerModel(untrack(() => props));
 </script>
 
 <div class="color-picker">
-  <div class="picker-header">
-    <span class="picker-title">{title}</span>
-    {#if resetTitle}
-      <button type="button" class="picker-reset" aria-label={resetTitle} title={resetTitle}
-        in:presence|global={{ pose: { opacity: 0, scale: entranceScale }, timing: tokens.collection }}
-        out:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: tokens.collection }} onclick={onReset}>
-        <SymbolIcon name="trash" size={14} />
-      </button>
-    {/if}
-  </div>
-  <div class="color-swatches" role="radiogroup" aria-label={title}>
-    {#each colorChoices as choice (choice.title)}
-      {@const chosen = sameColor(color, choice.value)}
-      <button type="button" role="radio" aria-checked={chosen} aria-label={choice.title}
-        title={choice.title} class={["color-swatch", chosen && "chosen"]} onclick={() => onChoose(choice.value)}>
-        <span style:background={css(choice.value)}></span>
-      </button>
-    {/each}
-  </div>
-  <div class="picker-divider"></div>
-  <label class="custom-color">
-    <span>Custom Color</span>
-    <input type="color" value={hexOf(color)} oninput={(event) => onChoose(colorOfHex(event.currentTarget.value))} />
-  </label>
+    <div class="picker-header">
+        <span class="picker-title">{props.title}</span>
+        {#if props.resetTitle}
+            <button
+                type="button"
+                class="picker-reset"
+                aria-label={props.resetTitle}
+                title={props.resetTitle}
+                transition:Presence.transition={PopoverModel.resetPresence}
+                onclick={() => model.reset()}
+            >
+                <SymbolIcon name="trash" role={glyphs.menu} />
+            </button>
+        {/if}
+    </div>
+    <div class="color-swatches" role="radiogroup" aria-label={props.title} {@attach RovingFocus.swatches.attach()}>
+        {#each ColorPickerModel.choices as choice (choice.title)}
+            {@const chosen = model.isChosen(choice.color)}
+            <button
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                aria-label={choice.title}
+                title={choice.title}
+                class={["color-swatch", chosen && "chosen"]}
+                onclick={() => model.choose(choice.color)}
+            >
+                <span style:background={BrandColorStyle.css(choice.color)}></span>
+            </button>
+        {/each}
+    </div>
+    <div class="picker-divider"></div>
+    <label class="custom-color">
+        <span>{PickerLabel.customColor.text}</span>
+        <input type="color" value={model.hex} oninput={(event) => model.chooseHex(event.currentTarget.value)} />
+    </label>
 </div>

@@ -14,7 +14,7 @@ public sealed record ClearedTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         var authority = app.Device.Workspace(WorkspaceId);
         var space = authority.Current.KnownSpace(SpaceId);
         var shown = authority.IssuingWindow(WindowId)?.Tab(space.Id);
-        return new(ClearCurrentTabs.Cleared(BrowserTabCollection.Restore(space), shown, KeepsShownTab));
+        return new(ClearCurrentTabs.Cleared(BrowserTabCollection.Restore(space).TabStates, shown, KeepsShownTab));
     }
 
     #endregion

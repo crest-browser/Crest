@@ -86,9 +86,7 @@ final class BrowserHTTPAuthenticationSession {
                 isSecureOrigin: isSecureOrigin,
                 previousFailureCount: challenge.previousFailureCount,
                 hasStoredCredential: stored != nil,
-                attemptedSameProtectionSpace: attemptedSameProtectionSpace,
-                proposedUsername: challenge.proposedUsername,
-                attemptedUsername: attemptedStoredCredential?.descriptor.username
+                attemptedSameProtectionSpace: attemptedSameProtectionSpace
             ))
         guard let plan else {
             authenticationFailed()
@@ -121,7 +119,7 @@ final class BrowserHTTPAuthenticationSession {
         let response = await prompt(
             BrowserHTTPAuthenticationPrompt(
                 descriptor: challenge.descriptor,
-                suggestedUsername: plan.suggestedUsername,
+                suggestedUsername: challenge.proposedUsername ?? rejectedCredential?.descriptor.username,
                 allowsSaving: plan.allowsSaving
             )
         )
@@ -130,13 +128,16 @@ final class BrowserHTTPAuthenticationSession {
             return .cancel
         }
 
+        let matchesRejectedAccount =
+            rejectedCredential.map {
+                $0.descriptor.username.utf16.elementsEqual(response.username.utf16)
+            } ?? false
         let saveDecision = try? CrestCore.answer(
             HttpAuthenticationSavePlan(
                 allowsCredentialSaving: allowsCredentialSaving,
                 isSecureOrigin: isSecureOrigin,
                 userRequestedSave: response.shouldSave,
-                submittedUsername: response.username,
-                rejectedUsername: rejectedCredential?.descriptor.username
+                matchesRejectedAccount: matchesRejectedAccount
             ))
         if saveDecision?.shouldSave == true {
             pendingSaveRequest = BrowserHTTPAuthenticationSaveRequest(

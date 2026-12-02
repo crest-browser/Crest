@@ -39,6 +39,15 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
     internal void Apply(Pages pages, Engine engine, PageTurn turn) {
+        // The shell handles these navigations with the initiating document.
+        // An empty target for one must never adopt the address as a search.
+        if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
+            Uri.TryCreate(Url, UriKind.Absolute, out var url) &&
+            UrlScheme.DispositionOf(url.Scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
+            AddressResolution.Held(Url, allowsInternalPages: true) is null) {
+            turn.Issue(engine, new RejectOfferedPage(OfferId));
+            return;
+        }
         var source = SourcePageId is { } sourceId && pages.Hosted(sourceId) is { } opener
             && ReferenceEquals(opener.Engine, engine) && opener.ProfileId == ProfileId
                 ? opener
@@ -103,7 +112,10 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             TransientPresentation.QuickWindow, openedByPage: true);
         pages.Add(page);
         turn.Changes.Publish(new PageOpened(page.State));
-        turn.Changes.Publish(new OfferedWindowAdopted(page.Id, source.Id, source.WorkspaceId, source.WindowId, space.Id, Url));
+        var adopted = new OfferedWindowAdopted(page.Id, source.Id, source.WorkspaceId, source.WindowId, space.Id, Url,
+            SourceIsQuickWindow: source.TabId is null && source.Transient?.PresentsOwnPopups == true);
+        if (pages.Device.Platform.Pages.TracksOfferedWindowHandoffs) page.WindowHandoff = new(adopted, pages.QuickWindowHandoffDeadline);
+        turn.Changes.Publish(adopted);
         turn.Issue(engine, new AdoptOfferedPage(page.Id, OfferId, page.ProfileId, workspace.IsPrivateBrowsing, source.WindowId));
         return true;
     }

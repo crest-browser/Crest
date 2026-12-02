@@ -25,15 +25,16 @@ remain the base contract.
 
 ## Code style
 
-The full style guide for C# and Swift is in
+The full style guide for C#, Swift and TypeScript is in
 [`references/library-style.md`](references/library-style.md). Apply it to every
 type you touch. The rules that matter most:
 
-- **Section layout.** Members of every type follow the same order in both
-  languages: Static Variables, Variables, Initializers (Constructors),
+- **Section layout.** Members of every type follow the same order in every
+  language: Static Variables, Variables, Initializers (Constructors),
   Abstract Methods, Actions grouped by purpose, Mutators. C# uses
-  `#region`, Swift uses `// MARK: -`. Large purposes move to
-  `Type.Purpose.cs` or `Type+Purpose.swift`.
+  `#region`, Swift uses `// MARK: -`, TypeScript uses `// #region`. Large
+  purposes move to `Type.Purpose.cs` or `Type+Purpose.swift`; in TypeScript
+  they become a second class the first one owns.
 - **Objects describe themselves.** A type owns its data and every behavior that
   depends on it. No sibling `*Codes`, `*Policy`, `*Rules`, `*Helper` or
   `*Utilities` types, and no extension files that switch over its kinds.
@@ -56,7 +57,8 @@ type you touch. The rules that matter most:
   pull request never carries a repository-wide reformatting pass.
 - **Formatters and builds.** Before finishing, run
   `Scripts/check-swift-format.sh` for Swift changes,
-  `Scripts/control-plane/lint-dotnet.sh` for CrestCore changes, and build the
+  `Scripts/control-plane/lint-dotnet.sh` for CrestCore changes, the desktop
+  interface's gates (below) for TypeScript and Svelte changes, and build the
   affected targets.
 
 ## Architecture
@@ -154,6 +156,18 @@ desktop feature follows the Mac's behavior, and its comments name the Mac
 type it matches. Where the platform differs, as with caption buttons or
 Windows Hello, it follows the platform.
 
+- **The core first.** A rule the Mac also needs belongs in CrestCore, which
+  publishes it as state or answers it as a query, with its titles, symbols
+  and intents. The interface owns only what depends on pixels, pointers,
+  time and the DOM. TypeScript that restates a core or Mac rule is a defect.
+- **Objects, not functions.** Behavior lives on classes laid out in
+  `// #region` sections, as in C#. No exported or module-level functions, no
+  helper modules, no `switch`, no `if … else if` chains and no string
+  unions: each case is an object that carries its own answer. Reactive
+  state is a class's `$state` and `$derived` fields in a `.svelte.ts` file.
+- **Components are thin.** A `.svelte` file is markup, style and bindings.
+  Its script declares props, the objects it constructs or receives, and
+  values derived from them; handlers call a method on an object.
 - **The core through the contract only.** The interface encodes intents and
   queries with the generated codec (`@crest/contracts`, which
   `CrestCore.Generator` writes; never edit it by hand) and applies the
@@ -170,14 +184,18 @@ Windows Hello, it follows the platform.
   `animatePose` in `motion.ts`, and something that grows in place starts at
   `entranceScale`. Icons are SF Symbol names mapped in `symbols.ts`: add a
   mapping, never import an icon into a view.
-- **Menus and popovers.** Every menu goes through `showContextMenu`, each
-  entry with its `icon` (a symbol, a folder's tinted symbol, or a Space's
-  identity), drawn in the window. Popovers use `shell/pickers/Popover.svelte`.
+- **Menus and popovers.** Every menu is the core's answer to a menu query,
+  shown through the window's `CoreMenuPresenter` on its one `MenuLayer`, each
+  row with the icon the core gives it (a symbol, a folder's tinted symbol, or
+  a Space's crest); the interface never builds a menu's rows. Popovers use
+  `shell/pickers/Popover.svelte`.
 - **Drag regions.** A layer laid over the window takes
   `-webkit-app-region: initial` and marks only what can be pressed
   `no-drag`, as "The window" in `CrestDesktop/README.md` explains.
-- **Validate** with `npm run typecheck` and `npm run build` in
-  `CrestDesktop/ui`.
+- **Validate** in `CrestDesktop/ui` with `npm run format:check`,
+  `npm run lint`, `npm run typecheck` and `npm run build`. The linter's
+  suppressions file lists the files not yet converted to these rules;
+  converting a file removes its entries, and no change adds one.
 
 ## Tests
 

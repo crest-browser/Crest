@@ -27,7 +27,10 @@ internal sealed partial class Device {
     /// Keeps the setup `revise` makes of the one in progress, and publishes it.
     /// Throws `Rejected` with `NoManualSetup` when none is in progress.
     internal void ReviseSetup(ChangeFeed changes, Func<SetupDraft, SetupDraft> revise) {
-        lock (gate) KeepSetup(revise(setupDraft ?? throw new Rejected(new NoManualSetup())), changes);
+        lock (gate) {
+            KeepSetup(revise(setupDraft ?? throw new Rejected(new NoManualSetup())), changes);
+            FollowWalk(changes);
+        }
     }
 
     /// Starts a setup of `session`'s Spaces over `workspaceId` in `look`, or

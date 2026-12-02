@@ -1,6 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// The border drawn around a crest.
+/// The border drawn around a crest. Plate-following borders declare their rings here; procedural borders
+/// (seal, laurel, sunburst, beaded) are computed through the generated visitor using the shared measures here.
+[HasVisitor]
 public sealed class CrestTrim {
     #region Types
 
@@ -11,23 +13,103 @@ public sealed class CrestTrim {
 
     #region Static Variables
 
-    public static readonly CrestTrim None = new(Kinds.None, "none", "None", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Shield = new(Kinds.Shield, "shield", "Shield", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Line = new(Kinds.Line, "line", "Line", CrestVocabulary.Studio);
-    public static readonly CrestTrim DoubleLine = new(Kinds.DoubleLine, "doubleLine", "Double Line", CrestVocabulary.Studio);
-    public static readonly CrestTrim Laurel = new(Kinds.Laurel, "laurel", "Laurel", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Sunburst = new(Kinds.Sunburst, "sunburst", "Sunburst", CrestVocabulary.Baseline, isCounted: true);
-    public static readonly CrestTrim DoubleRing = new(Kinds.DoubleRing, "doubleRing", "Double Ring", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Seal = new(Kinds.Seal, "seal", "Seal", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Beaded = new(Kinds.Beaded, "beaded", "Beaded", CrestVocabulary.Studio, isCounted: true);
+    /// The base border stroke width as a fraction of the icon size.
+    public const double LineWidthFraction = 0.032;
 
+    /// The narrowest base border stroke, in points.
+    public const double MinimumLineWidth = 0.75;
+
+    /// The seal border's scale relative to the plate.
+    public const double SealScale = 1.14;
+
+    /// The seal border's multiplier on the base line width.
+    public const double SealWeightMultiplier = 0.8;
+
+    /// The fewest scallops a seal border draws.
+    public const int MinimumSealDetail = 8;
+
+    /// The laurel wreath's height as a fraction of the icon size.
+    public const double LaurelHeightFraction = 0.5;
+
+    /// The horizontal gap between the two laurel branches as a fraction of the icon size.
+    public const double LaurelGapFraction = 0.26;
+
+    /// The trim weight above which the laurel draws heavier.
+    public const double LaurelBoldThreshold = 1.3;
+
+    /// The fewest rays or bead pairs a counted border draws.
+    public const int MinimumDetail = 6;
+
+    /// Where sunburst rays begin, as a fraction of the icon size.
+    public const double SunburstInnerRadius = 0.41;
+
+    /// Where sunburst ray tips reach, as a fraction of the icon size.
+    public const double SunburstOuterRadius = 0.5;
+
+    /// A sunburst ray's base thickness as a fraction of the gap between rays.
+    public const double SunburstThicknessFraction = 0.35;
+
+    /// The widest a sunburst ray's base can spread as a fraction of the step between rays.
+    public const double SunburstMaxSpread = 0.45;
+
+    /// The beaded border's ring radius as a fraction of the icon size.
+    public const double BeadedRingRadius = 0.455;
+
+    /// One bead's radius as a fraction of the icon size.
+    public const double BeadRadiusFraction = 0.018;
+
+    /// No border around the plate.
+    public static readonly CrestTrim None = new(kind: Kinds.None, name: "none", title: "None",
+        drawnSince: CrestVocabulary.Baseline);
+
+    /// A bold single outline following the plate's shape.
+    public static readonly CrestTrim Shield = new(kind: Kinds.Shield, name: "shield", title: "Shield",
+        drawnSince: CrestVocabulary.Baseline, rings: [new(Scale: 1.12, WeightMultiplier: 1.15)]);
+
+    /// A fine single outline following the plate's shape.
+    public static readonly CrestTrim Line = new(kind: Kinds.Line, name: "line", title: "Line",
+        drawnSince: CrestVocabulary.Studio, rings: [new(Scale: 1.1, WeightMultiplier: 0.8)]);
+
+    /// Two concentric outlines following the plate's shape.
+    public static readonly CrestTrim DoubleLine = new(kind: Kinds.DoubleLine, name: "doubleLine", title: "Double Line",
+        drawnSince: CrestVocabulary.Studio,
+        rings: [new(Scale: 1.09, WeightMultiplier: 0.8), new(Scale: 1.2, WeightMultiplier: 0.6)]);
+
+    /// A pair of laurel branches framing the plate.
+    public static readonly CrestTrim Laurel = new(kind: Kinds.Laurel, name: "laurel", title: "Laurel",
+        drawnSince: CrestVocabulary.Baseline);
+
+    /// Triangular rays radiating around the plate.
+    public static readonly CrestTrim Sunburst = new(kind: Kinds.Sunburst, name: "sunburst", title: "Sunburst",
+        drawnSince: CrestVocabulary.Baseline, isCounted: true);
+
+    /// Two concentric rings following the plate's shape.
+    public static readonly CrestTrim DoubleRing = new(kind: Kinds.DoubleRing, name: "doubleRing", title: "Double Ring",
+        drawnSince: CrestVocabulary.Baseline,
+        rings: [new(Scale: 1.09, WeightMultiplier: 0.8), new(Scale: 1.2, WeightMultiplier: 0.6)]);
+
+    /// A scalloped seal outline framing the plate.
+    public static readonly CrestTrim Seal = new(kind: Kinds.Seal, name: "seal", title: "Seal",
+        drawnSince: CrestVocabulary.Baseline);
+
+    /// A ring of circular beads surrounding the plate.
+    public static readonly CrestTrim Beaded = new(kind: Kinds.Beaded, name: "beaded", title: "Beaded",
+        drawnSince: CrestVocabulary.Studio, isCounted: true);
+
+    /// Every trim, in wire tag order.
     public static IReadOnlyList<CrestTrim> All { get; } = [None, Shield, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Seal, Beaded];
+
+    /// The borders More Customization offers, in the order its gallery shows them, as the Mac's `CrestTrim.offered`.
+    internal static IReadOnlyList<CrestTrim> Offered { get; } = [None, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Beaded];
 
     #endregion
 
     #region Variables
 
+    /// The member case tag for this border.
     public Kinds Kind { get; }
+
+    /// The stored and wire name of this border.
     public string Name { get; }
 
     /// The border's name in the gallery.
@@ -37,26 +119,31 @@ public sealed class CrestTrim {
     /// The first vocabulary that draws the border.
     public CrestVocabulary DrawnSince { get; }
 
-    /// Whether the border is made of repeated elements, and so reads the
-    /// crest's trim detail.
+    /// Whether the border is made of repeated elements, and so reads the crest's trim detail.
     public bool IsCounted { get; }
+
+    /// The plate-following rings this border draws, empty for borders that do not stroke the plate's outline.
+    public IReadOnlyList<CrestTrimRing> Rings { get; }
 
     #endregion
 
     #region Constructors
 
-    private CrestTrim(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false) {
+    private CrestTrim(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false,
+        IReadOnlyList<CrestTrimRing>? rings = null) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
         IsCounted = isCounted;
+        Rings = rings ?? [];
     }
 
     #endregion
 
     #region Actions - Lookup
 
+    /// The trim with stored name `name`, or null if none matches.
     public static CrestTrim? Named(string? name) => All.FirstOrDefault(trim => trim.Name == name);
 
     #endregion

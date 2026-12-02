@@ -1,109 +1,116 @@
 <script lang="ts">
-  import type { SpaceBranding } from "@crest/contracts";
+    import { motion } from "@crest/design";
 
-  import { BannerLayers } from "../../shell/SpaceBanner";
-  import type { SpaceFill } from "../../spaces/space-fills";
-  import { type CrestLayer, type CrestStep, crestLayers, layerFill, showsPattern } from "../../spaces/space-look";
-  import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
-  import SymbolIcon from "../../SymbolIcon.svelte";
-  import FillDot from "./FillDot.svelte";
-  import { colorName, sidebarRoles, sidebarTitles, wellFill, type WellRole } from "./space-appearance";
+    import { Presence } from "../../animation/Presence";
+    import { Timed } from "../../animation/Timed";
+    import { BannerLayers } from "../../shell/SpaceBanner";
+    import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { CrestLayerFill } from "./CrestLayerFill";
+    import FillDot from "./FillDot.svelte";
+    import type { SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
+    import type { SpaceWellFill } from "./SpaceWellFill";
+    import { StageModel } from "./StageModel.svelte";
 
-  /**
-   * BrowserCrestForgeStage: the Space's icon at 188 on its own sidebar field,
-   * shaded toward the trailing edge, its colors beside it, and while More
-   * Customization shows a crest, the crest's parts' colors under them, with
-   * Shuffle and Undo at the top. The stage reads dark whatever the Space.
-   */
-  let { branding, symbol, canUndo, onUndo, onShuffle, showsCrest, openWell, onWell, onStep }: {
-    branding: SpaceBranding;
-    symbol: string;
-    canUndo: boolean;
-    onUndo: () => void;
-    onShuffle: () => void;
-    showsCrest: boolean;
-    openWell: WellRole | null;
-    onWell: (role: WellRole, element: HTMLElement) => void;
-    onStep: (step: CrestStep) => void;
-  } = $props();
+    /**
+     * BrowserCrestForgeStage: the Space's icon at 188 on its own sidebar field,
+     * shaded toward the trailing edge, its colors beside it, and while More
+     * Customization shows a crest, the crest's parts' colors under them, with
+     * Shuffle and Undo at the top. The stage reads dark whatever the Space.
+     * Everything on it is drawn in the paint the core publishes with the Space.
+     */
+    let { editor, symbol }: { editor: SpaceAppearanceModel; symbol: string } = $props();
 
-  let stage: HTMLDivElement | undefined = $state();
-  let size = $state.raw({ width: 720, height: 284 });
-  $effect(() => {
-    const element = stage;
-    if (!element) return;
-    // The field fills the stage's whole box, its padding included.
-    const observer = new ResizeObserver(() => (size = { width: element.offsetWidth, height: element.offsetHeight }));
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
+    const stage = new StageModel();
+    const identityMotion = $derived(Timed.reducesMotion() ? { duration: 0 } : motion.styleChange);
 </script>
 
 <!-- BrowserCrestForgeSwatch: a 28-point circle of the fill over its title, which opens its color popover. -->
-{#snippet swatch(title: string, fill: SpaceFill, selected: boolean, onToggle: (element: HTMLElement) => void)}
-  {@const name = colorName(fill)}
-  <button type="button" class={`forge-swatch${selected ? " selected" : ""}`} title={name === "Gradient" ? title : name}
-    aria-label={title} {...{ "aria-description": name }} aria-expanded={selected}
-    onclick={(event) => onToggle(event.currentTarget)}>
-    <FillDot {fill} size={28} ring />
-    <span class="forge-swatch-title">{title}</span>
-  </button>
+{#snippet swatch(well: SpaceWellFill)}
+    {@const selected = editor.isOpen(well)}
+    <button
+        type="button"
+        class={["forge-swatch", selected && "selected"]}
+        title={well.title}
+        aria-label={well.title}
+        {...{ "aria-description": well.drawn?.label.title }}
+        aria-expanded={selected}
+        onclick={(event) => editor.toggleWell(well, event.currentTarget)}
+    >
+        {#if well.drawn}<FillDot fill={well.drawn} size={28} ring />{/if}
+        <span class="forge-swatch-title">{well.title}</span>
+    </button>
 {/snippet}
 
 <!--
   A crest part's swatch: its color, dimmed where the crest doesn't draw the
   part, when a press opens the step that adds it instead of a popover.
 -->
-{#snippet layerSwatch(layer: CrestLayer, selected: boolean, onToggle: (element: HTMLElement) => void)}
-  {@const fill = layerFill(branding, layer)}
-  {@const drawn = layer.draws(branding.crest)}
-  {@const name = colorName(fill)}
-  <button type="button" class={`forge-swatch${selected ? " selected" : ""}${drawn ? "" : " undrawn"}`}
-    title={drawn ? (name === "Gradient" ? layer.title : name) : layer.hint} aria-label={layer.title}
-    {...{ "aria-description": drawn ? name : layer.hint }}
-    aria-expanded={drawn ? selected : undefined} onclick={(event) => onToggle(event.currentTarget)}>
-    <FillDot {fill} size={28} ring />
-    <span class="forge-swatch-title">{layer.title}</span>
-  </button>
+{#snippet layerSwatch(layer: CrestLayerFill)}
+    {@const selected = editor.isOpen(layer)}
+    <button
+        type="button"
+        class={["forge-swatch", selected && "selected", !layer.isDrawn && "undrawn"]}
+        title={layer.isDrawn ? layer.title : layer.hint}
+        aria-label={layer.title}
+        {...{ "aria-description": layer.isDrawn ? layer.drawn?.label.title : layer.hint }}
+        aria-expanded={layer.isDrawn ? selected : undefined}
+        onclick={(event) => editor.pressLayer(layer, event.currentTarget)}
+    >
+        {#if layer.drawn}<FillDot fill={layer.drawn} size={28} ring />{/if}
+        <span class="forge-swatch-title">{layer.title}</span>
+    </button>
 {/snippet}
 
-<div bind:this={stage} class="forge-stage" data-testid="space-forge-stage">
-  <div class="forge-stage-field" aria-hidden="true">
-    <BannerLayers {branding} width={size.width} height={size.height} />
-    <div class="forge-stage-shade"></div>
-  </div>
-  <div class="forge-stage-mark" aria-label="Crest preview" role="img">
-    <SpaceIdentityIcon {symbol} {branding} size={188} />
-  </div>
-  <div class="forge-swatch-groups">
-    <div class="forge-swatch-group">
-      <h4>Colors</h4>
-      <div class="forge-swatches">
-        {#each sidebarRoles.filter((role) => role !== "pattern" || showsPattern(branding)) as role (role)}
-          {@render swatch(sidebarTitles[role], wellFill(role, branding), openWell === role, (element) => onWell(role, element))}
-        {/each}
-      </div>
+<div class="forge-stage" data-testid="space-forge-stage" {@attach (element) => stage.measure(element)}>
+    <div class="forge-stage-field" aria-hidden="true">
+        <BannerLayers branding={editor.look} paint={editor.paint} width={stage.size.width} height={stage.size.height} />
+        <div class="forge-stage-shade"></div>
     </div>
-    {#if showsCrest}
-      <div class="forge-swatch-group">
-        <h4>Crest</h4>
-        <div class="forge-swatches">
-          {#each crestLayers as layer (layer.slot)}
-            {@render layerSwatch(layer, openWell === layer.slot,
-              (element) => (layer.draws(branding.crest) ? onWell(layer.slot, element) : onStep(layer.step)))}
-          {/each}
+    <div class="forge-stage-mark" aria-label="Crest preview" role="img">
+        {#key editor.look.iconStyle.name + ":" + symbol}
+            <div
+                class="forge-stage-identity"
+                transition:Presence.transition={{ pose: { opacity: 0 }, timing: identityMotion }}
+            >
+                <SpaceIdentityIcon {symbol} branding={editor.look} paint={editor.paint} size={188} />
+            </div>
+        {/key}
+    </div>
+    <div class="forge-swatch-groups">
+        <div class="forge-swatch-group">
+            <h4>Colors</h4>
+            <div class="forge-swatches">
+                {#each editor.stageWells as well (well)}
+                    {@render swatch(well)}
+                {/each}
+            </div>
         </div>
-      </div>
-    {/if}
-  </div>
-  <div class="forge-tools">
-    <button type="button" class="forge-tool" data-testid="space-forge-shuffle" onclick={onShuffle}>
-      <SymbolIcon name="shuffle" size={12} strokeWidth={2} />
-      <span>Shuffle</span>
-    </button>
-    <button type="button" class="forge-tool" disabled={!canUndo} data-testid="space-forge-undo" onclick={onUndo}>
-      <SymbolIcon name="arrow.uturn.backward" size={12} strokeWidth={2} />
-      <span>Undo</span>
-    </button>
-  </div>
+        {#if editor.showsCrest}
+            <div class="forge-swatch-group">
+                <h4>Crest</h4>
+                <div class="forge-swatches">
+                    {#each editor.layers as layer (layer)}
+                        {@render layerSwatch(layer)}
+                    {/each}
+                </div>
+            </div>
+        {/if}
+    </div>
+    <div class="forge-tools">
+        <button type="button" class="forge-tool" data-testid="space-forge-shuffle" onclick={() => editor.shuffle()}>
+            <SymbolIcon name="shuffle" size={12} strokeWidth={2} />
+            <span>Shuffle</span>
+        </button>
+        <button
+            type="button"
+            class="forge-tool"
+            disabled={!editor.canUndo}
+            data-testid="space-forge-undo"
+            onclick={() => editor.undo()}
+        >
+            <SymbolIcon name="arrow.uturn.backward" size={12} strokeWidth={2} />
+            <span>Undo</span>
+        </button>
+    </div>
 </div>

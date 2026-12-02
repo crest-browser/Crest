@@ -21,19 +21,22 @@ public sealed record Navigate(Guid PageId, string Input) : PageIntent {
     /// Loads into page `pageId` the address `resolve` makes for what its Space
     /// searches with and whether its engine shows internal pages. A
     /// load to a site chosen for another registered engine moves the page
-    /// there, which loads it instead.
-    internal static void Load(Pages pages, PageTurn turn, Guid pageId, Func<SearchProvider, bool, string> resolve) {
+    /// there, which loads it instead. The palette can bind a fallback to this load.
+    internal static void Load(Pages pages, PageTurn turn, Guid pageId, Func<SearchProvider, bool, string> resolve,
+        AddressResolution? fallback = null) {
         var page = pages.Known(pageId);
         if (!page.Phase.HoldsEnginePage) throw new Rejected(new PageNotLoadable(page.Id));
         var space = pages.Hosting(pages.Device.Workspace(page.WorkspaceId), page.SpaceId);
         bool isPrivate = pages.Device.Workspace(page.WorkspaceId).Kind.IsPrivate;
         var url = resolve(pages.Device.SearchCatalog.For(space.Settings.BrowsingPreferences, isPrivate),
             page.Engine.Supports(EngineCapability.InternalPages));
+        fallback ??= pages.TakePaletteLoad(page, url);
         if (pages.Chosen(space, url) is { } chosen && !ReferenceEquals(chosen, page.Engine)) {
-            turn.Closing.Move(page, chosen, url, RehostReason.SiteChoice, remembersSite: false, turn);
+            turn.Closing.Move(page, chosen, url, RehostReason.SiteChoice, remembersSite: false, turn, fallback);
             return;
         }
         pages.Update(page, turn.Changes, () => page.Load(url));
+        if (fallback is not null) page.FallBackToHttp(fallback);
         turn.Issue(page.Engine, new LoadPage(page.Id, url));
     }
 

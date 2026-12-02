@@ -1,0 +1,156 @@
+<script lang="ts">
+    import { DesignGlyph } from "@crest/contracts";
+
+    import Sheet from "../shell/prompts/PromptSheet/Sheet.svelte";
+    import TitleBar from "../shell/TitleBar.svelte";
+    import SymbolIcon from "../SymbolIcon.svelte";
+    import type { SessionRecoveryModel } from "./SessionRecoveryModel.svelte";
+
+    /**
+     * What a launch whose core couldn't open its session shows, as the Mac's
+     * `BrowserSessionRecoveryView` (`SessionRecoveryModel`), under the
+     * window's own title bar.
+     */
+    let { recovery }: { recovery: SessionRecoveryModel } = $props();
+    let restoreButton: HTMLButtonElement | undefined = $state();
+</script>
+
+<div class="session-recovery" data-testid="session-recovery">
+    <TitleBar shell={recovery.shell} />
+    <main class="content" inert={recovery.confirmsRestore}>
+        <h1 class="title">
+            <SymbolIcon
+                name="externaldrive.badge.exclamationmark"
+                size={DesignGlyph.paletteFavicon.size}
+                strokeWidth={2}
+            />
+            <span>{recovery.title}</span>
+        </h1>
+        <p>{recovery.message}</p>
+        <p>{recovery.recoveryNote}</p>
+        {#if recovery.offersRestore}
+            <button
+                type="button"
+                class="recovery-button"
+                disabled={recovery.working}
+                bind:this={restoreButton}
+                data-testid="session-recovery-restore"
+                onclick={() => recovery.askToRestore()}
+            >
+                {recovery.restoreTitle}
+            </button>
+        {/if}
+        {#if recovery.recoveryError}
+            <p class="error">{recovery.recoveryError}</p>
+        {/if}
+        <button
+            type="button"
+            class="recovery-button prominent"
+            disabled={recovery.working}
+            data-testid="session-recovery-retry"
+            onclick={() => recovery.retry()}
+        >
+            {recovery.retryTitle}
+        </button>
+        <button type="button" class="recovery-button" onclick={() => recovery.showSavedFiles()}>
+            {recovery.showFilesTitle}
+        </button>
+    </main>
+    {#if recovery.confirmsRestore}
+        <div class="confirmation">
+            <Sheet
+                title={recovery.confirmTitle}
+                primary={recovery.restoreTitle}
+                secondary={recovery.cancelTitle}
+                focusSecondary
+                invoker={restoreButton}
+                onPrimary={() => void recovery.restore()}
+                onSecondary={() => recovery.cancelRestore()}
+                onEscape={() => recovery.cancelRestore()}
+            >
+                <p class="sheet-message">{recovery.confirmMessage}</p>
+            </Sheet>
+        </div>
+    {/if}
+</div>
+
+<style>
+    .session-recovery {
+        position: relative;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+        color: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+        font: var(--crest-type-body);
+    }
+
+    .content {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--crest-space-extraLarge);
+        width: min(calc(var(--crest-layout-session-recovery-width) + var(--crest-space-section) * 2), 100%);
+        box-sizing: border-box;
+        margin: 0 auto;
+        padding: var(--crest-space-section);
+        overflow: auto;
+        -webkit-app-region: no-drag;
+    }
+
+    .title {
+        display: flex;
+        align-items: center;
+        gap: var(--crest-space-small);
+        margin: 0;
+        font: var(--crest-type-lead);
+    }
+
+    p {
+        margin: 0;
+    }
+
+    .error {
+        color: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
+    }
+
+    .recovery-button {
+        min-height: var(--crest-menu-row-height);
+        padding-inline: var(--crest-space-medium);
+        border-radius: var(--crest-radius-compact);
+        background: color-mix(in srgb, currentColor calc(var(--crest-opacity-chrome-surface) * 100%), transparent);
+        color: inherit;
+        font: inherit;
+    }
+
+    .recovery-button.prominent {
+        background: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+        color: var(--crest-paper);
+    }
+
+    .recovery-button:hover:not(:disabled) {
+        box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--crest-divider);
+    }
+
+    .recovery-button:active:not(:disabled) {
+        box-shadow: inset 0 0 0 var(--crest-layout-focus-ring) var(--crest-divider);
+    }
+
+    .recovery-button:disabled {
+        opacity: var(--crest-opacity-disabled-control);
+    }
+
+    .confirmation {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        -webkit-app-region: no-drag;
+    }
+
+    @media (forced-colors: active) {
+        .recovery-button {
+            border: var(--crest-layout-hairline) solid ButtonText;
+        }
+    }
+</style>

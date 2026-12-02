@@ -8,13 +8,13 @@ namespace CrestCore.Contracts;
 public sealed class LinkPeekModifier {
     #region Static Variables
 
-    public static readonly LinkPeekModifier Option = new(name: "option", title: "Option (⌥)", clickTitle: "Option-click",
+    public static readonly LinkPeekModifier Option = new(name: "option", title: "Option (⌥)", keyTitle: "Alt", clickTitle: "Option-click",
         peekKey: ShortcutModifiers.Option, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: false);
-    public static readonly LinkPeekModifier Command = new(name: "command", title: "Command (⌘)", clickTitle: "Command-click",
+    public static readonly LinkPeekModifier Command = new(name: "command", title: "Command (⌘)", keyTitle: "Ctrl", clickTitle: "Command-click",
         peekKey: ShortcutModifiers.Command, newTabKey: ShortcutModifiers.Option, yieldsToNewTabKey: false);
     /// Shift also says which way a new tab opens, so Command-Shift-click
     /// still opens one.
-    public static readonly LinkPeekModifier Shift = new(name: "shift", title: "Shift (⇧)", clickTitle: "Shift-click",
+    public static readonly LinkPeekModifier Shift = new(name: "shift", title: "Shift (⇧)", keyTitle: "Shift", clickTitle: "Shift-click",
         peekKey: ShortcutModifiers.Shift, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: true);
 
     public static IReadOnlyList<LinkPeekModifier> All { get; } = [Option, Command, Shift];
@@ -28,6 +28,12 @@ public sealed class LinkPeekModifier {
     /// What the link settings call the modifier.
     [Localized]
     public string Title { get; }
+
+    /// What the link settings call the modifier on a keyboard whose keys are
+    /// Ctrl and Alt, as Windows' engine reads Command as Ctrl and Option as
+    /// Alt.
+    [Localized]
+    public string KeyTitle { get; }
 
     /// The click the link settings' guidance names.
     [Localized]
@@ -47,10 +53,11 @@ public sealed class LinkPeekModifier {
 
     #region Constructors
 
-    private LinkPeekModifier(string name, string title, string clickTitle, ShortcutModifiers peekKey, ShortcutModifiers newTabKey,
-        bool yieldsToNewTabKey) {
+    private LinkPeekModifier(string name, string title, string keyTitle, string clickTitle, ShortcutModifiers peekKey,
+        ShortcutModifiers newTabKey, bool yieldsToNewTabKey) {
         Name = name;
         Title = title;
+        KeyTitle = keyTitle;
         ClickTitle = clickTitle;
         PeekKey = peekKey;
         NewTabKey = newTabKey;

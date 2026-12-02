@@ -5,21 +5,19 @@ import SwiftUI
 /// full-screen page or after a Space shortcut, and the Dock icon, the custom
 /// icon's colors and the icons' appearance.
 struct BrowserPlatformLookAndFeelResetSection: View {
-    @AppStorage(SpacePageMotionPreference.key)
-    private var animatesSpacePages = SpacePageMotionPreference.defaultValue
-    @AppStorage(SidebarFullscreenRevealPreference.key, store: BrowserChromeAppearancePreference.defaults)
-    private var revealsSidebarInFullscreen = SidebarFullscreenRevealPreference.defaultValue
-    @AppStorage(SidebarSpaceShortcutRevealPreference.key, store: BrowserChromeAppearancePreference.defaults)
-    private var revealsSidebarOnSpaceShortcut = SidebarSpaceShortcutRevealPreference.defaultValue
+
+    var resetAppearance: (() -> Void)? = nil
 
     var body: some View {
-        BrowserLookAndFeelResetFooter {
-            animatesSpacePages = SpacePageMotionPreference.defaultValue
+        BrowserLookAndFeelResetFooter(resetAppearance: resetAppearance) {
+            BrowserDeviceAppearanceStore.shared.animatesSpacePages = SpacePageMotionPreference.defaultValue
             BrowserDeviceAppearanceStore.shared.sidebarRevealWidth = SidebarRevealWidthPreference.defaultValue
             BrowserDeviceAppearanceStore.shared.sidebarRevealDelay = SidebarRevealDelayPreference.defaultValue
             BrowserDeviceAppearanceStore.shared.sidebarSlideDuration = BrowserSidebarSlide.defaultValue
-            revealsSidebarInFullscreen = SidebarFullscreenRevealPreference.defaultValue
-            revealsSidebarOnSpaceShortcut = SidebarSpaceShortcutRevealPreference.defaultValue
+            BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen =
+                SidebarFullscreenRevealPreference.defaultValue
+            BrowserDeviceAppearanceStore.shared.revealsSidebarOnSpaceShortcut =
+                SidebarSpaceShortcutRevealPreference.defaultValue
             BrowserMacDockTile.shared.resetIcon()
             BrowserMacDockTile.shared.keep(.standard)
         }

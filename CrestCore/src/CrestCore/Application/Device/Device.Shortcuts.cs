@@ -55,6 +55,42 @@ internal sealed partial class Device {
     internal ShortcutsChanged Shortcuts(IReadOnlyList<ShortcutCommand> offered) =>
         new(shortcuts.Bindings(offered, platform), shortcuts.IsCustomized);
 
+    /// The binding for one `command` over `offered`, or null when `command` is
+    /// not offered. Takes the device lock.
+    internal ShortcutBinding? ShortcutBinding(ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered) {
+        lock (gate) return Shortcuts(offered).Bindings.FirstOrDefault(binding => binding.Command == command);
+    }
+
+    /// What pressing `keys` (shown to the person as `keysTitle`) for `command`
+    /// does: an immediate assign commit, a confirmation commit when another
+    /// offered command holds them, or a validation warning when the keys cannot
+    /// be bound on this platform.
+    internal ShortcutAssignment CheckShortcutAssignment(ShortcutCommand command, KeyCombination keys, string keysTitle,
+        IReadOnlyList<ShortcutCommand> offered) {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(keysTitle);
+        ArgumentNullException.ThrowIfNull(offered);
+        var invalidMessage = new SettingsLabelText(platform.HasCommandKey
+            ? SettingsLabel.InvalidShortcutWithCommand
+            : SettingsLabel.InvalidShortcutWithCtrl);
+        if (!platform.HasCommandKey && (keys.Modifiers & ShortcutModifiers.Control) != 0)
+            return new ShortcutAssignmentRejected(invalidMessage);
+        if (ShortcutChord.Usable(keys) is not { } chord) return new ShortcutAssignmentRejected(invalidMessage);
+        IReadOnlyList<ShortcutCommand> holders;
+        lock (gate) holders = shortcuts.Holders(chord, command, offered, platform);
+        if (holders.Count == 0)
+            return new ShortcutAssignmentAccepted(new SettingsImmediateCommit(new AssignShortcut(command, keys)));
+        var label = holders.Count == 1 ? SettingsLabel.ShortcutAssignedSingle : SettingsLabel.ShortcutAssignedMultiple;
+        string holderTitles = string.Join(", ", holders.Select(holder => holder.Title));
+        return new ShortcutAssignmentAccepted(new SettingsConfirmedCommit(
+            new SettingsLabelText(SettingsLabel.ShortcutAlreadyInUse),
+            new SettingsLabelPairText(label, keysTitle, holderTitles),
+            new SettingsLabelText(SettingsLabel.ReplaceExistingShortcut),
+            IsDestructive: false,
+            new ReassignShortcut(command, keys)));
+    }
+
     /// The chord `keys` spell, or `InvalidShortcut` for keys that can never be one.
     internal static ShortcutChord Chord(KeyCombination keys) =>
         ShortcutChord.Usable(keys) ?? throw new Rejected(new InvalidShortcut(keys));

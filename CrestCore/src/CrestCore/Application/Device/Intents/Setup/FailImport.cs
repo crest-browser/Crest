@@ -12,8 +12,8 @@ public sealed record FailImport(ImportSource Source, SetupFailureReason Reason, 
     internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         var failure = new SetupFailure(Reason, Source, Detail);
         return Reason.ReturnsToReview && flow.Review is not null
-            ? flow with { Step = SetupStep.Review, Phase = SetupPhase.Reviewing, Failure = failure }
-            : flow with { Step = SetupStep.ImportBrowser, Phase = SetupPhase.Idle, Source = null, Failure = failure };
+            ? flow with { Phase = SetupPhase.Reviewing, Failure = failure }
+            : flow with { Phase = SetupPhase.Idle, Source = null, Failure = failure };
     });
 
     #endregion

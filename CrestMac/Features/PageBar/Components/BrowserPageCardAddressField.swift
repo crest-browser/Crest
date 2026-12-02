@@ -41,6 +41,7 @@ struct BrowserPageCardAddressField: View {
             BrowserAddressContent(
                 text: .constant(address),
                 isEditing: .constant(false),
+                displayAddress: page?.live.displayAddress ?? tab?.displayAddress,
                 activate: activate,
                 editorAccessibilityLabel: "Page address",
                 editorAccessibilityIdentifier: "page-card-address",

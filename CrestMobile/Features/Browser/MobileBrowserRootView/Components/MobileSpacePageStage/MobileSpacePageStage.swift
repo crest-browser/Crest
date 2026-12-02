@@ -31,8 +31,7 @@ struct MobileSpacePageStage<Shown: View>: View {
 
     @Environment(\.spacePagerPresentation) private var presentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(SpacePageMotionPreference.key)
-    private var animatesSpacePages = SpacePageMotionPreference.defaultValue
+    private var animatesSpacePages: Bool { BrowserDeviceAppearanceStore.shared.animatesSpacePages }
     let model: MobileBrowserRootModel
     let adjoinsSidebar: Bool
     let usesBorderlessPageFrame: Bool

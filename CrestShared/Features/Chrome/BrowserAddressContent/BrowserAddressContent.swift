@@ -11,6 +11,7 @@ struct BrowserAddressContent: View {
 
     @Binding var text: String
     @Binding var isEditing: Bool
+    var displayAddress: AddressLines?
     var focusRequest = 0
     var activate: (() -> Void)?
     var longPressAction: (() -> Void)?
@@ -121,7 +122,9 @@ struct BrowserAddressContent: View {
     }
 
     private var addressSummary: some View {
-        let presentation = BrowserAddressPresentation(text)
+        let presentation =
+            (text.isEmpty ? nil : displayAddress).map(BrowserAddressPresentation.init)
+            ?? BrowserAddressPresentation(text)
 
         return Group {
             if let longPressAction {

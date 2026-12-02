@@ -40,13 +40,13 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     private var bottomSpace: CGFloat {
         isEnabled && !usesVirtualRowGeometry ? state.layout.bottomSpace(for: item.id) : 0
     }
-    private var hidesSource: Bool { isEnabled && state.hidesSource(item.id) }
-    private var isRevealing: Bool { isEnabled && state.isRevealing(item.id) }
+    private var hidesSource: Bool { isEnabled && state.hidesSource(item) }
 
     func body(content: Content) -> some View {
         let topGap = topSpace
         let bottomGap = bottomSpace
         let showsRowGaps = !usesVirtualRowGeometry && state.isDragging
+        let landingRevealID = isEnabled ? state.landingRevealID(for: item) : nil
         let measured =
             content
             // Keep the gesture's content alive at its lifted dimensions while
@@ -56,6 +56,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
                     ? state.frame(ofRow: item.id, in: item.spaceAssignment)?.height : nil,
                 alignment: .top
             )
+            .frame(minHeight: state.landingHeight(for: item), alignment: .top)
             .modifier(
                 BrowserSidebarReorderRowGeometryObserver(
                     item: item,
@@ -73,15 +74,16 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
             )
         measured
             .offset(x: displacement.width, y: displacement.height)
-            .opacity(hidesSource && !isRevealing ? 0 : 1)
+            .opacity(hidesSource ? 0 : 1)
             .animation(nil, value: hidesSource)
-            .animation(
-                Animation.easeOut(duration: 0.10).unlessReducingMotion(reduceMotion),
-                value: isRevealing
-            )
             .frame(
                 height: isLifted && state.layout.isActive && !section.usesGridOrdering ? 0 : nil, alignment: .top
             )
+            .onGeometryChange(for: UUID?.self) { proxy in
+                proxy.size.height > 0 ? landingRevealID : nil
+            } action: { id in
+                if let id { state.landingRowIsReady(id) }
+            }
             .overlay(alignment: indicatorAlignment) {
                 if let indicator {
                     BrowserSidebarReorderIndicatorLine(indicator: indicator)

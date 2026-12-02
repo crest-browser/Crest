@@ -8,10 +8,10 @@ final class BrowserFindSession {
         set { publish(newValue, into: \.isPresentedStorage, as: \.isPresented) }
     }
     @ObservationIgnored private var isPresentedStorage = false
-    private(set) var matchState = BrowserFindMatchState.idle
+    private(set) var matchState = FindBarStatus.idle
     /// Which match the last completed search selected, out of how many; nil
     /// when nothing was found or the engine cannot count.
-    private(set) var matches: BrowserFindMatches?
+    private(set) var matches: FindBarCount?
     private(set) var query = ""
 
     /// Bumped every time the page is asked for find, presented or not.
@@ -68,10 +68,15 @@ final class BrowserFindSession {
         find(query, direction: direction, using: executor)
     }
 
-    func dismiss(using executor: any BrowserFindExecuting) {
+    /// Retires results from the previous document, including after a reload.
+    func invalidateDocument() {
         generation &+= 1
         matchState = .idle
         matches = nil
+    }
+
+    func dismiss(using executor: any BrowserFindExecuting) {
+        invalidateDocument()
         query = ""
         isPresented = false
         clear(using: executor)
@@ -94,13 +99,27 @@ final class BrowserFindSession {
         }
 
         matchState = .searching
+        matches = nil
         executor.performFind(
             query,
             configuration: Self.configuration(for: direction)
         ) { [weak self] result in
             guard let self, generation == requestGeneration else { return }
-            matchState = result.matchFound ? .found : .notFound
-            matches = result.matchFound ? result.matches : nil
+            guard result.isAvailable else {
+                matchState = .unavailable
+                matches = nil
+                return
+            }
+            let completion = DescribeFindCompletion(
+                matches: result.matchFound ? result.matches?.total : 0,
+                activeMatch: result.matches?.active ?? 0)
+            guard let reading = try? CrestCore.answer(completion) else {
+                matchState = .unavailable
+                matches = nil
+                return
+            }
+            matchState = reading.status
+            matches = reading.count
         }
     }
 

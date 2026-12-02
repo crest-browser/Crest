@@ -13,25 +13,31 @@ struct BrowserAdvancedSettingsPane: View {
     var openFeatureFlags: (() -> Void)? = nil
 
     var body: some View {
-        BrowserSettingsPane(.advanced) {
-            BrowserAdvancedSetupSection(setupActions: setupActions)
-            if let openFeatureFlags {
-                Section {
-                    Button(action: openFeatureFlags) {
-                        LabeledContent(String(localized: BrowserSettingsDestination.featureFlags.title)) {
-                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-                        }
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("settings-featureFlags")
-                }
-            }
-            BrowserDataPortabilitySection(
-                browser: browser,
-                spaceAccess: spaceAccess,
-                showsMacOSImportRequirement: showsMacOSImportRequirement
+        BrowserSettingsCoreDestination(
+            destination: .advanced, browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                actionLabel: actionLabel,
+                dataPortabilityView: BrowserDataPortabilitySection(
+                    browser: browser, spaceAccess: spaceAccess,
+                    showsMacOSImportRequirement: showsMacOSImportRequirement
+                )
+            ),
+            openDestination: { _ in openFeatureFlags?() }
+        )
+    }
+
+    private func actionLabel(_ item: SettingsItem, title: String) -> BrowserAdvancedSetupActionButton? {
+        let names: [SettingsItem: String] = [
+            .rerunOnboarding: "rerun-onboarding",
+            .reviewAndCustomizeSetup: "manual-setup",
+            .importFromAnotherBrowser: "import-browser",
+        ]
+        guard let name = names[item], let action = setupActions.first(where: { $0.id == name }) else { return nil }
+        return BrowserAdvancedSetupActionButton(
+            setupAction: BrowserAdvancedSetupAction(
+                id: action.id, title: LocalizedStringKey(title), symbol: action.symbol, help: action.help,
+                identifier: action.identifier, action: action.action
             )
-        }
+        )
     }
 }

@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 /// names or starts to name while it is one word, closest first, which the
 /// palette offers as chips. `Entry` is the provider or scope the text names
 /// in the palette's notation, which the platform enters at once, or null.
-public sealed record PaletteAnswer(IReadOnlyList<PaletteGroup> Groups, AddressCompletion? Completion, string? SuggestionAddress,
+internal sealed record PaletteAnswer(IReadOnlyList<PaletteGroup> Groups, AddressCompletion? Completion, string? SuggestionAddress,
     SearchOffer? OfferedSearch, PaletteScope? OfferedScope, IReadOnlyList<SearchProvider> MatchingProviders, PaletteEntry? Entry) {
     #region Variables
 
@@ -29,13 +29,13 @@ public sealed record PaletteAnswer(IReadOnlyList<PaletteGroup> Groups, AddressCo
 /// provider's shortcut or name, or a scope's `@` keyword, then a space. The
 /// platform enters `Provider` or `Scope`, whichever is set, without waiting
 /// for Tab, and keeps `Text`, what followed the space, as what is typed.
-public sealed record PaletteEntry(SearchProvider? Provider, PaletteScope? Scope, string Text);
+internal sealed record PaletteEntry(SearchProvider? Provider, PaletteScope? Scope, string Text);
 
 /// The search provider Tab enters for what a person typed: the closest that
 /// the text names or starts to name. Tab takes the offer over accepting a
 /// completion when the text is exactly one of the provider's shortcuts,
 /// `BeatsCompletion`; any other waits until no completion shows.
-public sealed record SearchOffer(SearchProvider Provider, bool BeatsCompletion);
+internal sealed record SearchOffer(SearchProvider Provider, bool BeatsCompletion);
 
 /// Completes what a person typed, `Typed`, as an address the Space already
 /// knows: `Suffix` follows the text as typed, and accepting the completion
@@ -44,7 +44,7 @@ public sealed record SearchOffer(SearchProvider Provider, bool BeatsCompletion);
 public sealed record AddressCompletion(string Typed, string Suffix, string Accepted);
 
 /// Rows of one section of the palette, in the order it ranked them.
-public sealed record PaletteGroup(PaletteSection Section, IReadOnlyList<PaletteRow> Rows);
+internal sealed record PaletteGroup(PaletteSection Section, IReadOnlyList<PaletteRow> Rows);
 
 /// One thing the palette offers. Activating it shows `TabId`, opens `Address`,
 /// performs `Command`, enters the search provider `Provider`, opens the settings page
@@ -85,11 +85,3 @@ public sealed record PaletteRow(PaletteRowKind Kind, string Title, string Subtit
 
     #endregion
 }
-
-/// A command the palette may offer, with the title and section title the
-/// platform shows for it, which ranking matches what a person types against.
-public sealed record PaletteCommand(ShortcutCommand Command, string Title, string SectionTitle);
-
-/// A settings page the palette may open, named as the platform's settings name
-/// it, with its title and the words a person might type to find it.
-public sealed record PaletteSettingsPage(string Name, string Title, string Terms);

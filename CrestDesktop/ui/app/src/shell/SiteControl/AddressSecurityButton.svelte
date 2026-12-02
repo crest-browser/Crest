@@ -1,21 +1,40 @@
 <script lang="ts">
-  import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { SiteConnectionReading } from "@crest/contracts";
+    import { glyphs } from "@crest/design";
 
-  /**
-   * The lock a live site puts in the address field's leading slot, as the
-   * Mac's BrowserAddressSecurityButton: it shows whether the connection is
-   * secure and, where the page has a certificate, opens it.
-   */
-  let { secure, certificate, onReview }: {
-    secure: boolean;
-    certificate: boolean;
-    onReview: () => void;
-  } = $props();
+    import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import { ChromeButtonPress } from "../ChromeButtonPress";
 
-  const description = $derived(!secure ? "Connection Not Secure" : certificate ? "Review Certificate" : "Connection Secure");
+    /** The leading address control reads the same connection as Site Controls. */
+    let {
+        connection,
+        onReview,
+    }: {
+        connection: SiteConnectionReading;
+        onReview: () => void;
+    } = $props();
 </script>
 
-<button type="button" class={["address-security", !secure && "insecure"]} disabled={!certificate}
-  aria-label={description} title={description} onclick={onReview}>
-  <SymbolIcon name={secure ? "lock.fill" : "lock.open.fill"} size={12} />
+<button
+    type="button"
+    class={["address-security", connection.isHazardous && "insecure"]}
+    disabled={!connection.reviewTitle}
+    aria-label={connection.addressTitle}
+    title={connection.addressTitle}
+    onclick={onReview}
+    {@attach ChromeButtonPress.surface}
+>
+    {#key connection.addressSymbol}
+        <span transition:GlyphReplacement.show aria-hidden="true">
+            <SymbolIcon name={connection.addressSymbol} size={glyphs.addressSecurity.size} />
+        </span>
+    {/key}
 </button>
+
+<style>
+    span {
+        display: grid;
+        grid-area: 1 / 1;
+    }
+</style>

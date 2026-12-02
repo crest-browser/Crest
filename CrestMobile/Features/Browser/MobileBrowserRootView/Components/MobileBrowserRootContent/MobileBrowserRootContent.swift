@@ -370,12 +370,10 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     browser: browser,
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
+                    pageID: pages.activePage?.corePage.id,
+                    didCommit: model.paletteDidCommit,
                     commands: mobileBrowserCommandContext.paletteRegistry,
                     isSourceAvailable: model.isPaletteSourceAvailable,
-                    selectTab: model.selectPaletteTab,
-                    openURL: { source, url, mode, opening in
-                        model.openPaletteURL(url, mode: mode, from: source, opening: opening)
-                    },
                     dismiss: dismissCommandPalette,
                     morphNamespace: compactChromeNamespace,
                     overlayContentInsets: contentInsets

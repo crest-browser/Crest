@@ -18,7 +18,7 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .foregroundStyle(.secondary)
                     .transition(.blurReplace)
             } else if let command = row.command,
-                let chord = model.commands?.shortcut(for: command)
+                let chord = model.commands?.shortcut(command)
             {
                 Text(verbatim: chord.displayString)
                     .font(.caption.weight(.medium).monospaced())

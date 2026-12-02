@@ -44,6 +44,31 @@ public sealed class SpaceScheme {
 
     public static SpaceScheme? Named(string? name) => All.FirstOrDefault(scheme => scheme.Name == name);
 
+    /// The scheme `branding` started from, by the name its crest recorded.
+    internal static SpaceScheme? StartingPoint(SpaceBranding branding) => Named(branding.Crest.StartingPresetId);
+
+    /// `branding` wearing the scheme's sidebar: its colors, gradient, strength,
+    /// fade and texture, under the Space's icon in the scheme's icon color,
+    /// keeping the Space's folder choices and its crest for when it goes back
+    /// to one, which records the scheme as where the look started.
+    internal SpaceBranding Applying(SpaceBranding branding) => SpaceBranding.Normalized(branding with {
+        Colors = Look.Colors,
+        ColorGradients = Look.ColorGradients,
+        ThemeMode = Look.ThemeMode,
+        BannerPattern = Look.BannerPattern,
+        GradientAngle = Look.GradientAngle,
+        GradientKind = Look.GradientKind,
+        BannerStrength = Look.BannerStrength,
+        ReadabilityFade = Look.ReadabilityFade,
+        TextureStrength = Look.TextureStrength,
+        TextColorMode = Look.TextColorMode,
+        IconStyle = Look.IconStyle,
+        SymbolColor = Look.SymbolColor,
+        SymbolGradient = Look.SymbolGradient,
+        Crest = branding.Crest with { StartingPresetId = Name },
+        HasCustomAppearance = false
+    });
+
     #endregion
 
     #region Actions - Looks

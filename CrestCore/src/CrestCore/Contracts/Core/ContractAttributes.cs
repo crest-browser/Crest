@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class HoldsSecretsAttribute : Attribute;
 
+/// Marks a record property whose value the generated platform diagnostics
+/// conceal. Its codec still reads and writes the value. The C# record must
+/// provide its own redacting ToString override.
+[AttributeUsage(AttributeTargets.Property, Inherited = false)]
+public sealed class SensitiveAttribute : Attribute;
+
 /// Marks a fixed set's string member as user-facing English text. The
 /// generator gives Swift a `LocalizedStringResource` built from the literal, so
 /// Xcode extracts it into the string catalog. A string member named after it
@@ -27,6 +33,66 @@ public sealed class LocalizedAttribute : Attribute {
     /// ordinal. Swift receives the format whole, localizes it and hands it back
     /// to the core, so the catalog key keeps its `%lld`.
     public bool IsFormat { get; set; }
+
+    /// Each non-null member's text may be plain English, `%lld`, `%@`,
+    /// `%@` + `%@`, `%@` + `%lld`, `%lld` + `%@`, or `%lld` + `%lld`.
+    /// More than two placeholders, positional specifiers and unknown `%`
+    /// tokens are rejected.
+    public bool AllowsFormat { get; set; }
+
+    #endregion
+}
+
+/// Marks an abstract contract record as a union root whose concrete records
+/// cross the wire by their tag in ordinal name order. A root may ask the
+/// generator for an exhaustive performer, an exhaustive value-returning
+/// visitor, a partial TypeScript responder, or direct decoding into localized text.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class ContractUnionAttribute : Attribute {
+    #region Variables
+
+    /// Emits a performer protocol/interface with one method per case and an
+    /// exhaustive forwarder on the union, so a new case fails to compile on
+    /// every platform until handled.
+    public bool HasPerformer { get; set; }
+
+    /// Emits a generic visitor protocol/interface with one method per case and
+    /// an exhaustive forwarder returning the visitor's result.
+    public bool HasVisitor { get; set; }
+
+    /// Emits a TypeScript responder whose case methods do nothing by default.
+    public bool HasResponder { get; set; }
+
+    /// Decodes every field of this union directly into localized text in Swift
+    /// (`String`) and English text in TypeScript (`string`), from each case's
+    /// `[Localized]` source and arguments.
+    public bool ResolvesToText { get; set; }
+
+    #endregion
+}
+
+/// Names the `[Localized]` property of a fixed set that a case of a
+/// `[ContractUnion(ResolvesToText = true)]` union reads when the set declares
+/// more than one `[Localized]` property.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class LocalizedSourceAttribute : Attribute {
+    #region Variables
+
+    /// The primary `[Localized]` property on the case's fixed set.
+    public string Property { get; }
+
+    /// The non-null `[Localized]` property used when `Property` is null on a
+    /// member.
+    public string? Fallback { get; set; }
+
+    #endregion
+
+    #region Constructors
+
+    public LocalizedSourceAttribute(string property) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(property);
+        Property = property;
+    }
 
     #endregion
 }
@@ -70,6 +136,20 @@ public sealed class ObservedAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class OpenSetAttribute : Attribute;
 
+/// Marks a closed fixed set so the generator emits an exhaustive performer
+/// protocol/interface with one method per member and a forwarding method or
+/// function, so a new member fails to compile on every platform until handled.
+/// Rejected on an `[OpenSet]`, whose runtime members have no fixed tag.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class HasPerformerAttribute : Attribute;
+
+/// Marks a closed fixed set so the generator emits a generic exhaustive
+/// visitor protocol/interface with one method per member and a forwarding
+/// method or function returning the visitor's result. Rejected on an
+/// `[OpenSet]`, whose runtime members have no fixed tag.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class HasVisitorAttribute : Attribute;
+
 /// Marks a record's computed property as a value the core resolves from the
 /// record's fields and publishes with it, so no platform works out the rule
 /// again: a tab arrives with its icon mode already decided.
@@ -82,3 +162,27 @@ public sealed class OpenSetAttribute : Attribute;
 /// hand-written codecs write only the fields.
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class ResolvedAttribute : Attribute;
+
+/// Declares the concrete `Change` types that can alter a query's answer when
+/// the query's own arguments stay the same. A query without this attribute is
+/// refreshed by every change.
+///
+/// It changes nothing on the wire: the schema fingerprint does not name it.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class RefreshedByAttribute : Attribute {
+    #region Variables
+
+    /// The concrete `Change` types that can alter the query's answer.
+    public IReadOnlyList<Type> Changes { get; }
+
+    #endregion
+
+    #region Constructors
+
+    public RefreshedByAttribute(params Type[] changes) {
+        ArgumentNullException.ThrowIfNull(changes);
+        Changes = [.. changes];
+    }
+
+    #endregion
+}

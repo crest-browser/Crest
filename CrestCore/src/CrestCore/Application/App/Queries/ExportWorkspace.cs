@@ -9,6 +9,8 @@ namespace CrestCore.Contracts;
 /// Refused with `SpaceLocked` while any of its Spaces is locked, since the
 /// file would carry that Space's tabs and history, and `ArchiveTooLarge` or
 /// `BookmarksTooLarge` when the file would be larger than an import reads.
+/// Refused with `ProtectedSpaceExportUnavailable` when the save flow cannot
+/// revoke prepared bytes if an unlocked Space locks before the save.
 public sealed record ExportWorkspace(Guid WorkspaceId, ExportFormat Format) : Query<ExportedDocument> {
     #region Variables
 
@@ -23,9 +25,17 @@ public sealed record ExportWorkspace(Guid WorkspaceId, ExportFormat Format) : Qu
     /// writing the file reads immutable records outside it.
     internal override ExportedDocument Answer(CrestApp app) {
         SessionState session;
-        lock (app.Gate) session = app.Device.Workspace(WorkspaceId).Exported();
+        lock (app.Gate) {
+            session = app.Device.Workspace(WorkspaceId).Exported();
+            if (!AllowsProtectedExport(app.Device.Platform, session))
+                throw new Rejected(new ProtectedSpaceExportUnavailable());
+        }
         return app.Portability.Export(session, Format);
     }
+
+    /// Whether this device can use its save flow for the workspace's protected Spaces.
+    internal static bool AllowsProtectedExport(DevicePlatform platform, SessionState session) =>
+        platform.CanRevokePreparedExportOnSpaceLock || !session.Spaces.Any(space => space.Settings.RequiresAuthentication);
 
     #endregion
 }

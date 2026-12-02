@@ -29,6 +29,14 @@ public sealed partial class NativeSessionAuthority {
         lock (Gate) _ = Lifting(IntentBasis(), windowId, spaceId, selection);
     }
 
+    /// Throws the rule that refuses the lift itself on `basis`, whatever it
+    /// drops on.
+    internal void CheckLift(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection) {
+        ArgumentNullException.ThrowIfNull(basis);
+        ArgumentNullException.ThrowIfNull(selection);
+        lock (Gate) _ = Lifting(basis, windowId, spaceId, selection);
+    }
+
     /// The lift of `selection` from `windowId`'s sidebar, resolved in the Space
     /// it shows, which pinned tabs never leave with others.
     internal Lift Lifting(SessionState basis, Guid windowId, Guid spaceId, TabSelection selection) {

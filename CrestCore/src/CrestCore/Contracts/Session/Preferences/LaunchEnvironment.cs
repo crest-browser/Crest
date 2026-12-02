@@ -54,7 +54,7 @@ public sealed record LaunchEnvironment(
     /// staged; everyone else gets their saved choice, or the documented
     /// default for a person who never chose.
     private StartupBehavior Startup(DevicePlatform platform, bool isolated, StartupBehavior? stored, bool hasActiveLaunchGate) {
-        if (platform.ShowcaseOpensStartPage && PresentsShowcase) return StartupBehavior.ShowStartPage;
+        if (platform.Setup.ShowcaseOpensStartPage && PresentsShowcase) return StartupBehavior.ShowStartPage;
         if (hasActiveLaunchGate || isolated) return StartupBehavior.LastActiveTab;
         return stored ?? AppPreferences.Default.Startup;
     }

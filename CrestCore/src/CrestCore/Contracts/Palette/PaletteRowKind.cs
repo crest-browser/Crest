@@ -17,7 +17,7 @@ public sealed class PaletteRowKind {
         destination: (row, _) => PaletteDestination.Address(row.Address));
     public static readonly PaletteRowKind Search = new(name: "search", PaletteActivation.Searches,
         symbol: "magnifyingglass", action: null, label: "Search", isPrimary: true, forgetsFromHistory: false,
-        destination: (_, _) => null);
+        destination: (_, _) => null, subject: row => row.Provider?.Name ?? "");
     public static readonly PaletteRowKind SearchSuggestion = new(name: "searchSuggestion", PaletteActivation.Searches,
         symbol: "magnifyingglass", action: "Search", label: "Suggestion", isPrimary: false, forgetsFromHistory: false,
         destination: (_, _) => null);
@@ -87,16 +87,18 @@ public sealed class PaletteRowKind {
     public bool IsPrimary { get; }
 
     /// What activating a row of this kind does.
-    public PaletteActivation Activation { get; }
+    internal PaletteActivation Activation { get; }
 
     /// Forgetting the row, as Shift-Delete does, removes its page from the
     /// Space's history as well as what the palette learned about it.
-    public bool ForgetsFromHistory { get; }
+    internal bool ForgetsFromHistory { get; }
 
     /// Where a row of this kind leads, as the palette remembers a pick, given
     /// how to read a tab's address; null for a row it never learns, such as a
     /// search.
     private readonly Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination;
+
+    private readonly Func<PaletteRow, string>? subject;
 
     /// The kind's own symbol, or null for a tab's row, which wears its
     /// section's. A section names its row, so reading it waits until both
@@ -108,7 +110,8 @@ public sealed class PaletteRowKind {
     #region Constructors
 
     private PaletteRowKind(string name, PaletteActivation activation, string? symbol, string? action, string label, bool isPrimary,
-        bool forgetsFromHistory, Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination) {
+        bool forgetsFromHistory, Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination,
+        Func<PaletteRow, string>? subject = null) {
         Name = name;
         Activation = activation;
         ForgetsFromHistory = forgetsFromHistory;
@@ -117,6 +120,7 @@ public sealed class PaletteRowKind {
         Label = label;
         IsPrimary = isPrimary;
         this.destination = destination;
+        this.subject = subject;
     }
 
     #endregion
@@ -124,6 +128,17 @@ public sealed class PaletteRowKind {
     #region Actions - Lookup
 
     public static PaletteRowKind? Named(string? name) => All.FirstOrDefault(kind => kind.Name == name);
+
+    #endregion
+
+    #region Actions - Identity
+
+    /// Identifies the subject across edits. The search action belongs to its
+    /// provider. A suggestion names a particular search.
+    internal string Subject(PaletteRow row) =>
+        subject?.Invoke(row) ?? (row.SubjectId ?? row.TabId)?.ToString("D") ?? row.Command?.Name ?? row.SettingsPage
+        ?? row.Scope?.Name ?? (row.Provider is { } provider ? $"{provider.Name.Length}:{provider.Name}{row.Address}" : null)
+        ?? row.Address ?? row.Subtitle;
 
     #endregion
 

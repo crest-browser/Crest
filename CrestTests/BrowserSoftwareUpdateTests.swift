@@ -43,54 +43,43 @@ final class BrowserSoftwareUpdateTests: XCTestCase {
         )
     }
 
-    func testInstallingAnArtifactFromAnotherChannelAdoptsItsBundledChannel() {
+    func testReplacingABuildKeepsTheSelectedChannel() {
         let suiteName = "BrowserSoftwareUpdateTests.\(UUID().uuidString)"
         let preferences = UserDefaults(suiteName: suiteName)!
         defer { preferences.removePersistentDomain(forName: suiteName) }
-        preferences.set(
-            BrowserSoftwareUpdateChannel.stable.name,
-            forKey: BrowserSoftwareUpdateService.channelPreferenceKey
-        )
-        preferences.set(
-            BrowserSoftwareUpdateChannel.stable.name,
-            forKey: BrowserSoftwareUpdateService.bundledChannelPreferenceKey
-        )
 
-        let service = BrowserSoftwareUpdateService(
-            isEnabled: false,
-            preferences: preferences,
-            defaultChannel: .development
-        )
+        let replacements: [(selected: BrowserSoftwareUpdateChannel, packaged: BrowserSoftwareUpdateChannel)] = [
+            (.nightly, .stable),
+            (.development, .stable),
+            (.stable, .development),
+        ]
+        for (selected, packaged) in replacements {
+            let original = BrowserSoftwareUpdateService(
+                isEnabled: false, preferences: preferences, defaultChannel: selected)
+            original.channel = selected
 
-        XCTAssertEqual(service.channel, .development)
-        XCTAssertEqual(
-            preferences.string(
-                forKey: BrowserSoftwareUpdateService.channelPreferenceKey
-            ),
-            BrowserSoftwareUpdateChannel.development.name
-        )
+            let replacement = BrowserSoftwareUpdateService(
+                isEnabled: false, preferences: preferences, defaultChannel: packaged)
+            XCTAssertEqual(replacement.channel, selected)
+            XCTAssertEqual(
+                preferences.string(forKey: BrowserSoftwareUpdateService.channelPreferenceKey), selected.name)
+        }
     }
 
-    func testUserChoiceSurvivesRelaunchesOfTheSameArtifactChannel() {
+    func testExperimentalChoiceFallsBackWhenTheReplacementNoLongerOffersIt() {
         let suiteName = "BrowserSoftwareUpdateTests.\(UUID().uuidString)"
         let preferences = UserDefaults(suiteName: suiteName)!
         defer { preferences.removePersistentDomain(forName: suiteName) }
-        preferences.set(
-            BrowserSoftwareUpdateChannel.nightly.name,
-            forKey: BrowserSoftwareUpdateService.channelPreferenceKey
-        )
-        preferences.set(
-            BrowserSoftwareUpdateChannel.development.name,
-            forKey: BrowserSoftwareUpdateService.bundledChannelPreferenceKey
-        )
+        let experimental = BrowserSoftwareUpdateService(
+            isEnabled: false, preferences: preferences, defaultChannel: .experimental)
+        XCTAssertEqual(experimental.channel, .experimental)
+        XCTAssertNil(preferences.string(forKey: BrowserSoftwareUpdateService.channelPreferenceKey))
+        experimental.channel = .experimental
 
-        let service = BrowserSoftwareUpdateService(
-            isEnabled: false,
-            preferences: preferences,
-            defaultChannel: .development
-        )
-
-        XCTAssertEqual(service.channel, .nightly)
+        let replacement = BrowserSoftwareUpdateService(
+            isEnabled: false, preferences: preferences, defaultChannel: .development)
+        XCTAssertEqual(replacement.channel, .development)
+        XCTAssertFalse(replacement.offeredChannels.contains(.experimental))
     }
 
 }

@@ -172,3 +172,18 @@ public sealed record CustomFiltersTooLarge(int LimitBytes) : Rejection;
 public sealed record ElementSelectorInvalid(string Selector) : Rejection;
 
 #endregion
+
+#region Validation
+
+/// Whether an address can be added as a custom filter list now. Each platform
+/// handles every case through its visitor.
+[ContractUnion(HasVisitor = true)]
+public abstract record CustomFilterListCheck;
+
+/// The address is valid and the device has room for another custom filter list.
+public sealed record CustomFilterListReady() : CustomFilterListCheck;
+
+/// The address cannot be added now, with the message Settings shows under the field.
+public sealed record CustomFilterListRejected(SettingsText Message) : CustomFilterListCheck;
+
+#endregion

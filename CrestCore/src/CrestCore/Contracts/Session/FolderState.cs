@@ -4,7 +4,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// A folder in a Space's saved or open section. Folders form a forest through
 /// <see cref="ParentId"/>, and a child always shares its parent's <see cref="Location"/>.
 /// <see cref="Symbol"/> and <see cref="Color"/> are null until someone chooses them.
@@ -15,7 +14,6 @@ namespace CrestCore.Contracts;
 /// <see cref="MadeByTidy"/> marks a group Tidy made, which a later Tidy fills
 /// with the open tabs of the same topic rather than making another; it syncs
 /// with the group, and counts only while the folder is a group.
-/// </summary>
 [Observed]
 public sealed record FolderState(
     Guid Id,
@@ -58,6 +56,14 @@ public sealed record FolderState(
     /// The color the folder is drawn in: the one chosen, or <see cref="DefaultColor"/>.
     [Resolved]
     public BrandColor DisplayColor => Color ?? DefaultColor;
+
+    /// The tone the folder's glyph reads in over its own color.
+    [Resolved]
+    public SpaceTextTone InkTone => DisplayColor.TextTone;
+
+    /// The folder as a menu that lists folders by their place draws it: its
+    /// own symbol in its color, as the Mac's `BrowserFolderArtwork`.
+    internal MenuIcon MenuArtwork => new TintedSymbolMenuIcon(DisplaySymbol, DisplayColor);
 
     /// Whether the folder goes when its last tab leaves it: a folder of the
     /// open tabs does, and a saved folder stays empty.

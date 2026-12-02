@@ -6,8 +6,7 @@ struct BrowserSpacePageSurface: NSViewRepresentable {
     let tabPromotionNamespace: Namespace.ID
     let shortcuts: BrowserShortcutStore?
 
-    @AppStorage(SpacePageMotionPreference.key)
-    private var animatesSpacePages = SpacePageMotionPreference.defaultValue
+    private var animatesSpacePages: Bool { BrowserDeviceAppearanceStore.shared.animatesSpacePages }
     private var pageEnvironment = SpacePageEnvironment()
 
     func makeNSView(context: Context) -> SpaceContentPagerView<BrowserRootPageSurface> {

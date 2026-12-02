@@ -26,12 +26,15 @@ struct BrowserSplitCardResizeHandle: View {
     /// the reading direction.
     let resize: (CGFloat) -> Void
     let commit: () -> Void
+    var begin: () -> Void = {}
+    var cancel: () -> Void = {}
     var accessibilityTitle: LocalizedStringKey = "Resize Split View Columns"
     var accessibilityMeasurement: String?
     var accessibilityDirection: CGFloat = 1
 
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var isDragging = false
+    @GestureState private var isDragging = false
+    @State private var ownsResize = false
 
     var body: some View {
         Color.clear
@@ -58,9 +61,16 @@ struct BrowserSplitCardResizeHandle: View {
                     minimumDistance: 0,
                     coordinateSpace: BrowserSplitResizeSpace.coordinateSpace
                 )
+                .updating($isDragging) { _, active, _ in active = true }
                 .onChanged(dragChanged)
                 .onEnded(dragEnded)
             )
+            .onChange(of: isDragging) { _, dragging in
+                if !dragging, ownsResize {
+                    ownsResize = false
+                    cancel()
+                }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityTitle)
             .accessibilityValue(accessibilityMeasurement ?? String(localized: "Divider \(dividerIndex + 1)"))
@@ -72,13 +82,16 @@ struct BrowserSplitCardResizeHandle: View {
     }
 
     private func dragChanged(_ value: DragGesture.Value) {
-        isDragging = true
+        if !ownsResize {
+            ownsResize = true
+            begin()
+        }
         resize(semanticTranslation(value.translation.width))
     }
 
     private func dragEnded(_ value: DragGesture.Value) {
-        isDragging = false
-        resize(semanticTranslation(value.translation.width))
+        dragChanged(value)
+        ownsResize = false
         commit()
     }
 
@@ -96,6 +109,7 @@ struct BrowserSplitCardResizeHandle: View {
             delta = 0
         }
         guard delta != 0 else { return }
+        begin()
         resize(delta * accessibilityDirection)
         commit()
     }

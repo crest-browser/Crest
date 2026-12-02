@@ -21,10 +21,9 @@ struct BrowserSetupWindowContent: View {
     let close: () -> Void
     /// Finishes setup, carrying what the person changed in the copy's tabs
     /// and folders into Crest.
-    let startBrowsing: (BrowserSetupCopyEdits?) -> Void
+    let startBrowsing: (SetupFinishMove, BrowserSetupCopyEdits?) -> Void
     let openCrest: () -> Void
 
-    @State private var path: [BrowserSetupDestination] = []
     @State private var shownSpaceID: UUID?
     @State private var live = BrowserSetupLiveSession()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,7 +31,9 @@ struct BrowserSetupWindowContent: View {
     /// Whether the welcome fills the window, before the steps or the
     /// take-over.
     private var isLanding: Bool {
-        path.isEmpty && !isTakingOver
+        guard !isTakingOver else { return false }
+        guard let place = flow.state?.place else { return true }
+        return place == .setupWelcomePlace(SetupWelcomePlace())
     }
 
     // MARK: - Actions - Drawing
@@ -65,12 +66,11 @@ struct BrowserSetupWindowContent: View {
         .frame(minWidth: 1120, minHeight: 720)
         .ignoresSafeArea()
         .background(BrowserOnboardingWindowConfigurator())
-        .task { await start() }
+        .onAppear(perform: flow.start)
+        .task { flow.discoverInstalledSources() }
         .task { await cloudWait.run() }
         .onChange(of: request) { _, request in
             flow.reset(for: request)
-            path = Self.firstPath(for: request)
-            flow.beginLiveSetup()
         }
         .onChange(of: flow.firstIncomingPreviewSpaceID) { _, spaceID in
             if let spaceID { shownSpaceID = spaceID }
@@ -99,25 +99,27 @@ struct BrowserSetupWindowContent: View {
     /// so nothing on it lays out or draws again on the way.
     private func sheet(stepsWidth: CGFloat, windowWidth: CGFloat) -> some View {
         let width = isTakingOver ? 0 : isLanding ? windowWidth : stepsWidth
-        return BrowserSetupStepsPanel(
-            flow: flow,
-            stepsWidth: stepsWidth,
-            welcome: welcome,
-            closes: !request.entryPoint.isGuided,
-            path: $path,
-            shownSpaceID: $shownSpaceID,
-            close: close,
-            startBrowsing: {
-                let edits = live.edits
-                live.showGettingStarted()
-                startBrowsing(edits)
-            },
-            openCrest: {
-                live.showGettingStarted()
-                openCrest()
-            },
-            setUpWithoutCloud: cloudWait.setUpWithoutCloud
-        )
+        return Group {
+            if let state = flow.state {
+                BrowserSetupStepsPanel(
+                    flow: flow,
+                    state: state,
+                    stepsWidth: stepsWidth,
+                    welcome: welcome,
+                    shownSpaceID: $shownSpaceID,
+                    close: close,
+                    startBrowsing: { move in
+                        let edits = live.edits
+                        live.showGettingStarted()
+                        startBrowsing(move, edits)
+                    },
+                    openCrest: {
+                        live.showGettingStarted()
+                        openCrest()
+                    },
+                    setUpWithoutCloud: cloudWait.setUpWithoutCloud)
+            }
+        }
         .browserSetupPaperContent()
         .frame(width: windowWidth, alignment: .leading)
         .frame(maxHeight: .infinity)
@@ -151,24 +153,6 @@ struct BrowserSetupWindowContent: View {
             flow: flow.state, cloudPhase: cloudSync.phase, wait: cloudWait.stage, forcesSetup: progress.forcesSetup)
     }
 
-    // MARK: - Actions - Starting
-
-    private func start() async {
-        path = Self.firstPath(for: request)
-        flow.start()
-        flow.discoverInstalledSources()
-        flow.beginLiveSetup()
-    }
-
-    /// The page setup opens on for `request`: the list of steps, or the step
-    /// the person came for.
-    private static func firstPath(for request: BrowserOnboardingRequest) -> [BrowserSetupDestination] {
-        switch request.entryPoint.firstStep.kind {
-        case .importBrowser: [.bring]
-        case .manualSetup: [.spaces]
-        default: []
-        }
-    }
 }
 
 enum BrowserSetupWindowMetrics {

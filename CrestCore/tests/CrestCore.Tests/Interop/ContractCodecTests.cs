@@ -19,6 +19,10 @@ public sealed unsafe class ContractCodecTests {
     /// The contract types the core exports, beside its domain and application.
     private static readonly IReadOnlyList<Type> Contracts = ContractSchema.ContractTypes(typeof(Intent).Assembly);
     private static readonly Type[] Roots = [typeof(Intent), typeof(Change), typeof(Rejection), typeof(EngineCommand), typeof(EngineEvent)];
+    private static readonly Type[] UnionRoots = [.. Contracts
+        .Where(type => type is { IsClass: true, IsAbstract: true } && type.IsDefined(typeof(ContractUnionAttribute), false) &&
+            RootMembers(type).Any())
+        .OrderBy(type => type.Name, StringComparer.Ordinal)];
     private static readonly NullabilityInfoContext Nullability = new();
 
     private static bool IsQuery(Type type) {
@@ -47,7 +51,13 @@ public sealed unsafe class ContractCodecTests {
         foreach (var query in RootMembers(typeof(Query<>))) pending.Enqueue(Answer(query));
         foreach (var set in Contracts.Where(type => type.IsSealed && SetMembers(type) is not null)) pending.Enqueue(set);
         while (pending.TryDequeue(out var type)) {
-            if (!type.IsClass || !ContractSchema.IsContract(type) || type.IsAbstract || !found.Add(type)) continue;
+            if (!type.IsClass || !ContractSchema.IsContract(type)) continue;
+            if (type.IsAbstract) {
+                if (UnionRoots.Contains(type) && found.Add(type))
+                    foreach (var member in RootMembers(type)) pending.Enqueue(member);
+                continue;
+            }
+            if (!found.Add(type)) continue;
             var held = SetMembers(type) is not null
                 ? type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.PropertyType)
                 : type.GetConstructors().Single().GetParameters().Select(parameter => parameter.ParameterType);
@@ -57,9 +67,11 @@ public sealed unsafe class ContractCodecTests {
         return found;
     }
 
-    private static IEnumerable<Type> Records() => Reachable().Where(type => SetMembers(type) is null);
+    private static IEnumerable<Type> Records() => Reachable().Where(type => !type.IsAbstract && SetMembers(type) is null);
 
-    private static IEnumerable<Type> Sets() => Reachable().Where(type => SetMembers(type) is not null);
+    private static IEnumerable<Type> Sets() => Reachable().Where(type => !type.IsAbstract && SetMembers(type) is not null);
+
+    private static IEnumerable<Type> ReachableUnions() => Reachable().Where(type => type.IsAbstract && UnionRoots.Contains(type));
 
     private static Type Answer(Type query) {
         for (var current = query.BaseType; ; current = current!.BaseType)
@@ -83,8 +95,8 @@ public sealed unsafe class ContractCodecTests {
         if (type == typeof(byte[])) return new byte[] { 0, 0x7f, 0x80, 0xff };
         if (type.IsEnum) return Enum.GetValues(type).Cast<object>().Last();
         if (SetMembers(type) is { } members) return members[^1];
-        if (Roots.Contains(type)) return Sample(RootMembers(type).First(), null, optionals);
-        if (type.IsAbstract && Roots.Any(root => root.IsAssignableFrom(type)))
+        if (Roots.Contains(type) || UnionRoots.Contains(type)) return Sample(RootMembers(type).First(), null, optionals);
+        if (type.IsAbstract && Roots.Concat(UnionRoots).Any(root => root.IsAssignableFrom(type)))
             return Sample(Contracts.Where(member => member is { IsAbstract: false } && type.IsAssignableFrom(member))
                 .OrderBy(member => member.Name, StringComparer.Ordinal).First(), null, optionals);
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)) {
@@ -151,7 +163,7 @@ public sealed unsafe class ContractCodecTests {
 
     [Fact]
     public void EachRootTagsItsTypesUniquelyInNameOrder() {
-        foreach (var root in Roots.Append(typeof(Query<>))) {
+        foreach (var root in Roots.Append(typeof(Query<>)).Concat(ReachableUnions())) {
             string name = root == typeof(Query<>) ? "Query" : root.Name;
             var write = typeof(ContractCodec).GetMethod($"Write{name}")!;
             var read = typeof(ContractCodec).GetMethod($"Read{name}")!;
@@ -213,6 +225,80 @@ public sealed unsafe class ContractCodecTests {
 
         Assert.Superset(new HashSet<string> { "Unlock", "Remember", "Recall", "ExistingCredential" }, secrets);
         Assert.DoesNotContain("Note", secrets);
+    }
+
+    [Fact]
+    public void SensitiveValuesAreAbsentFromRecordsAndTheirEnvelopes() {
+        Guid id = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
+        string[] sensitive = ["typed-user-311", "typed-password-934", "typed-answer-176", "/picked/private-829"];
+        var credential = new AuthenticationCredential(sensitive[0], sensitive[1]);
+        PromptIntent[] answers = [
+            new AnswerAuthentication(id, credential),
+            new AnswerScriptDialog(id, true, sensitive[2]),
+            new AnswerDownloadDestination(id, sensitive[3])
+        ];
+        object[] records = [
+            credential, .. answers, .. answers.Select(answer => new AnswerWindowPrompt(id, answer)),
+            new SettleAuthentication(id, credential),
+            new SettleScriptDialog(id, true, sensitive[2]),
+            new SettleDownloadDestination(id, sensitive[3])
+        ];
+        var schema = ContractSchema.Load(typeof(Intent).Assembly);
+        var marked = schema.Records.Where(record => record.Wire.Any(field => field.IsSensitive)).ToList();
+        var samples = records.DistinctBy(record => record.GetType()).ToDictionary(record => record.GetType());
+        Assert.All(marked, record => Assert.Contains(record.Type, samples.Keys));
+        foreach (object record in records)
+            Assert.Contains("<redacted>", record.ToString()!, StringComparison.Ordinal);
+
+        var carriers = schema.RecordsContaining(record => record.Wire.Any(field => field.IsSensitive));
+        var unsampled = schema.Records.Where(record => carriers.Contains(record.Type) && !samples.ContainsKey(record.Type)).ToList();
+        while (unsampled.Count > 0) {
+            int remaining = unsampled.Count;
+            unsampled.RemoveAll(record => {
+                var sample = BuildSensitiveSample(record, schema, samples);
+                if (sample is null) return false;
+                samples.Add(record.Type, sample);
+                return true;
+            });
+            Assert.True(unsampled.Count < remaining, $"Missing sensitive samples for {string.Join(", ", unsampled.Select(record => record.Name))}.");
+        }
+        foreach (object record in records.Concat(samples.Values)) {
+            string description = record.ToString()!;
+            foreach (string value in sensitive) Assert.DoesNotContain(value, description, StringComparison.Ordinal);
+        }
+    }
+
+    /// Builds a carrier around a record already sampled, taking its remaining
+    /// fields from the same fixture builder as the codec tests.
+    private static object? BuildSensitiveSample(ContractRecord record, ContractSchema schema, IReadOnlyDictionary<Type, object> samples) {
+        var constructor = record.Type.GetConstructors().Single();
+        var parameters = constructor.GetParameters();
+        for (int index = 0; index < parameters.Length; index++) {
+            var wrapped = WrappedSample(record.Fields[index].Type, parameters[index].ParameterType, schema, samples);
+            if (wrapped is null) continue;
+            var arguments = parameters.Select(parameter => parameter.Position == index
+                ? wrapped
+                : Sample(parameter.ParameterType, Nullability.Create(parameter), optionals: false)).ToArray();
+            return constructor.Invoke(arguments);
+        }
+        return null;
+    }
+
+    private static object? WrappedSample(FieldType field, Type type, ContractSchema schema, IReadOnlyDictionary<Type, object> samples) =>
+        field switch {
+            RecordField record => samples.GetValueOrDefault(record.Type),
+            RootField root => schema.Members(root).Select(member => samples.GetValueOrDefault(member.Record.Type))
+                .FirstOrDefault(value => value is not null),
+            OptionalField optional => WrappedSample(optional.Value, type, schema, samples),
+            ListField list => WrappedSampleList(list, type.GetGenericArguments()[0], schema, samples),
+            _ => null
+        };
+
+    private static Array? WrappedSampleList(ListField field, Type element, ContractSchema schema, IReadOnlyDictionary<Type, object> samples) {
+        if (WrappedSample(field.Element, element, schema, samples) is not { } value) return null;
+        var list = Array.CreateInstance(element, 1);
+        list.SetValue(value, 0);
+        return list;
     }
 
     [Fact]

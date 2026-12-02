@@ -1,6 +1,5 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// How a Space's sidebar and icon look. <see cref="RenderingVersion"/> is the newest
 /// vocabulary the branding uses, which older readers need to read it faithfully.
 /// <see cref="HasCustomAppearance"/> is null for branding stored before it was recorded.
@@ -10,7 +9,6 @@ namespace CrestCore.Contracts;
 /// <see cref="SymbolGradient"/> is the gradient the icon's <see cref="SymbolColor"/> runs on
 /// into, and <see cref="ColorGradients"/> the ones each of <see cref="Colors"/> runs on into,
 /// by index. Without them each color is plain, which is how every build before them draws it.
-/// </summary>
 public sealed partial record SpaceBranding(
     ColorPalette Colors,
     SpaceBannerPattern BannerPattern,
@@ -39,9 +37,9 @@ public sealed partial record SpaceBranding(
     /// The fade a branding from before readability fades wears for its old switch.
     public const double LegacyReadabilityFade = 0.25;
 
-    /// <summary>The quiet look a Space from another browser wears when that browser
+    /// The quiet look a Space from another browser wears when that browser
     /// gave it no colors: a gray solid banner that keeps controls readable, with a
-    /// plain mountain crest.</summary>
+    /// plain mountain crest.
     public static SpaceBranding Neutral { get; } = new(new([new(0.24, 0.25, 0.27)]), SpaceBannerPattern.Solid, BannerStrength: 1,
         ReadabilityFade: 0.34, KeepsControlsReadable: true, SpaceThemeMode.Banner, GradientAngle: 0, TextureStrength: 0,
         SpaceIconStyle.SimpleSymbol, SymbolColor: null,
@@ -53,16 +51,16 @@ public sealed partial record SpaceBranding(
 
     #region Actions - Looks
 
-    /// <summary>This branding with a banner strength stored before the baseline
+    /// This branding with a banner strength stored before the baseline
     /// vocabulary in today's units, <c>min(1, 0.72 + strength × 0.28)</c>, which it then
-    /// announces as the baseline. Branding at the baseline or later is already in them.</summary>
+    /// announces as the baseline. Branding at the baseline or later is already in them.
     public SpaceBranding InTodaysUnits() => RenderingVersion >= BaselineRenderingVersion
         ? this
         : this with { BannerStrength = Math.Min(1, 0.72 + BannerStrength * 0.28), RenderingVersion = BaselineRenderingVersion };
 
-    /// <summary>The look a Space stored before branding existed wears: its accent's
+    /// The look a Space stored before branding existed wears: its accent's
     /// legacy colors in a diagonal banner at full strength that keeps controls readable,
-    /// with a plain shield crest whose figure its SF Symbol suggests.</summary>
+    /// with a plain shield crest whose figure its SF Symbol suggests.
     public static SpaceBranding Legacy(SpaceAccent accent, string symbol) {
         ArgumentNullException.ThrowIfNull(accent);
         ArgumentNullException.ThrowIfNull(symbol);
@@ -83,6 +81,15 @@ public sealed partial record SpaceBranding(
         : symbol.Contains("compass", StringComparison.Ordinal) || symbol.Contains("location", StringComparison.Ordinal) ? CrestSymbol.Compass
         : symbol.Contains("sun", StringComparison.Ordinal) ? CrestSymbol.Sun
         : CrestSymbol.Mountain;
+
+    /// The look of the house this branding started from, or of its scheme
+    /// over its own crest and folders, or null when it started from neither.
+    internal SpaceBranding? StartingLook() {
+        if (Crest.StartingPresetId is not { } recorded) return null;
+        if (SpaceHouse.All.FirstOrDefault(house => string.Equals(house.Name, recorded, StringComparison.OrdinalIgnoreCase)) is { } house)
+            return house.Look;
+        return SpaceScheme.StartingPoint(this)?.Applying(this);
+    }
 
     #endregion
 }

@@ -127,7 +127,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         func insert(_ text: String, replacementRange: NSRange) {
-            guard let field, field.markedTextRange == nil, field.text == model.query,
+            guard let field, field.markedTextRange == nil, field.text?.utf16.elementsEqual(model.query.utf16) == true,
                 let range = field.selectedTextRange, range.isEmpty,
                 field.compare(range.end, to: field.endOfDocument) == .orderedSame
             else { return }
@@ -173,8 +173,11 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             if model?.urlCompletion != nil {
                 commands.append(command(UIKeyCommand.inputRightArrow, [], #selector(acceptCompletion), nil))
             }
-            for opening in model?.openings ?? [] where !opening.modifiers.isEmpty {
-                commands.append(command("\r", UIKeyModifierFlags(opening.modifiers), #selector(pressReturn(_:)), nil))
+            for mask in model?.openingModifiers ?? [] {
+                commands.append(
+                    command(
+                        "\r", UIKeyModifierFlags(EventModifiers(paletteModifiers: mask)), #selector(pressReturn(_:)),
+                        nil))
             }
             return (super.keyCommands ?? []) + commands
         }
@@ -215,7 +218,7 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
 
         @objc private func pressReturn(_ command: UIKeyCommand) {
             model?.updateHeldModifiers(EventModifiers(command.modifierFlags))
-            model?.pressReturn()
+            model?.pressReturn(modifiers: EventModifiers(command.modifierFlags))
         }
 
         /// A held modifier key shows where Return opens the selected row.

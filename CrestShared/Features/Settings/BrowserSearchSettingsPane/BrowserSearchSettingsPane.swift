@@ -7,7 +7,6 @@ import SwiftUI
 struct BrowserSearchSettingsPane: View {
     let browser: BrowserStore
 
-    @Bindable private var appPreferences = BrowserAppPreferenceStore.shared
     @State private var catalog: BrowserSearchCatalog
     @State private var editing: BrowserSearchProviderDraft?
 
@@ -17,14 +16,20 @@ struct BrowserSearchSettingsPane: View {
     }
 
     var body: some View {
-        BrowserSettingsPane(.search) {
-            BrowserDefaultSearchSettingsSection(
-                preferences: appPreferences, catalog: catalog, profileID: browser.shownSpace?.profileID)
-            BrowserPaletteResultsSettingsSection(preferences: appPreferences)
-            BrowserPaletteTypingSettingsSection(preferences: appPreferences, browser: browser)
-            BrowserSearchProvidersSettingsSection(
-                catalog: catalog, profileID: browser.shownSpace?.profileID, editing: $editing)
-        }
+        BrowserSettingsCoreDestination(
+            destination: .search, browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                searchProvidersView: BrowserSearchProvidersSettingsSection(
+                    catalog: catalog, profileID: browser.shownSpace?.profileID, editing: $editing
+                ),
+                searchProviderLabel: { index in
+                    guard catalog.defaultChoices.indices.contains(index) else { return nil }
+                    return BrowserSearchProviderIdentityLabel(
+                        provider: catalog.defaultChoices[index], profileID: browser.shownSpace?.profileID
+                    )
+                }
+            )
+        )
         .sheet(item: $editing) { draft in
             BrowserSearchProviderEditor(draft: draft, catalog: catalog, profileID: browser.shownSpace?.profileID)
         }

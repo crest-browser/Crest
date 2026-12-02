@@ -25,9 +25,20 @@ final class WindowStateModel: ObservedModel, Identifiable {
         @ObservationIgnored private var tabIDStorage: UUID?
         var cards: ShownCards? {
             get { observed(\.cardsStorage, as: \.cards) }
-            set { publish(newValue, into: \.cardsStorage, as: \.cards) }
+            set {
+                let couldClearOthers = cardsStorage?.canClearOthers ?? true
+                publish(newValue, into: \.cardsStorage, as: \.cards)
+                if couldClearOthers != (cardsStorage?.canClearOthers ?? true) {
+                    withMutation(keyPath: \.canClearOthers) {}
+                }
+            }
         }
         @ObservationIgnored private var cardsStorage: ShownCards?
+
+        var canClearOthers: Bool {
+            access(keyPath: \.canClearOthers)
+            return cardsStorage?.canClearOthers ?? true
+        }
 
         init(tabID: UUID?, cards: ShownCards?) {
             tabIDStorage = tabID
@@ -103,6 +114,13 @@ final class WindowStateModel: ObservedModel, Identifiable {
     func cards(in spaceID: UUID) -> ShownCards? {
         _ = presentation(in: spaceID).cards
         return cardsStorage.first { $0.spaceID == spaceID }
+    }
+
+    /// Whether Clear Other Tabs is available given the Space has current tabs.
+    /// The seam observes this independently of which cards the window shows.
+    func canClearOthers(in spaceID: UUID) -> Bool {
+        _ = presentation(in: spaceID).canClearOthers
+        return cardsStorage.first { $0.spaceID == spaceID }?.canClearOthers ?? true
     }
 
     /// The tab shown in one Space, observed independently of every other

@@ -60,12 +60,7 @@ struct BrowserSplitPageSurface: View {
 
     private var widthTransaction: Binding<BrowserSplitWidthTransaction> {
         guard !isSelectedSpace else { return model.splitWidthTransactionBinding }
-        let persisted = model.browser.shownSplitGroupID(in: space)
-            .flatMap { model.windowState?.splitColumnFractions(for: $0) }
-        return .constant(
-            BrowserSplitWidthTransaction(
-                persistedFractions:
-                    BrowserSplitColumnLayout.seedFractions(persisted: persisted, memberCount: members.count)))
+        return .constant(BrowserSplitWidthTransaction(persistedFractions: []))
     }
 
     var body: some View {
@@ -79,6 +74,7 @@ struct BrowserSplitPageSurface: View {
             placeholderIndex: placeholderIndex,
             liftedTabID: isSelectedSpace ? model.splitCardLift.carriedTabID : nil,
             widthTransaction: widthTransaction,
+            settledCards: model.browser.windowModel?.cards(in: space.id),
             onResizeCommit: { if isSelectedSpace { model.commitSplitColumnFractions($0) } },
             onFocus: { if isSelectedSpace { model.focusSplitCard($0) } },
             usesTransparentInnerSurface: usesTransparentInnerSurface,
@@ -153,12 +149,8 @@ struct BrowserSplitPageSurface: View {
                 model.chrome.handleWebContentInteraction()
             }
         )
-        .onChange(of: members.map(\.id), initial: true) { previous, identifiers in
+        .onChange(of: members.map(\.id), initial: true) { _, identifiers in
             guard isSelectedSpace else { return }
-            // Another tab shown alone is a tab switch, with no split to lay out.
-            if previous.count > 1 || identifiers.count > 1 || previous == identifiers {
-                model.seedSplitColumnFractions()
-            }
             // A card that left the row — a sync, another window, a closed tab —
             // is a card with nothing to drop onto and no slot to be put back in.
             if let carried = model.splitCardLift.lift?.tabID,
@@ -166,9 +158,6 @@ struct BrowserSplitPageSurface: View {
             {
                 model.splitCardLift.abandon()
             }
-        }
-        .onChange(of: isSelectedSpace) { _, selected in
-            if selected { model.seedSplitColumnFractions() }
         }
     }
 

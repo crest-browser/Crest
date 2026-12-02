@@ -57,8 +57,9 @@ extension TabStateModel {
     func shownTitle(in state: CoreState?) -> String {
         guard nativeView == nil, BrowserShownTitle.resolve(customTitle) == nil,
             let page = state?.pages.values.first(where: { $0.tabID == id && $0.phase.holdsEnginePage }),
-            page.live.failure != nil, let failed = page.live.displayURL, let host = failed.host(), !host.isEmpty
+            page.live.failure != nil, let failed = page.live.displayURL, let host = failed.host(), !host.isEmpty,
+            let domain = BrowserAddressPresentation.publishedHost(page.live.displayAddress, spelling: page.live.address)
         else { return shownTitle }
-        return BrowserAddressPresentation(failed.absoluteString).domain
+        return domain
     }
 }

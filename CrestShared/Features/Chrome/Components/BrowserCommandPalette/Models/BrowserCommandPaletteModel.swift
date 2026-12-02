@@ -35,18 +35,9 @@ final class BrowserCommandPaletteModel {
     }
     let selectedTabID: UUID?
     let commands: BrowserCommandPaletteCommandRegistry?
-    /// Whether the palette offers the platform's resting commands before
-    /// anything is typed. The Start Page's palette offers commands only once
-    /// what is typed matches one.
-    let offersRestingCommands: Bool
+    private let origin: PaletteOrigin?
 
-    var query: String {
-        didSet {
-            guard query != oldValue else { return }
-            selectedResultIndex = 0
-            requestAnswer()
-        }
-    }
+    private(set) var query: String
 
     private(set) var groups: [BrowserCommandPaletteGroup] = []
     /// Every row, in the order the keyboard steps through them.
@@ -59,21 +50,19 @@ final class BrowserCommandPaletteModel {
     /// The kind of result the person narrowed the palette to, or nil.
     private(set) var activeScope: PaletteScope?
     /// The modifier keys the person holds, which choose where a row opens.
-    private(set) var heldModifiers: EventModifiers = []
-    private var completionProposal: AddressCompletion?
-    private var offeredSearch: SearchOffer?
-    /// Every provider what is typed names or starts to name, closest first.
-    private var matchingProviders: [SearchProvider] = []
-    private var offeredScope: PaletteScope?
+    private(set) var heldModifiers: ShortcutModifiers = []
+    private var frame: PaletteFrame?
+    private var completionProposal: AddressContinuation?
+    private var field = PaletteFieldText(
+        placeholder: "", leaveSearchTitle: nil, leaveSearchLabel: nil)
+    private var sequence = 0
+    private var shownSequence = 0
+    private var isClosed = false
+    private var installsRankedEntry = false
     @ObservationIgnored var applyCompletion: ((String, NSRange) -> Void)?
     /// Replaces the field's text, as entering or leaving a scope does.
     @ObservationIgnored var replaceText: ((String) -> Void)?
 
-    /// Counts keystrokes: each query asks under the next number, and only the
-    /// answer to the latest is shown.
-    @ObservationIgnored private var sequence = 0
-    /// The keystroke whose answer the rows show.
-    @ObservationIgnored private var shownSequence = 0
     @ObservationIgnored private var answerTask: Task<Void, Never>?
     /// A key pressed before the answer to what was typed arrived, and the
     /// wait after which the palette asks for that answer on the main thread.
@@ -97,64 +86,75 @@ final class BrowserCommandPaletteModel {
     @ObservationIgnored private let openedWith: String
 
     private let suggestionDebounce: Duration
-    private let fetchSuggestions: @Sendable (URL) async throws -> [String]
+    private let fetchSuggestions: @Sendable (URL) async throws -> Data
     private let isSourceAvailableAction: (BrowserTabRuntimeAssignment) -> Bool
-    private let selectTabAction: (BrowserTabRuntimeAssignment, BrowserTabRuntimeAssignment) -> Bool
-    private let openURLAction: (BrowserTabRuntimeAssignment, URL, BrowserCommandPaletteOpening) -> Bool
+    private let openQuickWindow: (BrowserTabRuntimeAssignment, URL, String?) -> Bool
+    private let didCommit: () -> Void
+    private let animateNavigation: (() -> Bool) -> Bool
     private let dismissAction: () -> Void
     /// Where the palette opens a pick when it has no tab of its own.
     private let destination: (any BrowserPaletteDestination)?
     /// Where this platform can open a row, which the modifier keys choose among.
-    let openings: [BrowserCommandPaletteOpening]
+    var openingModifiers: [ShortcutModifiers] {
+        guard items.indices.contains(selectedResultIndex) else { return [] }
+        return items[selectedResultIndex].ranked.alternates.map(\.modifiers)
+    }
 
     /// How the person set the palette to rank and arrange its rows.
     var preferences: PalettePreferences { BrowserAppPreferenceStore.shared.preferences.palette }
 
-    /// The search provider Tab enters for what is typed, or nil: one the
-    /// text names exactly by its shortcut even while a completion shows, else
-    /// one it names by title or site once no completion does.
-    var providerOffer: SearchProvider? {
-        guard isUnscoped, completionEditing.isAtEnd, preferences.searchesSitesWithTab, isCompletionSourceAvailable,
-            let offer = offeredSearch, urlCompletion == nil || offer.beatsCompletion
-        else { return nil }
-        return offer.provider
+    var providerOffer: PaletteProviderMove? {
+        guard case .paletteProviderMove(let offer) = tabMove else { return nil }
+        return offer
     }
 
-    /// The providers the palette offers as chips while what is typed is one
-    /// word, closest first, when Tab or Space enters them, as the core matches
-    /// them; none once the palette is narrowed.
-    var providerChips: [SearchProvider] {
-        guard isUnscoped, isCompletionSourceAvailable else { return [] }
-        return matchingProviders
+    var providerChips: [PaletteProviderChip] {
+        guard isCurrent else { return [] }
+        return frame?.providerChips ?? []
     }
 
-    /// The scope Tab enters for what is typed, or nil.
-    var scopeOffer: PaletteScope? {
-        guard isUnscoped, completionEditing.isAtEnd, urlCompletion == nil else { return nil }
-        return offeredScope
+    var scopeOffer: PaletteScopeMove? {
+        guard case .paletteScopeMove(let offer) = tabMove else { return nil }
+        return offer
     }
 
-    /// The completion the field shows: the core's for what is typed, or,
-    /// until its answer arrives, the last one shown while the keystrokes
-    /// since then still type into it.
+    private var tabMove: PaletteMove? {
+        guard isCurrent, let tab = frame?.tab else { return nil }
+        guard completionEditing.isAtEnd else { return tab.awayFromEnd }
+        return urlCompletion == nil ? tab.withoutCompletion : tab.withCompletion
+    }
+
+    /// A held proposal can continue into a newer edit while its rows are pending.
     var urlCompletion: AddressCompletion? {
-        guard isUnscoped, isCompletionSourceAvailable, completionEditing.canPropose(for: query) else { return nil }
+        guard !isClosed, isUnscoped, isCompletionSourceAvailable, completionEditing.canPropose(for: query)
+        else { return nil }
         return completionProposal?.continued(to: query)
     }
 
-    /// What the empty field says: the provider it searches with, the scope it
-    /// searches, or that it searches or opens what is typed.
     var fieldPlaceholder: String {
-        activeProvider.map { "\($0.actionTitle)…" }
-            ?? activeScope.map { String(localized: "Search \(String(localized: $0.title))…") }
-            ?? String(localized: "Search or Enter URL…")
+        if let provider = activeProvider, field.leaveSearchLabel != nil { return "\(provider.actionTitle)…" }
+        if let scope = activeScope, field.leaveSearchLabel != nil {
+            return String(localized: "Search \(String(localized: scope.title))…")
+        }
+        return String(localized: PaletteLabel.placeholder.text)
+    }
+
+    var leaveSearchTitle: String? {
+        activeProvider.map { String(localized: "Stop searching \($0.title)") }
+            ?? (activeScope == nil
+                ? nil : field.leaveSearchTitle.map { _ in String(localized: PaletteLabel.showAllResults.text) })
+    }
+
+    var leaveSearchLabel: String? {
+        activeProvider.map { String(localized: "Stop searching \($0.title)") }
+            ?? activeScope.map { String(localized: "Stop searching \(String(localized: $0.title))") }
     }
 
     /// What assistive technology hears about the completion or provider offer
     /// the field shows, or nil when it shows neither.
     var completionHelp: String? {
         if urlCompletion == nil, let provider = providerOffer {
-            return String(localized: "\(provider.actionTitle). Press Tab to enter a query.")
+            return String(localized: "\(provider.provider.actionTitle). Press Tab to enter a query.")
         }
         return urlCompletion.map {
             String(localized: "URL completion: \($0.accepted). Press Tab or Right Arrow to accept.")
@@ -162,6 +162,7 @@ final class BrowserCommandPaletteModel {
     }
 
     var isCompletionSourceAvailable: Bool {
+        if let pageID = origin?.pageID, browser.core.state.pages[pageID] == nil { return false }
         if selectedTabID != nil { return availableSourceAssignment != nil }
         return availableDestination != nil
     }
@@ -169,9 +170,13 @@ final class BrowserCommandPaletteModel {
     /// Where Return opens the selected row while the person holds the keys
     /// they hold: `here` for a row that opens nothing, or keys that choose
     /// nothing.
-    var selectedOpening: BrowserCommandPaletteOpening {
+    var selectedOpening: PaletteOpening {
         guard items.indices.contains(selectedResultIndex) else { return .here }
-        return opening(for: items[selectedResultIndex].row)
+        return choice(for: items[selectedResultIndex], modifiers: heldModifiers).opening
+    }
+
+    private var isCurrent: Bool {
+        !isClosed && shownSequence == sequence && !completionEditing.isComposing && isCompletionSourceAvailable
     }
 
     private var isUnscoped: Bool { activeProvider == nil && activeScope == nil }
@@ -194,54 +199,60 @@ final class BrowserCommandPaletteModel {
         selectedTabID: UUID?,
         initialQuery: String,
         commands: BrowserCommandPaletteCommandRegistry?,
-        offersRestingCommands: Bool = true,
+        surface: PaletteSurface = .location,
+        pageID: UUID? = nil,
+        didCommit: @escaping () -> Void = {},
+        animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         suggestionDebounce: Duration = .milliseconds(250),
-        fetchSuggestions: @escaping @Sendable (URL) async throws -> [String] = { address in
-            try await BrowserSearchSuggestionClient.shared.suggestions(from: address)
+        fetchSuggestions: @escaping @Sendable (URL) async throws -> Data = { address in
+            try await BrowserSearchSuggestionClient.shared.response(from: address)
         },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
-        selectTab: @escaping (BrowserTabRuntimeAssignment, BrowserTabRuntimeAssignment) -> Bool,
-        openURL: @escaping (BrowserTabRuntimeAssignment, URL, BrowserCommandPaletteOpening) -> Bool,
+        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL, String?) -> Bool = { _, _, _ in false },
         dismiss: @escaping () -> Void,
         destination: (any BrowserPaletteDestination)? = nil,
-        openings: [BrowserCommandPaletteOpening] = [.here],
-        readPasteboard: () -> String? = { nil },
-        loadsInitialAnswerSynchronously: Bool = true
+        readPasteboard: () -> String? = { nil }
     ) {
         self.browser = browser
         self.space = space
         self.selectedTabID = selectedTabID
         self.commands = commands
-        self.offersRestingCommands = offersRestingCommands
+        origin = space.map {
+            PaletteOrigin(
+                windowID: browser.windowID, spaceID: $0.id, tabID: selectedTabID, pageID: pageID, surface: surface)
+        }
         query = initialQuery
         self.suggestionDebounce = suggestionDebounce
         self.fetchSuggestions = fetchSuggestions
         isSourceAvailableAction = isSourceAvailable
-        selectTabAction = selectTab
-        openURLAction = openURL
+        self.openQuickWindow = openQuickWindow
+        self.didCommit = didCommit
+        self.animateNavigation = animateNavigation
         dismissAction = dismiss
         self.destination = destination
-        self.openings = openings
         openedWith = initialQuery
         pasteboard = BrowserAppPreferenceStore.shared.preferences.palette.offers(.pasteAndGo) ? readPasteboard() : nil
-        if loadsInitialAnswerSynchronously {
-            if let answer = try? browser.core.query(question(for: initialQuery)) { show(answer, for: sequence) }
-        } else {
-            requestAnswer()
-        }
+        prepareInitialAnswer()
     }
 
     // MARK: - Actions - Completion
 
-    func updateCompletionEditing(text: String, selection: NSRange, isComposing: Bool) {
-        // A key pressed for the text before this edit never acts on the answer to it.
-        if !isComposing, text != query { dropWaitingKey() }
+    func updateCompletionEditing(
+        text: String, selection: NSRange, isComposing: Bool, suppressesCompletion: Bool = false
+    ) {
         let couldPropose = completionEditing.canPropose(for: query)
         completionEditing.update(text: text, selection: selection, isComposing: isComposing)
-        if !isComposing { query = text }
-        // The core leads with the completion only while the field may show
-        // it, so a caret that moves away asks again.
-        if !isComposing, text == query, couldPropose != completionEditing.canPropose(for: query) { requestAnswer() }
+        if suppressesCompletion { completionEditing.reject() }
+        guard !isComposing else { return }
+        if !text.utf16.elementsEqual(query.utf16) {
+            dropWaitingKey()
+            query = text
+            selectedResultIndex = 0
+            requestAnswer()
+        } else if !installsRankedEntry, couldPropose != completionEditing.canPropose(for: query) {
+            dropWaitingKey()
+            requestAnswer()
+        }
     }
 
     func rejectURLCompletion() { completionEditing.reject() }
@@ -258,11 +269,11 @@ final class BrowserCommandPaletteModel {
         applyCompletion(proposal.insertionText, proposal.insertionRange)
         // Return right after Tab must find the accepted address as the primary
         // action even before the off-main answer arrives.
-        if query == proposal.accepted, let answer = try? browser.core.query(question(for: query)) {
-            show(answer, for: sequence)
-            selectedResultIndex = 0
-        }
         completionEditing.reject()
+        if query.utf16.elementsEqual(proposal.accepted.utf16) {
+            selectedResultIndex = 0
+            answerSynchronously()
+        }
         return true
     }
 
@@ -274,17 +285,8 @@ final class BrowserCommandPaletteModel {
     /// out of the field.
     func pressTab() {
         waitForAnswer { [weak self] in
-            guard let self else { return }
-            if let provider = providerOffer {
-                enter(provider)
-                return
-            }
-            if acceptURLCompletion() { return }
-            if let scope = scopeOffer {
-                enter(scope)
-            } else {
-                moveSelection(by: 1)
-            }
+            guard let self, let tabMove else { return }
+            tabMove.perform(on: self)
         }
     }
 
@@ -292,8 +294,9 @@ final class BrowserCommandPaletteModel {
     func pressBacktab() { moveSelection(by: -1) }
 
     /// Return runs the selected row, once the answer to what was typed arrived.
-    func pressReturn() {
-        waitForAnswer { [weak self] in self?.activateSelectedResult() }
+    func pressReturn(modifiers: EventModifiers = []) {
+        let mask = ShortcutModifiers(paletteModifiers: modifiers)
+        waitForAnswer { [weak self] in self?.activateSelectedResult(modifiers: mask) }
     }
 
     /// Down moves to the next row, once the answer to what was typed arrived.
@@ -303,7 +306,7 @@ final class BrowserCommandPaletteModel {
 
     /// Notes the modifier keys the person holds.
     func updateHeldModifiers(_ modifiers: EventModifiers) {
-        let held = modifiers.intersection([.command, .shift, .option])
+        let held = ShortcutModifiers(paletteModifiers: modifiers)
         if held != heldModifiers { heldModifiers = held }
     }
 
@@ -314,6 +317,7 @@ final class BrowserCommandPaletteModel {
     /// address. A key whose text has no answer, or that the person typed past,
     /// does nothing.
     private func waitForAnswer(_ key: @escaping () -> Void) {
+        guard !isClosed, isCompletionSourceAvailable else { return }
         guard shownSequence != sequence else {
             key()
             return
@@ -323,11 +327,7 @@ final class BrowserCommandPaletteModel {
         keyWaitTask = Task { [weak self] in
             try? await Task.sleep(for: Self.keyWait)
             guard !Task.isCancelled, let self, waitingKey != nil else { return }
-            guard let answer = try? browser.core.query(question(for: query)) else {
-                dropWaitingKey()
-                return
-            }
-            show(answer, for: sequence)
+            answerSynchronously()
         }
     }
 
@@ -345,51 +345,34 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Scopes
 
-    /// Narrows the palette to `provider`: what the person types next searches it.
-    func enter(_ provider: SearchProvider) {
-        activeProvider = provider
-        activeScope = nil
-        narrowed()
+    func takeOffer(_ offer: PaletteMove) {
+        guard isCurrent, !completionEditing.isComposing else { return }
+        offer.perform(on: self)
     }
 
-    /// Narrows the palette to `scope`'s kind of result.
-    func enter(_ scope: PaletteScope) {
-        activeScope = scope
-        activeProvider = nil
-        narrowed()
-    }
-
-    /// Leaves the search provider or scope, keeping what was typed.
     @discardableResult
     func leaveScope() -> Bool {
         guard !isUnscoped else { return false }
         activeProvider = nil
         activeScope = nil
-        requestAnswer()
-        replaceText?(query)
+        narrowed(keeping: query)
         return true
     }
 
-    /// Enters what the text named in the palette's notation, keeping what
-    /// followed it as what is typed.
-    private func enter(_ entry: PaletteEntry) {
-        activeProvider = entry.provider
-        activeScope = entry.scope
-        narrowed(keeping: entry.text)
-    }
-
-    private func narrowed(keeping text: String = "") {
+    private func narrowed(keeping text: String) {
+        if !installsRankedEntry { dropWaitingKey() }
         invalidateURLCompletion()
         query = text
+        selectedResultIndex = 0
         replaceText?(text)
-        requestAnswer()
+        if !installsRankedEntry { requestAnswer() }
     }
 
     // MARK: - Actions - Selection
 
     func moveSelection(by offset: Int) {
+        guard isCurrent, !items.isEmpty else { return }
         rejectURLCompletion()
-        guard shownSequence == sequence, !items.isEmpty else { return }
         selectedResultIndex = (selectedResultIndex + offset + items.count) % items.count
         keyboardSelectionRevision &+= 1
         forgetPointerMovement()
@@ -397,19 +380,19 @@ final class BrowserCommandPaletteModel {
 
     /// Moves to the first row of the next or previous section.
     func moveSection(by offset: Int) {
-        rejectURLCompletion()
-        guard shownSequence == sequence, !groups.isEmpty,
+        guard isCurrent, !groups.isEmpty,
             let current = groups.firstIndex(where: { $0.items.contains { $0.index == selectedResultIndex } }),
             let first = groups[(current + offset + groups.count) % groups.count].items.first
         else { return }
+        rejectURLCompletion()
         selectedResultIndex = first.index
         keyboardSelectionRevision &+= 1
         forgetPointerMovement()
     }
 
     func selectResult(at index: Int) {
+        guard isCurrent, items.indices.contains(index) else { return }
         rejectURLCompletion()
-        guard shownSequence == sequence, items.indices.contains(index) else { return }
         selectedResultIndex = index
     }
 
@@ -467,40 +450,66 @@ final class BrowserCommandPaletteModel {
     /// forgotten this way.
     @discardableResult
     func forgetSelectedRow() -> Bool {
-        guard selectedResultIndex > 0, items.indices.contains(selectedResultIndex) else { return false }
-        let row = items[selectedResultIndex].row
-        guard row.kind.forgetsFromHistory || row.reason == .learned else { return false }
-        if row.kind.forgetsFromHistory, let address = row.address, let space {
-            browser.removeHistoryAddress(address, in: space.id)
-        }
-        try? browser.core.send(
-            ForgetPaletteChoices(windowID: browser.windowID, row: row.seed, spaceID: destination?.paletteSpaceID))
+        guard isCurrent, items.indices.contains(selectedResultIndex),
+            let forget = items[selectedResultIndex].ranked.forget
+        else { return false }
+        guard (try? browser.core.send(forget)) != nil else { return false }
         requestAnswer()
         return true
     }
 
-    func activateSelectedResult() {
+    private func activateSelectedResult(modifiers: ShortcutModifiers) {
         guard items.indices.contains(selectedResultIndex) else { return }
-        activate(items[selectedResultIndex].row)
+        activate(items[selectedResultIndex], modifiers: modifiers)
     }
 
-    /// Runs `row` as its kind's activation does. One that closes the palette
-    /// has it remember the pick for what was typed and close; one that
-    /// narrows it, to a provider or a scope, leaves it open.
-    func activate(_ row: PaletteRow) {
-        guard shownSequence == sequence else { return }
-        let activation = row.kind.activation
-        let typed = query
-        guard BrowserCommandPaletteActivation.of(activation)?.run(row, self) == true, activation.closesPalette else {
-            return
+    func activate(_ item: BrowserCommandPaletteItem) {
+        activate(item, modifiers: heldModifiers)
+    }
+
+    private func activate(_ item: BrowserCommandPaletteItem, modifiers: ShortcutModifiers) {
+        guard isCurrent, items.indices.contains(item.index), items[item.index] == item else { return }
+        choice(for: item, modifiers: modifiers).move.perform(on: self)
+    }
+
+    private func choice(for item: BrowserCommandPaletteItem, modifiers: ShortcutModifiers) -> PaletteKeyChoice {
+        item.ranked.alternates.first { $0.modifiers == modifiers } ?? item.ranked.primary
+    }
+
+    func appear() {
+        if isClosed {
+            isClosed = false
+            requestAnswer()
+        } else if let frame {
+            scheduleSuggestions(for: frame, revision: sequence)
         }
-        try? browser.core.send(
-            RecordPaletteChoice(
-                windowID: browser.windowID, text: typed, row: row.seed, spaceID: destination?.paletteSpaceID))
-        dismiss()
+    }
+
+    func refreshRankedResults() {
+        guard !isClosed, isCompletionSourceAvailable else { return }
+        dropWaitingKey()
+        requestAnswer()
+    }
+
+    func sourceBecameUnavailable() {
+        guard !isClosed else { return }
+        close()
+        groups = []
+        items = []
+        if let surface = origin?.surface, surface != .embedded, surface != .preview {
+            dismissAction()
+        }
+    }
+
+    func close() {
+        isClosed = true
+        answerTask?.cancel()
+        dropWaitingKey()
+        invalidateURLCompletion()
     }
 
     func dismiss() {
+        if origin?.surface != .embedded { close() }
         dismissAction()
     }
 
@@ -510,36 +519,10 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Activation
 
-    /// Shows the tab `tabID` names in the palette's Space, from the tab the
-    /// palette opened over or from its destination.
-    func switchToTab(_ tabID: UUID?) -> Bool {
-        guard let tabID else { return false }
-        if selectedTabID == nil {
-            guard let destination = availableDestination, let space else { return false }
-            return destination.selectTab(
-                BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
-        }
-        guard let sourceAssignment = availableSourceAssignment else { return false }
-        return selectTabAction(
-            sourceAssignment,
-            BrowserTabRuntimeAssignment(
-                tabID: tabID, spaceID: sourceAssignment.spaceID, profileID: sourceAssignment.profileID))
-    }
-
-    /// Opens `address` where `opening` says, from the tab the palette opened
-    /// over, or in its destination, which opens it in place.
-    func open(_ address: String?, where opening: BrowserCommandPaletteOpening) -> Bool {
-        guard let url = address.flatMap(URL.init(address:)) else { return false }
-        if selectedTabID == nil { return availableDestination?.openURL(url) ?? false }
-        guard let sourceAssignment = availableSourceAssignment else { return false }
-        return openURLAction(sourceAssignment, url, opening)
-    }
-
-    /// Where `row` opens while the person holds the keys they hold: where the
-    /// keys choose for a row whose activation lets them, else here.
-    func opening(for row: PaletteRow) -> BrowserCommandPaletteOpening {
-        row.kind.activation.opensWhereKeysChoose
-            ? BrowserCommandPaletteOpening.held(heldModifiers, among: openings) : .here
+    private func selectDetachedTab(_ tabID: UUID) -> Bool {
+        guard let destination = availableDestination, let space else { return false }
+        return destination.selectTab(
+            BrowserTabRuntimeAssignment(tabID: tabID, spaceID: space.id, profileID: space.profileID))
     }
 
     /// The palette's destination, when it opens into the palette's Space and
@@ -579,86 +562,276 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Answers
 
-    /// The question for `text`, with the commands and settings pages this
-    /// window offers, the suggestions fetched for the same text, the scope
-    /// the person narrowed to, and whether the field may complete inline.
-    private func question(for text: String, remote: [String] = []) -> PaletteSuggestions {
-        PaletteSuggestions(
-            windowID: browser.windowID, text: text, commands: offeredCommands(for: text),
-            settingsPages: commands?.settingsPages ?? [], remote: remote, provider: activeProvider?.seed,
-            scope: activeScope, allowsCompletion: completionEditing.canPropose(for: text),
-            pasteboard: text.isEmpty || text == openedWith ? pasteboard : nil, spaceID: destination?.paletteSpaceID)
+    private func question(remote: PaletteRemoteReply? = nil) -> LocalizedPaletteMatches? {
+        guard let origin else { return nil }
+        let narrowing: PaletteNarrowing
+        if let activeProvider {
+            narrowing = .paletteProviderFilter(PaletteProviderFilter(name: activeProvider.name))
+        } else if let activeScope {
+            narrowing = .paletteScopeFilter(PaletteScopeFilter(scope: activeScope))
+        } else {
+            narrowing = .paletteUnfiltered(PaletteUnfiltered())
+        }
+        let match = PaletteMatches(
+            origin: origin, text: query, narrowing: narrowing,
+            allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
+            pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
+            remote: remote, pageFacts: nil)
+        return LocalizedPaletteMatches(
+            match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
 
-    /// The commands the core may rank for `text`. A palette without resting
-    /// commands offers none while the text is blank, which the core reads as
-    /// nothing typed.
-    private func offeredCommands(for text: String) -> [PaletteCommand] {
-        guard offersRestingCommands || !text.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        return commands?.paletteCommands ?? []
+    private func prepareInitialAnswer() {
+        guard let question = question() else { return }
+        do {
+            show(try browser.core.query(question), for: sequence)
+        } catch {
+            answerRefused(error)
+        }
     }
 
-    /// Asks the core for the current query's answer off the main thread, then
-    /// for the search suggestions the answer allows, and shows each only while
-    /// no later keystroke has asked again.
+    private func answerSynchronously() {
+        guard let question = question(), isCompletionSourceAvailable else {
+            dropWaitingKey()
+            return
+        }
+        answerTask?.cancel()
+        let asked = sequence
+        do {
+            let answer = try browser.core.query(question)
+            show(answer, for: asked)
+            scheduleSuggestions(for: answer, revision: asked)
+        } catch {
+            answerRefused(error)
+        }
+    }
+
+    /// A newer edit replaces the question and any fetch it had started.
     private func requestAnswer() {
         sequence &+= 1
-        let asked = sequence
-        let question = question(for: query)
-        let core = browser.core
         answerTask?.cancel()
+        guard !isClosed, let question = question() else { return }
+        let asked = sequence
+        let core = browser.core
         answerTask = Task { [weak self] in
-            guard let answer = await Self.answer(question, from: core), !Task.isCancelled, let self,
-                asked == sequence
-            else { return }
-            show(answer, for: asked)
-            guard let address = answer.suggestionAddress.flatMap(URL.init(string:)) else { return }
-            do {
-                try await Task.sleep(for: suggestionDebounce)
-                let fetched = try await fetchSuggestions(address)
-                try Task.checkCancellation()
-                guard asked == sequence, !fetched.isEmpty,
-                    let merged = await Self.answer(
-                        PaletteSuggestions(
-                            windowID: question.windowID, text: question.text, commands: question.commands,
-                            settingsPages: question.settingsPages, remote: fetched, provider: question.provider,
-                            scope: question.scope, allowsCompletion: question.allowsCompletion,
-                            pasteboard: question.pasteboard, spaceID: question.spaceID),
-                        from: core),
-                    asked == sequence
-                else { return }
-                let selected = items.indices.contains(selectedResultIndex) ? items[selectedResultIndex].id : nil
-                show(merged, for: asked)
-                if let selected, let index = items.firstIndex(where: { $0.id == selected }) {
-                    selectedResultIndex = index
-                }
-            } catch {
-                // The local rows are already shown. Cancellation, a failed
-                // fetch or an unreadable response leave them as they are.
+            let result = await Self.answer(question, from: core)
+            guard !Task.isCancelled, let self, asked == sequence else { return }
+            switch result {
+            case .success(let answer):
+                show(answer, for: asked)
+                await mergeSuggestions(for: answer, revision: asked)
+            case .failure(let rejection):
+                answerRefused(rejection)
             }
         }
     }
 
-    private func show(_ answer: PaletteAnswer, for asked: Int) {
-        shownSequence = asked
-        groups = BrowserCommandPaletteGroup.groups(of: answer)
-        items = groups.flatMap(\.items)
-        // New rows may stand under a resting pointer; only a later move selects.
-        forgetPointerMovement()
-        completionProposal = answer.completion
-        offeredSearch = answer.offeredSearch
-        matchingProviders = answer.matchingProviders
-        offeredScope = answer.offeredScope
-        if !items.indices.contains(selectedResultIndex) { selectedResultIndex = 0 }
-        // A key waiting on this answer acts once the entry's own answer arrives.
-        if asked == sequence, isUnscoped, let entry = answer.entry { enter(entry) }
-        if asked == sequence, waitingKey != nil { runWaitingKey() }
+    private func scheduleSuggestions(for answer: PaletteFrame, revision: Int) {
+        guard sequence == revision, answer.suggestionAddress != nil, isCurrent else { return }
+        answerTask = Task { [weak self] in
+            await self?.mergeSuggestions(for: answer, revision: revision)
+        }
     }
 
-    /// The core's answer, ranked on a background thread.
-    private nonisolated static func answer(_ question: PaletteSuggestions, from core: CrestCore) async -> PaletteAnswer?
-    {
-        await Task.detached(priority: .userInitiated) { try? core.query(question) }.value
+    private func mergeSuggestions(for answer: PaletteFrame, revision: Int) async {
+        guard revision == sequence, isCurrent,
+            let address = answer.suggestionAddress, let url = URL(string: address)
+        else { return }
+        let data: Data
+        do {
+            try await Task.sleep(for: suggestionDebounce)
+            data = try await fetchSuggestions(url)
+        } catch {
+            // The local results are already available if transport fails.
+            return
+        }
+        guard !Task.isCancelled, revision == sequence, isCurrent,
+            !data.isEmpty, data.count <= BrowserSearchSuggestionClient.maximumResponseByteCount
+        else { return }
+        let core = browser.core
+        let parsed = await Task.detached(priority: .userInitiated) {
+            Result { try core.query(ParseOpenSearchSuggestions(body: data)) }
+        }.value
+        guard !Task.isCancelled, revision == sequence, isCurrent,
+            case .success(let reply) = parsed, !reply.suggestions.isEmpty,
+            let question = question(remote: PaletteRemoteReply(address: address, suggestions: reply.suggestions))
+        else { return }
+        let result = await Self.answer(question, from: core)
+        guard !Task.isCancelled, revision == sequence, isCurrent else { return }
+        switch result {
+        case .success(let merged):
+            let selected = items.indices.contains(selectedResultIndex) ? items[selectedResultIndex].id : nil
+            show(merged, for: revision, keeping: selected)
+        case .failure(let rejection):
+            answerRefused(rejection)
+        }
+    }
+
+    private func show(_ answer: PaletteFrame, for asked: Int, keeping selected: String? = nil) {
+        shownSequence = asked
+        frame = answer
+        field = answer.field
+        groups = BrowserCommandPaletteGroup.groups(of: answer)
+        items = groups.flatMap(\.items)
+        forgetPointerMovement()
+        completionProposal = answer.continuation
+        if let selected, let index = items.firstIndex(where: { $0.id == selected }) {
+            selectedResultIndex = index
+        } else if selected != nil || !items.indices.contains(selectedResultIndex) {
+            selectedResultIndex = 0
+        }
+
+        if isCurrent, isUnscoped, let entry = answer.entry {
+            installsRankedEntry = true
+            entry.perform(on: self)
+            installsRankedEntry = false
+        }
+        if asked == sequence, isCurrent { runWaitingKey() }
+    }
+
+    private func answerRefused(_ rejection: Rejection) {
+        dropWaitingKey()
+        switch rejection {
+        case .paletteProviderUnavailable where activeProvider != nil:
+            leaveScope()
+        default:
+            frame = nil
+            groups = []
+            items = []
+            completionProposal = nil
+        }
+    }
+
+    private nonisolated static func answer(_ question: LocalizedPaletteMatches, from core: CrestCore) async -> Result<
+        PaletteFrame, Rejection
+    > {
+        await Task.detached(priority: .userInitiated) {
+            Result { () throws(Rejection) in try core.query(question) }
+        }.value
+    }
+}
+
+extension BrowserCommandPaletteModel: PaletteMovePerformer {
+    // MARK: - Actions - Moves
+
+    func paletteAcceptMove(_ value: PaletteAcceptMove) {
+        acceptURLCompletion()
+    }
+
+    func paletteNextMove(_ value: PaletteNextMove) {
+        moveSelection(by: 1)
+    }
+
+    func paletteProviderMove(_ value: PaletteProviderMove) {
+        activeProvider = value.provider
+        activeScope = nil
+        field = value.field
+        narrowed(keeping: value.text)
+    }
+
+    func paletteScopeMove(_ value: PaletteScopeMove) {
+        activeScope = value.scope
+        activeProvider = nil
+        field = value.field
+        narrowed(keeping: value.text)
+    }
+
+    func paletteCommandMove(_ value: PaletteCommandMove) {
+        guard commands?.perform(value.command) == true else { return }
+        finish(value.remember)
+    }
+
+    func paletteSettingsMove(_ value: PaletteSettingsMove) {
+        guard let destination = BrowserSettingsDestination.all.first(where: { $0.name == value.destination.name }),
+            commands?.openSettings(destination) == true
+        else { return }
+        finish(value.remember)
+    }
+
+    func paletteCopyMove(_ value: PaletteCopyMove) {
+        guard let commands else { return }
+        commands.copy(value.text)
+        dismiss()
+    }
+
+    func paletteNativeOpenMove(_ value: PaletteNativeOpenMove) {
+        guard value.origin == origin, isCurrent, let url = URL(address: value.address) else { return }
+        let fallbackInput = value.httpFallback == nil ? nil : query
+        let opened: Bool
+        if let source = availableSourceAssignment {
+            opened = openQuickWindow(source, url, fallbackInput)
+        } else {
+            opened = availableDestination?.openURL(url, fallbackInput: fallbackInput) == true
+        }
+        guard opened else { return }
+        finish(value.remember)
+    }
+
+    func paletteSpaceMove(_ value: PaletteSpaceMove) {
+        if origin?.surface == .detached {
+            guard commands?.switchSpace(value.spaceID) == true else { return }
+            finish(value.commit.remember)
+        } else {
+            paletteCommitMove(PaletteCommitMove(commit: value.commit))
+        }
+    }
+
+    func paletteCommitMove(_ value: PaletteCommitMove) {
+        let commit = value.commit
+        guard commit.origin == origin, isCurrent else { return }
+        if origin?.surface == .detached {
+            guard takeDetachedPick(commit.target) else { return }
+            finish(commit.remember)
+            return
+        }
+        if case .paletteAddressTarget = commit.target {
+            _ = animateNavigation { sendPick(commit) }
+        } else {
+            _ = sendPick(commit)
+        }
+    }
+
+    private func sendPick(_ commit: CommitPalettePick) -> Bool {
+        guard (try? browser.core.send(commit)) != nil else { return false }
+        didCommit()
+        dismiss()
+        return true
+    }
+
+    private func takeDetachedPick(_ target: PalettePickTarget) -> Bool {
+        switch target {
+        case .paletteTabTarget(let tab): selectDetachedTab(tab.tabID)
+        case .paletteArchiveTarget(let archive): commands?.reopenArchivedTab(archive.tabID) == true
+        case .paletteSpaceTarget(let space): commands?.switchSpace(space.spaceID) == true
+        case .paletteAddressTarget: false
+        }
+    }
+
+    private func finish(_ remember: RememberPalettePick?) {
+        if let remember { _ = try? browser.core.send(remember) }
+        dismiss()
+    }
+}
+
+extension ShortcutModifiers {
+    // MARK: - Initializers
+
+    init(paletteModifiers modifiers: EventModifiers) {
+        self = []
+        if modifiers.contains(.command) { insert(.command) }
+        if modifiers.contains(.shift) { insert(.shift) }
+        if modifiers.contains(.option) { insert(.option) }
+    }
+}
+
+extension EventModifiers {
+    // MARK: - Initializers
+
+    init(paletteModifiers modifiers: ShortcutModifiers) {
+        self = []
+        if modifiers.contains(.command) { insert(.command) }
+        if modifiers.contains(.shift) { insert(.shift) }
+        if modifiers.contains(.option) { insert(.option) }
     }
 }
 

@@ -59,9 +59,62 @@ public static unsafe partial class Exports {
         try {
             if (!Apps.TryRemove(app, out var crest)) return CoreStatus.InvalidHandle;
             ForgetEngines(app);
+            ForgetLoginWindows(app);
             crest.Dispose();
             return CoreStatus.Ok;
         } catch { return CoreStatus.InternalError; }
+    }
+
+    /// A desktop host frame went away. Any cleanup it had left is published
+    /// to the surviving interfaces in the same format as an intent's answer.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_frame_removed", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopFrameRemoved(ulong app, byte* window, CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (window == null) return CoreStatus.InvalidArgument;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        var writer = new WireWriter();
+        try {
+            if (!Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)window), "D", out var windowId))
+                return CoreStatus.InvalidArgument;
+            WriteChanges(writer, crest.TransientFrameRemoved(windowId));
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch {
+            return CoreStatus.InternalError;
+        } finally {
+            writer.Clear();
+        }
+    }
+
+    /// Checks or publishes a desktop frame handoff on the browser thread.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_handoff_page_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopHandoffPage(ulong app, byte* page, byte* source, byte* destination, int commit,
+        CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        try {
+            if (!Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)page), "D", out var pageId)
+                || !Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)source), "D", out var sourceId)
+                || !Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)destination), "D", out var destinationId))
+                return CoreStatus.InvalidArgument;
+            if (commit == 0) {
+                crest.CheckShownPageHandoff(pageId, sourceId, destinationId);
+                return CoreStatus.Ok;
+            }
+            var writer = new WireWriter();
+            WriteChanges(writer, crest.CommitShownPageHandoff(pageId, sourceId, destinationId));
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch (Rejected rejected) {
+            var writer = new WireWriter();
+            ContractCodec.WriteRejection(writer, rejected.Rejection);
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Rejected;
+        } catch {
+            return CoreStatus.InternalError;
+        }
     }
 
     [UnmanagedCallersOnly(EntryPoint = "crest_app_set_wake", CallConvs = [typeof(CallConvCdecl)])]
@@ -100,8 +153,7 @@ public static unsafe partial class Exports {
             if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
             var changes = crest.Drain();
             var writer = new WireWriter();
-            writer.WriteCount(changes.Count);
-            foreach (var change in changes) ContractCodec.WriteChange(writer, change);
+            WriteChanges(writer, changes);
             *output = Allocate(writer.WrittenSpan);
             return CoreStatus.Ok;
         } catch { return CoreStatus.InternalError; }
@@ -109,11 +161,8 @@ public static unsafe partial class Exports {
 
     [UnmanagedCallersOnly(EntryPoint = "crest_app_dispatch", CallConvs = [typeof(CallConvCdecl)])]
     public static int AppDispatch(ulong app, byte* intent, nuint length, CrestBuffer* output) =>
-        Call(app, intent, length, output, ContractCodec.MaximumIntentBytes, (crest, reader, writer) => {
-            var changes = crest.Send(Finished(ContractCodec.ReadIntent(reader), reader));
-            writer.WriteCount(changes.Count);
-            foreach (var change in changes) ContractCodec.WriteChange(writer, change);
-        });
+        Call(app, intent, length, output, ContractCodec.MaximumIntentBytes, (crest, reader, writer) =>
+            WriteChanges(writer, crest.Send(Finished(ContractCodec.ReadIntent(reader), reader))));
 
     [UnmanagedCallersOnly(EntryPoint = "crest_app_query", CallConvs = [typeof(CallConvCdecl)])]
     public static int AppQuery(ulong app, byte* query, nuint length, CrestBuffer* output) =>
@@ -237,6 +286,11 @@ public static unsafe partial class Exports {
     }
 
     private static void Wake(nint callback, nint context) => ((delegate* unmanaged[Cdecl]<nint, void>)callback)(context);
+
+    private static void WriteChanges(WireWriter writer, IReadOnlyList<Change> changes) {
+        writer.WriteCount(changes.Count);
+        foreach (var change in changes) ContractCodec.WriteChange(writer, change);
+    }
 
     /// A decoded message must use every byte it arrived with.
     private static T Finished<T>(T message, WireReader reader) {

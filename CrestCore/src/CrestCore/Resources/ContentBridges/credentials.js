@@ -39,6 +39,7 @@
   const agentInputs = new Set();
   let trackedField = null;
   let trackedFieldRect = null;
+  let watchedFill = null;
   let lastSubmissionFingerprint = "";
   let lastSubmissionTime = 0;
   let observeRoot = () => {};
@@ -255,9 +256,10 @@
       .slice(0, maximumFields);
     const formID = idFor(root);
     const readingID = nextReadingID++;
-    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)) });
+    const fields = inputs.map(describe);
+    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)), fields });
     if (readings.size > maximumReadings) readings.delete(readings.keys().next().value);
-    return { formID, readingID, inputs, fields: inputs.map(describe) };
+    return { formID, readingID, inputs, fields };
   };
 
   // The values a reading holds, by index. `withPasswords` false leaves
@@ -349,6 +351,10 @@
   };
 
   const mutationDidOccur = () => {
+    if (watchedFill && heldForm === watchedFill.formID && watchedFill.inputs.some((reference) => {
+      const input = reference.deref();
+      return !input?.isConnected || !isVisible(input) || idsByRoot.get(rootFor(input)) !== heldForm;
+    })) dismissOffer();
     if (!pendingSubmission || hasVisiblePasswordField()) return;
     pendingSubmission = false;
     reportDocumentState();
@@ -371,6 +377,7 @@
     const formID = heldForm || offeredForm;
     heldForm = null;
     offeredForm = null;
+    watchedFill = null;
     if (formID) post({ event: "key", trusted: true, formID, key: "dismiss" });
   };
 
@@ -383,7 +390,7 @@
     offeredForm = reading.formID;
     const placement = placementOf(input);
     const rect = placement?.rect || null;
-    trackedField = rect ? { input: new WeakRef(input), formID: reading.formID } : null;
+    trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
     trackedFieldRect = rect;
     post({
       event: "focus",
@@ -420,7 +427,77 @@
     return input && input.isConnected && !input.disabled && rootFor(input) === root ? input : null;
   };
 
+  const allowsVisibleLogin = () => {
+    if (window !== window.top || agentInputs.size) return false;
+    if (location.protocol === "https:") return true;
+    if (location.protocol !== "http:") return false;
+    // The browser serializes IPv4 hostnames in dotted decimal and IPv6 in brackets.
+    // Keep the loopback exception in step with SiteOrigin.IsLoopback.
+    const host = location.hostname;
+    return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host);
+  };
+
   globalThis.__crestCredentialBridge = Object.freeze({
+    canSaveVisibleLogin() {
+      return allowsVisibleLogin() && !hasVisiblePasswordField();
+    },
+
+    // A desktop login offer names the exact reading of the visible sign-in
+    // form. The native host addresses this document, and only the bridge can
+    // still resolve these fields after the person chooses an account.
+    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password, generatedFields = []) {
+      if (!allowsVisibleLogin() || offeredForm !== formID) return false;
+      const visibleInput = (index) => {
+        const input = inputAt(formID, readingID, index);
+        return input instanceof HTMLInputElement && !input.readOnly && isVisible(input)
+          && input.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? input : null;
+      };
+      const secretField = () => {
+        const input = visibleInput(passwordIndex);
+        return input?.type === "password" && !/\bnew-password\b/.test(autocompleteOf(input)) ? input : null;
+      };
+      const focused = trackedField?.input.deref();
+      if (!focused || !isVisible(focused) || trackedField.readingID !== readingID) return false;
+      if (generatedFields.length) {
+        const original = readings.get(readingID)?.fields;
+        const generatedField = (index) => {
+          const input = visibleInput(index);
+          if (input?.type !== "password") return null;
+          const current = describe(input, index);
+          return ["type", "autocomplete", "name", "id", "label", "placeholder", "minLength", "maxLength", "passwordRules"]
+            .every((property) => current[property] === original?.[index]?.[property]) ? input : null;
+        };
+        const targets = generatedFields.map(generatedField);
+        if (targets.some((target) => !target) || !targets.includes(focused)) return false;
+        for (let position = 0; position < targets.length; position++) {
+          const target = targets[position];
+          if (generatedField(generatedFields[position]) !== target) return false;
+          setInputValue(target, password);
+          enteredValues.set(target, password);
+        }
+        heldForm = null;
+        offeredForm = null;
+        return true;
+      }
+      const target = passwordIndex >= 0 ? secretField() : null;
+      if (passwordIndex >= 0 && !target || !target && usernameIndex === null) return false;
+      if (usernameIndex !== null) {
+        const account = visibleInput(usernameIndex);
+        if (!account || isPassword(account) || !["text", "email", "tel"].includes(account.type)) return false;
+        setInputValue(account, username);
+        enteredValues.delete(account);
+      }
+      // The account's input and change listeners may have changed the form.
+      if (target) {
+        if (secretField() !== target) return false;
+        setInputValue(target, password);
+        enteredValues.delete(target);
+      }
+      heldForm = null;
+      offeredForm = null;
+      return true;
+    },
+
     // Writes each entry's value into the field the core named. A
     // password Crest made counts as the person's own; a saved one
     // doesn't, so sending it back unchanged asks nothing.
@@ -476,14 +553,22 @@
     },
     // Sends the focused field's arrow, Return and Escape keys to
     // Crest's popup while it is open for the form, or gives them back.
-    holdKeys(formID, hold) {
+    holdKeys(formID, hold, watchFields = false) {
       if (hold) {
         // An offer the person typed past while it loaded takes no keys,
         // and none takes them while an agent's input is on its way.
         if (formID !== offeredForm || agentInputs.size) return false;
         heldForm = formID;
-      } else if (heldForm === formID) {
-        heldForm = null;
+        if (watchFields && trackedField?.formID === formID) {
+          // A desktop popup also closes when fields from its reading change.
+          const reading = readings.get(trackedField.readingID);
+          if (reading) {
+            watchedFill = { formID, inputs: reading.inputs.filter((reference) => isVisible(reference.deref())) };
+          }
+        }
+      } else {
+        if (heldForm === formID) heldForm = null;
+        if (watchedFill?.formID === formID) watchedFill = null;
       }
       return true;
     },

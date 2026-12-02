@@ -24,24 +24,3 @@ struct BrowserAboutBuildInformation: Equatable, Sendable {
             bundleIdentifier ?? ProductIdentity.bundleIdentifier
     }
 }
-
-enum BrowserAboutLinks {
-    static var feedback: URL {
-        url("https://www.reddit.com/r/CrestBrowser")
-    }
-
-    static var issues: URL {
-        url("https://github.com/crest-browser/Crest/issues/new/choose")
-    }
-
-    static var roadmap: URL {
-        url("https://github.com/orgs/crest-browser/projects/1")
-    }
-
-    private static func url(_ value: String) -> URL {
-        guard let url = URL(string: value) else {
-            preconditionFailure("Invalid About link: \(value)")
-        }
-        return url
-    }
-}

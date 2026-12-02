@@ -21,6 +21,10 @@ import Foundation
         /// the next time Crest opens.
         func setChecksSpellingForWebKit(_ isEnabled: Bool, defaults: UserDefaults = .standard) {
             checksSpelling = isEnabled
+            recordWebKitSpellChecking(defaults: defaults)
+        }
+
+        func recordWebKitSpellChecking(defaults: UserDefaults = .standard) {
             defaults.set(checksSpelling, forKey: BrowserMacWebTextAssistancePreference.spellCheckingKey)
         }
     }

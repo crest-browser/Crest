@@ -183,7 +183,8 @@ internal static partial class ChromiumExtensions {
         if (parts.Length == 0 || parts.Any(part => part == "..")) return null;
         string root = Path.GetFullPath(folder.Path);
         string path = Path.GetFullPath(Path.Combine([root, .. parts]));
-        return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(path) ? path : null;
+        return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) && folder.Allows(path) && File.Exists(path)
+            ? path : null;
     }
 
     private static JsonDocument? Document(ImportFolder profile, string name) => Read(profile, name, MaximumBytes);

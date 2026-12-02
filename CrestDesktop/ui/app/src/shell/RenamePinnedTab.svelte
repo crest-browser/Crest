@@ -1,25 +1,50 @@
 <script lang="ts">
-  import { RenameTab, type TabState } from "@crest/contracts";
-  import { untrack } from "svelte";
+    import { untrack } from "svelte";
 
-  import type { Session } from "../boot";
-  import { Sheet } from "./prompts/PromptSheet";
-  import { send } from "./sidebar-menus";
+    import type { TabState } from "@crest/contracts";
 
-  /** A pinned tile has no room for a field, so its rename asks in a dialog, as the Mac's does. */
-  let { session, spaceId, tab, onDone }: {
-    session: Session; spaceId: string; tab: TabState; onDone: () => void;
-  } = $props();
+    import type { Session } from "../Session";
+    import { PinnedTabRenameModel } from "./PinnedTabRenameModel.svelte";
+    import { Sheet } from "./prompts/PromptSheet";
 
-  let title = $state(untrack(() => tab.displayTitle));
+    /** A pinned tile has no room for a field, so its rename asks in a dialog, as the Mac's does. */
+    let {
+        session,
+        spaceId,
+        tab,
+        onDone,
+    }: {
+        session: Session;
+        spaceId: string;
+        tab: TabState;
+        onDone: () => void;
+    } = $props();
+
+    const model = new PinnedTabRenameModel(
+        untrack(() => session),
+        untrack(() => spaceId),
+        untrack(() => tab),
+        {
+            done() {
+                onDone();
+            },
+        },
+    );
 </script>
 
-<Sheet title="Rename Tab" primary="Rename" secondary="Cancel"
-  onPrimary={() => {
-    void send(session, RenameTab({ workspaceId: session.workspaceId, spaceId, tabId: tab.id, title }));
-    onDone();
-  }}
-  onEscape={onDone}>
-  <input class="sheet-field" placeholder="Tab Name" aria-label="Tab Name" bind:value={title}
-    onfocusin={(event) => event.currentTarget.select()} data-autofocus="true" />
+<Sheet
+    title={model.heading}
+    primary={model.confirmLabel}
+    secondary={model.cancelLabel}
+    onPrimary={() => model.commit()}
+    onEscape={() => model.cancel()}
+>
+    <input
+        class="sheet-field"
+        placeholder={model.fieldLabel}
+        aria-label={model.fieldLabel}
+        bind:value={model.title}
+        onfocusin={(event) => event.currentTarget.select()}
+        data-autofocus="true"
+    />
 </Sheet>

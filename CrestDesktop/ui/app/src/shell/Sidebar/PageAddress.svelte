@@ -1,71 +1,83 @@
 <script lang="ts">
-  import type { PageState, PermissionAsked, SpaceState } from "@crest/contracts";
-  import { untrack } from "svelte";
+    import { untrack } from "svelte";
 
-  import type { Session } from "../../boot";
-  import type { Browsing } from "../../browsing";
-  import { isLocked } from "../../spaces/space-access";
-  import { coreState, useCoreVersion } from "../../use-core";
-  import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
-  import { blockedPopups, useBlockedPopups } from "../blocked-popups";
-  import { useCertificates } from "../site-control.svelte";
-  import { SiteControlPanel } from "../SiteControl";
-  import AddressField from "./AddressField.svelte";
+    import type { PageState, SpaceState, TabState } from "@crest/contracts";
 
-  let { session, browsing, space, page, tabUrl, permission, focused = true, activate }: {
-    session: Session; browsing: Browsing; space: SpaceState; page: PageState | null; tabUrl: string;
-    permission: PermissionAsked | null; focused?: boolean; activate?: () => void;
-  } = $props();
+    import type { Browsing } from "../../core/Browsing";
+    import type { Session } from "../../Session";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import { SiteControlPanel } from "../SiteControl";
+    import AddressField from "./AddressField.svelte";
+    import { PageAddressModel } from "./PageAddressModel.svelte";
 
-  const shownLocked = $derived((useCoreVersion(session), isLocked(session.core, space)));
-  // Site Controls act for the shown page while it has an address, and go
-  // with the Space or the page they opened for, as the Mac's popover does.
-  const siteControlPage = $derived(!shownLocked && page?.live.url ? page : null);
-  const certificates = useCertificates(() => ({ session, page: siteControlPage }));
-  const popupNotice = $derived.by(() => {
-    const popups = useBlockedPopups();
-    return siteControlPage ? popups.notice(siteControlPage.id) : null;
-  });
-  let siteControlsOpen = $state(false);
-  const closeSiteControls = () => {
-    siteControlsOpen = false;
-  };
-  $effect(() => {
-    void space.id;
-    void siteControlPage?.id;
-    untrack(closeSiteControls);
-  });
+    let {
+        session,
+        menus,
+        space,
+        page,
+        tab,
+        focused = true,
+        activate,
+    }: {
+        session: Session;
+        /** The window's menus, which Site Controls' open on. */
+        menus: CoreMenuPresenter;
+        browsing: Browsing;
+        space: SpaceState;
+        page: PageState | null;
+        tab: TabState | undefined;
+        focused?: boolean;
+        activate?: () => void;
+    } = $props();
 
-  $effect(() => { if (!focused) untrack(closeSiteControls); });
-  const live = $derived(shownLocked ? undefined : page?.live);
-  // A live site's controls: its lock, which opens its certificate, and Site Controls.
-  const addressSite = $derived(siteControlPage ? {
-    secure: siteControlPage.live.security.isSecure,
-    certificate: certificates.current.length > 0,
-    reviewCertificate: () => void session.shell?.certificate(certificates.current),
-    open: siteControlsOpen,
-    notice: popupNotice,
-    toggle: () => {
-      siteControlsOpen = !siteControlsOpen;
-    },
-  } : null);
+    const model = new PageAddressModel(
+        untrack(() => session),
+        {
+            get space() {
+                return space;
+            },
+            get page() {
+                return page;
+            },
+            get tab() {
+                return tab;
+            },
+            get focused() {
+                return focused;
+            },
+            get activate() {
+                return activate;
+            },
+        },
+    );
 </script>
 
 <AddressField
-  space={space.id} {focused} {activate}
-  address={shownLocked ? "" : live?.address ?? live?.url ?? tabUrl}
-  site={addressSite}
-  secure={live ? live.security.isSecure : !shownLocked && tabUrl.toLowerCase().startsWith("https:")}
-  resident={!!page}
-  loading={!!live?.isLoading}
-  accent="var(--chrome-accent)"
+    space={space.id}
+    activate={() => model.activateAddress()}
+    displayAddress={model.displayAddress}
+    route={model.displayRoute}
+    oneLine={model.inlinesRoute}
+    address={model.address}
+    site={model.addressSite}
+    reader={model.reader}
+    savePassword={model.savePassword?.label ?? null}
+    reofferPassword={() => model.reofferPassword()}
+    secure={model.secure}
+    resident={!!page}
+    loading={model.loading}
+    progress={model.progress}
+    accent="var(--chrome-accent)"
 />
-<PermissionPrompt {session} asked={shownLocked ? null : permission} spaceName={space.settings.name} />
-{#if siteControlPage && siteControlsOpen && !permission}
-  <SiteControlPanel {session} {browsing} page={siteControlPage} {space}
-    isPrivate={coreState(session).workspaces.get(session.workspaceId)?.kind.isPrivate ?? false}
-    certificates={certificates.current} notice={popupNotice}
-    onAllowPopups={() => void blockedPopups.allow(session.core,
-      { pageId: siteControlPage.id, spaceId: siteControlPage.spaceId, url: siteControlPage.live.url })}
-    onClose={closeSiteControls} />
+{#if model.showsSiteControlPanel && model.siteControlPage}
+    <SiteControlPanel
+        {session}
+        {menus}
+        {space}
+        {tab}
+        popover={model.popover}
+        page={model.siteControlPage}
+        reader={model.reader}
+        notice={model.popupNotice}
+    />
 {/if}

@@ -22,8 +22,8 @@ internal sealed record TabGroupRecord(Guid Id, Guid SpaceId, EngineKind Engine, 
 /// has completed setup, what it has adopted from an installed release, the
 /// tab groups whose folders follow them, the site searches, what each
 /// persistent Space's palette remembers, the agent preferences, whether a
-/// launch is reopening its windows' pages, the release launched last, and the
-/// actions on top of Site Controls.
+/// launch is reopening its windows' pages, the release launched last, the
+/// actions on top of Site Controls, and how Crest looks on this device.
 internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOnlyList<Guid> Reopening,
     IReadOnlyList<SitePermissionRecord> SitePermissions, IReadOnlyList<SiteEngineChoice> SiteEngines, ShortcutOverrides Shortcuts,
     LinkPreferences Links, KeptSetupDraft? SetupDraft, bool SetupCompleted, IReadOnlySet<DeviceAdoption> Adopted,
@@ -88,6 +88,9 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// The zoom each profile the persistent session browses with keeps for
     /// its hosts, least recent first.
     public IReadOnlyList<SiteZoomChoice> SiteZoom { get; init; } = [];
+
+    /// How Crest looks on this device.
+    public DeviceAppearance Appearance { get; init; } = DeviceAppearance.Default;
 
     #endregion
 

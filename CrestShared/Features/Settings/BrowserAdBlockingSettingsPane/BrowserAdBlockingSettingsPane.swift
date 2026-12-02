@@ -9,15 +9,14 @@ struct BrowserAdBlockingSettingsPane: View {
     let contentBlockingErrorDescription: String?
 
     var body: some View {
-        BrowserSettingsPane(.adBlocking) {
-            BrowserAdBlockingLevelSection(core: browser.core, errorDescription: contentBlockingErrorDescription)
-            Group {
-                BrowserFilterListsSettingsSection(core: browser.core)
-                BrowserCustomFilterListsSettingsSection(core: browser.core)
-                BrowserCustomFiltersSettingsSection(core: browser.core)
-                BrowserBlockingSitesSettingsSection(core: browser.core)
-            }
-            .disabled(!browser.core.state.filterLists.level.blocksContent)
-        }
+        BrowserSettingsCoreDestination(
+            destination: .adBlocking,
+            browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                contentBlockingErrorDescription: blocks ? contentBlockingErrorDescription : nil
+            )
+        )
     }
+
+    private var blocks: Bool { browser.core.state.filterLists.level.blocksContent }
 }

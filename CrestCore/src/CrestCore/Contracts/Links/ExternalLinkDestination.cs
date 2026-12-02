@@ -9,14 +9,15 @@ namespace CrestCore.Contracts;
 public sealed class ExternalLinkDestination {
     #region Static Variables
 
-    /// A Quick Window on the Space remembered for the link's site, when the
-    /// preferences remember one and it can open.
-    public static readonly ExternalLinkDestination QuickWindow = new(name: "quickWindow", title: "Quick Window",
-        opensQuickWindow: true, space: (preferences, remembered, context) =>
-            preferences.RemembersSpaceBySite && remembered is { } site && context.IsAvailable(site) ? site : context.Fallback());
-
     public static readonly ExternalLinkDestination MostRecentSpace = new(name: "mostRecentSpace", title: "Most Recent Space",
         opensQuickWindow: false, space: (_, _, context) => context.Fallback());
+
+    /// A Quick Window on the Space remembered for the link's site, when the
+    /// preferences remember one and it can open; a tab in the most recent
+    /// Space where the platform opens no Quick Windows.
+    public static readonly ExternalLinkDestination QuickWindow = new(name: "quickWindow", title: "Quick Window",
+        opensQuickWindow: true, withoutQuickWindows: () => MostRecentSpace, space: (preferences, remembered, context) =>
+            preferences.RemembersSpaceBySite && remembered is { } site && context.IsAvailable(site) ? site : context.Fallback());
 
     /// The Space the person chose, when it can open.
     public static readonly ExternalLinkDestination ChosenSpace = new(name: "chosenSpace", title: "Chosen Space",
@@ -42,17 +43,23 @@ public sealed class ExternalLinkDestination {
 
     private readonly Func<LinkPreferences, Guid?, LinkRoutingContext, Guid> space;
 
+    /// The destination a link sent here opens as on a platform with no Quick
+    /// Windows.
+    private readonly Func<ExternalLinkDestination> withoutQuickWindows;
+
     #endregion
 
     #region Constructors
 
     private ExternalLinkDestination(string name, string title, bool opensQuickWindow,
-        Func<LinkPreferences, Guid?, LinkRoutingContext, Guid> space, bool asksForSpace = false) {
+        Func<LinkPreferences, Guid?, LinkRoutingContext, Guid> space, bool asksForSpace = false,
+        Func<ExternalLinkDestination>? withoutQuickWindows = null) {
         Name = name;
         Title = title;
         OpensQuickWindow = opensQuickWindow;
         AsksForSpace = asksForSpace;
         this.space = space;
+        this.withoutQuickWindows = withoutQuickWindows ?? (() => this);
     }
 
     #endregion
@@ -60,6 +67,18 @@ public sealed class ExternalLinkDestination {
     #region Actions - Lookup
 
     public static ExternalLinkDestination? Named(string? name) => All.FirstOrDefault(destination => destination.Name == name);
+
+    #endregion
+
+    #region Actions - Platforms
+
+    /// The destination as a link sent to it opens on `platform`: itself, or,
+    /// where the platform opens no Quick Windows, the destination it opens as
+    /// instead, a tab in the most recent Space, as Windows opens one.
+    internal ExternalLinkDestination OpeningOn(DevicePlatform platform) {
+        ArgumentNullException.ThrowIfNull(platform);
+        return platform.SupportsQuickWindows ? this : withoutQuickWindows();
+    }
 
     #endregion
 

@@ -16,8 +16,8 @@ public sealed record LegacyHistory(Guid SpaceId, byte[] Entries);
 
 #region Queries
 
-/// <summary>The newest file revision not yet on disk, which a later <c>Saved</c>
-/// names; null when everything accepted is saved or the core keeps nothing.</summary>
+/// The newest file revision not yet on disk, which a later <c>Saved</c>
+/// names; null when everything accepted is saved or the core keeps nothing.
 public sealed record PendingSaveRevision(long? Revision);
 
 #endregion

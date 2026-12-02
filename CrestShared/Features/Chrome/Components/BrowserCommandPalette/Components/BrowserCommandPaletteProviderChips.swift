@@ -12,12 +12,12 @@ struct BrowserCommandPaletteProviderChips: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: CrestSpacing.small) {
-                ForEach(Array(model.providerChips.enumerated()), id: \.element.name) { index, provider in
+                ForEach(Array(model.providerChips.enumerated()), id: \.element.provider.name) { _, chip in
                     BrowserCommandPaletteProviderChip(
-                        provider: provider, isOffered: index == 0 && model.preferences.searchesSitesWithTab,
+                        provider: chip.provider, isOffered: model.providerOffer?.provider.name == chip.provider.name,
                         profileID: model.space?.profileID
                     ) {
-                        model.enter(provider)
+                        model.takeOffer(.paletteProviderMove(chip.enter))
                     }
                 }
             }
@@ -29,7 +29,7 @@ struct BrowserCommandPaletteProviderChips: View {
         .frame(minHeight: BrowserCommandPaletteMetrics.providerChipRowHeight)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Search providers")
+        .accessibilityLabel(Text(PaletteLabel.providersTitle.text))
         .accessibilityIdentifier("command-palette-provider-chips")
     }
 }

@@ -49,14 +49,16 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
         [.acknowledgeUpdateStatus]
     }
     private static let settledWindowButtons: WindowOffer = { _ in
-        WindowButtons(trailing: [WindowButton(title: "Dismiss", action: .acknowledgeUpdateStatus, confirms: true)])
+        WindowButtons(trailing: [
+            WindowButton(title: UpdateCommand.dismiss.title, action: .acknowledgeUpdateStatus, confirms: true)
+        ])
     }
 
     /// Nothing is under way, so there is nothing to show.
     static let idle = BrowserSoftwareUpdatePhase(
-        name: "idle", title: "Software Update", statusLabel: "Software Update")
+        step: .idle, statusLabel: "Software Update")
     static let permission = BrowserSoftwareUpdatePhase(
-        name: "permission", title: "Keep Crest Up to Date", statusLabel: "Permission required",
+        step: .permission, statusLabel: "Permission required",
         cardActions: { _ in [.declineAutomaticUpdateChecks, .enableAutomaticUpdateChecks] },
         windowButtons: { _ in
             WindowButtons(
@@ -66,11 +68,11 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
                 ])
         })
     static let checking = BrowserSoftwareUpdatePhase(
-        name: "checking", title: "Checking for Updates", statusLabel: "Checking",
+        step: .checking, statusLabel: "Checking",
         showsMessage: false, isWorking: true, isHideable: true,
         cardActions: cancellableCardActions, windowButtons: cancellableWindowButtons)
     static let available = BrowserSoftwareUpdatePhase(
-        name: "available", title: "Update Available", statusLabel: "Ready to download",
+        step: .available, statusLabel: "Ready to download",
         informationOnlyStatusLabel: "Website release", isTitledByUpdate: true, isHideable: true,
         cardActions: { snapshot in
             var actions: Set<BrowserSidebarWidgetAction> = []
@@ -94,17 +96,17 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
             }
             return WindowButtons(
                 leading: [skip],
-                trailing: [WindowButton(title: "Download and Install", action: .installUpdate, isProminent: true)])
+                trailing: [WindowButton(title: UpdateCommand.install.title, action: .installUpdate, isProminent: true)])
         })
     static let downloading = BrowserSoftwareUpdatePhase(
-        name: "downloading", title: "Downloading Update", statusLabel: "Downloading",
+        step: .downloading, statusLabel: "Downloading",
         symbol: "arrow.down.circle.fill", showsMessage: false, isTransferring: true, isWorking: true,
         isHideable: true, cardActions: cancellableCardActions, windowButtons: cancellableWindowButtons)
     static let extracting = BrowserSoftwareUpdatePhase(
-        name: "extracting", title: "Preparing Update", statusLabel: "Preparing",
+        step: .extracting, statusLabel: "Preparing",
         showsMessage: false, isTransferring: true, isWorking: true, isHideable: true)
     static let readyToInstall = BrowserSoftwareUpdatePhase(
-        name: "readyToInstall", title: "Ready to Install", statusLabel: "Ready to install",
+        step: .readyToInstall, statusLabel: "Ready to install",
         symbol: installSymbol, isHideable: true,
         cardActions: { snapshot in
             var actions: Set<BrowserSidebarWidgetAction> = []
@@ -119,7 +121,7 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
                 trailing: [WindowButton(title: "Install and Relaunch", action: .installAndRelaunch, isProminent: true)])
         })
     static let installing = BrowserSoftwareUpdatePhase(
-        name: "installing", title: "Installing Update", statusLabel: "Installing",
+        step: .installing, statusLabel: "Installing",
         symbol: installSymbol, isWorking: true, isHideable: true,
         cardActions: { snapshot in
             snapshot.allowsInstallationRetry ? [.retryUpdateInstallation] : []
@@ -130,18 +132,18 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
                 trailing: [WindowButton(title: "Try Quitting Again", action: .retryUpdateInstallation)])
         })
     static let upToDate = BrowserSoftwareUpdatePhase(
-        name: "upToDate", title: "Crest Is Up to Date", statusLabel: "Up to date",
+        step: .upToDate, statusLabel: "Up to date",
         symbol: settledSymbol, cardActions: settledCardActions, windowButtons: settledWindowButtons)
     static let failed = BrowserSoftwareUpdatePhase(
-        name: "failed", title: "Update Check Failed", statusLabel: "Update error",
+        step: .failed, statusLabel: "Update error",
         symbol: "exclamationmark.triangle.fill", cardActions: settledCardActions,
         windowButtons: settledWindowButtons)
     static let installed = BrowserSoftwareUpdatePhase(
-        name: "installed", title: "Update Installed", statusLabel: "Installed",
+        step: .installed, statusLabel: "Installed",
         symbol: settledSymbol, cardActions: settledCardActions, windowButtons: settledWindowButtons)
     /// Updates can't run in this build at all.
     static let unavailable = BrowserSoftwareUpdatePhase(
-        name: "unavailable", title: "Software Update Unavailable", statusLabel: "Unavailable")
+        step: .unavailable, statusLabel: "Unavailable")
 
     /// Every phase, in the order an update moves through them.
     static let all: [BrowserSoftwareUpdatePhase] = [
@@ -151,8 +153,9 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
 
     // MARK: - Variables
 
-    let name: String
-    let title: LocalizedStringResource
+    let step: UpdateStep
+    var name: String { step.name }
+    var title: LocalizedStringResource { step.title }
 
     /// Whether the update's own title, when it has one, stands in for the
     /// phase's.
@@ -194,15 +197,14 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
     // MARK: - Initializers
 
     private init(
-        name: String, title: LocalizedStringResource, statusLabel: LocalizedStringResource,
+        step: UpdateStep, statusLabel: LocalizedStringResource,
         informationOnlyStatusLabel: LocalizedStringResource? = nil, isTitledByUpdate: Bool = false,
         symbol: String = BrowserSoftwareUpdatePhase.waitingSymbol, showsMessage: Bool = true,
         isTransferring: Bool = false, isWorking: Bool = false, isHideable: Bool = false,
         cardActions: @escaping CardOffer = { _ in [] },
         windowButtons: @escaping WindowOffer = { _ in nil }
     ) {
-        self.name = name
-        self.title = title
+        self.step = step
         self.isTitledByUpdate = isTitledByUpdate
         self.statusLabel = statusLabel
         self.informationOnlyStatusLabel = informationOnlyStatusLabel

@@ -5,9 +5,11 @@ struct BrowserCommandPaletteItem: Identifiable, Equatable, Sendable {
     // MARK: - Variables
 
     let index: Int
-    let row: PaletteRow
+    let ranked: PaletteRankedRow
 
-    var id: BrowserCommandPaletteRowID { BrowserCommandPaletteRowID(row) }
+    var row: PaletteRow { ranked.row }
+
+    var id: String { ranked.id }
 }
 
 /// The rows of one section of the palette, in the core's order.
@@ -23,39 +25,15 @@ struct BrowserCommandPaletteGroup: Identifiable, Equatable, Sendable {
 
     /// The groups of `answer`, numbering their rows in the order the palette
     /// steps through them.
-    static func groups(of answer: PaletteAnswer) -> [Self] {
+    static func groups(of answer: PaletteFrame) -> [Self] {
         var index = 0
         return answer.groups.map { group in
             BrowserCommandPaletteGroup(
                 section: group.section,
                 items: group.rows.map { row in
                     defer { index += 1 }
-                    return BrowserCommandPaletteItem(index: index, row: row)
+                    return BrowserCommandPaletteItem(index: index, ranked: row)
                 })
         }
-    }
-}
-
-/// What a palette row stands for, so a row keeps its identity while the
-/// results around it change.
-struct BrowserCommandPaletteRowID: Hashable, Sendable {
-    // MARK: - Variables
-
-    let kind: PaletteRowKind
-    let subject: UUID?
-    let tab: UUID?
-    let address: String?
-    let command: ShortcutCommand?
-    let title: String
-
-    // MARK: - Initializers
-
-    init(_ row: PaletteRow) {
-        kind = row.kind
-        subject = row.subjectID
-        tab = row.tabID
-        address = row.address
-        command = row.command
-        title = row.title
     }
 }

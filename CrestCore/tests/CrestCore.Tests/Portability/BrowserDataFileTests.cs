@@ -94,7 +94,13 @@ public sealed partial class BrowserContractsTests {
         var exported = device.Query(new ExportWorkspace(device.Workspace, ExportFormat.BrowserData));
         string text = Encoding.UTF8.GetString(exported.Contents);
         using var folder = new BrowserDataFolder();
-        var spaces = ReadBrowserData(folder.Write(ExportFormat.BrowserData.FileName, text));
+        var file = folder.Write("Crest Browser Data #1.json", text);
+        using var windows = new TestDevice(session, platform: DevicePlatform.Windows);
+        var existing = windows.Authority.Current.Spaces.Select(space => space.Id).ToArray();
+        var import = windows.Query(new ReadArchive(new Uri(file).AbsoluteUri));
+        windows.Send(new ImportSpaces(windows.Workspace, windows.Showing(session), import.Spaces));
+        Assert.Equal(existing, windows.Authority.Current.Spaces.Take(existing.Length).Select(space => space.Id));
+        var spaces = windows.Authority.Current.Spaces.Skip(existing.Length).ToArray();
 
         Assert.Equal(ExportFormat.BrowserData, exported.Format);
         Assert.Contains("com.pauldavis.crest.browser-data", text, StringComparison.Ordinal);
@@ -113,6 +119,11 @@ public sealed partial class BrowserContractsTests {
                 spaces[index].SplitGroups.Select(split => (split.CustomTitle, split.CustomIconSymbol)));
             Assert.Equal(current[index].Settings.Look, spaces[index].Settings.Look);
         }
+        Assert.True(windows.Query(new WorkspaceAllowsProtectedExport(windows.Workspace)));
+        var windowsDocument = windows.Query(new ExportWorkspace(windows.Workspace, ExportFormat.BrowserData));
+        var reopened = ReadBrowserData(folder.Write("Windows Browser Data.json", Encoding.UTF8.GetString(windowsDocument.Contents)));
+        Assert.Equal(windows.Authority.Current.Spaces.Select(space => space.Settings.Name), reopened.Select(space => space.Settings.Name));
+        Assert.Equal(spaces.SelectMany(TabsOf), reopened.Skip(existing.Length).SelectMany(TabsOf));
     }
 
     [Fact]
@@ -126,5 +137,20 @@ public sealed partial class BrowserContractsTests {
         Unlock(device.Send, device.Workspace, Identity(session).Space);
         foreach (var format in ExportFormat.All)
             Assert.NotEmpty(device.Query(new ExportWorkspace(device.Workspace, format)).Contents);
+    }
+
+    [Fact]
+    public void WindowsDoesNotHandProtectedSpaceDataToASavePanelThatCannotRevokeIt() {
+        var session = GuardedSession();
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        var availability = new WorkspaceAllowsProtectedExport(device.Workspace);
+        Assert.False(device.Query(availability));
+
+        Unlock(device.Send, device.Workspace, Identity(session).Space);
+        Assert.False(device.Query(availability));
+
+        Assert.All(ExportFormat.All, format =>
+            Assert.IsType<ProtectedSpaceExportUnavailable>(Assert.Throws<Rejected>(() =>
+                device.Query(new ExportWorkspace(device.Workspace, format))).Rejection));
     }
 }

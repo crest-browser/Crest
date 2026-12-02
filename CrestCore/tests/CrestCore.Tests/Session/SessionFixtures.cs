@@ -23,10 +23,11 @@ public sealed partial class BrowserContractsTests {
         /// The engine the device's pages open on, once one opened.
         private Engine? engine;
 
-        /// A device with a workspace of `kind`, persistent unless named, opened
-        /// from `session`, a document in the stored format.
-        public TestDevice(JsonNode session, WorkspaceKind? kind = null) {
-            app = new(new AppConfiguration(null, DevicePlatform.Desktop), Clock, Ids);
+        /// A device of `platform`, the Mac unless named, with a workspace of
+        /// `kind`, persistent unless named, opened from `session`, a document in
+        /// the stored format.
+        public TestDevice(JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null) {
+            app = new(new AppConfiguration(null, platform ?? DevicePlatform.Desktop), Clock, Ids);
             Workspace = TestWorkspaces.Open(app, session, kind);
         }
 
@@ -54,12 +55,16 @@ public sealed partial class BrowserContractsTests {
 
         /// Registers the default engine, which supports `capabilities` beside
         /// the ones every engine must, and does what the core asks.
-        public Engine Register(params EngineCapability[] capabilities) => engine = app.RegisterEngine(
-            new EngineRegistration(EngineKind.WebKit, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
+        public Engine Register(params EngineCapability[] capabilities) => Register(EngineKind.WebKit, capabilities);
+
+        /// Registers `kind` as the default engine, supporting `capabilities`
+        /// beside the ones every engine must.
+        public Engine Register(EngineKind kind, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
+            new EngineRegistration(kind, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
 
         /// Registers the default engine, which records what the core asks in `binding`.
-        public Engine Register(RecordingEngine binding) => engine = app.RegisterEngine(
-            new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
+        public Engine Register(RecordingEngine binding, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
+            new EngineRegistration(EngineKind.WebKit, [.. EngineCapability.Required, .. capabilities], IsDefault: true), binding.Run);
 
         /// Reports `engineEvent` from the device's engine and answers what changed.
         public IReadOnlyList<Change> Report(EngineEvent engineEvent) {

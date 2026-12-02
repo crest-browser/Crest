@@ -6,23 +6,24 @@ import UIKit
 enum BrowserPageLinkClipboard {
     @discardableResult
     static func copy(_ links: [BrowserCopiedLink]) -> Bool {
-        guard !links.isEmpty else { return false }
-        UIPasteboard.general.string = links.map(\.url.absoluteString).joined(separator: "\n")
+        let addresses = links.compactMap(\.url?.absoluteString)
+        guard !addresses.isEmpty, addresses.count == links.count else { return false }
+        UIPasteboard.general.string = addresses.joined(separator: "\n")
         return true
     }
 
     @discardableResult
     static func copy(_ link: BrowserCopiedLink?) -> Bool {
-        guard let link else { return false }
-        UIPasteboard.general.url = link.url
+        guard let url = link?.url else { return false }
+        UIPasteboard.general.url = url
         return true
     }
 
-    /// Copies `link` as Markdown, labelled `title`.
+    /// Copies `link` as prepared Markdown.
     @discardableResult
-    static func copyMarkdown(_ link: BrowserCopiedLink?, title: String) -> Bool {
-        guard let link else { return false }
-        UIPasteboard.general.string = link.markdown(title: title)
+    static func copyMarkdown(_ link: BrowserCopiedLink?) -> Bool {
+        guard let markdown = link?.markdown else { return false }
+        UIPasteboard.general.string = markdown
         return true
     }
 }

@@ -1,9 +1,12 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// An action Site Controls offers for the page it shows: one of the four a
 /// person keeps on top, or a row of More Actions. Most run a Crest command,
-/// which gives them their keys and where they are offered; the rest are
-/// controls with no command, such as the developer toolbar's panels.
+/// which gives them their keys, behavior, and where they are offered; the rest
+/// carry their own behavior and platform capability requirement, such as the
+/// developer toolbar's panels.
 ///
 /// The device store keeps the four by `Name`, so a name never changes. `All`
 /// is append-only, and its order is the order More Actions lists the actions
@@ -25,7 +28,7 @@ public sealed class SiteControlAction {
         shortTitle: "Share", symbol: "square.and.arrow.up", command: ShortcutCommand.SharePage);
     public static readonly SiteControlAction CapturePage = new(name: "capturePage", SiteControlActionGroup.ShareAndExport,
         title: "Capture Page", shortTitle: "Capture", symbol: "camera", command: ShortcutCommand.CapturePage,
-        platforms: [DevicePlatform.Desktop]);
+        supportedOn: platform => platform.SupportsPageCapture);
     public static readonly SiteControlAction Print = new(name: "print", SiteControlActionGroup.ShareAndExport, title: "Print…",
         shortTitle: "Print", symbol: "printer", command: ShortcutCommand.PrintPage);
     public static readonly SiteControlAction ExportPDF = new(name: "exportPDF", SiteControlActionGroup.ShareAndExport,
@@ -43,7 +46,7 @@ public sealed class SiteControlAction {
         title: "Duplicate Tab", shortTitle: "Duplicate", symbol: "plus.square.on.square", command: ShortcutCommand.DuplicateTab);
     public static readonly SiteControlAction SplitWithNextTab = new(name: "splitWithNextTab", SiteControlActionGroup.Tab,
         title: "Split With Next Tab", shortTitle: "Split", symbol: "rectangle.split.2x1",
-        command: ShortcutCommand.SplitWithNextTab, platforms: [DevicePlatform.Desktop]);
+        command: ShortcutCommand.SplitWithNextTab, supportedOn: platform => platform.OffersSplitInSiteControls);
     public static readonly SiteControlAction OpenInPrivateWindow = new(name: "openInPrivateWindow", SiteControlActionGroup.Tab,
         title: "Open in Private Window", shortTitle: "Private", symbol: "eyeglasses",
         command: ShortcutCommand.OpenPageInPrivateWindow);
@@ -56,11 +59,13 @@ public sealed class SiteControlAction {
         keepsSiteControlsOpen: true);
     public static readonly SiteControlAction ReloadIgnoringCache = new(name: "reloadIgnoringCache", SiteControlActionGroup.Page,
         title: "Reload (Ignore Cache)", shortTitle: "Hard Reload", symbol: "arrow.trianglehead.2.clockwise.rotate.90",
-        command: ShortcutCommand.ReloadFromOrigin, platforms: [DevicePlatform.Desktop], keepsSiteControlsOpen: true);
+        command: ShortcutCommand.ReloadFromOrigin, supportedOn: platform => platform.SupportsHardReload,
+        keepsSiteControlsOpen: true);
     // Each platform names the engine the page would move to.
     public static readonly SiteControlAction OpenInOtherEngine = new(name: "openInOtherEngine", SiteControlActionGroup.Page,
         title: "Open Page in Other Engine", shortTitle: "Other Engine", symbol: "arrow.triangle.swap",
-        platforms: [DevicePlatform.Desktop]);
+        supportedOn: platform => platform.SupportsMultipleEngines,
+        perform: OpenShownPageInOtherEngine);
     public static readonly SiteControlAction ShowTranslationControls = new(name: "showTranslationControls",
         SiteControlActionGroup.Page, title: "Show Translation Controls", shortTitle: "Translate Bar", symbol: "translate",
         command: ShortcutCommand.ToggleTranslationToolbar, onTitle: "Hide Translation Controls", keepsSiteControlsOpen: true);
@@ -82,29 +87,43 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction ShowDeveloperToolbar = new(name: "showDeveloperToolbar",
         SiteControlActionGroup.Developer, title: "Show Developer Toolbar", shortTitle: "Dev Toolbar",
         symbol: "macbook.and.iphone", command: ShortcutCommand.ToggleDeveloperToolbar, onTitle: "Hide Developer Toolbar",
-        platforms: [DevicePlatform.Desktop], keepsSiteControlsOpen: true);
+        supportedOn: platform => platform.SupportsDeveloperToolbar, keepsSiteControlsOpen: true);
     public static readonly SiteControlAction InspectElement = new(name: "inspectElement", SiteControlActionGroup.Developer,
         title: "Inspect Element", shortTitle: "Inspect", symbol: "scope", requiredCapability: EngineCapability.Inspector,
-        platforms: [DevicePlatform.Desktop]);
+        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Elements);
     public static readonly SiteControlAction ToggleConsole = new(name: "toggleConsole", SiteControlActionGroup.Developer,
         title: "Toggle Console", shortTitle: "Console", symbol: "terminal", requiredCapability: EngineCapability.Inspector,
-        platforms: [DevicePlatform.Desktop]);
+        supportedOn: platform => platform.SupportsDeveloperTools, inspectorPanel: InspectorPanel.Console);
     public static readonly SiteControlAction ToggleNetworkPanel = new(name: "toggleNetworkPanel",
         SiteControlActionGroup.Developer, title: "Toggle Network Panel", shortTitle: "Network", symbol: "network",
-        requiredCapability: EngineCapability.Inspector, platforms: [DevicePlatform.Desktop]);
+        requiredCapability: EngineCapability.Inspector,
+        supportedOn: platform => platform.SupportsDeveloperTools && platform.Pages.OpensInspectorNetworkPanel,
+        inspectorPanel: InspectorPanel.Network);
     // Developer Mode's reload menu offers it, so More Actions does only then.
     public static readonly SiteControlAction ClearCookiesAndReload = new(name: "clearCookiesAndReload",
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
-        symbol: "arrow.clockwise.circle", platforms: [DevicePlatform.Desktop], showsOnlyWhenAvailable: true,
-        keepsSiteControlsOpen: true);
+        symbol: "arrow.clockwise.circle", supportedOn: platform => platform.SupportsDeveloperTools,
+        showsOnlyWhenAvailable: true, keepsSiteControlsOpen: true,
+        isAvailable: run => run.PageAllows(facts => facts.IsDeveloperModeEnabled, defaultWhenAbsent: false),
+        perform: run => {
+            if (run.PageAllows(facts => facts.IsDeveloperModeEnabled)) run.Perform(ShortcutCommand.ClearSiteCookies);
+        });
 
     // A phone or tablet adds the page to its Home Screen, and hides the
     // toolbar where it has one to hide.
     public static readonly SiteControlAction AddToHomeScreen = new(name: "addToHomeScreen",
         SiteControlActionGroup.ShareAndExport, title: "Add to Home Screen", shortTitle: "Home Screen", symbol: "plus.app",
-        platforms: [DevicePlatform.Mobile]);
+        supportedOn: platform => platform.SupportsHomeScreenShortcuts,
+        perform: run => {
+            if (run.CommandPage is { WebOrigin: not null } page && run.PageAllows(facts => facts.CanAddToHomeScreen))
+                run.Request(new AddPageToHomeScreen(page.Id));
+        });
     public static readonly SiteControlAction HideToolbar = new(name: "hideToolbar", SiteControlActionGroup.Page,
-        title: "Hide Toolbar", shortTitle: "Hide Toolbar", symbol: "chevron.down", platforms: [DevicePlatform.Mobile]);
+        title: "Hide Toolbar", shortTitle: "Hide Toolbar", symbol: "chevron.down",
+        supportedOn: platform => platform.SupportsCollapsibleToolbar,
+        perform: run => {
+            if (run.PageAllows(facts => facts.CanHideToolbar)) run.Request(new HideCompactToolbar());
+        });
 
     public static IReadOnlyList<SiteControlAction> All { get; } = [
         CopyLink, CopyLinkAsMarkdown, CopyTitle, ShowQRCode, Share, CapturePage, Print, ExportPDF, SaveWebArchive, PinTab,
@@ -161,7 +180,8 @@ public sealed class SiteControlAction {
     /// does.
     public EngineCapability? RequiredCapability { get; }
 
-    /// The devices that offer the action, which are the ones that can run it.
+    /// The devices whose capabilities offer the action, computed from
+    /// `supportedOn` so existing Swift callers keep reading `platforms`.
     public IReadOnlyList<DevicePlatform> Platforms { get; }
 
     /// Whether Site Controls stay open once the action runs: it changes the
@@ -175,6 +195,12 @@ public sealed class SiteControlAction {
     /// editor lists it either way, since the person picks it for later.
     public bool ShowsOnlyWhenAvailable { get; }
 
+    internal InspectorPanel? InspectorPanelToOpen { get; }
+
+    private readonly Func<DevicePlatform, bool> supportedOn;
+    private readonly Action<CommandExecution> perform;
+    private readonly Func<CommandExecution, bool> isAvailable;
+
     #endregion
 
     #region Constructors
@@ -182,7 +208,9 @@ public sealed class SiteControlAction {
     private SiteControlAction(string name, SiteControlActionGroup group, string title, string shortTitle, string symbol,
         ShortcutCommand? command = null, string? onTitle = null, string? onShortTitle = null, string? onSymbol = null,
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
-        IReadOnlyList<DevicePlatform>? platforms = null, bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false) {
+        Func<DevicePlatform, bool>? supportedOn = null, Action<CommandExecution>? perform = null,
+        bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandExecution, bool>? isAvailable = null,
+        InspectorPanel? inspectorPanel = null) {
         Name = name;
         Group = group;
         Title = title;
@@ -194,9 +222,15 @@ public sealed class SiteControlAction {
         OnWhileTabIs = onWhileTabIs;
         Command = command;
         RequiredCapability = requiredCapability;
-        Platforms = platforms ?? DevicePlatform.All;
+        InspectorPanelToOpen = inspectorPanel;
+        this.supportedOn = supportedOn ?? (command is not null ? command.SupportsPlatform : _ => true);
+        Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
+        this.isAvailable = isAvailable ?? (run => run.CommandPage is { HasDocument: true });
+        this.perform = perform ?? (command is not null ? run => run.Perform(command)
+            : inspectorPanel is { } panel ? run => ShowInspector(run, panel)
+            : _ => { });
     }
 
     #endregion
@@ -205,8 +239,48 @@ public sealed class SiteControlAction {
 
     public static SiteControlAction? Named(string? name) => All.FirstOrDefault(action => action.Name == name);
 
-    /// Whether a device on `platform` offers the action.
-    public bool IsOffered(DevicePlatform platform) => Platforms.Contains(platform);
+    /// Whether a device on `platform` offers the action, by its capabilities.
+    public bool IsOffered(DevicePlatform platform) {
+        ArgumentNullException.ThrowIfNull(platform);
+        return supportedOn(platform);
+    }
+
+    /// Whether `platform` and an engine supporting `supports` offer the action.
+    public bool IsOffered(DevicePlatform platform, Func<EngineCapability, bool> supports) {
+        ArgumentNullException.ThrowIfNull(platform);
+        return supportedOn(platform)
+            && (Command?.IsOffered(platform, supports) ?? true)
+            && (RequiredCapability is not { } required || supports(required));
+    }
+
+    internal bool IsAvailable(CommandExecution execution) => isAvailable(execution);
+
+    /// Performs the action within `execution`.
+    internal void Perform(CommandExecution execution) => perform(execution);
+
+    #endregion
+
+    #region Actions - Performing
+
+    /// Moves the shown page to the first registered engine other than its own.
+    private static void OpenShownPageInOtherEngine(CommandExecution run) {
+        if (run.ShownPage is not { } page || run.App.Pages.Shown(page.Page) is null
+            || run.App.ClosePreparations.Underway is not null) {
+            return;
+        }
+        var other = EngineKind.All
+            .Select(kind => run.App.Engines.Registered(kind))
+            .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
+        if (other is null) return;
+        run.CommitPage(new RehostPage(page.Id, other.Kind, RemembersSite: false));
+    }
+
+    /// Requests opening or toggling the web inspector on `panel` for the shown
+    /// page.
+    private static void ShowInspector(CommandExecution run, InspectorPanel panel) {
+        if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Inspector))
+            run.Request(new ShowWebInspectorPanel(page.Id, panel));
+    }
 
     #endregion
 }

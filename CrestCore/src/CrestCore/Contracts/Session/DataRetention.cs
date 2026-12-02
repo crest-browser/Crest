@@ -9,12 +9,14 @@ namespace CrestCore.Contracts;
 public sealed class DataRetention {
     #region Static Variables
 
-    public static readonly DataRetention OneDay = new(name: "oneDay", title: "1 Day", lifetime: TimeSpan.FromDays(1));
-    public static readonly DataRetention OneWeek = new(name: "oneWeek", title: "1 Week", lifetime: TimeSpan.FromDays(7));
-    public static readonly DataRetention ThirtyDays = new(name: "thirtyDays", title: "30 Days", lifetime: TimeSpan.FromDays(30));
-    public static readonly DataRetention NinetyDays = new(name: "ninetyDays", title: "90 Days", lifetime: TimeSpan.FromDays(90));
-    public static readonly DataRetention OneYear = new(name: "oneYear", title: "1 Year", lifetime: TimeSpan.FromDays(365));
-    public static readonly DataRetention Forever = new(name: "forever", title: "Forever", lifetime: null);
+    public static readonly DataRetention OneDay = new(name: "oneDay", title: "1 Day", phrase: "1 day", lifetime: TimeSpan.FromDays(1));
+    public static readonly DataRetention OneWeek = new(name: "oneWeek", title: "1 Week", phrase: "1 week", lifetime: TimeSpan.FromDays(7));
+    public static readonly DataRetention ThirtyDays = new(name: "thirtyDays", title: "30 Days", phrase: "30 days",
+        lifetime: TimeSpan.FromDays(30));
+    public static readonly DataRetention NinetyDays = new(name: "ninetyDays", title: "90 Days", phrase: "90 days",
+        lifetime: TimeSpan.FromDays(90));
+    public static readonly DataRetention OneYear = new(name: "oneYear", title: "1 Year", phrase: "1 year", lifetime: TimeSpan.FromDays(365));
+    public static readonly DataRetention Forever = new(name: "forever", title: "Forever", phrase: "forever", lifetime: null);
 
     /// The choices, in the order the settings offer them.
     public static IReadOnlyList<DataRetention> All { get; } = [OneDay, OneWeek, ThirtyDays, NinetyDays, OneYear, Forever];
@@ -29,6 +31,11 @@ public sealed class DataRetention {
     [Localized]
     public string Title { get; }
 
+    /// The choice inside a sentence, as the Mac lowercases its title in the
+    /// question a shorter time asks: "older than 1 day".
+    [Localized]
+    public string Phrase { get; }
+
     /// How long a record is kept; null keeps it forever.
     public TimeSpan? Lifetime { get; }
 
@@ -36,9 +43,10 @@ public sealed class DataRetention {
 
     #region Constructors
 
-    private DataRetention(string name, string title, TimeSpan? lifetime) {
+    private DataRetention(string name, string title, string phrase, TimeSpan? lifetime) {
         Name = name;
         Title = title;
+        Phrase = phrase;
         Lifetime = lifetime;
     }
 
@@ -51,6 +59,14 @@ public sealed class DataRetention {
     #endregion
 
     #region Actions - Expiry
+
+    /// Whether keeping records this long instead of `previous` deletes some
+    /// at once, as the Mac's `BrowserDataRetentionChange.requiresConfirmation`
+    /// says: a lifetime where there was none, or a shorter one.
+    internal bool Shortens(DataRetention previous) {
+        ArgumentNullException.ThrowIfNull(previous);
+        return Lifetime is { } lifetime && (previous.Lifetime is not { } before || lifetime < before);
+    }
 
     /// The indices of `timestamps` older than `lifetime` seconds at `now`.
     /// Numeric timestamps keep native Date precision at a retention boundary;

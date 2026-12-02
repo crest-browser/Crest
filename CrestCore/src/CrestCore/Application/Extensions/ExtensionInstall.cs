@@ -22,6 +22,14 @@ internal sealed class ExtensionInstall {
     /// asking, and a Space that already has it is left out, the first too.
     public bool PreApproved { get; }
 
+    /// The window that reviews the install, its Space, and the store
+    /// listing's page when it began on one; null for an install no window
+    /// reviews in the core, as one `InstallExtension` begins.
+    public PromptOwner? Owner { get; }
+
+    /// The install's place among the reviews and prompts begun.
+    public long Arrival { get; } = Prompts.NextArrival();
+
     public ExtensionInstallStage Stage { get; private set; } = ExtensionInstallStage.Downloading;
     public int InstalledCount { get; private set; }
 
@@ -39,6 +47,10 @@ internal sealed class ExtensionInstall {
     /// The question waiting on the person, by its prompt, and the question.
     public Guid? AskingPromptId { get; private set; }
     private ExtensionInstallQuestion? asked;
+
+    /// The Spaces the question waiting on the person offered to copy the
+    /// extension to when it was asked; none while nothing waits.
+    public IReadOnlySet<Guid> Offered { get; private set; } = new HashSet<Guid>();
 
     /// The question the consent was given to, and whether it withholds site
     /// access, once the person or the import gave it.
@@ -59,12 +71,13 @@ internal sealed class ExtensionInstall {
     #region Constructors
 
     public ExtensionInstall(Guid id, Engine engine, Guid spaceId, string extensionId, IReadOnlyList<Guid> copySpaceIds,
-        bool preApproved) {
+        bool preApproved, PromptOwner? owner = null) {
         Id = id;
         Engine = engine;
         SpaceId = spaceId;
         ExtensionId = extensionId;
         PreApproved = preApproved;
+        Owner = owner;
         pending = new([spaceId, .. copySpaceIds]);
     }
 
@@ -116,11 +129,22 @@ internal sealed class ExtensionInstall {
 
     #region Actions - Consent
 
-    /// The engine's question waits on the person.
-    public void Ask(Guid promptId, ExtensionInstallQuestion question) {
+    /// The engine's question waits on the person, whose consent may copy the
+    /// extension only to `offered`, the Spaces it offered when it asked.
+    public void Ask(Guid promptId, ExtensionInstallQuestion question, IReadOnlyList<Guid> offered) {
         AskingPromptId = promptId;
         asked = question;
+        Offered = offered.ToHashSet();
         Stage = ExtensionInstallStage.Asking;
+    }
+
+    /// The engine withdrew the question waiting on the person, so nothing
+    /// waits on them and the package is being prepared again.
+    public void Withdrawn() {
+        AskingPromptId = null;
+        asked = null;
+        Offered = new HashSet<Guid>();
+        Stage = ExtensionInstallStage.Downloading;
     }
 
     /// The person answered the question waiting on them: when they accepted,
@@ -141,6 +165,104 @@ internal sealed class ExtensionInstall {
         Consent = (question, withholdsSiteAccess);
         Stage = ExtensionInstallStage.Installing;
     }
+
+    #endregion
+
+    #region Actions - Review
+
+    /// How the consent `question` asks for, under `context`'s prompt, shows on
+    /// the install's review, as the Mac's `BrowserChromeWebStoreInstallView`
+    /// shows it (lines 18-113): the review as `Consenting` describes it; the
+    /// Space it installs in and its version; the caution to install only
+    /// what the person trusts; the access it asks for under its heading, as
+    /// the engine words each permission, or that it asks for none; the choice
+    /// to withhold its site access where the package allows it; and the
+    /// copies `copies` offers.
+    public PromptSurface ConsentSurface(ExtensionInstallQuestion question, PromptContext context,
+        ExtensionCopyDestinationList copies, IReadOnlyList<ExtensionConsentDestination> destinations) =>
+        new ExtensionConsentPrompt(Id, Consenting(question, context), question.Icon, ExtensionReviewLabel.InstallIn.Plain(),
+            ExtensionReviewLabel.NamedSpace.Naming(context.Space), ExtensionReviewLabel.Version.Plain(),
+            PromptLiteral.ExtensionVersion.Text(question.Version), ExtensionReviewLabel.Caution.Plain(),
+            ExtensionReviewLabel.ReviewAccess.Plain(), ExtensionReviewLabel.AccessHeading.Plain(),
+            question.Permissions.Count > 0
+                ? [.. question.Permissions.Select(PromptLiteral.Permission.Text)]
+                : [ExtensionReviewLabel.NoAccess.Plain()],
+            question.CanWithholdSiteAccess ? ExtensionReviewLabel.Withhold.Plain() : null, question.WithholdsSiteAccess,
+            ExtensionReviewLabel.ChooseCopies.Plain(), copies, destinations, ExtensionReviewLabel.VerifiedPackage.Plain());
+
+    /// What the review shows while the package is on its way, as the Mac
+    /// shows it while it prepares (lines 22, 31-39): headed Install
+    /// Extension, saying it downloads the package until the engine has it
+    /// and prepares it after, with Cancel, which stops the install from the
+    /// review's window and answers Escape. How far the download got is the engine's to show.
+    public PromptDisplay Preparing(PromptContext context) =>
+        new(ExtensionReviewLabel.InstallExtension.Plain(),
+            [(HasPackage ? ExtensionReviewLabel.Preparing : ExtensionReviewLabel.Downloading).Plain()], [Canceling(context)], Warns: false);
+
+    /// What the review shows while its consent waits on the person: the
+    /// consent's own display.
+    public PromptDisplay Asking(PromptContext context) =>
+        asked is { } question ? Consenting(question, context) : Preparing(context);
+
+    /// What the review shows once the person consented, while the package
+    /// goes into its Spaces, as the Mac shows it then (lines 79-111): the
+    /// package's name and summary, with nothing to press while it installs.
+    public PromptDisplay Adding(PromptContext context) =>
+        Consent is { Question: var question } ? new(Named(question), Summary(question), [], Warns: false) : Preparing(context);
+
+    /// The completed review, as the Mac states where the extension is ready
+    /// and how many copies went in (lines 22, 40–48, 97–99).
+    public PromptDisplay Completed(PromptContext context) {
+        List<PromptText> paragraphs = [];
+        if (context.SpaceName.Length > 0)
+            paragraphs.Add(new PromptWordsWithPairText(ExtensionReviewLabel.ReadyIn,
+                Consent is { Question: var question } && question.Name.Length > 0
+                    ? PromptLiteral.ExtensionName.Text(question.Name) : ExtensionReviewLabel.Extension.Plain(),
+                context.Space));
+        if (InstalledCount > 1)
+            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.AdditionalSpaces, InstalledCount - 1));
+        return new(ExtensionReviewLabel.Installed.Plain(), paragraphs, [Acknowledging(context)], Warns: false);
+    }
+
+    /// The failed review, with the reason as the Mac presents it (lines
+    /// 87–92) and an acknowledgement for the reviewing window.
+    public PromptDisplay Failed(PromptContext context) {
+        List<PromptText> paragraphs = Failure is { } failure ? [PromptLiteral.Message.Text(failure.Message)] : [];
+        if (InstalledCount > 0)
+            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.SpacesBeforeError, InstalledCount));
+        var title = context.SpaceName.Length > 0 && Consent is { Question: var question }
+            ? Named(question) : ExtensionReviewLabel.InstallExtension.Plain();
+        return new(title, paragraphs, [Acknowledging(context)], Warns: true);
+    }
+
+    /// Done puts the ended result away from either Return or Escape.
+    private PromptAction Acknowledging(PromptContext context) => new(ExtensionReviewLabel.Done.Plain(), AccessibilityTitle: null,
+        IsDestructive: false, IsDefault: true, AnswersEscape: true, new PromptCommitMove(new CancelExtensionReview(context.Owner.WindowId, Id)));
+
+    /// The review while `question` waits: headed by the package's name, or
+    /// Install Extension for one that has none, with its summary where it has
+    /// one; Cancel, which stops the install and answers Escape, then Add
+    /// Extension, the default, which sends the access and the copies the
+    /// person chose.
+    private PromptDisplay Consenting(ExtensionInstallQuestion question, PromptContext context) =>
+        new(Named(question), Summary(question), [
+            Canceling(context),
+            new(ExtensionReviewLabel.AddExtension.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: true,
+                AnswersEscape: false, new PromptSubmitConsentMove(context.Owner.WindowId, context.PromptId))
+        ], Warns: false);
+
+    /// The button that stops the install from the review's window and
+    /// answers Escape.
+    private PromptAction Canceling(PromptContext context) => new(PromptLabel.Cancel.Plain(), AccessibilityTitle: null,
+        IsDestructive: false, IsDefault: false, AnswersEscape: true, new PromptCommitMove(new CancelExtensionReview(context.Owner.WindowId, Id)));
+
+    /// The package's name, or Install Extension for one that has none.
+    private static PromptText Named(ExtensionInstallQuestion question) =>
+        question.Name.Length > 0 ? PromptLiteral.ExtensionName.Text(question.Name) : ExtensionReviewLabel.InstallExtension.Plain();
+
+    /// The package's summary, where it has one.
+    private static IReadOnlyList<PromptText> Summary(ExtensionInstallQuestion question) =>
+        question.Summary.Length > 0 ? [PromptLiteral.ExtensionSummary.Text(question.Summary)] : [];
 
     #endregion
 

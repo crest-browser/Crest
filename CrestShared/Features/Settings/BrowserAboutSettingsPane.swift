@@ -1,35 +1,72 @@
 import SwiftUI
 
 struct BrowserAboutSettingsPane: View {
-    /// The app icon's corner, as the icon's own rounding draws it at the
-    /// size the pane shows it.
-    private static let appIconCornerRadius: CGFloat = 13
-
+    let browser: BrowserStore
     var buildInformation = BrowserAboutBuildInformation.current
 
-    @Environment(\.browserOpenWebsite) private var openWebsite
     /// This build's release page, found when the pane appears, so What's New
     /// opens it in the Space and Settings it was chosen from.
     @State private var releasePage: BrowserReleasePage?
 
     var body: some View {
-        BrowserSettingsPane(.about) {
-            Section {
-                appIdentity
+        BrowserSettingsCoreDestination(
+            destination: .about, browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                linkLabel: supportLink,
+                appIdentityView: AppIdentity(buildInformation: buildInformation),
+                releaseNotesView: ReleaseNotes(buildInformation: buildInformation, releasePage: releasePage)
+            )
+        )
+        .task { releasePage = await BrowserReleasePage.current() }
+    }
+
+    private func supportLink(_ item: SettingsItem, title: String) -> SupportLinkRow? {
+        let links: [SettingsItem: (SupportLink, String)] = [
+            .shareFeedback: (.feedback, "AboutReddit"),
+            .reportIssue: (.issues, "AboutGitHub"),
+            .viewRoadmap: (.roadmap, "AboutGitHub"),
+        ]
+        guard let (link, imageName) = links[item], let url = URL(string: link.url) else { return nil }
+        return SupportLinkRow(url: url, title: title, imageName: imageName)
+    }
+}
+
+extension BrowserAboutSettingsPane {
+    struct SupportLinkRow: View {
+        // MARK: - Variables
+
+        let url: URL
+        let title: String
+        let imageName: String
+
+        // MARK: - Actions - Drawing
+
+        var body: some View {
+            Link(destination: url) {
+                BrowserAboutLinkLabel(title: Text(title), icon: Image(imageName).renderingMode(.original).resizable())
             }
+            .buttonStyle(.plain)
+        }
+    }
 
-            #if os(macOS)
-                BrowserSoftwareUpdateSettingsSection()
-            #endif
+    struct ReleaseNotes: View {
+        // MARK: - Variables
 
+        let buildInformation: BrowserAboutBuildInformation
+        let releasePage: BrowserReleasePage?
+
+        @Environment(\.browserOpenWebsite) private var openWebsite
+
+        // MARK: - Actions - Drawing
+
+        var body: some View {
             if let openWebsite, let releasePage {
                 Section {
-                    // This build's release page on the site lists what changed in it.
                     Button {
                         openWebsite(releasePage.url)
                     } label: {
                         BrowserAboutLinkLabel(
-                            title: "What's New in Crest \(buildInformation.version)",
+                            title: Text("What's New in Crest \(buildInformation.version)"),
                             icon: Image(systemName: "sparkles")
                         )
                     }
@@ -37,88 +74,62 @@ struct BrowserAboutSettingsPane: View {
                     .accessibilityIdentifier("about-whats-new-link")
                 }
             }
-
-            Section {
-                BrowserAboutLink(
-                    title: "Share Feedback on r/CrestBrowser",
-                    imageName: "AboutReddit",
-                    destination: BrowserAboutLinks.feedback,
-                    identifier: "about-feedback-link"
-                )
-                BrowserAboutLink(
-                    title: "Report an Issue",
-                    imageName: "AboutGitHub",
-                    destination: BrowserAboutLinks.issues,
-                    identifier: "about-issues-link"
-                )
-                BrowserAboutLink(
-                    title: "View the Roadmap",
-                    imageName: "AboutGitHub",
-                    destination: BrowserAboutLinks.roadmap,
-                    identifier: "about-roadmap-link"
-                )
-            } header: {
-                Text("Community and support")
-            } footer: {
-                CrestFormFootnote("Reddit is public. Leave out private details.")
-            }
         }
-        .task { releasePage = await BrowserReleasePage.current() }
     }
 
-    private var appIdentity: some View {
-        HStack(spacing: 14) {
-            BrowserPlatformCurrentAppIcon()
-                .frame(width: 56, height: 56)
-                .clipShape(.rect(cornerRadius: Self.appIconCornerRadius))
-                .accessibilityHidden(true)
+    struct AppIdentity: View {
+        // MARK: - Static Variables
 
-            VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                Text(ProductIdentity.name)
-                    .font(.title3.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                // Selectable text is an AppKit view: a label with no value recurses when assistive apps read it.
-                Text("Version \(buildInformation.version) (\(buildInformation.build))")
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .accessibilityLabel("Version")
-                    .accessibilityValue(
-                        Text(
-                            "\(buildInformation.version), build \(buildInformation.build), bundle identifier: \(buildInformation.bundleIdentifier)"
+        /// The app icon's corner, as the icon's own rounding draws it at the
+        /// size the pane shows it.
+        private static let appIconCornerRadius: CGFloat = 13
+
+        // MARK: - Variables
+
+        let buildInformation: BrowserAboutBuildInformation
+
+        // MARK: - Actions - Drawing
+
+        var body: some View {
+            Section { identity }
+        }
+
+        private var identity: some View {
+            HStack(spacing: 14) {
+                BrowserPlatformCurrentAppIcon()
+                    .frame(width: 56, height: 56)
+                    .clipShape(.rect(cornerRadius: Self.appIconCornerRadius))
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
+                    Text(ProductIdentity.name)
+                        .font(.title3.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    // Selectable text is an AppKit view: a label with no value recurses when assistive apps read it.
+                    Text("Version \(buildInformation.version) (\(buildInformation.build))")
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .accessibilityLabel("Version")
+                        .accessibilityValue(
+                            Text(
+                                "\(buildInformation.version), build \(buildInformation.build), bundle identifier: \(buildInformation.bundleIdentifier)"
+                            )
                         )
-                    )
-                    .help(buildInformation.bundleIdentifier)
+                        .help(buildInformation.bundleIdentifier)
+                }
             }
+            .padding(.vertical, CrestSpacing.extraExtraSmall)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, CrestSpacing.extraExtraSmall)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-}
-
-private struct BrowserAboutLink: View {
-    let title: LocalizedStringResource
-    let imageName: String
-    let destination: URL
-    let identifier: String
-
-    var body: some View {
-        Link(destination: destination) {
-            BrowserAboutLinkLabel(
-                title: title,
-                icon: Image(imageName).renderingMode(.original).resizable()
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
-    }
 }
 
 /// A row that leads to a page on the web: its icon, its title, and an arrow
 /// that says it leaves Settings.
 private struct BrowserAboutLinkLabel: View {
-    let title: LocalizedStringResource
+    let title: Text
     let icon: Image
 
     var body: some View {
@@ -127,7 +138,7 @@ private struct BrowserAboutLinkLabel: View {
                 .scaledToFit()
                 .frame(width: 18, height: 18)
                 .accessibilityHidden(true)
-            Text(title)
+            title
                 .foregroundStyle(.primary)
             Spacer(minLength: CrestSpacing.small)
             Image(systemName: "arrow.up.right")

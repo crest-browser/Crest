@@ -12,19 +12,6 @@ struct BrowserSidebarListItem: Identifiable, Equatable {
         case folder(FolderStateModel)
         case split(UUID, members: [TabStateModel])
 
-        // MARK: - Actions - Tabs
-
-        /// Whether the row stands for the tab `tabID` of `space`: is it, is
-        /// the split around it, or is a folder that holds it, however deep.
-        @MainActor
-        func contains(tabID: UUID, in space: SpaceModel) -> Bool {
-            switch self {
-            case .tab(let tab): tab.id == tabID
-            case .split(_, let members): members.contains { $0.id == tabID }
-            case .folder(let folder): space.tabIDs(inFolder: folder.id).contains(tabID)
-            }
-        }
-
         // MARK: - Actions - Equality
 
         static func == (lhs: Content, rhs: Content) -> Bool {
@@ -72,9 +59,15 @@ struct BrowserSidebarListItem: Identifiable, Equatable {
     /// object the read model does not hold yet is left out until it does.
     /// Reading it observes the list and each looked-up record's membership.
     @MainActor
-    static func items(of list: SidebarListModel, in space: SpaceModel) -> [BrowserSidebarListItem] {
+    static func items(
+        of list: SidebarListModel, in space: SpaceModel, keeping kept: Set<UUID>? = nil
+    ) -> [BrowserSidebarListItem] {
         var items: [BrowserSidebarListItem] = []
         for row in list.rows {
+            if let kept {
+                let tabIDs = row.kind.opensList ? space.tabIDs(inFolder: row.id) : row.members
+                guard !kept.isDisjoint(with: tabIDs) else { continue }
+            }
             let content: Content?
             if row.kind.opensList {
                 content = space.folders.model(row.id).map(Content.folder)

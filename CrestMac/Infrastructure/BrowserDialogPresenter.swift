@@ -26,25 +26,33 @@ final class BrowserDialogPresenter {
     func presentAlert(
         message: String,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         on window: NSWindow? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable () -> Void
     ) {
         let alert = makeAlert(message: message, request: request)
-        alert.addButton(withTitle: String(localized: "OK"))
+        if let display { alert.messageText = display.title }
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
         present(alert, on: window, dismissal: dismissal) { _ in completion() }
     }
 
     func presentConfirm(
         message: String,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         on window: NSWindow? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let alert = makeAlert(message: message, request: request)
-        alert.addButton(withTitle: String(localized: "OK"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        if let display { alert.messageText = display.title }
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.answersEscape)?.title
+                ?? String(localized: PromptLabel.cancel.text))
         present(alert, on: window, dismissal: dismissal) { completion($0 == .alertFirstButtonReturn) }
     }
 
@@ -52,17 +60,22 @@ final class BrowserDialogPresenter {
     /// message names the site rather than repeating page-supplied text.
     func presentBeforeUnload(
         request: URLRequest,
+        display: PromptDisplay? = nil,
         on window: NSWindow? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Leave this page?")
-        alert.informativeText = String(
-            localized: "Changes you made on \(Self.sourceLabel(for: request)) may not be saved.")
+        alert.messageText = display?.title ?? String(localized: PromptLabel.leavePageQuestion.text)
+        alert.informativeText =
+            display?.paragraphs.first ?? PromptLabel.unsavedChanges.formatted(Self.sourceLabel(for: request))
         alert.alertStyle = .warning
-        alert.addButton(withTitle: String(localized: "Leave Page"))
-        alert.addButton(withTitle: String(localized: "Stay on Page"))
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.isDefault)?.title
+                ?? String(localized: PromptLabel.leavePage.text))
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.answersEscape)?.title
+                ?? String(localized: PromptLabel.stayOnPage.text))
         present(alert, on: window, comesForward: true, dismissal: dismissal) {
             completion($0 == .alertFirstButtonReturn)
         }
@@ -72,16 +85,21 @@ final class BrowserDialogPresenter {
         message: String,
         defaultText: String?,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         on window: NSWindow? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (String?) -> Void
     ) {
         let alert = makeAlert(message: message, request: request)
+        if let display { alert.messageText = display.title }
         let input = NSTextField(string: defaultText ?? "")
         input.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
         alert.accessoryView = input
-        alert.addButton(withTitle: String(localized: "OK"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
+        alert.addButton(
+            withTitle: display?.actions.first(where: \.answersEscape)?.title
+                ?? String(localized: PromptLabel.cancel.text))
         present(alert, on: window, dismissal: dismissal) { response in
             completion(response == .alertFirstButtonReturn ? input.stringValue : nil)
         }
@@ -167,7 +185,7 @@ final class BrowserDialogPresenter {
     ) async -> BrowserHTTPAuthenticationPromptResponse? {
         let descriptor = prompt.descriptor
         let alert = NSAlert()
-        alert.messageText = String(localized: "Sign in to \(descriptor.source)")
+        alert.messageText = PromptLabel.signInSource.formatted(descriptor.source)
         alert.informativeText = authenticationMessage(
             prompt: prompt,
             spaceName: spaceName
@@ -175,11 +193,11 @@ final class BrowserDialogPresenter {
         alert.alertStyle = descriptor.isSecureTransport ? .informational : .warning
 
         let username = NSTextField(string: prompt.suggestedUsername ?? "")
-        username.placeholderString = String(localized: "Username")
-        username.setAccessibilityLabel(String(localized: "Username"))
+        username.placeholderString = String(localized: PromptLabel.username.text)
+        username.setAccessibilityLabel(String(localized: PromptLabel.username.text))
         let password = NSSecureTextField(string: "")
-        password.placeholderString = String(localized: "Password")
-        password.setAccessibilityLabel(String(localized: "Password"))
+        password.placeholderString = String(localized: PromptLabel.password.text)
+        password.setAccessibilityLabel(String(localized: PromptLabel.password.text))
 
         let savePassword = NSButton(
             checkboxWithTitle: String(localized: "Save in \(spaceName)"),
@@ -200,8 +218,8 @@ final class BrowserDialogPresenter {
             fields.addSubview(savePassword)
         }
         alert.accessoryView = fields
-        alert.addButton(withTitle: String(localized: "Sign In"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: PromptLabel.signIn.text))
+        alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
         alert.window.initialFirstResponder = username
 
         return await withCheckedContinuation { continuation in
@@ -228,7 +246,7 @@ final class BrowserDialogPresenter {
         let descriptor = prompt.descriptor
         var components: [String] = []
         if let realm = descriptor.realm, !realm.isEmpty {
-            components.append(String(localized: "Realm: \(realm)"))
+            components.append(PromptLabel.realm.formatted(realm))
         }
         if prompt.allowsSaving {
             components.append(
@@ -246,10 +264,10 @@ final class BrowserDialogPresenter {
             )
         }
         if descriptor.previousFailureCount > 0 {
-            components.append(String(localized: "The previous credentials were not accepted."))
+            components.append(String(localized: PromptLabel.credentialsRejected.text))
         }
         if !descriptor.isSecureTransport {
-            components.append(String(localized: "Warning: this connection is not protected by HTTPS."))
+            components.append(String(localized: PromptLabel.insecureSignIn.text))
         }
         return components.joined(separator: "\n\n")
     }
@@ -410,29 +428,29 @@ final class BrowserDialogPresenter {
             let keeps = asked.warning != nil
             alert.messageText =
                 keeps
-                ? String(localized: "Keep “\(asked.filename)”?")
-                : String(localized: "Download “\(asked.filename)”?")
+                ? PromptLabel.keepQuestion.formatted(asked.filename)
+                : PromptLabel.downloadQuestion.formatted(asked.filename)
             var paragraphs = asked.reasons.map { String(localized: $0.message) }
             if let warning = asked.warning { paragraphs.append(String(localized: warning.approvalMessage)) }
             switch (asked.sourceHost, spaceName) {
-            case (let host?, let space?): paragraphs.append(String(localized: "Source: \(host) · Space: \(space)"))
+            case (let host?, let space?): paragraphs.append(PromptLabel.downloadSourceAndSpace.formatted(host, space))
             case (let host?, nil): paragraphs.append(String(localized: "Source: \(host)"))
-            case (nil, let space?): paragraphs.append(String(localized: "Space: \(space)"))
+            case (nil, let space?): paragraphs.append(PromptLabel.downloadSpace.formatted(space))
             case (nil, nil): break
             }
             if !keeps {
                 paragraphs.append(
-                    String(localized: "macOS will quarantine the completed file. Open it only if you trust its source.")
+                    String(localized: PromptLabel.macQuarantine.text)
                 )
             }
             alert.informativeText = paragraphs.joined(separator: "\n\n")
             alert.alertStyle = .warning
             if keeps {
-                alert.addButton(withTitle: String(localized: "Cancel"))
-                alert.addButton(withTitle: String(localized: "Keep Download"))
+                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
+                alert.addButton(withTitle: String(localized: PromptLabel.keepDownload.text))
             } else {
-                alert.addButton(withTitle: String(localized: "Download"))
-                alert.addButton(withTitle: String(localized: "Cancel"))
+                alert.addButton(withTitle: String(localized: PromptLabel.download.text))
+                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
             }
             present(alert, dismissal: dismissal) { response in
                 continuation.resume(

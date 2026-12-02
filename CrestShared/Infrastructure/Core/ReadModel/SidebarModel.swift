@@ -49,8 +49,14 @@ final class SidebarModel {
     /// order. Reading it observes every list it names.
     func outline(folders: [FolderStateModel]) -> SidebarOutline {
         SidebarOutline(
-            lists: TabPlacement.all.map { SidebarList(section: $0, folderID: nil, rows: section($0).rows) }
-                + folders.map { SidebarList(section: $0.location, folderID: $0.id, rows: inside($0.id).rows) })
+            lists: TabPlacement.all.map {
+                let list = section($0)
+                return SidebarList(section: $0, folderID: nil, rows: list.rows, tabCount: list.tabCount)
+            }
+                + folders.map {
+                    let list = inside($0.id)
+                    return SidebarList(section: $0.location, folderID: $0.id, rows: list.rows, tabCount: list.tabCount)
+                })
     }
 
     // MARK: - Actions - Changes
@@ -59,7 +65,7 @@ final class SidebarModel {
     /// removed folders are gone.
     func apply(_ change: SidebarChanged) {
         for folderID in change.removedFolderIDs { insides[folderID] = nil }
-        for list in change.lists { model(of: list).update(list.rows) }
+        for list in change.lists { model(of: list).update(list) }
     }
 
     /// The Space arrived whole: every list takes the outline's rows, and the
@@ -67,7 +73,7 @@ final class SidebarModel {
     func replace(with outline: SidebarOutline) {
         let folders = Set(outline.lists.compactMap(\.folderID))
         insides = insides.filter { folders.contains($0.key) }
-        for list in outline.lists { model(of: list).update(list.rows) }
+        for list in outline.lists { model(of: list).update(list) }
     }
 
     private func model(of list: SidebarList) -> SidebarListModel {

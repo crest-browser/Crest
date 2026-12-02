@@ -34,6 +34,7 @@ struct BrowserSidebarAddressFieldContent<
             BrowserAddressContent(
                 text: configuration.text,
                 isEditing: configuration.isEditing,
+                displayAddress: configuration.displayAddress,
                 focusRequest: configuration.focusRequest,
                 activate: configuration.activate,
                 editorAccessibilityLabel: configuration

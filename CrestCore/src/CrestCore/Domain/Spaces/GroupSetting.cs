@@ -2,12 +2,10 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
-/// <summary>
 /// A setting every Space of a group shares. Each member keeps a copy with the time
 /// someone chose it; an edit of one copy changes every copy, and when copies drift apart
 /// through sync the latest choice wins across the group. Among equal times a setting
 /// that guards something keeps the guarded side, and any other follows the primary.
-/// </summary>
 internal sealed class GroupSetting {
     #region Static Variables
 

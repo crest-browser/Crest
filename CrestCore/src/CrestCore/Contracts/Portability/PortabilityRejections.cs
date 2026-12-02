@@ -2,6 +2,20 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
+#region Exports
+
+/// The save flow cannot revoke an export when a protected Space locks.
+public sealed record ProtectedSpaceExportUnavailable : Rejection {
+    #region Variables
+
+    [Localized]
+    public string Message => "Crest can’t export browser data or bookmarks while a Space is protected.";
+
+    #endregion
+}
+
+#endregion
+
 #region Archives
 
 /// The Crest browser-data file holds something Crest would not keep. Nothing was imported.

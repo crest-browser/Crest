@@ -1,0 +1,32 @@
+#ifndef CHROME_BROWSER_UI_CREST_CREST_PASSWORD_PANEL_H_
+#define CHROME_BROWSER_UI_CREST_CREST_PASSWORD_PANEL_H_
+
+#include <cstdint>
+#include <string>
+
+#include "base/functional/callback_forward.h"
+#include "chrome/browser/ui/crest/crest_core_library.h"
+
+namespace views {
+class Widget;
+}
+
+namespace crest {
+
+enum class PasswordAction { kAdd, kEdit, kReveal, kCopy, kNotes, kRemove, kRemoveUnreadable, kMove };
+using LoginSessionLookup = base::RepeatingCallback<uint64_t()>;
+using LoginActionDone = base::OnceCallback<void(crest_status_t)>;
+
+void ShowPasswordPanel(views::Widget* parent,
+                       CoreLibrary* core,
+                       LoginSessionLookup session,
+                       PasswordAction action,
+                       std::string selection,
+                       LoginActionDone done);
+
+bool HasProtectedPasswordClipboard();
+void ClearProtectedPasswordClipboard();
+
+}  // namespace crest
+
+#endif  // CHROME_BROWSER_UI_CREST_CREST_PASSWORD_PANEL_H_

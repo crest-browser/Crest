@@ -16,21 +16,32 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
     internal override DropTargetList Answer(CrestApp app) {
         var window = app.Device.Opened(WindowId);
         var authority = app.Device.Workspace(WorkspaceId);
+        SessionState basis;
         try {
-            authority.CheckLift(WindowId, SpaceId, Selection);
+            lock (NativeSessionAuthority.Gate) basis = authority.IntentBasis();
         } catch (Rejected refused) {
             return new(refused.Rejection, [], [], Split: null, []);
         }
-        var session = authority.Current;
-        var space = session.Spaces.First(candidate => candidate.Id == SpaceId);
-        var (workspaceId, windowId, spaceId, selection) = (WorkspaceId, WindowId, SpaceId, Selection);
+        return Discover(app.Device, window, authority, basis, WorkspaceId, WindowId, SpaceId, Selection, app.Clock.Now, app.Pages);
+    }
+
+    /// Where `selection` lifted in `window`'s sidebar over `spaceId` may drop
+    /// on the captured `basis`.
+    internal static DropTargetList Discover(Device device, Window window, NativeSessionAuthority authority, SessionState basis,
+        Guid workspaceId, Guid windowId, Guid spaceId, TabSelection selection, DateTimeOffset now, Pages pages) {
+        try {
+            authority.CheckLift(basis, windowId, spaceId, selection);
+        } catch (Rejected refused) {
+            return new(refused.Rejection, [], [], Split: null, []);
+        }
+        var space = basis.Viewed(basis.KnownSpace(spaceId));
         ListDropTarget[] lists = [.. space.Sidebar.Lists.Select(list => new ListDropTarget(list.Section, list.FolderId))];
-        Guid[] spaces = [.. Window.Showable(session).Where(other => other.Id != spaceId).Select(other => other.Id)];
+        Guid[] spaces = [.. Window.Showable(basis).Where(other => other.Id != spaceId).Select(other => other.Id)];
         Guid? shown;
-        lock (app.Device.Gate) shown = window.Tab(spaceId);
+        lock (device.Gate) shown = window.Tab(spaceId);
         var split = shown is { } target
-            ? new SplitDropTarget(target, Device.Refusal(authority,
-                new DropIntoSplit(workspaceId, windowId, spaceId, selection, target, Index: null), app.Clock.Now, app.Pages))
+            ? new SplitDropTarget(target, Device.Refusal(authority, basis,
+                new DropIntoSplit(workspaceId, windowId, spaceId, selection, target, Index: null), now, pages))
             : null;
         // Every candidate passes the rule a drop checks of its tab, so the first
         // answers for all of them what the lift allows.
@@ -41,8 +52,8 @@ public sealed record DropTargets(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
             .Where(row => row.Kind == SidebarRowKind.Tab && tabs[row.Id].SplitGroupId is null && !lifted.Contains(row.Id))
             .Select(row => row.Id)];
         if (around.Length > 0
-            && Device.Refusal(authority, new DropAroundTab(workspaceId, windowId, spaceId, selection, around[0]), app.Clock.Now,
-                app.Pages) is not null)
+            && Device.Refusal(authority, basis, new DropAroundTab(workspaceId, windowId, spaceId, selection, around[0]), now,
+                pages) is not null)
             around = [];
         return new(Refusal: null, lists, spaces, split, around);
     }

@@ -31,10 +31,10 @@ public sealed record EngineDownloadDestinationRequested(Guid PromptId, EngineDow
             engineDownloads.AskDestination(download, this, space, turn.Changes);
             return;
         }
-        var prompt = engineDownloads.Ids.Next();
-        engineDownloads.WaitingPrompts[prompt] = new(download, EngineDownloadQuestion.Risk, this);
-        turn.Changes.Publish(new DownloadApprovalAsked(prompt, download.DownloadId, space, DownloadFilename.Safe(SuggestedFilename),
-            download.Reasons, Warning: null, download.SourceHost));
+        var asked = new DownloadApprovalAsked(engineDownloads.Ids.Next(), download.DownloadId, space, DownloadFilename.Safe(SuggestedFilename),
+            download.Reasons, Warning: null, download.SourceHost);
+        engineDownloads.AskApproval(download, EngineDownloadQuestion.Risk, DownloadApprovalSurface.Proceeding, asked, Download, turn.Changes,
+            held: this);
     }
 
     #endregion

@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class BrowserQuickWindowModelTests: XCTestCase {
     func testWindowTitleFollowsOnlyItsLeaseAndRedactsOnLock() async throws {
-        let context = try makeContext()
+        let context = try makeContext(workspaceKind: .persistent)
         context.model.preparePage(isActive: true)
         let page = try XCTUnwrap(context.model.page)
         page.webView.loadHTMLString("<title>Quick page</title>", baseURL: context.model.presentedRequest.url)
@@ -26,16 +26,16 @@ final class BrowserQuickWindowModelTests: XCTestCase {
         try await page.webView.evaluateJavaScript("document.title = 'Updated quick page'")
         await fulfillment(of: [changed], timeout: 2)
         XCTAssertEqual(context.model.windowTitle(for: context.requestBinding.request), "Updated quick page")
-        context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id)
+        XCTAssertNil(context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id))
         XCTAssertEqual(
             context.model.windowTitle(for: context.requestBinding.request), String(localized: "Quick Window"))
     }
 
     func testRelockedSourceRejectsLatePromotionAndRestore() throws {
-        let context = try makeContext()
+        let context = try makeContext(workspaceKind: .persistent)
         context.model.preparePage(isActive: true)
         let lease = try XCTUnwrap(context.model.pageLease)
-        context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id)
+        XCTAssertNil(context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id))
 
         XCTAssertFalse(context.model.promote(to: BrowserSpaceRuntimeAssignment(space: context.destination)))
         XCTAssertEqual(

@@ -8,6 +8,13 @@ enum BrowserCommandPaletteMode: Equatable, Hashable, Sendable {
 
     // MARK: - Variables
 
+    var surface: PaletteSurface {
+        switch self {
+        case .newTab: .newTab
+        case .editLocation: .location
+        }
+    }
+
     var initialQuery: String {
         switch self {
         case .newTab: ""

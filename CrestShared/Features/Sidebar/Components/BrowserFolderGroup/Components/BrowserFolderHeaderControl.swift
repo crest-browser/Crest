@@ -361,7 +361,7 @@ private struct BrowserFolderTabCount: View, Equatable {
     let space: SpaceModel
 
     var body: some View {
-        Text(space.tabIDs(inFolder: folder.id).count, format: .number)
+        Text(space.sidebar.inside(folder.id).tabCount, format: .number)
             .font(.caption)
             .foregroundStyle(.secondary)
     }

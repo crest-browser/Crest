@@ -23,14 +23,12 @@ struct BrowserCommandPalette: View {
         selectedTabID: UUID?,
         initialQuery: String = "",
         commands: BrowserCommandPaletteCommandRegistry? = nil,
-        offersRestingCommands: Bool = true,
+        surface: PaletteSurface = .location,
+        pageID: UUID? = nil,
+        didCommit: @escaping () -> Void = {},
+        animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
-        selectTab:
-            @escaping (
-                BrowserTabRuntimeAssignment,
-                BrowserTabRuntimeAssignment
-            ) -> Bool,
-        openURL: @escaping (BrowserTabRuntimeAssignment, URL, BrowserCommandPaletteOpening) -> Bool,
+        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL, String?) -> Bool = { _, _, _ in false },
         dismiss: @escaping () -> Void,
         presentation: BrowserCommandPalettePresentation = .overlay,
         morphNamespace: Namespace.ID? = nil,
@@ -38,9 +36,7 @@ struct BrowserCommandPalette: View {
         overlayContentInsets: EdgeInsets? = nil,
         fieldFrame: CGRect? = nil,
         destination: (any BrowserPaletteDestination)? = nil,
-        openings: [BrowserCommandPaletteOpening] = [.here],
-        readPasteboard: () -> String? = { nil },
-        loadsInitialAnswerSynchronously: Bool = true
+        readPasteboard: () -> String? = { nil }
     ) {
         self.presentation = presentation
         self.morphNamespace = morphNamespace
@@ -54,15 +50,15 @@ struct BrowserCommandPalette: View {
                 selectedTabID: selectedTabID,
                 initialQuery: initialQuery,
                 commands: commands,
-                offersRestingCommands: offersRestingCommands,
+                surface: surface,
+                pageID: pageID,
+                didCommit: didCommit,
+                animateNavigation: animateNavigation,
                 isSourceAvailable: isSourceAvailable,
-                selectTab: selectTab,
-                openURL: openURL,
+                openQuickWindow: openQuickWindow,
                 dismiss: dismiss,
                 destination: destination,
-                openings: openings,
-                readPasteboard: readPasteboard,
-                loadsInitialAnswerSynchronously: loadsInitialAnswerSynchronously
+                readPasteboard: readPasteboard
             ))
     }
 
@@ -76,9 +72,17 @@ struct BrowserCommandPalette: View {
             fieldFrame: fieldFrame
         )
         .onChange(of: model.isCompletionSourceAvailable) { _, available in
-            if !available { model.invalidateURLCompletion() }
+            if !available { model.sourceBecameUnavailable() }
         }
-        .onDisappear { model.invalidateURLCompletion() }
+        .onChange(of: model.preferences) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.space?.settings.browsingPreferences) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.browser.core.state.searchCatalog) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.browser.core.state.engines) { _, _ in model.refreshRankedResults() }
+        .onAppear { model.appear() }
+        .onDisappear {
+            if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
+            model.close()
+        }
     }
 }
 
@@ -92,8 +96,6 @@ struct BrowserCommandPalette: View {
             initialQuery: "swift",
             commands: BrowserCommandPalettePreviewFixture.registry,
             isSourceAvailable: { _ in true },
-            selectTab: { _, _ in true },
-            openURL: { _, _, _ in true },
             dismiss: {}
         )
     }
@@ -106,10 +108,8 @@ struct BrowserCommandPalette: View {
         space: BrowserCommandPalettePreviewFixture.space,
         selectedTabID: BrowserCommandPalettePreviewFixture.selectedTabID,
         commands: BrowserCommandPalettePreviewFixture.registry,
-        offersRestingCommands: false,
+        surface: .embedded,
         isSourceAvailable: { _ in true },
-        selectTab: { _, _ in true },
-        openURL: { _, _, _ in true },
         dismiss: {},
         presentation: .embedded
     )

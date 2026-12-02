@@ -13,6 +13,8 @@ namespace CrestCore.Tests;
 /// Started guide only in an unlocked first Space, and whether the device has
 /// completed setup, which the device store adopts once and keeps.
 public sealed partial class BrowserContractsTests {
+    #region Actions - Setup Flow
+
     [Fact]
     public void CompletionIsAdoptedOnceAndKeptInTheDeviceStore() {
         using var directory = new StorageDirectory();
@@ -45,4 +47,38 @@ public sealed partial class BrowserContractsTests {
         using var reopened = new CrestApp(new AppConfiguration(adopting.Path, DevicePlatform.Desktop));
         Assert.Contains(new SetupCompletedChanged(true), reopened.Send(new AdoptSetupCompletion(Completed: false)));
     }
+
+    [Fact]
+    public void StartingSetupForImportBeginsTheManualSetupDraft() {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session);
+
+        var started = device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
+
+        var draft = Assert.Single(started.OfType<SetupDraftChanged>()).Draft;
+        Assert.NotNull(draft);
+        Assert.Equal(device.Workspace, draft.WorkspaceId);
+        Assert.Equal(device.Authority.Current.Spaces.Select(space => space.Id), draft.Spaces.Select(space => space.SpaceId));
+    }
+
+    [Fact]
+    public void FinishingSetupFromTheWelcomeAppliesTheHeldManualSetup() {
+        var session = SavedSession().Document["session"]!;
+        using var device = new TestDevice(session);
+        var window = device.Showing(session);
+        int spacesBefore = device.Authority.Current.Spaces.Count;
+
+        device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun));
+        var added = device.Send(new AddSetupSpace()).OfType<SetupDraftChanged>().Single().Draft!;
+        var createdId = added.Spaces.Single(space => space.IsNew).SpaceId;
+
+        var finished = device.Send(new FinishSetup(window));
+
+        Assert.Equal(spacesBefore + 1, device.Authority.Current.Spaces.Count);
+        Assert.Contains(device.Authority.Current.Spaces, space => space.Id == createdId);
+        Assert.Contains(new SetupDraftChanged(null), finished);
+        Assert.Equal(new SetupSummary(IsImport: false, 0, 0, 1, 0), Flowing(finished).Summary);
+    }
+
+    #endregion
 }

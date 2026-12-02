@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// The ordered collection a numbered shortcut selects from: the stops of the
@@ -52,6 +54,23 @@ public sealed class NumberedSelectionTarget {
     public (Guid SpaceId, Guid? TabId)? Choose(NumberedChoices choices, int index) {
         ArgumentNullException.ThrowIfNull(choices);
         return choosing(choices, index);
+    }
+
+    /// Selects the 1-based `number` entry from this target in `run`, doing
+    /// nothing when `number` is out of range or the target is unavailable.
+    internal void Select(CommandExecution run, int number) {
+        int index = number - 1;
+        if (index < 0 || run.Window is not { } window || run.Workspace is not { } workspace) return;
+        IReadOnlyList<Guid> stops = run.ShownSpace is { } space
+            ? [.. space.Stops().Select(stop => stop.Members[0])]
+            : [];
+        IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
+        var choices = new NumberedChoices(run.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
+        if (Choose(choices, index) is not var (spaceId, tabId)) return;
+        WindowIntent intent = tabId is { } selectedTab
+            ? new ShowTab(window.Id, spaceId, selectedTab)
+            : new ShowSpace(window.Id, spaceId);
+        run.CommitWindow(intent);
     }
 
     #endregion

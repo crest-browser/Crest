@@ -23,13 +23,8 @@ struct BrowserSidebarLiftFloatingPreview: View {
     /// Passed in rather than read from the environment: this view is hosted in a
     /// window of its own, which inherits nothing from the browser's.
     var reduceMotion = false
-    var onLandingComplete: (UUID) -> Void = { _ in }
-    var onLandingArrived: (UUID) -> Void = { _ in }
     var selectedTabID: UUID?
     var loadedTabIDs: Set<UUID> = []
-    @State private var landedFrame: CGRect?
-    @State private var landedIndent: CGFloat?
-    @State private var previewOpacity = 1.0
     @State private var stackHasGathered = false
 
     var body: some View {
@@ -46,7 +41,6 @@ struct BrowserSidebarLiftFloatingPreview: View {
                     value: lift.shape
                 )
                 .offset(x: displayPointer.x, y: displayPointer.y)
-                .opacity(previewOpacity)
             if let message = lift.constraintMessage {
                 Label(message, systemImage: "nosign")
                     .font(.caption)
@@ -72,34 +66,6 @@ struct BrowserSidebarLiftFloatingPreview: View {
                 stackHasGathered = true
             }
         }
-        .onChange(of: lift.landing, initial: true) { _, landing in
-            guard let landing else {
-                landedFrame = nil
-                landedIndent = nil
-                previewOpacity = 1
-                return
-            }
-            if landing.isRevealing {
-                withAnimation(
-                    Animation.easeOut(duration: 0.10).unlessReducingMotion(reduceMotion),
-                    completionCriteria: .removed
-                ) {
-                    previewOpacity = 0
-                } completion: {
-                    onLandingComplete(landing.id)
-                }
-                return
-            }
-            withAnimation(
-                CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-                completionCriteria: .removed
-            ) {
-                landedFrame = landing.frame
-                landedIndent = landing.contentIndent
-            } completion: {
-                onLandingArrived(landing.id)
-            }
-        }
     }
 
     private var artSize: CGSize {
@@ -108,20 +74,17 @@ struct BrowserSidebarLiftFloatingPreview: View {
 
     /// Resize layout rather than scaling glyphs to meet the destination. A
     /// source tile and a full sidebar row do not have the same measured width.
-    private var rowWidth: CGFloat { landedFrame?.width ?? lift.rowWidth }
-    private var pinnedSize: CGSize { landedFrame?.size ?? lift.pinnedTileSize }
+    private var rowWidth: CGFloat { lift.rowWidth }
+    private var pinnedSize: CGSize { lift.pinnedTileSize }
     private var displayAnchor: CGSize {
         subject.displayAnchor(of: lift, artSize: artSize)
     }
 
     private var scale: CGSize {
-        subject.scale(artSize: artSize, landedFrame: landedFrame, reduceMotion: reduceMotion)
+        subject.scale(artSize: artSize, landedFrame: nil, reduceMotion: reduceMotion)
     }
 
-    private var displayPointer: CGPoint {
-        guard let landedFrame else { return lift.presentationPointer }
-        return subject.landedPointer(of: lift, in: landedFrame, pinnedSize: pinnedSize)
-    }
+    private var displayPointer: CGPoint { lift.presentationPointer }
 
     @ViewBuilder
     private var art: some View {
@@ -137,7 +100,7 @@ struct BrowserSidebarLiftFloatingPreview: View {
                 pinnedSize: pinnedSize,
                 isSelected: tab.id == selectedTabID,
                 isLoaded: loadedTabIDs.contains(tab.id),
-                contentIndent: landedIndent ?? lift.contentIndent
+                contentIndent: lift.contentIndent
             )
         case .folder(let folder, let rows):
             BrowserFolderDragPreview(

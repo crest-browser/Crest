@@ -30,10 +30,12 @@ struct BrowserRootCommandPaletteLayer: View {
                     commands: model.paletteRegistry(
                         windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
                         settings: spaceSettingsPresentation),
+                    surface: mode.surface,
+                    pageID: model.pages.activePage?.corePage.id,
+                    didCommit: model.paletteDidCommit,
                     isSourceAvailable: model.isPaletteSourceAvailable,
-                    selectTab: model.selectPaletteTab,
-                    openURL: { source, url, opening in
-                        model.openPaletteURL(url, mode: mode, from: source, opening: opening, windows: windows)
+                    openQuickWindow: { source, url, fallbackInput in
+                        model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
                     },
                     dismiss: model.chrome.dismissCommandPalette,
                     presentation: fieldFrame == nil ? .overlay : .dropping,
@@ -41,9 +43,7 @@ struct BrowserRootCommandPaletteLayer: View {
                     overlayContentInsets: contentInsets,
                     fieldFrame: fieldFrame,
                     destination: model.emptySelectionPaletteActions,
-                    openings: BrowserCommandPaletteOpening.all,
-                    readPasteboard: BrowserPasteboardStringCache.currentString,
-                    loadsInitialAnswerSynchronously: fieldFrame != nil
+                    readPasteboard: BrowserPasteboardStringCache.currentString
                 )
                 .id(
                     BrowserCommandPalettePresentationIdentity(

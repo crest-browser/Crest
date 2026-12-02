@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -26,21 +27,21 @@ internal sealed class ContractRoot {
     public static readonly ContractRoot Intent = new(typeof(Intent), travelsToCore: true,
         swiftDocumentation: "A request to change the core's state, sent with `CrestCore.send`.");
     public static readonly ContractRoot Change = new(typeof(Change), travelsToCore: false, takenByType: true,
-        swiftDocumentation: "Everything an intent can change. `CoreState.apply` keeps the read model current.");
+        swiftDocumentation: "Everything an intent can change. `CoreState.apply` keeps the read model current.", hasTypeScriptPerformer: true, hasResponder: true);
     public static readonly ContractRoot Rejection = new(typeof(Rejection), travelsToCore: false, takenByType: true,
-        swiftDocumentation: "The rule that refused an intent or a query.", swiftConformances: "Error, Sendable");
+        swiftDocumentation: "The rule that refused an intent or a query.", swiftConformances: "Error, Sendable", hasResponder: true);
     public static readonly ContractRoot Query = new(typeof(Query<>), travelsToCore: true,
         swiftDocumentation: "A question the core answers without changing state, asked with `CrestCore.query`.");
     public static readonly ContractRoot EngineCommand = new(typeof(EngineCommand), travelsToCore: false, isEngine: true,
-        swiftDocumentation: "What the core asks an engine binding to do, run by `EngineBinding.run`.");
+        swiftDocumentation: "What the core asks an engine binding to do, run by `EngineBinding.run`.", hasTypeScriptPerformer: true, hasResponder: true);
     public static readonly ContractRoot EngineEvent = new(typeof(EngineEvent), travelsToCore: true, isEngine: true,
         swiftDocumentation: "What happened to one of an engine binding's pages, reported with `CrestCore.report`.");
     public static readonly ContractRoot PageRequest = new(typeof(PageRequest<>), travelsToCore: false, isEngine: true,
         reachesCore: false, platformSends: true,
-        swiftDocumentation: "What the platform asks a page's engine binding directly, answered at once.");
+        swiftDocumentation: "What the platform asks a page's engine binding directly, answered at once.", hasResponder: true);
     public static readonly ContractRoot EnginePresentation = new(typeof(EnginePresentation), travelsToCore: false, isEngine: true,
         reachesCore: false, platformSends: false,
-        swiftDocumentation: "What an engine binding tells the platform directly about one of its pages.");
+        swiftDocumentation: "What an engine binding tells the platform directly about one of its pages.", hasResponder: true);
     public static readonly ContractRoot EngineQuestion = new(typeof(EngineQuestion<>), travelsToCore: true, isEngine: true,
         swiftDocumentation: "What an engine binding asks the core about one of its pages while the engine waits, answered at once.");
 
@@ -83,12 +84,32 @@ internal sealed class ContractRoot {
     /// case.
     public bool TakenByType { get; }
 
+    /// Emits an exhaustive performer protocol/interface and forwarder for this
+    /// union root.
+    public bool HasPerformer { get; }
+
+    /// Emits an exhaustive value-returning visitor protocol/interface and
+    /// forwarder for this union root.
+    public bool HasVisitor { get; }
+
+    /// Emits a TypeScript performer for a built-in union root.
+    public bool HasTypeScriptPerformer { get; }
+
+    /// Emits a TypeScript responder for this union root.
+    public bool HasResponder { get; }
+
+    /// Every field of this union root's type decodes directly to localized text
+    /// in Swift and English text in TypeScript.
+    public bool ResolvesToText { get; }
+
     #endregion
 
     #region Constructors
 
     private ContractRoot(Type type, bool travelsToCore, string swiftDocumentation, bool isEngine = false,
-        bool reachesCore = true, bool? platformSends = null, string swiftConformances = "Sendable", bool takenByType = false) {
+        bool reachesCore = true, bool? platformSends = null, string swiftConformances = "Sendable", bool takenByType = false,
+        bool hasPerformer = false, bool hasVisitor = false, bool resolvesToText = false,
+        bool hasTypeScriptPerformer = false, bool hasResponder = false) {
         Type = type;
         Name = type.IsGenericTypeDefinition ? type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)] : type.Name;
         TravelsToCore = travelsToCore;
@@ -98,11 +119,23 @@ internal sealed class ContractRoot {
         SwiftDocumentation = swiftDocumentation;
         SwiftConformances = swiftConformances;
         TakenByType = takenByType;
+        HasPerformer = hasPerformer;
+        HasVisitor = hasVisitor;
+        HasTypeScriptPerformer = hasTypeScriptPerformer;
+        HasResponder = hasResponder;
+        ResolvesToText = resolvesToText;
     }
 
     #endregion
 
     #region Actions - Membership
+
+    /// Creates a union root declared by `[ContractUnion]` on an abstract
+    /// contract record.
+    public static ContractRoot ForUnion(Type type, ContractUnionAttribute union) =>
+        new(type, travelsToCore: false, swiftDocumentation: $"A `{type.Name}` value carried by the core.",
+            hasPerformer: union.HasPerformer, hasVisitor: union.HasVisitor, resolvesToText: union.ResolvesToText,
+            hasResponder: union.HasResponder);
 
     /// Whether `type` is one of this root's concrete messages.
     public bool Contains(Type type) => HasAnswer ? AnswerOf(type) is not null : Type.IsAssignableFrom(type);
@@ -150,7 +183,7 @@ internal sealed record LocalizedField : FieldType;
 /// avoid. Swift receives it nested in the set's struct. It never crosses the wire.
 internal sealed record KindsField(Type Type) : FieldType;
 
-internal sealed record ContractField(string Name, FieldType Type);
+internal sealed record ContractField(string Name, FieldType Type, bool IsSensitive = false);
 
 /// A record's user-facing English text: a `[Localized]` computed property
 /// whose value is the same for every instance, the note for translators, and
@@ -189,6 +222,15 @@ internal sealed record ContractRecord(Type Type, IReadOnlyList<ContractField> Fi
     public bool HoldsSecrets => Type.IsDefined(typeof(HoldsSecretsAttribute), inherit: false);
 }
 
+/// One form a record crosses the wire in, from which an emitter writes both
+/// that form's reader and its writer, so the two read and write the same values
+/// with the same records held as seeds and cannot disagree. A record's full
+/// form is everything the core writes of it, its fields and then its resolved
+/// values; its seed is its fields alone, as a platform sends it. Where
+/// `HoldsSeeds`, as in a message the platform sends and in every seed, a record
+/// a field holds that has a seed crosses as that seed.
+internal sealed record RecordForm(ContractRecord Record, bool IsSeed, IReadOnlyList<ContractField> Wire, bool HoldsSeeds);
+
 /// One concrete type of a root, with its tag, for a query its answer, and for
 /// an intent or a query the most bytes one encoded message may take.
 internal sealed record ContractMember(ContractRecord Record, int Tag, FieldType? Answer, int? MaximumBytes) {
@@ -207,7 +249,8 @@ internal sealed record ContractEnum(Type Type, bool IsFlags, IReadOnlyList<KeyVa
 /// tags and never crosses the wire. A set's public constants reach Swift as
 /// static values, so a rule both languages follow is written once.
 internal sealed record ContractSet(Type Type, IReadOnlyList<ContractField> Properties, IReadOnlyList<ContractSetMember> Members,
-    IReadOnlyList<string> CoreOnly, bool IsOpen, IReadOnlyList<ContractConstant> Constants) {
+    IReadOnlyList<string> CoreOnly, bool IsOpen, IReadOnlyList<ContractConstant> Constants,
+    bool HasPerformer = false, bool HasVisitor = false) {
     public string Name => Type.Name;
 }
 
@@ -227,9 +270,128 @@ internal sealed record SetMemberReference(Type Set, string Member);
 /// A data value that is a contract record: its value for each field, in field order.
 internal sealed record RecordValue(ContractRecord Record, IReadOnlyList<object?> Values);
 
-/// A localized data value: its English text, the note for translators and the
-/// value the text carries where it spells `%lld`.
-internal sealed record LocalizedText(string Text, string? Comment, int? Argument);
+/// The ordered placeholder shape a localized English source carries, if any.
+internal enum LocalizedFormat { Plain, Count, Text, TextPair, TextAndCount, CountAndText, CountPair }
+
+/// A localized data value: its English text, the note for translators, the
+/// value the text carries where it spells `%lld`, and its placeholder shape.
+internal sealed record LocalizedText(string Text, string? Comment, int? Argument, LocalizedFormat Format = LocalizedFormat.Plain);
+
+/// Where a text argument in a text-resolving union case comes from: a literal
+/// string on the wire or a recursive value of the same union root.
+internal abstract record TextArgument {
+    public abstract bool IsRecursive { get; }
+    public abstract string CanonicalName { get; }
+}
+
+internal sealed record StringTextArgument : TextArgument {
+    #region Static Variables
+
+    public static readonly StringTextArgument Instance = new();
+
+    #endregion
+
+    #region Variables
+
+    public override bool IsRecursive => false;
+    public override string CanonicalName => "string";
+
+    #endregion
+}
+
+internal sealed record RecursiveTextArgument(ContractRoot Root) : TextArgument {
+    #region Variables
+
+    public override bool IsRecursive => true;
+    public override string CanonicalName => Root.Name;
+
+    #endregion
+}
+
+/// How one concrete member of a text-resolving union produces its text.
+internal abstract record TextCase(ContractMember Member);
+
+/// Literal text carried directly on the wire: `(string)`.
+internal sealed record LiteralTextCase(ContractMember Member) : TextCase(Member);
+
+/// Plain localized text read from a fixed-set member's `[Localized]` property,
+/// with an optional non-null fallback property when the primary is nullable.
+internal sealed record PlainSetTextCase(ContractMember Member, ContractSet Set, string Property, string? Fallback,
+    bool ChecksMember) : TextCase(Member);
+
+/// Counted localized text formatted with one whole number (`%lld`): `(Set, int)`.
+internal sealed record CountSetTextCase(ContractMember Member, ContractSet Set, string Property) : TextCase(Member);
+
+/// Localized text formatted with one text argument (`%@`): `(Set, string)` or `(Set, TUnion)`.
+internal sealed record OneTextSetTextCase(ContractMember Member, ContractSet Set, string Property,
+    TextArgument Argument) : TextCase(Member);
+
+/// Localized text formatted with two text arguments (`%@`, `%@`): `(Set, TArg1, TArg2)`.
+internal sealed record TwoTextSetTextCase(ContractMember Member, ContractSet Set, string Property,
+    TextArgument First, TextArgument Second) : TextCase(Member);
+
+/// Localized text formatted with one text argument and one plural count (`%@`, `%lld`): `(Set, TArg, int)`.
+internal sealed record TextAndCountSetTextCase(ContractMember Member, ContractSet Set, string Property,
+    TextArgument Argument) : TextCase(Member);
+
+/// Localized text formatted with one plural count and one text argument (`%lld`, `%@`): `(Set, int, TArg)`.
+internal sealed record CountAndTextSetTextCase(ContractMember Member, ContractSet Set, string Property,
+    TextArgument Argument) : TextCase(Member);
+
+/// Localized text formatted with two counts (`%lld`, `%lld`): `(Set, int, int)`.
+internal sealed record CountPairSetTextCase(ContractMember Member, ContractSet Set, string Property) : TextCase(Member);
+
+/// Locale-formatted calendar date: `(DateTimeOffset, DateTextStyle)`.
+internal sealed record DateTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
+
+/// Locale-formatted byte size: `(long, ByteSizeStyle)`.
+internal sealed record ByteSizeTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
+
+/// Locale-formatted duration: `(TimeSpan, DurationTextStyle)`.
+internal sealed record DurationTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
+
+/// Locale-formatted number or percentage: `(double, NumberTextStyle)`.
+internal sealed record NumberTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
+
+/// Locale-formatted list joined by a separator or conjunction: `(TextJoinStyle, IReadOnlyList<TUnion>)`.
+internal sealed record JoinedTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
+
+/// One recognized constructor shape for a concrete case of a text-resolving union.
+internal sealed class TextCaseShape {
+    #region Variables
+
+    public string Name { get; }
+    public string Signature { get; }
+    private readonly Func<IReadOnlyList<ContractField>, ContractRoot, bool> matches;
+    private readonly Func<ContractSchema, ContractRoot, ContractMember, LocalizedSourceAttribute?, string, TextCase> resolve;
+
+    #endregion
+
+    #region Constructors
+
+    public TextCaseShape(string name, string signature,
+        Func<IReadOnlyList<ContractField>, ContractRoot, bool> matches,
+        Func<ContractSchema, ContractRoot, ContractMember, LocalizedSourceAttribute?, string, TextCase> resolve) {
+        Name = name;
+        Signature = signature;
+        this.matches = matches;
+        this.resolve = resolve;
+    }
+
+    #endregion
+
+    #region Actions - Matching
+
+    public bool Matches(IReadOnlyList<ContractField> fields, ContractRoot root) => matches(fields, root);
+
+    public TextCase Resolve(ContractSchema schema, ContractRoot root, ContractMember member,
+        LocalizedSourceAttribute? sourceAttr, string where) => resolve(schema, root, member, sourceAttr, where);
+
+    #endregion
+}
+
+/// A localized accessor Swift emits on a fixed set for a text-resolving union.
+internal sealed record LocalizedAccessor(ContractSet Set, string Property, LocalizedFormat Format);
 
 /// A contract type the generator cannot describe.
 internal sealed class ContractSchemaException(string message) : Exception(message);
@@ -247,6 +409,104 @@ internal sealed class ContractSchema {
     #region Variables
 
     public const int WireVersion = 1;
+    public const int MaxTextDepth = 8;
+    public const string CountPlaceholder = "%lld";
+    public const string TextPlaceholder = "%@";
+
+    /// The recognized constructor shapes of a text-resolving union case.
+    internal static readonly IReadOnlyList<TextCaseShape> TextShapes = [
+        new("literal", "(string)",
+            (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.String } }],
+            (_, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "literal", where);
+                return new LiteralTextCase(member);
+            }),
+        new("plain-set", "(Set)",
+            (fields, _) => fields is [{ Type: SetField }],
+            (schema, _, member, sourceAttr, where) =>
+                ResolvePlainTextCase(member, schema.sets[((SetField)member.Record.Fields[0].Type).Type], sourceAttr, where)),
+        new("counted-set", "(Set, int)",
+            (fields, _) => fields is [{ Type: SetField }, { Type: PrimitiveField { Kind: Primitive.Int } }],
+            (schema, _, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.Count, where);
+                return new CountSetTextCase(member, set, property);
+            }),
+        new("one-text-set", "(Set, string | TUnion)",
+            (fields, root) => fields is [{ Type: SetField }, var arg] && IsTextArgument(arg.Type, root),
+            (schema, root, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.Text, where);
+                return new OneTextSetTextCase(member, set, property, ResolveTextArgument(member.Record.Fields[1].Type, root));
+            }),
+        new("two-text-set", "(Set, string | TUnion, string | TUnion)",
+            (fields, root) => fields is [{ Type: SetField }, var first, var second]
+                && IsTextArgument(first.Type, root) && IsTextArgument(second.Type, root),
+            (schema, root, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.TextPair, where);
+                return new TwoTextSetTextCase(member, set, property,
+                    ResolveTextArgument(member.Record.Fields[1].Type, root),
+                    ResolveTextArgument(member.Record.Fields[2].Type, root));
+            }),
+        new("text-and-count-set", "(Set, string | TUnion, int) or (Set, int, string | TUnion)",
+            (fields, root) => fields is [{ Type: SetField }, var first, var second]
+                && ((IsTextArgument(first.Type, root) && second.Type is PrimitiveField { Kind: Primitive.Int })
+                    || (first.Type is PrimitiveField { Kind: Primitive.Int } && IsTextArgument(second.Type, root))),
+            (schema, root, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                if (member.Record.Fields[1].Type is PrimitiveField { Kind: Primitive.Int }) {
+                    string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.CountAndText, where);
+                    return new CountAndTextSetTextCase(member, set, property, ResolveTextArgument(member.Record.Fields[2].Type, root));
+                }
+                string textFirstProperty = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.TextAndCount, where);
+                return new TextAndCountSetTextCase(member, set, textFirstProperty, ResolveTextArgument(member.Record.Fields[1].Type, root));
+            }),
+        new("count-pair-set", "(Set, int, int)",
+            (fields, _) => fields is [
+                { Type: SetField }, { Type: PrimitiveField { Kind: Primitive.Int } }, { Type: PrimitiveField { Kind: Primitive.Int } }
+            ],
+            (schema, _, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.CountPair, where);
+                return new CountPairSetTextCase(member, set, property);
+            }),
+        new("calendar-date", "(DateTimeOffset, DateTextStyle)",
+            (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.Date } }, { Type: SetField style }]
+                && style.Type == typeof(DateTextStyle),
+            (schema, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "calendar-date", where);
+                return new DateTextCase(member, schema.sets[typeof(DateTextStyle)]);
+            }),
+        new("byte-size", "(long, ByteSizeStyle)",
+            (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.Long } }, { Type: SetField style }]
+                && style.Type == typeof(ByteSizeStyle),
+            (schema, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "byte-size", where);
+                return new ByteSizeTextCase(member, schema.sets[typeof(ByteSizeStyle)]);
+            }),
+        new("duration", "(TimeSpan, DurationTextStyle)",
+            (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.Duration } }, { Type: SetField style }]
+                && style.Type == typeof(DurationTextStyle),
+            (schema, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "duration", where);
+                return new DurationTextCase(member, schema.sets[typeof(DurationTextStyle)]);
+            }),
+        new("number", "(double, NumberTextStyle)",
+            (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.Double } }, { Type: SetField style }]
+                && style.Type == typeof(NumberTextStyle),
+            (schema, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "number", where);
+                return new NumberTextCase(member, schema.sets[typeof(NumberTextStyle)]);
+            }),
+        new("joined-list", "(TextJoinStyle, IReadOnlyList<TUnion>)",
+            (fields, root) => fields is [{ Type: SetField style }, { Type: ListField { Element: RootField element } }]
+                && style.Type == typeof(TextJoinStyle) && element.Root == root && element.Base is null,
+            (schema, _, member, sourceAttr, where) => {
+                RejectSourceAttribute(sourceAttr, "joined-list", where);
+                return new JoinedTextCase(member, schema.sets[typeof(TextJoinStyle)]);
+            })
+    ];
 
     /// The first word of each canonical description, naming its contract.
     private const string ApplicationContract = "crest-contracts";
@@ -258,15 +518,20 @@ internal sealed class ContractSchema {
     private const string SetTag = "Tag";
     private const string SetKinds = "Kinds";
     private const string CommentSuffix = "Comment";
-    private const string ArgumentFormat = "%lld";
 
     /// The field name an observed model reserves for reading its record back.
     private const string ObservedValue = "Value";
 
+    private readonly IReadOnlyList<ContractRoot> declaredRoots;
     private readonly Dictionary<Type, ContractRecord> records = [];
     private readonly Dictionary<Type, ContractEnum> enums = [];
     private readonly Dictionary<Type, ContractSet> sets = [];
     private readonly Dictionary<ContractRoot, List<ContractMember>> roots = [];
+    private readonly Dictionary<ContractRoot, IReadOnlyList<TextCase>> textCases = [];
+    private readonly Dictionary<Type, IReadOnlyList<ContractMember>> refreshedBy = [];
+    private readonly HashSet<Type> textCaseRecordTypes = [];
+    private readonly HashSet<Type> receiveOnlyRecords = [];
+    private readonly HashSet<ContractRoot> receiveOnlyRoots = [];
     /// The records a platform sends through their seeds: those a message it
     /// sends holds that hold [Resolved] values, themselves or in a record a
     /// field holds.
@@ -278,6 +543,10 @@ internal sealed class ContractSchema {
     /// The abstract records a field narrows a root to, with their root.
     private readonly Dictionary<Type, ContractRoot> bases = [];
     private readonly NullabilityInfoContext nullability = new();
+
+    /// Every union root in this schema: the built-in protocol roots followed
+    /// by any `[ContractUnion]` roots in ordinal name order.
+    public IReadOnlyList<ContractRoot> Roots => declaredRoots;
 
     /// Every record, root members included, in ordinal name order.
     public IReadOnlyList<ContractRecord> Records => [.. records.Values.OrderBy(record => record.Name, StringComparer.Ordinal)];
@@ -330,9 +599,10 @@ internal sealed class ContractSchema {
 
     #region Constructors
 
-    private ContractSchema(string contract, bool describesData) {
+    private ContractSchema(string contract, bool describesData, IReadOnlyList<ContractRoot> declaredRoots) {
         this.contract = contract;
         this.describesData = describesData;
+        this.declaredRoots = declaredRoots;
     }
 
     #endregion
@@ -360,23 +630,54 @@ internal sealed class ContractSchema {
     /// with the engine contract's own description beside it.
     public static ContractSchema Load(IEnumerable<Type> types) {
         ArgumentNullException.ThrowIfNull(types);
-        var candidates = types.Where(type => type is { IsClass: true, IsAbstract: false }).ToList();
-        var schema = Describing(ApplicationContract, candidates, ContractRoot.All,
+        var given = types.ToList();
+        if (given.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false)
+            && (type.IsAbstract || !ContractRoot.Query.Contains(type))) is { } badRefreshed)
+            throw new ContractSchemaException($"{badRefreshed.Name}: [RefreshedBy] applies only to concrete Query records.");
+        var candidates = given.Where(type => type is { IsClass: true, IsAbstract: false }).ToList();
+        var allRoots = AllRoots(given);
+        var schema = Describing(ApplicationContract, candidates, allRoots, allRoots,
             candidates.Where(typeof(Configuration).IsAssignableFrom), candidates.Where(IsFixedSet), describesData: true);
         if (candidates.FirstOrDefault(type => type.IsDefined(typeof(ObservedAttribute), false) && !schema.records.ContainsKey(type))
             is { } unreached)
             throw new ContractSchemaException($"{unreached.Name}: an [Observed] record must be one a contract message carries.");
-        schema.Engine = Describing(EngineContract, candidates, [.. ContractRoot.All.Where(root => root.IsEngine)],
+        schema.Engine = Describing(EngineContract, candidates, ContractRoot.All, [.. ContractRoot.All.Where(root => root.IsEngine)],
             candidates.Where(type => type == typeof(EngineRegistration)), [], describesData: false);
         return schema;
     }
 
+    /// The built-in roots followed by every `[ContractUnion]` abstract record
+    /// found among `types` or their base types, in ordinal name order.
+    private static IReadOnlyList<ContractRoot> AllRoots(IReadOnlyList<Type> types) {
+        var found = new HashSet<Type>();
+        foreach (var type in types) {
+            for (var current = type; current is not null && current != typeof(object); current = current.BaseType) {
+                if (current.IsDefined(typeof(ContractUnionAttribute), inherit: false)) found.Add(current);
+            }
+        }
+        var extra = new List<ContractRoot>();
+        foreach (var type in found.OrderBy(type => type.Name, StringComparer.Ordinal)) {
+            var attribute = type.GetCustomAttribute<ContractUnionAttribute>(inherit: false)!;
+            if (type is not { IsClass: true, IsAbstract: true, IsPublic: true, IsGenericType: false }
+                || type.GetProperty("EqualityContract", BindingFlags.NonPublic | BindingFlags.Instance) is null)
+                throw new ContractSchemaException($"{type.Name}: [ContractUnion] must mark a public, abstract, non-generic record.");
+            if (ContractRoot.All.Any(root => root.Type == type || (!root.HasAnswer && root.Type.IsAssignableFrom(type))))
+                throw new ContractSchemaException($"{type.Name}: a [ContractUnion] root cannot duplicate or derive from a built-in root.");
+            if (attribute.ResolvesToText && (attribute.HasPerformer || attribute.HasVisitor || attribute.HasResponder))
+                throw new ContractSchemaException($"{type.Name}: a text-resolving union decodes directly to text and cannot declare a performer, visitor or responder.");
+            if (type.IsDefined(typeof(HasPerformerAttribute), false) || type.IsDefined(typeof(HasVisitorAttribute), false))
+                throw new ContractSchemaException($"{type.Name}: [HasPerformer] and [HasVisitor] belong on closed fixed sets; set HasPerformer/HasVisitor on [ContractUnion].");
+            extra.Add(ContractRoot.ForUnion(type, attribute));
+        }
+        return [.. ContractRoot.All, .. extra];
+    }
+
     /// A schema whose roots are `included`'s members among `candidates`, with
     /// `configurations` and `sets` described whether or not a record names them.
-    private static ContractSchema Describing(string contract, List<Type> candidates, IReadOnlyList<ContractRoot> included,
-        IEnumerable<Type> configurations, IEnumerable<Type> sets, bool describesData) {
-        var schema = new ContractSchema(contract, describesData);
-        foreach (var root in ContractRoot.All) schema.AddRoot(root, included.Contains(root) ? candidates.Where(root.Contains) : []);
+    private static ContractSchema Describing(string contract, List<Type> candidates, IReadOnlyList<ContractRoot> allRoots,
+        IReadOnlyList<ContractRoot> included, IEnumerable<Type> configurations, IEnumerable<Type> sets, bool describesData) {
+        var schema = new ContractSchema(contract, describesData, allRoots);
+        foreach (var root in allRoots) schema.AddRoot(root, included.Contains(root) ? candidates.Where(root.Contains) : []);
         foreach (var type in configurations.OrderBy(type => type.Name, StringComparer.Ordinal)) schema.DescribeRecord(type);
         foreach (var set in sets.OrderBy(type => type.Name, StringComparer.Ordinal)) schema.DescribeSet(set, set.Name);
         schema.Validate();
@@ -414,6 +715,8 @@ internal sealed class ContractSchema {
             throw new ContractSchemaException($"{type.Name}: contract types must be public, sealed, non-generic records.");
         if (type.GetProperty("EqualityContract", BindingFlags.NonPublic | BindingFlags.Instance) is null)
             throw new ContractSchemaException($"{type.Name}: contract types must be records, or fixed sets that declare a static All.");
+        if (type.IsDefined(typeof(HasPerformerAttribute), false) || type.IsDefined(typeof(HasVisitorAttribute), false))
+            throw new ContractSchemaException($"{type.Name}: [HasPerformer] and [HasVisitor] apply only to closed fixed sets.");
         var constructors = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
         if (constructors.Length != 1)
             throw new ContractSchemaException($"{type.Name}: a contract record needs exactly one public (primary) constructor.");
@@ -429,7 +732,8 @@ internal sealed class ContractSchema {
             var property = type.GetProperty(parameter.Name!, BindingFlags.Public | BindingFlags.Instance);
             if (property is null || property.PropertyType != parameter.ParameterType)
                 throw new ContractSchemaException($"{where}: every constructor parameter must be a positional property.");
-            fields.Add(new ContractField(parameter.Name!, Resolve(parameter.ParameterType, nullability.Create(parameter), where)));
+            fields.Add(new ContractField(parameter.Name!, Resolve(parameter.ParameterType, nullability.Create(parameter), where),
+                property.IsDefined(typeof(SensitiveAttribute), false)));
         }
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(property => property.IsDefined(typeof(ResolvedAttribute), false)).OrderBy(property => property.MetadataToken)) {
@@ -437,7 +741,19 @@ internal sealed class ContractSchema {
             if (fields.Any(field => field.Name == property.Name) || property.SetMethod is not null
                 || property.GetIndexParameters().Length > 0)
                 throw new ContractSchemaException($"{where}: a [Resolved] value is a get-only computed property, not a field.");
-            resolved.Add(new ContractField(property.Name, Resolve(property.PropertyType, nullability.Create(property), where)));
+            resolved.Add(new ContractField(property.Name, Resolve(property.PropertyType, nullability.Create(property), where),
+                property.IsDefined(typeof(SensitiveAttribute), false)));
+        }
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.IsDefined(typeof(SensitiveAttribute), false))) {
+            if (!record.Wire.Any(field => field.Name == property.Name))
+                throw new ContractSchemaException($"{type.Name}.{property.Name}: [Sensitive] requires a positional or [Resolved] property.");
+        }
+        if (record.Wire.Any(field => field.IsSensitive)) {
+            var description = type.GetMethod(nameof(ToString), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, []);
+            if (description is null || description.GetBaseDefinition() == description
+                || description.IsDefined(typeof(CompilerGeneratedAttribute), false))
+                throw new ContractSchemaException($"{type.Name}: a record with [Sensitive] properties must override ToString and redact them.");
         }
         texts.AddRange(RecordTexts(type, fields));
         statics.AddRange(RecordStatics(type));
@@ -486,12 +802,17 @@ internal sealed class ContractSchema {
             string at = $"{type.Name}.{property.Name}";
             if (fields.Any(field => field.Name == property.Name) || property.PropertyType != typeof(string) || property.SetMethod is not null)
                 throw new ContractSchemaException($"{at}: a record's [Localized] text is a get-only string property outside its constructor.");
-            string? argument = property.GetCustomAttribute<LocalizedAttribute>()!.Argument;
+            var localized = property.GetCustomAttribute<LocalizedAttribute>()!;
+            if (localized.IsFormat || localized.AllowsFormat)
+                throw new ContractSchemaException($"{at}: a record's [Localized] text supports only Argument, not IsFormat or AllowsFormat.");
+            string? argument = localized.Argument;
             if (argument is not null && fields.FirstOrDefault(field => field.Name == argument)?.Type is not PrimitiveField { Kind: Primitive.Int })
                 throw new ContractSchemaException($"{at}: its argument {argument} must be an int field of the record.");
-            if (property.GetValue(instance) is not string text || text.Split(ArgumentFormat).Length - 1 != (argument is null ? 0 : 1))
-                throw new ContractSchemaException($"{at}: a record's text is constant English that spells {ArgumentFormat} exactly once "
-                    + "when it names an argument, and never otherwise.");
+            if (property.GetValue(instance) is not string text
+                || text.Split(CountPlaceholder).Length - 1 != (argument is null ? 0 : 1)
+                || text.Contains(TextPlaceholder, StringComparison.Ordinal))
+                throw new ContractSchemaException($"{at}: a record's text is constant English that spells {CountPlaceholder} exactly once "
+                    + $"when it names an argument, never otherwise, and never {TextPlaceholder}.");
             yield return new RecordText(property.Name, text,
                 comments.TryGetValue(property, out var comment) ? (string?)comment.GetValue(instance) : null, argument);
         }
@@ -514,7 +835,7 @@ internal sealed class ContractSchema {
         if (type == typeof(DateTimeOffset)) return new PrimitiveField(Primitive.Date);
         if (type == typeof(TimeSpan)) return new PrimitiveField(Primitive.Duration);
         if (type == typeof(byte[])) return new PrimitiveField(Primitive.Bytes);
-        if (ContractRoot.All.FirstOrDefault(root => root.Type == type) is { } union) return new RootField(union);
+        if (declaredRoots.FirstOrDefault(root => root.Type == type) is { } union) return new RootField(union);
         if (NarrowedUnion(type, where) is { } narrowed) return narrowed;
         if (type.IsEnum) return DescribeEnum(type, where);
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
@@ -538,7 +859,7 @@ internal sealed class ContractSchema {
     /// the one reader that refuses any other member.
     private RootField? NarrowedUnion(Type type, string where) {
         if (type is not { IsClass: true, IsAbstract: true }
-            || ContractRoot.All.FirstOrDefault(root => !root.HasAnswer && root.Type != type && root.Type.IsAssignableFrom(type))
+            || declaredRoots.FirstOrDefault(root => !root.HasAnswer && root.Type != type && root.Type.IsAssignableFrom(type))
                 is not { } root)
             return null;
         if (!type.IsPublic || type.IsGenericType)
@@ -591,13 +912,18 @@ internal sealed class ContractSchema {
             throw new ContractSchemaException($"{where}: fixed set {name} must be public and non-generic.");
         if (type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).Length > 0)
             throw new ContractSchemaException($"{name}: a fixed set's constructors must be private, so its static instances are its only members.");
+        bool isOpen = type.IsDefined(typeof(OpenSetAttribute), false);
+        bool hasPerformer = type.IsDefined(typeof(HasPerformerAttribute), false);
+        bool hasVisitor = type.IsDefined(typeof(HasVisitorAttribute), false);
+        if (isOpen && (hasPerformer || hasVisitor))
+            throw new ContractSchemaException($"{name}: an [OpenSet] makes members at runtime and cannot declare [HasPerformer] or [HasVisitor].");
         var instances = SetInstances(type);
         var properties = new List<ContractField>();
         var members = new List<ContractSetMember>();
         var coreOnly = new List<string>();
         var constants = new List<ContractConstant>();
         // Register before resolving properties so a data member may name this set or one that names it.
-        sets[type] = new ContractSet(type, properties, members, coreOnly, type.IsDefined(typeof(OpenSetAttribute), false), constants);
+        sets[type] = new ContractSet(type, properties, members, coreOnly, isOpen, constants, hasPerformer, hasVisitor);
         if (!describesData) {
             // Only a member's tag crosses the wire, so a contract that leaves out set data also leaves out
             // the enums and sets that data names: an engine outlives any edit to them.
@@ -774,16 +1100,75 @@ internal sealed class ContractSchema {
         Dictionary<PropertyInfo, PropertyInfo> arguments) {
         object? value = property.GetValue(instance);
         if (!IsLocalized(property) || value is not string text) return value;
+        var localized = property.GetCustomAttribute<LocalizedAttribute>()!;
         int? argument = arguments.TryGetValue(property, out var source) ? (int?)source.GetValue(instance) : null;
-        bool isFormat = property.GetCustomAttribute<LocalizedAttribute>()!.IsFormat;
-        if (isFormat && arguments.ContainsKey(property))
-            throw new ContractSchemaException($"{instance.GetType().Name}.{property.Name}: a format takes its number from the core, "
-                + "not from an argument member.");
-        if (text.Split(ArgumentFormat).Length - 1 != (argument is null && !isFormat ? 0 : 1))
-            throw new ContractSchemaException($"{instance.GetType().Name}.{property.Name}: \"{text}\" must spell {ArgumentFormat} exactly "
-                + "once when it is a format or its argument has a value, and never otherwise.");
+        bool hasArgument = arguments.ContainsKey(property);
+        bool isFormat = localized.IsFormat;
+        bool allowsFormat = localized.AllowsFormat;
+        string where = $"{instance.GetType().Name}.{property.Name}";
+        if ((isFormat ? 1 : 0) + (allowsFormat ? 1 : 0) + (hasArgument ? 1 : 0) > 1)
+            throw new ContractSchemaException($"{where}: [Localized] may set at most one of Argument, IsFormat, or AllowsFormat.");
+        LocalizedFormat format;
+        if (allowsFormat) {
+            format = ParseAllowedPlaceholders(text, where);
+        } else if (isFormat) {
+            if (ParseAllowedPlaceholders(text, where) != LocalizedFormat.Count)
+                throw new ContractSchemaException($"{where}: \"{text}\" must spell {CountPlaceholder} exactly once and never {TextPlaceholder}.");
+            format = LocalizedFormat.Count;
+        } else if (hasArgument) {
+            int countSlots = text.Split(CountPlaceholder).Length - 1;
+            int textSlots = text.Split(TextPlaceholder).Length - 1;
+            int expected = argument is null ? 0 : 1;
+            if (countSlots != expected || textSlots != 0)
+                throw new ContractSchemaException($"{where}: \"{text}\" must spell {CountPlaceholder} exactly once when its argument has a value, "
+                    + $"never otherwise, and never {TextPlaceholder}.");
+            format = LocalizedFormat.Plain;
+        } else {
+            int countSlots = text.Split(CountPlaceholder).Length - 1;
+            int textSlots = text.Split(TextPlaceholder).Length - 1;
+            if (countSlots != 0)
+                throw new ContractSchemaException($"{where}: \"{text}\" must not spell {CountPlaceholder} without Argument, IsFormat, or AllowsFormat.");
+            if (textSlots > 1)
+                throw new ContractSchemaException($"{where}: \"{text}\" must set AllowsFormat = true to spell more than one {TextPlaceholder}.");
+            format = textSlots == 1 ? LocalizedFormat.Text : LocalizedFormat.Plain;
+        }
         return new LocalizedText(text, comments.TryGetValue(property, out var comment) ? (string?)comment.GetValue(instance) : null,
-            argument);
+            argument, format);
+    }
+
+    private static LocalizedFormat ParseAllowedPlaceholders(string text, string where) {
+        var slots = new List<string>();
+        int index = 0;
+        while (index < text.Length) {
+            if (text[index] != '%') {
+                index++;
+                continue;
+            }
+            if (text.AsSpan(index).StartsWith(CountPlaceholder, StringComparison.Ordinal)) {
+                slots.Add(CountPlaceholder);
+                index += CountPlaceholder.Length;
+                continue;
+            }
+            if (text.AsSpan(index).StartsWith(TextPlaceholder, StringComparison.Ordinal)) {
+                slots.Add(TextPlaceholder);
+                index += TextPlaceholder.Length;
+                continue;
+            }
+            throw new ContractSchemaException($"{where}: \"{text}\" contains an unsupported or positional '%' specifier; "
+                + $"use only {TextPlaceholder} and {CountPlaceholder}.");
+        }
+        return slots switch {
+            [] => LocalizedFormat.Plain,
+            [CountPlaceholder] => LocalizedFormat.Count,
+            [TextPlaceholder] => LocalizedFormat.Text,
+            [TextPlaceholder, TextPlaceholder] => LocalizedFormat.TextPair,
+            [TextPlaceholder, CountPlaceholder] => LocalizedFormat.TextAndCount,
+            [CountPlaceholder, TextPlaceholder] => LocalizedFormat.CountAndText,
+            [CountPlaceholder, CountPlaceholder] => LocalizedFormat.CountPair,
+            _ => throw new ContractSchemaException($"{where}: \"{text}\" must spell one of [], [{CountPlaceholder}], [{TextPlaceholder}], "
+                + $"[{TextPlaceholder}, {TextPlaceholder}], [{TextPlaceholder}, {CountPlaceholder}], [{CountPlaceholder}, {TextPlaceholder}], "
+                + $"or [{CountPlaceholder}, {CountPlaceholder}].")
+        };
     }
 
     private object? SetData(FieldType type, object? value, string where) => (type, value) switch {
@@ -816,6 +1201,7 @@ internal sealed class ContractSchema {
     private void Validate() {
         var duplicate = records.Keys.Select(type => type.Name).Concat(enums.Keys.Select(type => type.Name))
             .Concat(sets.Keys.Select(type => type.Name)).Concat(bases.Keys.Select(type => type.Name))
+            .Concat(declaredRoots.Select(root => root.Name))
             .GroupBy(name => name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null)
             throw new ContractSchemaException($"{duplicate.Key}: contract type names must be unique, because Swift has one namespace.");
@@ -826,7 +1212,296 @@ internal sealed class ContractSchema {
         foreach (var narrowed in Bases)
             if (Members(narrowed).Count == 0)
                 throw new ContractSchemaException($"{narrowed.Base!.Name}: a union base needs at least one concrete member of {narrowed.Root}.");
+        ValidateTextUnions();
+        ValidateRefreshedBy();
+        ValidateSentUnions();
+        FindReceiveOnly();
     }
+
+    /// Validates `[RefreshedBy]` on every type in the schema: only concrete
+    /// app `Query` records may declare it, and each must list one or more
+    /// distinct concrete `Change` records from this schema. Standalone queries
+    /// read no app state, so they record an empty refresh set and reject
+    /// `[RefreshedBy]`.
+    private void ValidateRefreshedBy() {
+        var queryTypes = roots[ContractRoot.Query].Select(member => member.Record.Type).ToHashSet();
+        if (records.Keys.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false) && !queryTypes.Contains(type))
+            is { } nonQueryRecord)
+            throw new ContractSchemaException($"{nonQueryRecord.Name}: [RefreshedBy] applies only to concrete Query records.");
+        if (sets.Keys.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false)) is { } nonQuerySet)
+            throw new ContractSchemaException($"{nonQuerySet.Name}: [RefreshedBy] applies only to concrete Query records.");
+        if (declaredRoots.Select(root => root.Type).FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false))
+            is { } nonQueryRoot)
+            throw new ContractSchemaException($"{nonQueryRoot.Name}: [RefreshedBy] applies only to concrete Query records.");
+
+        var changesByType = roots[ContractRoot.Change].ToDictionary(member => member.Record.Type);
+        foreach (var query in roots[ContractRoot.Query]) {
+            bool isStandalone = IsStandaloneQuery(query.Record.Type);
+            if (query.Record.Type.GetCustomAttribute<RefreshedByAttribute>(inherit: false) is not { } attribute) {
+                if (isStandalone) refreshedBy[query.Record.Type] = [];
+                continue;
+            }
+            if (isStandalone) {
+                throw new ContractSchemaException(
+                    $"{query.Name}: [RefreshedBy] cannot be declared on a standalone query, which reads no app state and is refreshed by no change.");
+            }
+            if (attribute.Changes.Count == 0)
+                throw new ContractSchemaException($"{query.Name}: [RefreshedBy] must list at least one Change type.");
+            var seen = new HashSet<Type>();
+            var listed = new List<ContractMember>(attribute.Changes.Count);
+            foreach (var changeType in attribute.Changes) {
+                if (changeType is null || !changesByType.TryGetValue(changeType, out var changeMember)) {
+                    string name = changeType?.Name ?? "null";
+                    throw new ContractSchemaException($"{query.Name}: [RefreshedBy] type {name} is not a concrete Change in this schema.");
+                }
+                if (!seen.Add(changeType))
+                    throw new ContractSchemaException($"{query.Name}: [RefreshedBy] lists {changeMember.Name} more than once.");
+                listed.Add(changeMember);
+            }
+            listed.Sort((left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
+            refreshedBy[query.Record.Type] = listed;
+        }
+    }
+
+    /// Whether `type` derives from `StandaloneQuery<>`.
+    private static bool IsStandaloneQuery(Type type) {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(StandaloneQuery<>)) return true;
+        return false;
+    }
+
+    /// Resolves and validates every `[ContractUnion(ResolvesToText = true)]`
+    /// root by the shape of its cases: literal text, a fixed-set localized
+    /// property, that plus an int, or that plus a string. Rejects mismatches
+    /// between case shapes and the fixed set's placeholder formats.
+    private void ValidateTextUnions() {
+        foreach (var root in declaredRoots.Where(root => root.ResolvesToText)) {
+            var resolved = new List<TextCase>();
+            foreach (var member in Members(root)) {
+                textCaseRecordTypes.Add(member.Record.Type);
+                resolved.Add(ResolveTextCase(root, member));
+            }
+            textCases[root] = resolved;
+        }
+        foreach (var record in records.Values) {
+            foreach (var field in record.Wire) {
+                if (DirectTextCaseReference(field.Type) is { } direct)
+                    throw new ContractSchemaException($"{record.Name}.{field.Name}: hold the text-resolving union root, not its concrete case {direct.Name}.");
+            }
+        }
+    }
+
+    private Type? DirectTextCaseReference(FieldType type) => type switch {
+        RecordField record when textCaseRecordTypes.Contains(record.Type) => record.Type,
+        ListField list => DirectTextCaseReference(list.Element),
+        OptionalField optional => DirectTextCaseReference(optional.Value),
+        _ => null
+    };
+
+    /// Selects the single `TextCaseShape` matching `member`'s constructor fields,
+    /// rejecting unmatched or ambiguous cases with a message naming the case and
+    /// listing the shapes.
+    internal static TextCaseShape SelectTextShape(IReadOnlyList<TextCaseShape> shapes, ContractRoot root,
+        ContractMember member, string where) {
+        var matched = shapes.Where(shape => shape.Matches(member.Record.Fields, root)).ToList();
+        if (matched.Count == 1) return matched[0];
+        if (matched.Count == 0) {
+            string supported = string.Join(", ", shapes.Select(shape => $"{shape.Name} {shape.Signature}"));
+            throw new ContractSchemaException($"{where}: matches none of the recognized text-case shapes ({supported}).");
+        }
+        string conflicting = string.Join(", ", matched.Select(shape => $"{shape.Name} {shape.Signature}"));
+        throw new ContractSchemaException($"{where}: matches more than one text-case shape ({conflicting}).");
+    }
+
+    private static bool IsTextArgument(FieldType type, ContractRoot root) => type switch {
+        PrimitiveField { Kind: Primitive.String } => true,
+        RootField { Base: null } nested when nested.Root == root => true,
+        _ => false
+    };
+
+    private static TextArgument ResolveTextArgument(FieldType type, ContractRoot root) => type switch {
+        PrimitiveField { Kind: Primitive.String } => StringTextArgument.Instance,
+        RootField { Base: null } nested when nested.Root == root => new RecursiveTextArgument(root),
+        _ => throw new ContractSchemaException($"Unsupported text argument type {Describe(type)}.")
+    };
+
+    private static void RejectSourceAttribute(LocalizedSourceAttribute? sourceAttr, string shapeName, string where) {
+        if (sourceAttr is not null)
+            throw new ContractSchemaException($"{where}: a {shapeName} text case has no localized fixed set for [LocalizedSource].");
+    }
+
+    private TextCase ResolveTextCase(ContractRoot root, ContractMember member) {
+        var record = member.Record;
+        string where = $"{root.Name}.{record.Name}";
+        if (record.Fields.Any(field => field.IsSensitive))
+            throw new ContractSchemaException($"{where}: a text-resolving case cannot render a [Sensitive] property.");
+        if (record.Resolved.Count > 0 || record.Texts.Count > 0)
+            throw new ContractSchemaException($"{where}: a text-resolving union case cannot carry [Resolved] or [Localized] properties.");
+        var sourceAttr = record.Type.GetCustomAttribute<LocalizedSourceAttribute>(inherit: false);
+        var shape = SelectTextShape(TextShapes, root, member, where);
+        return shape.Resolve(this, root, member, sourceAttr, where);
+    }
+
+    private static PlainSetTextCase ResolvePlainTextCase(ContractMember member, ContractSet set,
+        LocalizedSourceAttribute? sourceAttr, string where) {
+        var (property, propertyIndex, isNullable) = FindLocalizedProperty(set, sourceAttr?.Property, where);
+        if (sourceAttr?.Fallback is { } fallbackName) {
+            if (!isNullable)
+                throw new ContractSchemaException($"{where}: {set.Name}.{property} is not nullable, so it takes no Fallback.");
+            var (fallback, fallbackIndex, fallbackNullable) = FindLocalizedProperty(set, fallbackName, where);
+            if (fallbackNullable)
+                throw new ContractSchemaException($"{where}: fallback {set.Name}.{fallback} must be non-nullable.");
+            if (set.Members.Any(m => m.Values[propertyIndex] is LocalizedText { Format: not LocalizedFormat.Plain }))
+                throw new ContractSchemaException($"{where}: {set.Name}.{property} has formatted members and cannot use a plain fallback.");
+            if (set.Members.Any(m => m.Values[fallbackIndex] is not LocalizedText { Format: LocalizedFormat.Plain }))
+                throw new ContractSchemaException($"{where}: fallback {set.Name}.{fallback} must contain only plain text.");
+            return new PlainSetTextCase(member, set, property, fallback, ChecksMember: false);
+        }
+        int plainCount = set.Members.Count(m => m.Values[propertyIndex] is LocalizedText { Format: LocalizedFormat.Plain });
+        if (plainCount == 0)
+            throw new ContractSchemaException($"{where}: {set.Name}.{property} has no plain text members.");
+        bool checksMember = isNullable || plainCount < set.Members.Count;
+        return new PlainSetTextCase(member, set, property, Fallback: null, checksMember);
+    }
+
+    private static string ResolveFormattedTextProperty(ContractSet set, LocalizedSourceAttribute? sourceAttr,
+        LocalizedFormat expected, string where) {
+        if (sourceAttr?.Fallback is not null)
+            throw new ContractSchemaException($"{where}: a formatted text case does not support Fallback.");
+        var (property, propertyIndex, _) = FindLocalizedProperty(set, sourceAttr?.Property, where);
+        int matching = set.Members.Count(m => m.Values[propertyIndex] is LocalizedText text && text.Format == expected);
+        if (matching == 0) {
+            string placeholders = expected switch {
+                LocalizedFormat.Count => CountPlaceholder,
+                LocalizedFormat.Text => TextPlaceholder,
+                LocalizedFormat.TextPair => $"{TextPlaceholder}, {TextPlaceholder}",
+                LocalizedFormat.TextAndCount => $"{TextPlaceholder}, {CountPlaceholder}",
+                LocalizedFormat.CountAndText => $"{CountPlaceholder}, {TextPlaceholder}",
+                LocalizedFormat.CountPair => $"{CountPlaceholder}, {CountPlaceholder}",
+                _ => expected.ToString()
+            };
+            throw new ContractSchemaException($"{where}: {set.Name}.{property} has no members taking {placeholders}.");
+        }
+        return property;
+    }
+
+    private static (string Name, int Index, bool IsNullable) FindLocalizedProperty(ContractSet set, string? explicitName, string where) {
+        var localized = set.Properties
+            .Select((property, index) => (property.Name, Index: index, Type: property.Type))
+            .Where(item => item.Type is LocalizedField or OptionalField { Value: LocalizedField })
+            .ToList();
+        if (explicitName is not null) {
+            var match = localized.FirstOrDefault(item => item.Name == explicitName);
+            if (match.Name is null)
+                throw new ContractSchemaException($"{where}: {set.Name} has no [Localized] property named {explicitName}.");
+            return (match.Name, match.Index, match.Type is OptionalField);
+        }
+        if (localized.Count == 0)
+            throw new ContractSchemaException($"{where}: fixed set {set.Name} has no [Localized] property.");
+        if (localized.Count > 1)
+            throw new ContractSchemaException($"{where}: fixed set {set.Name} has multiple [Localized] properties; "
+                + "name the one to read with [LocalizedSource].");
+        return (localized[0].Name, localized[0].Index, localized[0].Type is OptionalField);
+    }
+
+    /// Rejects any union reachable from a message the platform sends whose cases
+    /// hold a record with `[Resolved]` values, directly or through records, lists,
+    /// optionals or nested unions, because seeds do not pass through unions yet.
+    private void ValidateSentUnions() {
+        var sentUnions = new List<ContractRoot>();
+        var seenUnions = new HashSet<ContractRoot>();
+        var visited = new HashSet<Type>();
+        var pending = new Stack<FieldType>(records.Values.Where(IsSent)
+            .SelectMany(record => record.Fields).Select(field => field.Type));
+        while (pending.TryPop(out var type)) {
+            switch (type) {
+                case RecordField record when visited.Add(record.Type):
+                    foreach (var field in records[record.Type].Fields) pending.Push(field.Type);
+                    break;
+                case RootField union when !union.Root.PlatformSends && !union.Root.ResolvesToText:
+                    if (seenUnions.Add(union.Root)) {
+                        sentUnions.Add(union.Root);
+                        foreach (var member in Members(union.Root))
+                            foreach (var field in member.Record.Fields) pending.Push(field.Type);
+                    }
+                    break;
+                case ListField list:
+                    pending.Push(list.Element);
+                    break;
+                case OptionalField optional:
+                    pending.Push(optional.Value);
+                    break;
+            }
+        }
+        foreach (var union in sentUnions.OrderBy(root => root.Name, StringComparer.Ordinal)) {
+            foreach (var member in Members(union)) {
+                if (member.Record.Resolved.Count > 0) {
+                    throw new ContractSchemaException($"{union.Name}.{member.Name}: a union sent to the core cannot hold "
+                        + $"{member.Name}, which has [Resolved] values, because seeds do not pass through unions yet.");
+                }
+                foreach (var field in member.Record.Fields) {
+                    if (ResolvedRecordIn(field.Type, [], []) is { } resolved) {
+                        throw new ContractSchemaException($"{union.Name}.{member.Name}.{field.Name}: a union sent to the core "
+                            + $"cannot hold {resolved.Name}, which has [Resolved] values, because seeds do not pass through unions yet.");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The first record with `[Resolved]` values held by `type`, directly or
+    /// through records, lists, optionals or nested unions, or null when none is.
+    private Type? ResolvedRecordIn(FieldType type, HashSet<Type> visitedRecords, HashSet<ContractRoot> visitedUnions) => type switch {
+        RecordField record when records[record.Type].Resolved.Count > 0 => record.Type,
+        RecordField record when visitedRecords.Add(record.Type) =>
+            records[record.Type].Fields.Select(field => ResolvedRecordIn(field.Type, visitedRecords, visitedUnions))
+                .OfType<Type>().FirstOrDefault(),
+        ListField list => ResolvedRecordIn(list.Element, visitedRecords, visitedUnions),
+        OptionalField optional => ResolvedRecordIn(optional.Value, visitedRecords, visitedUnions),
+        RootField union when !union.Root.PlatformSends && !union.Root.ResolvesToText && visitedUnions.Add(union.Root) =>
+            Members(union.Root).SelectMany(member => member.Record.Resolved.Count > 0
+                ? [member.Record.Type]
+                : member.Record.Fields.Select(field => ResolvedRecordIn(field.Type, visitedRecords, visitedUnions))
+                    .OfType<Type>()).FirstOrDefault(),
+        _ => null
+    };
+
+    /// Marks every record and union root that holds a text-resolving union,
+    /// directly or through its fields. Platforms receive resolved text and
+    /// never encode those records back to the core.
+    private void FindReceiveOnly() {
+        foreach (var root in declaredRoots.Where(root => root.ResolvesToText)) receiveOnlyRoots.Add(root);
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            foreach (var record in records.Values.Where(record => !receiveOnlyRecords.Contains(record.Type))) {
+                if (record.Wire.Any(field => HoldsReceiveOnly(field.Type))) changed |= receiveOnlyRecords.Add(record.Type);
+            }
+            foreach (var root in declaredRoots.Where(root => !receiveOnlyRoots.Contains(root))) {
+                if (Members(root).Any(member => receiveOnlyRecords.Contains(member.Record.Type))) changed |= receiveOnlyRoots.Add(root);
+            }
+        }
+        foreach (var root in declaredRoots.Where(root => root.PlatformSends)) {
+            if (Members(root).FirstOrDefault(member => receiveOnlyRecords.Contains(member.Record.Type)) is { } bad)
+                throw new ContractSchemaException($"{bad.Name}: a message the platform sends cannot hold a text-resolving union.");
+        }
+        foreach (var member in Members(ContractRoot.PageRequest)) {
+            if (member.Answer is { } answer && HoldsReceiveOnly(answer))
+                throw new ContractSchemaException($"{member.Name}: a PageRequest answer is written by an engine binding and cannot hold a text-resolving union.");
+        }
+        foreach (var record in records.Values.Where(record => typeof(Configuration).IsAssignableFrom(record.Type))) {
+            if (receiveOnlyRecords.Contains(record.Type))
+                throw new ContractSchemaException($"{record.Name}: a configuration sent to the core cannot hold a text-resolving union.");
+        }
+    }
+
+    private bool HoldsReceiveOnly(FieldType type) => type switch {
+        RootField root => receiveOnlyRoots.Contains(root.Root),
+        RecordField record => receiveOnlyRecords.Contains(record.Type),
+        ListField list => HoldsReceiveOnly(list.Element),
+        OptionalField optional => HoldsReceiveOnly(optional.Value),
+        _ => false
+    };
 
     /// Marks every record that holds [Resolved] values, itself or through its
     /// fields, then keeps those a message the platform sends holds. A message
@@ -951,14 +1626,101 @@ internal sealed class ContractSchema {
     /// an intent, a query or an engine event, never received.
     public bool IsSent(ContractRecord record) {
         ArgumentNullException.ThrowIfNull(record);
-        return ContractRoot.All.Any(root => root.PlatformSends && roots[root].Any(member => member.Record.Type == record.Type));
+        return declaredRoots.Any(root => root.PlatformSends && roots[root].Any(member => member.Record.Type == record.Type));
     }
+
+    /// The resolved cases of a text-resolving union root, in wire tag order.
+    public IReadOnlyList<TextCase> TextCases(ContractRoot root) => textCases[root];
+
+    /// The concrete `Change` members that can alter `query`'s answer, in ordinal
+    /// name order, an empty list for a standalone query (refreshed by no change),
+    /// or null for an app query that declares no `[RefreshedBy]` (refreshed by
+    /// every change).
+    public IReadOnlyList<ContractMember>? RefreshedBy(ContractMember query) {
+        ArgumentNullException.ThrowIfNull(query);
+        return refreshedBy.GetValueOrDefault(query.Record.Type);
+    }
+
+    /// Whether `type` is a concrete case record of a text-resolving union,
+    /// which platforms decode directly into text rather than a struct.
+    public bool IsTextCaseRecord(Type type) => textCaseRecordTypes.Contains(type);
+
+    /// Whether `type` holds a text-resolving union, directly or transitively,
+    /// so platforms receive it and never encode it back.
+    public bool IsReceiveOnly(Type type) => receiveOnlyRecords.Contains(type);
+
+    /// Whether `root` is or holds a text-resolving union, so platforms receive
+    /// it and never encode it back.
+    public bool IsReceiveOnly(ContractRoot root) => receiveOnlyRoots.Contains(root);
+
+    /// Whether a field or answer of `type` holds a text-resolving union,
+    /// directly or transitively, so platforms receive it and never encode it.
+    public bool IsReceiveOnly(FieldType type) => HoldsReceiveOnly(type);
+
+    /// Whether any case of text-resolving union `root` recurses into `root`.
+    public bool IsRecursiveTextUnion(ContractRoot root) => textCases[root].Any(textCase => textCase switch {
+        OneTextSetTextCase one => one.Argument.IsRecursive,
+        TwoTextSetTextCase two => two.First.IsRecursive || two.Second.IsRecursive,
+        TextAndCountSetTextCase textAndCount => textAndCount.Argument.IsRecursive,
+        CountAndTextSetTextCase countAndText => countAndText.Argument.IsRecursive,
+        JoinedTextCase => true,
+        _ => false
+    });
+
+    /// Every `(Set, Property, Format)` accessor Swift emits on fixed sets for
+    /// the schema's text-resolving unions or a standalone count pair, in deterministic order.
+    public IReadOnlyList<LocalizedAccessor> LocalizedAccessors() =>
+        [.. textCases.Values.SelectMany(cases => cases)
+            .Select(textCase => textCase switch {
+                PlainSetTextCase { ChecksMember: true } plain => new LocalizedAccessor(plain.Set, plain.Property, LocalizedFormat.Plain),
+                CountSetTextCase count => new LocalizedAccessor(count.Set, count.Property, LocalizedFormat.Count),
+                OneTextSetTextCase one => new LocalizedAccessor(one.Set, one.Property, LocalizedFormat.Text),
+                TwoTextSetTextCase two => new LocalizedAccessor(two.Set, two.Property, LocalizedFormat.TextPair),
+                TextAndCountSetTextCase textAndCount => new LocalizedAccessor(textAndCount.Set, textAndCount.Property, LocalizedFormat.TextAndCount),
+                CountAndTextSetTextCase countAndText => new LocalizedAccessor(countAndText.Set, countAndText.Property, LocalizedFormat.CountAndText),
+                CountPairSetTextCase pair => new LocalizedAccessor(pair.Set, pair.Property, LocalizedFormat.CountPair),
+                JoinedTextCase joined => new LocalizedAccessor(joined.StyleSet, nameof(TextJoinStyle.SeparatorFormat), LocalizedFormat.TextPair),
+                _ => null
+            })
+            .OfType<LocalizedAccessor>()
+            .Concat(Sets.SelectMany(set => set.Properties.Select((property, index) => (property, index))
+                .Where(item => set.Members.Any(member => member.Values[item.index] is LocalizedText { Format: LocalizedFormat.CountPair }))
+                .Select(item => new LocalizedAccessor(set, item.property.Name, LocalizedFormat.CountPair))))
+            .Distinct()
+            .OrderBy(accessor => accessor.Set.Name, StringComparer.Ordinal)
+            .ThenBy(accessor => accessor.Property, StringComparer.Ordinal)
+            .ThenBy(accessor => accessor.Format)];
+
+    /// Every `(Set, Property, Format)` plural table TypeScript emits for counted
+    /// accessors in deterministic order.
+    public IReadOnlyList<LocalizedAccessor> PluralAccessors() =>
+        [.. LocalizedAccessors().Where(accessor => accessor.Format is LocalizedFormat.Count
+            or LocalizedFormat.TextAndCount or LocalizedFormat.CountAndText or LocalizedFormat.CountPair)];
 
     /// Whether a platform builds `type` to send as its seed, which carries the
     /// fields alone: a record a message it sends holds that holds [Resolved]
     /// values, itself or in a record a field holds. The core resolves the rest
     /// when it reads it, so no platform works a resolved value out.
     public bool HasSeed(Type type) => seeded.Contains(type);
+
+    /// The forms `record` crosses the wire in: its full form, then its seed
+    /// where it has one. A message the platform sends holds seeds wherever it
+    /// travels, to the core or back inside an answer, so the core and every
+    /// platform read it as they write it. Every emitter writes each form's
+    /// reader and writer from the one plan this returns.
+    public IReadOnlyList<RecordForm> Forms(ContractRecord record) {
+        ArgumentNullException.ThrowIfNull(record);
+        var full = new RecordForm(record, IsSeed: false, record.Wire, HoldsSeeds: IsSent(record));
+        return HasSeed(record.Type) ? [full, new RecordForm(record, IsSeed: true, record.Fields, HoldsSeeds: true)] : [full];
+    }
+
+    /// Whether a field holding `record`, in a form that holds seeds or not,
+    /// crosses as that record's seed. Readers, writers and the types they
+    /// name all decide through this one answer.
+    public bool HoldsAsSeed(RecordField record, bool holdsSeeds) {
+        ArgumentNullException.ThrowIfNull(record);
+        return holdsSeeds && HasSeed(record.Type);
+    }
 
     /// Whether a platform builds `type` field by field to send, as a record a
     /// message it sends holds: one with no seed, no message itself and not
@@ -987,6 +1749,31 @@ internal sealed class ContractSchema {
         for (var current = type.BaseType; current is not null && current != root; current = current.BaseType)
             if (current is { IsAbstract: true, IsPublic: true, IsGenericType: false }) yield return current;
     }
+
+    #endregion
+
+    #region Actions - Record containment
+
+    /// Finds the designated records and everything that can hold one through
+    /// another record, a union case, a list or an optional.
+    public HashSet<Type> RecordsContaining(Func<ContractRecord, bool> matches) {
+        var found = records.Values.Where(matches).Select(record => record.Type).ToHashSet();
+        bool changed;
+        do {
+            changed = false;
+            foreach (var record in records.Values.Where(record => !found.Contains(record.Type)))
+                if (record.Wire.Any(field => ContainsRecord(field.Type, found))) changed |= found.Add(record.Type);
+        } while (changed);
+        return found;
+    }
+
+    public bool ContainsRecord(FieldType type, HashSet<Type> found) => type switch {
+        RecordField record => found.Contains(record.Type),
+        RootField union => Members(union).Any(member => found.Contains(member.Record.Type)),
+        ListField list => ContainsRecord(list.Element, found),
+        OptionalField optional => ContainsRecord(optional.Value, found),
+        _ => false
+    };
 
     #endregion
 
@@ -1021,11 +1808,36 @@ internal sealed class ContractSchema {
                 .Append(!describesData ? "" : string.Concat(record.Texts.Select(item =>
                     $" {item.Name}=localized({DescribeValue(item.Text)}, {DescribeValue(item.Comment)}, {DescribeValue(item.Argument)})")))
                 .Append('\n');
-        foreach (var root in ContractRoot.All)
+        foreach (var root in declaredRoots)
             foreach (var member in Members(root))
                 text.Append(root.Name.ToLowerInvariant()).Append(' ').Append(member.Tag).Append(' ').Append(member.Name)
                     .Append(member.Answer is { } answer ? $" -> {Describe(answer)}" : "")
                     .Append(member.MaximumBytes is { } limit ? $" limit={limit.ToString(CultureInfo.InvariantCulture)}" : "").Append('\n');
+        if (describesData) {
+            foreach (var root in declaredRoots.Where(root => root.ResolvesToText)) {
+                text.Append("text-union ").Append(root.Name);
+                foreach (var textCase in TextCases(root)) {
+                    text.Append(' ').Append(textCase switch {
+                        LiteralTextCase literal => $"{literal.Member.Name}=literal",
+                        PlainSetTextCase plain => $"{plain.Member.Name}={plain.Set.Name}.{plain.Property}"
+                            + (plain.Fallback is { } fallback ? $"??{fallback}" : ""),
+                        CountSetTextCase count => $"{count.Member.Name}={count.Set.Name}.{count.Property}(int)",
+                        OneTextSetTextCase one => $"{one.Member.Name}={one.Set.Name}.{one.Property}({one.Argument.CanonicalName})",
+                        TwoTextSetTextCase two => $"{two.Member.Name}={two.Set.Name}.{two.Property}({two.First.CanonicalName},{two.Second.CanonicalName})",
+                        TextAndCountSetTextCase textAndCount => $"{textAndCount.Member.Name}={textAndCount.Set.Name}.{textAndCount.Property}({textAndCount.Argument.CanonicalName},int)",
+                        CountAndTextSetTextCase countAndText => $"{countAndText.Member.Name}={countAndText.Set.Name}.{countAndText.Property}(int,{countAndText.Argument.CanonicalName})",
+                        CountPairSetTextCase pair => $"{pair.Member.Name}={pair.Set.Name}.{pair.Property}(int,int)",
+                        DateTextCase date => $"{date.Member.Name}=date({date.StyleSet.Name})",
+                        ByteSizeTextCase size => $"{size.Member.Name}=bytes({size.StyleSet.Name})",
+                        DurationTextCase duration => $"{duration.Member.Name}=duration({duration.StyleSet.Name})",
+                        NumberTextCase number => $"{number.Member.Name}=number({number.StyleSet.Name})",
+                        JoinedTextCase joined => $"{joined.Member.Name}=joined({joined.StyleSet.Name})",
+                        _ => throw new ContractSchemaException($"Unknown text case {textCase}.")
+                    });
+                }
+                text.Append('\n');
+            }
+        }
         foreach (var narrowed in Bases)
             text.Append("base ").Append(narrowed.Base!.Name).Append(" of ").Append(narrowed.Root.Name.ToLowerInvariant())
                 .Append(string.Concat(Members(narrowed).Select(member => $" {member.Name}"))).Append('\n');

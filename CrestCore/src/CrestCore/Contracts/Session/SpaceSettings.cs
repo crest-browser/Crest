@@ -1,6 +1,5 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// What a person chose for a Space apart from its records: its name, look and
 /// preferences, who may open it, and whether its saved tabs are expanded.
 /// <see cref="CredentialsEnabledModifiedAt"/> is when the person last turned
@@ -15,7 +14,6 @@ namespace CrestCore.Contracts;
 /// kept that time.
 /// <see cref="Branding"/> is null for a Space stored before branding existed, which
 /// wears the look its accent and symbol give it; <see cref="Look"/> is what it wears.
-/// </summary>
 [Observed]
 public sealed record SpaceSettings(
     string Name,
@@ -34,15 +32,20 @@ public sealed record SpaceSettings(
     DateTimeOffset? ProtectionModifiedAt = null) {
     #region Variables
 
-    /// <summary>The branding the Space wears: its own, with a banner strength stored
+    /// The branding the Space wears: its own, with a banner strength stored
     /// before the baseline vocabulary in today's units, or for a Space stored before
-    /// branding existed, the legacy look of its accent and symbol.</summary>
+    /// branding existed, the legacy look of its accent and symbol.
     [Resolved]
     public SpaceBranding Look => Branding?.InTodaysUnits() ?? SpaceBranding.Legacy(Accent, Symbol);
 
-    /// <summary>The Space shows only while this process holds the grant for its
+    /// Everything a drawing of the Space needs, worked out from <see cref="Look"/>: its wells,
+    /// slots and crest entries as every platform draws them, and the tones its text reads in.
+    [Resolved]
+    public SpacePaint Paint => Look.Paint();
+
+    /// The Space shows only while this process holds the grant for its
     /// profile. A policy this build cannot name reads as guarded (see
-    /// `StoredSessionCodec`), so only an open Space skips authentication.</summary>
+    /// `StoredSessionCodec`), so only an open Space skips authentication.
     [Resolved]
     public bool RequiresAuthentication => AccessPolicy != SpaceAccessPolicy.Open;
 

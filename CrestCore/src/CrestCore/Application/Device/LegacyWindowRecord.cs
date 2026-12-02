@@ -48,7 +48,7 @@ internal sealed record LegacyWindowRecord(Guid Id, Guid SelectedSpaceId, IReadOn
             var captured = value[CapturedKey] is JsonArray spaces ? spaces.Select(Identity).ToHashSet() : null;
             var shares = Pairs(value[SharesKey])
                 .Select(pair => (GroupId: Identity(pair.Key),
-                    Shares: Window.SplitShares([.. pair.Value!.AsArray().Select(share => share!.GetValue<double>())])))
+                    Shares: SplitColumnShares.Accepted([.. pair.Value!.AsArray().Select(share => share!.GetValue<double>())])))
                 .Where(group => group.Shares is not null).ToDictionary(group => group.GroupId, group => group.Shares!);
             var layout = new WindowLayout(id, Number(value[SidebarWidthKey]), value[SidebarPresentedKey]?.GetValue<bool>());
             return new(id, Identity(value[SelectedSpaceKey]), tabs, captured, shares, layout);

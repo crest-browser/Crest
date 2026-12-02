@@ -1,41 +1,43 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+    import { untrack } from "svelte";
 
-  /**
-   * A title being renamed in place, as the Mac's rename field: it starts with
-   * the whole name selected; Enter or leaving it keeps the name, and Escape
-   * cancels.
-   */
-  let { initial, placeholder, onDone }: {
-    initial: string;
-    placeholder: string;
-    onDone: (title: string | null) => void;
-  } = $props();
+    import { RenameFieldModel } from "./RenameFieldModel.svelte";
 
-  let draft = $state(untrack(() => initial));
-  let ended = false;
-  const end = (title: string | null) => {
-    if (ended) return;
-    ended = true;
-    onDone(title);
-  };
+    /**
+     * A title being renamed in place, as the Mac's rename field: it starts with
+     * the whole name selected; Enter or leaving it keeps the name, and Escape
+     * cancels.
+     */
+    let {
+        initial,
+        placeholder,
+        onDone,
+    }: {
+        initial: string;
+        placeholder: string;
+        onDone: (title: string | null) => void;
+    } = $props();
+
+    const model = new RenameFieldModel(
+        untrack(() => initial),
+        {
+            finish(title) {
+                onDone(title);
+            },
+        },
+    );
 </script>
 
 <!-- It takes the keys as it appears, from whatever had them. -->
 <input
-  class="rename-field"
-  bind:value={draft}
-  {placeholder}
-  aria-label={placeholder}
-  spellcheck={false}
-  {@attach (field) => field.focus()}
-  onfocusin={(event) => event.currentTarget.select()}
-  onclick={(event) => event.stopPropagation()}
-  onkeydown={(event) => {
-    // A key that finishes composing a character belongs to the input method.
-    if (event.isComposing) return;
-    if (event.key === "Enter") end(draft);
-    else if (event.key === "Escape") end(null);
-  }}
-  onfocusout={() => end(draft)}
+    class="rename-field"
+    bind:value={model.draft}
+    {placeholder}
+    aria-label={placeholder}
+    spellcheck={false}
+    {@attach model.focus()}
+    onfocusin={(event) => event.currentTarget.select()}
+    onclick={(event) => event.stopPropagation()}
+    onkeydown={(event) => model.keyDown(event)}
+    onfocusout={() => model.focusOut()}
 />

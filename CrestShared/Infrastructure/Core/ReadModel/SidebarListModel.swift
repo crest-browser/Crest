@@ -13,6 +13,14 @@ final class SidebarListModel {
     /// The rows in order. A collapsed folder's list still holds its rows.
     var rows: [SidebarRow] { observed(\.rowsStorage, as: \.rows) }
     @ObservationIgnored private var rowsStorage: [SidebarRow]
+    /// How many tabs the core counts in this list and its descendants.
+    var tabCount: Int { observed(\.tabCountStorage, as: \.tabCount) }
+    @ObservationIgnored private var tabCountStorage = 0
+    /// Whether there is at least one tab, observed apart from the exact count.
+    var hasTabs: Bool {
+        access(keyPath: \.hasTabs)
+        return tabCountStorage > 0
+    }
     /// Whether the list holds no row, observed apart from the rows, so a view
     /// that asks only this hears nothing of a move.
     var isEmpty: Bool { observed(\.isEmptyStorage, as: \.isEmpty) }
@@ -35,7 +43,16 @@ final class SidebarListModel {
     /// Takes the list's rows again, announcing them only when they differ,
     /// and whether the list is empty or holds tab rows only when that
     /// changes. Every value is stored before any is announced.
-    func update(_ rows: [SidebarRow]) {
+    func update(_ list: SidebarList) {
+        let countChanged = tabCountStorage != list.tabCount
+        let hadTabs = tabCountStorage > 0
+        tabCountStorage = list.tabCount
+        updateRows(list.rows)
+        if countChanged { withMutation(keyPath: \.tabCount) {} }
+        if hadTabs != (tabCountStorage > 0) { withMutation(keyPath: \.hasTabs) {} }
+    }
+
+    private func updateRows(_ rows: [SidebarRow]) {
         guard rowsStorage != rows else { return }
         let isEmpty = rows.isEmpty
         let holdsTabRows = Self.holdsTabRows(rows)

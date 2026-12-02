@@ -87,15 +87,22 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     }
 }
 
-/// A presentation handoff, not another reorder. The model has already moved;
-/// the floating component covers its replacement until the animation finishes.
+/// The slot the floating preview glides into after the core takes a drop.
 struct BrowserSidebarReorderLanding: Equatable, Sendable {
-    var id = UUID()
+    let id = UUID()
     var frame: CGRect
-    /// The content indent of the row it lands as, which the preview settles
-    /// into along with the frame.
-    var contentIndent: CGFloat = 0
+    /// A closed folder or a Space button receives the preview instead of a visible row.
+    var joinsSurface = false
     var isRevealing = false
+}
+
+/// The Mac's child window starts motion during the release event.
+@MainActor
+protocol BrowserSidebarLandingPresenter: AnyObject {
+    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool
+    func animateLanding(_ landing: BrowserSidebarReorderLanding) -> Bool
+    func landingRowIsReady(_ id: UUID)
+    func removeLanding(_ id: UUID)
 }
 
 /// The measured appearance of a drag preview part-way between two shapes.

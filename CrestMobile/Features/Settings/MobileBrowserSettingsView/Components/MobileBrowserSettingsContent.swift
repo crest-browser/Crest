@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MobileBrowserSettingsContent: View {
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let spaceAccess: BrowserSpaceAccessController
@@ -37,7 +39,6 @@ struct MobileBrowserSettingsContent: View {
                 )
             }
         }
-        .presentationSizing(.fitted)
     }
 }
 

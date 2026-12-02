@@ -29,7 +29,7 @@ struct MobileDownloadRiskConfirmationRequest: Identifiable, Equatable, Sendable 
     }
 
     var title: String {
-        "Download “\(assessment.sanitizedFilename)”?"
+        PromptLabel.downloadQuestion.formatted(assessment.sanitizedFilename)
     }
 
     var sourceLabel: String? {

@@ -18,6 +18,7 @@ final class BrowserPagePermissionController {
         let origin: SiteOrigin
         let topLevelOrigin: SiteOrigin
         let spaceName: String
+        let promptID: UUID?
     }
 
     private(set) var current: Request?
@@ -90,6 +91,7 @@ final class BrowserPagePermissionController {
         origin: SiteOrigin,
         topLevelOrigin: SiteOrigin,
         spaceName: String,
+        promptID: UUID? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping (BrowserSitePermissionPromptResponse?) -> Void
     ) {
@@ -104,7 +106,7 @@ final class BrowserPagePermissionController {
         } else {
             request = Request(
                 permission: permission, origin: origin,
-                topLevelOrigin: topLevelOrigin, spaceName: spaceName
+                topLevelOrigin: topLevelOrigin, spaceName: spaceName, promptID: promptID
             )
             requests.append(request)
             completions[request.id] = [(token, completion)]
@@ -145,11 +147,13 @@ final class BrowserPagePermissionController {
         origin: SiteOrigin,
         topLevelOrigin: SiteOrigin,
         spaceName: String,
+        promptID: UUID? = nil,
         dismissal: BrowserPromptDismissal? = nil
     ) async -> BrowserSitePermissionPromptResponse {
         await withCheckedContinuation { continuation in
             request(
-                permission, origin: origin, topLevelOrigin: topLevelOrigin, spaceName: spaceName, dismissal: dismissal
+                permission, origin: origin, topLevelOrigin: topLevelOrigin, spaceName: spaceName, promptID: promptID,
+                dismissal: dismissal
             ) { response in
                 continuation.resume(returning: response ?? .denyOnce)
             }

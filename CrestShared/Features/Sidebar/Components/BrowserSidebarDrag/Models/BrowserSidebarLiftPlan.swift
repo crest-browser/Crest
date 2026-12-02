@@ -11,6 +11,7 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
     // MARK: - Variables
 
     let selection: TabSelection
+    let selectionRevision: Int?
     /// Every list, Space and open tab the lift may reach, and whether it may
     /// join the cards on show, or nil when the core could not answer.
     let targets: DropTargetList?
@@ -20,8 +21,12 @@ struct BrowserSidebarLiftPlan: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    init(selection: TabSelection, targets: DropTargetList?, refusals: BrowserSidebarDropRefusals? = nil) {
+    init(
+        selection: TabSelection, targets: DropTargetList?, refusals: BrowserSidebarDropRefusals? = nil,
+        selectionRevision: Int? = nil
+    ) {
         self.selection = selection
+        self.selectionRevision = selectionRevision
         self.targets = targets
         self.refusals = refusals
     }
@@ -87,6 +92,7 @@ final class BrowserSidebarDropRefusals {
 
     private weak var browser: BrowserStore?
     private let spaceID: UUID
+    private var sessionRevision: BrowserSessionRevision?
     private var answers: [Target: Rejection?] = [:]
 
     // MARK: - Initializers
@@ -101,26 +107,32 @@ final class BrowserSidebarDropRefusals {
 
     func refusal(onList list: ListDropTarget, selection: TabSelection) -> Rejection? {
         answer(.list(list.section, list.folderID)) { browser in
-            DropIntoList(
+            PlaceSidebarLift(
                 workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: spaceID,
-                selection: selection, section: list.section, folderID: list.folderID, beforeTabID: nil,
-                beforeFolderID: nil)
+                selection: selection,
+                destination: .sidebarListGap(
+                    SidebarListGap(section: list.section, folderID: list.folderID, beforeRowID: nil)))
         }
     }
 
     func refusal(onSpace destinationID: UUID, selection: TabSelection) -> Rejection? {
         answer(.space(destinationID)) { browser in
-            DropOnSpace(
+            PlaceSidebarLift(
                 workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: spaceID,
-                selection: selection, destinationSpaceID: destinationID)
+                selection: selection, destination: .sidebarSpaceTile(SidebarSpaceTile(spaceID: destinationID)))
         }
     }
 
     private func answer(_ target: Target, drop: (BrowserStore) -> some SessionIntent) -> Rejection? {
-        if let known = answers[target] { return known }
         guard let browser else { return nil }
+        let revision = browser.sessionRevision
+        if sessionRevision != revision {
+            answers.removeAll()
+            sessionRevision = revision
+        }
+        if let known = answers[target] { return known }
         let refusal = browser.family.refusal(of: drop(browser), from: browser)
-        answers[target] = refusal
+        answers[target] = .some(refusal)
         return refusal
     }
 }

@@ -42,8 +42,8 @@ struct BrowserQuickWindowPaletteDestination: BrowserPaletteDestination {
         return showTab(target)
     }
 
-    func openURL(_ url: URL) -> Bool {
+    func openURL(_ url: URL, fallbackInput: String?) -> Bool {
         guard isAvailable else { return false }
-        return model.open(url, isActive: isActive)
+        return model.open(url, isActive: isActive, fallbackInput: fallbackInput)
     }
 }

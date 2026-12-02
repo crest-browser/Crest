@@ -62,7 +62,7 @@ jobs:
   # The Windows libraries are built on Windows, as the Apple ones are on a Mac.
   rebuild-windows:
     name: Rebuild the Windows content filter from source
-    runs-on: windows-2025
+    runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
     env:
       PYTHONUTF8: "1"

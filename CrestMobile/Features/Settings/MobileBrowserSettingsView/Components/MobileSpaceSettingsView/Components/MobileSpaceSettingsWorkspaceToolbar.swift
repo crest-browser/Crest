@@ -50,7 +50,7 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
         HStack(spacing: CrestSpacing.small) {
             CrestIconTile(
                 systemImage: BrowserSettingsDestination.spaces.symbol,
-                color: BrowserSettingsDestination.spaces.color,
+                color: BrowserSettingsDestination.spaces.color.color,
                 size: 30, symbolSize: 13, cornerRadius: CrestRadius.control
             )
             .accessibilityHidden(true)

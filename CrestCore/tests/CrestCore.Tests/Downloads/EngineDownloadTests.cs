@@ -155,6 +155,60 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(DownloadRiskReason.ExecutableOrInstaller, Assert.Single(insecure.Reasons));
     }
 
+    /// Choosing an action on a download's row, from its menu or its own
+    /// button, names the Space, the download and the action, and the core does
+    /// what the action does as the download stands:
+    /// pausing, cancelling and clearing reach its engine, recovering a failed
+    /// transfer asks the engine to resume it, and allowing a blocked automatic
+    /// download starts it again. An action the row does not offer now changes
+    /// nothing, nor does opening a finished file, which the platform does.
+    [Fact]
+    public void EachDownloadRowActionIsCarriedOutByTheCoreAsTheRowOffersIt() {
+        var (app, engine, binding, page, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        IReadOnlyList<Change> Choose(Guid downloadId, DownloadRowAction action) => app.Send(new ChooseMenuEntry(
+            new DownloadMenuChoice(workspace, space, downloadId, action),
+            new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight)));
+
+        string saved = Path.Combine(Path.GetTempPath(), "report.pdf");
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Downloading, received: 40)
+            with { Path = saved, CanPause = true }));
+        var transfer = app.Drain().OfType<DownloadUpdated>().Last().Download;
+        int issued = binding.Commands.Count;
+        Assert.DoesNotContain(Choose(transfer.Id, DownloadRowAction.Remove), change => change is DownloadsRemoved);
+        Assert.Empty(Choose(transfer.Id, DownloadRowAction.Resume).OfType<DownloadUpdated>());
+        Assert.Equal(issued, binding.Commands.Count);
+
+        Choose(transfer.Id, DownloadRowAction.Pause);
+        Assert.Equal(new PauseEngineDownload(profile, "7"), binding.Commands[^1]);
+        var canceled = Choose(transfer.Id, DownloadRowAction.Cancel).OfType<DownloadUpdated>().Single().Download;
+        Assert.Equal((DownloadPhase.Canceled, "Canceled."), (canceled.Phase, canceled.Message));
+        Assert.Equal(new CancelEngineDownload(profile, "7"), binding.Commands[^1]);
+        Assert.Equal([transfer.Id], Choose(transfer.Id, DownloadRowAction.Remove).OfType<DownloadsRemoved>().Single().DownloadIds);
+        Assert.Equal(new RemoveEngineDownload(profile, "7"), binding.Commands[^1]);
+
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Failed,
+            interruption: EngineDownloadInterruption.Network) with { DownloadId = "8", CanResume = true }));
+        var failed = app.Drain().OfType<DownloadUpdated>().Last().Download;
+        Choose(failed.Id, DownloadRowAction.Resume);
+        Assert.Equal(new ResumeEngineDownload(profile, "8"), binding.Commands[^1]);
+
+        var blocked = Guid.NewGuid();
+        app.Send(new BeginDownload(blocked, profile, "automatic.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
+        app.Send(new BlockAutomaticDownload(blocked));
+        Assert.Equal(DownloadPhase.Preparing,
+            Choose(blocked, DownloadRowAction.Retry).OfType<DownloadUpdated>().Single().Download.Phase);
+
+        var finished = Guid.NewGuid();
+        app.Send(new BeginDownload(finished, profile, "done.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
+        app.Send(new SetDownloadDestination(finished, Path.Combine(Path.GetTempPath(), "done.pdf"), "done.pdf"));
+        app.Send(new FinishDownload(finished, 1024));
+        issued = binding.Commands.Count;
+        Assert.Empty(Choose(finished, DownloadRowAction.Open).OfType<DownloadUpdated>());
+        Assert.Equal(issued, binding.Commands.Count);
+    }
+
     [Theory]
     [InlineData("folder/in‮exe.pdf", "inexe.pdf")]
     [InlineData("..\\secret​.txt..", "secret.txt")]

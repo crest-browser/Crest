@@ -5,19 +5,22 @@ import SwiftUI
 struct SiteControlsConnectionPage: View {
     let model: SiteControlsModel
 
+    private var target: SiteControlTarget? { model.prepared?.target }
+
     var body: some View {
         SiteControlsPageSection(footer: model.security.detail.map { Text($0) }) {
             SiteControlsRowLabel(
-                title: Text(model.connectionTitle), symbol: model.connectionSymbol,
+                title: Text(verbatim: model.connectionTitle), symbol: model.connectionSymbol,
                 subtitle: model.origin.map { Text(verbatim: $0.displayName).monospaced() },
                 symbolTint: model.connectionTint, titleTint: model.connectionTint
             ) { EmptyView() }
-            if let review = model.platform.certificateReview {
+            if let shown = target, model.platform.certificateReview != nil {
                 SiteControlsRow("Review Certificate", symbol: "checkmark.seal") {
                     model.platform.dismiss()
                     Task { @MainActor in
                         await Task.yield()
-                        review()
+                        guard target == shown else { return }
+                        model.platform.certificateReview?()
                     }
                 }
                 .accessibilityIdentifier("site-control-review-certificate")

@@ -36,16 +36,16 @@ internal abstract class PaletteFinder {
     /// The rows the kind offers for `query`, every one when the person
     /// narrowed the palette to it and typed nothing.
     internal virtual IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) => [];
+        PaletteRankingInput question, bool narrowed) => [];
 
     /// The rows the kind offers before anything is typed.
-    internal virtual IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteSuggestions question) => [];
+    internal virtual IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteRankingInput question) => [];
 
     /// The rows the kind adds beside the address or search typed text runs.
-    internal virtual IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteSuggestions question) => [];
+    internal virtual IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteRankingInput question) => [];
 
     /// The rows the kind adds before anything is typed, above every section.
-    internal virtual IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteSuggestions question) => [];
+    internal virtual IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteRankingInput question) => [];
 
     #endregion
 

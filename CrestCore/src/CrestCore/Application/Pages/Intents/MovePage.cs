@@ -11,15 +11,26 @@ public sealed record MovePage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     #region Actions - Pages
 
     internal override void Apply(Pages pages, PageTurn turn) {
+        var (page, space) = Destination(pages);
+        var before = page.State;
+        page.Move(WorkspaceId, space.Id, TabId, WindowId);
+        if (TabId is not null) {
+            page.PromotionDestination = null;
+            page.WindowHandoff = null;
+            page.QuickWindowFrameId = null;
+            page.QuickWindowPromotionDeadline = null;
+        }
+        if (page.State != before) turn.Changes.Publish(new PageChanged(page.State));
+    }
+
+    internal (Page Page, SpaceState Space) Destination(Pages pages) {
         var page = pages.Known(PageId);
         var workspace = pages.Device.Workspace(WorkspaceId);
         pages.Device.Opened(WindowId);
         var space = pages.Hosting(workspace, SpaceId);
         if (space.ProfileId != page.ProfileId) throw new Rejected(new PageProfileMismatch(page.Id, space.Id));
         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: page);
-        var before = page.State;
-        page.Move(WorkspaceId, space.Id, TabId, WindowId);
-        if (page.State != before) turn.Changes.Publish(new PageChanged(page.State));
+        return (page, space);
     }
 
     #endregion

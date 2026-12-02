@@ -8,15 +8,8 @@ import Foundation
 struct BrowserNotice: Equatable, Hashable {
     // MARK: - Static Variables
 
-    static let urlCopied = BrowserNotice(
-        message: String(localized: "URL Copied"),
-        systemImage: "checkmark.circle.fill"
-    )
-
-    static let copied = BrowserNotice(
-        message: String(localized: "Copied"),
-        systemImage: "checkmark.circle.fill"
-    )
+    static let urlCopied = acknowledgement(.copiedURL)
+    static let copied = acknowledgement(.copied)
 
     static let openedInBackgroundTab = BrowserNotice(
         message: String(localized: "Opened in Background Tab"),
@@ -52,6 +45,10 @@ struct BrowserNotice: Equatable, Hashable {
     }
 
     // MARK: - Actions - Notices
+
+    private static func acknowledgement(_ notice: ToastNotice) -> BrowserNotice {
+        BrowserNotice(message: String(localized: notice.text), systemImage: notice.symbol)
+    }
 
     /// What the window says once `filename` has finished downloading, with
     /// an Open action where the platform has `open` for the file.

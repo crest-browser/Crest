@@ -230,6 +230,9 @@ final class BrowserDeviceAppearanceStore {
     static let folderHoverPreviewKey = "crest.appearance.hover-preview.folders"
     static let spaceIconsKey = "crest.appearance.space-icons"
     static let allowsFloatingSidebarKey = "crest.sidebar.allows-floating"
+    static let legacyBorderlessKey = "crest.sidebar.collapsed.fullscreen.mobile"
+    static let fullscreenRevealKey = "crest.appearance.sidebar-fullscreen-reveal"
+    static let shortcutRevealKey = "crest.appearance.sidebar-space-shortcut-reveal"
     static let maximumCornerRadius: Double = 40
     /// How long the choices stay still before the store writes them out.
     static let settleDelay = Duration.milliseconds(300)
@@ -247,6 +250,12 @@ final class BrowserDeviceAppearanceStore {
     @ObservationIgnored private let chrome: UserDefaults
     /// The write waiting for the choices to settle.
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    @ObservationIgnored private weak var core: CrestCore?
+    @ObservationIgnored private var projectsCoreAppearance = false
+
+    var animatesSpacePages: Bool { didSet { saveSoon() } }
+    var revealsSidebarInFullScreen: Bool { didSet { saveSoon() } }
+    var revealsSidebarOnSpaceShortcut: Bool { didSet { saveSoon() } }
     /// How wide the frame around every page is, in points; zero runs pages to
     /// the window's edges.
     var windowBorderWidth: Double {
@@ -456,11 +465,16 @@ final class BrowserDeviceAppearanceStore {
         self.chrome = chrome
         let borderWidth =
             chrome.object(forKey: BrowserChromeAppearancePreference.borderWidthKey) as? Double
-            ?? BrowserLookAndFeelDefaults.windowBorderWidth
+            ?? (Self.keptBorderless(in: chrome) ? 0 : BrowserLookAndFeelDefaults.windowBorderWidth)
         windowBorderWidth = borderWidth
         showsPictureInPictureBorder = chrome.object(forKey: Self.pictureInPictureBorderKey) as? Bool ?? true
         usesSquarePictureInPictureCorners = chrome.bool(forKey: Self.pictureInPictureSquareCornersKey)
         isBorderless = BrowserChromeAppearance(borderWidth: borderWidth).borderless
+        animatesSpacePages =
+            defaults.object(forKey: SpacePageMotionPreference.key) as? Bool
+            ?? SpacePageMotionPreference.defaultValue
+        revealsSidebarInFullScreen = chrome.bool(forKey: Self.fullscreenRevealKey)
+        revealsSidebarOnSpaceShortcut = chrome.bool(forKey: Self.shortcutRevealKey)
         sidebarOnRight = chrome.bool(forKey: BrowserChromeAppearancePreference.sidebarOnRightKey)
         addressBarPlacement =
             BrowserAddressBarPlacement.named(
@@ -498,13 +512,7 @@ final class BrowserDeviceAppearanceStore {
                 defaults.data(forKey: Self.tabsKey).flatMap {
                     try? JSONSerialization.jsonObject(with: $0) as? [String: Any]
                 }?["cornerRadius"] as? Double
-            let migratedRadius =
-                legacy == 24 ? Self.maximumCornerRadius : (legacy ?? BrowserLookAndFeelDefaults.cornerRadius)
-            cornerRadius = migratedRadius
-            defaults.set(
-                migratedRadius.isFinite
-                    ? min(max(migratedRadius, 0), Self.maximumCornerRadius) : BrowserLookAndFeelDefaults.cornerRadius,
-                forKey: Self.cornerRadiusKey)
+            cornerRadius = legacy == 24 ? Self.maximumCornerRadius : (legacy ?? BrowserLookAndFeelDefaults.cornerRadius)
         }
         tabs =
             defaults.data(forKey: Self.tabsKey).flatMap {
@@ -587,6 +595,281 @@ final class BrowserDeviceAppearanceStore {
         }
     }
 
+    // MARK: - Actions - Adoption
+
+    /// Upgrades this launch's appearance once. The legacy keys are the rollback copy.
+    func adopt(into core: CrestCore, environment: BrowserLaunchEnvironment) {
+        guard self.core !== core else { return }
+        let legacy =
+            environment.requiresIsolation && environment.persistentIsolationID == nil
+            ? nil : (hasLegacyChoices ? appearanceSeed : nil)
+        do {
+            try core.send(AdoptDeviceAppearance(legacy: legacy))
+        } catch {
+            preconditionFailure("The core refused the device appearance: \(error)")
+        }
+        pendingSave?.cancel()
+        pendingSave = nil
+        self.core = core
+        project(core.state.deviceAppearance)
+        core.followDeviceAppearance(self) { [weak self, weak core] appearance in
+            guard let self, self.core === core else { return }
+            self.project(appearance)
+        }
+    }
+
+    private var hasLegacyChoices: Bool {
+        let defaultKeys = [
+            Self.tabsKey, Self.addressKey, Self.cornerRadiusKey, Self.surfaceMaterialKey, Self.surfaceToneKey,
+            Self.modeKey,
+            Self.darkSpaceDimmingKey, Self.spaceIconSizingKey, Self.spaceIconScaleKey, Self.spaceIconsKey,
+            Self.peekSizeKey, Self.peekOpenDurationKey, Self.tabHoverPreviewKey, Self.folderHoverPreviewKey,
+            BrowserSidebarDensityPreference.scaleKey, BrowserSidebarDensityPreference.spacingKey,
+            BrowserSidebarDensityPreference.pinColumnsKey, BrowserSidebarDensityPreference.pinsFillRowKey,
+            BrowserFolderAppearancePreference.alwaysVisibleKey, BrowserFolderAppearancePreference.showsTabCountsKey,
+            BrowserFolderAppearancePreference.showsBordersKey, BrowserFolderAppearancePreference.iconOnlyKey,
+            BrowserFolderAppearancePreference.tintsTitleKey, BrowserFolderAppearancePreference.groupsAlwaysVisibleKey,
+            BrowserFolderAppearancePreference.groupsShowsTabCountsKey,
+            BrowserFolderAppearancePreference.groupsShowsBordersKey,
+            BrowserFolderAppearancePreference.groupsTintsTitleKey, SpacePageMotionPreference.key,
+        ]
+        let chromeKeys = [
+            BrowserChromeAppearancePreference.borderWidthKey, BrowserChromeAppearancePreference.borderlessKey,
+            BrowserChromeAppearancePreference.sidebarOnRightKey,
+            BrowserChromeAppearancePreference.addressBarPlacementKey,
+            Self.sidebarRevealWidthKey, Self.sidebarRevealDelayKey, Self.sidebarSlideDurationKey,
+            Self.legacySidebarSlideDurationKey, Self.allowsFloatingSidebarKey, Self.pictureInPictureBorderKey,
+            Self.pictureInPictureSquareCornersKey, Self.fullscreenRevealKey, Self.shortcutRevealKey,
+            Self.legacyBorderlessKey,
+        ]
+        return defaultKeys.contains { defaults.object(forKey: $0) != nil }
+            || chromeKeys.contains { chrome.object(forKey: $0) != nil }
+    }
+
+    private static func keptBorderless(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: BrowserChromeAppearancePreference.borderlessKey) as? Bool
+            ?? defaults.bool(forKey: legacyBorderlessKey)
+    }
+
+    private var appearanceSeed: DeviceAppearance.Seed {
+        var seed = DeviceAppearance.default.seed
+        seed.sidebarOnRight = sidebarOnRight
+        seed.revealsSidebarInFullScreen = revealsSidebarInFullScreen
+        seed.revealsSidebarOnSpaceShortcut = revealsSidebarOnSpaceShortcut
+        seed.animatesSpacePages = animatesSpacePages
+        seed.pinsFillRow = pinsFillRow
+        seed.showsPictureInPictureBorder = showsPictureInPictureBorder
+        seed.usesSquarePictureInPictureCorners = usesSquarePictureInPictureCorners
+        seed.allowsFloatingSidebar = allowsFloatingSidebar
+        seed.previewsTabsOnHover = previewsTabsOnHover
+        seed.previewsFoldersOnHover = previewsFoldersOnHover
+        seed.tabs.outlinesSelectedTabs = tabs.outlinesSelectedTabs
+        seed.tabs.tintsSelectedPins = tabs.tintsSelectedPins
+        seed.tabs.usesWebsitePinColor = tabs.usesWebsitePinColor
+        seed.tabs.dimsUnloadedTabs = tabs.dimsUnloadedTabs
+        seed.tabs.showsAudioVisualizer = tabs.showsAudioVisualizer
+        seed.address.usesAccentWhenEditing = address.usesAccentWhenEditing
+        seed.address.animatesIntoCommandPalette = address.animatesIntoCommandPalette
+        seed.address.tintsPaletteWithSpaceAccent = address.tintsPaletteWithSpaceAccent
+        seed.address.showsCopyURLButton = address.showsCopyURLButton
+        seed.folders.alwaysVisible = foldersAlwaysVisible
+        seed.folders.showsTabCounts = foldersShowTabCounts
+        seed.folders.showsBorders = foldersShowBorders
+        seed.folders.iconOnly = foldersIconOnly
+        seed.folders.tintsTitle = foldersTintTitle
+        seed.groups.alwaysVisible = groupsAlwaysVisible
+        seed.groups.showsTabCounts = groupsShowTabCounts
+        seed.groups.showsBorders = groupsShowBorders
+        seed.groups.tintsTitle = groupsTintTitle
+        seed.darkSpaceDimming = darkSpaceDimming
+        seed.windowBorderWidth = windowBorderWidth
+        seed.sidebarRevealWidth = sidebarRevealWidth
+        seed.sidebarRevealDelay = sidebarRevealDelay
+        seed.sidebarSlideLength = sidebarSlideDuration
+        seed.cornerRadius = cornerRadius
+        seed.tabSize = tabScale
+        seed.spaceIconScale = spaceIconScale
+        seed.peekSize = peekSize
+        seed.peekOpenLength = peekOpenDuration
+        seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
+        seed.tabs.pinFill = tabs.pinFill
+        seed.tabs.pinGlow = tabs.pinGlow
+        seed.tabs.hoverFill = tabs.hoverFill
+        seed.address.fill = address.fill
+        seed.address.border = address.border
+        seed.mode = AppearanceMode.named(mode.name) ?? .system
+        seed.surfaceMaterial = SurfaceMaterial.named(surfaceMaterial.name) ?? .regular
+        seed.surfaceTone = SurfaceTone.named(surfaceTone.name) ?? .automatic
+        seed.addressBarPlacement = AddressBarPlacement.named(addressBarPlacement.name) ?? .sidebar
+        seed.sidebarSpacing = SidebarSpacing.named(sidebarSpacing.name) ?? .standard
+        seed.pinLayout = PinLayout.all.first { $0.preferredColumns == pinColumns } ?? .balanced
+        seed.spaceIconSizing = SpaceIconSizing.named(spaceIconSizing.name) ?? .automatic
+        seed.spaceIcons = SpaceIconDisplay.named(chosenSpaceIcons?.name)
+        seed.tabs.borders = TabBorderScope.named(tabs.borders.rawValue) ?? .selected
+        seed.tabs.selectedTabStyle = SelectedTabStyle.named(tabs.selectedTabStyle.name) ?? .white
+        seed.tabs.statusStyle = TabStatusStyle.named(tabs.statusStyle.rawValue) ?? .badge
+        seed.address.display = AddressDisplay.named(address.display.rawValue) ?? .twoLines
+        seed.tabs.color = tabs.color
+        seed.address.color = address.color
+        return seed
+    }
+
+    // MARK: - Actions - Projection
+
+    private func project(_ appearance: DeviceAppearance) {
+        projectsCoreAppearance = true
+        defer { projectsCoreAppearance = false }
+        func update<Value: Equatable>(
+            _ key: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Value>, _ value: Value
+        ) {
+            if self[keyPath: key] != value { self[keyPath: key] = value }
+        }
+        update(\.sidebarOnRight, appearance.sidebarOnRight)
+        update(\.revealsSidebarInFullScreen, appearance.revealsSidebarInFullScreen)
+        update(\.revealsSidebarOnSpaceShortcut, appearance.revealsSidebarOnSpaceShortcut)
+        update(\.animatesSpacePages, appearance.animatesSpacePages)
+        update(\.pinsFillRow, appearance.pinsFillRow)
+        update(\.showsPictureInPictureBorder, appearance.showsPictureInPictureBorder)
+        update(\.usesSquarePictureInPictureCorners, appearance.usesSquarePictureInPictureCorners)
+        update(\.allowsFloatingSidebar, appearance.allowsFloatingSidebar)
+        update(\.previewsTabsOnHover, appearance.previewsTabsOnHover)
+        update(\.previewsFoldersOnHover, appearance.previewsFoldersOnHover)
+        update(\.tabs.outlinesSelectedTabs, appearance.tabs.outlinesSelectedTabs)
+        update(\.tabs.tintsSelectedPins, appearance.tabs.tintsSelectedPins)
+        update(\.tabs.usesWebsitePinColor, appearance.tabs.usesWebsitePinColor)
+        update(\.tabs.dimsUnloadedTabs, appearance.tabs.dimsUnloadedTabs)
+        update(\.tabs.showsAudioVisualizer, appearance.tabs.showsAudioVisualizer)
+        update(\.address.usesAccentWhenEditing, appearance.address.usesAccentWhenEditing)
+        update(\.address.animatesIntoCommandPalette, appearance.address.animatesIntoCommandPalette)
+        update(\.address.tintsPaletteWithSpaceAccent, appearance.address.tintsPaletteWithSpaceAccent)
+        update(\.address.showsCopyURLButton, appearance.address.showsCopyURLButton)
+        update(\.foldersAlwaysVisible, appearance.folders.alwaysVisible)
+        update(\.foldersShowTabCounts, appearance.folders.showsTabCounts)
+        update(\.foldersShowBorders, appearance.folders.showsBorders)
+        update(\.foldersIconOnly, appearance.folders.iconOnly)
+        update(\.foldersTintTitle, appearance.folders.tintsTitle)
+        update(\.groupsAlwaysVisible, appearance.groups.alwaysVisible)
+        update(\.groupsShowTabCounts, appearance.groups.showsTabCounts)
+        update(\.groupsShowBorders, appearance.groups.showsBorders)
+        update(\.groupsTintTitle, appearance.groups.tintsTitle)
+        update(\.darkSpaceDimming, appearance.darkSpaceDimming)
+        update(\.windowBorderWidth, appearance.windowBorderWidth)
+        update(\.sidebarRevealWidth, appearance.sidebarRevealWidth)
+        update(\.sidebarRevealDelay, appearance.sidebarRevealDelay)
+        update(\.sidebarSlideDuration, appearance.sidebarSlideLength)
+        update(\.cornerRadius, appearance.cornerRadius)
+        update(\.tabScale, appearance.tabSize)
+        update(\.spaceIconScale, appearance.spaceIconScale)
+        update(\.peekSize, appearance.peekSize)
+        update(\.peekOpenDuration, appearance.peekOpenLength)
+        update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
+        update(\.tabs.pinFill, appearance.tabs.pinFill)
+        update(\.tabs.pinGlow, appearance.tabs.pinGlow)
+        update(\.tabs.hoverFill, appearance.tabs.hoverFill)
+        update(\.address.fill, appearance.address.fill)
+        update(\.address.border, appearance.address.border)
+        update(\.mode, BrowserAppearanceMode.named(appearance.mode.name) ?? .standard)
+        update(\.surfaceMaterial, CrestSurfaceMaterial.named(appearance.surfaceMaterial.name) ?? .standard)
+        update(\.surfaceTone, CrestSurfaceTone.named(appearance.surfaceTone.name) ?? .standard)
+        update(
+            \.addressBarPlacement, BrowserAddressBarPlacement.named(appearance.addressBarPlacement.name) ?? .standard)
+        update(\.sidebarSpacing, BrowserSidebarSpacing.named(appearance.sidebarSpacing.name) ?? .standard)
+        update(\.pinColumns, appearance.pinLayout.preferredColumns)
+        update(\.spaceIconSizing, BrowserSpaceIconSizing.named(appearance.spaceIconSizing.name) ?? .standard)
+        update(\.chosenSpaceIcons, BrowserSpaceIconDisplay.named(appearance.spaceIcons?.name))
+        update(\.tabs.borders, BrowserTabAppearance.Borders(rawValue: appearance.tabs.borders.name) ?? .selected)
+        update(
+            \.tabs.selectedTabStyle, BrowserSelectedTabStyle.named(appearance.tabs.selectedTabStyle.name) ?? .standard)
+        update(
+            \.tabs.statusStyle, BrowserTabAppearance.StatusStyle(rawValue: appearance.tabs.statusStyle.name) ?? .badge)
+        update(
+            \.address.display, BrowserAddressAppearance.Display(rawValue: appearance.address.display.name) ?? .twoLines)
+        update(\.tabs.color, appearance.tabs.color)
+        update(\.address.color, appearance.address.color)
+    }
+
+    /// The native controls still assign the properties they draw. Commit only the fields they changed.
+    private func sendEdits(to core: CrestCore) {
+        let old = core.state.deviceAppearance.seed
+        let edited = appearanceSeed
+        var edits: [any Intent] = []
+        func append<Value: Equatable>(_ field: KeyPath<DeviceAppearance.Seed, Value>, _ intent: (Value) -> any Intent) {
+            let value = edited[keyPath: field]
+            if value != old[keyPath: field] { edits.append(intent(value)) }
+        }
+        append(\.sidebarOnRight) { SetAppearanceSwitch(choice: .sidebarOnRight, isOn: $0) }
+        append(\.revealsSidebarInFullScreen) { SetAppearanceSwitch(choice: .revealsSidebarInFullScreen, isOn: $0) }
+        append(\.revealsSidebarOnSpaceShortcut) {
+            SetAppearanceSwitch(choice: .revealsSidebarOnSpaceShortcut, isOn: $0)
+        }
+        append(\.animatesSpacePages) { SetAppearanceSwitch(choice: .animatesSpacePages, isOn: $0) }
+        append(\.pinsFillRow) { SetAppearanceSwitch(choice: .pinsFillRow, isOn: $0) }
+        append(\.showsPictureInPictureBorder) { SetAppearanceSwitch(choice: .showsPictureInPictureBorder, isOn: $0) }
+        append(\.usesSquarePictureInPictureCorners) {
+            SetAppearanceSwitch(choice: .usesSquarePictureInPictureCorners, isOn: $0)
+        }
+        append(\.allowsFloatingSidebar) { SetAppearanceSwitch(choice: .allowsFloatingSidebar, isOn: $0) }
+        append(\.previewsTabsOnHover) { SetAppearanceSwitch(choice: .previewsTabsOnHover, isOn: $0) }
+        append(\.previewsFoldersOnHover) { SetAppearanceSwitch(choice: .previewsFoldersOnHover, isOn: $0) }
+        append(\.tabs.outlinesSelectedTabs) { SetAppearanceSwitch(choice: .outlinesSelectedTabs, isOn: $0) }
+        append(\.tabs.tintsSelectedPins) { SetAppearanceSwitch(choice: .tintsSelectedPins, isOn: $0) }
+        append(\.tabs.usesWebsitePinColor) { SetAppearanceSwitch(choice: .usesWebsitePinColor, isOn: $0) }
+        append(\.tabs.dimsUnloadedTabs) { SetAppearanceSwitch(choice: .dimsUnloadedTabs, isOn: $0) }
+        append(\.tabs.showsAudioVisualizer) { SetAppearanceSwitch(choice: .showsAudioVisualizer, isOn: $0) }
+        append(\.address.usesAccentWhenEditing) { SetAppearanceSwitch(choice: .usesAccentWhenEditing, isOn: $0) }
+        append(\.address.animatesIntoCommandPalette) {
+            SetAppearanceSwitch(choice: .animatesIntoCommandPalette, isOn: $0)
+        }
+        append(\.address.tintsPaletteWithSpaceAccent) {
+            SetAppearanceSwitch(choice: .tintsPaletteWithSpaceAccent, isOn: $0)
+        }
+        append(\.address.showsCopyURLButton) { SetAppearanceSwitch(choice: .showsCopyURLButton, isOn: $0) }
+        append(\.folders.alwaysVisible) { SetAppearanceSwitch(choice: .foldersAlwaysVisible, isOn: $0) }
+        append(\.folders.showsTabCounts) { SetAppearanceSwitch(choice: .foldersShowTabCounts, isOn: $0) }
+        append(\.folders.showsBorders) { SetAppearanceSwitch(choice: .foldersShowBorders, isOn: $0) }
+        append(\.folders.iconOnly) { SetAppearanceSwitch(choice: .foldersIconOnly, isOn: $0) }
+        append(\.folders.tintsTitle) { SetAppearanceSwitch(choice: .foldersTintTitle, isOn: $0) }
+        append(\.groups.alwaysVisible) { SetAppearanceSwitch(choice: .groupsAlwaysVisible, isOn: $0) }
+        append(\.groups.showsTabCounts) { SetAppearanceSwitch(choice: .groupsShowTabCounts, isOn: $0) }
+        append(\.groups.showsBorders) { SetAppearanceSwitch(choice: .groupsShowBorders, isOn: $0) }
+        append(\.groups.tintsTitle) { SetAppearanceSwitch(choice: .groupsTintTitle, isOn: $0) }
+        append(\.darkSpaceDimming) { SetAppearanceNumber(number: .darkSpaceDimming, value: $0) }
+        append(\.windowBorderWidth) { SetAppearanceNumber(number: .windowBorderWidth, value: $0) }
+        append(\.sidebarRevealWidth) { SetAppearanceNumber(number: .sidebarRevealWidth, value: $0) }
+        append(\.sidebarRevealDelay) { SetAppearanceNumber(number: .sidebarRevealDelay, value: $0) }
+        append(\.sidebarSlideLength) { SetAppearanceNumber(number: .sidebarSlideLength, value: $0) }
+        append(\.cornerRadius) { SetAppearanceNumber(number: .cornerRadius, value: $0) }
+        append(\.tabSize) { SetAppearanceNumber(number: .tabSize, value: $0) }
+        append(\.spaceIconScale) { SetAppearanceNumber(number: .spaceIconScale, value: $0) }
+        append(\.peekSize) { SetAppearanceNumber(number: .peekSize, value: $0) }
+        append(\.peekOpenLength) { SetAppearanceNumber(number: .peekOpenLength, value: $0) }
+        append(\.tabs.selectedTabOpacity) { SetAppearanceNumber(number: .selectedTabOpacity, value: $0) }
+        append(\.tabs.pinFill) { SetAppearanceNumber(number: .pinFill, value: $0) }
+        append(\.tabs.pinGlow) { SetAppearanceNumber(number: .pinGlow, value: $0) }
+        append(\.tabs.hoverFill) { SetAppearanceNumber(number: .hoverFill, value: $0) }
+        append(\.address.fill) { SetAppearanceNumber(number: .addressFill, value: $0) }
+        append(\.address.border) { SetAppearanceNumber(number: .addressBorder, value: $0) }
+        append(\.mode) { ChooseAppearanceMode(mode: $0) }
+        append(\.surfaceMaterial) { ChooseSurfaceMaterial(material: $0) }
+        append(\.surfaceTone) { ChooseSurfaceTone(tone: $0) }
+        append(\.addressBarPlacement) { ChooseAddressBarPlacement(placement: $0) }
+        append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
+        append(\.pinLayout) { ChoosePinLayout(layout: $0) }
+        append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
+        append(\.spaceIcons) { display in
+            if let display { return ChooseSpaceIconDisplay(display: display) }
+            return RestoreSpaceIconDisplay()
+        }
+        append(\.tabs.borders) { ChooseTabBorders(scope: $0) }
+        append(\.tabs.selectedTabStyle) { ChooseSelectedTabStyle(style: $0) }
+        append(\.tabs.statusStyle) { ChooseTabStatusStyle(style: $0) }
+        append(\.address.display) { ChooseAddressDisplay(display: $0) }
+        append(\.tabs.color) { SetAppearanceColor(color: .tabColor, value: $0) }
+        append(\.address.color) { SetAppearanceColor(color: .addressColor, value: $0) }
+        for edit in edits { _ = try? core.send(edit) }
+        project(core.state.deviceAppearance)
+    }
+
     // MARK: - Actions - Space Colors
 
     /// Whether a window in `colorScheme` dims Space colors `dimming` of the way.
@@ -600,6 +883,7 @@ final class BrowserDeviceAppearanceStore {
     func saveNow() {
         pendingSave?.cancel()
         pendingSave = nil
+        guard core == nil else { return }
         write(sidebarCornerRadius, forKey: Self.cornerRadiusKey, in: defaults)
         write(try? JSONEncoder().encode(tabs), forKey: Self.tabsKey, in: defaults)
         write(try? JSONEncoder().encode(address), forKey: Self.addressKey, in: defaults)
@@ -640,10 +924,18 @@ final class BrowserDeviceAppearanceStore {
         write(sidebarRevealDelay, forKey: Self.sidebarRevealDelayKey, in: chrome)
         write(sidebarSlideDuration, forKey: Self.sidebarSlideDurationKey, in: chrome)
         write(allowsFloatingSidebar, forKey: Self.allowsFloatingSidebarKey, in: chrome)
+        write(animatesSpacePages, forKey: SpacePageMotionPreference.key, in: defaults)
+        write(revealsSidebarInFullScreen, forKey: Self.fullscreenRevealKey, in: chrome)
+        write(revealsSidebarOnSpaceShortcut, forKey: Self.shortcutRevealKey, in: chrome)
     }
 
     /// Writes the choices once they have stayed still for ``settleDelay``.
     private func saveSoon() {
+        guard !projectsCoreAppearance else { return }
+        if let core {
+            sendEdits(to: core)
+            return
+        }
         pendingSave?.cancel()
         pendingSave = Task { [weak self] in
             try? await Task.sleep(for: Self.settleDelay)

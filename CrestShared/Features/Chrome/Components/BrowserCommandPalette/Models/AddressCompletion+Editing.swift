@@ -8,14 +8,17 @@ extension AddressCompletion {
 
     var completedQuery: String { typed + suffix }
 
-    var insertionText: String { accepted == completedQuery ? suffix : accepted }
+    var insertionText: String { accepted.utf16.elementsEqual(completedQuery.utf16) ? suffix : accepted }
 
     var insertionRange: NSRange {
-        accepted == completedQuery
+        accepted.utf16.elementsEqual(completedQuery.utf16)
             ? NSRange(location: typed.utf16.count, length: 0)
             : NSRange(location: 0, length: typed.utf16.count)
     }
 
+}
+
+extension AddressContinuation {
     // MARK: - Actions - Typing
 
     /// This completion for `text`: itself when `text` is what it completes,
@@ -26,31 +29,21 @@ extension AddressCompletion {
     /// scheme and host match in any case and the path only exactly, so a
     /// path typed in another Unicode form leaves the completion.
     func continued(to text: String) -> AddressCompletion? {
-        let typedUnits = Array(typed.utf16)
+        let typedUnits = Array(completion.typed.utf16)
         let textUnits = Array(text.utf16)
-        if textUnits == typedUnits { return self }
+        if textUnits == typedUnits { return completion }
         guard textUnits.starts(with: typedUnits) else { return nil }
-        let completed = Array(completedQuery.utf16)
+        let completed = Array(completion.completedQuery.utf16)
         guard textUnits.count < completed.count else { return nil }
-        let pathStart = Self.pathStart(of: completed)
         for position in typedUnits.count..<textUnits.count {
             let unit = textUnits[position]
             let expected = completed[position]
-            let matches = position < pathStart ? Self.sameIgnoringCase(unit, expected) : unit == expected
+            let matches = position < foldedThrough ? Self.sameIgnoringCase(unit, expected) : unit == expected
             guard matches else { return nil }
         }
         return AddressCompletion(
-            typed: text, suffix: String(decoding: completed[textUnits.count...], as: UTF16.self), accepted: accepted)
-    }
-
-    /// Where the path begins in `address`: its first `/` after an `http://`
-    /// or `https://` it starts with, or its end when it has none.
-    private static func pathStart(of address: [UTF16.CodeUnit]) -> Int {
-        let scheme = ["https://", "http://"].first {
-            String(decoding: address.prefix($0.utf16.count), as: UTF16.self).lowercased() == $0
-        }
-        let host = scheme?.utf16.count ?? 0
-        return address[host...].firstIndex(of: UTF16.CodeUnit(UInt8(ascii: "/"))) ?? address.count
+            typed: text, suffix: String(decoding: completed[textUnits.count...], as: UTF16.self),
+            accepted: completion.accepted)
     }
 
     /// Whether two code units are the same once each is lowercased on its

@@ -13,8 +13,8 @@ enum BrowserCommandPalettePreviewFixture {
         tabs: [
             TabState.Seed(
                 id: selectedTabID,
-                title: "Crest",
-                url: url("https://crestbrowser.com"),
+                title: "",
+                url: nil,
                 placement: .current,
                 lastActivatedAt: date(offset: 400)
             ),
@@ -46,7 +46,6 @@ enum BrowserCommandPalettePreviewFixture {
     )
 
     static let registry = BrowserCommandPaletteCommandRegistry(
-        commands: [.newWindow, .showHistory, .showDownloads, .toggleSidebar],
         shortcut: { command in
             guard command == .showHistory else { return nil }
             return BrowserShortcut(
@@ -54,14 +53,14 @@ enum BrowserCommandPalettePreviewFixture {
                 modifiers: [.command, .shift]
             )
         },
-        perform: { _ in }
+        perform: { _ in true }
     )
 
     /// A window over the preview Space on a memory-only core.
     static let browser = BrowserStore(
         seed: SessionState.Seed(spaces: [currentSpace]),
         images: Dictionary(uniqueKeysWithValues: currentSpace.tabs.map { ($0.id, faviconData) }),
-        showing: currentSpace.id)
+        showing: currentSpace.id, tabs: [currentSpace.id: selectedTabID])
 
     static var space: SpaceModel? { browser.spaceModel(currentSpace.id) }
 
@@ -88,9 +87,18 @@ enum BrowserCommandPalettePreviewFixture {
         tabID: nil, address: nil, command: .showHistory, provider: nil,
         settingsPage: nil, scope: nil, reason: nil, iconTabIDs: [], httpFallback: nil)
 
-    static let intentItem = BrowserCommandPaletteItem(index: 0, row: intentRow)
-    static let tabItem = BrowserCommandPaletteItem(index: 1, row: tabRow)
-    static let commandItem = BrowserCommandPaletteItem(index: 2, row: commandRow)
+    static let intentItem = item(intentRow, at: 0)
+    static let tabItem = item(tabRow, at: 1)
+    static let commandItem = item(commandRow, at: 2)
+
+    private static func item(_ row: PaletteRow, at index: Int) -> BrowserCommandPaletteItem {
+        BrowserCommandPaletteItem(
+            index: index,
+            ranked: PaletteRankedRow(
+                id: String(index), row: row,
+                primary: PaletteKeyChoice(modifiers: [], opening: .here, move: .paletteNextMove(PaletteNextMove())),
+                alternates: [], forget: nil, isProminent: index == 0, showsCategory: false))
+    }
 
     static func model(query: String) -> BrowserCommandPaletteModel {
         BrowserCommandPaletteModel(
@@ -100,8 +108,6 @@ enum BrowserCommandPalettePreviewFixture {
             initialQuery: query,
             commands: registry,
             isSourceAvailable: { _ in true },
-            selectTab: { _, _ in true },
-            openURL: { _, _, _ in true },
             dismiss: {}
         )
     }

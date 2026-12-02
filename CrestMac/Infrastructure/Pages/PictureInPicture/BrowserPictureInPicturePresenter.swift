@@ -43,6 +43,7 @@ final class BrowserPictureInPicturePresenter {
     private let playback = NSMapTable<NSViewController, PlaybackRecord>.weakToStrongObjects()
     private var active: Presentation?
     private weak var sourcePage: BrowserPage?
+    private weak var chromiumAutomaticEntryClient: (any BrowserAutomaticPictureInPictureClient)?
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
     private var openSettings: (BrowserPage?, NSWindow?) -> Void = { _, _ in }
     private var restingFrame: NSRect?
@@ -62,6 +63,21 @@ final class BrowserPictureInPicturePresenter {
     static func webKitEntered(from page: BrowserPage) {
         guard shared.active?.engine == .webKit, shared.sourcePage == nil else { return }
         shared.bindSource(page)
+    }
+
+    static var automaticallyFloatedPage: BrowserPage? {
+        guard let page = shared.sourcePage, let active = shared.active else { return nil }
+        switch active.engine {
+        case .webKit:
+            // The bridge confirms the UUID of the request that entered.
+            return (page.pictureInPicture as? BrowserPictureInPicturePageController)?
+                .automaticPresentationRequestID != nil ? page : nil
+        case .chromium:
+            guard let client = shared.chromiumAutomaticEntryClient,
+                (page.pictureInPicture as? any BrowserAutomaticPictureInPictureClient) === client
+            else { return nil }
+            return page
+        }
     }
 
     static func refreshVideoSurface() {
@@ -193,6 +209,7 @@ final class BrowserPictureInPicturePresenter {
         let presentation = Presentation(engine: engine, presenter: presenter, source: source, window: window)
         active = presentation
         if engine == .chromium {
+            chromiumAutomaticEntryClient = BrowserAutomaticPictureInPictureCoordinator.shared.pendingClient
             let pageSelector = NSSelectorFromString("crestPictureInPicturePageView")
             if view.responds(to: pageSelector),
                 let pageView = view.perform(pageSelector)?.takeUnretainedValue() as? NSView
@@ -223,7 +240,26 @@ final class BrowserPictureInPicturePresenter {
         }
         // WebKit checks the supplied container is below the presenter's view.
         presenter.view = window.videoContainer
-        window.present(view, from: inline)
+        let reveal: @convention(block) () -> Void = { [weak self, weak window, weak view] in
+            guard let window, let view, self?.active?.window === window else { return }
+            window.present(view, from: inline)
+        }
+        let revealSelector = NSSelectorFromString("setCrestPictureInPictureReveal:")
+        if engine == .chromium, view.responds(to: revealSelector) {
+            // Keep the session available for redocking while the host prepares
+            // the first frame. The panel enters the window list on reveal.
+            _ = view.perform(revealSelector, with: reveal)
+        } else {
+            reveal()
+        }
+        if engine == .chromium {
+            let page = sourcePage
+            // Chromium reports its PiP state after returning from this hook.
+            DispatchQueue.main.async { [weak self, weak page] in
+                guard self?.active?.window === window else { return }
+                page?.pictureInPicture?.nativePresentationDidChange(isActive: true)
+            }
+        }
     }
 
     private func bindSource(_ page: BrowserPage?) {
@@ -280,13 +316,18 @@ final class BrowserPictureInPicturePresenter {
     }
 
     private func finish(_ presentation: Presentation) {
+        let page = sourcePage
         active = nil
         sourcePage = nil
+        chromiumAutomaticEntryClient = nil
         restingFrame = presentation.window.restingFrame
         presentation.window.dismiss()
         // The engine transitions to exiting after its dismiss call returns.
-        DispatchQueue.main.async { [self] in
+        DispatchQueue.main.async { [self, weak page] in
             call("pipDidClose:", on: presentation)
+            if presentation.engine == .chromium {
+                page?.pictureInPicture?.nativePresentationDidChange(isActive: false)
+            }
         }
     }
 

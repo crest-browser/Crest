@@ -69,6 +69,7 @@ struct CrestSettingSlider: View {
     private let step: Double?
     private let readout: CrestSettingSliderReadout
     private let identifier: String?
+    private let resetting: CrestResettableSetting?
     private let onEditingChanged: (Bool) -> Void
 
     init(
@@ -78,6 +79,7 @@ struct CrestSettingSlider: View {
         step: Double? = nil,
         readout: CrestSettingSliderReadout = .percent,
         identifier: String? = nil,
+        resetting: CrestResettableSetting? = nil,
         onEditingChanged: @escaping (Bool) -> Void = { _ in }
     ) {
         self.title = title
@@ -86,12 +88,13 @@ struct CrestSettingSlider: View {
         self.step = step
         self.readout = readout
         self.identifier = identifier
+        self.resetting = resetting
         self.onEditingChanged = onEditingChanged
     }
 
     var body: some View {
         #if os(macOS)
-            CrestSettingRow(title, setting: value.resettable(title)) {
+            CrestSettingRow(title, setting: resetting ?? value.resettable(title)) {
                 HStack(spacing: CrestSpacing.small) {
                     slider
                         .frame(width: CrestSettingRowMetrics.inlineSliderWidth)
@@ -103,7 +106,7 @@ struct CrestSettingSlider: View {
             }
         #else
             VStack(spacing: CrestSettingRowMetrics.sliderSpacing) {
-                CrestSettingRow(title, setting: value.resettable(title)) {
+                CrestSettingRow(title, setting: resetting ?? value.resettable(title)) {
                     Text(valueLabel)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()

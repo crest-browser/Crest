@@ -11,7 +11,8 @@ public sealed class DownloadPhase {
     public static readonly DownloadPhase Preparing = new(name: "preparing", title: "Preparing…", symbol: null,
         primaryAction: DownloadRowAction.Cancel, isLive: true);
     public static readonly DownloadPhase AwaitingApproval = new(name: "awaitingApproval", title: "Waiting for approval…",
-        symbol: "exclamationmark.shield.fill", primaryAction: DownloadRowAction.Cancel, isLive: true, awaitsDecision: true);
+        symbol: "exclamationmark.shield.fill", primaryAction: DownloadRowAction.Cancel, iconTone: StatusTone.Warning, isLive: true,
+        awaitsDecision: true);
     public static readonly DownloadPhase Downloading = new(name: "downloading", title: "Downloading…", symbol: null,
         primaryAction: DownloadRowAction.Cancel, isLive: true, isTransferring: true, allowsResume: true);
     public static readonly DownloadPhase Finished = new(name: "finished", title: "Completed", symbol: null,
@@ -19,12 +20,12 @@ public sealed class DownloadPhase {
         titleComment: "Status of a download whose file is saved.");
     public static readonly DownloadPhase BlockedAutomaticDownload = new(name: "blockedAutomaticDownload",
         title: "Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions.",
-        symbol: "arrow.down.circle.fill", primaryAction: DownloadRowAction.Retry, needsAttention: true, canRetry: true,
-        awaitsDecision: true);
+        symbol: "arrow.down.circle.fill", primaryAction: DownloadRowAction.Retry, iconTone: StatusTone.Warning, needsAttention: true,
+        canRetry: true, awaitsDecision: true);
     public static readonly DownloadPhase Canceled = new(name: "canceled", title: null, symbol: "xmark.circle.fill",
         primaryAction: DownloadRowAction.Remove);
     public static readonly DownloadPhase Failed = new(name: "failed", title: null, symbol: "exclamationmark.triangle.fill",
-        primaryAction: DownloadRowAction.Remove, needsAttention: true, allowsResume: true);
+        primaryAction: DownloadRowAction.Remove, iconTone: StatusTone.Danger, needsAttention: true, allowsResume: true);
 
     public static IReadOnlyList<DownloadPhase> All { get; } =
         [Preparing, AwaitingApproval, Downloading, Finished, BlockedAutomaticDownload, Canceled, Failed];
@@ -48,6 +49,9 @@ public sealed class DownloadPhase {
 
     /// What the row offers the person in this phase.
     public DownloadRowAction PrimaryAction { get; }
+
+    /// The status tone the phase's symbol wears, or null when it stays quiet.
+    public StatusTone? IconTone { get; }
 
     /// A transfer an engine or a pending prompt still owns. Only a live record
     /// accepts transfer events and cancellation, and it never expires.
@@ -81,14 +85,15 @@ public sealed class DownloadPhase {
 
     #region Constructors
 
-    private DownloadPhase(string name, string? title, string? symbol, DownloadRowAction primaryAction, bool isLive = false,
-        bool isTransferring = false, bool isComplete = false, bool needsAttention = false, bool awaitsDecision = false,
-        bool canRetry = false, bool allowsResume = false, string? titleComment = null) {
+    private DownloadPhase(string name, string? title, string? symbol, DownloadRowAction primaryAction, StatusTone? iconTone = null,
+        bool isLive = false, bool isTransferring = false, bool isComplete = false, bool needsAttention = false,
+        bool awaitsDecision = false, bool canRetry = false, bool allowsResume = false, string? titleComment = null) {
         Name = name;
         Title = title;
         TitleComment = titleComment;
         Symbol = symbol;
         PrimaryAction = primaryAction;
+        IconTone = iconTone;
         IsLive = isLive;
         IsTransferring = isTransferring;
         IsComplete = isComplete;

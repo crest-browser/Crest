@@ -110,10 +110,6 @@ public sealed record SettleExtensionInstall(Guid PromptId, bool Accepted, bool W
 /// the system's question.
 public sealed record SettlePermission(Guid PromptId, bool Grants, bool Remembers) : EngineCommand;
 
-/// Closes a script dialog as the person answered it, or declined when no one
-/// could.
-public sealed record SettleScriptDialog(Guid PromptId, bool Accepted, string? Text) : EngineCommand;
-
 #endregion
 
 #region Extensions
@@ -172,10 +168,6 @@ public sealed record ResumeEngineDownload(Guid ProfileId, string DownloadId) : E
 
 /// Removes a finished or stopped engine download from the engine's list.
 public sealed record RemoveEngineDownload(Guid ProfileId, string DownloadId) : EngineCommand;
-
-/// The file a download the engine asked about goes to, or none to cancel it.
-/// Choosing where a file goes never overrides the engine's safety verdict.
-public sealed record SettleDownloadDestination(Guid PromptId, string? Path) : EngineCommand;
 
 #endregion
 

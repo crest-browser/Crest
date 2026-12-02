@@ -1,63 +1,6 @@
 import Foundation
 import Observation
 
-// MARK: - Types
-
-/// What the system says about whether Crest opens links.
-struct BrowserDefaultBrowserStatus: Hashable, Sendable {
-    // MARK: - Static Variables
-
-    static let unknown = BrowserDefaultBrowserStatus(
-        name: "unknown", title: "Not checked", symbol: "circle.dotted", tone: nil)
-    static let isDefault = BrowserDefaultBrowserStatus(
-        name: "isDefault", title: "Crest", symbol: "checkmark.circle.fill", tone: .success)
-    static let notDefault = BrowserDefaultBrowserStatus(
-        name: "notDefault", title: "Another browser", symbol: "circle", tone: nil)
-
-    // MARK: - Variables
-
-    let name: String
-    let title: LocalizedStringResource
-    let symbol: String
-    /// The core's tone for how the status reads; nil reads quietly.
-    let tone: StatusTone?
-
-    /// Why the system could not say, for a status it could not determine.
-    let message: String?
-
-    // MARK: - Initializers
-
-    private init(
-        name: String, title: LocalizedStringResource, symbol: String, tone: StatusTone?, message: String? = nil
-    ) {
-        self.name = name
-        self.title = title
-        self.symbol = symbol
-        self.tone = tone
-        self.message = message
-    }
-
-    // MARK: - Actions - Building
-
-    /// The system could not say, for the reason `message` gives.
-    static func unavailable(_ message: String) -> BrowserDefaultBrowserStatus {
-        BrowserDefaultBrowserStatus(
-            name: "unavailable", title: "Unavailable", symbol: "exclamationmark.circle", tone: .warning,
-            message: message)
-    }
-
-    // MARK: - Actions - Identity
-
-    static func == (lhs: BrowserDefaultBrowserStatus, rhs: BrowserDefaultBrowserStatus) -> Bool {
-        lhs.name == rhs.name && lhs.message == rhs.message
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(name)
-        hasher.combine(message)
-    }
-}
-
 @Observable
 @MainActor
 final class BrowserDefaultBrowserController {
@@ -65,17 +8,25 @@ final class BrowserDefaultBrowserController {
     typealias DefaultRequest = @MainActor () async throws -> Void
     typealias SettingsOpener = @MainActor () -> Void
 
-    private(set) var status = BrowserDefaultBrowserStatus.unknown
+    // MARK: - Variables
+
+    private(set) var reading = DefaultBrowserReading.unchecked
+    private(set) var message: String?
     private(set) var isWorking = false
-    let requestStyle: BrowserDefaultBrowserRequestStyle
+
+    var request: DefaultBrowserRequest? {
+        try? CrestCore.answer(
+            DefaultBrowserPresentation(platform: BrowserPlatformDefaultBrowserSystem.platform, reading: reading)
+        ).request
+    }
 
     @ObservationIgnored private let statusCheck: StatusCheck
     @ObservationIgnored private let defaultRequest: DefaultRequest
     @ObservationIgnored private let settingsOpener: SettingsOpener
 
+    // MARK: - Initializers
+
     init(
-        requestStyle: BrowserDefaultBrowserRequestStyle =
-            BrowserPlatformDefaultBrowserSystem.requestStyle,
         statusCheck: @escaping StatusCheck =
             BrowserPlatformDefaultBrowserSystem.checkStatus,
         defaultRequest: @escaping DefaultRequest =
@@ -83,17 +34,20 @@ final class BrowserDefaultBrowserController {
         settingsOpener: @escaping SettingsOpener =
             BrowserPlatformDefaultBrowserSystem.openSettings
     ) {
-        self.requestStyle = requestStyle
         self.statusCheck = statusCheck
         self.defaultRequest = defaultRequest
         self.settingsOpener = settingsOpener
     }
 
+    // MARK: - Actions - Default Browser
+
     func refreshStatus() {
         do {
-            status = try statusCheck() ? .isDefault : .notDefault
+            reading = try statusCheck() ? .isDefault : .anotherBrowser
+            message = nil
         } catch {
-            status = .unavailable(Self.userFacingDescription(for: error))
+            reading = .indeterminate
+            message = Self.userFacingDescription(for: error)
         }
     }
 
@@ -106,7 +60,8 @@ final class BrowserDefaultBrowserController {
             try await defaultRequest()
             refreshStatus()
         } catch {
-            status = .unavailable(Self.userFacingDescription(for: error))
+            reading = .indeterminate
+            message = Self.userFacingDescription(for: error)
         }
     }
 
@@ -127,7 +82,17 @@ final class BrowserDefaultBrowserController {
             in: .whitespacesAndNewlines
         )
         return message.isEmpty
-            ? "The system could not determine the default browser."
+            ? DefaultBrowserReading.indeterminate.detail.map { String(localized: $0) } ?? message
             : message
+    }
+}
+
+extension BrowserDefaultBrowserController: DefaultBrowserRequestVisitor {
+    func direct() {
+        Task { await requestDefault() }
+    }
+
+    func systemSettings() {
+        openSystemSettings()
     }
 }

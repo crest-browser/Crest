@@ -32,10 +32,13 @@ internal sealed class DeviceAdoption {
     public static readonly DeviceAdoption CloudSyncEnabled = new(marker: "cloud-sync-enabled", olderBuildsRead: false);
     /// Where each Space's downloads went, which the Mac kept in its defaults.
     public static readonly DeviceAdoption SpaceDownloads = new(marker: "space-downloads", olderBuildsRead: false);
+    /// How Crest looks on this device, which each platform kept on its own
+    /// before the core kept it.
+    public static readonly DeviceAdoption DeviceAppearance = new(marker: "device-appearance", olderBuildsRead: false);
 
     public static IReadOnlyList<DeviceAdoption> All { get; } =
         [WindowRecords, SitePermissions, Shortcuts, LinkPreferences, CloudTransport, SetupDraft, SetupCompletion, OpenWindows,
-            ShiftedDigitShortcuts, PageZoom, BackgroundPageActivity, HighFrameRate, CloudSyncEnabled, SpaceDownloads];
+            ShiftedDigitShortcuts, PageZoom, BackgroundPageActivity, HighFrameRate, CloudSyncEnabled, SpaceDownloads, DeviceAppearance];
 
     #endregion
 

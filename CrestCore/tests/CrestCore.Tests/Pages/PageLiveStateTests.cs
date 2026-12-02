@@ -61,31 +61,27 @@ public sealed partial class BrowserContractsTests {
     /// http can't fix all stay failures.
     [Fact]
     public void OnlyASiteTypedWithoutASchemeFallsBackToHttp() {
-        var (app, engine, binding, page, _, window, _, _) = LivePage();
+        var (app, engine, binding, page, _, window, space, tab) = LivePage();
+        app.Send(new ShowTab(window, space, tab));
+        var origin = new PaletteOrigin(window, space, tab, page, PaletteSurface.Location);
         PageFailure Unreachable(string url) => new(NavigationError.SecureConnectionFailed, url, ReplacedDocument: true, "net", -113);
 
-        // The palette opens the address its row resolved, then records the pick.
-        app.Send(new LoadAddress(page, "https://httpforever.org"));
-        app.Send(new RecordPaletteChoice(window, "httpforever.org", PaletteRow.Of(PaletteRowKind.OpenAddress, "Open httpforever.org",
-            "https://httpforever.org", address: "https://httpforever.org", httpFallback: "http://httpforever.org")));
+        // The palette opens the address with the fallback bound to this page.
+        app.Send(new CommitPalettePick(origin, "httpforever.org",
+            new PaletteAddressTarget("https://httpforever.org", "http://httpforever.org"), PaletteOpening.Here, Remember: null));
         app.Drain();
         app.Report(engine, new NavigationFailed(page, Unreachable("https://httpforever.org/")));
         Assert.Equal(new LoadPage(page, "http://httpforever.org"), binding.Commands[^1]);
         app.Drain();
 
-        // A history row, or the address row of a site the Space knows, opens
-        // an address Crest holds, even after the site was typed without a scheme.
-        foreach (var held in new[] {
-            PaletteRow.Of(PaletteRowKind.History, "Example", "https://example.org", address: "https://example.org"),
-            PaletteRow.Of(PaletteRowKind.OpenAddress, "Open example.org", "https://example.org", address: "https://example.org") }) {
-            app.Send(new LoadAddress(page, "https://example.org"));
-            app.Send(new RecordPaletteChoice(window, "example.org", held));
-            var opened = binding.Commands.Count;
-            app.Drain();
-            app.Report(engine, new NavigationFailed(page, Unreachable("https://example.org/")));
-            Assert.Equal(opened, binding.Commands.Count);
-            Assert.NotNull(Live(app.Drain()).Failure);
-        }
+        // A held address supplies no fallback, even for schemeless input.
+        app.Send(new CommitPalettePick(origin, "example.org",
+            new PaletteAddressTarget("https://example.org", null), PaletteOpening.Here, Remember: null));
+        var opened = binding.Commands.Count;
+        app.Drain();
+        app.Report(engine, new NavigationFailed(page, Unreachable("https://example.org/")));
+        Assert.Equal(opened, binding.Commands.Count);
+        Assert.NotNull(Live(app.Drain()).Failure);
 
         app.Send(new Navigate(page, "httpforever.com"));
         Assert.Equal(new LoadPage(page, "https://httpforever.com"), binding.Commands[^1]);

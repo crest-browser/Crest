@@ -13,11 +13,18 @@ namespace CrestCore.Contracts;
 /// loads another. A tab that is not saved or pinned, or that the Space no
 /// longer holds, is passed over.
 public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds) : SessionIntent(WorkspaceId) {
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) =>
+        CommitDismissing(app, changes, WindowId, workspace => Closing(workspace.Editable(workspace.Current, SpaceId)).Select(tab => tab.Id));
+
+    #endregion
+
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var closing = space.Tabs.Where(tab => TabIds.Contains(tab.Id) && tab.Placement.IsDurable).ToList();
+        var closing = Closing(space).ToList();
         if (closing.Count == 0) return null;
         var edited = BrowserTabCollection.Restore(space);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
@@ -44,6 +51,8 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         var events = SessionTabEvents.None with { PutAways = putAways, SavedImages = savedImages };
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp, events);
     }
+
+    private IEnumerable<TabState> Closing(SpaceState space) => space.Tabs.Where(tab => TabIds.Contains(tab.Id) && tab.Placement.IsDurable);
 
     #endregion
 }

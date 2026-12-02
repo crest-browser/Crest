@@ -10,6 +10,8 @@ public sealed record NavigationFailed(Guid PageId, PageFailure Failure) : PageEv
     #region Actions - Pages
 
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
+        if (page.PublishesSiteControlDocument && Failure.ReplacedDocument)
+            pages.Update(page, turn.Changes, () => page.NoteSiteControlFailure(Failure));
         if (page.TakeHttpFallback(Failure) is { } http && page.Phase.HoldsEnginePage) {
             try {
                 Navigate.Load(pages, turn, page.Id, (_, _) => http);

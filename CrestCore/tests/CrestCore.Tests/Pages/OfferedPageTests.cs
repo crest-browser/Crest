@@ -1,5 +1,6 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -70,6 +71,189 @@ public sealed partial class BrowserContractsTests {
             "https://background.example/", Foreground: false));
         var background = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
         Assert.Equal((window, work), (background.WindowId, background.SpaceId));
+    }
+
+    [Fact]
+    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();
+        var offer = Guid.NewGuid();
+
+        app.Report(engine, new PageOffered(offer, ProfileId(spaceState), source, WindowId: null,
+            SpaceId: null, "mailto:person@example.com?subject=Example", Foreground: true));
+
+        Assert.Empty(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new RejectOfferedPage(offer), binding.Commands[^1]);
+        Assert.Equal(tabs, CurrentTabs(app, workspace, space).Select(held => held.Id));
+        Assert.Contains(tab, tabs);
+    }
+
+    /// A reloaded interface sees who still has to present each popup.
+    [Fact]
+    public void WindowsPopupHandoffSurvivesReloadAndReleasesPagesWhenTheirOwnerGoes() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, _, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        OfferedWindowAdopted OfferPopup() {
+            app.Report(engine, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
+                SpaceId: space, "https://popup.example/", Foreground: true));
+            var adoption = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
+            app.Report(engine, new PageCreated(adoption.PageId));
+            return adoption;
+        }
+        var pending = OfferPopup();
+        var opened = OfferPopup();
+        var frame = Guid.NewGuid();
+        app.Send(new AssignOfferedWindow(opened.PageId, frame));
+        app.Send(new CompleteOfferedWindow(opened.PageId, frame));
+        var assigned = opened with { ShellWindowId = frame };
+        var notices = app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>().ToArray();
+        Assert.Equal(2, notices.Length);
+        Assert.Contains(pending, notices);
+        Assert.Contains(assigned, notices);
+
+        var changes = app.Send(new CloseTab(workspace, window, space, tab));
+        Assert.Contains(new PageRemoved(pending.PageId), changes);
+        Assert.Equal(assigned, Assert.Single(app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>()));
+
+        app.Report(engine, new PageClosed(assigned.PageId, RestoreState: null));
+        Assert.Contains(new PageRemoved(assigned.PageId), app.Drain());
+        Assert.Empty(app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>());
+    }
+
+    [Fact]
+    public void SweepingTheLastPopupOnAnEngineUpdatesItsOfferInTheSameTurn() {
+        var session = SavedSession().Document["session"]!;
+        var (app, _, _, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var other = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.Inspector], IsDefault: false), _ => { });
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var origin = new SiteOrigin("https", "source.example", 443);
+        app.Send(new ChooseSiteEngine(space, origin, EngineKind.Chromium));
+        var (_, source) = LiveTab(app, other, workspace, window, space);
+        app.Report(other, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
+            SpaceId: space, "https://popup.example/", Foreground: true));
+        var popup = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
+        Assert.Contains(EngineCapability.Inspector, app.PublishedEngines.Offered);
+
+        var changes = app.Send(new ReleasePage(source, KeepsState: false));
+        Assert.Contains(new PageRemoved(popup.PageId), changes);
+        Assert.DoesNotContain(EngineCapability.Inspector, Assert.Single(changes.OfType<EnginesChanged>()).Roster.Offered);
+        Assert.DoesNotContain(EngineCapability.Inspector,
+            Assert.Single(app.Query(new CatchUp()).Changes.OfType<EnginesChanged>()).Roster.Offered);
+    }
+
+    [Fact]
+    public void OnlyTheClaimingFrameCompletesAnOfferedWindowAndIncompleteClaimsExpire() {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), clock, new TestIds());
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true), _ => { });
+        var session = SavedSession().Document["session"]!;
+        var workspace = TestWorkspaces.Open(app, session);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (_, source) = LiveTab(app, engine, workspace, window, space);
+        app.Report(engine, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
+            SpaceId: space, "https://popup.example/", Foreground: true));
+        var popup = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
+        var frame = Guid.NewGuid();
+        var otherFrame = Guid.NewGuid();
+        app.Send(new AssignOfferedWindow(popup.PageId, frame));
+        app.Send(new AssignOfferedWindow(popup.PageId, otherFrame));
+        app.Send(new CompleteOfferedWindow(popup.PageId, otherFrame));
+        Assert.Equal(frame, Assert.Single(app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>()).ShellWindowId);
+
+        clock.Now += TimeSpan.FromMinutes(1);
+        var changes = app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.Contains(new PageRemoved(popup.PageId), changes);
+        Assert.NotNull(app.Pages.Hosted(source));
+    }
+
+    [Fact]
+    public void APersonsQuickWindowOwnsItsPageAcrossReloadAndNativeClose() {
+        var session = SavedSession().Document["session"]!;
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var frame = Guid.NewGuid();
+        var space = SpaceId(session["spaces"]![0]!);
+        var open = new OpenQuickWindowPage(frame, workspace, space, window);
+        app.Send(open);
+        app.Send(open);
+        Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
+        app.Report(engine, new PageCreated(frame));
+        app.Drain();
+        app.Report(engine, new PageCreationFailed(frame));
+        Assert.Empty(app.Drain());
+        app.Send(new ReleaseQuickWindowPage(frame, Guid.NewGuid()));
+        Assert.NotNull(app.Pages.Hosted(frame));
+        app.Report(engine, new PageClosed(frame, RestoreState: null));
+        Assert.Contains(new PageRemoved(frame), app.Drain());
+        Assert.Null(app.Pages.Hosted(frame));
+    }
+
+    [Fact]
+    public void AStandaloneQuickWindowDoesNotNeedAnOpenBrowserWindow() {
+        var session = SavedSession().Document["session"]!;
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new CloseWindow(window));
+        var frame = Guid.NewGuid();
+        var space = Assert.IsType<Guid>(app.Query(new StandaloneQuickWindowSpace()).SpaceId);
+
+        var opened = app.Send(new OpenQuickWindowPage(frame, workspace, space, WindowId: null));
+
+        Assert.Equal(frame, Assert.Single(opened.OfType<PageOpened>()).Page.WindowId);
+        Assert.Equal(frame, Assert.Single(binding.Commands.OfType<CreatePage>()).WindowId);
+        Assert.True(app.Query(new WindowToReopen([frame])).OpensWindow);
+
+        app.Report(engine, new PageCreated(frame));
+        const string address = "https://standalone.example/";
+        var origin = new PaletteOrigin(frame, space, TabId: null, PageId: frame, PaletteSurface.Detached);
+        var rows = Ranked(app.Query(Matching(origin, address)));
+        var move = Assert.Single(rows.Select(row => row.Primary.Move).OfType<PaletteNativeOpenMove>(),
+            move => move.Address == address);
+        Assert.Equal(origin, move.Origin);
+        var otherFrame = origin with { WindowId = Guid.NewGuid() };
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() =>
+            app.Query(Matching(otherFrame, address))).Rejection);
+
+        app.Send(new ReleaseQuickWindowPage(frame, frame));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
+    }
+
+    [Fact]
+    public void ARefusedQuickWindowArchiveKeepsThePageForAnotherClose() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var guarded = Identity(session);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        Unlock(app.Send, workspace, guarded.Space);
+        var frame = Guid.NewGuid();
+        app.Send(new OpenQuickWindowPage(frame, workspace, guarded.Space, window));
+        app.Report(engine, new PageCreated(frame));
+        app.Send(new Navigate(frame, "https://saved.example/"));
+        app.Send(new LockSpace(guarded.Space));
+
+        var close = new ReleaseQuickWindowPage(frame, frame, Archives: true);
+        Assert.Equal(new SpaceLocked(guarded.Space), Refusal(app, close));
+        Assert.NotNull(app.Pages.Hosted(frame));
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage { PageId: var id } && id == frame);
+
+        Unlock(app.Send, workspace, guarded.Space);
+        Assert.Contains(new PageRemoved(frame), app.Send(close));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
     }
 
     [Fact]

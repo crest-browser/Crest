@@ -8,9 +8,14 @@ struct BrowserLinkSettingsPane: View {
     var testPeek: (() -> Void)? = nil
 
     var body: some View {
-        BrowserSettingsPane(.links) {
-            BrowserLinkSettingsContent(
-                browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences, testPeek: testPeek)
-        }
+        BrowserSettingsCoreDestination(
+            destination: .links, browser: browser,
+            surfaces: BrowserSettingsSurfaceViews(
+                testPeek: testPeek,
+                linkRoutesView: BrowserLinkRoutingSettingsSection(
+                    browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences
+                )
+            )
+        )
     }
 }

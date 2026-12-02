@@ -27,8 +27,7 @@ struct BrowserSettingsNavigationState: Equatable {
     @MainActor
     func visibleDestinations(locale: Locale, in state: CoreState) -> [BrowserSettingsDestination] {
         BrowserSettingsDestination.visible(
-            matching: searchText, locale: locale, in: state,
-            parent: BrowserPlatformSettingsDestinationCatalog.parent(of:))
+            matching: searchText, locale: locale, in: state)
     }
 
     /// The page of every Space whose words the search matches, if any.

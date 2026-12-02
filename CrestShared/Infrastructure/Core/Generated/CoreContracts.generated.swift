@@ -15,6 +15,7 @@ protocol Query: Sendable {
     associatedtype Answer: Sendable
     func encodeQuery(into writer: inout WireWriter)
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Answer
+    func isRefreshed(by change: Change) -> Bool
 }
 
 /// What happened to one of an engine binding's pages, reported with `CrestCore.report`.
@@ -39,6 +40,538 @@ protocol EngineQuestion: Sendable {
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Answer
 }
 
+extension Query {
+    func isRefreshed(by change: Change) -> Bool { true }
+}
+
+extension AddressFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ApplyHouse {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AuthenticationSource {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutofillCapture {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutofillSectionAt {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutomaticDownloadCheck {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension BlockedPopupTransition {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension BrowsingDataClearing {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged: true
+        default: false
+        }
+    }
+}
+
+extension CardDetails {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension CardFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ChallengeHandling {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ChooseUpdateCandidate {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ContentBridgeSource {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DefaultBrowserPresentation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DescribeFindCompletion {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DescribePageZoomStep {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DetachedSession {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DimmedSpaces {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .deviceAppearanceChanged, .spaceSettingsChanged, .spacesChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension DownloadBadge {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved: true
+        default: false
+        }
+    }
+}
+
+extension EditedLook {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension EnforcedLimits {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension EscapedAddress {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ExtensionSidePanelStep {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ExternalLocalDocument {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ExternalWebLink {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FaviconColors {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FindChromiumBrowsers {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FindImportData {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FirstInstallSession {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HarmonizedFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HistoryAddresses {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HttpAuthenticationChallengePlan {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HttpAuthenticationSavePlan {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LanguagesMatching {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LaunchIsolation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LocalDevelopmentAddress {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookChoices {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookPaint {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookTiles {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension MediaSessionOrder {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension MediaSessionReport {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension NextExtensionPopup {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension NormalizeBranding {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension NotificationPermissionRequest {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteLimiting {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteMatches {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .appPreferencesChanged, .archiveChanged, .enginesChanged, .foldersChanged, .historyChanged, .pageChanged, .pageOpened, .pageRemoved, .searchCatalogChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .tabsChanged, .transientPagePromoted, .windowChanged, .windowClosed, .workspaceChanged, .workspaceClosed: true
+        default: false
+        }
+    }
+}
+
+extension PaletteOffering {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteSectionMove {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteSectionOrder {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ParseOpenSearchSuggestions {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PopupPresentation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PracticeLessons {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .archiveChanged, .foldersChanged, .spacesChanged, .tabsChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension PrepareSidebarLift {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .foldersChanged, .sidebarChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .tabsChanged, .windowChanged, .windowClosed, .workspaceChanged, .workspaceClosed: true
+        default: false
+        }
+    }
+}
+
+extension PreparedCopiedLink {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .filterListsChanged, .linkPreferencesChanged: true
+        default: false
+        }
+    }
+}
+
+extension PresentPage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PresentPageLoading {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ReaderModeBridge {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ReleaseNotesPage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SamePage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SchemeHandling {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SearchProviderPreview {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SecureOriginCheck {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SettingsCatalog {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .enginesChanged: true
+        default: false
+        }
+    }
+}
+
+extension SettingsPageContent {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .appPreferencesChanged, .deviceAppearanceChanged, .enginesChanged, .filterListsChanged, .linkPreferencesChanged, .pagePreferencesChanged, .searchCatalogChanged, .shortcutsChanged, .siteContentBlockingChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension SettingsSpaceTabContent {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadPreferencesChanged, .searchCatalogChanged, .sitePermissionsChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension SetupRoom {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SharesExtensionSidePanel {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SidebarWidgets {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SiteControls {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved, .enginesChanged, .filterListsChanged, .pageChanged, .pageRemoved, .shortcutsChanged, .siteContentBlockingChanged, .siteControlTopActionsChanged, .sitePermissionsChanged, .spaceLockChanged, .spaceSettingsChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension StoreListingExtension {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension TaskbarDownloads {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved: true
+        default: false
+        }
+    }
+}
+
+extension TranslationChoice {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UnavailableFeatureNotice {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UpdateChannels {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UpdateIsNewer {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UtilityList {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .archiveChanged, .downloadUpdated, .downloadsRemoved, .historyChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension WearHouseCrest {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension WebsiteDataRemoval {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension WindowPromptQueue {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .authenticationAsked, .closePageAsked, .closeReady, .downloadApprovalAsked, .downloadDestinationAsked, .downloadPreferencesChanged, .extensionInstallChanged, .installedExtensionsChanged, .pageChanged, .permissionAsked, .promptSettled, .scriptDialogAsked, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension WorkspaceAllowsProtectedExport {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
 /// The members of `Intent` that derive from the core's `AgentIntent`.
 protocol AgentIntent: Intent {}
 
@@ -56,6 +589,9 @@ protocol CloudTransportIntent: Intent {}
 
 /// The members of `Intent` that derive from the core's `DataDeletionIntent`.
 protocol DataDeletionIntent: Intent {}
+
+/// The members of `Intent` that derive from the core's `DeviceAppearanceIntent`.
+protocol DeviceAppearanceIntent: Intent {}
 
 /// The members of `Intent` that derive from the core's `DevicePreferenceIntent`.
 protocol DevicePreferenceIntent: Intent {}
@@ -111,6 +647,9 @@ protocol ShortcutIntent: Intent {}
 /// The members of `Intent` that derive from the core's `SidebarDrop`.
 protocol SidebarDrop: Intent {}
 
+/// The members of `Intent` that derive from the core's `SiteControlsIntent`.
+protocol SiteControlsIntent: Intent {}
+
 /// The members of `Intent` that derive from the core's `SitePermissionIntent`.
 protocol SitePermissionIntent: Intent {}
 
@@ -124,18 +663,20 @@ protocol WindowIntent: Intent {}
 protocol WorkspaceIntent: Intent {}
 
 /// Everything an intent can change. `CoreState.apply` keeps the read model current.
-enum Change: Equatable, Sendable {
+enum Change: Sendable {
     case agentPreferencesChanged(AgentPreferencesChanged)
     case agentSessionsChanged(AgentSessionsChanged)
     case appPreferencesChanged(AppPreferencesChanged)
     case archiveChanged(ArchiveChanged)
     case authenticationAsked(AuthenticationAsked)
+    case closePageAsked(ClosePageAsked)
     case closeReady(CloseReady)
     case cloudMergeBegan(CloudMergeBegan)
     case cloudSyncAdvanced(CloudSyncAdvanced)
     case cloudTransportChanged(CloudTransportChanged)
     case contentRuleListsChanged(ContentRuleListsChanged)
     case dataDeleted(DataDeleted)
+    case deviceAppearanceChanged(DeviceAppearanceChanged)
     case downloadApprovalAsked(DownloadApprovalAsked)
     case downloadDestinationAsked(DownloadDestinationAsked)
     case downloadPreferencesChanged(DownloadPreferencesChanged)
@@ -161,7 +702,9 @@ enum Change: Equatable, Sendable {
     case pageRemoved(PageRemoved)
     case pageUnloaded(PageUnloaded)
     case permissionAsked(PermissionAsked)
+    case platformActionRequested(PlatformActionRequested)
     case promptSettled(PromptSettled)
+    case protectedMediaUnplayable(ProtectedMediaUnplayable)
     case quitWithDownloadsAsked(QuitWithDownloadsAsked)
     case releaseNotesDue(ReleaseNotesDue)
     case saved(Saved)
@@ -172,6 +715,7 @@ enum Change: Equatable, Sendable {
     case setupDraftChanged(SetupDraftChanged)
     case setupFinished(SetupFinished)
     case setupFlowChanged(SetupFlowChanged)
+    case sharedPinsChanged(SharedPinsChanged)
     case shortcutsChanged(ShortcutsChanged)
     case sidebarChanged(SidebarChanged)
     case siteContentBlockingChanged(SiteContentBlockingChanged)
@@ -229,6 +773,11 @@ enum Change: Equatable, Sendable {
         if case .authenticationAsked(let value) = self { value } else { nil }
     }
 
+    /// The `ClosePageAsked` this change carries, or nil for another member.
+    var closePageAsked: ClosePageAsked? {
+        if case .closePageAsked(let value) = self { value } else { nil }
+    }
+
     /// The `CloseReady` this change carries, or nil for another member.
     var closeReady: CloseReady? {
         if case .closeReady(let value) = self { value } else { nil }
@@ -257,6 +806,11 @@ enum Change: Equatable, Sendable {
     /// The `DataDeleted` this change carries, or nil for another member.
     var dataDeleted: DataDeleted? {
         if case .dataDeleted(let value) = self { value } else { nil }
+    }
+
+    /// The `DeviceAppearanceChanged` this change carries, or nil for another member.
+    var deviceAppearanceChanged: DeviceAppearanceChanged? {
+        if case .deviceAppearanceChanged(let value) = self { value } else { nil }
     }
 
     /// The `DownloadApprovalAsked` this change carries, or nil for another member.
@@ -384,9 +938,19 @@ enum Change: Equatable, Sendable {
         if case .permissionAsked(let value) = self { value } else { nil }
     }
 
+    /// The `PlatformActionRequested` this change carries, or nil for another member.
+    var platformActionRequested: PlatformActionRequested? {
+        if case .platformActionRequested(let value) = self { value } else { nil }
+    }
+
     /// The `PromptSettled` this change carries, or nil for another member.
     var promptSettled: PromptSettled? {
         if case .promptSettled(let value) = self { value } else { nil }
+    }
+
+    /// The `ProtectedMediaUnplayable` this change carries, or nil for another member.
+    var protectedMediaUnplayable: ProtectedMediaUnplayable? {
+        if case .protectedMediaUnplayable(let value) = self { value } else { nil }
     }
 
     /// The `QuitWithDownloadsAsked` this change carries, or nil for another member.
@@ -437,6 +1001,11 @@ enum Change: Equatable, Sendable {
     /// The `SetupFlowChanged` this change carries, or nil for another member.
     var setupFlowChanged: SetupFlowChanged? {
         if case .setupFlowChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SharedPinsChanged` this change carries, or nil for another member.
+    var sharedPinsChanged: SharedPinsChanged? {
+        if case .sharedPinsChanged(let value) = self { value } else { nil }
     }
 
     /// The `ShortcutsChanged` this change carries, or nil for another member.
@@ -640,7 +1209,10 @@ enum Rejection: Equatable, Error, Sendable {
     case engineAlreadyRegistered(EngineAlreadyRegistered)
     case engineLacksCapability(EngineLacksCapability)
     case engineNotRegistered(EngineNotRegistered)
+    case extensionInstallNeedsReview(ExtensionInstallNeedsReview)
     case extensionNotChangeable(ExtensionNotChangeable)
+    case extensionReviewNotInWindow(ExtensionReviewNotInWindow)
+    case extensionReviewPageMismatch(ExtensionReviewPageMismatch)
     case fileUnreadable(FileUnreadable)
     case filterListAddressInvalid(FilterListAddressInvalid)
     case folderAlreadyExists(FolderAlreadyExists)
@@ -660,6 +1232,7 @@ enum Rejection: Equatable, Error, Sendable {
     case invalidCredentialOrigin(InvalidCredentialOrigin)
     case invalidCredentialRecord(InvalidCredentialRecord)
     case invalidCredentialUsername(InvalidCredentialUsername)
+    case invalidDownloadDestination(InvalidDownloadDestination)
     case invalidDownloadIdentity(InvalidDownloadIdentity)
     case invalidDownloadProgress(InvalidDownloadProgress)
     case invalidDownloadSample(InvalidDownloadSample)
@@ -710,6 +1283,10 @@ enum Rejection: Equatable, Error, Sendable {
     case notPrivateWorkspace(NotPrivateWorkspace)
     case pageNotLoadable(PageNotLoadable)
     case pageProfileMismatch(PageProfileMismatch)
+    case paletteHistoryUnavailable(PaletteHistoryUnavailable)
+    case paletteOpeningUnavailable(PaletteOpeningUnavailable)
+    case paletteProviderUnavailable(PaletteProviderUnavailable)
+    case paletteSourceChanged(PaletteSourceChanged)
     case persistentWorkspaceRequired(PersistentWorkspaceRequired)
     case pinnedTabsDragAlone(PinnedTabsDragAlone)
     case pinnedTabsFull(PinnedTabsFull)
@@ -722,6 +1299,9 @@ enum Rejection: Equatable, Error, Sendable {
     case privateWorkspaceBoundary(PrivateWorkspaceBoundary)
     case profileInUse(ProfileInUse)
     case promptAnswerMismatch(PromptAnswerMismatch)
+    case promptAnswerNeedsWindow(PromptAnswerNeedsWindow)
+    case promptNotInWindow(PromptNotInWindow)
+    case protectedSpaceExportUnavailable(ProtectedSpaceExportUnavailable)
     case recoveryCheckpointUnusable(RecoveryCheckpointUnusable)
     case saveFailed(SaveFailed)
     case searchEngineLimitReached(SearchEngineLimitReached)
@@ -759,6 +1339,7 @@ enum Rejection: Equatable, Error, Sendable {
     case tabAlreadyHasPage(TabAlreadyHasPage)
     case tabCannotBeTidied(TabCannotBeTidied)
     case tabLimitReached(TabLimitReached)
+    case tabWindowDropUnavailable(TabWindowDropUnavailable)
     case tidyTopicNeedsTwoTabs(TidyTopicNeedsTwoTabs)
     case transientAlreadyCompleted(TransientAlreadyCompleted)
     case translationRuleLimitReached(TranslationRuleLimitReached)
@@ -1003,9 +1584,24 @@ enum Rejection: Equatable, Error, Sendable {
         if case .engineNotRegistered(let value) = self { value } else { nil }
     }
 
+    /// The `ExtensionInstallNeedsReview` this rejection carries, or nil for another member.
+    var extensionInstallNeedsReview: ExtensionInstallNeedsReview? {
+        if case .extensionInstallNeedsReview(let value) = self { value } else { nil }
+    }
+
     /// The `ExtensionNotChangeable` this rejection carries, or nil for another member.
     var extensionNotChangeable: ExtensionNotChangeable? {
         if case .extensionNotChangeable(let value) = self { value } else { nil }
+    }
+
+    /// The `ExtensionReviewNotInWindow` this rejection carries, or nil for another member.
+    var extensionReviewNotInWindow: ExtensionReviewNotInWindow? {
+        if case .extensionReviewNotInWindow(let value) = self { value } else { nil }
+    }
+
+    /// The `ExtensionReviewPageMismatch` this rejection carries, or nil for another member.
+    var extensionReviewPageMismatch: ExtensionReviewPageMismatch? {
+        if case .extensionReviewPageMismatch(let value) = self { value } else { nil }
     }
 
     /// The `FileUnreadable` this rejection carries, or nil for another member.
@@ -1101,6 +1697,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `InvalidCredentialUsername` this rejection carries, or nil for another member.
     var invalidCredentialUsername: InvalidCredentialUsername? {
         if case .invalidCredentialUsername(let value) = self { value } else { nil }
+    }
+
+    /// The `InvalidDownloadDestination` this rejection carries, or nil for another member.
+    var invalidDownloadDestination: InvalidDownloadDestination? {
+        if case .invalidDownloadDestination(let value) = self { value } else { nil }
     }
 
     /// The `InvalidDownloadIdentity` this rejection carries, or nil for another member.
@@ -1353,6 +1954,26 @@ enum Rejection: Equatable, Error, Sendable {
         if case .pageProfileMismatch(let value) = self { value } else { nil }
     }
 
+    /// The `PaletteHistoryUnavailable` this rejection carries, or nil for another member.
+    var paletteHistoryUnavailable: PaletteHistoryUnavailable? {
+        if case .paletteHistoryUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteOpeningUnavailable` this rejection carries, or nil for another member.
+    var paletteOpeningUnavailable: PaletteOpeningUnavailable? {
+        if case .paletteOpeningUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteProviderUnavailable` this rejection carries, or nil for another member.
+    var paletteProviderUnavailable: PaletteProviderUnavailable? {
+        if case .paletteProviderUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteSourceChanged` this rejection carries, or nil for another member.
+    var paletteSourceChanged: PaletteSourceChanged? {
+        if case .paletteSourceChanged(let value) = self { value } else { nil }
+    }
+
     /// The `PersistentWorkspaceRequired` this rejection carries, or nil for another member.
     var persistentWorkspaceRequired: PersistentWorkspaceRequired? {
         if case .persistentWorkspaceRequired(let value) = self { value } else { nil }
@@ -1411,6 +2032,21 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `PromptAnswerMismatch` this rejection carries, or nil for another member.
     var promptAnswerMismatch: PromptAnswerMismatch? {
         if case .promptAnswerMismatch(let value) = self { value } else { nil }
+    }
+
+    /// The `PromptAnswerNeedsWindow` this rejection carries, or nil for another member.
+    var promptAnswerNeedsWindow: PromptAnswerNeedsWindow? {
+        if case .promptAnswerNeedsWindow(let value) = self { value } else { nil }
+    }
+
+    /// The `PromptNotInWindow` this rejection carries, or nil for another member.
+    var promptNotInWindow: PromptNotInWindow? {
+        if case .promptNotInWindow(let value) = self { value } else { nil }
+    }
+
+    /// The `ProtectedSpaceExportUnavailable` this rejection carries, or nil for another member.
+    var protectedSpaceExportUnavailable: ProtectedSpaceExportUnavailable? {
+        if case .protectedSpaceExportUnavailable(let value) = self { value } else { nil }
     }
 
     /// The `RecoveryCheckpointUnusable` this rejection carries, or nil for another member.
@@ -1596,6 +2232,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `TabLimitReached` this rejection carries, or nil for another member.
     var tabLimitReached: TabLimitReached? {
         if case .tabLimitReached(let value) = self { value } else { nil }
+    }
+
+    /// The `TabWindowDropUnavailable` this rejection carries, or nil for another member.
+    var tabWindowDropUnavailable: TabWindowDropUnavailable? {
+        if case .tabWindowDropUnavailable(let value) = self { value } else { nil }
     }
 
     /// The `TidyTopicNeedsTwoTabs` this rejection carries, or nil for another member.
@@ -1785,6 +2426,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .privateSpaceCannotLock(let value): value.message
         case .privateSpaceCannotShare(let value): value.message
         case .profileInUse(let value): value.message
+        case .protectedSpaceExportUnavailable(let value): value.message
         case .saveFailed(let value): value.message
         case .searchEngineLimitReached(let value): value.message
         case .selectionChanged(let value): value.message
@@ -1947,6 +2589,834 @@ enum EnginePresentation: Equatable, Sendable {
     }
 }
 
+/// A `CustomFilterListCheck` value carried by the core.
+enum CustomFilterListCheck: Equatable, Sendable {
+    case customFilterListReady(CustomFilterListReady)
+    case customFilterListRejected(CustomFilterListRejected)
+}
+
+/// Visits each case of `CustomFilterListCheck` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CustomFilterListCheckVisitor<Result> {
+    associatedtype Result
+    func customFilterListReady(_ value: CustomFilterListReady) -> Result
+    func customFilterListRejected(_ value: CustomFilterListRejected) -> Result
+}
+
+extension CustomFilterListCheck {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: CustomFilterListCheckVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .customFilterListReady(let value): visitor.customFilterListReady(value)
+        case .customFilterListRejected(let value): visitor.customFilterListRejected(value)
+        }
+    }
+}
+
+/// A `DrawnFill` value carried by the core.
+enum DrawnFill: Equatable, Sendable {
+    case angularDrawnFill(AngularDrawnFill)
+    case linearDrawnFill(LinearDrawnFill)
+    case radialDrawnFill(RadialDrawnFill)
+    case solidDrawnFill(SolidDrawnFill)
+}
+
+/// Visits each case of `DrawnFill` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DrawnFillVisitor<Result> {
+    associatedtype Result
+    func angularDrawnFill(_ value: AngularDrawnFill) -> Result
+    func linearDrawnFill(_ value: LinearDrawnFill) -> Result
+    func radialDrawnFill(_ value: RadialDrawnFill) -> Result
+    func solidDrawnFill(_ value: SolidDrawnFill) -> Result
+}
+
+extension DrawnFill {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: DrawnFillVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .angularDrawnFill(let value): visitor.angularDrawnFill(value)
+        case .linearDrawnFill(let value): visitor.linearDrawnFill(value)
+        case .radialDrawnFill(let value): visitor.radialDrawnFill(value)
+        case .solidDrawnFill(let value): visitor.solidDrawnFill(value)
+        }
+    }
+}
+
+/// A `MenuChoice` value carried by the core.
+enum MenuChoice: Equatable, Sendable {
+    case appMenuChoice(AppMenuChoice)
+    case clearHistoryMenuChoice(ClearHistoryMenuChoice)
+    case developerCaptureChoice(DeveloperCaptureChoice)
+    case developerInspectorChoice(DeveloperInspectorChoice)
+    case developerViewportChoice(DeveloperViewportChoice)
+    case downloadDestinationChoice(DownloadDestinationChoice)
+    case downloadMenuChoice(DownloadMenuChoice)
+    case extensionMenuChoice(ExtensionMenuChoice)
+    case folderMenuChoice(FolderMenuChoice)
+    case folderToFolderChoice(FolderToFolderChoice)
+    case folderToSpaceChoice(FolderToSpaceChoice)
+    case forgetSitePermissionChoice(ForgetSitePermissionChoice)
+    case historyEntryChoice(HistoryEntryChoice)
+    case joinSpaceGroupChoice(JoinSpaceGroupChoice)
+    case menuCommandChoice(MenuCommandChoice)
+    case openInEngineChoice(OpenInEngineChoice)
+    case pageContentMenuChoice(PageContentMenuChoice)
+    case pageLinkToSpaceChoice(PageLinkToSpaceChoice)
+    case peekDestinationChoice(PeekDestinationChoice)
+    case selectionMenuChoice(SelectionMenuChoice)
+    case selectionToFolderChoice(SelectionToFolderChoice)
+    case selectionToSpaceChoice(SelectionToSpaceChoice)
+    case setupSpaceMenuChoice(SetupSpaceMenuChoice)
+    case shortcutMenuChoice(ShortcutMenuChoice)
+    case shortcutPreferenceChoice(ShortcutPreferenceChoice)
+    case sidebarTabActionChoice(SidebarTabActionChoice)
+    case siteControlPermissionChoice(SiteControlPermissionChoice)
+    case siteControlSlotChoice(SiteControlSlotChoice)
+    case siteControlSpaceChoice(SiteControlSpaceChoice)
+    case sitePermissionChoice(SitePermissionChoice)
+    case spaceMenuChoice(SpaceMenuChoice)
+    case splitGroupMenuChoice(SplitGroupMenuChoice)
+    case standardMenuChoice(StandardMenuChoice)
+    case switchSpaceChoice(SwitchSpaceChoice)
+    case tabMenuChoice(TabMenuChoice)
+    case tabToFolderChoice(TabToFolderChoice)
+    case tabToSpaceChoice(TabToSpaceChoice)
+    case utilityFilterMenuChoice(UtilityFilterMenuChoice)
+    case utilitySurfaceMenuChoice(UtilitySurfaceMenuChoice)
+    case websiteDataChoice(WebsiteDataChoice)
+}
+
+/// A `MenuIcon` value carried by the core.
+enum MenuIcon: Equatable, Sendable {
+    case spaceCrestMenuIcon(SpaceCrestMenuIcon)
+    case symbolMenuIcon(SymbolMenuIcon)
+    case tintedSymbolMenuIcon(TintedSymbolMenuIcon)
+}
+
+/// Visits each case of `MenuIcon` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol MenuIconVisitor<Result> {
+    associatedtype Result
+    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> Result
+    func symbolMenuIcon(_ value: SymbolMenuIcon) -> Result
+    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> Result
+}
+
+extension MenuIcon {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: MenuIconVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .spaceCrestMenuIcon(let value): visitor.spaceCrestMenuIcon(value)
+        case .symbolMenuIcon(let value): visitor.symbolMenuIcon(value)
+        case .tintedSymbolMenuIcon(let value): visitor.tintedSymbolMenuIcon(value)
+        }
+    }
+}
+
+/// A `MenuRow` value carried by the core.
+enum MenuRow: Equatable, Sendable {
+    case menuActionRow(MenuActionRow)
+    case menuNoteRow(MenuNoteRow)
+    case menuSectionHeaderRow(MenuSectionHeaderRow)
+    case menuSeparatorRow(MenuSeparatorRow)
+    case menuSubmenuRow(MenuSubmenuRow)
+    case menuToggleRow(MenuToggleRow)
+}
+
+/// Visits each case of `MenuRow` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol MenuRowVisitor<Result> {
+    associatedtype Result
+    func menuActionRow(_ value: MenuActionRow) -> Result
+    func menuNoteRow(_ value: MenuNoteRow) -> Result
+    func menuSectionHeaderRow(_ value: MenuSectionHeaderRow) -> Result
+    func menuSeparatorRow(_ value: MenuSeparatorRow) -> Result
+    func menuSubmenuRow(_ value: MenuSubmenuRow) -> Result
+    func menuToggleRow(_ value: MenuToggleRow) -> Result
+}
+
+extension MenuRow {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: MenuRowVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .menuActionRow(let value): visitor.menuActionRow(value)
+        case .menuNoteRow(let value): visitor.menuNoteRow(value)
+        case .menuSectionHeaderRow(let value): visitor.menuSectionHeaderRow(value)
+        case .menuSeparatorRow(let value): visitor.menuSeparatorRow(value)
+        case .menuSubmenuRow(let value): visitor.menuSubmenuRow(value)
+        case .menuToggleRow(let value): visitor.menuToggleRow(value)
+        }
+    }
+}
+
+/// A `PaletteMove` value carried by the core.
+enum PaletteMove: Equatable, Sendable {
+    case paletteAcceptMove(PaletteAcceptMove)
+    case paletteCommandMove(PaletteCommandMove)
+    case paletteCommitMove(PaletteCommitMove)
+    case paletteCopyMove(PaletteCopyMove)
+    case paletteNativeOpenMove(PaletteNativeOpenMove)
+    case paletteNextMove(PaletteNextMove)
+    case paletteProviderMove(PaletteProviderMove)
+    case paletteScopeMove(PaletteScopeMove)
+    case paletteSettingsMove(PaletteSettingsMove)
+    case paletteSpaceMove(PaletteSpaceMove)
+}
+
+/// Performs each case of `PaletteMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PaletteMovePerformer {
+    func paletteAcceptMove(_ value: PaletteAcceptMove)
+    func paletteCommandMove(_ value: PaletteCommandMove)
+    func paletteCommitMove(_ value: PaletteCommitMove)
+    func paletteCopyMove(_ value: PaletteCopyMove)
+    func paletteNativeOpenMove(_ value: PaletteNativeOpenMove)
+    func paletteNextMove(_ value: PaletteNextMove)
+    func paletteProviderMove(_ value: PaletteProviderMove)
+    func paletteScopeMove(_ value: PaletteScopeMove)
+    func paletteSettingsMove(_ value: PaletteSettingsMove)
+    func paletteSpaceMove(_ value: PaletteSpaceMove)
+}
+
+extension PaletteMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PaletteMovePerformer) {
+        switch self {
+        case .paletteAcceptMove(let value): performer.paletteAcceptMove(value)
+        case .paletteCommandMove(let value): performer.paletteCommandMove(value)
+        case .paletteCommitMove(let value): performer.paletteCommitMove(value)
+        case .paletteCopyMove(let value): performer.paletteCopyMove(value)
+        case .paletteNativeOpenMove(let value): performer.paletteNativeOpenMove(value)
+        case .paletteNextMove(let value): performer.paletteNextMove(value)
+        case .paletteProviderMove(let value): performer.paletteProviderMove(value)
+        case .paletteScopeMove(let value): performer.paletteScopeMove(value)
+        case .paletteSettingsMove(let value): performer.paletteSettingsMove(value)
+        case .paletteSpaceMove(let value): performer.paletteSpaceMove(value)
+        }
+    }
+}
+
+/// A `PaletteNarrowing` value carried by the core.
+enum PaletteNarrowing: Equatable, Sendable {
+    case paletteProviderFilter(PaletteProviderFilter)
+    case paletteScopeFilter(PaletteScopeFilter)
+    case paletteUnfiltered(PaletteUnfiltered)
+}
+
+/// A `PalettePickTarget` value carried by the core.
+enum PalettePickTarget: Equatable, Sendable {
+    case paletteAddressTarget(PaletteAddressTarget)
+    case paletteArchiveTarget(PaletteArchiveTarget)
+    case paletteSpaceTarget(PaletteSpaceTarget)
+    case paletteTabTarget(PaletteTabTarget)
+}
+
+/// A `PlatformAction` value carried by the core.
+enum PlatformAction: Sendable {
+    case addFolderToSidebarSelection(AddFolderToSidebarSelection)
+    case addPageToHomeScreen(AddPageToHomeScreen)
+    case addTabToSidebarSelection(AddTabToSidebarSelection)
+    case applyPageZoom(ApplyPageZoom)
+    case beginDownloadSaveToFiles(BeginDownloadSaveToFiles)
+    case beginDownloadShare(BeginDownloadShare)
+    case beginFolderRename(BeginFolderRename)
+    case beginSpaceLockRemoval(BeginSpaceLockRemoval)
+    case beginSpaceRename(BeginSpaceRename)
+    case beginSplitGroupRename(BeginSplitGroupRename)
+    case beginTabRename(BeginTabRename)
+    case checkForUpdates(CheckForUpdates)
+    case chooseUtilityFilter(ChooseUtilityFilter)
+    case chooseUtilitySurface(ChooseUtilitySurface)
+    case clearSidebarSelection(ClearSidebarSelection)
+    case closeHostWindow(CloseHostWindow)
+    case closePrivateBrowsing(ClosePrivateBrowsing)
+    case confirmClearHistory(ConfirmClearHistory)
+    case confirmDeleteFolder(ConfirmDeleteFolder)
+    case confirmDeleteSpace(ConfirmDeleteSpace)
+    case confirmDeleteSpaceWithSubSpaces(ConfirmDeleteSpaceWithSubSpaces)
+    case confirmJoinSpaceGroup(ConfirmJoinSpaceGroup)
+    case confirmRemoveExtension(ConfirmRemoveExtension)
+    case confirmSeparateSpace(ConfirmSeparateSpace)
+    case copyFullPageCapture(CopyFullPageCapture)
+    case copyLinkMarkdown(CopyLinkMarkdown)
+    case copyLinkURLs(CopyLinkUrls)
+    case copyPlainText(CopyPlainText)
+    case editSpaceCrest(EditSpaceCrest)
+    case exportPageAsPdf(ExportPageAsPdf)
+    case findNextInPage(FindNextInPage)
+    case findPreviousInPage(FindPreviousInPage)
+    case hideCompactToolbar(HideCompactToolbar)
+    case offerClearUndo(OfferClearUndo)
+    case openBlankWindow(OpenBlankWindow)
+    case openDownloadFile(OpenDownloadFile)
+    case openExtensionSidePanel(OpenExtensionSidePanel)
+    case openGettingStarted(OpenGettingStarted)
+    case openLinkInPeek(OpenLinkInPeek)
+    case openLocalFile(OpenLocalFile)
+    case openLocationPalette(OpenLocationPalette)
+    case openNewTabPalette(OpenNewTabPalette)
+    case openNextExtension(OpenNextExtension)
+    case openNormalWindow(OpenNormalWindow)
+    case openPrivateWindow(OpenPrivateWindow)
+    case openQuickWindow(OpenQuickWindow)
+    case openSettings(OpenSettings)
+    case openSpaceAppearance(OpenSpaceAppearance)
+    case openWebLink(OpenWebLink)
+    case performStandardMenuAction(PerformStandardMenuAction)
+    case pickFolderColor(PickFolderColor)
+    case pickFolderIcon(PickFolderIcon)
+    case pickSplitGroupColor(PickSplitGroupColor)
+    case pickSplitGroupIcon(PickSplitGroupIcon)
+    case pickTabIcon(PickTabIcon)
+    case presentFindInPage(PresentFindInPage)
+    case presentSamplePeek(PresentSamplePeek)
+    case presentSetup(PresentSetup)
+    case printHostPage(PrintHostPage)
+    case promotePeekToSpace(PromotePeekToSpace)
+    case refreshExtensionActions(RefreshExtensionActions)
+    case refreshHostPageIcon(RefreshHostPageIcon)
+    case reloadHostPage(ReloadHostPage)
+    case reloadHostPageFromOrigin(ReloadHostPageFromOrigin)
+    case reselectSidebarItems(ReselectSidebarItems)
+    case revealDownloadInFolder(RevealDownloadInFolder)
+    case savePageAsWebArchive(SavePageAsWebArchive)
+    case savePortraitCapture(SavePortraitCapture)
+    case selectAllSidebarItems(SelectAllSidebarItems)
+    case selectDeveloperViewport(SelectDeveloperViewport)
+    case shareHostPage(ShareHostPage)
+    case showAbout(ShowAbout)
+    case showArtworkCredits(ShowArtworkCredits)
+    case showDownloadPreview(ShowDownloadPreview)
+    case showPageQrCode(ShowPageQrCode)
+    case showPasswords(ShowPasswords)
+    case showRejectionNotice(ShowRejectionNotice)
+    case showWebInspector(ShowWebInspector)
+    case showWebInspectorPanel(ShowWebInspectorPanel)
+    case startElementBlocking(StartElementBlocking)
+    case stopHostPage(StopHostPage)
+    case stopHostTabSharing(StopHostTabSharing)
+    case tidyOpenTabs(TidyOpenTabs)
+    case toggleDeveloperToolbar(ToggleDeveloperToolbar)
+    case togglePageCapture(TogglePageCapture)
+    case toggleReaderMode(ToggleReaderMode)
+    case toggleSidebar(ToggleSidebar)
+    case toggleTranslationToolbar(ToggleTranslationToolbar)
+    case toggleUtility(ToggleUtility)
+    case translateHostPage(TranslateHostPage)
+    case unloadHostTabs(UnloadHostTabs)
+    case verifySpaceProtection(VerifySpaceProtection)
+}
+
+/// Performs each case of `PlatformAction`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PlatformActionPerformer {
+    func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection)
+    func addPageToHomeScreen(_ value: AddPageToHomeScreen)
+    func addTabToSidebarSelection(_ value: AddTabToSidebarSelection)
+    func applyPageZoom(_ value: ApplyPageZoom)
+    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles)
+    func beginDownloadShare(_ value: BeginDownloadShare)
+    func beginFolderRename(_ value: BeginFolderRename)
+    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval)
+    func beginSpaceRename(_ value: BeginSpaceRename)
+    func beginSplitGroupRename(_ value: BeginSplitGroupRename)
+    func beginTabRename(_ value: BeginTabRename)
+    func checkForUpdates(_ value: CheckForUpdates)
+    func chooseUtilityFilter(_ value: ChooseUtilityFilter)
+    func chooseUtilitySurface(_ value: ChooseUtilitySurface)
+    func clearSidebarSelection(_ value: ClearSidebarSelection)
+    func closeHostWindow(_ value: CloseHostWindow)
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing)
+    func confirmClearHistory(_ value: ConfirmClearHistory)
+    func confirmDeleteFolder(_ value: ConfirmDeleteFolder)
+    func confirmDeleteSpace(_ value: ConfirmDeleteSpace)
+    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces)
+    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup)
+    func confirmRemoveExtension(_ value: ConfirmRemoveExtension)
+    func confirmSeparateSpace(_ value: ConfirmSeparateSpace)
+    func copyFullPageCapture(_ value: CopyFullPageCapture)
+    func copyLinkMarkdown(_ value: CopyLinkMarkdown)
+    func copyLinkURLs(_ value: CopyLinkUrls)
+    func copyPlainText(_ value: CopyPlainText)
+    func editSpaceCrest(_ value: EditSpaceCrest)
+    func exportPageAsPdf(_ value: ExportPageAsPdf)
+    func findNextInPage(_ value: FindNextInPage)
+    func findPreviousInPage(_ value: FindPreviousInPage)
+    func hideCompactToolbar(_ value: HideCompactToolbar)
+    func offerClearUndo(_ value: OfferClearUndo)
+    func openBlankWindow(_ value: OpenBlankWindow)
+    func openDownloadFile(_ value: OpenDownloadFile)
+    func openExtensionSidePanel(_ value: OpenExtensionSidePanel)
+    func openGettingStarted(_ value: OpenGettingStarted)
+    func openLinkInPeek(_ value: OpenLinkInPeek)
+    func openLocalFile(_ value: OpenLocalFile)
+    func openLocationPalette(_ value: OpenLocationPalette)
+    func openNewTabPalette(_ value: OpenNewTabPalette)
+    func openNextExtension(_ value: OpenNextExtension)
+    func openNormalWindow(_ value: OpenNormalWindow)
+    func openPrivateWindow(_ value: OpenPrivateWindow)
+    func openQuickWindow(_ value: OpenQuickWindow)
+    func openSettings(_ value: OpenSettings)
+    func openSpaceAppearance(_ value: OpenSpaceAppearance)
+    func openWebLink(_ value: OpenWebLink)
+    func performStandardMenuAction(_ value: PerformStandardMenuAction)
+    func pickFolderColor(_ value: PickFolderColor)
+    func pickFolderIcon(_ value: PickFolderIcon)
+    func pickSplitGroupColor(_ value: PickSplitGroupColor)
+    func pickSplitGroupIcon(_ value: PickSplitGroupIcon)
+    func pickTabIcon(_ value: PickTabIcon)
+    func presentFindInPage(_ value: PresentFindInPage)
+    func presentSamplePeek(_ value: PresentSamplePeek)
+    func presentSetup(_ value: PresentSetup)
+    func printHostPage(_ value: PrintHostPage)
+    func promotePeekToSpace(_ value: PromotePeekToSpace)
+    func refreshExtensionActions(_ value: RefreshExtensionActions)
+    func refreshHostPageIcon(_ value: RefreshHostPageIcon)
+    func reloadHostPage(_ value: ReloadHostPage)
+    func reloadHostPageFromOrigin(_ value: ReloadHostPageFromOrigin)
+    func reselectSidebarItems(_ value: ReselectSidebarItems)
+    func revealDownloadInFolder(_ value: RevealDownloadInFolder)
+    func savePageAsWebArchive(_ value: SavePageAsWebArchive)
+    func savePortraitCapture(_ value: SavePortraitCapture)
+    func selectAllSidebarItems(_ value: SelectAllSidebarItems)
+    func selectDeveloperViewport(_ value: SelectDeveloperViewport)
+    func shareHostPage(_ value: ShareHostPage)
+    func showAbout(_ value: ShowAbout)
+    func showArtworkCredits(_ value: ShowArtworkCredits)
+    func showDownloadPreview(_ value: ShowDownloadPreview)
+    func showPageQrCode(_ value: ShowPageQrCode)
+    func showPasswords(_ value: ShowPasswords)
+    func showRejectionNotice(_ value: ShowRejectionNotice)
+    func showWebInspector(_ value: ShowWebInspector)
+    func showWebInspectorPanel(_ value: ShowWebInspectorPanel)
+    func startElementBlocking(_ value: StartElementBlocking)
+    func stopHostPage(_ value: StopHostPage)
+    func stopHostTabSharing(_ value: StopHostTabSharing)
+    func tidyOpenTabs(_ value: TidyOpenTabs)
+    func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar)
+    func togglePageCapture(_ value: TogglePageCapture)
+    func toggleReaderMode(_ value: ToggleReaderMode)
+    func toggleSidebar(_ value: ToggleSidebar)
+    func toggleTranslationToolbar(_ value: ToggleTranslationToolbar)
+    func toggleUtility(_ value: ToggleUtility)
+    func translateHostPage(_ value: TranslateHostPage)
+    func unloadHostTabs(_ value: UnloadHostTabs)
+    func verifySpaceProtection(_ value: VerifySpaceProtection)
+}
+
+extension PlatformAction {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PlatformActionPerformer) {
+        switch self {
+        case .addFolderToSidebarSelection(let value): performer.addFolderToSidebarSelection(value)
+        case .addPageToHomeScreen(let value): performer.addPageToHomeScreen(value)
+        case .addTabToSidebarSelection(let value): performer.addTabToSidebarSelection(value)
+        case .applyPageZoom(let value): performer.applyPageZoom(value)
+        case .beginDownloadSaveToFiles(let value): performer.beginDownloadSaveToFiles(value)
+        case .beginDownloadShare(let value): performer.beginDownloadShare(value)
+        case .beginFolderRename(let value): performer.beginFolderRename(value)
+        case .beginSpaceLockRemoval(let value): performer.beginSpaceLockRemoval(value)
+        case .beginSpaceRename(let value): performer.beginSpaceRename(value)
+        case .beginSplitGroupRename(let value): performer.beginSplitGroupRename(value)
+        case .beginTabRename(let value): performer.beginTabRename(value)
+        case .checkForUpdates(let value): performer.checkForUpdates(value)
+        case .chooseUtilityFilter(let value): performer.chooseUtilityFilter(value)
+        case .chooseUtilitySurface(let value): performer.chooseUtilitySurface(value)
+        case .clearSidebarSelection(let value): performer.clearSidebarSelection(value)
+        case .closeHostWindow(let value): performer.closeHostWindow(value)
+        case .closePrivateBrowsing(let value): performer.closePrivateBrowsing(value)
+        case .confirmClearHistory(let value): performer.confirmClearHistory(value)
+        case .confirmDeleteFolder(let value): performer.confirmDeleteFolder(value)
+        case .confirmDeleteSpace(let value): performer.confirmDeleteSpace(value)
+        case .confirmDeleteSpaceWithSubSpaces(let value): performer.confirmDeleteSpaceWithSubSpaces(value)
+        case .confirmJoinSpaceGroup(let value): performer.confirmJoinSpaceGroup(value)
+        case .confirmRemoveExtension(let value): performer.confirmRemoveExtension(value)
+        case .confirmSeparateSpace(let value): performer.confirmSeparateSpace(value)
+        case .copyFullPageCapture(let value): performer.copyFullPageCapture(value)
+        case .copyLinkMarkdown(let value): performer.copyLinkMarkdown(value)
+        case .copyLinkURLs(let value): performer.copyLinkURLs(value)
+        case .copyPlainText(let value): performer.copyPlainText(value)
+        case .editSpaceCrest(let value): performer.editSpaceCrest(value)
+        case .exportPageAsPdf(let value): performer.exportPageAsPdf(value)
+        case .findNextInPage(let value): performer.findNextInPage(value)
+        case .findPreviousInPage(let value): performer.findPreviousInPage(value)
+        case .hideCompactToolbar(let value): performer.hideCompactToolbar(value)
+        case .offerClearUndo(let value): performer.offerClearUndo(value)
+        case .openBlankWindow(let value): performer.openBlankWindow(value)
+        case .openDownloadFile(let value): performer.openDownloadFile(value)
+        case .openExtensionSidePanel(let value): performer.openExtensionSidePanel(value)
+        case .openGettingStarted(let value): performer.openGettingStarted(value)
+        case .openLinkInPeek(let value): performer.openLinkInPeek(value)
+        case .openLocalFile(let value): performer.openLocalFile(value)
+        case .openLocationPalette(let value): performer.openLocationPalette(value)
+        case .openNewTabPalette(let value): performer.openNewTabPalette(value)
+        case .openNextExtension(let value): performer.openNextExtension(value)
+        case .openNormalWindow(let value): performer.openNormalWindow(value)
+        case .openPrivateWindow(let value): performer.openPrivateWindow(value)
+        case .openQuickWindow(let value): performer.openQuickWindow(value)
+        case .openSettings(let value): performer.openSettings(value)
+        case .openSpaceAppearance(let value): performer.openSpaceAppearance(value)
+        case .openWebLink(let value): performer.openWebLink(value)
+        case .performStandardMenuAction(let value): performer.performStandardMenuAction(value)
+        case .pickFolderColor(let value): performer.pickFolderColor(value)
+        case .pickFolderIcon(let value): performer.pickFolderIcon(value)
+        case .pickSplitGroupColor(let value): performer.pickSplitGroupColor(value)
+        case .pickSplitGroupIcon(let value): performer.pickSplitGroupIcon(value)
+        case .pickTabIcon(let value): performer.pickTabIcon(value)
+        case .presentFindInPage(let value): performer.presentFindInPage(value)
+        case .presentSamplePeek(let value): performer.presentSamplePeek(value)
+        case .presentSetup(let value): performer.presentSetup(value)
+        case .printHostPage(let value): performer.printHostPage(value)
+        case .promotePeekToSpace(let value): performer.promotePeekToSpace(value)
+        case .refreshExtensionActions(let value): performer.refreshExtensionActions(value)
+        case .refreshHostPageIcon(let value): performer.refreshHostPageIcon(value)
+        case .reloadHostPage(let value): performer.reloadHostPage(value)
+        case .reloadHostPageFromOrigin(let value): performer.reloadHostPageFromOrigin(value)
+        case .reselectSidebarItems(let value): performer.reselectSidebarItems(value)
+        case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
+        case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
+        case .savePortraitCapture(let value): performer.savePortraitCapture(value)
+        case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
+        case .selectDeveloperViewport(let value): performer.selectDeveloperViewport(value)
+        case .shareHostPage(let value): performer.shareHostPage(value)
+        case .showAbout(let value): performer.showAbout(value)
+        case .showArtworkCredits(let value): performer.showArtworkCredits(value)
+        case .showDownloadPreview(let value): performer.showDownloadPreview(value)
+        case .showPageQrCode(let value): performer.showPageQrCode(value)
+        case .showPasswords(let value): performer.showPasswords(value)
+        case .showRejectionNotice(let value): performer.showRejectionNotice(value)
+        case .showWebInspector(let value): performer.showWebInspector(value)
+        case .showWebInspectorPanel(let value): performer.showWebInspectorPanel(value)
+        case .startElementBlocking(let value): performer.startElementBlocking(value)
+        case .stopHostPage(let value): performer.stopHostPage(value)
+        case .stopHostTabSharing(let value): performer.stopHostTabSharing(value)
+        case .tidyOpenTabs(let value): performer.tidyOpenTabs(value)
+        case .toggleDeveloperToolbar(let value): performer.toggleDeveloperToolbar(value)
+        case .togglePageCapture(let value): performer.togglePageCapture(value)
+        case .toggleReaderMode(let value): performer.toggleReaderMode(value)
+        case .toggleSidebar(let value): performer.toggleSidebar(value)
+        case .toggleTranslationToolbar(let value): performer.toggleTranslationToolbar(value)
+        case .toggleUtility(let value): performer.toggleUtility(value)
+        case .translateHostPage(let value): performer.translateHostPage(value)
+        case .unloadHostTabs(let value): performer.unloadHostTabs(value)
+        case .verifySpaceProtection(let value): performer.verifySpaceProtection(value)
+        }
+    }
+}
+
+/// A `PromptMove` value carried by the core.
+enum PromptMove: Sendable {
+    case promptCommitMove(PromptCommitMove)
+    case promptDismissMove(PromptDismissMove)
+    case promptSubmitConsentMove(PromptSubmitConsentMove)
+    case promptSubmitPermissionMove(PromptSubmitPermissionMove)
+    case promptSubmitSignInMove(PromptSubmitSignInMove)
+    case promptSubmitTextMove(PromptSubmitTextMove)
+}
+
+/// Performs each case of `PromptMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PromptMovePerformer {
+    func promptCommitMove(_ value: PromptCommitMove)
+    func promptDismissMove(_ value: PromptDismissMove)
+    func promptSubmitConsentMove(_ value: PromptSubmitConsentMove)
+    func promptSubmitPermissionMove(_ value: PromptSubmitPermissionMove)
+    func promptSubmitSignInMove(_ value: PromptSubmitSignInMove)
+    func promptSubmitTextMove(_ value: PromptSubmitTextMove)
+}
+
+extension PromptMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PromptMovePerformer) {
+        switch self {
+        case .promptCommitMove(let value): performer.promptCommitMove(value)
+        case .promptDismissMove(let value): performer.promptDismissMove(value)
+        case .promptSubmitConsentMove(let value): performer.promptSubmitConsentMove(value)
+        case .promptSubmitPermissionMove(let value): performer.promptSubmitPermissionMove(value)
+        case .promptSubmitSignInMove(let value): performer.promptSubmitSignInMove(value)
+        case .promptSubmitTextMove(let value): performer.promptSubmitTextMove(value)
+        }
+    }
+}
+
+/// A `PromptSurface` value carried by the core.
+enum PromptSurface: Sendable {
+    case anchoredPermissionPrompt(AnchoredPermissionPrompt)
+    case buttonPrompt(ButtonPrompt)
+    case extensionConsentPrompt(ExtensionConsentPrompt)
+    case fileDestinationPrompt(FileDestinationPrompt)
+    case scriptTextPrompt(ScriptTextPrompt)
+    case signInPrompt(SignInPrompt)
+}
+
+/// Performs each case of `PromptSurface`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PromptSurfacePerformer {
+    func anchoredPermissionPrompt(_ value: AnchoredPermissionPrompt)
+    func buttonPrompt(_ value: ButtonPrompt)
+    func extensionConsentPrompt(_ value: ExtensionConsentPrompt)
+    func fileDestinationPrompt(_ value: FileDestinationPrompt)
+    func scriptTextPrompt(_ value: ScriptTextPrompt)
+    func signInPrompt(_ value: SignInPrompt)
+}
+
+extension PromptSurface {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PromptSurfacePerformer) {
+        switch self {
+        case .anchoredPermissionPrompt(let value): performer.anchoredPermissionPrompt(value)
+        case .buttonPrompt(let value): performer.buttonPrompt(value)
+        case .extensionConsentPrompt(let value): performer.extensionConsentPrompt(value)
+        case .fileDestinationPrompt(let value): performer.fileDestinationPrompt(value)
+        case .scriptTextPrompt(let value): performer.scriptTextPrompt(value)
+        case .signInPrompt(let value): performer.signInPrompt(value)
+        }
+    }
+}
+
+/// A `SettingsCommit` value carried by the core.
+enum SettingsCommit: Sendable {
+    case settingsConfirmedCommit(SettingsConfirmedCommit)
+    case settingsImmediateCommit(SettingsImmediateCommit)
+    case settingsSequenceCommit(SettingsSequenceCommit)
+}
+
+/// Performs each case of `SettingsCommit`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsCommitPerformer {
+    func settingsConfirmedCommit(_ value: SettingsConfirmedCommit)
+    func settingsImmediateCommit(_ value: SettingsImmediateCommit)
+    func settingsSequenceCommit(_ value: SettingsSequenceCommit)
+}
+
+extension SettingsCommit {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any SettingsCommitPerformer) {
+        switch self {
+        case .settingsConfirmedCommit(let value): performer.settingsConfirmedCommit(value)
+        case .settingsImmediateCommit(let value): performer.settingsImmediateCommit(value)
+        case .settingsSequenceCommit(let value): performer.settingsSequenceCommit(value)
+        }
+    }
+}
+
+/// A `SettingsControl` value carried by the core.
+enum SettingsControl: Sendable {
+    case settingsActionControl(SettingsActionControl)
+    case settingsDestinationControl(SettingsDestinationControl)
+    case settingsLinkControl(SettingsLinkControl)
+    case settingsMenuControl(SettingsMenuControl)
+    case settingsNumberControl(SettingsNumberControl)
+    case settingsSegmentedControl(SettingsSegmentedControl)
+    case settingsSpaceLinksControl(SettingsSpaceLinksControl)
+    case settingsSurfaceControl(SettingsSurfaceControl)
+    case settingsSwitchControl(SettingsSwitchControl)
+}
+
+/// Visits each case of `SettingsControl` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsControlVisitor<Result> {
+    associatedtype Result
+    func settingsActionControl(_ value: SettingsActionControl) -> Result
+    func settingsDestinationControl(_ value: SettingsDestinationControl) -> Result
+    func settingsLinkControl(_ value: SettingsLinkControl) -> Result
+    func settingsMenuControl(_ value: SettingsMenuControl) -> Result
+    func settingsNumberControl(_ value: SettingsNumberControl) -> Result
+    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> Result
+    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> Result
+    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
+    func settingsSwitchControl(_ value: SettingsSwitchControl) -> Result
+}
+
+extension SettingsControl {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: SettingsControlVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .settingsActionControl(let value): visitor.settingsActionControl(value)
+        case .settingsDestinationControl(let value): visitor.settingsDestinationControl(value)
+        case .settingsLinkControl(let value): visitor.settingsLinkControl(value)
+        case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
+        case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
+        case .settingsSegmentedControl(let value): visitor.settingsSegmentedControl(value)
+        case .settingsSpaceLinksControl(let value): visitor.settingsSpaceLinksControl(value)
+        case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
+        case .settingsSwitchControl(let value): visitor.settingsSwitchControl(value)
+        }
+    }
+}
+
+/// A `SettingsNumberTarget` value carried by the core.
+enum SettingsNumberTarget: Equatable, Sendable {
+    case settingsAppearanceNumberTarget(SettingsAppearanceNumberTarget)
+    case settingsSurfaceMaterialTarget(SettingsSurfaceMaterialTarget)
+}
+
+/// A `SetupMove` value carried by the core.
+enum SetupMove: Equatable, Sendable {
+    case setupFinishMove(SetupFinishMove)
+    case setupGoMove(SetupGoMove)
+    case setupLeaveMove(SetupLeaveMove)
+}
+
+/// Performs each case of `SetupMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupMovePerformer {
+    func setupFinishMove(_ value: SetupFinishMove)
+    func setupGoMove(_ value: SetupGoMove)
+    func setupLeaveMove(_ value: SetupLeaveMove)
+}
+
+extension SetupMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any SetupMovePerformer) {
+        switch self {
+        case .setupFinishMove(let value): performer.setupFinishMove(value)
+        case .setupGoMove(let value): performer.setupGoMove(value)
+        case .setupLeaveMove(let value): performer.setupLeaveMove(value)
+        }
+    }
+}
+
+/// A `SetupPlace` value carried by the core.
+enum SetupPlace: Equatable, Sendable {
+    case setupSourcePlace(SetupSourcePlace)
+    case setupSpacePlace(SetupSpacePlace)
+    case setupStepPlace(SetupStepPlace)
+    case setupWelcomePlace(SetupWelcomePlace)
+}
+
+/// Visits each case of `SetupPlace` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupPlaceVisitor<Result> {
+    associatedtype Result
+    func setupSourcePlace(_ value: SetupSourcePlace) -> Result
+    func setupSpacePlace(_ value: SetupSpacePlace) -> Result
+    func setupStepPlace(_ value: SetupStepPlace) -> Result
+    func setupWelcomePlace(_ value: SetupWelcomePlace) -> Result
+}
+
+extension SetupPlace {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: SetupPlaceVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .setupSourcePlace(let value): visitor.setupSourcePlace(value)
+        case .setupSpacePlace(let value): visitor.setupSpacePlace(value)
+        case .setupStepPlace(let value): visitor.setupStepPlace(value)
+        case .setupWelcomePlace(let value): visitor.setupWelcomePlace(value)
+        }
+    }
+}
+
+/// A `ShortcutAssignment` value carried by the core.
+enum ShortcutAssignment: Sendable {
+    case shortcutAssignmentAccepted(ShortcutAssignmentAccepted)
+    case shortcutAssignmentRejected(ShortcutAssignmentRejected)
+}
+
+/// Visits each case of `ShortcutAssignment` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol ShortcutAssignmentVisitor<Result> {
+    associatedtype Result
+    func shortcutAssignmentAccepted(_ value: ShortcutAssignmentAccepted) -> Result
+    func shortcutAssignmentRejected(_ value: ShortcutAssignmentRejected) -> Result
+}
+
+extension ShortcutAssignment {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: ShortcutAssignmentVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .shortcutAssignmentAccepted(let value): visitor.shortcutAssignmentAccepted(value)
+        case .shortcutAssignmentRejected(let value): visitor.shortcutAssignmentRejected(value)
+        }
+    }
+}
+
+/// A `SidebarLandingPlace` value carried by the core.
+enum SidebarLandingPlace: Equatable, Sendable {
+    case sidebarListGap(SidebarListGap)
+    case sidebarSpaceTile(SidebarSpaceTile)
+    case sidebarSplitSlot(SidebarSplitSlot)
+    case sidebarTabCentre(SidebarTabCentre)
+}
+
+/// A `SpaceLookEdit` value carried by the core.
+enum SpaceLookEdit: Equatable, Sendable {
+    case bannerPatternEdit(BannerPatternEdit)
+    case crestFinishEdit(CrestFinishEdit)
+    case crestLayerFillEdit(CrestLayerFillEdit)
+    case followSpaceColorsEdit(FollowSpaceColorsEdit)
+    case paletteEdit(PaletteEdit)
+    case shuffleEdit(ShuffleEdit)
+    case wellFillEdit(WellFillEdit)
+}
+
+/// A `UtilityListAnswer` value carried by the core.
+enum UtilityListAnswer: Equatable, Sendable {
+    case utilityListEmpty(UtilityListEmpty)
+    case utilityListSections(UtilityListSections)
+}
+
+/// Visits each case of `UtilityListAnswer` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UtilityListAnswerVisitor<Result> {
+    associatedtype Result
+    func utilityListEmpty(_ value: UtilityListEmpty) -> Result
+    func utilityListSections(_ value: UtilityListSections) -> Result
+}
+
+extension UtilityListAnswer {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: UtilityListAnswerVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .utilityListEmpty(let value): visitor.utilityListEmpty(value)
+        case .utilityListSections(let value): visitor.utilityListSections(value)
+        }
+    }
+}
+
+/// A `UtilityListRow` value carried by the core.
+enum UtilityListRow: Equatable, Sendable {
+    case archiveUtilityRow(ArchiveUtilityRow)
+    case downloadUtilityRow(DownloadUtilityRow)
+    case historyUtilityRow(HistoryUtilityRow)
+}
+
+/// Visits each case of `UtilityListRow` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UtilityListRowVisitor<Result> {
+    associatedtype Result
+    func archiveUtilityRow(_ value: ArchiveUtilityRow) -> Result
+    func downloadUtilityRow(_ value: DownloadUtilityRow) -> Result
+    func historyUtilityRow(_ value: HistoryUtilityRow) -> Result
+}
+
+extension UtilityListRow {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: UtilityListRowVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .archiveUtilityRow(let value): visitor.archiveUtilityRow(value)
+        case .downloadUtilityRow(let value): visitor.downloadUtilityRow(value)
+        case .historyUtilityRow(let value): visitor.historyUtilityRow(value)
+        }
+    }
+}
+
 extension Change {
     /// Applies the change to the read model, as its own `apply(to:)` does.
     @MainActor func apply(to state: CoreState) {
@@ -1956,12 +3426,14 @@ extension Change {
         case .appPreferencesChanged(let change): change.apply(to: state)
         case .archiveChanged(let change): change.apply(to: state)
         case .authenticationAsked(let change): change.apply(to: state)
+        case .closePageAsked(let change): change.apply(to: state)
         case .closeReady(let change): change.apply(to: state)
         case .cloudMergeBegan(let change): change.apply(to: state)
         case .cloudSyncAdvanced(let change): change.apply(to: state)
         case .cloudTransportChanged(let change): change.apply(to: state)
         case .contentRuleListsChanged(let change): change.apply(to: state)
         case .dataDeleted(let change): change.apply(to: state)
+        case .deviceAppearanceChanged(let change): change.apply(to: state)
         case .downloadApprovalAsked(let change): change.apply(to: state)
         case .downloadDestinationAsked(let change): change.apply(to: state)
         case .downloadPreferencesChanged(let change): change.apply(to: state)
@@ -1987,7 +3459,9 @@ extension Change {
         case .pageRemoved(let change): change.apply(to: state)
         case .pageUnloaded(let change): change.apply(to: state)
         case .permissionAsked(let change): change.apply(to: state)
+        case .platformActionRequested(let change): change.apply(to: state)
         case .promptSettled(let change): change.apply(to: state)
+        case .protectedMediaUnplayable(let change): change.apply(to: state)
         case .quitWithDownloadsAsked(let change): change.apply(to: state)
         case .releaseNotesDue(let change): change.apply(to: state)
         case .saved(let change): change.apply(to: state)
@@ -1998,6 +3472,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: state)
         case .setupFinished(let change): change.apply(to: state)
         case .setupFlowChanged(let change): change.apply(to: state)
+        case .sharedPinsChanged(let change): change.apply(to: state)
         case .shortcutsChanged(let change): change.apply(to: state)
         case .sidebarChanged(let change): change.apply(to: state)
         case .siteContentBlockingChanged(let change): change.apply(to: state)
@@ -2041,12 +3516,14 @@ extension Change {
         case .appPreferencesChanged(let change): change.apply(to: core, in: &batch)
         case .archiveChanged(let change): change.apply(to: core, in: &batch)
         case .authenticationAsked(let change): change.apply(to: core, in: &batch)
+        case .closePageAsked(let change): change.apply(to: core, in: &batch)
         case .closeReady(let change): change.apply(to: core, in: &batch)
         case .cloudMergeBegan(let change): change.apply(to: core, in: &batch)
         case .cloudSyncAdvanced(let change): change.apply(to: core, in: &batch)
         case .cloudTransportChanged(let change): change.apply(to: core, in: &batch)
         case .contentRuleListsChanged(let change): change.apply(to: core, in: &batch)
         case .dataDeleted(let change): change.apply(to: core, in: &batch)
+        case .deviceAppearanceChanged(let change): change.apply(to: core, in: &batch)
         case .downloadApprovalAsked(let change): change.apply(to: core, in: &batch)
         case .downloadDestinationAsked(let change): change.apply(to: core, in: &batch)
         case .downloadPreferencesChanged(let change): change.apply(to: core, in: &batch)
@@ -2072,7 +3549,9 @@ extension Change {
         case .pageRemoved(let change): change.apply(to: core, in: &batch)
         case .pageUnloaded(let change): change.apply(to: core, in: &batch)
         case .permissionAsked(let change): change.apply(to: core, in: &batch)
+        case .platformActionRequested(let change): change.apply(to: core, in: &batch)
         case .promptSettled(let change): change.apply(to: core, in: &batch)
+        case .protectedMediaUnplayable(let change): change.apply(to: core, in: &batch)
         case .quitWithDownloadsAsked(let change): change.apply(to: core, in: &batch)
         case .releaseNotesDue(let change): change.apply(to: core, in: &batch)
         case .saved(let change): change.apply(to: core, in: &batch)
@@ -2083,6 +3562,7 @@ extension Change {
         case .setupDraftChanged(let change): change.apply(to: core, in: &batch)
         case .setupFinished(let change): change.apply(to: core, in: &batch)
         case .setupFlowChanged(let change): change.apply(to: core, in: &batch)
+        case .sharedPinsChanged(let change): change.apply(to: core, in: &batch)
         case .shortcutsChanged(let change): change.apply(to: core, in: &batch)
         case .sidebarChanged(let change): change.apply(to: core, in: &batch)
         case .siteContentBlockingChanged(let change): change.apply(to: core, in: &batch)
@@ -2126,12 +3606,14 @@ extension Change {
         case .appPreferencesChanged(let change): change.note(in: &receipts)
         case .archiveChanged(let change): change.note(in: &receipts)
         case .authenticationAsked(let change): change.note(in: &receipts)
+        case .closePageAsked(let change): change.note(in: &receipts)
         case .closeReady(let change): change.note(in: &receipts)
         case .cloudMergeBegan(let change): change.note(in: &receipts)
         case .cloudSyncAdvanced(let change): change.note(in: &receipts)
         case .cloudTransportChanged(let change): change.note(in: &receipts)
         case .contentRuleListsChanged(let change): change.note(in: &receipts)
         case .dataDeleted(let change): change.note(in: &receipts)
+        case .deviceAppearanceChanged(let change): change.note(in: &receipts)
         case .downloadApprovalAsked(let change): change.note(in: &receipts)
         case .downloadDestinationAsked(let change): change.note(in: &receipts)
         case .downloadPreferencesChanged(let change): change.note(in: &receipts)
@@ -2157,7 +3639,9 @@ extension Change {
         case .pageRemoved(let change): change.note(in: &receipts)
         case .pageUnloaded(let change): change.note(in: &receipts)
         case .permissionAsked(let change): change.note(in: &receipts)
+        case .platformActionRequested(let change): change.note(in: &receipts)
         case .promptSettled(let change): change.note(in: &receipts)
+        case .protectedMediaUnplayable(let change): change.note(in: &receipts)
         case .quitWithDownloadsAsked(let change): change.note(in: &receipts)
         case .releaseNotesDue(let change): change.note(in: &receipts)
         case .saved(let change): change.note(in: &receipts)
@@ -2168,6 +3652,7 @@ extension Change {
         case .setupDraftChanged(let change): change.note(in: &receipts)
         case .setupFinished(let change): change.note(in: &receipts)
         case .setupFlowChanged(let change): change.note(in: &receipts)
+        case .sharedPinsChanged(let change): change.note(in: &receipts)
         case .shortcutsChanged(let change): change.note(in: &receipts)
         case .sidebarChanged(let change): change.note(in: &receipts)
         case .siteContentBlockingChanged(let change): change.note(in: &receipts)
@@ -2205,6 +3690,10 @@ extension Change {
 
 // MARK: - Records
 
+struct AcceptSiteControl: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+}
+
 struct AcknowledgeDownloads: Intent, DownloadIntent, Equatable, Sendable {
     let profileID: UUID
 }
@@ -2233,11 +3722,20 @@ struct AddCustomFilterList: Intent, Equatable, Sendable, Identifiable {
     let url: String
 }
 
+struct AddFolderToSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
 struct AddLinkRoute: Intent, LinkIntent, Equatable, Sendable {
     static let maximumRoutes: Int = 64
 
     let routeID: UUID
     let destinationSpaceID: UUID
+}
+
+struct AddPageToHomeScreen: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct AddSetupSpace: Intent, SetupDraftIntent, Equatable, Sendable {
@@ -2251,10 +3749,31 @@ struct AddSubSpace: Intent, SessionIntent, Equatable, Sendable {
     let fromSpaceID: UUID
 }
 
+struct AddTabToSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
+}
+
+struct AddressAppearance: Equatable, Sendable {
+    var fill: Double
+    var border: Double
+    var usesAccentWhenEditing: Bool
+    var animatesIntoCommandPalette: Bool
+    var tintsPaletteWithSpaceAccent: Bool
+    var showsCopyURLButton: Bool
+    var display: AddressDisplay
+    var color: BrandColor?
+}
+
 struct AddressCompletion: Equatable, Sendable {
     let typed: String
     let suffix: String
     let accepted: String
+}
+
+struct AddressContinuation: Equatable, Sendable {
+    let completion: AddressCompletion
+    let foldedThrough: Int
 }
 
 struct AddressFill: Query, Equatable, Sendable {
@@ -2263,6 +3782,11 @@ struct AddressFill: Query, Equatable, Sendable {
     let fields: [FormField]
     let focused: Int
     let address: AddressRecord
+}
+
+struct AddressLines: Equatable, Sendable {
+    let domain: String
+    let route: String?
 }
 
 struct AddressRecord: Equatable, Sendable, Identifiable {
@@ -2282,6 +3806,10 @@ struct AddressRecord: Equatable, Sendable, Identifiable {
     var country: String
     var phone: String
     var email: String
+}
+
+struct AdoptDeviceAppearance: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let legacy: DeviceAppearance.Seed?
 }
 
 struct AdoptDevicePreferences: Intent, DevicePreferenceIntent, Equatable, Sendable {
@@ -2481,12 +4009,35 @@ struct AllowAgentWindows: Intent, AgentIntent, Equatable, Sendable {
     let sessionID: UUID
 }
 
+struct AllowPagePopups: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+}
+
 struct AlreadyInSpace: Equatable, Sendable {
     let spaceID: UUID
 }
 
 struct AlreadyInSplit: Equatable, Sendable {
     let tabID: UUID
+}
+
+struct AnchoredPermissionPrompt: Sendable {
+    let pageID: UUID
+    let display: PromptDisplay
+    let symbol: String
+    let rememberLabel: String
+    let remembers: Bool
+    let dismissal: PromptMove?
+}
+
+struct AngularDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let sweep: [BrandColor]
+    let degrees: Double
+    let straight: ColorFill
 }
 
 struct AnswerAuthentication: Intent, PromptIntent, Equatable, Sendable {
@@ -2552,12 +4103,38 @@ struct AnswerWebNotification: PageRequest, Equatable, Sendable {
     let answer: WebNotificationAnswer
 }
 
+struct AnswerWindowPrompt: Intent, Sendable {
+    let windowID: UUID
+    let answer: any PromptIntent
+}
+
 struct AppConfiguration: Equatable, Sendable {
     let storageDirectory: String?
     let platform: DevicePlatform
     let importNames: [ImportSpaceNames]?
     let languages: [String]?
     let filterResourcesURL: String?
+}
+
+struct AppMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID?
+    let pageFacts: CommandPageFacts?
+    let canCheckForUpdates: Bool
+    let isFullScreen: Bool
+    let isMaximized: Bool
+}
+
+struct AppMenuChoice: Equatable, Sendable {
+    let action: AppMenuAction
+}
+
+struct AppPreferenceOwnerOf: Query, Equatable, Sendable {
+    typealias Answer = UUID
+
+    let workspaceID: UUID
 }
 
 struct AppPreferences: Equatable, Sendable {
@@ -2607,7 +4184,8 @@ struct AppPreferences: Equatable, Sendable {
         floatsVideoOnDesktopSwitch: false,
         redocksVideoOnFocus: true,
         offersTabTidying: false,
-        floatsMutedVideo: false
+        floatsMutedVideo: false,
+        hidesNowPlaying: false
     )
 
     var startup: StartupBehavior
@@ -2632,11 +4210,18 @@ struct AppPreferences: Equatable, Sendable {
     var redocksVideoOnFocus: Bool
     var offersTabTidying: Bool
     var floatsMutedVideo: Bool
+    var hidesNowPlaying: Bool
 }
 
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let preferences: AppPreferences?
+}
+
+struct AppPreferencesOf: Query, Equatable, Sendable {
+    typealias Answer = AppPreferences
+
+    let workspaceID: UUID
 }
 
 struct ApplyHouse: Query, Equatable, Sendable {
@@ -2649,6 +4234,12 @@ struct ApplyHouse: Query, Equatable, Sendable {
 struct ApplyManualSetup: Intent, ImportWorkspace, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
+}
+
+struct ApplyPageZoom: Equatable, Sendable {
+    let pageID: UUID
+    let factor: Double
+    let percent: Int
 }
 
 struct ApproveAgent: Intent, AgentIntent, Equatable, Sendable {
@@ -2692,6 +4283,18 @@ struct ArchiveTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let spaceID: UUID
 }
 
+struct ArchiveUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let title: String
+    let subtitle: String
+    let subtitleSymbol: String
+    let subtitleTone: StatusTone?
+    let accessibilityLabel: String
+    let trailingSymbol: String
+    let archivedTab: ArchivedTabState
+}
+
 struct ArchivedPageHistory: Query, Equatable, Sendable {
     typealias Answer = PageHistoryArchive
 
@@ -2720,6 +4323,11 @@ struct ArchivedTabState: Equatable, Sendable {
 struct AssessDownloadRisk: Intent, DownloadIntent, Equatable, Sendable {
     let downloadID: UUID
     let assessment: DownloadRiskAssessment
+}
+
+struct AssignOfferedWindow: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
 }
 
 struct AssignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
@@ -2831,6 +4439,24 @@ struct AutomaticDownloadVerdict: Equatable, Sendable {
     let hasAllowedAutomaticDownload: Bool
 }
 
+struct BannerPatternEdit: Equatable, Sendable {
+    let pattern: SpaceBannerPattern
+}
+
+struct BannerPolygonRegion: Equatable, Sendable {
+    let points: [CrestPoint]
+    let colorSlot: Int
+}
+
+struct BannerRectRegion: Equatable, Sendable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+    let colorSlot: Int
+    let usesOwnFillBox: Bool
+}
+
 struct BeforeUnloadAnswered: EngineEvent, Equatable, Sendable {
     let pageID: UUID
     let proceeds: Bool
@@ -2853,6 +4479,12 @@ struct BeginDeletingSpace: Intent, SessionIntent, Equatable, Sendable {
     let newPrimaryID: UUID?
 }
 
+struct BeginDeletingSpaceGroup: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+}
+
 struct BeginDownload: Intent, DownloadIntent, Equatable, Sendable {
     let downloadID: UUID
     let profileID: UUID
@@ -2861,10 +4493,55 @@ struct BeginDownload: Intent, DownloadIntent, Equatable, Sendable {
     let isAcknowledged: Bool
 }
 
+struct BeginDownloadSaveToFiles: Equatable, Sendable {
+    let downloadID: UUID
+}
+
+struct BeginDownloadShare: Equatable, Sendable {
+    let downloadID: UUID
+}
+
+struct BeginExtensionReview: Intent, ExtensionIntent, Equatable, Sendable {
+    let installID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let engine: EngineKind
+    let extensionID: String
+    let copySpaceIDs: [UUID]
+}
+
+struct BeginFolderRename: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
 struct BeginImportCommit: Intent, SetupFlowIntent, Equatable, Sendable {
 }
 
 struct BeginReopeningPages: Intent, WindowIntent, Equatable, Sendable {
+}
+
+struct BeginSpaceLockRemoval: Sendable {
+    let spaceID: UUID
+    let reason: String
+    let failureMessage: String
+    let relockedMessage: String
+    let intent: any Intent
+}
+
+struct BeginSpaceRename: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct BeginSplitGroupRename: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct BeginTabRename: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
 }
 
 struct BeginUnlockingSpace: Intent, SpaceAccessIntent, Equatable, Sendable {
@@ -2876,6 +4553,16 @@ struct BeginUnlockingSpace: Intent, SpaceAccessIntent, Equatable, Sendable {
 struct BlockElement: Intent, Equatable, Sendable {
     let pageURL: String
     let selector: String
+}
+
+struct BlockedPopupNotice: Equatable, Sendable {
+    let title: String
+    let guidance: String
+    let triggerTitle: String
+    let allowTitle: String?
+    let allowAccessibilityTitle: String?
+    let allowHint: String?
+    let symbol: String
 }
 
 struct BlockedPopupPageState: Equatable, Sendable {
@@ -2940,6 +4627,8 @@ struct BorrowedWorkspaceRequiresSpace: Equatable, Sendable {
 }
 
 struct BrandColor: Equatable, Sendable {
+    static let matchTolerance: Double = 0.004
+
     var red: Double
     var green: Double
     var blue: Double
@@ -2952,6 +4641,16 @@ struct BrandGradient: Equatable, Sendable {
     var angle: Double
 }
 
+struct BrowsingDataClearing: Query, Equatable, Sendable {
+    typealias Answer = SettingsConfirmedCommit
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
+    let range: BrowsingDataRange
+    let categories: [BrowsingDataCategory]
+}
+
 struct BrowsingPreferences: Equatable, Sendable {
     var selectedBuiltInEngine: BuiltInSearchProvider?
     var selectedCustomEngineID: UUID?
@@ -2962,6 +4661,10 @@ struct BrowsingPreferences: Equatable, Sendable {
     var currentTabCleanup: CurrentTabCleanup
     var contentBlocking: ContentBlockingPolicy
     var dataRetention: DataRetentionPreferences
+}
+
+struct ButtonPrompt: Sendable {
+    let display: PromptDisplay
 }
 
 struct CanChangeExtensions: Query, Equatable, Sendable {
@@ -3010,7 +4713,16 @@ struct CancelExtensionInstall: Intent, ExtensionIntent, Equatable, Sendable {
     let installID: UUID
 }
 
+struct CancelExtensionReview: Intent, Equatable, Sendable {
+    let windowID: UUID
+    let installID: UUID
+}
+
 struct CancelImportRead: Intent, SetupFlowIntent, Equatable, Sendable {
+}
+
+struct CancelQuitPreparation: Intent, CloseIntent, Equatable, Sendable {
+    let requestID: UUID
 }
 
 struct CannotBecomeGroup: Equatable, Sendable {
@@ -3108,9 +4820,10 @@ struct CardSummary: Equatable, Sendable {
 struct CatchUp: Query, Equatable, Sendable {
     typealias Answer = CaughtUp
 
+    let privateWorkspaceID: UUID?
 }
 
-struct CaughtUp: Equatable, Sendable {
+struct CaughtUp: Sendable {
     let changes: [Change]
 }
 
@@ -3148,6 +4861,23 @@ struct CheckBeforeUnload: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct CheckCustomFilterList: Query, Equatable, Sendable {
+    typealias Answer = CustomFilterListCheck
+
+    let url: String
+}
+
+struct CheckForUpdates: Equatable, Sendable {
+}
+
+struct CheckShortcutAssignment: Query, Equatable, Sendable {
+    typealias Answer = ShortcutAssignment
+
+    let command: ShortcutCommand
+    let keys: KeyCombination
+    let keysTitle: String
+}
+
 struct CheckedCredential: Equatable, Sendable, Identifiable {
     var id: UUID
     var origin: CredentialOrigin
@@ -3155,8 +4885,28 @@ struct CheckedCredential: Equatable, Sendable, Identifiable {
     var password: String
 }
 
+struct ChooseAddressBarPlacement: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let placement: AddressBarPlacement
+}
+
+struct ChooseAddressDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let display: AddressDisplay
+}
+
+struct ChooseAppearanceMode: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let mode: AppearanceMode
+}
+
 struct ChooseCloudCopy: Intent, CloudSyncControlIntent, Equatable, Sendable {
     let usesCloud: Bool
+}
+
+struct ChooseCornerRadius: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let preset: CornerRadiusPreset
+}
+
+struct ChooseDefaultSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
+    let providerName: String
 }
 
 struct ChooseExternalLinkDestination: Intent, LinkIntent, Equatable, Sendable {
@@ -3169,12 +4919,54 @@ struct ChooseImportDestination: Intent, SetupFlowIntent, Equatable, Sendable {
     let destinationSpaceID: UUID?
 }
 
+struct ChooseMenuEntry: Intent, Equatable, Sendable {
+    let choice: MenuChoice
+    let context: CommandContext
+}
+
+struct ChooseNewTabPosition: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let position: NewTabPosition
+}
+
+struct ChoosePaletteLayout: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let layout: PaletteLayout
+}
+
 struct ChoosePeekModifier: Intent, LinkIntent, Equatable, Sendable {
     let modifier: LinkPeekModifier
 }
 
+struct ChoosePinLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let layout: PinLayout
+}
+
+struct ChoosePinnedTabClose: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let policy: SavedTabClosePolicy
+}
+
+struct ChoosePrivateSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
+    let providerName: String
+}
+
+struct ChooseProviderSpaceTrigger: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let trigger: SearchProviderSpaceTrigger
+}
+
 struct ChooseQuickWindowArchivePolicy: Intent, LinkIntent, Equatable, Sendable {
     let policy: QuickWindowArchivePolicy
+}
+
+struct ChooseSavedTabClose: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let policy: SavedTabClosePolicy
+}
+
+struct ChooseSelectedTabStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let style: SelectedTabStyle
 }
 
 struct ChooseShareSource: PageRequest, Equatable, Sendable {
@@ -3192,10 +4984,39 @@ struct ChooseShortcutPreference: Intent, ShortcutIntent, Equatable, Sendable {
     let preference: ShortcutPreference
 }
 
+struct ChooseSidebarSpacing: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let spacing: SidebarSpacing
+}
+
 struct ChooseSiteEngine: Intent, Equatable, Sendable {
     let spaceID: UUID
     let origin: SiteOrigin
     let engine: EngineKind
+}
+
+struct ChooseSpaceIconDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let display: SpaceIconDisplay
+}
+
+struct ChooseSpaceIconSizing: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let sizing: SpaceIconSizing
+}
+
+struct ChooseStartupBehavior: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let behavior: StartupBehavior
+}
+
+struct ChooseSurfaceMaterial: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let material: SurfaceMaterial
+}
+
+struct ChooseSurfaceTone: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let tone: SurfaceTone
+}
+
+struct ChooseTabBorders: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let scope: TabBorderScope
 }
 
 struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
@@ -3205,6 +5026,35 @@ struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
     let mode: TabIconMode
     let emoji: String?
     let accent: TabIconAccent?
+}
+
+struct ChooseTabStatusStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let style: TabStatusStyle
+}
+
+struct ChooseUpdateCandidate: Query, Equatable, Sendable {
+    typealias Answer = UpdateCandidateChoice
+
+    let platform: DevicePlatform
+    let channel: UpdateChannel
+    let runningBuild: Int64
+    let runningVersion: String?
+    let candidates: [UpdateCandidate]
+    let skippedBuild: Int64?
+}
+
+struct ChooseUtilityFilter: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
+struct ChooseUtilitySurface: Equatable, Sendable {
+    let spaceID: UUID
+    let surface: UtilitySurface
+}
+
+struct ChosenNotice: Equatable, Sendable {
+    let notice: ToastNotice
 }
 
 struct ClaimAgentTab: Intent, AgentIntent, Equatable, Sendable {
@@ -3231,7 +5081,32 @@ struct ClearHistory: Intent, SessionIntent, Equatable, Sendable {
     let range: BrowsingDataRange
 }
 
+struct ClearHistoryMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+}
+
+struct ClearPageSiteData: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+    let category: BrowsingDataCategory
+    let requestID: UUID
+}
+
 struct ClearPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
+}
+
+struct ClearSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let expectedRevision: Int?
+}
+
+struct ClearSpaceBrowsingData: Intent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
+    let range: BrowsingDataRange
+    let categories: [BrowsingDataCategory]
 }
 
 struct ClearedTabs: Query, Equatable, Sendable {
@@ -3262,6 +5137,13 @@ struct ClickPage: PageRequest, Equatable, Sendable {
     let modifiers: KeyModifiers
 }
 
+struct CloseBorrowedWindow: Intent, WorkspaceIntent, Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct CloseHostWindow: Equatable, Sendable {
+}
+
 struct CloseInspector: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -3273,8 +5155,20 @@ struct ClosePage: Equatable, Sendable {
     let keepsState: Bool
 }
 
+struct ClosePageAsked: CoreChange, Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct ClosePreparationUnderway: Equatable, Sendable {
     let requestID: UUID
+}
+
+struct ClosePrivateBrowsing: Equatable, Sendable {
+    let workspaceID: UUID
+}
+
+struct ClosePrivateWindowWorkspace: Intent, Equatable, Sendable {
+    let windowID: UUID
 }
 
 struct CloseReady: CoreChange, Equatable, Sendable {
@@ -3468,12 +5362,98 @@ struct CollapseSplit: Intent, SessionIntent, Equatable, Sendable {
     let isCollapsed: Bool
 }
 
+struct ColorFill: Equatable, Sendable {
+    static let minimumColors: Int = 1
+    static let maximumColors: Int = 3
+    static let sweepSamples: Int = 96
+
+    var colors: [BrandColor]
+    var kind: SpaceGradientKind
+    var degrees: Double
+}
+
 struct ColorPalette: Equatable, Sendable {
     var colors: [BrandColor]
 }
 
+struct CommandContext: Equatable, Sendable {
+    var windowID: UUID?
+    var pageID: UUID?
+    var layoutDirection: InterfaceLayoutDirection
+    var pageFacts: CommandPageFacts?
+    var selectionRevision: Int?
+}
+
+struct CommandPageFacts: Equatable, Sendable {
+    var hasDocument: Bool
+    var currentZoom: Double?
+    var canToggleReaderMode: Bool
+    var isReaderModeActive: Bool
+    var canFindAgain: Bool
+    var canSearchUtility: Bool
+    var hasDeveloperViewport: Bool
+    var isDeveloperModeEnabled: Bool
+    var canCapture: Bool
+    var canOpenNextExtension: Bool
+    var canAddToHomeScreen: Bool
+    var canHideToolbar: Bool
+}
+
+struct CommitPalettePick: Intent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let text: String
+    let target: PalettePickTarget
+    let opening: PaletteOpening
+    let remember: RememberPalettePick?
+}
+
+struct CompleteOfferedWindow: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
+}
+
 struct ConfigureCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
     let canReachCloud: Bool
+}
+
+struct ConfirmClearHistory: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ConfirmDeleteFolder: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct ConfirmDeleteSpace: Sendable {
+    let spaceID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
+    let successors: [SpaceDeletionSuccessor]
+}
+
+struct ConfirmDeleteSpaceWithSubSpaces: Sendable {
+    let spaceID: UUID
+    let question: SettingsConfirmedCommit
+}
+
+struct ConfirmJoinSpaceGroup: Sendable {
+    let spaceID: UUID
+    let destinationPrimaryID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
+    let updateNotice: String
+}
+
+struct ConfirmRemoveExtension: Equatable, Sendable {
+    let spaceID: UUID
+    let extensionID: String
+}
+
+struct ConfirmSeparateSpace: Sendable {
+    let spaceID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
 }
 
 struct ContentBlockingApplies: Query, Equatable, Sendable {
@@ -3554,6 +5534,38 @@ struct ContentScriptEvaluated: Equatable, Sendable {
 }
 
 struct ContinueImport: Intent, SetupFlowIntent, Equatable, Sendable {
+}
+
+struct CopiedLink: Hashable, Sendable {
+    let cleanedURL: String
+    let markdown: String
+
+    /// The wire's initializer: the codec's alone, for values the core wrote after
+    /// normalizing them. Anything else makes one with `init(cleanedURL:markdown:)`, which normalizes.
+    init(normalized cleanedURL: String, markdown: String) {
+        self.cleanedURL = cleanedURL
+        self.markdown = markdown
+    }
+}
+
+struct CopyFullPageCapture: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct CopyLinkMarkdown: Equatable, Sendable {
+    let link: CopiedLink
+}
+
+struct CopyLinkUrls: Equatable, Sendable {
+    let links: [CopiedLink]
+}
+
+struct CopyPlainText: Equatable, Sendable {
+    let text: String
+}
+
+struct CopySiteControlLink: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
 }
 
 struct CosmeticFilters: Equatable, Sendable {
@@ -3839,12 +5851,67 @@ struct CrestCharge: Equatable, Sendable {
     var style: CrestMonogramStyle?
 }
 
+struct CrestFinishEdit: Equatable, Sendable {
+    let finish: CrestFinishChoice
+}
+
+struct CrestFinishStop: Equatable, Sendable {
+    let isHighlight: Bool
+    let opacity: Double
+    let offset: Double
+}
+
+struct CrestLayerFillEdit: Equatable, Sendable {
+    let layer: CrestLayer
+    let fill: ColorFill
+}
+
+struct CrestLayerPaint: Equatable, Sendable {
+    let layer: CrestLayer
+    let fill: DrawnFill
+    let isDrawn: Bool
+    let enablingStep: CrestStudioStep
+    let title: String
+    let enablingHint: String
+}
+
+struct CrestPoint: Equatable, Sendable {
+    let x: Double
+    let y: Double
+}
+
+struct CrestShadow: Equatable, Sendable {
+    let dropFraction: Double
+    let blurFraction: Double
+    let red: Int
+    let green: Int
+    let blue: Int
+    let opacity: Double
+    let liftsFigureOnly: Bool
+}
+
+struct CrestTrimRing: Equatable, Sendable {
+    let scale: Double
+    let weightMultiplier: Double
+}
+
 struct CurrentTabsOnly: Equatable, Sendable {
     let tabID: UUID
 
     var message: LocalizedStringResource {
         LocalizedStringResource("Archive applies to current tabs. Use Unload Pages to close saved or pinned pages, or Delete Tabs to remove their saved entries.")
     }
+}
+
+struct CustomDeveloperViewport: Query, Equatable, Sendable {
+    typealias Answer = CustomDeveloperViewportReading
+
+    let width: String
+    let height: String
+}
+
+struct CustomDeveloperViewportReading: Equatable, Sendable {
+    let size: DeveloperViewportSize?
 }
 
 struct CustomFilterList: Equatable, Sendable, Identifiable {
@@ -3855,6 +5922,13 @@ struct CustomFilterList: Equatable, Sendable, Identifiable {
 
 struct CustomFilterListLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct CustomFilterListReady: Equatable, Sendable {
+}
+
+struct CustomFilterListRejected: Equatable, Sendable {
+    let message: String
 }
 
 struct CustomFilterListState: Equatable, Sendable {
@@ -3916,6 +5990,18 @@ struct DecideSitePermission: Intent, SitePermissionIntent, Equatable, Sendable {
     let decision: SitePermissionDecision
 }
 
+struct DefaultBrowserDisplay: Equatable, Sendable {
+    let reading: DefaultBrowserReading
+    let request: DefaultBrowserRequest?
+}
+
+struct DefaultBrowserPresentation: Query, Equatable, Sendable {
+    typealias Answer = DefaultBrowserDisplay
+
+    let platform: DevicePlatform
+    let reading: DefaultBrowserReading
+}
+
 struct DefaultEngineAlreadyRegistered: Equatable, Sendable {
     let current: EngineKind
 }
@@ -3969,14 +6055,308 @@ struct DeleteTabs: Intent, SessionIntent, Equatable, Sendable {
     let selection: TabSelection
 }
 
+struct DescribeFindCompletion: Query, Equatable, Sendable {
+    typealias Answer = FindBarReading
+
+    let matches: Int?
+    let activeMatch: Int
+}
+
+struct DescribePageZoomStep: Query, Equatable, Sendable {
+    typealias Answer = PageZoomTarget
+
+    static let levels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    let step: PageZoomStep
+    let current: Double
+    let defaultZoom: Double
+}
+
+struct DesignRgb: Equatable, Sendable {
+    let red: Int
+    let green: Int
+    let blue: Int
+}
+
 struct DetachedSession: Query, Equatable, Sendable {
     typealias Answer = SessionState
 
     let seed: SessionState.Seed
 }
 
+struct DeveloperCaptureChoice: Equatable, Sendable {
+    let action: DeveloperCaptureAction
+}
+
+struct DeveloperCaptureControl: Equatable, Sendable {
+    let title: String
+    let symbol: String
+}
+
+struct DeveloperCaptureMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let context: CommandContext
+    let offersImageClipboard: Bool
+}
+
+struct DeveloperInspectorChoice: Equatable, Sendable {
+    let action: SiteControlAction
+}
+
+struct DeveloperInspectorControl: Equatable, Sendable {
+    let action: SiteControlAction
+    let panel: InspectorPanel
+}
+
+struct DeveloperToolbarReading: Equatable, Sendable {
+    let isAutomatic: Bool
+    let isVisible: Bool
+    let inspectorControls: [DeveloperInspectorControl]
+    let captureControl: DeveloperCaptureControl?
+}
+
+struct DeveloperToolbarVisibility: Query, Equatable, Sendable {
+    typealias Answer = DeveloperToolbarReading
+
+    let automaticallyShows: Bool
+    let override: Bool?
+    let hasViewport: Bool
+    let scheme: String?
+    let host: String?
+}
+
+struct DeveloperToolsMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let context: CommandContext
+    let offersImageClipboard: Bool
+}
+
+struct DeveloperViewportChoice: Equatable, Sendable {
+    let pageID: UUID
+    let preset: DeveloperViewportPreset
+}
+
+struct DeveloperViewportMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let pageID: UUID
+    let selected: DeveloperViewportPreset
+}
+
+struct DeveloperViewportSize: Equatable, Sendable {
+    static let maximum: Int = 8192
+
+    let width: Int
+    let height: Int
+}
+
 struct DevelopmentAddressVerdict: Equatable, Sendable {
     let isLocal: Bool
+}
+
+struct DeviceAppearance: Equatable, Sendable {
+    static let `default` = DeviceAppearance(
+        mode: AppearanceMode.system,
+        surfaceMaterial: SurfaceMaterial.regular,
+        surfaceTone: SurfaceTone.automatic,
+        darkSpaceDimming: 0,
+        windowBorderWidth: 8,
+        sidebarOnRight: false,
+        addressBarPlacement: AddressBarPlacement.sidebar,
+        sidebarRevealWidth: 14,
+        sidebarRevealDelay: 200,
+        sidebarSlideLength: 160,
+        revealsSidebarInFullScreen: false,
+        revealsSidebarOnSpaceShortcut: false,
+        animatesSpacePages: true,
+        cornerRadius: 10,
+        tabSize: 1,
+        sidebarSpacing: SidebarSpacing.standard,
+        pinLayout: PinLayout.balanced,
+        pinsFillRow: false,
+        spaceIcons: nil,
+        spaceIconSizing: SpaceIconSizing.automatic,
+        spaceIconScale: 1,
+        peekSize: 1,
+        peekOpenLength: 240,
+        showsPictureInPictureBorder: true,
+        usesSquarePictureInPictureCorners: false,
+        allowsFloatingSidebar: false,
+        previewsTabsOnHover: true,
+        previewsFoldersOnHover: true,
+        tabs: TabAppearance(
+            borders: TabBorderScope.selected,
+            outlinesSelectedTabs: false,
+            selectedTabStyle: SelectedTabStyle.white,
+            selectedTabOpacity: 0.8,
+            tintsSelectedPins: true,
+            usesWebsitePinColor: true,
+            dimsUnloadedTabs: true,
+            pinFill: 0,
+            pinGlow: 0,
+            hoverFill: 0,
+            color: nil,
+            statusStyle: TabStatusStyle.badge,
+            showsAudioVisualizer: true
+        ),
+        address: AddressAppearance(
+            fill: 0,
+            border: 0,
+            usesAccentWhenEditing: false,
+            animatesIntoCommandPalette: true,
+            tintsPaletteWithSpaceAccent: false,
+            showsCopyURLButton: false,
+            display: AddressDisplay.twoLines,
+            color: nil
+        ),
+        folders: FolderAppearance(
+            alwaysVisible: false,
+            showsTabCounts: true,
+            showsBorders: true,
+            iconOnly: false,
+            tintsTitle: false
+        ),
+        groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
+        isBorderless: false,
+        shownSpaceIcons: SpaceIconDisplay.icons,
+        tabContentScale: 1,
+        pinSpacing: 8,
+        dimsSpaceColorsInDark: false
+    )
+
+    let mode: AppearanceMode
+    let surfaceMaterial: SurfaceMaterial
+    let surfaceTone: SurfaceTone
+    let darkSpaceDimming: Double
+    let windowBorderWidth: Double
+    let sidebarOnRight: Bool
+    let addressBarPlacement: AddressBarPlacement
+    let sidebarRevealWidth: Double
+    let sidebarRevealDelay: Double
+    let sidebarSlideLength: Double
+    let revealsSidebarInFullScreen: Bool
+    let revealsSidebarOnSpaceShortcut: Bool
+    let animatesSpacePages: Bool
+    let cornerRadius: Double
+    let tabSize: Double
+    let sidebarSpacing: SidebarSpacing
+    let pinLayout: PinLayout
+    let pinsFillRow: Bool
+    let spaceIcons: SpaceIconDisplay?
+    let spaceIconSizing: SpaceIconSizing
+    let spaceIconScale: Double
+    let peekSize: Double
+    let peekOpenLength: Double
+    let showsPictureInPictureBorder: Bool
+    let usesSquarePictureInPictureCorners: Bool
+    let allowsFloatingSidebar: Bool
+    let previewsTabsOnHover: Bool
+    let previewsFoldersOnHover: Bool
+    let tabs: TabAppearance
+    let address: AddressAppearance
+    let folders: FolderAppearance
+    let groups: GroupAppearance
+    let isBorderless: Bool
+    let shownSpaceIcons: SpaceIconDisplay
+    let tabContentScale: Double
+    let pinSpacing: Double
+    let dimsSpaceColorsInDark: Bool
+
+    /// The fields of a `DeviceAppearance` alone, as a platform builds one to send. The
+    /// core resolves the rest when it reads it.
+    struct Seed: Equatable, Sendable {
+        var mode: AppearanceMode
+        var surfaceMaterial: SurfaceMaterial
+        var surfaceTone: SurfaceTone
+        var darkSpaceDimming: Double
+        var windowBorderWidth: Double
+        var sidebarOnRight: Bool
+        var addressBarPlacement: AddressBarPlacement
+        var sidebarRevealWidth: Double
+        var sidebarRevealDelay: Double
+        var sidebarSlideLength: Double
+        var revealsSidebarInFullScreen: Bool
+        var revealsSidebarOnSpaceShortcut: Bool
+        var animatesSpacePages: Bool
+        var cornerRadius: Double
+        var tabSize: Double
+        var sidebarSpacing: SidebarSpacing
+        var pinLayout: PinLayout
+        var pinsFillRow: Bool
+        var spaceIcons: SpaceIconDisplay?
+        var spaceIconSizing: SpaceIconSizing
+        var spaceIconScale: Double
+        var peekSize: Double
+        var peekOpenLength: Double
+        var showsPictureInPictureBorder: Bool
+        var usesSquarePictureInPictureCorners: Bool
+        var allowsFloatingSidebar: Bool
+        var previewsTabsOnHover: Bool
+        var previewsFoldersOnHover: Bool
+        var tabs: TabAppearance
+        var address: AddressAppearance
+        var folders: FolderAppearance
+        var groups: GroupAppearance
+    }
+
+    /// The record's fields alone, as a platform sends it back.
+    var seed: Seed {
+        Seed(
+            mode: mode,
+            surfaceMaterial: surfaceMaterial,
+            surfaceTone: surfaceTone,
+            darkSpaceDimming: darkSpaceDimming,
+            windowBorderWidth: windowBorderWidth,
+            sidebarOnRight: sidebarOnRight,
+            addressBarPlacement: addressBarPlacement,
+            sidebarRevealWidth: sidebarRevealWidth,
+            sidebarRevealDelay: sidebarRevealDelay,
+            sidebarSlideLength: sidebarSlideLength,
+            revealsSidebarInFullScreen: revealsSidebarInFullScreen,
+            revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut,
+            animatesSpacePages: animatesSpacePages,
+            cornerRadius: cornerRadius,
+            tabSize: tabSize,
+            sidebarSpacing: sidebarSpacing,
+            pinLayout: pinLayout,
+            pinsFillRow: pinsFillRow,
+            spaceIcons: spaceIcons,
+            spaceIconSizing: spaceIconSizing,
+            spaceIconScale: spaceIconScale,
+            peekSize: peekSize,
+            peekOpenLength: peekOpenLength,
+            showsPictureInPictureBorder: showsPictureInPictureBorder,
+            usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners,
+            allowsFloatingSidebar: allowsFloatingSidebar,
+            previewsTabsOnHover: previewsTabsOnHover,
+            previewsFoldersOnHover: previewsFoldersOnHover,
+            tabs: tabs,
+            address: address,
+            folders: folders,
+            groups: groups
+        )
+    }
+}
+
+struct DeviceAppearanceChanged: CoreChange, Equatable, Sendable {
+    let appearance: DeviceAppearance
+}
+
+struct DimmedSpace: Equatable, Sendable {
+    let spaceID: UUID
+    let paint: SpacePaint
+}
+
+struct DimmedSpaces: Query, Equatable, Sendable {
+    typealias Answer = DimmedSpacesAnswer
+
+    let workspaceID: UUID
+}
+
+struct DimmedSpacesAnswer: Equatable, Sendable {
+    let spaces: [DimmedSpace]
 }
 
 struct DiscardStagedLink: Intent, PageIntent, Equatable, Sendable {
@@ -4041,6 +6421,28 @@ struct DownloadApprovalAsked: CoreChange, Equatable, Sendable {
     let sourceHost: String?
 }
 
+struct DownloadBadge: Query, Equatable, Sendable {
+    typealias Answer = DownloadBadgeState
+
+    let profileID: UUID
+}
+
+struct DownloadBadgeState: Equatable, Sendable {
+    let totalCount: Int
+    let newCount: Int
+    let displayedCount: Int
+    let newestUnacknowledgedID: UUID?
+    let isTransferring: Bool
+    let hasLive: Bool
+    let needsAttention: Bool
+    let progress: Double?
+    let usesDangerTint: Bool
+    let fanSymbol: String
+    let downloadsCountLabel: String
+    let expandedAccessibilityValue: String
+    let collapsedAccessibilityValue: String
+}
+
 struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
     let promptID: UUID
     let downloadID: UUID
@@ -4049,10 +6451,26 @@ struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
     let forcesPrompt: Bool
 }
 
+struct DownloadDestinationChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
+    let destination: DownloadDestination
+}
+
 struct DownloadExtension: Equatable, Sendable {
     let installID: UUID
     let profileID: UUID
     let extensionID: String
+}
+
+struct DownloadFileMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
 }
 
 struct DownloadFolder: Equatable, Sendable {
@@ -4062,6 +6480,13 @@ struct DownloadFolder: Equatable, Sendable {
 
 struct DownloadLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct DownloadMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
+    let action: DownloadRowAction
 }
 
 struct DownloadPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -4094,6 +6519,37 @@ struct DownloadRiskFacts: Equatable, Sendable {
 struct DownloadRiskVerdict: Equatable, Sendable {
     let assessment: DownloadRiskAssessment
     let requiresConfirmation: Bool
+}
+
+struct DownloadRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
+}
+
+struct DownloadRowPresentation: Equatable, Sendable {
+    static let inlineMinimumWidth: Double = 360
+
+    let download: DownloadState
+    let fileKind: DownloadFileKind
+    let phaseSymbol: String?
+    let phaseTone: StatusTone?
+    let statusText: String
+    let primaryText: String
+    let secondaryText: String?
+    let primaryNeedsAttention: Bool
+    let secondaryNeedsAttention: Bool
+    let allowsInlineLayout: Bool
+    let accessibilityLabel: String
+    let accessibilitySummary: String
+    let secondaryAction: DownloadRowAction?
+    let primaryAction: DownloadRowAction
+    let finishedDestinations: [DownloadDestination]
+    let primaryDestination: DownloadDestination?
+    let directFinishedDestination: DownloadDestination?
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -4139,8 +6595,19 @@ struct DownloadUpdated: CoreChange, Equatable, Sendable {
     let position: Int
 }
 
+struct DownloadUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let presentation: DownloadRowPresentation
+}
+
 struct DownloadsRemoved: CoreChange, Equatable, Sendable {
     let downloadIDs: [UUID]
+}
+
+struct DrawnStop: Equatable, Sendable {
+    let color: BrandColor
+    let location: Double
 }
 
 struct DropAroundTab: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
@@ -4182,6 +6649,16 @@ struct DropOnSpace: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
 
 struct DropStagedLink: Equatable, Sendable {
     let stagedLinkID: UUID
+}
+
+struct DropTabInWindow: Intent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let profileID: UUID
+    let tabID: UUID
+    let destinationWindowID: UUID
+    let pageID: UUID?
 }
 
 struct DropTargetList: Equatable, Sendable {
@@ -4262,6 +6739,23 @@ struct EditLinkRoute: Intent, LinkIntent, Equatable, Sendable {
     let match: LinkRouteMatch?
     let pattern: String?
     let destinationSpaceID: UUID?
+}
+
+struct EditSpaceCrest: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct EditSpaceLook: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let lookEdit: SpaceLookEdit
+}
+
+struct EditedLook: Query, Equatable, Sendable {
+    typealias Answer = SpaceBranding
+
+    let look: SpaceBranding
+    let lookEdit: SpaceLookEdit
 }
 
 struct ElementSelectorInvalid: Equatable, Sendable {
@@ -4492,6 +6986,10 @@ struct ExportPage: PageRequest, Equatable, Sendable {
     let width: Double
 }
 
+struct ExportPageAsPdf: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct ExportWorkspace: Query, Equatable, Sendable {
     typealias Answer = ExportedDocument
 
@@ -4515,17 +7013,53 @@ struct ExportedDocument: Equatable, Sendable {
 }
 
 struct ExtensionAction: Equatable, Sendable, Identifiable {
-    let id: String
-    let name: String
-    let badge: String
-    let icon: Data?
-    let pinned: Bool
-    let enabled: Bool
-    let hasPopup: Bool
+    var id: String
+    var name: String
+    var badge: String
+    var icon: Data?
+    var pinned: Bool
+    var enabled: Bool
+    var hasPopup: Bool
 }
 
 struct ExtensionActionList: Equatable, Sendable {
     let actions: [ExtensionAction]
+}
+
+struct ExtensionActionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+    let isPinned: Bool
+    let offersSidePanel: Bool
+}
+
+struct ExtensionConsentDestination: Equatable, Sendable {
+    let spaceID: UUID
+    let label: String
+}
+
+struct ExtensionConsentPrompt: Sendable {
+    let installID: UUID
+    let display: PromptDisplay
+    let icon: Data?
+    let installInLabel: String
+    let destination: String
+    let versionLabel: String
+    let version: String
+    let caution: String
+    let accessDisclosure: String
+    let accessHeading: String
+    let access: [String]
+    let withholdLabel: String?
+    let withholds: Bool
+    let copiesLabel: String
+    let copies: ExtensionCopyDestinationList
+    let destinations: [ExtensionConsentDestination]?
+    let verifiedPackage: String?
 }
 
 struct ExtensionCopyDestinationList: Equatable, Sendable {
@@ -4581,6 +7115,10 @@ struct ExtensionInstallFailed: EngineEvent, ExtensionEvent, Equatable, Sendable 
     let reason: ExtensionInstallFailure
 }
 
+struct ExtensionInstallNeedsReview: Equatable, Sendable {
+    let installID: UUID
+}
+
 struct ExtensionInstallQuestion: Equatable, Sendable {
     var extensionID: String
     var name: String
@@ -4613,12 +7151,53 @@ struct ExtensionInstalled: EngineEvent, ExtensionEvent, Equatable, Sendable {
     let profileID: UUID
 }
 
+struct ExtensionMenuChoice: Equatable, Sendable {
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+    let action: ExtensionMenuAction
+}
+
 struct ExtensionNotChangeable: Equatable, Sendable {
     let extensionID: String
 
     var message: LocalizedStringResource {
         LocalizedStringResource("This extension is managed for you and can’t be changed.")
     }
+}
+
+struct ExtensionPopupStep: Equatable, Sendable {
+    let extensionID: String?
+    let closesPopup: Bool
+}
+
+struct ExtensionRemovalQuestion: Query, Equatable, Sendable {
+    typealias Answer = PromptSurface
+
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+}
+
+struct ExtensionReviewNotInWindow: Equatable, Sendable {
+    let installID: UUID
+    let windowID: UUID
+}
+
+struct ExtensionReviewPageMismatch: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ExtensionSidePanelOperation: Equatable, Sendable {
+    let opens: Bool
+    let closes: Bool
+}
+
+struct ExtensionSidePanelStep: Query, Equatable, Sendable {
+    typealias Answer = ExtensionSidePanelOperation
+
+    let request: SidePanelRequest
+    let isShowing: Bool
 }
 
 struct ExtensionsChanged: Equatable, Sendable {
@@ -4632,6 +7211,36 @@ struct ExtensionsListed: EngineEvent, ExtensionEvent, Equatable, Sendable {
 
 struct ExternalAddressVerdict: Equatable, Sendable {
     let accepted: Bool
+}
+
+struct ExternalApplicationButton: Equatable, Sendable {
+    let title: String
+    let choice: ExternalApplicationChoice
+    let isDefault: Bool
+    let answersEscape: Bool
+}
+
+struct ExternalApplicationHandoff: Query, Equatable, Sendable {
+    typealias Answer = ExternalApplicationPlan
+
+    let windowID: UUID
+    let pageID: UUID
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let destination: String
+    let choice: ExternalApplicationChoice?
+}
+
+struct ExternalApplicationPlan: Equatable, Sendable {
+    let opens: Bool
+    let prompt: ExternalApplicationPrompt?
+    let remember: DecideSitePermission?
+}
+
+struct ExternalApplicationPrompt: Equatable, Sendable {
+    let title: String
+    let detail: String
+    let buttons: [ExternalApplicationButton]
 }
 
 struct ExternalLinkPlacement: Equatable, Sendable {
@@ -4675,6 +7284,26 @@ struct FallbackTab: Query, Equatable, Sendable {
 
 struct FallbackTabIndex: Equatable, Sendable {
     let index: Int?
+}
+
+struct FaviconColors: Query, Equatable, Sendable {
+    typealias Answer = FaviconPalette
+
+    let rgbaPixels: Data
+    let width: Int
+    let height: Int
+    let siteTheme: TabIconAccent?
+}
+
+struct FaviconPalette: Equatable, Sendable {
+    let ring: TabIconAccent?
+    let prominent: [TabIconAccent]
+}
+
+struct FileDestinationPrompt: Equatable, Sendable {
+    let downloadID: UUID
+    let suggestedFilename: String
+    let asksWhereToSave: Bool
 }
 
 struct FileTabs: Intent, SessionIntent, Equatable, Sendable {
@@ -4744,6 +7373,16 @@ struct FilterListsChanged: CoreChange, Equatable, Sendable {
     let lists: FilterLists
 }
 
+struct FindBarCount: Equatable, Sendable {
+    let ordinal: Int
+    let total: Int
+}
+
+struct FindBarReading: Equatable, Sendable {
+    let status: FindBarStatus
+    let count: FindBarCount?
+}
+
 struct FindChromiumBrowsers: Query, Equatable, Sendable {
     typealias Answer = [ImportFoundBrowser]
 
@@ -4771,6 +7410,14 @@ struct FindInPage: PageRequest, Equatable, Sendable {
     let query: String
     let backwards: Bool
     let caseSensitive: Bool
+}
+
+struct FindNextInPage: Equatable, Sendable {
+    let pageID: UUID?
+}
+
+struct FindPreviousInPage: Equatable, Sendable {
+    let pageID: UUID?
 }
 
 struct FinishCloudMerge: Intent, CloudTransportIntent, Equatable, Sendable {
@@ -4822,6 +7469,23 @@ struct FolderAlreadyExists: Equatable, Sendable {
     let folderID: UUID
 }
 
+struct FolderAppearance: Equatable, Sendable {
+    var alwaysVisible: Bool
+    var showsTabCounts: Bool
+    var showsBorders: Bool
+    var iconOnly: Bool
+    var tintsTitle: Bool
+}
+
+struct FolderContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+}
+
 struct FolderCycle: Equatable, Sendable {
     let folderID: UUID
 }
@@ -4840,6 +7504,13 @@ struct FolderDepthLimitReached: Equatable, Sendable {
 
 struct FolderLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct FolderMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let action: FolderMenuAction
 }
 
 struct FolderState: Equatable, Sendable, Identifiable {
@@ -4862,6 +7533,7 @@ struct FolderState: Equatable, Sendable, Identifiable {
     let madeByTidy: Bool
     let displaySymbol: String
     let displayColor: BrandColor
+    let inkTone: SpaceTextTone
 
     /// The fields of a `FolderState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -4917,12 +7589,29 @@ struct FolderTabsAround: Intent, SessionIntent, Equatable, Sendable {
     let isGroup: Bool
 }
 
+struct FolderToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let destinationFolderID: UUID
+}
+
+struct FolderToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let destinationSpaceID: UUID
+}
+
 struct FoldersChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let updated: [FolderState]
     let removed: [UUID]
     let order: [UUID]?
+}
+
+struct FollowSpaceColorsEdit: Equatable, Sendable {
 }
 
 struct ForgetAgent: Intent, AgentIntent, Equatable, Sendable {
@@ -4937,10 +7626,14 @@ struct ForgetEngineRule: Intent, Equatable, Sendable {
     let origin: SiteOrigin
 }
 
-struct ForgetPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
-    let windowID: UUID
-    let row: PaletteRow.Seed
-    let spaceID: UUID?
+struct ForgetPalettePick: Intent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let destination: PaletteDestination?
+    let historyAddress: String?
+}
+
+struct ForgetSitePermissionChoice: Equatable, Sendable {
+    let recordID: UUID
 }
 
 struct FormField: Equatable, Sendable {
@@ -4999,6 +7692,13 @@ struct GoToHistoryEntry: Equatable, Sendable {
     let entryID: UUID
 }
 
+struct GroupAppearance: Equatable, Sendable {
+    var alwaysVisible: Bool
+    var showsTabCounts: Bool
+    var showsBorders: Bool
+    var tintsTitle: Bool
+}
+
 struct GroupHoldsOnlyTabs: Equatable, Sendable {
     let groupID: UUID
 }
@@ -5019,11 +7719,21 @@ struct GuideSpaceLocked: Equatable, Sendable {
     }
 }
 
+struct HarmonizedFill: Query, Equatable, Sendable {
+    typealias Answer = ColorFill
+
+    let fill: ColorFill
+    let crestPlacedSecond: Bool
+}
+
 struct HasSidePanel: PageRequest, Equatable, Sendable {
     typealias Answer = SidePanelScope
 
     let pageID: UUID
     let extensionID: String
+}
+
+struct HideCompactToolbar: Equatable, Sendable {
 }
 
 struct HidePage: PageRequest, Equatable, Sendable {
@@ -5050,6 +7760,11 @@ struct HistoryChanged: CoreChange, Equatable, Sendable {
     let order: [UUID]?
 }
 
+struct HistoryEntryChoice: Equatable, Sendable {
+    let pageID: UUID
+    let entryID: UUID
+}
+
 struct HistoryEntryState: Equatable, Sendable, Identifiable {
     var id: UUID
     var url: String
@@ -5059,6 +7774,16 @@ struct HistoryEntryState: Equatable, Sendable, Identifiable {
     var visitCount: Int
 }
 
+struct HistoryUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let title: String
+    let subtitle: String
+    let accessibilityLabel: String
+    let trailingSymbol: String
+    let historyEntry: HistoryEntryState
+}
+
 struct HoldPageRendering: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -5066,6 +7791,11 @@ struct HoldPageRendering: PageRequest, Equatable, Sendable {
     let held: Bool
     let width: Double
     let height: Double
+}
+
+struct HouseTilePaint: Equatable, Sendable {
+    let house: SpaceHouse
+    let paint: SpacePaint
 }
 
 struct HoverPage: PageRequest, Equatable, Sendable {
@@ -5084,15 +7814,12 @@ struct HttpAuthenticationChallengePlan: Query, Equatable, Sendable {
     let previousFailureCount: Int
     let hasStoredCredential: Bool
     let attemptedSameProtectionSpace: Bool
-    let proposedUsername: String?
-    let attemptedUsername: String?
 }
 
 struct HttpAuthenticationDecision: Equatable, Sendable {
     let usesStoredCredential: Bool
     let storedCredentialRejected: Bool
     let allowsSaving: Bool
-    let suggestedUsername: String?
 }
 
 struct HttpAuthenticationSaveDecision: Equatable, Sendable {
@@ -5106,8 +7833,7 @@ struct HttpAuthenticationSavePlan: Query, Equatable, Sendable {
     let allowsCredentialSaving: Bool
     let isSecureOrigin: Bool
     let userRequestedSave: Bool
-    let submittedUsername: String
-    let rejectedUsername: String?
+    let matchesRejectedAccount: Bool
 }
 
 struct IdentifyAgent: Intent, AgentIntent, Equatable, Sendable {
@@ -5337,6 +8063,22 @@ struct InstalledExtensionsChanged: CoreChange, Equatable, Sendable {
     let extensions: [InstalledExtension]
 }
 
+struct InstalledImportProfile: Equatable, Sendable, Identifiable {
+    let id: String
+    let name: String
+}
+
+struct InstalledImportProfiles: Query, Equatable, Sendable {
+    typealias Answer = [InstalledImportProfile]
+
+    let source: ImportSource
+}
+
+struct InstalledImportSources: Query, Equatable, Sendable {
+    typealias Answer = [ImportSource]
+
+}
+
 struct InteractionState: Equatable, Sendable {
     let state: Data?
 }
@@ -5376,6 +8118,10 @@ struct InvalidCredentialRecord: Equatable, Sendable {
 }
 
 struct InvalidCredentialUsername: Equatable, Sendable {
+}
+
+struct InvalidDownloadDestination: Equatable, Sendable {
+    let promptID: UUID
 }
 
 struct InvalidDownloadIdentity: Equatable, Sendable {
@@ -5502,6 +8248,12 @@ struct JoinSpace: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let groupSpaceID: UUID
+}
+
+struct JoinSpaceGroupChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let primaryID: UUID
 }
 
 struct JoinSplit: Intent, SessionIntent, Equatable, Sendable {
@@ -5678,6 +8430,22 @@ struct LegacySession: Equatable, Sendable {
     var journal: Data?
 }
 
+struct LimitPaletteSource: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let limit: Int
+}
+
+struct LinearDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let stops: [DrawnStop]
+    let degrees: Double
+    let straight: ColorFill
+}
+
 struct LinkActivation: EngineQuestion, Equatable, Sendable {
     typealias Answer = LinkNavigationAnswer
 
@@ -5793,12 +8561,75 @@ struct LocalDocumentPlacement: Equatable, Sendable {
     let opensWindow: Bool
 }
 
+struct LocalizedPaletteMatches: Query, Equatable, Sendable {
+    typealias Answer = PaletteFrame
+
+    let match: PaletteMatches
+    let aliases: PaletteTextAliases
+}
+
 struct LockAllSpaces: Intent, SpaceAccessIntent, Equatable, Sendable {
     let sceneWentInactive: Bool
 }
 
 struct LockSpace: Intent, SpaceAccessIntent, Equatable, Sendable {
     let spaceID: UUID
+}
+
+struct LockedSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+}
+
+struct LookChoices: Query, Equatable, Sendable {
+    typealias Answer = LookChoicesAnswer
+
+    let look: SpaceBranding
+}
+
+struct LookChoicesAnswer: Equatable, Sendable {
+    let wornHouse: SpaceHouse?
+    let wornPalette: SpacePalette?
+    let wornFinish: CrestFinishChoice?
+    let startingLook: SpaceBranding?
+    let crestFollowsSpace: Bool
+    let showsPattern: Bool
+    let crestLayers: [CrestLayerPaint]
+    let wornPattern: SpaceBannerPattern
+    let shapes: [CrestBackplate]
+    let fields: [CrestFieldDivision]
+    let bands: [CrestOrdinary]
+    let borders: [CrestTrim]
+    let arrangements: [CrestChargeLayout]
+    let startingCharge: CrestCharge?
+}
+
+struct LookPaint: Query, Equatable, Sendable {
+    typealias Answer = SpacePaint
+
+    let look: SpaceBranding
+}
+
+struct LookTiles: Query, Equatable, Sendable {
+    typealias Answer = LookTilesAnswer
+
+}
+
+struct LookTilesAnswer: Equatable, Sendable {
+    let houses: [HouseTilePaint]
+    let palettes: [PaletteTilePaint]
+}
+
+struct MainMenuBar: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID?
+    let pageFacts: CommandPageFacts?
+    let canCheckForUpdates: Bool
 }
 
 struct MediaSessionArbitration: Equatable, Sendable {
@@ -5877,6 +8708,53 @@ struct MediaSessionReport: Query, Equatable, Sendable {
     let nextOrdinal: UInt64
 }
 
+struct MenuActionRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let choice: MenuChoice
+    let isEnabled: Bool
+    let isDestructive: Bool
+    let keys: KeyCombination?
+    let isOptionAlternate: Bool
+}
+
+struct MenuAnswer: Equatable, Sendable {
+    let rows: [MenuRow]
+}
+
+struct MenuCommandChoice: Equatable, Sendable {
+    let command: ShortcutCommand
+}
+
+struct MenuNoteRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+}
+
+struct MenuSectionHeaderRow: Equatable, Sendable {
+    let title: String
+}
+
+struct MenuSeparatorRow: Equatable, Sendable {
+}
+
+struct MenuSubmenuRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let items: [MenuRow]
+    let isEnabled: Bool
+}
+
+struct MenuToggleRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let choice: MenuChoice
+    let isChecked: Bool
+    let isEnabled: Bool
+    let keys: KeyCombination?
+    let isOptionAlternate: Bool
+}
+
 struct MergeCloudSnapshot: Intent, CloudSyncIntent, Equatable, Sendable {
     let records: [SyncRecord]
 }
@@ -5938,6 +8816,12 @@ struct MovePageToWindow: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let windowID: UUID
+}
+
+struct MovePaletteSection: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let index: Int
 }
 
 struct MovePinnedExtension: Intent, ExtensionIntent, Equatable, Sendable {
@@ -6050,6 +8934,14 @@ struct NavigationFinished: EngineEvent, PageEvent, Equatable, Sendable {
     let title: String
 }
 
+struct NavigationHistoryMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID
+    let pageID: UUID
+    let direction: HistoryMenuDirection
+}
+
 struct NavigationRecorded: CoreChange, Equatable, Sendable {
     let pageID: UUID
     let workspaceID: UUID
@@ -6062,6 +8954,14 @@ struct NavigationStarted: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let sameDocument: Bool
+}
+
+struct NextExtensionPopup: Query, Equatable, Sendable {
+    typealias Answer = ExtensionPopupStep
+
+    let pinned: [ExtensionAction]
+    let page: [ExtensionAction]
+    let showing: String?
 }
 
 struct NoArchivedTabs: Equatable, Sendable {
@@ -6160,6 +9060,18 @@ struct NotificationRequestAnswer: Equatable, Sendable {
 struct NotifyCloudLocalChanges: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct NowPlayingWidgetCard: Equatable, Sendable {
+    let pageID: UUID
+    let document: String
+    let ownerTitle: String
+    let title: String
+    let detail: String
+    let ownerLabel: String
+    let mediaLabel: String
+    let mute: SidebarWidgetAction?
+    let transport: [SidebarWidgetAction]
+}
+
 struct NumberedSelection: Equatable, Sendable {
     let command: ShortcutCommand
     let target: NumberedSelectionTarget
@@ -6198,6 +9110,11 @@ struct ObservePageActivity: PageRequest, Equatable, Sendable {
     let observing: Bool
 }
 
+struct OfferClearUndo: Equatable, Sendable {
+    let spaceID: UUID
+    let clearID: UUID
+}
+
 struct OfferImportSources: Intent, SetupFlowIntent, Equatable, Sendable {
     let installed: [ImportSource]
 }
@@ -6218,6 +9135,8 @@ struct OfferedWindowAdopted: CoreChange, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let url: String
+    let sourceIsQuickWindow: Bool
+    let shellWindowID: UUID?
 }
 
 struct OneTimeCode: Query, Equatable, Sendable {
@@ -6265,9 +9184,42 @@ struct OpenAddress: Intent, SessionIntent, Equatable, Sendable {
     let placesAsNewTab: Bool
 }
 
+struct OpenBlankWindow: Equatable, Sendable {
+    let spaceID: UUID?
+}
+
+struct OpenBorrowedWindow: Intent, Equatable, Sendable {
+    let windowID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let profileID: UUID
+}
+
 struct OpenCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let recordSchema: Int
     let legacy: Data?
+}
+
+struct OpenDownloadFile: Equatable, Sendable {
+    let downloadID: UUID
+}
+
+struct OpenDueReleaseNotes: Intent, WindowIntent, Equatable, Sendable {
+    let windowID: UUID
+    let channel: String?
+}
+
+struct OpenExtensionSidePanel: Equatable, Sendable {
+    let spaceID: UUID
+    let extensionID: String
+}
+
+struct OpenGettingStarted: Equatable, Sendable {
+}
+
+struct OpenInEngineChoice: Equatable, Sendable {
+    let pageID: UUID
+    let engine: EngineKind
 }
 
 struct OpenInspector: PageRequest, Equatable, Sendable {
@@ -6275,6 +9227,11 @@ struct OpenInspector: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let panel: InspectorPanel?
+}
+
+struct OpenLinkInPeek: Equatable, Sendable {
+    let pageID: UUID
+    let url: String
 }
 
 struct OpenLinkInSplit: Intent, SessionIntent, Equatable, Sendable {
@@ -6288,6 +9245,24 @@ struct OpenLinkInSplit: Intent, SessionIntent, Equatable, Sendable {
     let address: String
 }
 
+struct OpenLocalFile: Equatable, Sendable {
+}
+
+struct OpenLocationPalette: Equatable, Sendable {
+    let initialAddress: String?
+}
+
+struct OpenNewTabPalette: Equatable, Sendable {
+}
+
+struct OpenNextExtension: Equatable, Sendable {
+}
+
+struct OpenNormalWindow: Equatable, Sendable {
+    let spaceID: UUID?
+    let initialURL: String?
+}
+
 struct OpenPage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let workspaceID: UUID
@@ -6296,6 +9271,41 @@ struct OpenPage: Intent, PageIntent, Equatable, Sendable {
     let windowID: UUID
     let transient: TransientPresentation?
     let openerPageID: UUID?
+}
+
+struct OpenPrivateWindow: Equatable, Sendable {
+    let initialURL: String?
+}
+
+struct OpenPrivateWindowWorkspace: Intent, Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct OpenQuickWindow: Equatable, Sendable {
+    let spaceID: UUID?
+    let initialURL: String?
+}
+
+struct OpenQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
+    let shellWindowID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let windowID: UUID?
+}
+
+struct OpenSettings: Equatable, Sendable {
+}
+
+struct OpenSetup: Intent, Equatable, Sendable {
+    let entry: SetupEntry
+}
+
+struct OpenSpaceAppearance: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct OpenSupportLink: Intent, Equatable, Sendable {
+    let link: SupportLink
 }
 
 struct OpenTab: Intent, SessionIntent, Equatable, Sendable {
@@ -6309,6 +9319,10 @@ struct OpenTab: Intent, SessionIntent, Equatable, Sendable {
     let shows: Bool
     let placesAsNewTab: Bool
     let savesInSavedFolder: Bool
+}
+
+struct OpenWebLink: Equatable, Sendable {
+    let url: String
 }
 
 struct OpenWindow: Intent, WindowIntent, Equatable, Sendable {
@@ -6402,6 +9416,29 @@ struct PageConsoleMessage: Equatable, Sendable {
     let source: String?
     let line: Int
     let at: Date
+}
+
+struct PageContentMenu: Query, Equatable, Sendable {
+    typealias Answer = PageContentMenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID
+    let linkURL: String?
+    let selectionText: String?
+    let isMainFrame: Bool
+}
+
+struct PageContentMenuAnswer: Equatable, Sendable {
+    let leading: [MenuRow]
+    let trailing: [MenuRow]
+    let leadsWithNewTab: Bool
+}
+
+struct PageContentMenuChoice: Equatable, Sendable {
+    let pageID: UUID
+    let linkURL: String?
+    let selectionText: String?
+    let action: PageContentMenuAction
 }
 
 struct PageContentPainted: Equatable, Sendable {
@@ -6531,6 +9568,12 @@ struct PageKey: Equatable, Sendable {
     var text: String?
 }
 
+struct PageLinkToSpaceChoice: Equatable, Sendable {
+    let pageID: UUID
+    let linkURL: String
+    let spaceID: UUID
+}
+
 struct PageLiveState: Equatable, Sendable {
     static let blank = PageLiveState(
         url: nil,
@@ -6542,7 +9585,8 @@ struct PageLiveState: Equatable, Sendable {
         security: PageSecurity.none,
         failure: nil,
         media: [],
-        address: nil
+        address: nil,
+        displayAddress: nil
     )
 
     let url: String?
@@ -6555,6 +9599,7 @@ struct PageLiveState: Equatable, Sendable {
     let failure: PageFailure?
     let media: PageMediaActivity
     let address: String?
+    let displayAddress: AddressLines?
 }
 
 struct PageLoadProgressed: Equatable, Sendable {
@@ -6565,6 +9610,11 @@ struct PageLoadProgressed: Equatable, Sendable {
 struct PageLoadingChanged: Equatable, Sendable {
     let pageID: UUID
     let isLoading: Bool
+}
+
+struct PageLoadingPresented: Equatable, Sendable {
+    let waitsForPaint: Bool
+    let revealsDocument: Bool
 }
 
 struct PageMatch: Equatable, Sendable {
@@ -6728,6 +9778,13 @@ struct PageSecurityFacts: Equatable, Sendable {
     var errorPage: Bool
 }
 
+struct PageSiteControls: Query, Equatable, Sendable {
+    typealias Answer = SiteControlsContent
+
+    let pageID: UUID
+    let hasCertificate: Bool
+}
+
 struct PageSnapshot: Equatable, Sendable {
     static let blank = PageSnapshot(
         url: nil,
@@ -6762,6 +9819,8 @@ struct PageState: Equatable, Sendable, Identifiable {
     let engine: EngineKind
     let phase: PagePhase
     let live: PageLiveState
+    let siteControlDocument: SiteControlDocument?
+    let windowID: UUID?
 }
 
 struct PageStateChanged: EngineEvent, PageEvent, Equatable, Sendable {
@@ -6792,35 +9851,78 @@ struct PageViewUnavailable: Equatable, Sendable {
     let pageID: UUID
 }
 
-struct PaletteAnswer: Equatable, Sendable {
-    let groups: [PaletteGroup]
-    let completion: AddressCompletion?
-    let suggestionAddress: String?
-    let offeredSearch: SearchOffer?
-    let offeredScope: PaletteScope?
-    let matchingProviders: [SearchProvider]
-    let entry: PaletteEntry?
+struct PageZoomTarget: Equatable, Sendable {
+    let factor: Double?
 }
 
-struct PaletteCommand: Equatable, Sendable {
+struct PaletteAcceptMove: Equatable, Sendable {
+}
+
+struct PaletteAddressTarget: Equatable, Sendable {
+    let address: String
+    let httpFallback: String?
+}
+
+struct PaletteArchiveTarget: Equatable, Sendable {
+    let tabID: UUID
+}
+
+struct PaletteCommandAlias: Equatable, Sendable {
     var command: ShortcutCommand
     var title: String
     var sectionTitle: String
 }
 
-struct PaletteEntry: Equatable, Sendable {
-    let provider: SearchProvider?
-    let scope: PaletteScope?
+struct PaletteCommandMove: Equatable, Sendable {
+    let command: ShortcutCommand
+    let remember: RememberPalettePick?
+}
+
+struct PaletteCommitMove: Equatable, Sendable {
+    let commit: CommitPalettePick
+}
+
+struct PaletteCopyMove: Equatable, Sendable {
     let text: String
+}
+
+struct PaletteDestination: Equatable, Sendable {
+    var kind: PaletteDestinationKind
+    var value: String
+}
+
+struct PaletteEdit: Equatable, Sendable {
+    let palette: SpacePalette
+}
+
+struct PaletteFieldText: Equatable, Sendable {
+    let placeholder: String
+    let leaveSearchTitle: String?
+    let leaveSearchLabel: String?
+}
+
+struct PaletteFrame: Equatable, Sendable {
+    let groups: [PaletteRankedGroup]
+    let continuation: AddressContinuation?
+    let tab: PaletteTabChoices
+    let providerChips: [PaletteProviderChip]
+    let entry: PaletteMove?
+    let suggestionAddress: String?
+    let field: PaletteFieldText
 }
 
 struct PaletteGradients: Equatable, Sendable {
     var slots: [BrandGradient]
 }
 
-struct PaletteGroup: Equatable, Sendable {
-    let section: PaletteSection
-    let rows: [PaletteRow]
+struct PaletteHistoryUnavailable: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct PaletteKeyChoice: Equatable, Sendable {
+    let modifiers: ShortcutModifiers
+    let opening: PaletteOpening
+    let move: PaletteMove
 }
 
 struct PaletteLimiting: Query, Equatable, Sendable {
@@ -6831,12 +9933,51 @@ struct PaletteLimiting: Query, Equatable, Sendable {
     let limit: Int
 }
 
+struct PaletteMatches: Query, Equatable, Sendable {
+    typealias Answer = PaletteFrame
+
+    let origin: PaletteOrigin
+    let text: String
+    let narrowing: PaletteNarrowing
+    let allowsCompletion: Bool
+    let pasteboard: String?
+    let remote: PaletteRemoteReply?
+    let pageFacts: CommandPageFacts?
+}
+
+struct PaletteNativeOpenMove: Equatable, Sendable {
+    let origin: PaletteOrigin
+    let address: String
+    let opening: PaletteOpening
+    let remember: RememberPalettePick?
+    let httpFallback: String?
+}
+
+struct PaletteNextMove: Equatable, Sendable {
+}
+
 struct PaletteOffering: Query, Equatable, Sendable {
     typealias Answer = PalettePreferences
 
     let preferences: PalettePreferences
     let source: PaletteSource
     let isEnabled: Bool
+}
+
+struct PaletteOpeningUnavailable: Equatable, Sendable {
+    let opening: PaletteOpening
+}
+
+struct PaletteOrigin: Equatable, Sendable {
+    var windowID: UUID
+    var spaceID: UUID
+    var tabID: UUID?
+    var pageID: UUID?
+    var surface: PaletteSurface
+}
+
+struct PaletteParsedSuggestions: Equatable, Sendable {
+    let suggestions: [String]
 }
 
 struct PalettePreferences: Equatable, Sendable {
@@ -6880,6 +10021,47 @@ struct PalettePreferences: Equatable, Sendable {
     var prefersSitesOverSearch: Bool
 }
 
+struct PaletteProviderChip: Equatable, Sendable {
+    let provider: SearchProvider
+    let title: String
+    let enter: PaletteProviderMove
+}
+
+struct PaletteProviderFilter: Equatable, Sendable {
+    let name: String
+}
+
+struct PaletteProviderMove: Equatable, Sendable {
+    let provider: SearchProvider
+    let text: String
+    let tabHint: String
+    let field: PaletteFieldText
+}
+
+struct PaletteProviderUnavailable: Equatable, Sendable {
+    let name: String
+}
+
+struct PaletteRankedGroup: Equatable, Sendable {
+    let section: PaletteSection
+    let rows: [PaletteRankedRow]
+}
+
+struct PaletteRankedRow: Equatable, Sendable, Identifiable {
+    let id: String
+    let row: PaletteRow
+    let primary: PaletteKeyChoice
+    let alternates: [PaletteKeyChoice]
+    let forget: ForgetPalettePick?
+    let isProminent: Bool
+    let showsCategory: Bool
+}
+
+struct PaletteRemoteReply: Equatable, Sendable {
+    var address: String
+    var suggestions: [String]
+}
+
 struct PaletteRow: Equatable, Sendable {
     let kind: PaletteRowKind
     let title: String
@@ -6895,45 +10077,17 @@ struct PaletteRow: Equatable, Sendable {
     let reason: PaletteReason?
     let iconTabIDs: [UUID]
     let httpFallback: String?
+}
 
-    /// The fields of a `PaletteRow` alone, as a platform builds one to send. The
-    /// core resolves the rest when it reads it.
-    struct Seed: Equatable, Sendable {
-        var kind: PaletteRowKind
-        var title: String
-        var subtitle: String
-        var symbol: String
-        var subjectID: UUID?
-        var tabID: UUID?
-        var address: String?
-        var command: ShortcutCommand?
-        var provider: SearchProvider.Seed?
-        var settingsPage: String?
-        var scope: PaletteScope?
-        var reason: PaletteReason?
-        var iconTabIDs: [UUID]
-        var httpFallback: String?
-    }
+struct PaletteScopeFilter: Equatable, Sendable {
+    let scope: PaletteScope
+}
 
-    /// The record's fields alone, as a platform sends it back.
-    var seed: Seed {
-        Seed(
-            kind: kind,
-            title: title,
-            subtitle: subtitle,
-            symbol: symbol,
-            subjectID: subjectID,
-            tabID: tabID,
-            address: address,
-            command: command,
-            provider: provider?.seed,
-            settingsPage: settingsPage,
-            scope: scope,
-            reason: reason,
-            iconTabIDs: iconTabIDs,
-            httpFallback: httpFallback
-        )
-    }
+struct PaletteScopeMove: Equatable, Sendable {
+    let scope: PaletteScope
+    let text: String
+    let accessibleTitle: String
+    let field: PaletteFieldText
 }
 
 struct PaletteSectionMove: Query, Equatable, Sendable {
@@ -6950,10 +10104,19 @@ struct PaletteSectionOrder: Query, Equatable, Sendable {
     let preferences: PalettePreferences
 }
 
-struct PaletteSettingsPage: Equatable, Sendable {
-    var name: String
+struct PaletteSettingsAlias: Equatable, Sendable {
+    var destination: SettingsDestination
     var title: String
     var terms: String
+}
+
+struct PaletteSettingsMove: Equatable, Sendable {
+    let destination: SettingsDestination
+    let remember: RememberPalettePick?
+}
+
+struct PaletteSourceChanged: Equatable, Sendable {
+    let windowID: UUID
 }
 
 struct PaletteSourceChoice: Equatable, Sendable {
@@ -6962,25 +10125,56 @@ struct PaletteSourceChoice: Equatable, Sendable {
     var limit: Int?
 }
 
-struct PaletteSuggestions: Query, Equatable, Sendable {
-    typealias Answer = PaletteAnswer
+struct PaletteSpaceMove: Equatable, Sendable {
+    let spaceID: UUID
+    let commit: CommitPalettePick
+}
 
-    let windowID: UUID
-    let text: String
-    let commands: [PaletteCommand]
-    let settingsPages: [PaletteSettingsPage]
-    let remote: [String]
-    let provider: SearchProvider.Seed?
-    let scope: PaletteScope?
-    let allowsCompletion: Bool
-    let pasteboard: String?
-    let spaceID: UUID?
+struct PaletteSpaceTarget: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct PaletteTabChoices: Equatable, Sendable {
+    let withCompletion: PaletteMove
+    let withoutCompletion: PaletteMove
+    let awayFromEnd: PaletteMove
+}
+
+struct PaletteTabTarget: Equatable, Sendable {
+    let tabID: UUID
+}
+
+struct PaletteTextAliases: Equatable, Sendable {
+    var commands: [PaletteCommandAlias]
+    var settings: [PaletteSettingsAlias]
+}
+
+struct PaletteTilePaint: Equatable, Sendable {
+    let palette: SpacePalette
+    let background: DrawnFill
+    let accent: DrawnFill
+}
+
+struct PaletteUnfiltered: Equatable, Sendable {
+}
+
+struct PanelPermissionReading: Equatable, Sendable {
+    let permission: SitePermission
+    let selection: String
+    let accessibilityTitle: String
+    let menu: SiteControlsPermissionMenu
 }
 
 struct ParseCodeSetup: Query, Equatable, Sendable {
     typealias Answer = ParsedCodeSetup
 
     let text: String
+}
+
+struct ParseOpenSearchSuggestions: Query, Equatable, Sendable {
+    typealias Answer = PaletteParsedSuggestions
+
+    let body: Data
 }
 
 struct ParsedCodeSetup: Equatable, Sendable {
@@ -7034,6 +10228,17 @@ struct PauseEngineDownload: Equatable, Sendable {
     let downloadID: String
 }
 
+struct PeekDestinationChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+}
+
+struct PeekDestinationMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+}
+
 struct PeekRequested: Equatable, Sendable {
     let pageID: UUID
     let url: String
@@ -7059,12 +10264,33 @@ struct PendingUploads: Query, Equatable, Sendable {
 
 }
 
+struct PerformCommand: Intent, Equatable, Sendable {
+    let command: ShortcutCommand
+    let context: CommandContext
+}
+
 struct PerformMediaAction: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
     let document: String
     let action: MediaSessionAction
+}
+
+struct PerformPracticeAction: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let action: PracticeAction
+}
+
+struct PerformSiteControlAction: Intent, Equatable, Sendable {
+    let action: SiteControlAction
+    let context: CommandContext
+    let target: SiteControlTarget?
+}
+
+struct PerformStandardMenuAction: Equatable, Sendable {
+    let action: StandardMenuAction
 }
 
 struct PermissionAsked: CoreChange, Equatable, Sendable {
@@ -7091,6 +10317,43 @@ struct PersistentWorkspaceRequired: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Open a regular window to do this.")
     }
+}
+
+struct PickFolderColor: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct PickFolderIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct PickSplitGroupColor: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct PickSplitGroupIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct PickTabIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
+}
+
+struct PictureInPictureCandidates: Equatable, Sendable {
+    let pageIDs: [UUID]
+    let includesMuted: Bool
+}
+
+struct PictureInPictureOnTabDeparture: Query, Equatable, Sendable {
+    typealias Answer = PictureInPictureCandidates
+
+    let windowID: UUID
+    let pageIDs: [UUID]
 }
 
 struct PictureInPictureReturned: EngineEvent, PageEvent, Equatable, Sendable {
@@ -7135,14 +10398,55 @@ struct PlaceImportTab: Intent, SetupFlowIntent, Equatable, Sendable {
     let placement: TabPlacement
 }
 
+struct PlaceSidebarLift: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destination: SidebarLandingPlace
+}
+
 struct PlaceSiteControlTopAction: Intent, DevicePreferenceIntent, Equatable, Sendable {
     let action: SiteControlAction
     let slot: Int
 }
 
+struct PlatformActionRequested: CoreChange, Sendable {
+    let windowID: UUID?
+    let action: PlatformAction
+}
+
 struct PopupBlocked: Equatable, Sendable {
     let pageID: UUID
     let pageURL: String
+}
+
+struct PopupPresentation: Query, Equatable, Sendable {
+    typealias Answer = BlockedPopupNotice
+
+    let status: BlockedPopupStatus
+    let origin: SiteOrigin
+}
+
+struct PracticeLessonProgress: Equatable, Sendable {
+    let completed: [GuideLesson]
+}
+
+struct PracticeLessons: Query, Equatable, Sendable {
+    typealias Answer = PracticeLessonProgress
+
+    let workspaceID: UUID
+}
+
+struct PrepareSidebarLift: Query, Equatable, Sendable {
+    typealias Answer = PreparedSidebarLift
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pressedRowID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
 }
 
 struct PrepareToClosePages: Intent, CloseIntent, Equatable, Sendable {
@@ -7159,6 +10463,30 @@ struct PrepareToQuit: Intent, CloseIntent, Equatable, Sendable {
     let requestID: UUID
 }
 
+struct PreparedCopiedLink: Query, Equatable, Sendable {
+    typealias Answer = CopiedLink
+
+    let url: String
+    let title: String?
+}
+
+struct PreparedPagePrompt: Query, Equatable, Sendable {
+    typealias Answer = PromptSurface
+
+    let pageID: UUID
+    let promptID: UUID
+}
+
+struct PreparedSidebarLift: Equatable, Sendable {
+    let picks: SelectedTabs
+    let releasedPinIDs: [UUID]
+    let targets: DropTargetList
+}
+
+struct PresentFindInPage: Equatable, Sendable {
+    let pageID: UUID?
+}
+
 struct PresentPage: Query, Equatable, Sendable {
     typealias Answer = PagePresented
 
@@ -7167,6 +10495,24 @@ struct PresentPage: Query, Equatable, Sendable {
     let hasNavigationFailure: Bool
     let hasProcessFailure: Bool
     let restoresUnloaded: Bool
+}
+
+struct PresentPageLoading: Query, Equatable, Sendable {
+    typealias Answer = PageLoadingPresented
+
+    let isPresented: Bool
+    let hasFailure: Bool
+    let hasCommittedDocument: Bool
+    let hasPainted: Bool
+    let isLoading: Bool
+    let hasPendingNavigation: Bool
+}
+
+struct PresentSamplePeek: Equatable, Sendable {
+}
+
+struct PresentSetup: Equatable, Sendable {
+    let entry: SetupEntry
 }
 
 struct PressKeyInPage: PageRequest, Equatable, Sendable {
@@ -7192,6 +10538,10 @@ struct PrimaryCannotSeparate: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Only a Sub-Space can be separated.")
     }
+}
+
+struct PrintHostPage: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct PrivateSpaceCannotLock: Equatable, Sendable {
@@ -7249,6 +10599,10 @@ struct ProfileReleased: Equatable, Sendable {
     let profileID: UUID
 }
 
+struct PromotePeekToSpace: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct PromoteTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -7257,11 +10611,65 @@ struct PromoteTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let placement: TabPlacement
 }
 
+struct PromptAction: Sendable {
+    let title: String
+    let accessibilityTitle: String?
+    let isDestructive: Bool
+    let isDefault: Bool
+    let answersEscape: Bool
+    let move: PromptMove
+    let isProminent: Bool
+}
+
 struct PromptAnswerMismatch: Equatable, Sendable {
     let promptID: UUID
 }
 
+struct PromptAnswerNeedsWindow: Equatable, Sendable {
+    let promptID: UUID
+}
+
+struct PromptCommitMove: Sendable {
+    let intent: any Intent
+}
+
+struct PromptDismissMove: Equatable, Sendable {
+}
+
+struct PromptDisplay: Sendable {
+    let title: String
+    let paragraphs: [String]
+    let actions: [PromptAction]
+    let warns: Bool
+}
+
+struct PromptNotInWindow: Equatable, Sendable {
+    let promptID: UUID
+    let windowID: UUID
+}
+
 struct PromptSettled: CoreChange, Equatable, Sendable {
+    let promptID: UUID
+}
+
+struct PromptSubmitConsentMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+}
+
+struct PromptSubmitPermissionMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+    let grants: Bool
+}
+
+struct PromptSubmitSignInMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+}
+
+struct PromptSubmitTextMove: Equatable, Sendable {
+    let windowID: UUID
     let promptID: UUID
 }
 
@@ -7272,6 +10680,17 @@ struct PromptWithdrawn: EngineEvent, PromptEvent, Equatable, Sendable {
 struct ProtectedMediaUnavailable: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
     let keySystem: KeySystem
+}
+
+struct ProtectedMediaUnplayable: CoreChange, Equatable, Sendable {
+    let pageID: UUID
+    let keySystem: KeySystem
+}
+
+struct ProtectedSpaceExportUnavailable: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Crest can’t export browser data or bookmarks while a Space is protected.")
+    }
 }
 
 struct PutAwayTabs: Intent, SessionIntent, Equatable, Sendable {
@@ -7287,6 +10706,15 @@ struct QuitWithDownloadsAsked: CoreChange, Equatable, Sendable {
     let liveDownloads: Int
 }
 
+struct RadialDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let stops: [DrawnStop]
+    let straight: ColorFill
+}
+
 struct ReadArchive: Query, Equatable, Sendable {
     typealias Answer = ImportedSpaces
 
@@ -7298,6 +10726,13 @@ struct ReadImport: Query, Equatable, Sendable {
 
     let source: ImportSource
     let profiles: [ImportProfile]
+}
+
+struct ReadInstalledImport: Query, Equatable, Sendable {
+    typealias Answer = ImportedSpaces
+
+    let source: ImportSource
+    let profileID: String
 }
 
 struct ReadPageConsole: PageRequest, Equatable, Sendable {
@@ -7325,6 +10760,24 @@ struct ReadWebsiteData: Intent, Equatable, Sendable {
     let profileID: UUID
     let ephemeral: Bool
     let host: String?
+}
+
+struct ReaderModeBridge: Query, Equatable, Sendable {
+    typealias Answer = ReaderModeSteps
+
+}
+
+struct ReaderModeStep: Equatable, Sendable {
+    let pending: ReaderModeState
+    let success: ReaderModeState
+    let failure: ReaderModeState
+    let failureMessage: String?
+}
+
+struct ReaderModeSteps: Equatable, Sendable {
+    let probe: ReaderModeStep
+    let show: ReaderModeStep
+    let hide: ReaderModeStep
 }
 
 struct ReassignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
@@ -7359,13 +10812,6 @@ struct RecordDownloadTransfer: Intent, DownloadIntent, Equatable, Sendable {
     let progress: Double
 }
 
-struct RecordPaletteChoice: Intent, PaletteIntent, Equatable, Sendable {
-    let windowID: UUID
-    let text: String
-    let row: PaletteRow.Seed
-    let spaceID: UUID?
-}
-
 struct RecordsToUpload: Query, Equatable, Sendable {
     typealias Answer = UploadBatch
 
@@ -7380,7 +10826,14 @@ struct RecoveryCheckpointUnusable: Equatable, Sendable {
     let reason: StorageFailure
 }
 
+struct RefreshExtensionActions: Equatable, Sendable {
+}
+
 struct RefreshFilterLists: Intent, Equatable, Sendable {
+}
+
+struct RefreshHostPageIcon: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct RefreshPageIcon: PageRequest, Equatable, Sendable {
@@ -7409,9 +10862,31 @@ struct ReleaseNotesDue: CoreChange, Equatable, Sendable {
     let version: String
 }
 
+struct ReleaseNotesPage: Query, Equatable, Sendable {
+    typealias Answer = String
+
+    let platform: DevicePlatform
+    let version: String
+    let channel: String?
+}
+
 struct ReleasePage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let keepsState: Bool
+}
+
+struct ReleaseQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let shellWindowID: UUID
+    let archives: Bool
+}
+
+struct ReloadHostPage: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ReloadHostPageFromOrigin: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ReloadPage: PageRequest, Equatable, Sendable {
@@ -7419,6 +10894,13 @@ struct ReloadPage: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let bypassesCache: Bool
+}
+
+struct RememberPalettePick: Intent, PaletteIntent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let text: String
+    let destination: PaletteDestination
+    let address: String?
 }
 
 struct RememberQuickWindowSpace: Intent, LinkIntent, Equatable, Sendable {
@@ -7532,8 +11014,22 @@ struct RequestCloudPull: Intent, CloudSyncControlIntent, Equatable, Sendable {
 struct RequestCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct ReselectSidebarItems: Equatable, Sendable {
+    let spaceID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
+    let expectedRevision: Int?
+}
+
 struct ResetCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let overwritesCloud: Bool
+}
+
+struct ResetDeviceAppearance: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+}
+
+struct ResetLookAndFeelGroup: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let group: LookAndFeelGroup
 }
 
 struct ResetPageScale: PageRequest, Equatable, Sendable {
@@ -7572,6 +11068,7 @@ struct ResizeSplitColumns: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let groupID: UUID
     let shares: [Double]
+    let expectedMembers: [UUID]?
 }
 
 struct ResolveAddress: Query, Equatable, Sendable {
@@ -7616,9 +11113,16 @@ struct RestoreInteractionState: PageRequest, Equatable, Sendable {
     let expectedURL: String
 }
 
+struct RestorePaletteSectionOrder: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+}
+
 struct RestoreSearchCatalog: Intent, SearchCatalogIntent, Equatable, Sendable {
     let language: String?
     let region: String?
+}
+
+struct RestoreSpaceIconDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
 }
 
 struct RestoreTabHistory: Intent, PageIntent, Equatable, Sendable {
@@ -7626,6 +11130,14 @@ struct RestoreTabHistory: Intent, PageIntent, Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let archive: Data
+}
+
+struct RestoreTabPage: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let windowID: UUID
 }
 
 struct ResumeDownload: Intent, DownloadIntent, Equatable, Sendable {
@@ -7640,10 +11152,18 @@ struct ResumeEngineDownload: Equatable, Sendable {
 struct RetryCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct RetryPageCreation: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct ReturnToSavedAddress: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let tabID: UUID
+}
+
+struct RevealDownloadInFolder: Equatable, Sendable {
+    let downloadID: UUID
 }
 
 struct ReviewImport: Intent, SetupFlowIntent, Equatable, Sendable {
@@ -7666,6 +11186,22 @@ struct RouteLocalDocument: Query, Equatable, Sendable {
     typealias Answer = LocalDocumentPlacement
 
     let windowIDs: [UUID]
+}
+
+struct RoutedExtensionReview: Sendable {
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let install: ExtensionInstallState
+    let display: PromptDisplay
+}
+
+struct RoutedPrompt: Sendable {
+    let promptID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let surface: PromptSurface
 }
 
 struct SamePage: Query, Equatable, Sendable {
@@ -7691,6 +11227,15 @@ struct SaveInteractionState: PageRequest, Equatable, Sendable {
     typealias Answer = InteractionState
 
     let pageID: UUID
+}
+
+struct SavePageAsWebArchive: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct SavePortraitCapture: Equatable, Sendable {
+    let pageID: UUID
+    let width: Double
 }
 
 struct SaveSearchProvider: Intent, SearchCatalogIntent, Equatable, Sendable {
@@ -7751,6 +11296,11 @@ struct ScriptDialogQuestion: Equatable, Sendable {
     var sourceURL: String
 }
 
+struct ScriptTextPrompt: Sendable {
+    let display: PromptDisplay
+    let defaultText: String
+}
+
 struct ScrollPage: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -7796,11 +11346,6 @@ struct SearchLocaleCode: Equatable, Sendable {
     let code: String
     let locale: String
     let alsoServes: [String]
-}
-
-struct SearchOffer: Equatable, Sendable {
-    let provider: SearchProvider
-    let beatsCompletion: Bool
 }
 
 struct SearchOptionSetting: Equatable, Sendable {
@@ -7878,8 +11423,17 @@ struct SecureOriginVerdict: Equatable, Sendable {
     let allowed: Bool
 }
 
+struct SelectAllSidebarItems: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct SelectDefaultEngine: Intent, Equatable, Sendable {
     let engine: EngineKind?
+}
+
+struct SelectDeveloperViewport: Equatable, Sendable {
+    let pageID: UUID
+    let preset: DeveloperViewportPreset
 }
 
 struct SelectedRoot: Equatable, Sendable, Identifiable {
@@ -7907,10 +11461,27 @@ struct SelectionChanged: Equatable, Sendable {
     }
 }
 
+struct SelectionContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
+}
+
 struct SelectionHoldsFolders: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Move selected folders into saved or current tabs, or another folder. Use a folder’s own menu for other folder actions.")
     }
+}
+
+struct SelectionMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let action: SelectionMenuAction
 }
 
 struct SelectionPreview: Query, Equatable, Sendable {
@@ -7933,6 +11504,20 @@ struct SelectionSearch: Query, Equatable, Sendable {
 struct SelectionSearchAnswer: Equatable, Sendable {
     let url: String?
     let engineTitle: String
+}
+
+struct SelectionToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let folderID: UUID
+}
+
+struct SelectionToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destinationSpaceID: UUID
 }
 
 struct SendPermission: Equatable, Sendable {
@@ -8032,9 +11617,34 @@ struct SetAgents: Intent, AgentIntent, Equatable, Sendable {
     let isOn: Bool
 }
 
+struct SetAppPreferenceSwitch: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let choice: AppPreferenceSwitch
+    let isOn: Bool
+}
+
 struct SetAppPreferences: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let preferences: AppPreferences
+}
+
+struct SetAppearanceAccent: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let value: BrandColor?
+}
+
+struct SetAppearanceColor: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let color: AppearanceColor
+    let value: BrandColor?
+}
+
+struct SetAppearanceNumber: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let number: AppearanceNumber
+    let value: Double
+}
+
+struct SetAppearanceSwitch: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let choice: AppearanceSwitch
+    let isOn: Bool
 }
 
 struct SetBackgroundPageActivity: Intent, DevicePreferenceIntent, Equatable, Sendable {
@@ -8126,6 +11736,17 @@ struct SetLinkBehavior: Intent, LinkIntent, Equatable, Sendable {
     let isOn: Bool
 }
 
+struct SetPageBlocking: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+    let blocks: Bool
+}
+
+struct SetPaletteSourceOffered: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let isOffered: Bool
+}
+
 struct SetPrivateSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
     let provider: SearchProvider.Seed
 }
@@ -8154,6 +11775,11 @@ struct SetSeparatePinnedTabs: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let separates: Bool
+}
+
+struct SetSettingsNumber: Intent, Equatable, Sendable {
+    let target: SettingsNumberTarget
+    let value: Double
 }
 
 struct SetSiteContentBlocking: Intent, Equatable, Sendable {
@@ -8188,6 +11814,11 @@ struct SetSpaceBranding: Intent, SessionIntent, Equatable, Sendable {
     let branding: SpaceBranding
 }
 
+struct SetSpaceDownloadFolder: Intent, DevicePreferenceIntent, Equatable, Sendable {
+    let spaceID: UUID
+    let folder: DownloadFolder?
+}
+
 struct SetSpaceDownloads: Intent, DevicePreferenceIntent, Equatable, Sendable {
     let preferences: SpaceDownloadPreferences
 }
@@ -8198,6 +11829,13 @@ struct SetSpaceIdentity: Intent, SessionIntent, Equatable, Sendable {
     let name: String
     let symbol: String
     let accent: SpaceAccent
+}
+
+struct SetSpaceRecordRetention: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let category: DataRetentionCategory
+    let retention: DataRetention
 }
 
 struct SetSpaceSearch: Intent, SessionIntent, Equatable, Sendable {
@@ -8219,6 +11857,145 @@ struct SetTranslationRule: Intent, SessionIntent, Equatable, Sendable {
     let sourceLanguage: String
     let targetLanguage: String
     let isEnabled: Bool
+}
+
+struct SettingsActionControl: Sendable {
+    let title: String
+    let symbol: String?
+    let isDestructive: Bool
+    let action: SettingsCommit
+    let standsAtEnd: Bool
+}
+
+struct SettingsAppearanceNumberTarget: Equatable, Sendable {
+    let number: AppearanceNumber
+}
+
+struct SettingsCatalog: Query, Equatable, Sendable {
+    typealias Answer = SettingsCatalogAnswer
+
+}
+
+struct SettingsCatalogAnswer: Equatable, Sendable {
+    let leading: [SettingsDestination]
+    let trailing: [SettingsDestination]
+    let offered: [SettingsDestination]
+    let spaceTabs: [SettingsSpaceTab]
+}
+
+struct SettingsConfirmedCommit: Sendable {
+    let title: String
+    let message: String
+    let confirmTitle: String
+    let isDestructive: Bool
+    let intent: any Intent
+}
+
+struct SettingsDestinationControl: Equatable, Sendable {
+    let destination: SettingsDestination
+}
+
+struct SettingsImmediateCommit: Sendable {
+    let intent: any Intent
+}
+
+struct SettingsLinkControl: Sendable {
+    let open: SettingsCommit
+}
+
+struct SettingsMenuControl: Sendable {
+    let options: [SettingsOption]
+}
+
+struct SettingsNumberControl: Equatable, Sendable {
+    let value: Double
+    let minimum: Double
+    let maximum: Double
+    let step: Double?
+    let readout: String
+    let readoutInterval: Double
+    let readouts: [String]
+    let target: SettingsNumberTarget
+}
+
+struct SettingsOption: Sendable {
+    let title: String
+    let icon: MenuIcon?
+    let isSelected: Bool
+    let select: SettingsCommit
+}
+
+struct SettingsPageContent: Query, Equatable, Sendable {
+    typealias Answer = SettingsPageContentAnswer
+
+    let destination: SettingsDestination
+    let workspaceID: UUID
+    let systemFeatures: [OperatingSystemFeature]
+    let windowID: UUID?
+}
+
+struct SettingsPageContentAnswer: Sendable {
+    let title: String
+    let sections: [SettingsPageSection]
+}
+
+struct SettingsPageSection: Sendable {
+    let section: SettingsSection
+    let title: String?
+    let footer: String?
+    let rows: [SettingsRow]
+    let reset: SettingsCommit?
+}
+
+struct SettingsRow: Sendable {
+    let item: SettingsItem
+    let title: String
+    let subtitle: String?
+    let isEnabled: Bool
+    let control: SettingsControl
+    let note: String?
+    let reset: SettingsCommit?
+}
+
+struct SettingsSegmentedControl: Sendable {
+    let options: [SettingsOption]
+}
+
+struct SettingsSequenceCommit: Sendable {
+    let commits: [SettingsCommit]
+}
+
+struct SettingsSpaceLink: Equatable, Sendable {
+    let spaceID: UUID
+    let name: String
+    let crest: MenuIcon
+    let tab: SettingsSpaceTab
+    let accessibilityIdentifier: String
+}
+
+struct SettingsSpaceLinksControl: Equatable, Sendable {
+    let links: [SettingsSpaceLink]
+}
+
+struct SettingsSpaceTabContent: Query, Equatable, Sendable {
+    typealias Answer = SettingsPageContentAnswer
+
+    let tab: SettingsSpaceTab
+    let workspaceID: UUID
+    let spaceID: UUID
+    let systemFeatures: [OperatingSystemFeature]
+}
+
+struct SettingsSurfaceControl: Equatable, Sendable {
+    let surface: SettingsSurface
+}
+
+struct SettingsSurfaceMaterialTarget: Equatable, Sendable {
+}
+
+struct SettingsSwitchControl: Sendable {
+    let isOn: Bool
+    let toggle: SettingsCommit
 }
 
 struct SettleAuthentication: Equatable, Sendable {
@@ -8279,12 +12056,17 @@ struct SetupDraftSpace: Equatable, Sendable {
     let customization: SpaceCustomization
     let primaryID: UUID?
     let shownName: String
+    let paint: SpacePaint
 }
 
 struct SetupFailure: Equatable, Sendable {
     let reason: SetupFailureReason
     let source: ImportSource?
     let detail: String?
+}
+
+struct SetupFinishMove: Equatable, Sendable {
+    let importsFirst: Bool
 }
 
 struct SetupFinished: CoreChange, Equatable, Sendable {
@@ -8299,9 +12081,6 @@ struct SetupFlowChanged: CoreChange, Equatable, Sendable {
 struct SetupFlowState: Equatable, Sendable {
     let workspaceID: UUID
     let entry: SetupEntry
-    let step: SetupStep
-    let backStep: SetupStep?
-    let nextStep: SetupStep?
     let phase: SetupPhase
     let offered: [ImportSource]
     let selected: [ImportSource]
@@ -8313,6 +12092,13 @@ struct SetupFlowState: Equatable, Sendable {
     let opensGuide: Bool
     let opensCrestFromWelcome: Bool
     let look: SetupLook
+    let place: SetupPlace
+    let cameBack: Bool
+    let walk: SetupWalk
+}
+
+struct SetupGoMove: Equatable, Sendable {
+    let show: ShowSetupPlace
 }
 
 struct SetupImportQueue: Equatable, Sendable {
@@ -8340,6 +12126,15 @@ struct SetupImportReview: Equatable, Sendable {
     let extensionInstalls: [ImportExtensionInstall]
 }
 
+struct SetupLeaveMove: Equatable, Sendable {
+}
+
+struct SetupOfferedButton: Equatable, Sendable {
+    let button: SetupButton
+    let isEnabled: Bool
+    let move: SetupMove
+}
+
 struct SetupReviewSpace: Equatable, Sendable {
     let source: SpaceState
     let included: Bool
@@ -8360,12 +12155,71 @@ struct SetupReviewSpace: Equatable, Sendable {
     let broughtExtensions: [ImportExtension]
 }
 
+struct SetupRoom: Query, Equatable, Sendable {
+    typealias Answer = SetupRoomPaint
+
+    let look: SpaceBranding?
+}
+
+struct SetupRoomPaint: Equatable, Sendable {
+    let overParchment: DrawnFill
+    let overSlate: DrawnFill
+}
+
+struct SetupSourcePlace: Equatable, Sendable {
+    let source: ImportSource
+}
+
+struct SetupSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let spaceID: UUID
+}
+
+struct SetupSpaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let action: SetupSpaceMenuAction
+}
+
+struct SetupSpacePlace: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct SetupStepPlace: Equatable, Sendable {
+    let step: SetupWalkStep
+}
+
 struct SetupSummary: Equatable, Sendable {
     let isImport: Bool
     let tabCount: Int
     let passwordCount: Int
     let spaceCount: Int
     let unsavedPasswordCount: Int
+}
+
+struct SetupWalk: Equatable, Sendable {
+    let chips: [SetupWalkChip]
+    let opening: SetupWalkStep
+    let leading: SetupOfferedButton?
+    let forward: SetupOfferedButton
+    let editedSpaceID: UUID?
+}
+
+struct SetupWalkChip: Equatable, Sendable {
+    let step: SetupWalkStep
+    let isOpen: Bool
+    let isReached: Bool
+    let open: ShowSetupPlace
+}
+
+struct SetupWelcomePlace: Equatable, Sendable {
+}
+
+struct ShareHostPage: Equatable, Sendable {
+    let pageID: UUID
+    let link: CopiedLink
 }
 
 struct ShareSourcesOffered: Equatable, Sendable {
@@ -8388,9 +12242,37 @@ struct ShareableTab: Equatable, Sendable {
     let icon: Data?
 }
 
+struct SharedPinSidebar: Equatable, Sendable {
+    let tabs: [TabState]
+    let sidebar: SidebarOutline
+}
+
+struct SharedPinsChanged: CoreChange, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let sharedPins: SharedPinSidebar?
+}
+
+struct SharesExtensionSidePanel: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let openingProfileID: UUID?
+    let focusedProfileID: UUID?
+    let openingScope: SidePanelScope
+    let focusedScope: SidePanelScope
+}
+
 struct ShiftedDigit: Equatable, Sendable {
     var symbol: String
     var digit: String
+}
+
+struct ShortcutAssignmentAccepted: Sendable {
+    let commit: SettingsCommit
+}
+
+struct ShortcutAssignmentRejected: Equatable, Sendable {
+    let message: String
 }
 
 struct ShortcutBinding: Equatable, Sendable {
@@ -8412,9 +12294,37 @@ struct ShortcutInUse: Equatable, Sendable {
     let commands: [ShortcutCommand]
 }
 
+struct ShortcutMenuChoice: Equatable, Sendable {
+    let command: ShortcutCommand
+    let action: ShortcutMenuAction
+}
+
+struct ShortcutPreferenceChoice: Equatable, Sendable {
+    let command: ShortcutCommand
+    let preference: ShortcutPreference
+}
+
+struct ShortcutRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let command: ShortcutCommand
+}
+
 struct ShortcutsChanged: CoreChange, Equatable, Sendable {
     let bindings: [ShortcutBinding]
     let isCustomized: Bool
+}
+
+struct ShouldOpenLinkPull: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let x: Double
+    let y: Double
+    let velocityX: Double
+    let velocityY: Double
+}
+
+struct ShowAbout: Equatable, Sendable {
 }
 
 struct ShowAdjacentSpace: Intent, WindowIntent, Equatable, Sendable {
@@ -8427,10 +12337,17 @@ struct ShowAdjacentTab: Intent, WindowIntent, Equatable, Sendable {
     let direction: AdjacentDirection
 }
 
+struct ShowArtworkCredits: Equatable, Sendable {
+}
+
 struct ShowBlockedPopups: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
+}
+
+struct ShowDownloadPreview: Equatable, Sendable {
+    let downloadID: UUID
 }
 
 struct ShowHistoryEntry: Intent, PageIntent, Equatable, Sendable {
@@ -8456,8 +12373,24 @@ struct ShowPage: PageRequest, Equatable, Sendable {
     let pageID: UUID
 }
 
-struct ShowSetupStep: Intent, SetupFlowIntent, Equatable, Sendable {
-    let step: SetupStep
+struct ShowPageQrCode: Equatable, Sendable {
+    let pageID: UUID
+    let link: CopiedLink
+}
+
+struct ShowPasswords: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ShowRejectionNotice: Equatable, Sendable {
+    let rejection: Rejection
+}
+
+struct ShowSamplePeek: Intent, Equatable, Sendable {
+}
+
+struct ShowSetupPlace: Intent, SetupFlowIntent, Equatable, Sendable {
+    let place: SetupPlace
 }
 
 struct ShowSpace: Intent, WindowIntent, Equatable, Sendable {
@@ -8480,10 +12413,23 @@ struct ShowTab: Intent, WindowIntent, Equatable, Sendable {
     let tabID: UUID?
 }
 
+struct ShowWebInspector: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ShowWebInspectorPanel: Equatable, Sendable {
+    let pageID: UUID
+    let panel: InspectorPanel
+}
+
 struct ShownCards: Equatable, Sendable {
     let spaceID: UUID
     let tabIDs: [UUID]
     let splitGroupID: UUID?
+    let canClearOthers: Bool
+    let focusedDeck: [UUID]
+    let columnShares: [Double]
+    let heldUnloadedTabIDs: [UUID]
 }
 
 struct ShownTab: Equatable, Sendable {
@@ -8491,10 +12437,22 @@ struct ShownTab: Equatable, Sendable {
     var tabID: UUID?
 }
 
+struct ShuffleEdit: Equatable, Sendable {
+    let seed: Int
+}
+
 struct SidePanelRequested: Equatable, Sendable {
     let pageID: UUID
     let extensionID: String
     let request: SidePanelRequest
+}
+
+struct SidebarBackgroundMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
 }
 
 struct SidebarChanged: CoreChange, Equatable, Sendable {
@@ -8508,6 +12466,13 @@ struct SidebarList: Equatable, Sendable {
     let section: TabPlacement
     let folderID: UUID?
     let rows: [SidebarRow]
+    let tabCount: Int
+}
+
+struct SidebarListGap: Equatable, Sendable {
+    let section: TabPlacement
+    let folderID: UUID?
+    let beforeRowID: UUID?
 }
 
 struct SidebarOutline: Equatable, Sendable {
@@ -8522,12 +12487,125 @@ struct SidebarRow: Equatable, Sendable, Identifiable {
     let members: [UUID]
 }
 
+struct SidebarSpaceTile: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct SidebarSplitSlot: Equatable, Sendable {
+    let targetTabID: UUID
+    let index: Int
+}
+
+struct SidebarTabActionChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let action: SidebarTabAction
+    let middleClick: Bool
+    let isNativeResident: Bool
+}
+
+struct SidebarTabCentre: Equatable, Sendable {
+    let tabID: UUID
+}
+
+struct SidebarTabControl: Equatable, Sendable {
+    let tabID: UUID
+    let button: SidebarTabAction?
+    let middleClick: SidebarTabAction?
+}
+
+struct SidebarTabControls: Query, Equatable, Sendable {
+    typealias Answer = [SidebarTabControl]
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let residentNativeTabIDs: [UUID]
+}
+
+struct SidebarWidgetCard: Equatable, Sendable, Identifiable {
+    let id: String
+    let label: String
+    let corner: SidebarWidgetAction?
+    let media: NowPlayingWidgetCard?
+    let update: SoftwareUpdateWidgetCard?
+}
+
+struct SidebarWidgetDeck: Equatable, Sendable {
+    let cards: [SidebarWidgetCard]
+    let insertions: [String]
+    let selectedID: String?
+}
+
+struct SidebarWidgetMedia: Equatable, Sendable {
+    var pageID: UUID
+    var document: String
+    var ordinal: UInt64
+    var ownerTitle: String?
+    var title: String?
+    var artist: String?
+    var album: String?
+    var playback: MediaPlaybackState
+    var muted: Bool
+    var actions: [MediaSessionAction]
+    var dismissed: Bool
+}
+
+struct SidebarWidgetUpdate: Equatable, Sendable {
+    var step: UpdateStep
+    var title: String?
+    var version: String?
+    var build: String?
+    var message: String?
+    var progress: Double?
+    var hidden: Bool
+    var canSkip: Bool
+}
+
+struct SidebarWidgets: Query, Equatable, Sendable {
+    typealias Answer = SidebarWidgetDeck
+
+    let platform: DevicePlatform
+    let isPrivate: Bool
+    let preferences: AppPreferences
+    let media: [SidebarWidgetMedia]
+    let update: SidebarWidgetUpdate?
+    let previousInsertions: [String]
+    let selectedID: String?
+    let requestedID: String?
+}
+
 struct SignInForm: Equatable, Sendable {
     let purpose: FormPurpose
     let username: Int?
     let currentPassword: Int?
     let newPasswords: [Int]
     let keptPassword: Int?
+}
+
+struct SignInPrompt: Sendable {
+    let display: PromptDisplay
+    let usernameLabel: String
+    let passwordLabel: String
+}
+
+struct SiteBlockingReading: Sendable {
+    let title: String
+    let accessibilityTitle: String
+    let `switch`: SettingsSwitchControl
+}
+
+struct SiteConnectionReading: Equatable, Sendable {
+    let originName: String?
+    let title: String
+    let detail: String?
+    let symbol: String
+    let tone: StatusTone?
+    let addressTitle: String
+    let addressSymbol: String
+    let isHazardous: Bool
+    let reviewTitle: String?
 }
 
 struct SiteContentBlocking: Equatable, Sendable {
@@ -8537,6 +12615,136 @@ struct SiteContentBlocking: Equatable, Sendable {
 
 struct SiteContentBlockingChanged: CoreChange, Equatable, Sendable {
     let sites: [SiteContentBlocking]
+}
+
+struct SiteControlActionList: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let more: [SiteControlActionSection]
+    let editor: [SiteControlActionSection]
+    let maximumSlots: Int
+}
+
+struct SiteControlActionReading: Equatable, Sendable {
+    let action: SiteControlAction
+    let title: String
+    let shortTitle: String
+    let symbol: String
+    let isAvailable: Bool
+    let isOn: Bool
+    let keys: KeyCombination?
+}
+
+struct SiteControlActionSection: Equatable, Sendable {
+    let group: SiteControlActionGroup
+    let actions: [SiteControlActionReading]
+}
+
+struct SiteControlBlockingBadge: Equatable, Sendable {
+    let title: String
+    let symbol: String
+    let isActive: Bool
+}
+
+struct SiteControlBlockingPage: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let detail: String
+    let level: String
+    let badges: [SiteControlBlockingBadge]
+    let actions: [SiteControlActionReading]
+}
+
+struct SiteControlDataAction: Equatable, Sendable {
+    let title: String
+    let symbol: String?
+    let request: ClearPageSiteData
+    let subtitle: SiteControlLabel?
+}
+
+struct SiteControlDocument: Equatable, Sendable {
+    let windowID: UUID
+    let revision: Int64
+    let origin: SiteOrigin?
+    let withoutCertificate: SiteConnectionReading
+    let withCertificate: SiteConnectionReading
+    let isErrorPage: Bool
+    let listingExtensionID: String?
+}
+
+struct SiteControlDownloadReading: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let filename: String
+    let phase: DownloadPhase
+    let percentage: Int?
+}
+
+struct SiteControlDownloads: Equatable, Sendable {
+    let link: SiteControlPageLink
+    let spaceName: String
+    let recent: [SiteControlDownloadReading]
+}
+
+struct SiteControlNavigation: Equatable, Sendable {
+    let space: SiteControlSpace?
+    let connection: SiteControlPageLink?
+    let extensions: SiteControlPageLink?
+    let blocking: SiteControlBlockingPage?
+    let zoom: SiteControlZoom?
+    let rootPages: [SiteControlPageLink]
+    let downloads: SiteControlDownloads
+    let actionList: SiteControlActionList
+}
+
+struct SiteControlPageLink: Equatable, Sendable {
+    let title: SiteControlLabel
+    let symbol: String
+    let value: String?
+    let host: String?
+}
+
+struct SiteControlPermissionChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let choice: SitePermissionChoice
+}
+
+struct SiteControlSlotChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let slot: Int
+    let expected: SiteControlAction
+    let edit: SiteControlSlotEdit
+    let replacement: SiteControlAction?
+}
+
+struct SiteControlSlotMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
+    let slot: Int
+    let expected: SiteControlAction
+}
+
+struct SiteControlSpace: Equatable, Sendable {
+    let name: String
+    let icon: MenuIcon
+    let menu: SiteControlSpaceMenu?
+}
+
+struct SiteControlSpaceChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let spaceID: UUID
+}
+
+struct SiteControlSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
+}
+
+struct SiteControlTarget: Equatable, Sendable {
+    var windowID: UUID
+    var pageID: UUID
+    var spaceID: UUID
+    var documents: Int64
+    var origin: SiteOrigin?
 }
 
 struct SiteControlTopActions: Equatable, Sendable {
@@ -8550,6 +12758,43 @@ struct SiteControlTopActions: Equatable, Sendable {
 
 struct SiteControlTopActionsChanged: CoreChange, Equatable, Sendable {
     let topActions: SiteControlTopActions
+}
+
+struct SiteControlZoom: Equatable, Sendable {
+    let percentage: Int
+    let canZoomOut: Bool
+    let canReset: Bool
+    let canZoomIn: Bool
+}
+
+struct SiteControls: Query, Equatable, Sendable {
+    typealias Answer = SiteControlsContent
+
+    let windowID: UUID
+    let pageID: UUID
+    let hasCertificate: Bool
+    let pageFacts: CommandPageFacts?
+}
+
+struct SiteControlsContent: Sendable {
+    let target: SiteControlTarget
+    let heading: String
+    let host: String?
+    let connection: SiteConnectionReading
+    let blocking: SiteBlockingReading?
+    let permissions: [PanelPermissionReading]
+    let actions: [SiteControlActionReading]
+    let dataActions: [SiteControlDataAction]
+    let install: StoreListingInstall?
+    let showsExtensions: Bool
+    let navigation: SiteControlNavigation
+}
+
+struct SiteControlsPermissionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
+    let permission: SitePermission
 }
 
 struct SiteDataRead: EngineEvent, Equatable, Sendable {
@@ -8593,12 +12838,35 @@ struct SitePermissionAnswer: Equatable, Sendable {
     let decision: SitePermissionDecision
 }
 
+struct SitePermissionChoice: Equatable, Sendable {
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let permission: SitePermission
+    let detail: String?
+    let action: SitePermissionMenuAction
+}
+
 struct SitePermissionLimitReached: Equatable, Sendable {
     let limit: Int
 
     var message: LocalizedStringResource {
         LocalizedStringResource("Crest can keep up to \(limit) saved site permissions. Reset some to save more.")
     }
+}
+
+struct SitePermissionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let permission: SitePermission
+}
+
+struct SitePermissionRecordMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let spaceID: UUID
+    let recordID: UUID
 }
 
 struct SitePermissionRecordState: Equatable, Sendable, Identifiable {
@@ -8633,6 +12901,25 @@ struct SiteZoomChanged: CoreChange, Equatable, Sendable {
 struct SiteZoomPreference: Equatable, Sendable {
     let host: String?
     let factor: Double?
+}
+
+struct SoftwareUpdateWidgetCard: Equatable, Sendable {
+    let title: String
+    let versionLine: String?
+    let status: String
+    let message: String?
+    let isWorking: Bool
+    let progress: Double?
+    let releaseNotes: SidebarWidgetAction?
+    let actions: [SidebarWidgetAction]
+}
+
+struct SolidDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let straight: ColorFill
 }
 
 struct SpaceAlreadyExists: Equatable, Sendable {
@@ -8762,6 +13049,12 @@ struct SpaceCrest: Equatable, Sendable {
     var paletteGradients: PaletteGradients?
 }
 
+struct SpaceCrestMenuIcon: Equatable, Sendable {
+    let symbol: String
+    let branding: SpaceBranding
+    let paint: SpacePaint
+}
+
 struct SpaceCustomization: Equatable, Sendable {
     static let untitledName: String = "Untitled Space"
     static let maximumNameLength: Int = 200
@@ -8806,6 +13099,12 @@ struct SpaceDeletionState: Equatable, Sendable, Identifiable {
     }
 }
 
+struct SpaceDeletionSuccessor: Sendable {
+    let spaceID: UUID
+    let name: String
+    let intent: any Intent
+}
+
 struct SpaceDeletionUnderway: Equatable, Sendable {
     let spaceIDs: [UUID]
 
@@ -8818,6 +13117,24 @@ struct SpaceDownloadPreferences: Equatable, Sendable {
     var spaceID: UUID
     var asksWhereToSave: Bool
     var folder: DownloadFolder?
+}
+
+struct SpaceGroupCrestMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
+struct SpaceHeaderMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tidyIsReady: Bool
+    let canTidy: Bool
 }
 
 struct SpaceIsPrivate: Equatable, Sendable {
@@ -8857,6 +13174,39 @@ struct SpaceMembership: Equatable, Sendable {
     var modifiedAt: Date
 }
 
+struct SpaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let action: SpaceMenuAction
+}
+
+struct SpacePageMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
+struct SpacePaint: Equatable, Sendable {
+    let wells: [DrawnFill]
+    let slots: [DrawnFill]
+    let crestEntries: [DrawnFill]
+    let primary: BrandColor
+    let toneOverPrimary: SpaceTextTone
+    let toneInLightWindow: SpaceTextTone
+    let toneInDarkWindow: SpaceTextTone
+    let charge: CrestCharge
+}
+
+struct SpacePickerCrestMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
 struct SpaceProfileChanged: Equatable, Sendable {
     let spaceID: UUID
 
@@ -8893,6 +13243,7 @@ struct SpaceSettings: Equatable, Sendable {
     let separatesPinnedTabsModifiedAt: Date?
     let protectionModifiedAt: Date?
     let look: SpaceBranding
+    let paint: SpacePaint
     let requiresAuthentication: Bool
 
     /// The fields of a `SpaceSettings` alone, as a platform builds one to send. The
@@ -8941,6 +13292,14 @@ struct SpaceSettingsChanged: CoreChange, Equatable, Sendable {
     let settings: SpaceSettings
 }
 
+struct SpaceSettingsMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
 struct SpaceState: Equatable, Sendable, Identifiable {
     let id: UUID
     let ownProfileID: UUID
@@ -8954,6 +13313,7 @@ struct SpaceState: Equatable, Sendable, Identifiable {
     let profileID: UUID
     let pinOwnerID: UUID?
     let sidebar: SidebarOutline
+    let sharedPins: SharedPinSidebar?
 
     /// The fields of a `SpaceState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -9003,6 +13363,22 @@ struct SplitColumnShares: Equatable, Sendable {
 struct SplitDropTarget: Equatable, Sendable {
     let tabID: UUID
     let refusal: Rejection?
+}
+
+struct SplitGroupContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct SplitGroupMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let groupID: UUID
+    let action: SplitGroupMenuAction
 }
 
 struct SplitGroupState: Equatable, Sendable, Identifiable {
@@ -9132,7 +13508,25 @@ struct StaleUnlockRequest: Equatable, Sendable {
     let requestID: UUID
 }
 
+struct StandaloneQuickWindowDestination: Equatable, Sendable {
+    let spaceID: UUID?
+}
+
+struct StandaloneQuickWindowSpace: Query, Equatable, Sendable {
+    typealias Answer = StandaloneQuickWindowDestination
+
+}
+
+struct StandardMenuChoice: Equatable, Sendable {
+    let action: StandardMenuAction
+}
+
 struct StartCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
+}
+
+struct StartElementBlocking: Equatable, Sendable {
+    let pageID: UUID
+    let fromContextMenu: Bool
 }
 
 struct StartPageNotCopied: Equatable, Sendable {
@@ -9161,6 +13555,14 @@ struct StopAgentTab: Intent, AgentIntent, Equatable, Sendable {
 }
 
 struct StopAllAgents: Intent, AgentIntent, Equatable, Sendable {
+}
+
+struct StopHostPage: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct StopHostTabSharing: Equatable, Sendable {
+    let tabID: UUID
 }
 
 struct StopLoading: PageRequest, Equatable, Sendable {
@@ -9199,6 +13601,22 @@ struct StorageUnreadable: Equatable, Sendable {
 struct StoreInstallRequested: Equatable, Sendable {
     let pageID: UUID
     let extensionID: String
+}
+
+struct StoreListingExtension: Query, Equatable, Sendable {
+    typealias Answer = StoreListingMatch
+
+    let address: String
+}
+
+struct StoreListingInstall: Equatable, Sendable {
+    let title: String
+    let target: SiteControlTarget
+    let extensionID: String
+}
+
+struct StoreListingMatch: Equatable, Sendable {
+    let extensionID: String?
 }
 
 struct StoreRemovalRequested: Equatable, Sendable {
@@ -9247,6 +13665,15 @@ struct SwipeNeighbors: Query, Equatable, Sendable {
     typealias Answer = SwipeNeighborTabs
 
     let windowID: UUID
+}
+
+struct SwitchSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+}
+
+struct SymbolMenuIcon: Equatable, Sendable {
+    let symbol: String
 }
 
 struct SyncJournalChanged: CoreChange, Equatable, Sendable {
@@ -9323,6 +13750,22 @@ struct TabAlreadyHasPage: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct TabAppearance: Equatable, Sendable {
+    var borders: TabBorderScope
+    var outlinesSelectedTabs: Bool
+    var selectedTabStyle: SelectedTabStyle
+    var selectedTabOpacity: Double
+    var tintsSelectedPins: Bool
+    var usesWebsitePinColor: Bool
+    var dimsUnloadedTabs: Bool
+    var pinFill: Double
+    var pinGlow: Double
+    var hoverFill: Double
+    var color: BrandColor?
+    var statusStyle: TabStatusStyle
+    var showsAudioVisualizer: Bool
+}
+
 struct TabCannotBeTidied: Equatable, Sendable {
     let tabID: UUID
 }
@@ -9331,6 +13774,18 @@ struct TabContent: Equatable, Sendable {
     var address: String?
     var view: NativeView?
     var title: String?
+}
+
+struct TabContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let layoutDirection: InterfaceLayoutDirection
+    let isShared: Bool
+    let isNativeResident: Bool
 }
 
 struct TabCopied: CoreChange, Equatable, Sendable {
@@ -9359,6 +13814,14 @@ struct TabIconAccent: Equatable, Sendable {
 
 struct TabLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct TabMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let action: TabMenuAction
+    let isNativeResident: Bool
 }
 
 struct TabPagePutAway: CoreChange, Equatable, Sendable {
@@ -9418,6 +13881,7 @@ struct TabState: Equatable, Sendable, Identifiable {
     let displayTitle: String
     let isAwayFromSavedAddress: Bool
     let pageIconIsCurrent: Bool
+    let displayAddress: AddressLines?
     let surface: TabSurface
     let nativeView: NativeView?
 
@@ -9473,6 +13937,24 @@ struct TabState: Equatable, Sendable, Identifiable {
     }
 }
 
+struct TabToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let folderID: UUID
+}
+
+struct TabToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let destinationSpaceID: UUID
+}
+
+struct TabWindowDropUnavailable: Equatable, Sendable {
+    let tabID: UUID
+}
+
 struct TabsChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -9495,9 +13977,28 @@ struct TabsOpened: CoreChange, Equatable, Sendable {
 struct TakeReleaseNotes: Intent, WindowIntent, Equatable, Sendable {
 }
 
+struct TaskbarCommands: Query, Equatable, Sendable {
+    typealias Answer = [DockMenuCommand]
+
+}
+
+struct TaskbarDownloadProgress: Equatable, Sendable {
+    let isTransferring: Bool
+    let progress: Double?
+}
+
+struct TaskbarDownloads: Query, Equatable, Sendable {
+    typealias Answer = TaskbarDownloadProgress
+
+}
+
 struct TearOffPermission: Equatable, Sendable {
     let allowed: Bool
     let reason: TearOffRefusal?
+}
+
+struct TidyOpenTabs: Equatable, Sendable {
+    let spaceID: UUID
 }
 
 struct TidyTabs: Intent, SessionIntent, Equatable, Sendable {
@@ -9522,14 +14023,41 @@ struct TintSplit: Intent, SessionIntent, Equatable, Sendable {
     let tint: BrandColor?
 }
 
+struct TintedSymbolMenuIcon: Equatable, Sendable {
+    let symbol: String
+    let tint: BrandColor
+}
+
+struct ToggleDeveloperToolbar: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct ToggleImportSource: Intent, SetupFlowIntent, Equatable, Sendable {
     let source: ImportSource
+}
+
+struct TogglePageCapture: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct TogglePin: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let tabID: UUID
+}
+
+struct ToggleReaderMode: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ToggleSidebar: Equatable, Sendable {
+}
+
+struct ToggleTranslationToolbar: Equatable, Sendable {
+}
+
+struct ToggleUtility: Equatable, Sendable {
+    let surface: UtilitySurface
 }
 
 struct TransientAlreadyCompleted: Equatable, Sendable {
@@ -9546,6 +14074,10 @@ struct TransientPagePromoted: CoreChange, Equatable, Sendable {
     let pageID: UUID
     let tabID: UUID
     let adoptsPage: Bool
+}
+
+struct TranslateHostPage: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct TranslationChoice: Query, Equatable, Sendable {
@@ -9584,6 +14116,12 @@ struct TypeInPage: PageRequest, Equatable, Sendable {
 
 struct UnassignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
     let command: ShortcutCommand
+}
+
+struct UnavailableFeatureNotice: Query, Equatable, Sendable {
+    typealias Answer = ChosenNotice
+
+    let feature: Int
 }
 
 struct UnblockElements: Intent, Equatable, Sendable {
@@ -9658,6 +14196,10 @@ struct UnknownWorkspace: Equatable, Sendable {
     let workspaceID: UUID
 }
 
+struct UnloadHostTabs: Equatable, Sendable {
+    let tabIDs: [UUID]
+}
+
 struct UnpreparedImport: Equatable, Sendable {
     let cause: String
 
@@ -9696,6 +14238,43 @@ struct UnsupportedArchiveVersion: Equatable, Sendable {
     }
 }
 
+struct UpdateCandidate: Equatable, Sendable {
+    var build: Int64
+    var version: String?
+    var tag: String?
+}
+
+struct UpdateCandidateChoice: Equatable, Sendable {
+    let index: Int?
+}
+
+struct UpdateChannelSelection: Equatable, Sendable {
+    let offered: [UpdateChannel]
+    let followed: UpdateChannel?
+    let forgetsSaved: Bool
+}
+
+struct UpdateChannels: Query, Equatable, Sendable {
+    typealias Answer = UpdateChannelSelection
+
+    let platform: DevicePlatform
+    let published: [UpdateChannel]
+    let packaged: UpdateChannel?
+    let previouslyPackaged: UpdateChannel?
+    let saved: UpdateChannel?
+    let fallback: UpdateChannel?
+}
+
+struct UpdateIsNewer: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let platform: DevicePlatform
+    let runningBuild: Int64
+    let runningVersion: String?
+    let offeredBuild: Int64
+    let offeredVersion: String?
+}
+
 struct UploadBatch: Equatable, Sendable {
     let records: [SyncRecord]
     let gone: [SyncRecordReference]
@@ -9704,6 +14283,81 @@ struct UploadBatch: Equatable, Sendable {
 struct UploadedRecord: Equatable, Sendable {
     var record: SyncRecordReference
     var version: SyncVersion
+}
+
+struct UtilityFilterMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
+struct UtilityFilterMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
+struct UtilityList: Query, Equatable, Sendable {
+    typealias Answer = UtilityListAnswer
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter?
+    let searchText: String
+    let now: Date
+    let localMidnight: Date
+    let utcOffsetMinutes: Int
+}
+
+struct UtilityListEmpty: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+    let symbol: String
+    let title: String
+    let description: String
+}
+
+struct UtilityListSection: Equatable, Sendable, Identifiable {
+    let id: String
+    let timeSection: UtilityTimeSection
+    let title: String
+    let sortDate: Date
+    let rows: [UtilityListRow]
+}
+
+struct UtilityListSections: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+    let sections: [UtilityListSection]
+}
+
+struct UtilitySurfaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let chosen: UtilitySurface
+}
+
+struct UtilitySurfaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+}
+
+struct VerifySpaceProtection: Sendable {
+    let spaceID: UUID
+    let profileID: UUID
+    let reason: String
+    let failureMessage: String
+    let intent: any Intent
 }
 
 struct WatchPage: PageRequest, Equatable, Sendable {
@@ -9741,10 +14395,37 @@ struct WebPagesOnly: Equatable, Sendable {
     }
 }
 
+struct WebsiteDataChoice: Equatable, Sendable {
+    let profileID: UUID
+    let ephemeral: Bool
+    let site: String
+}
+
+struct WebsiteDataMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let profileID: UUID
+    let ephemeral: Bool
+    let site: String
+}
+
 struct WebsiteDataRead: CoreChange, Equatable, Sendable {
     let requestID: UUID
     let sites: [StoredSite]
     let complete: Bool
+}
+
+struct WebsiteDataRemoval: Query, Equatable, Sendable {
+    typealias Answer = SettingsConfirmedCommit
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
+}
+
+struct WellFillEdit: Equatable, Sendable {
+    let well: SpaceWell
+    let fill: ColorFill
 }
 
 struct WindowBroughtForward: CoreChange, Equatable, Sendable {
@@ -9753,6 +14434,12 @@ struct WindowBroughtForward: CoreChange, Equatable, Sendable {
 
 struct WindowChanged: CoreChange, Equatable, Sendable {
     let window: WindowState
+}
+
+struct WindowCloseQuits: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let windowID: UUID
 }
 
 struct WindowClosed: CoreChange, Equatable, Sendable {
@@ -9766,6 +14453,17 @@ struct WindowLayout: Equatable, Sendable {
 }
 
 struct WindowNotOpen: Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct WindowPromptAnswer: Sendable {
+    let waiting: [RoutedPrompt]
+    let reviews: [RoutedExtensionReview]
+}
+
+struct WindowPromptQueue: Query, Equatable, Sendable {
+    typealias Answer = WindowPromptAnswer
+
     let windowID: UUID
 }
 
@@ -9787,6 +14485,12 @@ struct WindowToReopen: Query, Equatable, Sendable {
     typealias Answer = ReopenedWindow
 
     let windowIDs: [UUID]
+}
+
+struct WorkspaceAllowsProtectedExport: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let workspaceID: UUID
 }
 
 struct WorkspaceBusy: Equatable, Sendable {
@@ -9849,6 +14553,36 @@ extension AddressRecord: CustomStringConvertible, CustomDebugStringConvertible, 
 
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension AnswerDownloadDestination: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AnswerDownloadDestination(promptID: <redacted>, path: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "path": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension AnswerScriptDialog: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AnswerScriptDialog(promptID: <redacted>, accepted: <redacted>, text: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "accepted": "<redacted>", "text": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension AuthenticationCredential: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AuthenticationCredential(username: <redacted>, password: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["username": "<redacted>", "password": "<redacted>"], displayStyle: .struct) }
 }
 
 /// Holds a password, itself or in its fields, so its text names none: it shows
@@ -10148,6 +14882,26 @@ extension PasswordImportPreview: CustomStringConvertible, CustomDebugStringConve
     var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
 }
 
+/// Conceals sensitive values in text and reflection.
+extension SettleDownloadDestination: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "SettleDownloadDestination(promptID: <redacted>, path: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "path": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension SettleScriptDialog: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "SettleScriptDialog(promptID: <redacted>, accepted: <redacted>, text: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "accepted": "<redacted>", "text": "<redacted>"], displayStyle: .struct) }
+}
+
 /// Holds a password, itself or in its fields, so its text names none: it shows
 /// each list's count and nothing else of its values.
 extension SpreadOneTimeCode: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
@@ -10218,6 +14972,13 @@ enum CredentialUsernameSource: Int, CaseIterable, Sendable {
     case explicit = 1
     case hint = 2
     case currentPassword = 3
+}
+
+enum DateMonthFormat: Int, CaseIterable, Sendable {
+    case none = 0
+    case wide = 1
+    case abbreviated = 2
+    case numeric = 3
 }
 
 enum EngineDownloadInterruption: Int, CaseIterable, Sendable {
@@ -10443,6 +15204,124 @@ enum WebNotificationAnswer: Int, CaseIterable, Sendable {
 
 // MARK: - Fixed sets
 
+/// The members of the core's `AddressBarPlacement`. A member's wire tag is its index in `all`.
+struct AddressBarPlacement: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsBarInPageCards: Bool { facts.showsBarInPageCards }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsBarInPageCards: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsBarInPageCards: showsBarInPageCards)
+    }
+
+    static let sidebar = AddressBarPlacement(
+        tag: 0,
+        name: "sidebar",
+        title: LocalizedStringResource("Sidebar"),
+        showsBarInPageCards: false
+    )
+    static let top = AddressBarPlacement(
+        tag: 1,
+        name: "top",
+        title: LocalizedStringResource("Top"),
+        showsBarInPageCards: true
+    )
+
+    static let all: [AddressBarPlacement] = [sidebar, top]
+
+    static func named(_ name: String?) -> AddressBarPlacement? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AddressBarPlacement, rhs: AddressBarPlacement) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsBarInPageCards: Bool
+
+        init(name: String, title: LocalizedStringResource, showsBarInPageCards: Bool) {
+            self.name = name
+            self.title = title
+            self.showsBarInPageCards = showsBarInPageCards
+        }
+    }
+}
+
+/// The members of the core's `AddressDisplay`. A member's wire tag is its index in `all`.
+struct AddressDisplay: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsPath: Bool { facts.showsPath }
+    var stacksPath: Bool { facts.stacksPath }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsPath: Bool, stacksPath: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsPath: showsPath, stacksPath: stacksPath)
+    }
+
+    static let twoLines = AddressDisplay(
+        tag: 0,
+        name: "twoLines",
+        title: LocalizedStringResource("Two lines"),
+        showsPath: true,
+        stacksPath: true
+    )
+    static let oneLine = AddressDisplay(
+        tag: 1,
+        name: "oneLine",
+        title: LocalizedStringResource("One line"),
+        showsPath: true,
+        stacksPath: false
+    )
+    static let siteOnly = AddressDisplay(
+        tag: 2,
+        name: "siteOnly",
+        title: LocalizedStringResource("Site only"),
+        showsPath: false,
+        stacksPath: false
+    )
+
+    static let all: [AddressDisplay] = [twoLines, oneLine, siteOnly]
+
+    static func named(_ name: String?) -> AddressDisplay? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AddressDisplay, rhs: AddressDisplay) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsPath: Bool
+        let stacksPath: Bool
+
+        init(name: String, title: LocalizedStringResource, showsPath: Bool, stacksPath: Bool) {
+            self.name = name
+            self.title = title
+            self.showsPath = showsPath
+            self.stacksPath = stacksPath
+        }
+    }
+}
+
 /// The members of the core's `AdjacentDirection`. A member's wire tag is its index in `all`.
 struct AdjacentDirection: Hashable, Sendable {
     let tag: Int
@@ -10577,6 +15456,563 @@ struct AgentActivityKind: Hashable, Sendable {
             self.name = name
             self.title = title
             self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `AppMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct AppMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var keys: KeyCombination? { facts.keys }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, keys: KeyCombination?) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, keys: keys)
+    }
+
+    static let about = AppMenuAction(
+        tag: 0,
+        name: "about",
+        label: MenuLabel.aboutCrest,
+        symbol: "info.circle",
+        keys: nil
+    )
+    static let checkForUpdates = AppMenuAction(
+        tag: 1,
+        name: "checkForUpdates",
+        label: MenuLabel.checkForUpdates,
+        symbol: "arrow.triangle.2.circlepath",
+        keys: nil
+    )
+    static let settings = AppMenuAction(
+        tag: 2,
+        name: "settings",
+        label: MenuLabel.settingsEllipsis,
+        symbol: "gearshape",
+        keys: KeyCombination(key: ",", isSpecialKey: false, modifiers: [.command])
+    )
+    static let stopAllAgents = AppMenuAction(
+        tag: 3,
+        name: "stopAllAgents",
+        label: MenuLabel.stopAllAgents,
+        symbol: "stop.circle",
+        keys: nil
+    )
+    static let gettingStarted = AppMenuAction(
+        tag: 4,
+        name: "gettingStarted",
+        label: MenuLabel.gettingStartedWithCrest,
+        symbol: "graduationcap",
+        keys: nil
+    )
+    static let translatePage = AppMenuAction(
+        tag: 5,
+        name: "translatePage",
+        label: MenuLabel.translatePage,
+        symbol: "translate",
+        keys: nil
+    )
+
+    static let all: [AppMenuAction] = [about, checkForUpdates, settings, stopAllAgents, gettingStarted, translatePage]
+
+    static func named(_ name: String?) -> AppMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppMenuAction, rhs: AppMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let keys: KeyCombination?
+
+        init(name: String, label: MenuLabel, symbol: String, keys: KeyCombination?) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.keys = keys
+        }
+    }
+}
+
+/// The members of the core's `AppPreferenceSwitch`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOn`, `setting`.
+struct AppPreferenceSwitch: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let offersTranslation = AppPreferenceSwitch(tag: 0, name: "offersTranslation")
+    static let automaticallyTranslates = AppPreferenceSwitch(tag: 1, name: "automaticallyTranslates")
+    static let checksSpelling = AppPreferenceSwitch(tag: 2, name: "checksSpelling")
+    static let automaticallyEntersPictureInPicture = AppPreferenceSwitch(
+        tag: 3,
+        name: "automaticallyEntersPictureInPicture"
+    )
+    static let floatsVideoOnAppSwitch = AppPreferenceSwitch(tag: 4, name: "floatsVideoOnAppSwitch")
+    static let floatsVideoOnDesktopSwitch = AppPreferenceSwitch(tag: 5, name: "floatsVideoOnDesktopSwitch")
+    static let floatsMutedVideo = AppPreferenceSwitch(tag: 6, name: "floatsMutedVideo")
+    static let redocksVideoOnFocus = AppPreferenceSwitch(tag: 7, name: "redocksVideoOnFocus")
+    static let automaticallyShowsDeveloperToolbar = AppPreferenceSwitch(
+        tag: 8,
+        name: "automaticallyShowsDeveloperToolbar"
+    )
+    static let confirmsQuit = AppPreferenceSwitch(tag: 9, name: "confirmsQuit")
+    static let newTabsJoinFolder = AppPreferenceSwitch(tag: 10, name: "newTabsJoinFolder")
+    static let unloadedSavedTabsStay = AppPreferenceSwitch(tag: 11, name: "unloadedSavedTabsStay")
+    static let savedTabFaviconReturnsToSavedURL = AppPreferenceSwitch(tag: 12, name: "savedTabFaviconReturnsToSavedUrl")
+    static let splitFocusFollowsMouse = AppPreferenceSwitch(tag: 13, name: "splitFocusFollowsMouse")
+    static let showsRecentTabs = AppPreferenceSwitch(tag: 14, name: "showsRecentTabs")
+    static let searchesSitesWithTab = AppPreferenceSwitch(tag: 15, name: "searchesSitesWithTab")
+    static let showsPaletteTopHit = AppPreferenceSwitch(tag: 16, name: "showsPaletteTopHit")
+    static let prefersOpenTabs = AppPreferenceSwitch(tag: 17, name: "prefersOpenTabs")
+    static let showsPaletteReasons = AppPreferenceSwitch(tag: 18, name: "showsPaletteReasons")
+    static let prefersSitesOverSearch = AppPreferenceSwitch(tag: 19, name: "prefersSitesOverSearch")
+    static let completesInline = AppPreferenceSwitch(tag: 20, name: "completesInline")
+    static let learnsPaletteChoices = AppPreferenceSwitch(tag: 21, name: "learnsPaletteChoices")
+    static let showsNowPlaying = AppPreferenceSwitch(tag: 22, name: "showsNowPlaying")
+
+    static let all: [AppPreferenceSwitch] = [
+        offersTranslation,
+        automaticallyTranslates,
+        checksSpelling,
+        automaticallyEntersPictureInPicture,
+        floatsVideoOnAppSwitch,
+        floatsVideoOnDesktopSwitch,
+        floatsMutedVideo,
+        redocksVideoOnFocus,
+        automaticallyShowsDeveloperToolbar,
+        confirmsQuit,
+        newTabsJoinFolder,
+        unloadedSavedTabsStay,
+        savedTabFaviconReturnsToSavedURL,
+        splitFocusFollowsMouse,
+        showsRecentTabs,
+        searchesSitesWithTab,
+        showsPaletteTopHit,
+        prefersOpenTabs,
+        showsPaletteReasons,
+        prefersSitesOverSearch,
+        completesInline,
+        learnsPaletteChoices,
+        showsNowPlaying
+    ]
+
+    static func named(_ name: String?) -> AppPreferenceSwitch? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppPreferenceSwitch, rhs: AppPreferenceSwitch) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `AppearanceColor`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `read`, `setting`.
+struct AppearanceColor: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let tabColor = AppearanceColor(tag: 0, name: "tabs")
+    static let addressColor = AppearanceColor(tag: 1, name: "address")
+
+    static let all: [AppearanceColor] = [tabColor, addressColor]
+
+    static func named(_ name: String?) -> AppearanceColor? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceColor, rhs: AppearanceColor) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `AppearanceMode`. A member's wire tag is its index in `all`.
+struct AppearanceMode: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var followsSystem: Bool { facts.followsSystem }
+    var drawsDark: Bool { facts.drawsDark }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, followsSystem: Bool, drawsDark: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, followsSystem: followsSystem, drawsDark: drawsDark)
+    }
+
+    static let system = AppearanceMode(
+        tag: 0,
+        name: "system",
+        title: LocalizedStringResource("System"),
+        followsSystem: true,
+        drawsDark: false
+    )
+    static let light = AppearanceMode(
+        tag: 1,
+        name: "light",
+        title: LocalizedStringResource("Light"),
+        followsSystem: false,
+        drawsDark: false
+    )
+    static let dark = AppearanceMode(
+        tag: 2,
+        name: "dark",
+        title: LocalizedStringResource("Dark"),
+        followsSystem: false,
+        drawsDark: true
+    )
+
+    static let all: [AppearanceMode] = [system, light, dark]
+
+    static func named(_ name: String?) -> AppearanceMode? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceMode, rhs: AppearanceMode) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let followsSystem: Bool
+        let drawsDark: Bool
+
+        init(name: String, title: LocalizedStringResource, followsSystem: Bool, drawsDark: Bool) {
+            self.name = name
+            self.title = title
+            self.followsSystem = followsSystem
+            self.drawsDark = drawsDark
+        }
+    }
+}
+
+/// The members of the core's `AppearanceNumber`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `read`, `setting`.
+struct AppearanceNumber: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var minimum: Double { facts.minimum }
+    var maximum: Double { facts.maximum }
+    var step: Double? { facts.step }
+    var standard: Double { facts.standard }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, minimum: Double, maximum: Double, step: Double?, standard: Double) {
+        self.tag = tag
+        facts = Facts(name: name, minimum: minimum, maximum: maximum, step: step, standard: standard)
+    }
+
+    static let cornerRadius = AppearanceNumber(
+        tag: 0,
+        name: "cornerRadius",
+        minimum: 0,
+        maximum: 40,
+        step: nil,
+        standard: 10
+    )
+    static let windowBorderWidth = AppearanceNumber(
+        tag: 1,
+        name: "windowBorderWidth",
+        minimum: 0,
+        maximum: 10,
+        step: nil,
+        standard: 8
+    )
+    static let darkSpaceDimming = AppearanceNumber(
+        tag: 2,
+        name: "darkSpaceDimming",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+    static let sidebarRevealWidth = AppearanceNumber(
+        tag: 3,
+        name: "sidebarRevealWidth",
+        minimum: 1,
+        maximum: 24,
+        step: 1,
+        standard: 14
+    )
+    static let sidebarRevealDelay = AppearanceNumber(
+        tag: 4,
+        name: "sidebarRevealDelay",
+        minimum: 0,
+        maximum: 1000,
+        step: 10,
+        standard: 200
+    )
+    static let sidebarSlideLength = AppearanceNumber(
+        tag: 5,
+        name: "sidebarSlideLength",
+        minimum: 0,
+        maximum: 480,
+        step: 10,
+        standard: 160
+    )
+    static let tabSize = AppearanceNumber(tag: 6, name: "tabSize", minimum: 0.6, maximum: 1.4, step: 0.1, standard: 1)
+    static let spaceIconScale = AppearanceNumber(
+        tag: 7,
+        name: "spaceIconScale",
+        minimum: 0.3,
+        maximum: 1.5,
+        step: 0.05,
+        standard: 1
+    )
+    static let peekSize = AppearanceNumber(tag: 8, name: "peekSize", minimum: 0.8, maximum: 1, step: nil, standard: 1)
+    static let peekOpenLength = AppearanceNumber(
+        tag: 9,
+        name: "peekOpenLength",
+        minimum: 0,
+        maximum: 800,
+        step: 10,
+        standard: 240
+    )
+    static let selectedTabOpacity = AppearanceNumber(
+        tag: 10,
+        name: "selectedTabOpacity",
+        minimum: 0.5,
+        maximum: 1,
+        step: nil,
+        standard: 0.8
+    )
+    static let pinFill = AppearanceNumber(tag: 11, name: "pinFill", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let pinGlow = AppearanceNumber(tag: 12, name: "pinGlow", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let hoverFill = AppearanceNumber(tag: 13, name: "hoverFill", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let addressFill = AppearanceNumber(
+        tag: 14,
+        name: "addressFill",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+    static let addressBorder = AppearanceNumber(
+        tag: 15,
+        name: "addressBorder",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+
+    static let all: [AppearanceNumber] = [
+        cornerRadius,
+        windowBorderWidth,
+        darkSpaceDimming,
+        sidebarRevealWidth,
+        sidebarRevealDelay,
+        sidebarSlideLength,
+        tabSize,
+        spaceIconScale,
+        peekSize,
+        peekOpenLength,
+        selectedTabOpacity,
+        pinFill,
+        pinGlow,
+        hoverFill,
+        addressFill,
+        addressBorder
+    ]
+
+    static func named(_ name: String?) -> AppearanceNumber? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceNumber, rhs: AppearanceNumber) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let minimum: Double
+        let maximum: Double
+        let step: Double?
+        let standard: Double
+
+        init(name: String, minimum: Double, maximum: Double, step: Double?, standard: Double) {
+            self.name = name
+            self.minimum = minimum
+            self.maximum = maximum
+            self.step = step
+            self.standard = standard
+        }
+    }
+}
+
+/// The members of the core's `AppearanceSwitch`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOn`, `setting`.
+struct AppearanceSwitch: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var standard: Bool { facts.standard }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, standard: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, standard: standard)
+    }
+
+    static let sidebarOnRight = AppearanceSwitch(tag: 0, name: "sidebarOnRight", standard: false)
+    static let revealsSidebarInFullScreen = AppearanceSwitch(
+        tag: 1,
+        name: "revealsSidebarInFullScreen",
+        standard: false
+    )
+    static let revealsSidebarOnSpaceShortcut = AppearanceSwitch(
+        tag: 2,
+        name: "revealsSidebarOnSpaceShortcut",
+        standard: false
+    )
+    static let animatesSpacePages = AppearanceSwitch(tag: 3, name: "animatesSpacePages", standard: true)
+    static let pinsFillRow = AppearanceSwitch(tag: 4, name: "pinsFillRow", standard: false)
+    static let showsPictureInPictureBorder = AppearanceSwitch(
+        tag: 5,
+        name: "showsPictureInPictureBorder",
+        standard: true
+    )
+    static let usesSquarePictureInPictureCorners = AppearanceSwitch(
+        tag: 6,
+        name: "usesSquarePictureInPictureCorners",
+        standard: false
+    )
+    static let allowsFloatingSidebar = AppearanceSwitch(tag: 7, name: "allowsFloatingSidebar", standard: false)
+    static let previewsTabsOnHover = AppearanceSwitch(tag: 8, name: "previewsTabsOnHover", standard: true)
+    static let previewsFoldersOnHover = AppearanceSwitch(tag: 9, name: "previewsFoldersOnHover", standard: true)
+    static let outlinesSelectedTabs = AppearanceSwitch(tag: 10, name: "outlinesSelectedTabs", standard: false)
+    static let tintsSelectedPins = AppearanceSwitch(tag: 11, name: "tintsSelectedPins", standard: true)
+    static let usesWebsitePinColor = AppearanceSwitch(tag: 12, name: "usesWebsitePinColor", standard: true)
+    static let dimsUnloadedTabs = AppearanceSwitch(tag: 13, name: "dimsUnloadedTabs", standard: true)
+    static let showsAudioVisualizer = AppearanceSwitch(tag: 14, name: "showsAudioVisualizer", standard: true)
+    static let usesAccentWhenEditing = AppearanceSwitch(tag: 15, name: "usesAccentWhenEditing", standard: false)
+    static let animatesIntoCommandPalette = AppearanceSwitch(
+        tag: 16,
+        name: "animatesIntoCommandPalette",
+        standard: true
+    )
+    static let tintsPaletteWithSpaceAccent = AppearanceSwitch(
+        tag: 17,
+        name: "tintsPaletteWithSpaceAccent",
+        standard: false
+    )
+    static let showsCopyURLButton = AppearanceSwitch(tag: 18, name: "showsCopyUrlButton", standard: false)
+    static let foldersAlwaysVisible = AppearanceSwitch(tag: 19, name: "foldersAlwaysVisible", standard: false)
+    static let foldersShowTabCounts = AppearanceSwitch(tag: 20, name: "foldersShowTabCounts", standard: true)
+    static let foldersShowBorders = AppearanceSwitch(tag: 21, name: "foldersShowBorders", standard: true)
+    static let foldersIconOnly = AppearanceSwitch(tag: 22, name: "foldersIconOnly", standard: false)
+    static let foldersTintTitle = AppearanceSwitch(tag: 23, name: "foldersTintTitle", standard: false)
+    static let groupsAlwaysVisible = AppearanceSwitch(tag: 24, name: "groupsAlwaysVisible", standard: false)
+    static let groupsShowTabCounts = AppearanceSwitch(tag: 25, name: "groupsShowTabCounts", standard: false)
+    static let groupsShowBorders = AppearanceSwitch(tag: 26, name: "groupsShowBorders", standard: false)
+    static let groupsTintTitle = AppearanceSwitch(tag: 27, name: "groupsTintTitle", standard: false)
+
+    static let all: [AppearanceSwitch] = [
+        sidebarOnRight,
+        revealsSidebarInFullScreen,
+        revealsSidebarOnSpaceShortcut,
+        animatesSpacePages,
+        pinsFillRow,
+        showsPictureInPictureBorder,
+        usesSquarePictureInPictureCorners,
+        allowsFloatingSidebar,
+        previewsTabsOnHover,
+        previewsFoldersOnHover,
+        outlinesSelectedTabs,
+        tintsSelectedPins,
+        usesWebsitePinColor,
+        dimsUnloadedTabs,
+        showsAudioVisualizer,
+        usesAccentWhenEditing,
+        animatesIntoCommandPalette,
+        tintsPaletteWithSpaceAccent,
+        showsCopyURLButton,
+        foldersAlwaysVisible,
+        foldersShowTabCounts,
+        foldersShowBorders,
+        foldersIconOnly,
+        foldersTintTitle,
+        groupsAlwaysVisible,
+        groupsShowTabCounts,
+        groupsShowBorders,
+        groupsTintTitle
+    ]
+
+    static func named(_ name: String?) -> AppearanceSwitch? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceSwitch, rhs: AppearanceSwitch) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let standard: Bool
+
+        init(name: String, standard: Bool) {
+            self.name = name
+            self.standard = standard
         }
     }
 }
@@ -10817,6 +16253,131 @@ struct ArchiveReason: Hashable, Sendable {
             self.isExplicitDeletion = isExplicitDeletion
             self.isCleanup = isCleanup
             self.isReceived = isReceived
+        }
+    }
+}
+
+/// The members of the core's `ArtworkEditorLabel`. A member's wire tag is its index in `all`.
+struct ArtworkEditorLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let symbol = ArtworkEditorLabel(tag: 0, name: "symbol", text: LocalizedStringResource("Symbol"))
+    static let chooseSystemSymbol = ArtworkEditorLabel(
+        tag: 1,
+        name: "chooseSystemSymbol",
+        text: LocalizedStringResource("Choose SF Symbol")
+    )
+    static let chooseEmoji = ArtworkEditorLabel(
+        tag: 2,
+        name: "chooseEmoji",
+        text: LocalizedStringResource("Choose Emoji")
+    )
+    static let browseSymbols = ArtworkEditorLabel(
+        tag: 3,
+        name: "browseSymbols",
+        text: LocalizedStringResource("Browse symbols")
+    )
+    static let systemSymbols = ArtworkEditorLabel(
+        tag: 4,
+        name: "systemSymbols",
+        text: LocalizedStringResource("SF Symbols")
+    )
+    static let chooseFirstEmoji = ArtworkEditorLabel(
+        tag: 5,
+        name: "chooseFirstEmoji",
+        text: LocalizedStringResource("Choose an emoji")
+    )
+    static let changeEmoji = ArtworkEditorLabel(
+        tag: 6,
+        name: "changeEmoji",
+        text: LocalizedStringResource("Change emoji")
+    )
+    static let spaceIcon = ArtworkEditorLabel(tag: 7, name: "spaceIcon", text: LocalizedStringResource("Space Icon"))
+    static let source = ArtworkEditorLabel(tag: 8, name: "source", text: LocalizedStringResource("Source"))
+    static let findEmblem = ArtworkEditorLabel(
+        tag: 9,
+        name: "findEmblem",
+        text: LocalizedStringResource("Find an emblem")
+    )
+    static let noMatchingEmblems = ArtworkEditorLabel(
+        tag: 10,
+        name: "noMatchingEmblems",
+        text: LocalizedStringResource("No matching emblems. Try an SF Symbol or a monogram.")
+    )
+    static let showFewerEmblems = ArtworkEditorLabel(
+        tag: 11,
+        name: "showFewerEmblems",
+        text: LocalizedStringResource("Show fewer emblems")
+    )
+    static let browseAllEmblems = ArtworkEditorLabel(
+        tag: 12,
+        name: "browseAllEmblems",
+        text: LocalizedStringResource("Browse all emblems (%lld)")
+    )
+    static let letters = ArtworkEditorLabel(tag: 13, name: "letters", text: LocalizedStringResource("Letters"))
+    static let monogramPrompt = ArtworkEditorLabel(
+        tag: 14,
+        name: "monogramPrompt",
+        text: LocalizedStringResource("One or two letters")
+    )
+    static let letterStyle = ArtworkEditorLabel(
+        tag: 15,
+        name: "letterStyle",
+        text: LocalizedStringResource("Letter style")
+    )
+    static let arrangement = ArtworkEditorLabel(
+        tag: 16,
+        name: "arrangement",
+        text: LocalizedStringResource("Arrangement")
+    )
+
+    static let all: [ArtworkEditorLabel] = [
+        symbol,
+        chooseSystemSymbol,
+        chooseEmoji,
+        browseSymbols,
+        systemSymbols,
+        chooseFirstEmoji,
+        changeEmoji,
+        spaceIcon,
+        source,
+        findEmblem,
+        noMatchingEmblems,
+        showFewerEmblems,
+        browseAllEmblems,
+        letters,
+        monogramPrompt,
+        letterStyle,
+        arrangement
+    ]
+
+    static func named(_ name: String?) -> ArtworkEditorLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ArtworkEditorLabel, rhs: ArtworkEditorLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -11081,15 +16642,16 @@ struct AutomaticDownloadAction: Hashable, Sendable {
 struct BackgroundPageActivity: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
     private let facts: Facts
 
-    private init(tag: Int, name: String) {
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
         self.tag = tag
-        facts = Facts(name: name)
+        facts = Facts(name: name, title: title)
     }
 
-    static let suspend = BackgroundPageActivity(tag: 0, name: "suspend")
-    static let throttle = BackgroundPageActivity(tag: 1, name: "throttle")
+    static let suspend = BackgroundPageActivity(tag: 0, name: "suspend", title: LocalizedStringResource("Suspend"))
+    static let throttle = BackgroundPageActivity(tag: 1, name: "throttle", title: LocalizedStringResource("Throttle"))
 
     static let all: [BackgroundPageActivity] = [suspend, throttle]
 
@@ -11107,9 +16669,11 @@ struct BackgroundPageActivity: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
+        let title: LocalizedStringResource
 
-        init(name: String) {
+        init(name: String, title: LocalizedStringResource) {
             self.name = name
+            self.title = title
         }
     }
 }
@@ -11220,12 +16784,35 @@ struct BlockedPopupStatus: Hashable, Sendable {
     var name: String { facts.name }
     var symbol: String { facts.symbol }
     var guidance: LocalizedStringResource { facts.guidance }
+    var heading: LocalizedStringResource { facts.heading }
+    var triggerTitle: LocalizedStringResource { facts.triggerTitle }
+    var retryGuidance: LocalizedStringResource? { facts.retryGuidance }
+    var panelSymbol: String { facts.panelSymbol }
     var offersAllow: Bool { facts.offersAllow }
     private let facts: Facts
 
-    private init(tag: Int, name: String, symbol: String, guidance: LocalizedStringResource, offersAllow: Bool) {
+    private init(
+        tag: Int,
+        name: String,
+        symbol: String,
+        guidance: LocalizedStringResource,
+        heading: LocalizedStringResource,
+        triggerTitle: LocalizedStringResource,
+        retryGuidance: LocalizedStringResource?,
+        panelSymbol: String,
+        offersAllow: Bool
+    ) {
         self.tag = tag
-        facts = Facts(name: name, symbol: symbol, guidance: guidance, offersAllow: offersAllow)
+        facts = Facts(
+            name: name,
+            symbol: symbol,
+            guidance: guidance,
+            heading: heading,
+            triggerTitle: triggerTitle,
+            retryGuidance: retryGuidance,
+            panelSymbol: panelSymbol,
+            offersAllow: offersAllow
+        )
     }
 
     static let blocked = BlockedPopupStatus(
@@ -11233,6 +16820,10 @@ struct BlockedPopupStatus: Hashable, Sendable {
         name: "blocked",
         symbol: "macwindow.badge.plus",
         guidance: LocalizedStringResource("Automatic pop-ups are blocked. Allow them for this site, then retry the action on the page."),
+        heading: LocalizedStringResource("Pop-up blocked"),
+        triggerTitle: LocalizedStringResource("Pop-up blocked for %@"),
+        retryGuidance: nil,
+        panelSymbol: "macwindow.on.rectangle",
         offersAllow: true
     )
     static let allowedAwaitingRetry = BlockedPopupStatus(
@@ -11240,6 +16831,10 @@ struct BlockedPopupStatus: Hashable, Sendable {
         name: "allowedAwaitingRetry",
         symbol: "checkmark.circle",
         guidance: LocalizedStringResource("Retry the action on the page. Crest did not reopen the blocked pop-up."),
+        heading: LocalizedStringResource("Pop-ups allowed"),
+        triggerTitle: LocalizedStringResource("Pop-ups allowed for %@"),
+        retryGuidance: LocalizedStringResource("Retry the action on the page."),
+        panelSymbol: "checkmark.circle",
         offersAllow: false
     )
 
@@ -11261,12 +16856,29 @@ struct BlockedPopupStatus: Hashable, Sendable {
         let name: String
         let symbol: String
         let guidance: LocalizedStringResource
+        let heading: LocalizedStringResource
+        let triggerTitle: LocalizedStringResource
+        let retryGuidance: LocalizedStringResource?
+        let panelSymbol: String
         let offersAllow: Bool
 
-        init(name: String, symbol: String, guidance: LocalizedStringResource, offersAllow: Bool) {
+        init(
+            name: String,
+            symbol: String,
+            guidance: LocalizedStringResource,
+            heading: LocalizedStringResource,
+            triggerTitle: LocalizedStringResource,
+            retryGuidance: LocalizedStringResource?,
+            panelSymbol: String,
+            offersAllow: Bool
+        ) {
             self.name = name
             self.symbol = symbol
             self.guidance = guidance
+            self.heading = heading
+            self.triggerTitle = triggerTitle
+            self.retryGuidance = retryGuidance
+            self.panelSymbol = panelSymbol
             self.offersAllow = offersAllow
         }
     }
@@ -11986,6 +17598,49 @@ struct BuiltInSearchProvider: Hashable, Sendable {
             self.logo = logo
             self.isEnabledByDefault = isEnabledByDefault
             self.options = options
+        }
+    }
+}
+
+/// The members of the core's `ByteSizeStyle`. A member's wire tag is its index in `all`.
+struct ByteSizeStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var unitBase: Int { facts.unitBase }
+    var isBinary: Bool { facts.isBinary }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, unitBase: Int, isBinary: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, unitBase: unitBase, isBinary: isBinary)
+    }
+
+    static let decimal = ByteSizeStyle(tag: 0, name: "decimal", unitBase: 1000, isBinary: false)
+    static let binary = ByteSizeStyle(tag: 1, name: "binary", unitBase: 1024, isBinary: true)
+
+    static let all: [ByteSizeStyle] = [decimal, binary]
+
+    static func named(_ name: String?) -> ByteSizeStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ByteSizeStyle, rhs: ByteSizeStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let unitBase: Int
+        let isBinary: Bool
+
+        init(name: String, unitBase: Int, isBinary: Bool) {
+            self.name = name
+            self.unitBase = unitBase
+            self.isBinary = isBinary
         }
     }
 }
@@ -12729,6 +18384,49 @@ struct CodeSetupRefusal: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ColorEditorLabel`. A member's wire tag is its index in `all`.
+struct ColorEditorLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let colorNumber = ColorEditorLabel(tag: 0, name: "colorNumber", text: LocalizedStringResource("Color %lld"))
+    static let direction = ColorEditorLabel(tag: 1, name: "direction", text: LocalizedStringResource("Direction"))
+    static let degrees = ColorEditorLabel(tag: 2, name: "degrees", text: LocalizedStringResource("%lld degrees"))
+    static let brightness = ColorEditorLabel(tag: 3, name: "brightness", text: LocalizedStringResource("Brightness"))
+    static let texture = ColorEditorLabel(tag: 4, name: "texture", text: LocalizedStringResource("Texture"))
+
+    static let all: [ColorEditorLabel] = [colorNumber, direction, degrees, brightness, texture]
+
+    static func named(_ name: String?) -> ColorEditorLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ColorEditorLabel, rhs: ColorEditorLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `ContentBlockKind`. A member's wire tag is its index in `all`.
 struct ContentBlockKind: Hashable, Sendable {
     let tag: Int
@@ -12995,6 +18693,58 @@ struct ContentBridge: Hashable, Sendable {
             self.name = name
             self.handlerName = handlerName
             self.mainFrameOnly = mainFrameOnly
+        }
+    }
+}
+
+/// The members of the core's `CornerRadiusPreset`. A member's wire tag is its index in `all`.
+struct CornerRadiusPreset: Hashable, Sendable {
+    static let tolerance = 0.5
+
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var radius: Double { facts.radius }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, radius: Double) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, radius: radius)
+    }
+
+    static let square = CornerRadiusPreset(tag: 0, name: "square", title: LocalizedStringResource("Square"), radius: 0)
+    static let soft = CornerRadiusPreset(tag: 1, name: "soft", title: LocalizedStringResource("Soft"), radius: 6)
+    static let round = CornerRadiusPreset(tag: 2, name: "round", title: LocalizedStringResource("Round"), radius: 10)
+    static let capsule = CornerRadiusPreset(
+        tag: 3,
+        name: "capsule",
+        title: LocalizedStringResource("Capsule"),
+        radius: 40
+    )
+
+    static let all: [CornerRadiusPreset] = [square, soft, round, capsule]
+
+    static func named(_ name: String?) -> CornerRadiusPreset? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CornerRadiusPreset, rhs: CornerRadiusPreset) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let radius: Double
+
+        init(name: String, title: LocalizedStringResource, radius: Double) {
+            self.name = name
+            self.title = title
+            self.radius = radius
         }
     }
 }
@@ -13598,12 +19348,18 @@ struct CrestBackplate: Hashable, Sendable {
         case ribbon
     }
 
+    static let scallopInnerRatio = 0.9
+    static let scallopControlRatio = 1.08
+    static let minimumScallops = 6
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var hasPlate: Bool { facts.hasPlate }
     var hasTeeth: Bool { facts.hasTeeth }
+    var unitPath: String? { facts.unitPath }
     private let facts: Facts
 
     private init(
@@ -13612,10 +19368,20 @@ struct CrestBackplate: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        hasTeeth: Bool
+        hasPlate: Bool,
+        hasTeeth: Bool,
+        unitPath: String?
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, hasTeeth: hasTeeth)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            hasPlate: hasPlate,
+            hasTeeth: hasTeeth,
+            unitPath: unitPath
+        )
     }
 
     static let none = CrestBackplate(
@@ -13624,7 +19390,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "none",
         title: LocalizedStringResource("None"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasPlate: false,
+        hasTeeth: false,
+        unitPath: nil
     )
     static let circle = CrestBackplate(
         tag: 1,
@@ -13632,7 +19400,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "circle",
         title: LocalizedStringResource("Round"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0 0.5A0.5 0.5 0 1 0 1 0.5A0.5 0.5 0 1 0 0 0.5Z"
     )
     static let shield = CrestBackplate(
         tag: 2,
@@ -13640,7 +19410,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "shield",
         title: LocalizedStringResource("Shield"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.06 0.08L0.94 0.08L0.94 0.46Q0.94 0.86 0.5 0.98Q0.06 0.86 0.06 0.46Z"
     )
     static let frenchShield = CrestBackplate(
         tag: 3,
@@ -13648,7 +19420,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "frenchShield",
         title: LocalizedStringResource("French Shield"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.08 0.04L0.92 0.04L0.92 0.7Q0.92 0.97 0.5 0.97Q0.08 0.97 0.08 0.7Z"
     )
     static let diamond = CrestBackplate(
         tag: 4,
@@ -13656,7 +19430,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "diamond",
         title: LocalizedStringResource("Lozenge"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.5 0.02L0.96 0.5L0.5 0.98L0.04 0.5Z"
     )
     static let seal = CrestBackplate(
         tag: 5,
@@ -13664,7 +19440,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "seal",
         title: LocalizedStringResource("Seal"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: true
+        hasPlate: true,
+        hasTeeth: true,
+        unitPath: nil
     )
     static let hexagon = CrestBackplate(
         tag: 6,
@@ -13672,7 +19450,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "hexagon",
         title: LocalizedStringResource("Hexagon"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.5 0L0.9330127018922193 0.25L0.93301270189221941 0.74999999999999989L0.5 1L0.066987298107780757 0.75000000000000022L0.066987298107780702 0.24999999999999994Z"
     )
     static let octagon = CrestBackplate(
         tag: 7,
@@ -13680,7 +19460,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "octagon",
         title: LocalizedStringResource("Octagon"),
         drawnSince: CrestVocabulary.customization,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.96193976625564337 0.69134171618254492L0.69134171618254492 0.96193976625564337L0.30865828381745514 0.96193976625564337L0.038060233744356631 0.69134171618254492L0.038060233744356575 0.30865828381745519L0.30865828381745486 0.038060233744356742L0.69134171618254503 0.038060233744356686L0.96193976625564326 0.3086582838174548Z"
     )
     static let roundedSquare = CrestBackplate(
         tag: 8,
@@ -13688,7 +19470,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "roundedSquare",
         title: LocalizedStringResource("Rounded Square"),
         drawnSince: CrestVocabulary.customization,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.27 0.05H0.73A0.22 0.22 0 0 1 0.95 0.27V0.73A0.22 0.22 0 0 1 0.73 0.95H0.27A0.22 0.22 0 0 1 0.05 0.73V0.27A0.22 0.22 0 0 1 0.27 0.05Z"
     )
     static let oval = CrestBackplate(
         tag: 9,
@@ -13696,7 +19480,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "oval",
         title: LocalizedStringResource("Oval"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.11 0.5A0.39 0.5 0 1 0 0.89 0.5A0.39 0.5 0 1 0 0.11 0.5Z"
     )
     static let banner = CrestBackplate(
         tag: 10,
@@ -13704,7 +19490,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "banner",
         title: LocalizedStringResource("Banner"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.12 0.04L0.88 0.04L0.88 0.76L0.5 0.97L0.12 0.76Z"
     )
     static let badge = CrestBackplate(
         tag: 11,
@@ -13712,7 +19500,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "badge",
         title: LocalizedStringResource("Badge"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.086535246854200332 0.59048886306329429A0.44 0.44 0 1 1 0.91346475314579978 0.59048886306329429L0.5 0.98Z"
     )
     static let softShield = CrestBackplate(
         tag: 12,
@@ -13720,7 +19510,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "softShield",
         title: LocalizedStringResource("Soft Shield"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.18 0.1H0.82Q0.9 0.1 0.9 0.18V0.48C0.9 0.74 0.72 0.88 0.5 0.96C0.28 0.88 0.1 0.74 0.1 0.48V0.18Q0.1 0.1 0.18 0.1Z"
     )
     static let softHexagon = CrestBackplate(
         tag: 13,
@@ -13728,7 +19520,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "softHexagon",
         title: LocalizedStringResource("Soft Hexagon"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.4134 0.0898Q0.5 0.04 0.5866 0.0898L0.8134 0.2202Q0.9 0.27 0.9 0.37L0.9 0.63Q0.9 0.73 0.8134 0.7798L0.5866 0.9102Q0.5 0.96 0.4134 0.9102L0.1866 0.7798Q0.1 0.73 0.1 0.63L0.1 0.37Q0.1 0.27 0.1866 0.2202Z"
     )
     static let ribbon = CrestBackplate(
         tag: 14,
@@ -13736,7 +19530,9 @@ struct CrestBackplate: Hashable, Sendable {
         name: "ribbon",
         title: LocalizedStringResource("Ribbon"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasPlate: true,
+        hasTeeth: false,
+        unitPath: "M0.14 0.16Q0.14 0.06 0.24 0.06L0.76 0.06Q0.86 0.06 0.86 0.16L0.86 0.84Q0.86 0.94 0.7726 0.8914L0.5874 0.7886Q0.5 0.74 0.4126 0.7886L0.2274 0.8914Q0.14 0.94 0.14 0.84Z"
     )
 
     static let all: [CrestBackplate] = [
@@ -13774,14 +19570,72 @@ struct CrestBackplate: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let hasPlate: Bool
         let hasTeeth: Bool
+        let unitPath: String?
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, hasTeeth: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            hasPlate: Bool,
+            hasTeeth: Bool,
+            unitPath: String?
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.hasPlate = hasPlate
             self.hasTeeth = hasTeeth
+            self.unitPath = unitPath
+        }
+    }
+}
+
+/// Visits each member of `CrestBackplate` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestBackplateVisitor<Result> {
+    associatedtype Result
+    func none() -> Result
+    func circle() -> Result
+    func shield() -> Result
+    func frenchShield() -> Result
+    func diamond() -> Result
+    func seal() -> Result
+    func hexagon() -> Result
+    func octagon() -> Result
+    func roundedSquare() -> Result
+    func oval() -> Result
+    func banner() -> Result
+    func badge() -> Result
+    func softShield() -> Result
+    func softHexagon() -> Result
+    func ribbon() -> Result
+}
+
+extension CrestBackplate {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestBackplateVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.none.tag: visitor.none()
+        case Self.circle.tag: visitor.circle()
+        case Self.shield.tag: visitor.shield()
+        case Self.frenchShield.tag: visitor.frenchShield()
+        case Self.diamond.tag: visitor.diamond()
+        case Self.seal.tag: visitor.seal()
+        case Self.hexagon.tag: visitor.hexagon()
+        case Self.octagon.tag: visitor.octagon()
+        case Self.roundedSquare.tag: visitor.roundedSquare()
+        case Self.oval.tag: visitor.oval()
+        case Self.banner.tag: visitor.banner()
+        case Self.badge.tag: visitor.badge()
+        case Self.softShield.tag: visitor.softShield()
+        case Self.softHexagon.tag: visitor.softHexagon()
+        case Self.ribbon.tag: visitor.ribbon()
+        default: preconditionFailure("Unknown CrestBackplate tag \(tag)")
         }
     }
 }
@@ -13796,6 +19650,11 @@ struct CrestChargeKind: Hashable, Sendable {
         case monogram
         case none
     }
+
+    static let heraldicArtworkScale = 1.25
+    static let emojiFontScale = 1.05
+    static let singleLetterScale = 1.15
+    static let multiLetterScale = 0.92
 
     let tag: Int
     var kind: Kinds { facts.kind }
@@ -13882,6 +19741,32 @@ struct CrestChargeKind: Hashable, Sendable {
     }
 }
 
+/// Visits each member of `CrestChargeKind` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestChargeKindVisitor<Result> {
+    associatedtype Result
+    func heraldic() -> Result
+    func system() -> Result
+    func emoji() -> Result
+    func monogram() -> Result
+    func none() -> Result
+}
+
+extension CrestChargeKind {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestChargeKindVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.heraldic.tag: visitor.heraldic()
+        case Self.system.tag: visitor.system()
+        case Self.emoji.tag: visitor.emoji()
+        case Self.monogram.tag: visitor.monogram()
+        case Self.none.tag: visitor.none()
+        default: preconditionFailure("Unknown CrestChargeKind tag \(tag)")
+        }
+    }
+}
+
 /// The members of the core's `CrestChargeLayout`. A member's wire tag is its index in `all`.
 struct CrestChargeLayout: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -13892,16 +19777,39 @@ struct CrestChargeLayout: Hashable, Sendable {
         case ring
     }
 
+    static let ringCount = 5
+    static let ringRadiusFraction = 0.2
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var baseScale: Double { facts.baseScale }
+    var horizontalSpacing: Double { facts.horizontalSpacing }
+    var verticalSpacing: Double { facts.verticalSpacing }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        baseScale: Double,
+        horizontalSpacing: Double,
+        verticalSpacing: Double
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            baseScale: baseScale,
+            horizontalSpacing: horizontalSpacing,
+            verticalSpacing: verticalSpacing
+        )
     }
 
     static let single = CrestChargeLayout(
@@ -13909,35 +19817,50 @@ struct CrestChargeLayout: Hashable, Sendable {
         kind: .single,
         name: "single",
         title: LocalizedStringResource("One"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        baseScale: 0.31,
+        horizontalSpacing: 0,
+        verticalSpacing: 0
     )
     static let paired = CrestChargeLayout(
         tag: 1,
         kind: .paired,
         name: "paired",
         title: LocalizedStringResource("Two"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        baseScale: 0.22,
+        horizontalSpacing: 0.07,
+        verticalSpacing: 0
     )
     static let trio = CrestChargeLayout(
         tag: 2,
         kind: .trio,
         name: "trio",
         title: LocalizedStringResource("Three"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        baseScale: 0.18,
+        horizontalSpacing: 0.07,
+        verticalSpacing: -0.03
     )
     static let quad = CrestChargeLayout(
         tag: 3,
         kind: .quad,
         name: "quad",
         title: LocalizedStringResource("Four"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        baseScale: 0.17,
+        horizontalSpacing: 0.08,
+        verticalSpacing: 0.02
     )
     static let ring = CrestChargeLayout(
         tag: 4,
         kind: .ring,
         name: "ring",
         title: LocalizedStringResource("Ring"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        baseScale: 0.13,
+        horizontalSpacing: 0,
+        verticalSpacing: 0
     )
 
     static let all: [CrestChargeLayout] = [single, paired, trio, quad, ring]
@@ -13959,12 +19882,52 @@ struct CrestChargeLayout: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let baseScale: Double
+        let horizontalSpacing: Double
+        let verticalSpacing: Double
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            baseScale: Double,
+            horizontalSpacing: Double,
+            verticalSpacing: Double
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.baseScale = baseScale
+            self.horizontalSpacing = horizontalSpacing
+            self.verticalSpacing = verticalSpacing
+        }
+    }
+}
+
+/// Visits each member of `CrestChargeLayout` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestChargeLayoutVisitor<Result> {
+    associatedtype Result
+    func single() -> Result
+    func paired() -> Result
+    func trio() -> Result
+    func quad() -> Result
+    func ring() -> Result
+}
+
+extension CrestChargeLayout {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestChargeLayoutVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.single.tag: visitor.single()
+        case Self.paired.tag: visitor.paired()
+        case Self.trio.tag: visitor.trio()
+        case Self.quad.tag: visitor.quad()
+        case Self.ring.tag: visitor.ring()
+        default: preconditionFailure("Unknown CrestChargeLayout tag \(tag)")
         }
     }
 }
@@ -13982,11 +19945,28 @@ struct CrestChargeWeight: Hashable, Sendable {
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var fontWeight: Int { facts.fontWeight }
+    var strokeWidth: Double { facts.strokeWidth }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        fontWeight: Int,
+        strokeWidth: Double
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            fontWeight: fontWeight,
+            strokeWidth: strokeWidth
+        )
     }
 
     static let light = CrestChargeWeight(
@@ -13994,21 +19974,27 @@ struct CrestChargeWeight: Hashable, Sendable {
         kind: .light,
         name: "light",
         title: LocalizedStringResource("Light"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        fontWeight: 500,
+        strokeWidth: 1.75
     )
     static let regular = CrestChargeWeight(
         tag: 1,
         kind: .regular,
         name: "regular",
         title: LocalizedStringResource("Regular"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        fontWeight: 600,
+        strokeWidth: 2.1
     )
     static let bold = CrestChargeWeight(
         tag: 2,
         kind: .bold,
         name: "bold",
         title: LocalizedStringResource("Bold"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        fontWeight: 700,
+        strokeWidth: 2.5
     )
 
     static let all: [CrestChargeWeight] = [light, regular, bold]
@@ -14030,12 +20016,23 @@ struct CrestChargeWeight: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let fontWeight: Int
+        let strokeWidth: Double
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            fontWeight: Int,
+            strokeWidth: Double
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.fontWeight = fontWeight
+            self.strokeWidth = strokeWidth
         }
     }
 }
@@ -14054,11 +20051,19 @@ struct CrestDepth: Hashable, Sendable {
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var shadow: CrestShadow? { facts.shadow }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        shadow: CrestShadow?
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, shadow: shadow)
     }
 
     static let none = CrestDepth(
@@ -14066,28 +20071,56 @@ struct CrestDepth: Hashable, Sendable {
         kind: .none,
         name: "none",
         title: LocalizedStringResource("None"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        shadow: nil
     )
     static let soft = CrestDepth(
         tag: 1,
         kind: .soft,
         name: "soft",
         title: LocalizedStringResource("Soft"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        shadow: CrestShadow(
+            dropFraction: 0.02,
+            blurFraction: 0.04,
+            red: 0,
+            green: 0,
+            blue: 0,
+            opacity: 0.28,
+            liftsFigureOnly: false
+        )
     )
     static let lifted = CrestDepth(
         tag: 2,
         kind: .lifted,
         name: "lifted",
         title: LocalizedStringResource("Lifted"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        shadow: CrestShadow(
+            dropFraction: 0.06,
+            blurFraction: 0.1,
+            red: 0,
+            green: 0,
+            blue: 0,
+            opacity: 0.36,
+            liftsFigureOnly: false
+        )
     )
     static let figure = CrestDepth(
         tag: 3,
         kind: .figure,
         name: "figure",
         title: LocalizedStringResource("Raised Figure"),
-        drawnSince: CrestVocabulary.simple
+        drawnSince: CrestVocabulary.simple,
+        shadow: CrestShadow(
+            dropFraction: 0.025,
+            blurFraction: 0.034375,
+            red: 23,
+            green: 34,
+            blue: 56,
+            opacity: 0.38,
+            liftsFigureOnly: true
+        )
     )
 
     static let all: [CrestDepth] = [none, soft, lifted, figure]
@@ -14109,12 +20142,20 @@ struct CrestDepth: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let shadow: CrestShadow?
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            shadow: CrestShadow?
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.shadow = shadow
         }
     }
 }
@@ -14135,12 +20176,15 @@ struct CrestFieldDivision: Hashable, Sendable {
         case checky
     }
 
+    static let minimumCount = 2
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var isCounted: Bool { facts.isCounted }
+    var unitPath: String? { facts.unitPath }
     private let facts: Facts
 
     private init(
@@ -14149,10 +20193,18 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        isCounted: Bool
+        isCounted: Bool,
+        unitPath: String?
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isCounted: isCounted)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            isCounted: isCounted,
+            unitPath: unitPath
+        )
     }
 
     static let plain = CrestFieldDivision(
@@ -14161,7 +20213,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "plain",
         title: LocalizedStringResource("Plain"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: nil
     )
     static let perPale = CrestFieldDivision(
         tag: 1,
@@ -14169,7 +20222,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perPale",
         title: LocalizedStringResource("Vertical"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M0.5 0h0.5v1h-0.5Z"
     )
     static let perFess = CrestFieldDivision(
         tag: 2,
@@ -14177,7 +20231,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perFess",
         title: LocalizedStringResource("Horizontal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M0 0.5h1v0.5h-1Z"
     )
     static let perBend = CrestFieldDivision(
         tag: 3,
@@ -14185,7 +20240,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perBend",
         title: LocalizedStringResource("Diagonal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M1 0L1 1L0 1Z"
     )
     static let perChevron = CrestFieldDivision(
         tag: 4,
@@ -14193,7 +20249,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perChevron",
         title: LocalizedStringResource("Chevron"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M0 0.48L0.5 0.68L1 0.48L1 1L0 1Z"
     )
     static let quarterly = CrestFieldDivision(
         tag: 5,
@@ -14201,7 +20258,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "quarterly",
         title: LocalizedStringResource("Quartered"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M0.5 0h0.5v0.5h-0.5ZM0 0.5h0.5v0.5h-0.5Z"
     )
     static let perSaltire = CrestFieldDivision(
         tag: 6,
@@ -14209,7 +20267,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perSaltire",
         title: LocalizedStringResource("Crossed"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        unitPath: "M0 0L1 0L0.5 0.5ZM0 1L1 1L0.5 0.5Z"
     )
     static let gyronny = CrestFieldDivision(
         tag: 7,
@@ -14217,7 +20276,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "gyronny",
         title: LocalizedStringResource("Wedges"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        unitPath: nil
     )
     static let barry = CrestFieldDivision(
         tag: 8,
@@ -14225,7 +20285,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "barry",
         title: LocalizedStringResource("Bars"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        unitPath: nil
     )
     static let paly = CrestFieldDivision(
         tag: 9,
@@ -14233,7 +20294,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "paly",
         title: LocalizedStringResource("Stripes"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        unitPath: nil
     )
     static let checky = CrestFieldDivision(
         tag: 10,
@@ -14241,7 +20303,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "checky",
         title: LocalizedStringResource("Checks"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        unitPath: nil
     )
 
     static let all: [CrestFieldDivision] = [
@@ -14276,13 +20339,60 @@ struct CrestFieldDivision: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let isCounted: Bool
+        let unitPath: String?
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isCounted: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            isCounted: Bool,
+            unitPath: String?
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.isCounted = isCounted
+            self.unitPath = unitPath
+        }
+    }
+}
+
+/// Visits each member of `CrestFieldDivision` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestFieldDivisionVisitor<Result> {
+    associatedtype Result
+    func plain() -> Result
+    func perPale() -> Result
+    func perFess() -> Result
+    func perBend() -> Result
+    func perChevron() -> Result
+    func quarterly() -> Result
+    func perSaltire() -> Result
+    func gyronny() -> Result
+    func barry() -> Result
+    func paly() -> Result
+    func checky() -> Result
+}
+
+extension CrestFieldDivision {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestFieldDivisionVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.plain.tag: visitor.plain()
+        case Self.perPale.tag: visitor.perPale()
+        case Self.perFess.tag: visitor.perFess()
+        case Self.perBend.tag: visitor.perBend()
+        case Self.perChevron.tag: visitor.perChevron()
+        case Self.quarterly.tag: visitor.quarterly()
+        case Self.perSaltire.tag: visitor.perSaltire()
+        case Self.gyronny.tag: visitor.gyronny()
+        case Self.barry.tag: visitor.barry()
+        case Self.paly.tag: visitor.paly()
+        case Self.checky.tag: visitor.checky()
+        default: preconditionFailure("Unknown CrestFieldDivision tag \(tag)")
         }
     }
 }
@@ -14301,6 +20411,7 @@ struct CrestFinish: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var hasAngle: Bool { facts.hasAngle }
+    var stops: [CrestFinishStop] { facts.stops }
     private let facts: Facts
 
     private init(
@@ -14309,10 +20420,11 @@ struct CrestFinish: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        hasAngle: Bool
+        hasAngle: Bool,
+        stops: [CrestFinishStop]
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, hasAngle: hasAngle)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, hasAngle: hasAngle, stops: stops)
     }
 
     static let flat = CrestFinish(
@@ -14321,7 +20433,8 @@ struct CrestFinish: Hashable, Sendable {
         name: "flat",
         title: LocalizedStringResource("Flat"),
         drawnSince: CrestVocabulary.baseline,
-        hasAngle: false
+        hasAngle: false,
+        stops: []
     )
     static let sheen = CrestFinish(
         tag: 1,
@@ -14329,7 +20442,12 @@ struct CrestFinish: Hashable, Sendable {
         name: "sheen",
         title: LocalizedStringResource("Sheen"),
         drawnSince: CrestVocabulary.studio,
-        hasAngle: true
+        hasAngle: true,
+        stops: [
+            CrestFinishStop(isHighlight: true, opacity: 0.34, offset: 0),
+            CrestFinishStop(isHighlight: true, opacity: 0.06, offset: 0.5),
+            CrestFinishStop(isHighlight: false, opacity: 0.1, offset: 1)
+        ]
     )
     static let embossed = CrestFinish(
         tag: 2,
@@ -14337,7 +20455,12 @@ struct CrestFinish: Hashable, Sendable {
         name: "embossed",
         title: LocalizedStringResource("Embossed"),
         drawnSince: CrestVocabulary.studio,
-        hasAngle: false
+        hasAngle: false,
+        stops: [
+            CrestFinishStop(isHighlight: true, opacity: 0.22, offset: 0),
+            CrestFinishStop(isHighlight: true, opacity: 0, offset: 0.45),
+            CrestFinishStop(isHighlight: false, opacity: 0.26, offset: 1)
+        ]
     )
 
     static let all: [CrestFinish] = [flat, sheen, embossed]
@@ -14360,13 +20483,233 @@ struct CrestFinish: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let hasAngle: Bool
+        let stops: [CrestFinishStop]
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, hasAngle: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            hasAngle: Bool,
+            stops: [CrestFinishStop]
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.hasAngle = hasAngle
+            self.stops = stops
+        }
+    }
+}
+
+/// The members of the core's `CrestFinishChoice`. A member's wire tag is its index in `all`.
+struct CrestFinishChoice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var finish: CrestFinish { facts.finish }
+    var depth: CrestDepth { facts.depth }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, finish: CrestFinish, depth: CrestDepth) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, finish: finish, depth: depth)
+    }
+
+    static let flat = CrestFinishChoice(
+        tag: 0,
+        name: "flat",
+        title: LocalizedStringResource("Flat"),
+        finish: CrestFinish.flat,
+        depth: CrestDepth.none
+    )
+    static let shadow = CrestFinishChoice(
+        tag: 1,
+        name: "shadow",
+        title: LocalizedStringResource("Shadow"),
+        finish: CrestFinish.flat,
+        depth: CrestDepth.soft
+    )
+    static let sheen = CrestFinishChoice(
+        tag: 2,
+        name: "sheen",
+        title: LocalizedStringResource("Sheen"),
+        finish: CrestFinish.sheen,
+        depth: CrestDepth.lifted
+    )
+    static let embossed = CrestFinishChoice(
+        tag: 3,
+        name: "embossed",
+        title: LocalizedStringResource("Embossed"),
+        finish: CrestFinish.embossed,
+        depth: CrestDepth.soft
+    )
+
+    static let all: [CrestFinishChoice] = [flat, shadow, sheen, embossed]
+
+    static func named(_ name: String?) -> CrestFinishChoice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestFinishChoice, rhs: CrestFinishChoice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let finish: CrestFinish
+        let depth: CrestDepth
+
+        init(name: String, title: LocalizedStringResource, finish: CrestFinish, depth: CrestDepth) {
+            self.name = name
+            self.title = title
+            self.finish = finish
+            self.depth = depth
+        }
+    }
+}
+
+/// The members of the core's `CrestLayer`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `index`, `indexing`, `draws`.
+struct CrestLayer: Hashable, Sendable {
+    let tag: Int
+    var slot: Int { facts.slot }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var role: SpaceWell { facts.role }
+    var enablingStep: CrestStudioStep { facts.enablingStep }
+    var enablingHint: LocalizedStringResource { facts.enablingHint }
+    var isIconFigure: Bool { facts.isIconFigure }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        slot: Int,
+        name: String,
+        title: LocalizedStringResource,
+        role: SpaceWell,
+        enablingStep: CrestStudioStep,
+        enablingHint: LocalizedStringResource,
+        isIconFigure: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            slot: slot,
+            name: name,
+            title: title,
+            role: role,
+            enablingStep: enablingStep,
+            enablingHint: enablingHint,
+            isIconFigure: isIconFigure
+        )
+    }
+
+    static let field = CrestLayer(
+        tag: 0,
+        slot: 0,
+        name: "field",
+        title: LocalizedStringResource("Field"),
+        role: SpaceWell.pattern,
+        enablingStep: CrestStudioStep.shape,
+        enablingHint: LocalizedStringResource("Choose a shape to color its field"),
+        isIconFigure: false
+    )
+    static let secondField = CrestLayer(
+        tag: 1,
+        slot: 1,
+        name: "secondField",
+        title: LocalizedStringResource("Second field"),
+        role: SpaceWell.background,
+        enablingStep: CrestStudioStep.field,
+        enablingHint: LocalizedStringResource("Divide the field to use a second color"),
+        isIconFigure: false
+    )
+    static let band = CrestLayer(
+        tag: 2,
+        slot: 2,
+        name: "band",
+        title: LocalizedStringResource("Band"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.band,
+        enablingHint: LocalizedStringResource("Choose a band to color it"),
+        isIconFigure: false
+    )
+    static let emblem = CrestLayer(
+        tag: 3,
+        slot: 3,
+        name: "emblem",
+        title: LocalizedStringResource("Emblem"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.emblem,
+        enablingHint: LocalizedStringResource("Choose an emblem to color it"),
+        isIconFigure: true
+    )
+    static let border = CrestLayer(
+        tag: 4,
+        slot: 4,
+        name: "border",
+        title: LocalizedStringResource("Border"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.border,
+        enablingHint: LocalizedStringResource("Choose a border to color it"),
+        isIconFigure: false
+    )
+    static let edge = CrestLayer(
+        tag: 5,
+        slot: 5,
+        name: "edge",
+        title: LocalizedStringResource("Edge"),
+        role: SpaceWell.background,
+        enablingStep: CrestStudioStep.shape,
+        enablingHint: LocalizedStringResource("Give the shape an edge to color it"),
+        isIconFigure: false
+    )
+
+    static let all: [CrestLayer] = [field, secondField, band, emblem, border, edge]
+
+    static func named(_ name: String?) -> CrestLayer? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestLayer, rhs: CrestLayer) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let slot: Int
+        let name: String
+        let title: LocalizedStringResource
+        let role: SpaceWell
+        let enablingStep: CrestStudioStep
+        let enablingHint: LocalizedStringResource
+        let isIconFigure: Bool
+
+        init(
+            slot: Int,
+            name: String,
+            title: LocalizedStringResource,
+            role: SpaceWell,
+            enablingStep: CrestStudioStep,
+            enablingHint: LocalizedStringResource,
+            isIconFigure: Bool
+        ) {
+            self.slot = slot
+            self.name = name
+            self.title = title
+            self.role = role
+            self.enablingStep = enablingStep
+            self.enablingHint = enablingHint
+            self.isIconFigure = isIconFigure
         }
     }
 }
@@ -14374,6 +20717,12 @@ struct CrestFinish: Hashable, Sendable {
 /// The members of the core's `CrestMeasure`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `value`, `shapes`.
 struct CrestMeasure: Hashable, Sendable {
+    static let plateFraction = 0.78
+    static let edgeWidthFraction = 0.06
+    static let minimumEdgeWidth = 0.75
+    static let outlineWidthFraction = 0.012
+    static let minimumOutlineWidth = 0.6
+
     let tag: Int
     var name: String { facts.name }
     var minimum: Double { facts.minimum }
@@ -14566,6 +20915,26 @@ struct CrestMonogramStyle: Hashable, Sendable {
     }
 }
 
+/// Visits each member of `CrestMonogramStyle` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestMonogramStyleVisitor<Result> {
+    associatedtype Result
+    func serif() -> Result
+    func sans() -> Result
+}
+
+extension CrestMonogramStyle {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestMonogramStyleVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.serif.tag: visitor.serif()
+        case Self.sans.tag: visitor.sans()
+        default: preconditionFailure("Unknown CrestMonogramStyle tag \(tag)")
+        }
+    }
+}
+
 /// The members of the core's `CrestOrdinary`. A member's wire tag is its index in `all`.
 struct CrestOrdinary: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -14584,16 +20953,34 @@ struct CrestOrdinary: Hashable, Sendable {
         case roundel
     }
 
+    static let bandFraction = 0.17
+    static let strokeMiterLimit = 10
+    static let chiefHeightMultiplier = 1.4
+    static let bordureWidthFraction = 0.09
+    static let pileHalfWidthFraction = 0.28
+    static let pileTopY = -0.02
+    static let pileTipY = 0.8
+    static let cantonSideFraction = 0.36
+    static let roundelDiameterFraction = 0.34
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var unitPath: String? { facts.unitPath }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        unitPath: String?
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, unitPath: unitPath)
     }
 
     static let none = CrestOrdinary(
@@ -14601,91 +20988,104 @@ struct CrestOrdinary: Hashable, Sendable {
         kind: .none,
         name: "none",
         title: LocalizedStringResource("None"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let pale = CrestOrdinary(
         tag: 1,
         kind: .pale,
         name: "pale",
         title: LocalizedStringResource("Pale"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let fess = CrestOrdinary(
         tag: 2,
         kind: .fess,
         name: "fess",
         title: LocalizedStringResource("Fess"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let bend = CrestOrdinary(
         tag: 3,
         kind: .bend,
         name: "bend",
         title: LocalizedStringResource("Bend"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: "M-0.1 -0.1L1.1 1.1"
     )
     static let chevron = CrestOrdinary(
         tag: 4,
         kind: .chevron,
         name: "chevron",
         title: LocalizedStringResource("Chevron"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: "M0.04 0.78L0.5 0.34L0.96 0.78"
     )
     static let cross = CrestOrdinary(
         tag: 5,
         kind: .cross,
         name: "cross",
         title: LocalizedStringResource("Cross"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let saltire = CrestOrdinary(
         tag: 6,
         kind: .saltire,
         name: "saltire",
         title: LocalizedStringResource("Saltire"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: "M-0.1 -0.1L1.1 1.1M1.1 -0.1L-0.1 1.1"
     )
     static let chief = CrestOrdinary(
         tag: 7,
         kind: .chief,
         name: "chief",
         title: LocalizedStringResource("Chief"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let bordure = CrestOrdinary(
         tag: 8,
         kind: .bordure,
         name: "bordure",
         title: LocalizedStringResource("Bordure"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        unitPath: nil
     )
     static let pall = CrestOrdinary(
         tag: 9,
         kind: .pall,
         name: "pall",
         title: LocalizedStringResource("Pall"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        unitPath: "M0.02 0.02L0.5 0.5M0.98 0.02L0.5 0.5M0.5 0.5L0.5 1.02"
     )
     static let pile = CrestOrdinary(
         tag: 10,
         kind: .pile,
         name: "pile",
         title: LocalizedStringResource("Pile"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        unitPath: nil
     )
     static let canton = CrestOrdinary(
         tag: 11,
         kind: .canton,
         name: "canton",
         title: LocalizedStringResource("Canton"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        unitPath: nil
     )
     static let roundel = CrestOrdinary(
         tag: 12,
         kind: .roundel,
         name: "roundel",
         title: LocalizedStringResource("Roundel"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        unitPath: nil
     )
 
     static let all: [CrestOrdinary] = [
@@ -14721,12 +21121,142 @@ struct CrestOrdinary: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let unitPath: String?
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, unitPath: String?) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.unitPath = unitPath
+        }
+    }
+}
+
+/// Visits each member of `CrestOrdinary` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestOrdinaryVisitor<Result> {
+    associatedtype Result
+    func none() -> Result
+    func pale() -> Result
+    func fess() -> Result
+    func bend() -> Result
+    func chevron() -> Result
+    func cross() -> Result
+    func saltire() -> Result
+    func chief() -> Result
+    func bordure() -> Result
+    func pall() -> Result
+    func pile() -> Result
+    func canton() -> Result
+    func roundel() -> Result
+}
+
+extension CrestOrdinary {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestOrdinaryVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.none.tag: visitor.none()
+        case Self.pale.tag: visitor.pale()
+        case Self.fess.tag: visitor.fess()
+        case Self.bend.tag: visitor.bend()
+        case Self.chevron.tag: visitor.chevron()
+        case Self.cross.tag: visitor.cross()
+        case Self.saltire.tag: visitor.saltire()
+        case Self.chief.tag: visitor.chief()
+        case Self.bordure.tag: visitor.bordure()
+        case Self.pall.tag: visitor.pall()
+        case Self.pile.tag: visitor.pile()
+        case Self.canton.tag: visitor.canton()
+        case Self.roundel.tag: visitor.roundel()
+        default: preconditionFailure("Unknown CrestOrdinary tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `CrestStudioStep`. A member's wire tag is its index in `all`.
+struct CrestStudioStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var isCrestOnly: Bool { facts.isCrestOnly }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String, isCrestOnly: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, isCrestOnly: isCrestOnly)
+    }
+
+    static let shape = CrestStudioStep(
+        tag: 0,
+        name: "shape",
+        title: LocalizedStringResource("Shape"),
+        symbol: "shield",
+        isCrestOnly: true
+    )
+    static let field = CrestStudioStep(
+        tag: 1,
+        name: "field",
+        title: LocalizedStringResource("Field"),
+        symbol: "square.grid.2x2",
+        isCrestOnly: true
+    )
+    static let band = CrestStudioStep(
+        tag: 2,
+        name: "band",
+        title: LocalizedStringResource("Band"),
+        symbol: "rectangle.center.inset.filled",
+        isCrestOnly: true
+    )
+    static let emblem = CrestStudioStep(
+        tag: 3,
+        name: "emblem",
+        title: LocalizedStringResource("Emblem"),
+        symbol: "seal",
+        isCrestOnly: false
+    )
+    static let border = CrestStudioStep(
+        tag: 4,
+        name: "border",
+        title: LocalizedStringResource("Border"),
+        symbol: "square.dashed",
+        isCrestOnly: true
+    )
+    static let finish = CrestStudioStep(
+        tag: 5,
+        name: "finish",
+        title: LocalizedStringResource("Finish"),
+        symbol: "light.max",
+        isCrestOnly: true
+    )
+
+    static let all: [CrestStudioStep] = [shape, field, band, emblem, border, finish]
+
+    static func named(_ name: String?) -> CrestStudioStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestStudioStep, rhs: CrestStudioStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let isCrestOnly: Bool
+
+        init(name: String, title: LocalizedStringResource, symbol: String, isCrestOnly: Bool) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.isCrestOnly = isCrestOnly
         }
     }
 }
@@ -15518,12 +22048,29 @@ struct CrestTrim: Hashable, Sendable {
         case beaded
     }
 
+    static let lineWidthFraction = 0.032
+    static let minimumLineWidth = 0.75
+    static let sealScale = 1.14
+    static let sealWeightMultiplier = 0.8
+    static let minimumSealDetail = 8
+    static let laurelHeightFraction = 0.5
+    static let laurelGapFraction = 0.26
+    static let laurelBoldThreshold = 1.3
+    static let minimumDetail = 6
+    static let sunburstInnerRadius = 0.41
+    static let sunburstOuterRadius = 0.5
+    static let sunburstThicknessFraction = 0.35
+    static let sunburstMaxSpread = 0.45
+    static let beadedRingRadius = 0.455
+    static let beadRadiusFraction = 0.018
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var isCounted: Bool { facts.isCounted }
+    var rings: [CrestTrimRing] { facts.rings }
     private let facts: Facts
 
     private init(
@@ -15532,10 +22079,11 @@ struct CrestTrim: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        isCounted: Bool
+        isCounted: Bool,
+        rings: [CrestTrimRing]
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isCounted: isCounted)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isCounted: isCounted, rings: rings)
     }
 
     static let none = CrestTrim(
@@ -15544,7 +22092,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "none",
         title: LocalizedStringResource("None"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        rings: []
     )
     static let shield = CrestTrim(
         tag: 1,
@@ -15552,7 +22101,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "shield",
         title: LocalizedStringResource("Shield"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        rings: [CrestTrimRing(scale: 1.12, weightMultiplier: 1.15)]
     )
     static let line = CrestTrim(
         tag: 2,
@@ -15560,7 +22110,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "line",
         title: LocalizedStringResource("Line"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        rings: [CrestTrimRing(scale: 1.1, weightMultiplier: 0.8)]
     )
     static let doubleLine = CrestTrim(
         tag: 3,
@@ -15568,7 +22119,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "doubleLine",
         title: LocalizedStringResource("Double Line"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        rings: [CrestTrimRing(scale: 1.09, weightMultiplier: 0.8), CrestTrimRing(scale: 1.2, weightMultiplier: 0.6)]
     )
     static let laurel = CrestTrim(
         tag: 4,
@@ -15576,7 +22128,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "laurel",
         title: LocalizedStringResource("Laurel"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        rings: []
     )
     static let sunburst = CrestTrim(
         tag: 5,
@@ -15584,7 +22137,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "sunburst",
         title: LocalizedStringResource("Sunburst"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: true
+        isCounted: true,
+        rings: []
     )
     static let doubleRing = CrestTrim(
         tag: 6,
@@ -15592,7 +22146,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "doubleRing",
         title: LocalizedStringResource("Double Ring"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        rings: [CrestTrimRing(scale: 1.09, weightMultiplier: 0.8), CrestTrimRing(scale: 1.2, weightMultiplier: 0.6)]
     )
     static let seal = CrestTrim(
         tag: 7,
@@ -15600,7 +22155,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "seal",
         title: LocalizedStringResource("Seal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        rings: []
     )
     static let beaded = CrestTrim(
         tag: 8,
@@ -15608,7 +22164,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "beaded",
         title: LocalizedStringResource("Beaded"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        rings: []
     )
 
     static let all: [CrestTrim] = [none, shield, line, doubleLine, laurel, sunburst, doubleRing, seal, beaded]
@@ -15631,13 +22188,56 @@ struct CrestTrim: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let isCounted: Bool
+        let rings: [CrestTrimRing]
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isCounted: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            isCounted: Bool,
+            rings: [CrestTrimRing]
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.isCounted = isCounted
+            self.rings = rings
+        }
+    }
+}
+
+/// Visits each member of `CrestTrim` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CrestTrimVisitor<Result> {
+    associatedtype Result
+    func none() -> Result
+    func shield() -> Result
+    func line() -> Result
+    func doubleLine() -> Result
+    func laurel() -> Result
+    func sunburst() -> Result
+    func doubleRing() -> Result
+    func seal() -> Result
+    func beaded() -> Result
+}
+
+extension CrestTrim {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: CrestTrimVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.none.tag: visitor.none()
+        case Self.shield.tag: visitor.shield()
+        case Self.line.tag: visitor.line()
+        case Self.doubleLine.tag: visitor.doubleLine()
+        case Self.laurel.tag: visitor.laurel()
+        case Self.sunburst.tag: visitor.sunburst()
+        case Self.doubleRing.tag: visitor.doubleRing()
+        case Self.seal.tag: visitor.seal()
+        case Self.beaded.tag: visitor.beaded()
+        default: preconditionFailure("Unknown CrestTrim tag \(tag)")
         }
     }
 }
@@ -15756,43 +22356,61 @@ struct DataRetention: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var phrase: LocalizedStringResource { facts.phrase }
     var lifetime: TimeInterval? { facts.lifetime }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: LocalizedStringResource, lifetime: TimeInterval?) {
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        phrase: LocalizedStringResource,
+        lifetime: TimeInterval?
+    ) {
         self.tag = tag
-        facts = Facts(name: name, title: title, lifetime: lifetime)
+        facts = Facts(name: name, title: title, phrase: phrase, lifetime: lifetime)
     }
 
-    static let oneDay = DataRetention(tag: 0, name: "oneDay", title: LocalizedStringResource("1 Day"), lifetime: 86400)
+    static let oneDay = DataRetention(
+        tag: 0,
+        name: "oneDay",
+        title: LocalizedStringResource("1 Day"),
+        phrase: LocalizedStringResource("1 day"),
+        lifetime: 86400
+    )
     static let oneWeek = DataRetention(
         tag: 1,
         name: "oneWeek",
         title: LocalizedStringResource("1 Week"),
+        phrase: LocalizedStringResource("1 week"),
         lifetime: 604800
     )
     static let thirtyDays = DataRetention(
         tag: 2,
         name: "thirtyDays",
         title: LocalizedStringResource("30 Days"),
+        phrase: LocalizedStringResource("30 days"),
         lifetime: 2592000
     )
     static let ninetyDays = DataRetention(
         tag: 3,
         name: "ninetyDays",
         title: LocalizedStringResource("90 Days"),
+        phrase: LocalizedStringResource("90 days"),
         lifetime: 7776000
     )
     static let oneYear = DataRetention(
         tag: 4,
         name: "oneYear",
         title: LocalizedStringResource("1 Year"),
+        phrase: LocalizedStringResource("1 year"),
         lifetime: 31536000
     )
     static let forever = DataRetention(
         tag: 5,
         name: "forever",
         title: LocalizedStringResource("Forever"),
+        phrase: LocalizedStringResource("forever"),
         lifetime: nil
     )
 
@@ -15813,33 +22431,2832 @@ struct DataRetention: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let phrase: LocalizedStringResource
         let lifetime: TimeInterval?
 
-        init(name: String, title: LocalizedStringResource, lifetime: TimeInterval?) {
+        init(name: String, title: LocalizedStringResource, phrase: LocalizedStringResource, lifetime: TimeInterval?) {
             self.name = name
             self.title = title
+            self.phrase = phrase
             self.lifetime = lifetime
         }
     }
 }
 
+/// The members of the core's `DataRetentionCategory`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `reading`, `writing`.
+struct DataRetentionCategory: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var records: LocalizedStringResource { facts.records }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, records: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, records: records)
+    }
+
+    static let history = DataRetentionCategory(
+        tag: 0,
+        name: "history",
+        records: LocalizedStringResource("history entries")
+    )
+    static let archive = DataRetentionCategory(
+        tag: 1,
+        name: "archive",
+        records: LocalizedStringResource("archived tabs")
+    )
+    static let downloads = DataRetentionCategory(
+        tag: 2,
+        name: "downloads",
+        records: LocalizedStringResource("download records")
+    )
+
+    static let all: [DataRetentionCategory] = [history, archive, downloads]
+
+    static func named(_ name: String?) -> DataRetentionCategory? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DataRetentionCategory, rhs: DataRetentionCategory) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let records: LocalizedStringResource
+
+        init(name: String, records: LocalizedStringResource) {
+            self.name = name
+            self.records = records
+        }
+    }
+}
+
+/// The members of the core's `DateTextStyle`. A member's wire tag is its index in `all`.
+struct DateTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var includesYear: Bool { facts.includesYear }
+    var month: DateMonthFormat { facts.month }
+    var includesDay: Bool { facts.includesDay }
+    var includesTime: Bool { facts.includesTime }
+    var jsYear: String? { facts.jsYear }
+    var jsMonth: String? { facts.jsMonth }
+    var jsDay: String? { facts.jsDay }
+    var jsHour: String? { facts.jsHour }
+    var jsMinute: String? { facts.jsMinute }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        includesYear: Bool,
+        month: DateMonthFormat,
+        includesDay: Bool,
+        includesTime: Bool,
+        jsYear: String?,
+        jsMonth: String?,
+        jsDay: String?,
+        jsHour: String?,
+        jsMinute: String?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            includesYear: includesYear,
+            month: month,
+            includesDay: includesDay,
+            includesTime: includesTime,
+            jsYear: jsYear,
+            jsMonth: jsMonth,
+            jsDay: jsDay,
+            jsHour: jsHour,
+            jsMinute: jsMinute
+        )
+    }
+
+    static let monthYear = DateTextStyle(
+        tag: 0,
+        name: "monthYear",
+        includesYear: true,
+        month: .wide,
+        includesDay: false,
+        includesTime: false,
+        jsYear: "numeric",
+        jsMonth: "long",
+        jsDay: nil,
+        jsHour: nil,
+        jsMinute: nil
+    )
+
+    static let all: [DateTextStyle] = [monthYear]
+
+    static func named(_ name: String?) -> DateTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DateTextStyle, rhs: DateTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let includesYear: Bool
+        let month: DateMonthFormat
+        let includesDay: Bool
+        let includesTime: Bool
+        let jsYear: String?
+        let jsMonth: String?
+        let jsDay: String?
+        let jsHour: String?
+        let jsMinute: String?
+
+        init(
+            name: String,
+            includesYear: Bool,
+            month: DateMonthFormat,
+            includesDay: Bool,
+            includesTime: Bool,
+            jsYear: String?,
+            jsMonth: String?,
+            jsDay: String?,
+            jsHour: String?,
+            jsMinute: String?
+        ) {
+            self.name = name
+            self.includesYear = includesYear
+            self.month = month
+            self.includesDay = includesDay
+            self.includesTime = includesTime
+            self.jsYear = jsYear
+            self.jsMonth = jsMonth
+            self.jsDay = jsDay
+            self.jsHour = jsHour
+            self.jsMinute = jsMinute
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserLabel`. A member's wire tag is its index in `all`.
+struct DefaultBrowserLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let defaultBrowser = DefaultBrowserLabel(
+        tag: 0,
+        name: "defaultBrowser",
+        text: LocalizedStringResource("Default browser")
+    )
+    static let checking = DefaultBrowserLabel(tag: 1, name: "checking", text: LocalizedStringResource("Checking…"))
+    static let checkAgain = DefaultBrowserLabel(
+        tag: 2,
+        name: "checkAgain",
+        text: LocalizedStringResource("Check Again")
+    )
+
+    static let all: [DefaultBrowserLabel] = [defaultBrowser, checking, checkAgain]
+
+    static func named(_ name: String?) -> DefaultBrowserLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserLabel, rhs: DefaultBrowserLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserReading`. A member's wire tag is its index in `all`.
+struct DefaultBrowserReading: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var tone: StatusTone? { facts.tone }
+    var detail: LocalizedStringResource? { facts.detail }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        tone: StatusTone?,
+        detail: LocalizedStringResource?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, tone: tone, detail: detail)
+    }
+
+    static let unchecked = DefaultBrowserReading(
+        tag: 0,
+        name: "unchecked",
+        title: LocalizedStringResource("Not checked"),
+        symbol: "circle.dotted",
+        tone: nil,
+        detail: nil
+    )
+    static let isDefault = DefaultBrowserReading(
+        tag: 1,
+        name: "isDefault",
+        title: LocalizedStringResource("Crest"),
+        symbol: "checkmark.circle.fill",
+        tone: StatusTone.success,
+        detail: nil
+    )
+    static let anotherBrowser = DefaultBrowserReading(
+        tag: 2,
+        name: "notDefault",
+        title: LocalizedStringResource("Another browser"),
+        symbol: "circle",
+        tone: nil,
+        detail: nil
+    )
+    static let unregistered = DefaultBrowserReading(
+        tag: 3,
+        name: "unregistered",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("Install Crest to make it your default browser.")
+    )
+    static let indeterminate = DefaultBrowserReading(
+        tag: 4,
+        name: "unknown",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("The system could not determine the default browser.")
+    )
+    static let unavailable = DefaultBrowserReading(
+        tag: 5,
+        name: "unavailable",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("The system could not determine the default browser.")
+    )
+
+    static let all: [DefaultBrowserReading] = [
+        unchecked,
+        isDefault,
+        anotherBrowser,
+        unregistered,
+        indeterminate,
+        unavailable
+    ]
+
+    static func named(_ name: String?) -> DefaultBrowserReading? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserReading, rhs: DefaultBrowserReading) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let tone: StatusTone?
+        let detail: LocalizedStringResource?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            tone: StatusTone?,
+            detail: LocalizedStringResource?
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.tone = tone
+            self.detail = detail
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserRequest`. A member's wire tag is its index in `all`.
+struct DefaultBrowserRequest: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, accessibilityIdentifier: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let direct = DefaultBrowserRequest(
+        tag: 0,
+        name: "direct",
+        title: LocalizedStringResource("Make Default"),
+        accessibilityIdentifier: "make-default-browser"
+    )
+    static let systemSettings = DefaultBrowserRequest(
+        tag: 1,
+        name: "systemSettings",
+        title: LocalizedStringResource("Open Settings…"),
+        accessibilityIdentifier: "open-default-apps-settings"
+    )
+
+    static let all: [DefaultBrowserRequest] = [direct, systemSettings]
+
+    static func named(_ name: String?) -> DefaultBrowserRequest? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserRequest, rhs: DefaultBrowserRequest) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let accessibilityIdentifier: String
+
+        init(name: String, title: LocalizedStringResource, accessibilityIdentifier: String) {
+            self.name = name
+            self.title = title
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// Visits each member of `DefaultBrowserRequest` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DefaultBrowserRequestVisitor<Result> {
+    associatedtype Result
+    func direct() -> Result
+    func systemSettings() -> Result
+}
+
+extension DefaultBrowserRequest {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: DefaultBrowserRequestVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.direct.tag: visitor.direct()
+        case Self.systemSettings.tag: visitor.systemSettings()
+        default: preconditionFailure("Unknown DefaultBrowserRequest tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `DesignBrandPalette`. A member's wire tag is its index in `all`.
+struct DesignBrandPalette: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var color: DesignRgb { facts.color }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, color: DesignRgb) {
+        self.tag = tag
+        facts = Facts(name: name, color: color)
+    }
+
+    static let ink = DesignBrandPalette(tag: 0, name: "ink", color: DesignRgb(red: 23, green: 34, blue: 56))
+    static let slate = DesignBrandPalette(tag: 1, name: "slate", color: DesignRgb(red: 43, green: 58, blue: 92))
+    static let cinder = DesignBrandPalette(tag: 2, name: "cinder", color: DesignRgb(red: 24, green: 22, blue: 18))
+    static let charcoal = DesignBrandPalette(tag: 3, name: "charcoal", color: DesignRgb(red: 40, green: 37, blue: 31))
+    static let cream = DesignBrandPalette(tag: 4, name: "cream", color: DesignRgb(red: 251, green: 245, blue: 230))
+    static let paper = DesignBrandPalette(tag: 5, name: "paper", color: DesignRgb(red: 255, green: 253, blue: 247))
+    static let parchment = DesignBrandPalette(
+        tag: 6,
+        name: "parchment",
+        color: DesignRgb(red: 246, green: 238, blue: 219)
+    )
+    static let hairline = DesignBrandPalette(
+        tag: 7,
+        name: "hairline",
+        color: DesignRgb(red: 234, green: 223, blue: 198)
+    )
+    static let crestBlue = DesignBrandPalette(
+        tag: 8,
+        name: "crestBlue",
+        color: DesignRgb(red: 43, green: 108, blue: 196)
+    )
+    static let butter = DesignBrandPalette(tag: 9, name: "butter", color: DesignRgb(red: 242, green: 193, blue: 78))
+    static let coral = DesignBrandPalette(tag: 10, name: "coral", color: DesignRgb(red: 233, green: 96, blue: 75))
+    static let sky = DesignBrandPalette(tag: 11, name: "sky", color: DesignRgb(red: 98, green: 169, blue: 216))
+    static let sage = DesignBrandPalette(tag: 12, name: "sage", color: DesignRgb(red: 141, green: 191, blue: 154))
+    static let gold = DesignBrandPalette(tag: 13, name: "gold", color: DesignRgb(red: 138, green: 106, blue: 34))
+    static let markShadow = DesignBrandPalette(
+        tag: 14,
+        name: "markShadow",
+        color: DesignRgb(red: 6, green: 10, blue: 20)
+    )
+
+    static let all: [DesignBrandPalette] = [
+        ink,
+        slate,
+        cinder,
+        charcoal,
+        cream,
+        paper,
+        parchment,
+        hairline,
+        crestBlue,
+        butter,
+        coral,
+        sky,
+        sage,
+        gold,
+        markShadow
+    ]
+
+    static func named(_ name: String?) -> DesignBrandPalette? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignBrandPalette, rhs: DesignBrandPalette) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let color: DesignRgb
+
+        init(name: String, color: DesignRgb) {
+            self.name = name
+            self.color = color
+        }
+    }
+}
+
+/// The members of the core's `DesignBrandTheme`. A member's wire tag is its index in `all`.
+struct DesignBrandTheme: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var light: DesignRgb { facts.light }
+    var dark: DesignRgb { facts.dark }
+    var lightAlpha: Double { facts.lightAlpha }
+    var darkAlpha: Double { facts.darkAlpha }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb, lightAlpha: Double, darkAlpha: Double) {
+        self.tag = tag
+        facts = Facts(name: name, light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)
+    }
+
+    static let accent = DesignBrandTheme(
+        tag: 0,
+        name: "accent",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 79, green: 142, blue: 224),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let accentText = DesignBrandTheme(
+        tag: 1,
+        name: "accentText",
+        light: DesignRgb(red: 34, green: 92, blue: 172),
+        dark: DesignRgb(red: 122, green: 170, blue: 235),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let action = DesignBrandTheme(
+        tag: 2,
+        name: "action",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 43, green: 108, blue: 196),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let canvas = DesignBrandTheme(
+        tag: 3,
+        name: "canvas",
+        light: DesignRgb(red: 251, green: 245, blue: 230),
+        dark: DesignRgb(red: 24, green: 22, blue: 18),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let surface = DesignBrandTheme(
+        tag: 4,
+        name: "surface",
+        light: DesignRgb(red: 255, green: 253, blue: 247),
+        dark: DesignRgb(red: 40, green: 37, blue: 31),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let label = DesignBrandTheme(
+        tag: 5,
+        name: "label",
+        light: DesignRgb(red: 138, green: 106, blue: 34),
+        dark: DesignRgb(red: 242, green: 193, blue: 78),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let flyout = DesignBrandTheme(
+        tag: 6,
+        name: "flyout",
+        light: DesignRgb(red: 255, green: 253, blue: 247),
+        dark: DesignRgb(red: 40, green: 37, blue: 31),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let textDisplay = DesignBrandTheme(
+        tag: 7,
+        name: "textDisplay",
+        light: DesignRgb(red: 23, green: 34, blue: 56),
+        dark: DesignRgb(red: 255, green: 253, blue: 247),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let textSecondary = DesignBrandTheme(
+        tag: 8,
+        name: "textSecondary",
+        light: DesignRgb(red: 94, green: 92, blue: 88),
+        dark: DesignRgb(red: 186, green: 181, blue: 175),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let line = DesignBrandTheme(
+        tag: 9,
+        name: "line",
+        light: DesignRgb(red: 234, green: 223, blue: 198),
+        dark: DesignRgb(red: 255, green: 253, blue: 247),
+        lightAlpha: 1,
+        darkAlpha: 0.22
+    )
+    static let qrSurface = DesignBrandTheme(
+        tag: 10,
+        name: "qrSurface",
+        light: DesignRgb(red: 255, green: 255, blue: 255),
+        dark: DesignRgb(red: 255, green: 255, blue: 255),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+    static let qrInk = DesignBrandTheme(
+        tag: 11,
+        name: "qrInk",
+        light: DesignRgb(red: 0, green: 0, blue: 0),
+        dark: DesignRgb(red: 0, green: 0, blue: 0),
+        lightAlpha: 1,
+        darkAlpha: 1
+    )
+
+    static let all: [DesignBrandTheme] = [
+        accent,
+        accentText,
+        action,
+        canvas,
+        surface,
+        label,
+        flyout,
+        textDisplay,
+        textSecondary,
+        line,
+        qrSurface,
+        qrInk
+    ]
+
+    static func named(_ name: String?) -> DesignBrandTheme? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignBrandTheme, rhs: DesignBrandTheme) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let light: DesignRgb
+        let dark: DesignRgb
+        let lightAlpha: Double
+        let darkAlpha: Double
+
+        init(name: String, light: DesignRgb, dark: DesignRgb, lightAlpha: Double, darkAlpha: Double) {
+            self.name = name
+            self.light = light
+            self.dark = dark
+            self.lightAlpha = lightAlpha
+            self.darkAlpha = darkAlpha
+        }
+    }
+}
+
+/// The members of the core's `DesignElevation`. A member's wire tag is its index in `all`.
+struct DesignElevation: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var color: DesignRgb { facts.color }
+    var opacity: Double { facts.opacity }
+    var radius: Double { facts.radius }
+    var x: Double { facts.x }
+    var y: Double { facts.y }
+    var staysUnderReducedTransparency: Bool { facts.staysUnderReducedTransparency }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        color: DesignRgb,
+        opacity: Double,
+        radius: Double,
+        x: Double,
+        y: Double,
+        staysUnderReducedTransparency: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            color: color,
+            opacity: opacity,
+            radius: radius,
+            x: x,
+            y: y,
+            staysUnderReducedTransparency: staysUnderReducedTransparency
+        )
+    }
+
+    static let control = DesignElevation(
+        tag: 0,
+        name: "control",
+        color: DesignRgb(red: 23, green: 34, blue: 56),
+        opacity: 0.18,
+        radius: 2,
+        x: 0,
+        y: 1,
+        staysUnderReducedTransparency: true
+    )
+    static let lifted = DesignElevation(
+        tag: 1,
+        name: "lifted",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.25,
+        radius: 4,
+        x: 0,
+        y: 2,
+        staysUnderReducedTransparency: true
+    )
+    static let handle = DesignElevation(
+        tag: 2,
+        name: "handle",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.3,
+        radius: 3,
+        x: 0,
+        y: 1,
+        staysUnderReducedTransparency: true
+    )
+    static let heldHandle = DesignElevation(
+        tag: 3,
+        name: "heldHandle",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.4,
+        radius: 6,
+        x: 0,
+        y: 3,
+        staysUnderReducedTransparency: true
+    )
+    static let card = DesignElevation(
+        tag: 4,
+        name: "card",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.16,
+        radius: 8,
+        x: 0,
+        y: 3,
+        staysUnderReducedTransparency: true
+    )
+    static let panel = DesignElevation(
+        tag: 5,
+        name: "panel",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.16,
+        radius: 14,
+        x: 0,
+        y: 6,
+        staysUnderReducedTransparency: false
+    )
+    static let dragged = DesignElevation(
+        tag: 6,
+        name: "dragged",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.22,
+        radius: 10,
+        x: 0,
+        y: 5,
+        staysUnderReducedTransparency: true
+    )
+    static let page = DesignElevation(
+        tag: 7,
+        name: "page",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.11,
+        radius: 7,
+        x: 0,
+        y: 2,
+        staysUnderReducedTransparency: false
+    )
+    static let floatingPage = DesignElevation(
+        tag: 8,
+        name: "floatingPage",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.32,
+        radius: 24,
+        x: 0,
+        y: 12,
+        staysUnderReducedTransparency: false
+    )
+    static let floatingSidebar = DesignElevation(
+        tag: 9,
+        name: "floatingSidebar",
+        color: DesignRgb(red: 0, green: 0, blue: 0),
+        opacity: 0.3,
+        radius: 28,
+        x: 8,
+        y: 8,
+        staysUnderReducedTransparency: false
+    )
+    static let window = DesignElevation(
+        tag: 10,
+        name: "window",
+        color: DesignRgb(red: 23, green: 34, blue: 56),
+        opacity: 0.42,
+        radius: 30,
+        x: 0,
+        y: 18,
+        staysUnderReducedTransparency: true
+    )
+
+    static let all: [DesignElevation] = [
+        control,
+        lifted,
+        handle,
+        heldHandle,
+        card,
+        panel,
+        dragged,
+        page,
+        floatingPage,
+        floatingSidebar,
+        window
+    ]
+
+    static func named(_ name: String?) -> DesignElevation? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignElevation, rhs: DesignElevation) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let color: DesignRgb
+        let opacity: Double
+        let radius: Double
+        let x: Double
+        let y: Double
+        let staysUnderReducedTransparency: Bool
+
+        init(
+            name: String,
+            color: DesignRgb,
+            opacity: Double,
+            radius: Double,
+            x: Double,
+            y: Double,
+            staysUnderReducedTransparency: Bool
+        ) {
+            self.name = name
+            self.color = color
+            self.opacity = opacity
+            self.radius = radius
+            self.x = x
+            self.y = y
+            self.staysUnderReducedTransparency = staysUnderReducedTransparency
+        }
+    }
+}
+
+/// The members of the core's `DesignGlyph`. A member's wire tag is its index in `all`.
+struct DesignGlyph: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var size: Double { facts.size }
+    var weight: Int { facts.weight }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, size: Double, weight: Int) {
+        self.tag = tag
+        facts = Facts(name: name, size: size, weight: weight)
+    }
+
+    static let toolbar = DesignGlyph(tag: 0, name: "toolbar", size: 15, weight: 400)
+    static let row = DesignGlyph(tag: 1, name: "row", size: 13, weight: 400)
+    static let menu = DesignGlyph(tag: 2, name: "menu", size: 14, weight: 400)
+    static let badge = DesignGlyph(tag: 3, name: "badge", size: 10, weight: 600)
+    static let compactControl = DesignGlyph(tag: 4, name: "compactControl", size: 13, weight: 600)
+    static let menuAccessory = DesignGlyph(tag: 5, name: "menuAccessory", size: 12, weight: 600)
+    static let rowClose = DesignGlyph(tag: 6, name: "rowClose", size: 12, weight: 400)
+    static let tabStatusMark = DesignGlyph(tag: 7, name: "tabStatusMark", size: 7, weight: 800)
+    static let paletteSearch = DesignGlyph(tag: 8, name: "paletteSearch", size: 19, weight: 500)
+    static let paletteResult = DesignGlyph(tag: 9, name: "paletteResult", size: 16, weight: 500)
+    static let paletteIntent = DesignGlyph(tag: 10, name: "paletteIntent", size: 18, weight: 500)
+    static let paletteFavicon = DesignGlyph(tag: 11, name: "paletteFavicon", size: 20, weight: 400)
+    static let addressSecurity = DesignGlyph(tag: 12, name: "addressSecurity", size: 12, weight: 500)
+    static let recentTabPlaceholder = DesignGlyph(tag: 13, name: "recentTabPlaceholder", size: 40, weight: 400)
+    static let recentTabFavicon = DesignGlyph(tag: 14, name: "recentTabFavicon", size: 16, weight: 400)
+    static let recentTabSpace = DesignGlyph(tag: 15, name: "recentTabSpace", size: 20, weight: 400)
+    static let failureStatus = DesignGlyph(tag: 16, name: "failureStatus", size: 34.56, weight: 600)
+    static let downloadFlight = DesignGlyph(tag: 17, name: "downloadFlight", size: 28, weight: 500)
+
+    static let all: [DesignGlyph] = [
+        toolbar,
+        row,
+        menu,
+        badge,
+        compactControl,
+        menuAccessory,
+        rowClose,
+        tabStatusMark,
+        paletteSearch,
+        paletteResult,
+        paletteIntent,
+        paletteFavicon,
+        addressSecurity,
+        recentTabPlaceholder,
+        recentTabFavicon,
+        recentTabSpace,
+        failureStatus,
+        downloadFlight
+    ]
+
+    static func named(_ name: String?) -> DesignGlyph? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignGlyph, rhs: DesignGlyph) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let size: Double
+        let weight: Int
+
+        init(name: String, size: Double, weight: Int) {
+            self.name = name
+            self.size = size
+            self.weight = weight
+        }
+    }
+}
+
+/// The members of the core's `DesignLayout`. A member's wire tag is its index in `all`.
+struct DesignLayout: Hashable, Sendable {
+    static let sidebarMinimumRowHeight = 24
+    static let sidebarPinHeight = 47
+    static let sidebarMinimumPinHeight = 32
+    static let sidebarPointerTarget = 28
+    static let sidebarFaviconSize = 18
+    static let sidebarFaviconMinimumRadius = 2
+    static let sidebarFaviconRadiusRatio = 0.2
+    static let sidebarLiftTileSize = 52
+    static let sidebarLiftCardWidth = 240
+    static let sidebarLiftCardHeight = 160
+    static let pageLoadingProgressHeight = 2
+
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let hairline = DesignLayout(tag: 0, name: "hairline", points: 1)
+    static let focusRing = DesignLayout(tag: 1, name: "focusRing", points: 3)
+    static let pinnedAccentBorderWidth = DesignLayout(tag: 2, name: "pinnedAccentBorderWidth", points: 2)
+    static let sidebarRowHeight = DesignLayout(tag: 3, name: "sidebarRowHeight", points: 40)
+    static let tabPreviewWidth = DesignLayout(tag: 4, name: "tabPreviewWidth", points: 280)
+    static let siteControlsWidth = DesignLayout(tag: 5, name: "siteControlsWidth", points: 320)
+    static let menuRowHeight = DesignLayout(tag: 6, name: "menuRowHeight", points: 28)
+    static let addressFieldHeight = DesignLayout(tag: 7, name: "addressFieldHeight", points: 36)
+    static let addressFieldInset = DesignLayout(tag: 8, name: "addressFieldInset", points: 9)
+    static let addressFieldGap = DesignLayout(tag: 9, name: "addressFieldGap", points: 7)
+    static let addressEditingStroke = DesignLayout(tag: 10, name: "addressEditingStroke", points: 0.5)
+    static let paletteRadius = DesignLayout(tag: 11, name: "paletteRadius", points: 26)
+    static let paletteWidth = DesignLayout(tag: 12, name: "paletteWidth", points: 720)
+    static let paletteResultHeight = DesignLayout(tag: 13, name: "paletteResultHeight", points: 390)
+    static let paletteFieldHeight = DesignLayout(tag: 14, name: "paletteFieldHeight", points: 68)
+    static let paletteRowHeight = DesignLayout(tag: 15, name: "paletteRowHeight", points: 54)
+    static let paletteRowGap = DesignLayout(tag: 16, name: "paletteRowGap", points: 6)
+    static let paletteIconPlate = DesignLayout(tag: 17, name: "paletteIconPlate", points: 34)
+    static let paletteResultInset = DesignLayout(tag: 18, name: "paletteResultInset", points: 14)
+    static let paletteChipStrip = DesignLayout(tag: 19, name: "paletteChipStrip", points: 44)
+    static let paletteInlineWidth = DesignLayout(tag: 20, name: "paletteInlineWidth", points: 440)
+    static let settingsSidebarWidth = DesignLayout(tag: 21, name: "settingsSidebarWidth", points: 224)
+    static let settingsFormWidth = DesignLayout(tag: 22, name: "settingsFormWidth", points: 640)
+    static let settingsFormInset = DesignLayout(tag: 23, name: "settingsFormInset", points: 12)
+    static let settingsHeaderHeight = DesignLayout(tag: 24, name: "settingsHeaderHeight", points: 52)
+    static let settingsBuildIcon = DesignLayout(tag: 25, name: "settingsBuildIcon", points: 40)
+    static let settingsPreviewHeight = DesignLayout(tag: 26, name: "settingsPreviewHeight", points: 300)
+    static let settingsPreviewPageMinimum = DesignLayout(tag: 27, name: "settingsPreviewPageMinimum", points: 72)
+    static let sidebarIdealWidth = DesignLayout(tag: 28, name: "sidebarIdealWidth", points: 289)
+    static let setupRoomMinimumWidth = DesignLayout(tag: 29, name: "setupRoomMinimumWidth", points: 1120)
+    static let setupPanelMinimumWidth = DesignLayout(tag: 30, name: "setupPanelMinimumWidth", points: 380)
+    static let setupPanelMaximumWidth = DesignLayout(tag: 31, name: "setupPanelMaximumWidth", points: 440)
+    static let setupPreviewInset = DesignLayout(tag: 32, name: "setupPreviewInset", points: 44)
+    static let setupWelcomeMark = DesignLayout(tag: 33, name: "setupWelcomeMark", points: 76)
+    static let recentTabThumbnailHeight = DesignLayout(tag: 34, name: "recentTabThumbnailHeight", points: 112)
+    static let recentTabSingleWidth = DesignLayout(tag: 35, name: "recentTabSingleWidth", points: 176)
+    static let recentTabSplitWidth = DesignLayout(tag: 36, name: "recentTabSplitWidth", points: 136)
+    static let recentTabTitleHeight = DesignLayout(tag: 37, name: "recentTabTitleHeight", points: 24)
+    static let recentTabRing = DesignLayout(tag: 38, name: "recentTabRing", points: 2)
+    static let failurePlate = DesignLayout(tag: 39, name: "failurePlate", points: 72)
+    static let failureGap = DesignLayout(tag: 40, name: "failureGap", points: 26)
+    static let failureWidth = DesignLayout(tag: 41, name: "failureWidth", points: 660)
+    static let failureInset = DesignLayout(tag: 42, name: "failureInset", points: 48)
+    static let failureCardInset = DesignLayout(tag: 43, name: "failureCardInset", points: 18)
+    static let sessionRecoveryWidth = DesignLayout(tag: 44, name: "sessionRecoveryWidth", points: 500)
+    static let quickDestinationTitleWidth = DesignLayout(tag: 45, name: "quickDestinationTitleWidth", points: 118)
+    static let quickDestinationMenuWidth = DesignLayout(tag: 46, name: "quickDestinationMenuWidth", points: 30)
+    static let quickDestinationInset = DesignLayout(tag: 47, name: "quickDestinationInset", points: 10)
+    static let sidebarNavigationTarget = DesignLayout(tag: 48, name: "sidebarNavigationTarget", points: 30)
+    static let sidebarScrollBubble = DesignLayout(tag: 49, name: "sidebarScrollBubble", points: 22)
+    static let feedbackCapsuleHeight = DesignLayout(tag: 50, name: "feedbackCapsuleHeight", points: 40)
+    static let feedbackCapsuleWidth = DesignLayout(tag: 51, name: "feedbackCapsuleWidth", points: 520)
+    static let feedbackInset = DesignLayout(tag: 52, name: "feedbackInset", points: 18)
+    static let feedbackInlinePadding = DesignLayout(tag: 53, name: "feedbackInlinePadding", points: 14)
+    static let infoBarWidth = DesignLayout(tag: 54, name: "infoBarWidth", points: 640)
+    static let infoBarBlockPadding = DesignLayout(tag: 55, name: "infoBarBlockPadding", points: 10)
+    static let infoBarControlSize = DesignLayout(tag: 56, name: "infoBarControlSize", points: 24)
+    static let findFieldWidth = DesignLayout(tag: 57, name: "findFieldWidth", points: 190)
+    static let findStatusWidth = DesignLayout(tag: 58, name: "findStatusWidth", points: 62)
+    static let findBarHeight = DesignLayout(tag: 59, name: "findBarHeight", points: 36)
+    static let findBarInset = DesignLayout(tag: 60, name: "findBarInset", points: 10)
+    static let linkStatusWidth = DesignLayout(tag: 61, name: "linkStatusWidth", points: 560)
+    static let linkStatusRadius = DesignLayout(tag: 62, name: "linkStatusRadius", points: 10)
+    static let downloadFlightWidth = DesignLayout(tag: 63, name: "downloadFlightWidth", points: 42)
+    static let downloadFlightHeight = DesignLayout(tag: 64, name: "downloadFlightHeight", points: 46)
+    static let utilityFanButton = DesignLayout(tag: 65, name: "utilityFanButton", points: 44)
+    static let utilityFanSpace = DesignLayout(tag: 66, name: "utilityFanSpace", points: 64)
+    static let utilityFanOffset = DesignLayout(tag: 67, name: "utilityFanOffset", points: 30)
+    static let downloadControlStroke = DesignLayout(tag: 68, name: "downloadControlStroke", points: 2.5)
+    static let findBarGap = DesignLayout(tag: 69, name: "findBarGap", points: 6)
+    static let peekControlHeight = DesignLayout(tag: 70, name: "peekControlHeight", points: 48)
+    static let peekDestinationWidth = DesignLayout(tag: 71, name: "peekDestinationWidth", points: 206)
+    static let peekControlGap = DesignLayout(tag: 72, name: "peekControlGap", points: 10)
+    static let peekCardRadius = DesignLayout(tag: 73, name: "peekCardRadius", points: 15)
+    static let siteControlsActionHeight = DesignLayout(tag: 74, name: "siteControlsActionHeight", points: 46)
+    static let siteControlsRowHeight = DesignLayout(tag: 75, name: "siteControlsRowHeight", points: 32)
+    static let siteControlsChipHeight = DesignLayout(tag: 76, name: "siteControlsChipHeight", points: 24)
+    static let sidebarWidgetArtwork = DesignLayout(tag: 77, name: "sidebarWidgetArtwork", points: 50)
+    static let sidebarWidgetBadge = DesignLayout(tag: 78, name: "sidebarWidgetBadge", points: 30)
+    static let sidebarWidgetFavicon = DesignLayout(tag: 79, name: "sidebarWidgetFavicon", points: 22)
+    static let sidebarWidgetPlayback = DesignLayout(tag: 80, name: "sidebarWidgetPlayback", points: 32)
+    static let sidebarWidgetControl = DesignLayout(tag: 81, name: "sidebarWidgetControl", points: 24)
+    static let sidebarWidgetPeek = DesignLayout(tag: 82, name: "sidebarWidgetPeek", points: 6)
+    static let sidebarWidgetDot = DesignLayout(tag: 83, name: "sidebarWidgetDot", points: 5)
+    static let sidebarWidgetDragThreshold = DesignLayout(tag: 84, name: "sidebarWidgetDragThreshold", points: 40)
+    static let sidePanelWidth = DesignLayout(tag: 85, name: "sidePanelWidth", points: 360)
+    static let sidePanelMinimum = DesignLayout(tag: 86, name: "sidePanelMinimum", points: 280)
+    static let sidePanelMaximum = DesignLayout(tag: 87, name: "sidePanelMaximum", points: 600)
+    static let sidePanelHeader = DesignLayout(tag: 88, name: "sidePanelHeader", points: 32)
+
+    static let all: [DesignLayout] = [
+        hairline,
+        focusRing,
+        pinnedAccentBorderWidth,
+        sidebarRowHeight,
+        tabPreviewWidth,
+        siteControlsWidth,
+        menuRowHeight,
+        addressFieldHeight,
+        addressFieldInset,
+        addressFieldGap,
+        addressEditingStroke,
+        paletteRadius,
+        paletteWidth,
+        paletteResultHeight,
+        paletteFieldHeight,
+        paletteRowHeight,
+        paletteRowGap,
+        paletteIconPlate,
+        paletteResultInset,
+        paletteChipStrip,
+        paletteInlineWidth,
+        settingsSidebarWidth,
+        settingsFormWidth,
+        settingsFormInset,
+        settingsHeaderHeight,
+        settingsBuildIcon,
+        settingsPreviewHeight,
+        settingsPreviewPageMinimum,
+        sidebarIdealWidth,
+        setupRoomMinimumWidth,
+        setupPanelMinimumWidth,
+        setupPanelMaximumWidth,
+        setupPreviewInset,
+        setupWelcomeMark,
+        recentTabThumbnailHeight,
+        recentTabSingleWidth,
+        recentTabSplitWidth,
+        recentTabTitleHeight,
+        recentTabRing,
+        failurePlate,
+        failureGap,
+        failureWidth,
+        failureInset,
+        failureCardInset,
+        sessionRecoveryWidth,
+        quickDestinationTitleWidth,
+        quickDestinationMenuWidth,
+        quickDestinationInset,
+        sidebarNavigationTarget,
+        sidebarScrollBubble,
+        feedbackCapsuleHeight,
+        feedbackCapsuleWidth,
+        feedbackInset,
+        feedbackInlinePadding,
+        infoBarWidth,
+        infoBarBlockPadding,
+        infoBarControlSize,
+        findFieldWidth,
+        findStatusWidth,
+        findBarHeight,
+        findBarInset,
+        linkStatusWidth,
+        linkStatusRadius,
+        downloadFlightWidth,
+        downloadFlightHeight,
+        utilityFanButton,
+        utilityFanSpace,
+        utilityFanOffset,
+        downloadControlStroke,
+        findBarGap,
+        peekControlHeight,
+        peekDestinationWidth,
+        peekControlGap,
+        peekCardRadius,
+        siteControlsActionHeight,
+        siteControlsRowHeight,
+        siteControlsChipHeight,
+        sidebarWidgetArtwork,
+        sidebarWidgetBadge,
+        sidebarWidgetFavicon,
+        sidebarWidgetPlayback,
+        sidebarWidgetControl,
+        sidebarWidgetPeek,
+        sidebarWidgetDot,
+        sidebarWidgetDragThreshold,
+        sidePanelWidth,
+        sidePanelMinimum,
+        sidePanelMaximum,
+        sidePanelHeader
+    ]
+
+    static func named(_ name: String?) -> DesignLayout? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignLayout, rhs: DesignLayout) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignMotion`. A member's wire tag is its index in `all`.
+struct DesignMotion: Hashable, Sendable {
+    static let entranceScale = 0.8
+    static let buttonPressedScale = 0.975
+    static let sidebarScrollBubbleHiddenScale = 0.5
+    static let sidebarScrollPageShare = 0.85
+    static let sidebarScrollIdleMilliseconds = 600
+    static let sidebarLiftScale = 1.04
+    static let equalizerMeasureSeconds = 0.06666666666666667
+    static let equalizerCycleSeconds = 2.4
+    static let equalizerCyclePoses = 8
+    static let sidebarSlideStandardMilliseconds = 180
+    static let spaceShortcutSidebarHoldMilliseconds = 1200
+    static let previewRestMilliseconds = 500
+    static let previewMoveMilliseconds = 120
+    static let previewAimMilliseconds = 350
+    static let previewLeaveMilliseconds = 150
+    static let submenuRestMilliseconds = 180
+    static let submenuAimMilliseconds = 350
+    static let spacePagerFirstControlX = 0.27
+    static let spacePagerFirstControlY = 1
+    static let spacePagerSecondControlX = 0.18
+    static let spacePagerSecondControlY = 1
+    static let snappyBounce = 0.15
+    static let smoothBounce = 0
+    static let stopSymbolDelayMilliseconds = 200
+    static let pageLoadingCueMilliseconds = 180
+    static let pageLoadingShimmerMilliseconds = 1320
+    static let pageFirstPaintWaitMilliseconds = 800
+    static let sidebarLandingFirstControlX = 0.16
+    static let sidebarLandingFirstControlY = 0.72
+    static let sidebarLandingSecondControlX = 0.28
+    static let sidebarLandingSecondControlY = 1
+    static let completionHoldMilliseconds = 2400
+    static let completionSweepMilliseconds = 1600
+    static let downloadProgressRevolutionMilliseconds = 1000
+    static let utilityFanStaggerMilliseconds = 45
+
+    let tag: Int
+    var name: String { facts.name }
+    var durationMilliseconds: Int { facts.durationMilliseconds }
+    var bounce: Double? { facts.bounce }
+    var ease: DesignMotionEase? { facts.ease }
+    var delayMilliseconds: Int? { facts.delayMilliseconds }
+    var scalesWithSidebarSlide: Bool { facts.scalesWithSidebarSlide }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        durationMilliseconds: Int,
+        bounce: Double?,
+        ease: DesignMotionEase?,
+        delayMilliseconds: Int?,
+        scalesWithSidebarSlide: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            durationMilliseconds: durationMilliseconds,
+            bounce: bounce,
+            ease: ease,
+            delayMilliseconds: delayMilliseconds,
+            scalesWithSidebarSlide: scalesWithSidebarSlide
+        )
+    }
+
+    static let press = DesignMotion(
+        tag: 0,
+        name: "press",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let surface = DesignMotion(
+        tag: 1,
+        name: "surface",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let hover = DesignMotion(
+        tag: 2,
+        name: "hover",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let selection = DesignMotion(
+        tag: 3,
+        name: "selection",
+        durationMilliseconds: 150,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let colorPop = DesignMotion(
+        tag: 4,
+        name: "colorPop",
+        durationMilliseconds: 300,
+        bounce: 0.3,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let step = DesignMotion(
+        tag: 5,
+        name: "step",
+        durationMilliseconds: 220,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let collection = DesignMotion(
+        tag: 6,
+        name: "collection",
+        durationMilliseconds: 170,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dragPreview = DesignMotion(
+        tag: 7,
+        name: "dragPreview",
+        durationMilliseconds: 140,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dragSource = DesignMotion(
+        tag: 8,
+        name: "dragSource",
+        durationMilliseconds: 150,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let navigation = DesignMotion(
+        tag: 9,
+        name: "navigation",
+        durationMilliseconds: 200,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let chrome = DesignMotion(
+        tag: 10,
+        name: "chrome",
+        durationMilliseconds: 200,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarMorph = DesignMotion(
+        tag: 11,
+        name: "sidebarMorph",
+        durationMilliseconds: 210,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let floatingPane = DesignMotion(
+        tag: 12,
+        name: "floatingPane",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarDrawer = DesignMotion(
+        tag: 13,
+        name: "sidebarDrawer",
+        durationMilliseconds: 210,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarDockApproach = DesignMotion(
+        tag: 14,
+        name: "sidebarDockApproach",
+        durationMilliseconds: 160,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarDockAttachment = DesignMotion(
+        tag: 15,
+        name: "sidebarDockAttachment",
+        durationMilliseconds: 120,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarReveal = DesignMotion(
+        tag: 16,
+        name: "sidebarReveal",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarRetreat = DesignMotion(
+        tag: 17,
+        name: "sidebarRetreat",
+        durationMilliseconds: 220,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let tabPreview = DesignMotion(
+        tag: 18,
+        name: "tabPreview",
+        durationMilliseconds: 220,
+        bounce: 0.12,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let toolbar = DesignMotion(
+        tag: 19,
+        name: "toolbar",
+        durationMilliseconds: 180,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let feedbackPresentation = DesignMotion(
+        tag: 20,
+        name: "feedbackPresentation",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dismissal = DesignMotion(
+        tag: 21,
+        name: "dismissal",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let disclosure = DesignMotion(
+        tag: 22,
+        name: "disclosure",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceSwipe = DesignMotion(
+        tag: 23,
+        name: "spaceSwipe",
+        durationMilliseconds: 280,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let scrollAlignment = DesignMotion(
+        tag: 24,
+        name: "scrollAlignment",
+        durationMilliseconds: 200,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let styleChange = DesignMotion(
+        tag: 25,
+        name: "styleChange",
+        durationMilliseconds: 250,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekEntrance = DesignMotion(
+        tag: 26,
+        name: "peekEntrance",
+        durationMilliseconds: 200,
+        bounce: 0.2,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let desktopPeekEntrance = DesignMotion(
+        tag: 27,
+        name: "desktopPeekEntrance",
+        durationMilliseconds: 240,
+        bounce: 0.2,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekDismissal = DesignMotion(
+        tag: 28,
+        name: "peekDismissal",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let palette = DesignMotion(
+        tag: 29,
+        name: "palette",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let contentReveal = DesignMotion(
+        tag: 30,
+        name: "contentReveal",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let addressSwapOut = DesignMotion(
+        tag: 31,
+        name: "addressSwapOut",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeIn,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let addressSwapIn = DesignMotion(
+        tag: 32,
+        name: "addressSwapIn",
+        durationMilliseconds: 280,
+        bounce: 0.25,
+        ease: nil,
+        delayMilliseconds: 70,
+        scalesWithSidebarSlide: false
+    )
+    static let contentNavigation = DesignMotion(
+        tag: 33,
+        name: "contentNavigation",
+        durationMilliseconds: 300,
+        bounce: 0.19,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let utilityFanReveal = DesignMotion(
+        tag: 34,
+        name: "utilityFanReveal",
+        durationMilliseconds: 300,
+        bounce: 0.05,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingStep = DesignMotion(
+        tag: 35,
+        name: "onboardingStep",
+        durationMilliseconds: 260,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingSheet = DesignMotion(
+        tag: 36,
+        name: "onboardingSheet",
+        durationMilliseconds: 400,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingBackdropChange = DesignMotion(
+        tag: 37,
+        name: "onboardingBackdropChange",
+        durationMilliseconds: 250,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingHandOver = DesignMotion(
+        tag: 38,
+        name: "onboardingHandOver",
+        durationMilliseconds: 320,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let setupChips = DesignMotion(
+        tag: 39,
+        name: "setupChips",
+        durationMilliseconds: 450,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let guideChapter = DesignMotion(
+        tag: 40,
+        name: "guideChapter",
+        durationMilliseconds: 200,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let guideStage = DesignMotion(
+        tag: 41,
+        name: "guideStage",
+        durationMilliseconds: 550,
+        bounce: 0.1,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarRevealZonePreview = DesignMotion(
+        tag: 42,
+        name: "sidebarRevealZonePreview",
+        durationMilliseconds: 2500,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: 500,
+        scalesWithSidebarSlide: false
+    )
+    static let loadingProgress = DesignMotion(
+        tag: 43,
+        name: "loadingProgress",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let contentState = DesignMotion(
+        tag: 44,
+        name: "contentState",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let controlState = DesignMotion(
+        tag: 45,
+        name: "controlState",
+        durationMilliseconds: 180,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let reloadTurnOut = DesignMotion(
+        tag: 46,
+        name: "reloadTurnOut",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let reloadTurnIn = DesignMotion(
+        tag: 47,
+        name: "reloadTurnIn",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeIn,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let paletteOpening = DesignMotion(
+        tag: 48,
+        name: "paletteOpening",
+        durationMilliseconds: 100,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let setupChipFeedback = DesignMotion(
+        tag: 49,
+        name: "setupChipFeedback",
+        durationMilliseconds: 150,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let recovery = DesignMotion(
+        tag: 50,
+        name: "recovery",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarScrollBubble = DesignMotion(
+        tag: 51,
+        name: "sidebarScrollBubble",
+        durationMilliseconds: 200,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let downloadFlightAppearance = DesignMotion(
+        tag: 52,
+        name: "downloadFlightAppearance",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let downloadFlightTravel = DesignMotion(
+        tag: 53,
+        name: "downloadFlightTravel",
+        durationMilliseconds: 780,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: 100,
+        scalesWithSidebarSlide: false
+    )
+    static let peekTravel = DesignMotion(
+        tag: 54,
+        name: "peekTravel",
+        durationMilliseconds: 240,
+        bounce: 0.16,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekScrim = DesignMotion(
+        tag: 55,
+        name: "peekScrim",
+        durationMilliseconds: 220,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+
+    static let all: [DesignMotion] = [
+        press,
+        surface,
+        hover,
+        selection,
+        colorPop,
+        step,
+        collection,
+        dragPreview,
+        dragSource,
+        navigation,
+        chrome,
+        sidebarMorph,
+        floatingPane,
+        sidebarDrawer,
+        sidebarDockApproach,
+        sidebarDockAttachment,
+        sidebarReveal,
+        sidebarRetreat,
+        tabPreview,
+        toolbar,
+        feedbackPresentation,
+        dismissal,
+        disclosure,
+        spaceSwipe,
+        scrollAlignment,
+        styleChange,
+        peekEntrance,
+        desktopPeekEntrance,
+        peekDismissal,
+        palette,
+        contentReveal,
+        addressSwapOut,
+        addressSwapIn,
+        contentNavigation,
+        utilityFanReveal,
+        onboardingStep,
+        onboardingSheet,
+        onboardingBackdropChange,
+        onboardingHandOver,
+        setupChips,
+        guideChapter,
+        guideStage,
+        sidebarRevealZonePreview,
+        loadingProgress,
+        contentState,
+        controlState,
+        reloadTurnOut,
+        reloadTurnIn,
+        paletteOpening,
+        setupChipFeedback,
+        recovery,
+        sidebarScrollBubble,
+        downloadFlightAppearance,
+        downloadFlightTravel,
+        peekTravel,
+        peekScrim
+    ]
+
+    static func named(_ name: String?) -> DesignMotion? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignMotion, rhs: DesignMotion) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let durationMilliseconds: Int
+        let bounce: Double?
+        let ease: DesignMotionEase?
+        let delayMilliseconds: Int?
+        let scalesWithSidebarSlide: Bool
+
+        init(
+            name: String,
+            durationMilliseconds: Int,
+            bounce: Double?,
+            ease: DesignMotionEase?,
+            delayMilliseconds: Int?,
+            scalesWithSidebarSlide: Bool
+        ) {
+            self.name = name
+            self.durationMilliseconds = durationMilliseconds
+            self.bounce = bounce
+            self.ease = ease
+            self.delayMilliseconds = delayMilliseconds
+            self.scalesWithSidebarSlide = scalesWithSidebarSlide
+        }
+    }
+}
+
+/// The members of the core's `DesignMotionEase`. A member's wire tag is its index in `all`.
+struct DesignMotionEase: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let easeIn = DesignMotionEase(tag: 0, name: "easeIn")
+    static let easeOut = DesignMotionEase(tag: 1, name: "easeOut")
+    static let easeInOut = DesignMotionEase(tag: 2, name: "easeInOut")
+
+    static let all: [DesignMotionEase] = [easeIn, easeOut, easeInOut]
+
+    static func named(_ name: String?) -> DesignMotionEase? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignMotionEase, rhs: DesignMotionEase) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// Visits each member of `DesignMotionEase` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DesignMotionEaseVisitor<Result> {
+    associatedtype Result
+    func easeIn() -> Result
+    func easeOut() -> Result
+    func easeInOut() -> Result
+}
+
+extension DesignMotionEase {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: DesignMotionEaseVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.easeIn.tag: visitor.easeIn()
+        case Self.easeOut.tag: visitor.easeOut()
+        case Self.easeInOut.tag: visitor.easeInOut()
+        default: preconditionFailure("Unknown DesignMotionEase tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `DesignOpacity`. A member's wire tag is its index in `all`.
+struct DesignOpacity: Hashable, Sendable {
+    static let pageLoadingShimmerDark = 0.065
+    static let pageLoadingShimmerLight = 0.68
+    static let pageLoadingShimmerLightTint = 0.03
+
+    let tag: Int
+    var name: String { facts.name }
+    var alpha: Double { facts.alpha }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, alpha: Double) {
+        self.tag = tag
+        facts = Facts(name: name, alpha: alpha)
+    }
+
+    static let brandHairline = DesignOpacity(tag: 0, name: "brandHairline", alpha: 0.18)
+    static let dropIndicator = DesignOpacity(tag: 1, name: "dropIndicator", alpha: 0.72)
+    static let hover = DesignOpacity(tag: 2, name: "hover", alpha: 0.08)
+    static let selection = DesignOpacity(tag: 3, name: "selection", alpha: 0.13)
+    static let selectionBorder = DesignOpacity(tag: 4, name: "selectionBorder", alpha: 0.1)
+    static let selectionShadow = DesignOpacity(tag: 5, name: "selectionShadow", alpha: 0.08)
+    static let chromeSurface = DesignOpacity(tag: 6, name: "chromeSurface", alpha: 0.055)
+    static let border = DesignOpacity(tag: 7, name: "border", alpha: 0.12)
+    static let darkSelectionLift = DesignOpacity(tag: 8, name: "darkSelectionLift", alpha: 0.1)
+    static let darkSelectionBorder = DesignOpacity(tag: 9, name: "darkSelectionBorder", alpha: 0.18)
+    static let disabled = DesignOpacity(tag: 10, name: "disabled", alpha: 0.5)
+    static let unfocusedChrome = DesignOpacity(tag: 11, name: "unfocusedChrome", alpha: 0.5)
+    static let controlShadow = DesignOpacity(tag: 12, name: "controlShadow", alpha: 0.16)
+    static let statusFill = DesignOpacity(tag: 13, name: "statusFill", alpha: 0.18)
+    static let disabledControl = DesignOpacity(tag: 14, name: "disabledControl", alpha: 0.42)
+    static let selectedTabPaper = DesignOpacity(tag: 15, name: "selectedTabPaper", alpha: 0.8)
+    static let selectedPinTint = DesignOpacity(tag: 16, name: "selectedPinTint", alpha: 0.3)
+    static let sheetScrim = DesignOpacity(tag: 17, name: "sheetScrim", alpha: 0.55)
+    static let dropSlot = DesignOpacity(tag: 18, name: "dropSlot", alpha: 0.035)
+    static let unloadedTab = DesignOpacity(tag: 19, name: "unloadedTab", alpha: 0.5)
+    static let folderWash = DesignOpacity(tag: 20, name: "folderWash", alpha: 0.12)
+    static let folderBorder = DesignOpacity(tag: 21, name: "folderBorder", alpha: 0.5)
+    static let statusSurface = DesignOpacity(tag: 22, name: "statusSurface", alpha: 0.35)
+    static let prominentStatusSurface = DesignOpacity(tag: 23, name: "prominentStatusSurface", alpha: 0.6)
+    static let addressLoading = DesignOpacity(tag: 24, name: "addressLoading", alpha: 0.55)
+    static let paletteAccent = DesignOpacity(tag: 25, name: "paletteAccent", alpha: 0.22)
+    static let paletteAccentBorder = DesignOpacity(tag: 26, name: "paletteAccentBorder", alpha: 0.45)
+    static let paletteRow = DesignOpacity(tag: 27, name: "paletteRow", alpha: 0.045)
+    static let completionRest = DesignOpacity(tag: 28, name: "completionRest", alpha: 0.65)
+    static let completionPeak = DesignOpacity(tag: 29, name: "completionPeak", alpha: 0.95)
+    static let failurePlate = DesignOpacity(tag: 30, name: "failurePlate", alpha: 0.12)
+    static let quietButtonRest = DesignOpacity(tag: 31, name: "quietButtonRest", alpha: 0.07)
+    static let quietButtonHover = DesignOpacity(tag: 32, name: "quietButtonHover", alpha: 0.11)
+    static let quietButtonPress = DesignOpacity(tag: 33, name: "quietButtonPress", alpha: 0.16)
+    static let prominentButtonRest = DesignOpacity(tag: 34, name: "prominentButtonRest", alpha: 0.92)
+    static let prominentButtonPress = DesignOpacity(tag: 35, name: "prominentButtonPress", alpha: 0.78)
+    static let peekScrim = DesignOpacity(tag: 36, name: "peekScrim", alpha: 0.34)
+    static let opaquePeekScrim = DesignOpacity(tag: 37, name: "opaquePeekScrim", alpha: 0.56)
+    static let peekBorder = DesignOpacity(tag: 38, name: "peekBorder", alpha: 0.16)
+
+    static let all: [DesignOpacity] = [
+        brandHairline,
+        dropIndicator,
+        hover,
+        selection,
+        selectionBorder,
+        selectionShadow,
+        chromeSurface,
+        border,
+        darkSelectionLift,
+        darkSelectionBorder,
+        disabled,
+        unfocusedChrome,
+        controlShadow,
+        statusFill,
+        disabledControl,
+        selectedTabPaper,
+        selectedPinTint,
+        sheetScrim,
+        dropSlot,
+        unloadedTab,
+        folderWash,
+        folderBorder,
+        statusSurface,
+        prominentStatusSurface,
+        addressLoading,
+        paletteAccent,
+        paletteAccentBorder,
+        paletteRow,
+        completionRest,
+        completionPeak,
+        failurePlate,
+        quietButtonRest,
+        quietButtonHover,
+        quietButtonPress,
+        prominentButtonRest,
+        prominentButtonPress,
+        peekScrim,
+        opaquePeekScrim,
+        peekBorder
+    ]
+
+    static func named(_ name: String?) -> DesignOpacity? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignOpacity, rhs: DesignOpacity) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let alpha: Double
+
+        init(name: String, alpha: Double) {
+            self.name = name
+            self.alpha = alpha
+        }
+    }
+}
+
+/// The members of the core's `DesignRadius`. A member's wire tag is its index in `all`.
+struct DesignRadius: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let compact = DesignRadius(tag: 0, name: "compact", points: 8)
+    static let control = DesignRadius(tag: 1, name: "control", points: 12)
+    static let card = DesignRadius(tag: 2, name: "card", points: 16)
+    static let panel = DesignRadius(tag: 3, name: "panel", points: 24)
+    static let band = DesignRadius(tag: 4, name: "band", points: 48)
+
+    static let all: [DesignRadius] = [compact, control, card, panel, band]
+
+    static func named(_ name: String?) -> DesignRadius? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignRadius, rhs: DesignRadius) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignSpacing`. A member's wire tag is its index in `all`.
+struct DesignSpacing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let extraExtraSmall = DesignSpacing(tag: 0, name: "extraExtraSmall", points: 2)
+    static let extraSmall = DesignSpacing(tag: 1, name: "extraSmall", points: 4)
+    static let small = DesignSpacing(tag: 2, name: "small", points: 8)
+    static let medium = DesignSpacing(tag: 3, name: "medium", points: 12)
+    static let large = DesignSpacing(tag: 4, name: "large", points: 16)
+    static let extraLarge = DesignSpacing(tag: 5, name: "extraLarge", points: 20)
+    static let extraExtraLarge = DesignSpacing(tag: 6, name: "extraExtraLarge", points: 24)
+    static let section = DesignSpacing(tag: 7, name: "section", points: 32)
+    static let screen = DesignSpacing(tag: 8, name: "screen", points: 40)
+
+    static let all: [DesignSpacing] = [
+        extraExtraSmall,
+        extraSmall,
+        small,
+        medium,
+        large,
+        extraLarge,
+        extraExtraLarge,
+        section,
+        screen
+    ]
+
+    static func named(_ name: String?) -> DesignSpacing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignSpacing, rhs: DesignSpacing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignTypography`. A member's wire tag is its index in `all`.
+struct DesignTypography: Hashable, Sendable {
+    static let displayWeight = 800
+
+    let tag: Int
+    var name: String { facts.name }
+    var size: Double { facts.size }
+    var weight: Int { facts.weight }
+    var lineHeight: Double { facts.lineHeight }
+    var tracking: Double { facts.tracking }
+    var tabular: Bool { facts.tabular }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, size: Double, weight: Int, lineHeight: Double, tracking: Double, tabular: Bool) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            size: size,
+            weight: weight,
+            lineHeight: lineHeight,
+            tracking: tracking,
+            tabular: tabular
+        )
+    }
+
+    static let displayPage = DesignTypography(
+        tag: 0,
+        name: "displayPage",
+        size: 24,
+        weight: 800,
+        lineHeight: 29,
+        tracking: 0,
+        tabular: false
+    )
+    static let displaySection = DesignTypography(
+        tag: 1,
+        name: "displaySection",
+        size: 17,
+        weight: 800,
+        lineHeight: 21,
+        tracking: 0,
+        tabular: false
+    )
+    static let body = DesignTypography(
+        tag: 2,
+        name: "body",
+        size: 13,
+        weight: 400,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let supportingBody = DesignTypography(
+        tag: 3,
+        name: "supportingBody",
+        size: 14,
+        weight: 400,
+        lineHeight: 18,
+        tracking: 0,
+        tabular: false
+    )
+    static let controlTitle = DesignTypography(
+        tag: 4,
+        name: "controlTitle",
+        size: 13,
+        weight: 500,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let label = DesignTypography(
+        tag: 5,
+        name: "label",
+        size: 13,
+        weight: 600,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let note = DesignTypography(
+        tag: 6,
+        name: "note",
+        size: 12,
+        weight: 400,
+        lineHeight: 15,
+        tracking: 0,
+        tabular: false
+    )
+    static let lead = DesignTypography(
+        tag: 7,
+        name: "lead",
+        size: 20,
+        weight: 500,
+        lineHeight: 25,
+        tracking: 0,
+        tabular: false
+    )
+    static let metadata = DesignTypography(
+        tag: 8,
+        name: "metadata",
+        size: 10,
+        weight: 400,
+        lineHeight: 13,
+        tracking: 0,
+        tabular: false
+    )
+    static let compactMetadata = DesignTypography(
+        tag: 9,
+        name: "compactMetadata",
+        size: 10,
+        weight: 400,
+        lineHeight: 12,
+        tracking: 0,
+        tabular: false
+    )
+    static let badge = DesignTypography(
+        tag: 10,
+        name: "badge",
+        size: 10,
+        weight: 600,
+        lineHeight: 12,
+        tracking: 0,
+        tabular: true
+    )
+    static let buttonTitle = DesignTypography(
+        tag: 11,
+        name: "buttonTitle",
+        size: 13,
+        weight: 700,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let compactButtonTitle = DesignTypography(
+        tag: 12,
+        name: "compactButtonTitle",
+        size: 11,
+        weight: 700,
+        lineHeight: 14,
+        tracking: 0,
+        tabular: false
+    )
+    static let largeButtonTitle = DesignTypography(
+        tag: 13,
+        name: "largeButtonTitle",
+        size: 15,
+        weight: 800,
+        lineHeight: 19,
+        tracking: 0,
+        tabular: false
+    )
+    static let capsLabel = DesignTypography(
+        tag: 14,
+        name: "capsLabel",
+        size: 12,
+        weight: 800,
+        lineHeight: 15,
+        tracking: 1.7,
+        tabular: false
+    )
+    static let sectionHeading = DesignTypography(
+        tag: 15,
+        name: "sectionHeading",
+        size: 13,
+        weight: 800,
+        lineHeight: 16,
+        tracking: 0,
+        tabular: false
+    )
+    static let startPageTitle = DesignTypography(
+        tag: 16,
+        name: "startPageTitle",
+        size: 30,
+        weight: 800,
+        lineHeight: 36,
+        tracking: 0,
+        tabular: false
+    )
+    static let settingsPageTitle = DesignTypography(
+        tag: 17,
+        name: "settingsPageTitle",
+        size: 20,
+        weight: 800,
+        lineHeight: 24,
+        tracking: 0,
+        tabular: false
+    )
+    static let setupWelcome = DesignTypography(
+        tag: 18,
+        name: "setupWelcome",
+        size: 84,
+        weight: 800,
+        lineHeight: 84,
+        tracking: -1,
+        tabular: false
+    )
+    static let displayFailure = DesignTypography(
+        tag: 19,
+        name: "displayFailure",
+        size: 34,
+        weight: 800,
+        lineHeight: 39,
+        tracking: 0,
+        tabular: false
+    )
+
+    static let all: [DesignTypography] = [
+        displayPage,
+        displaySection,
+        body,
+        supportingBody,
+        controlTitle,
+        label,
+        note,
+        lead,
+        metadata,
+        compactMetadata,
+        badge,
+        buttonTitle,
+        compactButtonTitle,
+        largeButtonTitle,
+        capsLabel,
+        sectionHeading,
+        startPageTitle,
+        settingsPageTitle,
+        setupWelcome,
+        displayFailure
+    ]
+
+    static func named(_ name: String?) -> DesignTypography? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignTypography, rhs: DesignTypography) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let size: Double
+        let weight: Int
+        let lineHeight: Double
+        let tracking: Double
+        let tabular: Bool
+
+        init(name: String, size: Double, weight: Int, lineHeight: Double, tracking: Double, tabular: Bool) {
+            self.name = name
+            self.size = size
+            self.weight = weight
+            self.lineHeight = lineHeight
+            self.tracking = tracking
+            self.tabular = tabular
+        }
+    }
+}
+
+/// The members of the core's `DeveloperCaptureAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `request`.
+struct DeveloperCaptureAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let portrait = DeveloperCaptureAction(
+        tag: 0,
+        name: "portrait",
+        title: LocalizedStringResource("Capture in Portrait Mode"),
+        symbol: "rectangle.portrait.on.rectangle.portrait"
+    )
+    static let copy = DeveloperCaptureAction(
+        tag: 1,
+        name: "copy",
+        title: LocalizedStringResource("Copy Full Page Capture"),
+        symbol: "doc.on.clipboard"
+    )
+
+    static let all: [DeveloperCaptureAction] = [portrait, copy]
+
+    static func named(_ name: String?) -> DeveloperCaptureAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DeveloperCaptureAction, rhs: DeveloperCaptureAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `DeveloperViewportPreset`. A member's wire tag is its index in `all`.
+struct DeveloperViewportPreset: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var size: DeveloperViewportSize? { facts.size }
+    var editsSize: Bool { facts.editsSize }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        size: DeveloperViewportSize?,
+        editsSize: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, size: size, editsSize: editsSize)
+    }
+
+    static let normal = DeveloperViewportPreset(
+        tag: 0,
+        name: "normal",
+        title: LocalizedStringResource("Normal — Preview Off"),
+        symbol: "rectangle",
+        size: nil,
+        editsSize: false
+    )
+    static let compactPhone = DeveloperViewportPreset(
+        tag: 1,
+        name: "compactPhone",
+        title: LocalizedStringResource("Compact Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 375, height: 667),
+        editsSize: false
+    )
+    static let phone = DeveloperViewportPreset(
+        tag: 2,
+        name: "phone",
+        title: LocalizedStringResource("Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 390, height: 844),
+        editsSize: false
+    )
+    static let largePhone = DeveloperViewportPreset(
+        tag: 3,
+        name: "largePhone",
+        title: LocalizedStringResource("Large Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 430, height: 932),
+        editsSize: false
+    )
+    static let desktop = DeveloperViewportPreset(
+        tag: 4,
+        name: "desktop",
+        title: LocalizedStringResource("Desktop"),
+        symbol: "laptopcomputer",
+        size: DeveloperViewportSize(width: 1280, height: 800),
+        editsSize: false
+    )
+    static let wideDesktop = DeveloperViewportPreset(
+        tag: 5,
+        name: "wideDesktop",
+        title: LocalizedStringResource("Wide Desktop"),
+        symbol: "display",
+        size: DeveloperViewportSize(width: 1920, height: 1080),
+        editsSize: false
+    )
+    static let ultrawide = DeveloperViewportPreset(
+        tag: 6,
+        name: "ultrawide",
+        title: LocalizedStringResource("Ultrawide"),
+        symbol: "display",
+        size: DeveloperViewportSize(width: 2560, height: 1080),
+        editsSize: false
+    )
+    static let custom = DeveloperViewportPreset(
+        tag: 7,
+        name: "custom",
+        title: LocalizedStringResource("Custom"),
+        symbol: "ruler",
+        size: nil,
+        editsSize: true
+    )
+
+    static let all: [DeveloperViewportPreset] = [
+        normal,
+        compactPhone,
+        phone,
+        largePhone,
+        desktop,
+        wideDesktop,
+        ultrawide,
+        custom
+    ]
+
+    static func named(_ name: String?) -> DeveloperViewportPreset? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DeveloperViewportPreset, rhs: DeveloperViewportPreset) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let size: DeveloperViewportSize?
+        let editsSize: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            size: DeveloperViewportSize?,
+            editsSize: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.size = size
+            self.editsSize = editsSize
+        }
+    }
+}
+
 /// The members of the core's `DevicePlatform`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `forcesSetup`.
+/// Core-only behavior, not emitted: `forcesSetup`, `signInScope`.
 struct DevicePlatform: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var keepsSetupDraft: Bool { facts.keepsSetupDraft }
     var importsBrowsers: Bool { facts.importsBrowsers }
+    var downloadDestinations: [DownloadDestination] { facts.downloadDestinations }
+    var primaryDownloadDestination: DownloadDestination { facts.primaryDownloadDestination }
+    var supportsBlankWindows: Bool { facts.supportsBlankWindows }
+    var supportsQuickWindows: Bool { facts.supportsQuickWindows }
+    var supportsSystemShare: Bool { facts.supportsSystemShare }
+    var supportsTaskbarIntegration: Bool { facts.supportsTaskbarIntegration }
+    var supportsTabSharing: Bool { facts.supportsTabSharing }
+    var supportsTabTidying: Bool { facts.supportsTabTidying }
+    var supportsMultipleWindows: Bool { facts.supportsMultipleWindows }
+    var supportsSplitView: Bool { facts.supportsSplitView }
+    var offersSplitInSiteControls: Bool { facts.offersSplitInSiteControls }
+    var supportsMenuBar: Bool { facts.supportsMenuBar }
+    var supportsMenuSelectionActions: Bool { facts.supportsMenuSelectionActions }
+    var supportsCompactHeaderActions: Bool { facts.supportsCompactHeaderActions }
+    var supportsDeveloperTools: Bool { facts.supportsDeveloperTools }
+    var supportsDeveloperToolbar: Bool { facts.supportsDeveloperToolbar }
+    var supportsPageCapture: Bool { facts.supportsPageCapture }
+    var supportsHardReload: Bool { facts.supportsHardReload }
+    var supportsMultipleEngines: Bool { facts.supportsMultipleEngines }
+    var supportsHomeScreenShortcuts: Bool { facts.supportsHomeScreenShortcuts }
+    var supportsCollapsibleToolbar: Bool { facts.supportsCollapsibleToolbar }
+    var supportsPrivateWindows: Bool { facts.supportsPrivateWindows }
+    var supportsLocalFiles: Bool { facts.supportsLocalFiles }
+    var supportsElementBlocking: Bool { facts.supportsElementBlocking }
+    var supportsPdfExport: Bool { facts.supportsPdfExport }
+    var supportsWebArchiveExport: Bool { facts.supportsWebArchiveExport }
+    var supportsPrinting: Bool { facts.supportsPrinting }
+    var supportsPageQrCode: Bool { facts.supportsPageQrCode }
+    var supportsExtensionPopupCycling: Bool { facts.supportsExtensionPopupCycling }
+    var supportsExtensionSidePanels: Bool { facts.supportsExtensionSidePanels }
+    var supportsShortcutCustomization: Bool { facts.supportsShortcutCustomization }
+    var supportsCloudSync: Bool { facts.supportsCloudSync }
+    var supportsAutofill: Bool { facts.supportsAutofill }
+    var supportsFeatureFlags: Bool { facts.supportsFeatureFlags }
+    var listsSpacesInSettings: Bool { facts.listsSpacesInSettings }
+    var usesOptionKey: Bool { facts.usesOptionKey }
+    var usesTouchGuide: Bool { facts.usesTouchGuide }
+    var dragsSplitCards: Bool { facts.dragsSplitCards }
     private let facts: Facts
 
-    private init(tag: Int, name: String, keepsSetupDraft: Bool, importsBrowsers: Bool) {
+    private init(
+        tag: Int,
+        name: String,
+        keepsSetupDraft: Bool,
+        importsBrowsers: Bool,
+        downloadDestinations: [DownloadDestination],
+        primaryDownloadDestination: DownloadDestination,
+        supportsBlankWindows: Bool,
+        supportsQuickWindows: Bool,
+        supportsSystemShare: Bool,
+        supportsTaskbarIntegration: Bool,
+        supportsTabSharing: Bool,
+        supportsTabTidying: Bool,
+        supportsMultipleWindows: Bool,
+        supportsSplitView: Bool,
+        offersSplitInSiteControls: Bool,
+        supportsMenuBar: Bool,
+        supportsMenuSelectionActions: Bool,
+        supportsCompactHeaderActions: Bool,
+        supportsDeveloperTools: Bool,
+        supportsDeveloperToolbar: Bool,
+        supportsPageCapture: Bool,
+        supportsHardReload: Bool,
+        supportsMultipleEngines: Bool,
+        supportsHomeScreenShortcuts: Bool,
+        supportsCollapsibleToolbar: Bool,
+        supportsPrivateWindows: Bool,
+        supportsLocalFiles: Bool,
+        supportsElementBlocking: Bool,
+        supportsPdfExport: Bool,
+        supportsWebArchiveExport: Bool,
+        supportsPrinting: Bool,
+        supportsPageQrCode: Bool,
+        supportsExtensionPopupCycling: Bool,
+        supportsExtensionSidePanels: Bool,
+        supportsShortcutCustomization: Bool,
+        supportsCloudSync: Bool,
+        supportsAutofill: Bool,
+        supportsFeatureFlags: Bool,
+        listsSpacesInSettings: Bool,
+        usesOptionKey: Bool,
+        usesTouchGuide: Bool,
+        dragsSplitCards: Bool
+    ) {
         self.tag = tag
-        facts = Facts(name: name, keepsSetupDraft: keepsSetupDraft, importsBrowsers: importsBrowsers)
+        facts = Facts(
+            name: name,
+            keepsSetupDraft: keepsSetupDraft,
+            importsBrowsers: importsBrowsers,
+            downloadDestinations: downloadDestinations,
+            primaryDownloadDestination: primaryDownloadDestination,
+            supportsBlankWindows: supportsBlankWindows,
+            supportsQuickWindows: supportsQuickWindows,
+            supportsSystemShare: supportsSystemShare,
+            supportsTaskbarIntegration: supportsTaskbarIntegration,
+            supportsTabSharing: supportsTabSharing,
+            supportsTabTidying: supportsTabTidying,
+            supportsMultipleWindows: supportsMultipleWindows,
+            supportsSplitView: supportsSplitView,
+            offersSplitInSiteControls: offersSplitInSiteControls,
+            supportsMenuBar: supportsMenuBar,
+            supportsMenuSelectionActions: supportsMenuSelectionActions,
+            supportsCompactHeaderActions: supportsCompactHeaderActions,
+            supportsDeveloperTools: supportsDeveloperTools,
+            supportsDeveloperToolbar: supportsDeveloperToolbar,
+            supportsPageCapture: supportsPageCapture,
+            supportsHardReload: supportsHardReload,
+            supportsMultipleEngines: supportsMultipleEngines,
+            supportsHomeScreenShortcuts: supportsHomeScreenShortcuts,
+            supportsCollapsibleToolbar: supportsCollapsibleToolbar,
+            supportsPrivateWindows: supportsPrivateWindows,
+            supportsLocalFiles: supportsLocalFiles,
+            supportsElementBlocking: supportsElementBlocking,
+            supportsPdfExport: supportsPdfExport,
+            supportsWebArchiveExport: supportsWebArchiveExport,
+            supportsPrinting: supportsPrinting,
+            supportsPageQrCode: supportsPageQrCode,
+            supportsExtensionPopupCycling: supportsExtensionPopupCycling,
+            supportsExtensionSidePanels: supportsExtensionSidePanels,
+            supportsShortcutCustomization: supportsShortcutCustomization,
+            supportsCloudSync: supportsCloudSync,
+            supportsAutofill: supportsAutofill,
+            supportsFeatureFlags: supportsFeatureFlags,
+            listsSpacesInSettings: listsSpacesInSettings,
+            usesOptionKey: usesOptionKey,
+            usesTouchGuide: usesTouchGuide,
+            dragsSplitCards: dragsSplitCards
+        )
     }
 
-    static let desktop = DevicePlatform(tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true)
-    static let mobile = DevicePlatform(tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false)
-    static let windows = DevicePlatform(tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: false)
+    static let desktop = DevicePlatform(
+        tag: 0,
+        name: "desktop",
+        keepsSetupDraft: false,
+        importsBrowsers: true,
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInFinder],
+        primaryDownloadDestination: DownloadDestination.revealInFinder,
+        supportsBlankWindows: true,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
+        supportsTabSharing: true,
+        supportsTabTidying: true,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        offersSplitInSiteControls: true,
+        supportsMenuBar: true,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsDeveloperToolbar: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: true,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true,
+        supportsShortcutCustomization: true,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true,
+        usesOptionKey: true,
+        usesTouchGuide: false,
+        dragsSplitCards: true
+    )
+    static let mobile = DevicePlatform(
+        tag: 1,
+        name: "mobile",
+        keepsSetupDraft: true,
+        importsBrowsers: false,
+        downloadDestinations: [DownloadDestination.quickLook, DownloadDestination.share, DownloadDestination.files],
+        primaryDownloadDestination: DownloadDestination.quickLook,
+        supportsBlankWindows: false,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTaskbarIntegration: false,
+        supportsTabSharing: false,
+        supportsTabTidying: true,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        offersSplitInSiteControls: false,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: true,
+        supportsDeveloperTools: false,
+        supportsDeveloperToolbar: false,
+        supportsPageCapture: false,
+        supportsHardReload: false,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: true,
+        supportsCollapsibleToolbar: true,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true,
+        supportsShortcutCustomization: false,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: false,
+        listsSpacesInSettings: false,
+        usesOptionKey: true,
+        usesTouchGuide: true,
+        dragsSplitCards: false
+    )
+    static let windows = DevicePlatform(
+        tag: 2,
+        name: "windows",
+        keepsSetupDraft: false,
+        importsBrowsers: true,
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer, DownloadDestination.share],
+        primaryDownloadDestination: DownloadDestination.open,
+        supportsBlankWindows: true,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTaskbarIntegration: true,
+        supportsTabSharing: true,
+        supportsTabTidying: false,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        offersSplitInSiteControls: true,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: true,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsDeveloperToolbar: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true,
+        supportsShortcutCustomization: true,
+        supportsCloudSync: false,
+        supportsAutofill: false,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true,
+        usesOptionKey: false,
+        usesTouchGuide: false,
+        dragsSplitCards: false
+    )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
 
@@ -15859,11 +25276,129 @@ struct DevicePlatform: Hashable, Sendable {
         let name: String
         let keepsSetupDraft: Bool
         let importsBrowsers: Bool
+        let downloadDestinations: [DownloadDestination]
+        let primaryDownloadDestination: DownloadDestination
+        let supportsBlankWindows: Bool
+        let supportsQuickWindows: Bool
+        let supportsSystemShare: Bool
+        let supportsTaskbarIntegration: Bool
+        let supportsTabSharing: Bool
+        let supportsTabTidying: Bool
+        let supportsMultipleWindows: Bool
+        let supportsSplitView: Bool
+        let offersSplitInSiteControls: Bool
+        let supportsMenuBar: Bool
+        let supportsMenuSelectionActions: Bool
+        let supportsCompactHeaderActions: Bool
+        let supportsDeveloperTools: Bool
+        let supportsDeveloperToolbar: Bool
+        let supportsPageCapture: Bool
+        let supportsHardReload: Bool
+        let supportsMultipleEngines: Bool
+        let supportsHomeScreenShortcuts: Bool
+        let supportsCollapsibleToolbar: Bool
+        let supportsPrivateWindows: Bool
+        let supportsLocalFiles: Bool
+        let supportsElementBlocking: Bool
+        let supportsPdfExport: Bool
+        let supportsWebArchiveExport: Bool
+        let supportsPrinting: Bool
+        let supportsPageQrCode: Bool
+        let supportsExtensionPopupCycling: Bool
+        let supportsExtensionSidePanels: Bool
+        let supportsShortcutCustomization: Bool
+        let supportsCloudSync: Bool
+        let supportsAutofill: Bool
+        let supportsFeatureFlags: Bool
+        let listsSpacesInSettings: Bool
+        let usesOptionKey: Bool
+        let usesTouchGuide: Bool
+        let dragsSplitCards: Bool
 
-        init(name: String, keepsSetupDraft: Bool, importsBrowsers: Bool) {
+        init(
+            name: String,
+            keepsSetupDraft: Bool,
+            importsBrowsers: Bool,
+            downloadDestinations: [DownloadDestination],
+            primaryDownloadDestination: DownloadDestination,
+            supportsBlankWindows: Bool,
+            supportsQuickWindows: Bool,
+            supportsSystemShare: Bool,
+            supportsTaskbarIntegration: Bool,
+            supportsTabSharing: Bool,
+            supportsTabTidying: Bool,
+            supportsMultipleWindows: Bool,
+            supportsSplitView: Bool,
+            offersSplitInSiteControls: Bool,
+            supportsMenuBar: Bool,
+            supportsMenuSelectionActions: Bool,
+            supportsCompactHeaderActions: Bool,
+            supportsDeveloperTools: Bool,
+            supportsDeveloperToolbar: Bool,
+            supportsPageCapture: Bool,
+            supportsHardReload: Bool,
+            supportsMultipleEngines: Bool,
+            supportsHomeScreenShortcuts: Bool,
+            supportsCollapsibleToolbar: Bool,
+            supportsPrivateWindows: Bool,
+            supportsLocalFiles: Bool,
+            supportsElementBlocking: Bool,
+            supportsPdfExport: Bool,
+            supportsWebArchiveExport: Bool,
+            supportsPrinting: Bool,
+            supportsPageQrCode: Bool,
+            supportsExtensionPopupCycling: Bool,
+            supportsExtensionSidePanels: Bool,
+            supportsShortcutCustomization: Bool,
+            supportsCloudSync: Bool,
+            supportsAutofill: Bool,
+            supportsFeatureFlags: Bool,
+            listsSpacesInSettings: Bool,
+            usesOptionKey: Bool,
+            usesTouchGuide: Bool,
+            dragsSplitCards: Bool
+        ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
             self.importsBrowsers = importsBrowsers
+            self.downloadDestinations = downloadDestinations
+            self.primaryDownloadDestination = primaryDownloadDestination
+            self.supportsBlankWindows = supportsBlankWindows
+            self.supportsQuickWindows = supportsQuickWindows
+            self.supportsSystemShare = supportsSystemShare
+            self.supportsTaskbarIntegration = supportsTaskbarIntegration
+            self.supportsTabSharing = supportsTabSharing
+            self.supportsTabTidying = supportsTabTidying
+            self.supportsMultipleWindows = supportsMultipleWindows
+            self.supportsSplitView = supportsSplitView
+            self.offersSplitInSiteControls = offersSplitInSiteControls
+            self.supportsMenuBar = supportsMenuBar
+            self.supportsMenuSelectionActions = supportsMenuSelectionActions
+            self.supportsCompactHeaderActions = supportsCompactHeaderActions
+            self.supportsDeveloperTools = supportsDeveloperTools
+            self.supportsDeveloperToolbar = supportsDeveloperToolbar
+            self.supportsPageCapture = supportsPageCapture
+            self.supportsHardReload = supportsHardReload
+            self.supportsMultipleEngines = supportsMultipleEngines
+            self.supportsHomeScreenShortcuts = supportsHomeScreenShortcuts
+            self.supportsCollapsibleToolbar = supportsCollapsibleToolbar
+            self.supportsPrivateWindows = supportsPrivateWindows
+            self.supportsLocalFiles = supportsLocalFiles
+            self.supportsElementBlocking = supportsElementBlocking
+            self.supportsPdfExport = supportsPdfExport
+            self.supportsWebArchiveExport = supportsWebArchiveExport
+            self.supportsPrinting = supportsPrinting
+            self.supportsPageQrCode = supportsPageQrCode
+            self.supportsExtensionPopupCycling = supportsExtensionPopupCycling
+            self.supportsExtensionSidePanels = supportsExtensionSidePanels
+            self.supportsShortcutCustomization = supportsShortcutCustomization
+            self.supportsCloudSync = supportsCloudSync
+            self.supportsAutofill = supportsAutofill
+            self.supportsFeatureFlags = supportsFeatureFlags
+            self.listsSpacesInSettings = listsSpacesInSettings
+            self.usesOptionKey = usesOptionKey
+            self.usesTouchGuide = usesTouchGuide
+            self.dragsSplitCards = dragsSplitCards
         }
     }
 }
@@ -15923,6 +25458,84 @@ struct DockMenuCommand: Hashable, Sendable {
             self.name = name
             self.command = command
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `DownloadDestination`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `request`.
+struct DownloadDestination: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let open = DownloadDestination(
+        tag: 0,
+        name: "open",
+        title: LocalizedStringResource("Open"),
+        symbol: "arrow.up.forward.square"
+    )
+    static let revealInFinder = DownloadDestination(
+        tag: 1,
+        name: "revealInFinder",
+        title: LocalizedStringResource("Show in Finder"),
+        symbol: "magnifyingglass"
+    )
+    static let quickLook = DownloadDestination(
+        tag: 2,
+        name: "quickLook",
+        title: LocalizedStringResource("Quick Look"),
+        symbol: "eye"
+    )
+    static let share = DownloadDestination(
+        tag: 3,
+        name: "share",
+        title: LocalizedStringResource("Share…"),
+        symbol: "square.and.arrow.up"
+    )
+    static let files = DownloadDestination(
+        tag: 4,
+        name: "files",
+        title: LocalizedStringResource("Save to Files…"),
+        symbol: "folder.badge.plus"
+    )
+    static let revealInExplorer = DownloadDestination(
+        tag: 5,
+        name: "revealInExplorer",
+        title: LocalizedStringResource("Show in Explorer"),
+        symbol: "magnifyingglass"
+    )
+
+    static let all: [DownloadDestination] = [open, revealInFinder, quickLook, share, files, revealInExplorer]
+
+    static func named(_ name: String?) -> DownloadDestination? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DownloadDestination, rhs: DownloadDestination) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
         }
     }
 }
@@ -16020,6 +25633,85 @@ struct DownloadFailure: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `DownloadFileKind`. A member's wire tag is its index in `all`.
+struct DownloadFileKind: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var extensions: [String] { facts.extensions }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, extensions: [String]) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, extensions: extensions)
+    }
+
+    static let image = DownloadFileKind(
+        tag: 0,
+        name: "image",
+        symbol: "photo.fill",
+        extensions: ["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "svg"]
+    )
+    static let pdf = DownloadFileKind(tag: 1, name: "pdf", symbol: "doc.richtext.fill", extensions: ["pdf"])
+    static let archive = DownloadFileKind(
+        tag: 2,
+        name: "archive",
+        symbol: "archivebox.fill",
+        extensions: ["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar"]
+    )
+    static let audio = DownloadFileKind(
+        tag: 3,
+        name: "audio",
+        symbol: "waveform",
+        extensions: ["mp3", "m4a", "aac", "wav", "aiff", "flac", "ogg"]
+    )
+    static let video = DownloadFileKind(
+        tag: 4,
+        name: "video",
+        symbol: "film.fill",
+        extensions: ["mov", "mp4", "m4v", "avi", "mkv", "webm"]
+    )
+    static let text = DownloadFileKind(
+        tag: 5,
+        name: "text",
+        symbol: "doc.text.fill",
+        extensions: ["txt", "md", "rtf", "doc", "docx", "pages", "csv"]
+    )
+    static let diskImage = DownloadFileKind(
+        tag: 6,
+        name: "diskImage",
+        symbol: "externaldrive.fill",
+        extensions: ["dmg", "iso", "pkg"]
+    )
+    static let document = DownloadFileKind(tag: 7, name: "document", symbol: "doc.fill", extensions: [])
+
+    static let all: [DownloadFileKind] = [image, pdf, archive, audio, video, text, diskImage, document]
+
+    static func named(_ name: String?) -> DownloadFileKind? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DownloadFileKind, rhs: DownloadFileKind) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let extensions: [String]
+
+        init(name: String, symbol: String, extensions: [String]) {
+            self.name = name
+            self.symbol = symbol
+            self.extensions = extensions
+        }
+    }
+}
+
 /// The members of the core's `DownloadPhase`. A member's wire tag is its index in `all`.
 struct DownloadPhase: Hashable, Sendable {
     let tag: Int
@@ -16027,6 +25719,7 @@ struct DownloadPhase: Hashable, Sendable {
     var title: LocalizedStringResource? { facts.title }
     var symbol: String? { facts.symbol }
     var primaryAction: DownloadRowAction { facts.primaryAction }
+    var iconTone: StatusTone? { facts.iconTone }
     var isLive: Bool { facts.isLive }
     var isTransferring: Bool { facts.isTransferring }
     var isComplete: Bool { facts.isComplete }
@@ -16043,6 +25736,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource?,
         symbol: String?,
         primaryAction: DownloadRowAction,
+        iconTone: StatusTone?,
         isLive: Bool,
         isTransferring: Bool,
         isComplete: Bool,
@@ -16058,6 +25752,7 @@ struct DownloadPhase: Hashable, Sendable {
             title: title,
             symbol: symbol,
             primaryAction: primaryAction,
+            iconTone: iconTone,
             isLive: isLive,
             isTransferring: isTransferring,
             isComplete: isComplete,
@@ -16075,6 +25770,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Preparing…"),
         symbol: nil,
         primaryAction: DownloadRowAction.cancel,
+        iconTone: nil,
         isLive: true,
         isTransferring: false,
         isComplete: false,
@@ -16090,6 +25786,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Waiting for approval…"),
         symbol: "exclamationmark.shield.fill",
         primaryAction: DownloadRowAction.cancel,
+        iconTone: StatusTone.warning,
         isLive: true,
         isTransferring: false,
         isComplete: false,
@@ -16105,6 +25802,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Downloading…"),
         symbol: nil,
         primaryAction: DownloadRowAction.cancel,
+        iconTone: nil,
         isLive: true,
         isTransferring: true,
         isComplete: false,
@@ -16120,6 +25818,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Completed", comment: "Status of a download whose file is saved."),
         symbol: nil,
         primaryAction: DownloadRowAction.open,
+        iconTone: nil,
         isLive: false,
         isTransferring: false,
         isComplete: true,
@@ -16135,6 +25834,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions."),
         symbol: "arrow.down.circle.fill",
         primaryAction: DownloadRowAction.retry,
+        iconTone: StatusTone.warning,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16150,6 +25850,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: nil,
         symbol: "xmark.circle.fill",
         primaryAction: DownloadRowAction.remove,
+        iconTone: nil,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16165,6 +25866,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: nil,
         symbol: "exclamationmark.triangle.fill",
         primaryAction: DownloadRowAction.remove,
+        iconTone: StatusTone.danger,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16202,6 +25904,7 @@ struct DownloadPhase: Hashable, Sendable {
         let title: LocalizedStringResource?
         let symbol: String?
         let primaryAction: DownloadRowAction
+        let iconTone: StatusTone?
         let isLive: Bool
         let isTransferring: Bool
         let isComplete: Bool
@@ -16216,6 +25919,7 @@ struct DownloadPhase: Hashable, Sendable {
             title: LocalizedStringResource?,
             symbol: String?,
             primaryAction: DownloadRowAction,
+            iconTone: StatusTone?,
             isLive: Bool,
             isTransferring: Bool,
             isComplete: Bool,
@@ -16229,6 +25933,7 @@ struct DownloadPhase: Hashable, Sendable {
             self.title = title
             self.symbol = symbol
             self.primaryAction = primaryAction
+            self.iconTone = iconTone
             self.isLive = isLive
             self.isTransferring = isTransferring
             self.isComplete = isComplete
@@ -16302,6 +26007,7 @@ struct DownloadRiskReason: Hashable, Sendable {
 }
 
 /// The members of the core's `DownloadRowAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOffered`, `intent`.
 struct DownloadRowAction: Hashable, Sendable {
     enum Kinds: Sendable {
         case retry
@@ -16318,6 +26024,7 @@ struct DownloadRowAction: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var symbol: String { facts.symbol }
     var isDestructive: Bool { facts.isDestructive }
+    var opensDestinations: Bool { facts.opensDestinations }
     private let facts: Facts
 
     private init(
@@ -16326,10 +26033,18 @@ struct DownloadRowAction: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         symbol: String,
-        isDestructive: Bool
+        isDestructive: Bool,
+        opensDestinations: Bool
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, symbol: symbol, isDestructive: isDestructive)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            symbol: symbol,
+            isDestructive: isDestructive,
+            opensDestinations: opensDestinations
+        )
     }
 
     static let retry = DownloadRowAction(
@@ -16338,7 +26053,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "retry",
         title: LocalizedStringResource("Allow Download"),
         symbol: "arrow.clockwise",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let cancel = DownloadRowAction(
         tag: 1,
@@ -16346,7 +26062,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "cancel",
         title: LocalizedStringResource("Cancel Download"),
         symbol: "xmark",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let open = DownloadRowAction(
         tag: 2,
@@ -16354,7 +26071,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "open",
         title: LocalizedStringResource("Download Actions"),
         symbol: "square.and.arrow.up",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: true
     )
     static let remove = DownloadRowAction(
         tag: 3,
@@ -16362,7 +26080,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "remove",
         title: LocalizedStringResource("Remove Download"),
         symbol: "trash",
-        isDestructive: true
+        isDestructive: true,
+        opensDestinations: false
     )
     static let pause = DownloadRowAction(
         tag: 4,
@@ -16370,7 +26089,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "pause",
         title: LocalizedStringResource("Pause Download"),
         symbol: "pause",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let resume = DownloadRowAction(
         tag: 5,
@@ -16378,7 +26098,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "resume",
         title: LocalizedStringResource("Resume Download"),
         symbol: "play",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
 
     static let all: [DownloadRowAction] = [retry, cancel, open, remove, pause, resume]
@@ -16401,13 +26122,22 @@ struct DownloadRowAction: Hashable, Sendable {
         let title: LocalizedStringResource
         let symbol: String
         let isDestructive: Bool
+        let opensDestinations: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, symbol: String, isDestructive: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            isDestructive: Bool,
+            opensDestinations: Bool
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.symbol = symbol
             self.isDestructive = isDestructive
+            self.opensDestinations = opensDestinations
         }
     }
 }
@@ -16571,6 +26301,53 @@ struct DownloadWarning: Hashable, Sendable {
             self.approvalMessage = approvalMessage
             self.failure = failure
             self.coveredBy = coveredBy
+        }
+    }
+}
+
+/// The members of the core's `DurationTextStyle`. A member's wire tag is its index in `all`.
+struct DurationTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var maximumUnitCount: Int { facts.maximumUnitCount }
+    var jsStyle: String { facts.jsStyle }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, maximumUnitCount: Int, jsStyle: String) {
+        self.tag = tag
+        facts = Facts(name: name, maximumUnitCount: maximumUnitCount, jsStyle: jsStyle)
+    }
+
+    static let abbreviatedRemaining = DurationTextStyle(
+        tag: 0,
+        name: "abbreviatedRemaining",
+        maximumUnitCount: 2,
+        jsStyle: "short"
+    )
+
+    static let all: [DurationTextStyle] = [abbreviatedRemaining]
+
+    static func named(_ name: String?) -> DurationTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DurationTextStyle, rhs: DurationTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let maximumUnitCount: Int
+        let jsStyle: String
+
+        init(name: String, maximumUnitCount: Int, jsStyle: String) {
+            self.name = name
+            self.maximumUnitCount = maximumUnitCount
+            self.jsStyle = jsStyle
         }
     }
 }
@@ -16911,6 +26688,119 @@ struct ExportFormat: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ExtensionActionLabel`. A member's wire tag is its index in `all`.
+struct ExtensionActionLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let needsPage = ExtensionActionLabel(
+        tag: 0,
+        name: "needsPage",
+        text: LocalizedStringResource("This extension action needs an open page.")
+    )
+    static let allExtensions = ExtensionActionLabel(
+        tag: 1,
+        name: "allExtensions",
+        text: LocalizedStringResource("All Extensions")
+    )
+
+    static let all: [ExtensionActionLabel] = [needsPage, allExtensions]
+
+    static func named(_ name: String?) -> ExtensionActionLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionActionLabel, rhs: ExtensionActionLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExtensionCopyLabel`. A member's wire tag is its index in `all`.
+struct ExtensionCopyLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let title = ExtensionCopyLabel(
+        tag: 0,
+        name: "title",
+        text: LocalizedStringResource("Install a Copy in Other Spaces")
+    )
+    static let dataNote = ExtensionCopyLabel(
+        tag: 1,
+        name: "dataNote",
+        text: LocalizedStringResource("Each Space keeps its own extension data; existing data is not copied. Review the verified package and permissions before installing.")
+    )
+    static let review = ExtensionCopyLabel(tag: 2, name: "review", text: LocalizedStringResource("Review Installation"))
+    static let unavailable = ExtensionCopyLabel(
+        tag: 3,
+        name: "unavailable",
+        text: LocalizedStringResource("No other Spaces are available. Unlock a Space to include it; Spaces that already have this extension are excluded.")
+    )
+    static let selected = ExtensionCopyLabel(
+        tag: 4,
+        name: "selected",
+        text: LocalizedStringResource("%@ of %@ selected")
+    )
+    static let selectAll = ExtensionCopyLabel(tag: 5, name: "selectAll", text: LocalizedStringResource("Select All"))
+    static let deselectAll = ExtensionCopyLabel(
+        tag: 6,
+        name: "deselectAll",
+        text: LocalizedStringResource("Deselect All")
+    )
+
+    static let all: [ExtensionCopyLabel] = [title, dataNote, review, unavailable, selected, selectAll, deselectAll]
+
+    static func named(_ name: String?) -> ExtensionCopyLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionCopyLabel, rhs: ExtensionCopyLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `ExtensionInstallFailure`. A member's wire tag is its index in `all`.
 struct ExtensionInstallFailure: Hashable, Sendable {
     let tag: Int
@@ -16977,6 +26867,7 @@ struct ExtensionInstallFailure: Hashable, Sendable {
 }
 
 /// The members of the core's `ExtensionInstallStage`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `review`.
 struct ExtensionInstallStage: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -17069,8 +26960,405 @@ struct ExtensionInstallStage: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ExtensionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct ExtensionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol)
+    }
+
+    static let openSidePanel = ExtensionMenuAction(
+        tag: 0,
+        name: "openSidePanel",
+        label: MenuLabel.openSidePanel,
+        symbol: "sidebar.right"
+    )
+    static let extensionSettings = ExtensionMenuAction(
+        tag: 1,
+        name: "extensionSettings",
+        label: MenuLabel.extensionSettings,
+        symbol: "gearshape"
+    )
+    static let pinToToolbar = ExtensionMenuAction(
+        tag: 2,
+        name: "pinToToolbar",
+        label: MenuLabel.pinToToolbar,
+        symbol: "pin"
+    )
+    static let unpinFromToolbar = ExtensionMenuAction(
+        tag: 3,
+        name: "unpinFromToolbar",
+        label: MenuLabel.unpinFromToolbar,
+        symbol: "pin.slash"
+    )
+    static let disableExtension = ExtensionMenuAction(
+        tag: 4,
+        name: "disableExtension",
+        label: MenuLabel.disableExtension,
+        symbol: "nosign"
+    )
+    static let enableExtension = ExtensionMenuAction(
+        tag: 5,
+        name: "enableExtension",
+        label: MenuLabel.enableExtension,
+        symbol: "checkmark.circle"
+    )
+    static let manageExtension = ExtensionMenuAction(
+        tag: 6,
+        name: "manageExtension",
+        label: MenuLabel.manageExtension,
+        symbol: "slider.horizontal.3"
+    )
+    static let manageExtensions = ExtensionMenuAction(
+        tag: 7,
+        name: "manageExtensions",
+        label: MenuLabel.manageExtensions,
+        symbol: "puzzlepiece.extension"
+    )
+    static let viewOnChromeWebStore = ExtensionMenuAction(
+        tag: 8,
+        name: "viewOnChromeWebStore",
+        label: MenuLabel.viewOnChromeWebStore,
+        symbol: "bag"
+    )
+    static let removeExtension = ExtensionMenuAction(
+        tag: 9,
+        name: "removeExtension",
+        label: MenuLabel.removeExtension,
+        symbol: "trash"
+    )
+
+    static let all: [ExtensionMenuAction] = [
+        openSidePanel,
+        extensionSettings,
+        pinToToolbar,
+        unpinFromToolbar,
+        disableExtension,
+        enableExtension,
+        manageExtension,
+        manageExtensions,
+        viewOnChromeWebStore,
+        removeExtension
+    ]
+
+    static func named(_ name: String?) -> ExtensionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionMenuAction, rhs: ExtensionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+
+        init(name: String, label: MenuLabel, symbol: String) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `ExtensionReviewLabel`. A member's wire tag is its index in `all`.
+struct ExtensionReviewLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let addExtension = ExtensionReviewLabel(
+        tag: 0,
+        name: "addExtension",
+        text: LocalizedStringResource("Add Extension")
+    )
+    static let installIn = ExtensionReviewLabel(tag: 1, name: "installIn", text: LocalizedStringResource("Install In"))
+    static let namedSpace = ExtensionReviewLabel(tag: 2, name: "namedSpace", text: LocalizedStringResource("%@ Space"))
+    static let version = ExtensionReviewLabel(tag: 3, name: "version", text: LocalizedStringResource("Version"))
+    static let reviewAccess = ExtensionReviewLabel(
+        tag: 4,
+        name: "reviewAccess",
+        text: LocalizedStringResource("Review Access and Compatibility")
+    )
+    static let chooseCopies = ExtensionReviewLabel(
+        tag: 5,
+        name: "chooseCopies",
+        text: LocalizedStringResource("Install in other Spaces…")
+    )
+    static let installExtension = ExtensionReviewLabel(
+        tag: 6,
+        name: "installExtension",
+        text: LocalizedStringResource("Install Extension")
+    )
+    static let `extension` = ExtensionReviewLabel(tag: 7, name: "extension", text: LocalizedStringResource("Extension"))
+    static let caution = ExtensionReviewLabel(
+        tag: 8,
+        name: "caution",
+        text: LocalizedStringResource("Only install extensions you trust. Review the access below before installing.")
+    )
+    static let accessHeading = ExtensionReviewLabel(
+        tag: 9,
+        name: "accessHeading",
+        text: LocalizedStringResource("Permissions and Website Access")
+    )
+    static let noAccess = ExtensionReviewLabel(
+        tag: 10,
+        name: "noAccess",
+        text: LocalizedStringResource("No additional browser permissions requested.")
+    )
+    static let withhold = ExtensionReviewLabel(
+        tag: 11,
+        name: "withhold",
+        text: LocalizedStringResource("Withhold website access until I grant it")
+    )
+    static let downloading = ExtensionReviewLabel(
+        tag: 12,
+        name: "downloading",
+        text: LocalizedStringResource("Downloading extension…")
+    )
+    static let preparing = ExtensionReviewLabel(
+        tag: 13,
+        name: "preparing",
+        text: LocalizedStringResource("Preparing extension…")
+    )
+    static let installed = ExtensionReviewLabel(
+        tag: 14,
+        name: "installed",
+        text: LocalizedStringResource("Extension Installed")
+    )
+    static let readyIn = ExtensionReviewLabel(
+        tag: 15,
+        name: "readyIn",
+        text: LocalizedStringResource("%@ is ready in %@.")
+    )
+    static let additionalSpaces = ExtensionReviewLabel(
+        tag: 16,
+        name: "additionalSpaces",
+        text: LocalizedStringResource("Installed in %lld additional Spaces.")
+    )
+    static let spacesBeforeError = ExtensionReviewLabel(
+        tag: 17,
+        name: "spacesBeforeError",
+        text: LocalizedStringResource("Installed in %lld Spaces before this error.")
+    )
+    static let done = ExtensionReviewLabel(tag: 18, name: "done", text: LocalizedStringResource("Done"))
+    static let verifiedPackage = ExtensionReviewLabel(
+        tag: 19,
+        name: "verifiedPackage",
+        text: LocalizedStringResource("Verified Chrome Web Store package")
+    )
+
+    static let all: [ExtensionReviewLabel] = [
+        addExtension,
+        installIn,
+        namedSpace,
+        version,
+        reviewAccess,
+        chooseCopies,
+        installExtension,
+        `extension`,
+        caution,
+        accessHeading,
+        noAccess,
+        withhold,
+        downloading,
+        preparing,
+        installed,
+        readyIn,
+        additionalSpaces,
+        spacesBeforeError,
+        done,
+        verifiedPackage
+    ]
+
+    static func named(_ name: String?) -> ExtensionReviewLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionReviewLabel, rhs: ExtensionReviewLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExtensionSettingsLabel`. A member's wire tag is its index in `all`.
+struct ExtensionSettingsLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let installed = ExtensionSettingsLabel(tag: 0, name: "installed", text: LocalizedStringResource("Installed"))
+    static let empty = ExtensionSettingsLabel(tag: 1, name: "empty", text: LocalizedStringResource("No extensions"))
+    static let add = ExtensionSettingsLabel(tag: 2, name: "add", text: LocalizedStringResource("Add extensions"))
+    static let store = ExtensionSettingsLabel(
+        tag: 3,
+        name: "store",
+        text: LocalizedStringResource("Open Chrome Web Store")
+    )
+    static let manager = ExtensionSettingsLabel(
+        tag: 4,
+        name: "manager",
+        text: LocalizedStringResource("Chromium Extension Manager")
+    )
+    static let shortcuts = ExtensionSettingsLabel(
+        tag: 5,
+        name: "shortcuts",
+        text: LocalizedStringResource("Shortcuts…")
+    )
+    static let copy = ExtensionSettingsLabel(
+        tag: 6,
+        name: "copy",
+        text: LocalizedStringResource("Install a copy in other spaces")
+    )
+    static let permissions = ExtensionSettingsLabel(
+        tag: 7,
+        name: "permissions",
+        text: LocalizedStringResource("Permissions and Website Access")
+    )
+    static let managePermissions = ExtensionSettingsLabel(
+        tag: 8,
+        name: "managePermissions",
+        text: LocalizedStringResource("Manage Permissions in Chromium")
+    )
+    static let options = ExtensionSettingsLabel(
+        tag: 9,
+        name: "options",
+        text: LocalizedStringResource("Extension Settings")
+    )
+    static let remove = ExtensionSettingsLabel(
+        tag: 10,
+        name: "remove",
+        text: LocalizedStringResource("Remove Extension")
+    )
+    static let storeSource = ExtensionSettingsLabel(
+        tag: 11,
+        name: "storeSource",
+        text: LocalizedStringResource("From Chrome Web Store")
+    )
+    static let enabled = ExtensionSettingsLabel(tag: 12, name: "enabled", text: LocalizedStringResource("%@ Enabled"))
+    static let shared = ExtensionSettingsLabel(
+        tag: 13,
+        name: "shared",
+        text: LocalizedStringResource("Shared by %@’s Sub-Spaces.")
+    )
+
+    static let all: [ExtensionSettingsLabel] = [
+        installed,
+        empty,
+        add,
+        store,
+        manager,
+        shortcuts,
+        copy,
+        permissions,
+        managePermissions,
+        options,
+        remove,
+        storeSource,
+        enabled,
+        shared
+    ]
+
+    static func named(_ name: String?) -> ExtensionSettingsLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionSettingsLabel, rhs: ExtensionSettingsLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExternalApplicationChoice`. A member's wire tag is its index in `all`.
+struct ExternalApplicationChoice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let open = ExternalApplicationChoice(tag: 0, name: "open")
+    static let alwaysAllow = ExternalApplicationChoice(tag: 1, name: "alwaysAllow")
+    static let cancel = ExternalApplicationChoice(tag: 2, name: "cancel")
+
+    static let all: [ExternalApplicationChoice] = [open, alwaysAllow, cancel]
+
+    static func named(_ name: String?) -> ExternalApplicationChoice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExternalApplicationChoice, rhs: ExternalApplicationChoice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
 /// The members of the core's `ExternalLinkDestination`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `space`.
+/// Core-only behavior, not emitted: `space`, `withoutQuickWindows`.
 struct ExternalLinkDestination: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -17178,6 +27466,46 @@ struct ExternalSchemeDisposition: Hashable, Sendable {
         init(kind: Kinds, name: String) {
             self.kind = kind
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `FillLabel`. A member's wire tag is its index in `all`.
+struct FillLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let color = FillLabel(tag: 0, name: "color", title: LocalizedStringResource("Color"))
+    static let gradient = FillLabel(tag: 1, name: "gradient", title: LocalizedStringResource("Gradient"))
+
+    static let all: [FillLabel] = [color, gradient]
+
+    static func named(_ name: String?) -> FillLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FillLabel, rhs: FillLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
         }
     }
 }
@@ -17548,6 +27876,361 @@ struct FilterListGroup: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `FindBarStatus`. A member's wire tag is its index in `all`.
+struct FindBarStatus: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: LocalizedStringResource? { facts.label }
+    var symbol: String? { facts.symbol }
+    var showsProgress: Bool { facts.showsProgress }
+    var readsAsSuccess: Bool { facts.readsAsSuccess }
+    var readsAsFailure: Bool { facts.readsAsFailure }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        label: LocalizedStringResource?,
+        symbol: String?,
+        showsProgress: Bool,
+        readsAsSuccess: Bool,
+        readsAsFailure: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            label: label,
+            symbol: symbol,
+            showsProgress: showsProgress,
+            readsAsSuccess: readsAsSuccess,
+            readsAsFailure: readsAsFailure
+        )
+    }
+
+    static let idle = FindBarStatus(
+        tag: 0,
+        name: "idle",
+        label: nil,
+        symbol: nil,
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+    static let searching = FindBarStatus(
+        tag: 1,
+        name: "searching",
+        label: LocalizedStringResource("Searching"),
+        symbol: nil,
+        showsProgress: true,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+    static let found = FindBarStatus(
+        tag: 2,
+        name: "found",
+        label: LocalizedStringResource("Match found"),
+        symbol: "checkmark.circle.fill",
+        showsProgress: false,
+        readsAsSuccess: true,
+        readsAsFailure: false
+    )
+    static let noMatch = FindBarStatus(
+        tag: 3,
+        name: "noMatch",
+        label: LocalizedStringResource("No match"),
+        symbol: "exclamationmark.circle.fill",
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: true
+    )
+    static let unavailable = FindBarStatus(
+        tag: 4,
+        name: "unavailable",
+        label: LocalizedStringResource("Find unavailable"),
+        symbol: "exclamationmark.circle",
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+
+    static let all: [FindBarStatus] = [idle, searching, found, noMatch, unavailable]
+
+    static func named(_ name: String?) -> FindBarStatus? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FindBarStatus, rhs: FindBarStatus) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: LocalizedStringResource?
+        let symbol: String?
+        let showsProgress: Bool
+        let readsAsSuccess: Bool
+        let readsAsFailure: Bool
+
+        init(
+            name: String,
+            label: LocalizedStringResource?,
+            symbol: String?,
+            showsProgress: Bool,
+            readsAsSuccess: Bool,
+            readsAsFailure: Bool
+        ) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.showsProgress = showsProgress
+            self.readsAsSuccess = readsAsSuccess
+            self.readsAsFailure = readsAsFailure
+        }
+    }
+}
+
+/// The members of the core's `FindLabel`. A member's wire tag is its index in `all`.
+struct FindLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let findPrompt = FindLabel(tag: 0, name: "findPrompt", text: LocalizedStringResource("Find in Page"))
+    static let previousMatch = FindLabel(tag: 1, name: "previousMatch", text: LocalizedStringResource("Previous Match"))
+    static let nextMatch = FindLabel(tag: 2, name: "nextMatch", text: LocalizedStringResource("Next Match"))
+    static let closeFind = FindLabel(tag: 3, name: "closeFind", text: LocalizedStringResource("Close Find"))
+    static let matchPosition = FindLabel(tag: 4, name: "matchPosition", text: LocalizedStringResource("%lld of %lld"))
+    static let matchPositionSpoken = FindLabel(
+        tag: 5,
+        name: "matchPositionSpoken",
+        text: LocalizedStringResource("Match %lld of %lld")
+    )
+
+    static let all: [FindLabel] = [findPrompt, previousMatch, nextMatch, closeFind, matchPosition, matchPositionSpoken]
+
+    static func named(_ name: String?) -> FindLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FindLabel, rhs: FindLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `FolderMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct FolderMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let newNestedFolder = FolderMenuAction(
+        tag: 0,
+        name: "newNestedFolder",
+        label: MenuLabel.newNestedFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let renameFolder = FolderMenuAction(
+        tag: 1,
+        name: "renameFolder",
+        label: MenuLabel.renameFolder,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let renameGroup = FolderMenuAction(
+        tag: 2,
+        name: "renameGroup",
+        label: MenuLabel.renameGroup,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let folderIcon = FolderMenuAction(
+        tag: 3,
+        name: "folderIcon",
+        label: MenuLabel.folderIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let folderColor = FolderMenuAction(
+        tag: 4,
+        name: "folderColor",
+        label: MenuLabel.folderColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let groupColor = FolderMenuAction(
+        tag: 5,
+        name: "groupColor",
+        label: MenuLabel.groupColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let convertToGroup = FolderMenuAction(
+        tag: 6,
+        name: "convertToGroup",
+        label: MenuLabel.convertToGroup,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let convertToFolder = FolderMenuAction(
+        tag: 7,
+        name: "convertToFolder",
+        label: MenuLabel.convertToFolder,
+        symbol: "folder",
+        isDestructive: false
+    )
+    static let moveToSavedTabs = FolderMenuAction(
+        tag: 8,
+        name: "moveToSavedTabs",
+        label: MenuLabel.moveToSavedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveGroupToSavedTabs = FolderMenuAction(
+        tag: 9,
+        name: "moveGroupToSavedTabs",
+        label: MenuLabel.moveToSavedTabsAsFolder,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = FolderMenuAction(
+        tag: 10,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let moveToTopLevel = FolderMenuAction(
+        tag: 11,
+        name: "moveToTopLevel",
+        label: MenuLabel.topLevel,
+        symbol: "rectangle.topthird.inset.filled",
+        isDestructive: false
+    )
+    static let archiveTabs = FolderMenuAction(
+        tag: 12,
+        name: "archiveTabs",
+        label: MenuLabel.archiveTabs,
+        symbol: "archivebox",
+        isDestructive: false
+    )
+    static let deleteFolder = FolderMenuAction(
+        tag: 13,
+        name: "deleteFolder",
+        label: MenuLabel.deleteFolder,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let ungroup = FolderMenuAction(
+        tag: 14,
+        name: "ungroup",
+        label: MenuLabel.ungroup,
+        symbol: "rectangle.stack.badge.minus",
+        isDestructive: false
+    )
+    static let addToSelection = FolderMenuAction(
+        tag: 15,
+        name: "addToSelection",
+        label: MenuLabel.addToSelection,
+        symbol: "plus.circle",
+        isDestructive: false
+    )
+    static let selectAllItems = FolderMenuAction(
+        tag: 16,
+        name: "selectAllItems",
+        label: MenuLabel.selectAllItems,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let unloadAllTabs = FolderMenuAction(
+        tag: 17,
+        name: "unloadAllTabs",
+        label: MenuLabel.unloadAllTabs,
+        symbol: "minus",
+        isDestructive: false
+    )
+
+    static let all: [FolderMenuAction] = [
+        newNestedFolder,
+        renameFolder,
+        renameGroup,
+        folderIcon,
+        folderColor,
+        groupColor,
+        convertToGroup,
+        convertToFolder,
+        moveToSavedTabs,
+        moveGroupToSavedTabs,
+        moveToCurrentTabs,
+        moveToTopLevel,
+        archiveTabs,
+        deleteFolder,
+        ungroup,
+        addToSelection,
+        selectAllItems,
+        unloadAllTabs
+    ]
+
+    static func named(_ name: String?) -> FolderMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FolderMenuAction, rhs: FolderMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
 /// The members of the core's `FormInputType`. A member's wire tag is its index in `all`.
 struct FormInputType: Hashable, Sendable {
     let tag: Int
@@ -17631,6 +28314,547 @@ struct FormPurpose: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `GuideChapter`. A member's wire tag is its index in `all`.
+struct GuideChapter: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var number: Int { facts.number }
+    var pickerTitle: LocalizedStringResource { facts.pickerTitle }
+    var title: LocalizedStringResource { facts.title }
+    var introduction: LocalizedStringResource { facts.introduction }
+    var showsLessons: Bool { facts.showsLessons }
+    var showsSplit: Bool { facts.showsSplit }
+    var nextName: String? { facts.nextName }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        number: Int,
+        pickerTitle: LocalizedStringResource,
+        title: LocalizedStringResource,
+        introduction: LocalizedStringResource,
+        showsLessons: Bool,
+        showsSplit: Bool,
+        nextName: String?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            number: number,
+            pickerTitle: pickerTitle,
+            title: title,
+            introduction: introduction,
+            showsLessons: showsLessons,
+            showsSplit: showsSplit,
+            nextName: nextName
+        )
+    }
+
+    static let tabs = GuideChapter(
+        tag: 0,
+        name: "tabs",
+        number: 1,
+        pickerTitle: LocalizedStringResource("Tabs & folders"),
+        title: LocalizedStringResource("Tabs and folders"),
+        introduction: LocalizedStringResource("Pinned apps stay at the top, saved tabs above the line, and open tabs below it."),
+        showsLessons: true,
+        showsSplit: false,
+        nextName: "splitView"
+    )
+    static let splitView = GuideChapter(
+        tag: 1,
+        name: "splitView",
+        number: 2,
+        pickerTitle: LocalizedStringResource("Split View"),
+        title: LocalizedStringResource("Split View"),
+        introduction: LocalizedStringResource("View pages side by side, change focus, and rearrange cards."),
+        showsLessons: false,
+        showsSplit: true,
+        nextName: nil
+    )
+
+    static let all: [GuideChapter] = [tabs, splitView]
+
+    static func named(_ name: String?) -> GuideChapter? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideChapter, rhs: GuideChapter) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let number: Int
+        let pickerTitle: LocalizedStringResource
+        let title: LocalizedStringResource
+        let introduction: LocalizedStringResource
+        let showsLessons: Bool
+        let showsSplit: Bool
+        let nextName: String?
+
+        init(
+            name: String,
+            number: Int,
+            pickerTitle: LocalizedStringResource,
+            title: LocalizedStringResource,
+            introduction: LocalizedStringResource,
+            showsLessons: Bool,
+            showsSplit: Bool,
+            nextName: String?
+        ) {
+            self.name = name
+            self.number = number
+            self.pickerTitle = pickerTitle
+            self.title = title
+            self.introduction = introduction
+            self.showsLessons = showsLessons
+            self.showsSplit = showsSplit
+            self.nextName = nextName
+        }
+    }
+}
+
+/// The members of the core's `GuideLabel`. A member's wire tag is its index in `all`.
+struct GuideLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let title = GuideLabel(tag: 0, name: "title", text: LocalizedStringResource("Getting Started"))
+    static let resetPractice = GuideLabel(
+        tag: 1,
+        name: "resetPractice",
+        text: LocalizedStringResource("Reset practice")
+    )
+    static let chapters = GuideLabel(tag: 2, name: "chapters", text: LocalizedStringResource("Chapters"))
+    static let tryIt = GuideLabel(tag: 3, name: "tryIt", text: LocalizedStringResource("Try it"))
+    static let next = GuideLabel(tag: 4, name: "next", text: LocalizedStringResource("Next"))
+    static let trySplitView = GuideLabel(tag: 5, name: "trySplitView", text: LocalizedStringResource("Try Split View"))
+    static let previous = GuideLabel(tag: 6, name: "previous", text: LocalizedStringResource("Previous"))
+    static let practiceAgain = GuideLabel(
+        tag: 7,
+        name: "practiceAgain",
+        text: LocalizedStringResource("Practice again")
+    )
+    static let nextChapter = GuideLabel(tag: 8, name: "nextChapter", text: LocalizedStringResource("Next chapter"))
+    static let practiceIsolationNote = GuideLabel(
+        tag: 9,
+        name: "practiceIsolationNote",
+        text: LocalizedStringResource("Practice changes affect only this example Space.")
+    )
+    static let touchPracticeIsolationNote = GuideLabel(
+        tag: 10,
+        name: "touchPracticeIsolationNote",
+        text: LocalizedStringResource("Practice uses an example Space. Your tabs are unchanged.")
+    )
+    static let staysInSavedTabs = GuideLabel(
+        tag: 11,
+        name: "staysInSavedTabs",
+        text: LocalizedStringResource("This guide stays in your Saved tabs.")
+    )
+    static let practiceWindowTitle = GuideLabel(
+        tag: 12,
+        name: "practiceWindowTitle",
+        text: LocalizedStringResource("Practice window")
+    )
+    static let brandName = GuideLabel(tag: 13, name: "brandName", text: LocalizedStringResource("Crest"))
+    static let practiceSpaceTitle = GuideLabel(
+        tag: 14,
+        name: "practiceSpaceTitle",
+        text: LocalizedStringResource("Practice")
+    )
+    static let practiceSpaceSubtitle = GuideLabel(
+        tag: 15,
+        name: "practiceSpaceSubtitle",
+        text: LocalizedStringResource("Your example Space")
+    )
+    static let practiceSpaceActions = GuideLabel(
+        tag: 16,
+        name: "practiceSpaceActions",
+        text: LocalizedStringResource("Practice Space actions")
+    )
+    static let openTabsClearedTitle = GuideLabel(
+        tag: 17,
+        name: "openTabsClearedTitle",
+        text: LocalizedStringResource("Open tabs cleared")
+    )
+    static let openTabsClearedDetail = GuideLabel(
+        tag: 18,
+        name: "openTabsClearedDetail",
+        text: LocalizedStringResource("Your pinned and saved tabs are still in the sidebar.")
+    )
+    static let examplePageLabel = GuideLabel(
+        tag: 19,
+        name: "examplePageLabel",
+        text: LocalizedStringResource("Example page")
+    )
+    static let splitViewPracticeLabel = GuideLabel(
+        tag: 20,
+        name: "splitViewPracticeLabel",
+        text: LocalizedStringResource("Split View practice")
+    )
+    static let walkingShoes = GuideLabel(tag: 21, name: "walkingShoes", text: LocalizedStringResource("Walking shoes"))
+    static let waterBottle = GuideLabel(tag: 22, name: "waterBottle", text: LocalizedStringResource("Water bottle"))
+    static let trailMap = GuideLabel(tag: 23, name: "trailMap", text: LocalizedStringResource("Trail map"))
+    static let splitPromptTitle = GuideLabel(
+        tag: 24,
+        name: "splitPromptTitle",
+        text: LocalizedStringResource("Drag another tab here")
+    )
+    static let splitPromptDetail = GuideLabel(
+        tag: 25,
+        name: "splitPromptDetail",
+        text: LocalizedStringResource("Drag Packing list from the sidebar onto this page. Or right-click it and choose Split with Current Tab.")
+    )
+    static let splitRearrangeTitle = GuideLabel(
+        tag: 26,
+        name: "splitRearrangeTitle",
+        text: LocalizedStringResource("Rearrange cards")
+    )
+    static let splitRearrangeDetailWithDrag = GuideLabel(
+        tag: 27,
+        name: "splitRearrangeDetailWithDrag",
+        text: LocalizedStringResource("Move this card to either side. Hold ⇧⌘, then click and drag a card to move it in the browser.")
+    )
+    static let splitRearrangeDetail = GuideLabel(
+        tag: 28,
+        name: "splitRearrangeDetail",
+        text: LocalizedStringResource("Move this card to either side.")
+    )
+    static let moveLeft = GuideLabel(tag: 29, name: "moveLeft", text: LocalizedStringResource("Move left"))
+    static let moveRight = GuideLabel(tag: 30, name: "moveRight", text: LocalizedStringResource("Move right"))
+    static let splitMoveShortcut = GuideLabel(
+        tag: 31,
+        name: "splitMoveShortcut",
+        text: LocalizedStringResource("%@ / %@ moves the focused card.")
+    )
+    static let splitFocusTitle = GuideLabel(
+        tag: 32,
+        name: "splitFocusTitle",
+        text: LocalizedStringResource("Choose the focused card")
+    )
+    static let splitFocusDetail = GuideLabel(
+        tag: 33,
+        name: "splitFocusDetail",
+        text: LocalizedStringResource("Click either card. Its border shows which page receives your keyboard commands.")
+    )
+    static let focusThisCard = GuideLabel(
+        tag: 34,
+        name: "focusThisCard",
+        text: LocalizedStringResource("Focus this card")
+    )
+    static let splitFocusShortcut = GuideLabel(
+        tag: 35,
+        name: "splitFocusShortcut",
+        text: LocalizedStringResource("%@ / %@ focuses the previous or next card.")
+    )
+    static let splitHoverNote = GuideLabel(
+        tag: 36,
+        name: "splitHoverNote",
+        text: LocalizedStringResource("To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings.")
+    )
+    static let unexplainedFailure = GuideLabel(
+        tag: 37,
+        name: "unexplainedFailure",
+        text: LocalizedStringResource("Crest couldn’t complete that. Try again.")
+    )
+
+    static let all: [GuideLabel] = [
+        title,
+        resetPractice,
+        chapters,
+        tryIt,
+        next,
+        trySplitView,
+        previous,
+        practiceAgain,
+        nextChapter,
+        practiceIsolationNote,
+        touchPracticeIsolationNote,
+        staysInSavedTabs,
+        practiceWindowTitle,
+        brandName,
+        practiceSpaceTitle,
+        practiceSpaceSubtitle,
+        practiceSpaceActions,
+        openTabsClearedTitle,
+        openTabsClearedDetail,
+        examplePageLabel,
+        splitViewPracticeLabel,
+        walkingShoes,
+        waterBottle,
+        trailMap,
+        splitPromptTitle,
+        splitPromptDetail,
+        splitRearrangeTitle,
+        splitRearrangeDetailWithDrag,
+        splitRearrangeDetail,
+        moveLeft,
+        moveRight,
+        splitMoveShortcut,
+        splitFocusTitle,
+        splitFocusDetail,
+        focusThisCard,
+        splitFocusShortcut,
+        splitHoverNote,
+        unexplainedFailure
+    ]
+
+    static func named(_ name: String?) -> GuideLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideLabel, rhs: GuideLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `GuideLesson`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isDone`.
+struct GuideLesson: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var number: Int { facts.number }
+    var title: LocalizedStringResource { facts.title }
+    var touchTitle: LocalizedStringResource { facts.touchTitle }
+    var detail: LocalizedStringResource { facts.detail }
+    var altKeyDetail: LocalizedStringResource? { facts.altKeyDetail }
+    var touchDetail: LocalizedStringResource { facts.touchDetail }
+    var actions: [PracticeAction] { facts.actions }
+    var touchActions: [PracticeAction] { facts.touchActions }
+    var pointerHint: LocalizedStringResource? { facts.pointerHint }
+    var nextName: String? { facts.nextName }
+    var previousName: String? { facts.previousName }
+    var nextChapter: GuideChapter? { facts.nextChapter }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        number: Int,
+        title: LocalizedStringResource,
+        touchTitle: LocalizedStringResource,
+        detail: LocalizedStringResource,
+        altKeyDetail: LocalizedStringResource?,
+        touchDetail: LocalizedStringResource,
+        actions: [PracticeAction],
+        touchActions: [PracticeAction],
+        pointerHint: LocalizedStringResource?,
+        nextName: String?,
+        previousName: String?,
+        nextChapter: GuideChapter?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            number: number,
+            title: title,
+            touchTitle: touchTitle,
+            detail: detail,
+            altKeyDetail: altKeyDetail,
+            touchDetail: touchDetail,
+            actions: actions,
+            touchActions: touchActions,
+            pointerHint: pointerHint,
+            nextName: nextName,
+            previousName: previousName,
+            nextChapter: nextChapter
+        )
+    }
+
+    static let pin = GuideLesson(
+        tag: 0,
+        name: "pin",
+        number: 1,
+        title: LocalizedStringResource("Pin everyday apps"),
+        touchTitle: LocalizedStringResource("Pin everyday apps"),
+        detail: LocalizedStringResource("Pinned tabs live at the top and are for your everyday apps. Right-click Gmail and choose Pin Tab, or use the button below."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Touch and hold Gmail, then choose Pin Tab. Pinned tabs stay at the top for your everyday apps."),
+        actions: [PracticeAction.pinMail],
+        touchActions: [PracticeAction.pinMail],
+        pointerHint: nil,
+        nextName: "save",
+        previousName: nil,
+        nextChapter: nil
+    )
+    static let save = GuideLesson(
+        tag: 1,
+        name: "save",
+        number: 2,
+        title: LocalizedStringResource("Save a tab"),
+        touchTitle: LocalizedStringResource("Save a tab"),
+        detail: LocalizedStringResource("Saved tabs stay below your pins until you delete them. Save A weekend away and watch it move above the line."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Saved tabs stay above the line until you delete them. The minus button unloads a saved tab while keeping it in your sidebar."),
+        actions: [PracticeAction.saveTrail],
+        touchActions: [PracticeAction.saveTrail],
+        pointerHint: nil,
+        nextName: "folders",
+        previousName: "pin",
+        nextChapter: nil
+    )
+    static let folders = GuideLesson(
+        tag: 2,
+        name: "folders",
+        number: 3,
+        title: LocalizedStringResource("Create folders and nested folders"),
+        touchTitle: LocalizedStringResource("Organize with folders"),
+        detail: LocalizedStringResource("Folders can hold tabs and other folders. Add Weekends, then put Ideas inside it. You can also use folders below the line for open tabs."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Folders hold tabs and other folders. Add Weekends, then nest Ideas inside it. Folders also work below the line with open tabs."),
+        actions: [PracticeAction.addFolder, PracticeAction.nestFolder],
+        touchActions: [PracticeAction.addFolder, PracticeAction.nestFolder],
+        pointerHint: nil,
+        nextName: "clear",
+        previousName: "save",
+        nextChapter: nil
+    )
+    static let clear = GuideLesson(
+        tag: 3,
+        name: "clear",
+        number: 4,
+        title: LocalizedStringResource("Clear open tabs"),
+        touchTitle: LocalizedStringResource("Clear open tabs"),
+        detail: LocalizedStringResource("Below the line are open tabs. They close automatically on your Space's cleanup schedule. Clear sends all but the tab you're on to Archive; hold Option to clear them all. Your pinned and saved tabs stay put."),
+        altKeyDetail: LocalizedStringResource("Below the line are open tabs. They close automatically on your Space's cleanup schedule. Clear sends all but the tab you're on to Archive; hold Alt to clear them all. Your pinned and saved tabs stay put."),
+        touchDetail: LocalizedStringResource("Tabs below the line close automatically on your Space’s cleanup schedule. Clear archives all but the tab you’re on, and Clear All Tabs in the Space’s ••• menu archives every one. Pinned and saved tabs stay."),
+        actions: [],
+        touchActions: [PracticeAction.clearOtherTabs],
+        pointerHint: LocalizedStringResource("Use Clear on the line in the practice sidebar."),
+        nextName: nil,
+        previousName: "folders",
+        nextChapter: GuideChapter.splitView
+    )
+
+    static let all: [GuideLesson] = [pin, save, folders, clear]
+
+    static func named(_ name: String?) -> GuideLesson? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideLesson, rhs: GuideLesson) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let number: Int
+        let title: LocalizedStringResource
+        let touchTitle: LocalizedStringResource
+        let detail: LocalizedStringResource
+        let altKeyDetail: LocalizedStringResource?
+        let touchDetail: LocalizedStringResource
+        let actions: [PracticeAction]
+        let touchActions: [PracticeAction]
+        let pointerHint: LocalizedStringResource?
+        let nextName: String?
+        let previousName: String?
+        let nextChapter: GuideChapter?
+
+        init(
+            name: String,
+            number: Int,
+            title: LocalizedStringResource,
+            touchTitle: LocalizedStringResource,
+            detail: LocalizedStringResource,
+            altKeyDetail: LocalizedStringResource?,
+            touchDetail: LocalizedStringResource,
+            actions: [PracticeAction],
+            touchActions: [PracticeAction],
+            pointerHint: LocalizedStringResource?,
+            nextName: String?,
+            previousName: String?,
+            nextChapter: GuideChapter?
+        ) {
+            self.name = name
+            self.number = number
+            self.title = title
+            self.touchTitle = touchTitle
+            self.detail = detail
+            self.altKeyDetail = altKeyDetail
+            self.touchDetail = touchDetail
+            self.actions = actions
+            self.touchActions = touchActions
+            self.pointerHint = pointerHint
+            self.nextName = nextName
+            self.previousName = previousName
+            self.nextChapter = nextChapter
+        }
+    }
+}
+
+/// The members of the core's `HistoryMenuDirection`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `entries`.
+struct HistoryMenuDirection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var emptyLabel: MenuLabel { facts.emptyLabel }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, emptyLabel: MenuLabel) {
+        self.tag = tag
+        facts = Facts(name: name, emptyLabel: emptyLabel)
+    }
+
+    static let back = HistoryMenuDirection(tag: 0, name: "back", emptyLabel: MenuLabel.noEarlierPages)
+    static let forward = HistoryMenuDirection(tag: 1, name: "forward", emptyLabel: MenuLabel.noLaterPages)
+
+    static let all: [HistoryMenuDirection] = [back, forward]
+
+    static func named(_ name: String?) -> HistoryMenuDirection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: HistoryMenuDirection, rhs: HistoryMenuDirection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let emptyLabel: MenuLabel
+
+        init(name: String, emptyLabel: MenuLabel) {
+            self.name = name
+            self.emptyLabel = emptyLabel
         }
     }
 }
@@ -18236,6 +29460,49 @@ struct ImportSource: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `InterfaceLayoutDirection`. A member's wire tag is its index in `all`.
+struct InterfaceLayoutDirection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var leftOffset: Int { facts.leftOffset }
+    var rightOffset: Int { facts.rightOffset }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, leftOffset: Int, rightOffset: Int) {
+        self.tag = tag
+        facts = Facts(name: name, leftOffset: leftOffset, rightOffset: rightOffset)
+    }
+
+    static let leftToRight = InterfaceLayoutDirection(tag: 0, name: "leftToRight", leftOffset: -1, rightOffset: 1)
+    static let rightToLeft = InterfaceLayoutDirection(tag: 1, name: "rightToLeft", leftOffset: 1, rightOffset: -1)
+
+    static let all: [InterfaceLayoutDirection] = [leftToRight, rightToLeft]
+
+    static func named(_ name: String?) -> InterfaceLayoutDirection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: InterfaceLayoutDirection, rhs: InterfaceLayoutDirection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let leftOffset: Int
+        let rightOffset: Int
+
+        init(name: String, leftOffset: Int, rightOffset: Int) {
+            self.name = name
+            self.leftOffset = leftOffset
+            self.rightOffset = rightOffset
+        }
+    }
+}
+
 /// The members of the core's `KeySystem`. A member's wire tag is its index in `all`.
 struct KeySystem: Hashable, Sendable {
     let tag: Int
@@ -18439,6 +29706,7 @@ struct LinkPeekModifier: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var keyTitle: LocalizedStringResource { facts.keyTitle }
     var clickTitle: LocalizedStringResource { facts.clickTitle }
     var peekKey: ShortcutModifiers { facts.peekKey }
     var newTabKey: ShortcutModifiers { facts.newTabKey }
@@ -18449,6 +29717,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: Int,
         name: String,
         title: LocalizedStringResource,
+        keyTitle: LocalizedStringResource,
         clickTitle: LocalizedStringResource,
         peekKey: ShortcutModifiers,
         newTabKey: ShortcutModifiers,
@@ -18458,6 +29727,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         facts = Facts(
             name: name,
             title: title,
+            keyTitle: keyTitle,
             clickTitle: clickTitle,
             peekKey: peekKey,
             newTabKey: newTabKey,
@@ -18469,6 +29739,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 0,
         name: "option",
         title: LocalizedStringResource("Option (⌥)"),
+        keyTitle: LocalizedStringResource("Alt"),
         clickTitle: LocalizedStringResource("Option-click"),
         peekKey: [.option],
         newTabKey: [.command],
@@ -18478,6 +29749,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 1,
         name: "command",
         title: LocalizedStringResource("Command (⌘)"),
+        keyTitle: LocalizedStringResource("Ctrl"),
         clickTitle: LocalizedStringResource("Command-click"),
         peekKey: [.command],
         newTabKey: [.option],
@@ -18487,6 +29759,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 2,
         name: "shift",
         title: LocalizedStringResource("Shift (⇧)"),
+        keyTitle: LocalizedStringResource("Shift"),
         clickTitle: LocalizedStringResource("Shift-click"),
         peekKey: [.shift],
         newTabKey: [.command],
@@ -18510,6 +29783,7 @@ struct LinkPeekModifier: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let keyTitle: LocalizedStringResource
         let clickTitle: LocalizedStringResource
         let peekKey: ShortcutModifiers
         let newTabKey: ShortcutModifiers
@@ -18518,6 +29792,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         init(
             name: String,
             title: LocalizedStringResource,
+            keyTitle: LocalizedStringResource,
             clickTitle: LocalizedStringResource,
             peekKey: ShortcutModifiers,
             newTabKey: ShortcutModifiers,
@@ -18525,10 +29800,76 @@ struct LinkPeekModifier: Hashable, Sendable {
         ) {
             self.name = name
             self.title = title
+            self.keyTitle = keyTitle
             self.clickTitle = clickTitle
             self.peekKey = peekKey
             self.newTabKey = newTabKey
             self.yieldsToNewTabKey = yieldsToNewTabKey
+        }
+    }
+}
+
+/// The members of the core's `LinkRouteLabel`. A member's wire tag is its index in `all`.
+struct LinkRouteLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let enableRoute = LinkRouteLabel(tag: 0, name: "enableRoute", text: LocalizedStringResource("Enable route"))
+    static let url = LinkRouteLabel(tag: 1, name: "url", text: LocalizedStringResource("URL"))
+    static let openInSpace = LinkRouteLabel(tag: 2, name: "openInSpace", text: LocalizedStringResource("Open in Space"))
+    static let routeActions = LinkRouteLabel(
+        tag: 3,
+        name: "routeActions",
+        text: LocalizedStringResource("Route actions")
+    )
+    static let moveRouteUp = LinkRouteLabel(tag: 4, name: "moveRouteUp", text: LocalizedStringResource("Move route up"))
+    static let moveRouteDown = LinkRouteLabel(
+        tag: 5,
+        name: "moveRouteDown",
+        text: LocalizedStringResource("Move route down")
+    )
+    static let deleteRoute = LinkRouteLabel(tag: 6, name: "deleteRoute", text: LocalizedStringResource("Delete route"))
+    static let noRoutes = LinkRouteLabel(tag: 7, name: "noRoutes", text: LocalizedStringResource("No routes yet."))
+    static let newRoute = LinkRouteLabel(tag: 8, name: "newRoute", text: LocalizedStringResource("New Route"))
+
+    static let all: [LinkRouteLabel] = [
+        enableRoute,
+        url,
+        openInSpace,
+        routeActions,
+        moveRouteUp,
+        moveRouteDown,
+        deleteRoute,
+        noRoutes,
+        newRoute
+    ]
+
+    static func named(_ name: String?) -> LinkRouteLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LinkRouteLabel, rhs: LinkRouteLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -18574,6 +29915,61 @@ struct LinkRouteMatch: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `LookAndFeelGroup`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `choices`.
+struct LookAndFeelGroup: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let window = LookAndFeelGroup(tag: 0, name: "window")
+    static let addressBar = LookAndFeelGroup(tag: 1, name: "addressBar")
+    static let spaceIcons = LookAndFeelGroup(tag: 2, name: "spaceIcons")
+    static let tabsAndPins = LookAndFeelGroup(tag: 3, name: "tabsAndPins")
+    static let tabStatus = LookAndFeelGroup(tag: 4, name: "tabStatus")
+    static let addressField = LookAndFeelGroup(tag: 5, name: "addressField")
+    static let folders = LookAndFeelGroup(tag: 6, name: "folders")
+    static let groups = LookAndFeelGroup(tag: 7, name: "groups")
+    static let hoverPreviews = LookAndFeelGroup(tag: 8, name: "hoverPreviews")
+
+    static let all: [LookAndFeelGroup] = [
+        window,
+        addressBar,
+        spaceIcons,
+        tabsAndPins,
+        tabStatus,
+        addressField,
+        folders,
+        groups,
+        hoverPreviews
+    ]
+
+    static func named(_ name: String?) -> LookAndFeelGroup? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LookAndFeelGroup, rhs: LookAndFeelGroup) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
 /// The members of the core's `MemoryPressureLevel`. A member's wire tag is its index in `all`.
 struct MemoryPressureLevel: Hashable, Sendable {
     let tag: Int
@@ -18613,6 +30009,617 @@ struct MemoryPressureLevel: Hashable, Sendable {
             self.name = name
             self.severity = severity
             self.releasesActiveTransientPages = releasesActiveTransientPages
+        }
+    }
+}
+
+/// The members of the core's `MenuLabel`. A member's wire tag is its index in `all`.
+struct MenuLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let stopSharing = MenuLabel(
+        tag: 0,
+        name: "stopSharing",
+        text: LocalizedStringResource("Stop Sharing", comment: "Stops the tab sharing a tab takes part in.")
+    )
+    static let copyLinkURL = MenuLabel(tag: 1, name: "copyLinkUrl", text: LocalizedStringResource("Copy Link URL"))
+    static let pinTab = MenuLabel(tag: 2, name: "pinTab", text: LocalizedStringResource("Pin Tab"))
+    static let pinTabs = MenuLabel(tag: 3, name: "pinTabs", text: LocalizedStringResource("Pin %lld Tabs"))
+    static let tabsSelected = MenuLabel(
+        tag: 4,
+        name: "tabsSelected",
+        text: LocalizedStringResource("%lld tabs selected")
+    )
+    static let deleteSpace = MenuLabel(tag: 5, name: "deleteSpace", text: LocalizedStringResource("Delete “%@”…"))
+    static let renameTab = MenuLabel(tag: 6, name: "renameTab", text: LocalizedStringResource("Rename Tab…"))
+    static let editTab = MenuLabel(tag: 7, name: "editTab", text: LocalizedStringResource("Edit Tab"))
+    static let replaceWithCurrentURL = MenuLabel(
+        tag: 8,
+        name: "replaceWithCurrentUrl",
+        text: LocalizedStringResource("Replace with Current URL")
+    )
+    static let returnToSavedURL = MenuLabel(
+        tag: 9,
+        name: "returnToSavedUrl",
+        text: LocalizedStringResource("Return to Saved URL")
+    )
+    static let pullNewIcon = MenuLabel(tag: 10, name: "pullNewIcon", text: LocalizedStringResource("Pull New Icon"))
+    static let clearIcon = MenuLabel(tag: 11, name: "clearIcon", text: LocalizedStringResource("Clear Icon"))
+    static let changeIcon = MenuLabel(tag: 12, name: "changeIcon", text: LocalizedStringResource("Change Icon…"))
+    static let unpinTab = MenuLabel(tag: 13, name: "unpinTab", text: LocalizedStringResource("Unpin Tab"))
+    static let unsaveTab = MenuLabel(tag: 14, name: "unsaveTab", text: LocalizedStringResource("Unsave Tab"))
+    static let saveTab = MenuLabel(tag: 15, name: "saveTab", text: LocalizedStringResource("Save Tab"))
+    static let addToGroup = MenuLabel(tag: 16, name: "addToGroup", text: LocalizedStringResource("Add to Group"))
+    static let newGroup = MenuLabel(tag: 17, name: "newGroup", text: LocalizedStringResource("New Group"))
+    static let addToCurrentTabsFolder = MenuLabel(
+        tag: 18,
+        name: "addToCurrentTabsFolder",
+        text: LocalizedStringResource("Add to Current Tabs Folder")
+    )
+    static let newFolder = MenuLabel(tag: 19, name: "newFolder", text: LocalizedStringResource("New Folder"))
+    static let removeFromFolder = MenuLabel(
+        tag: 20,
+        name: "removeFromFolder",
+        text: LocalizedStringResource("Remove from Folder")
+    )
+    static let removeFromGroup = MenuLabel(
+        tag: 21,
+        name: "removeFromGroup",
+        text: LocalizedStringResource("Remove from Group")
+    )
+    static let saveInFolder = MenuLabel(tag: 22, name: "saveInFolder", text: LocalizedStringResource("Save in Folder"))
+    static let savedTabs = MenuLabel(tag: 23, name: "savedTabs", text: LocalizedStringResource("Saved Tabs"))
+    static let moveToCurrentTabs = MenuLabel(
+        tag: 24,
+        name: "moveToCurrentTabs",
+        text: LocalizedStringResource("Move to Current Tabs")
+    )
+    static let moveToSpace = MenuLabel(tag: 25, name: "moveToSpace", text: LocalizedStringResource("Move to Space"))
+    static let splitWithCurrentTab = MenuLabel(
+        tag: 26,
+        name: "splitWithCurrentTab",
+        text: LocalizedStringResource("Split with Current Tab")
+    )
+    static let moveLeft = MenuLabel(tag: 27, name: "moveLeft", text: LocalizedStringResource("Move Left"))
+    static let moveRight = MenuLabel(tag: 28, name: "moveRight", text: LocalizedStringResource("Move Right"))
+    static let removeFromSplit = MenuLabel(
+        tag: 29,
+        name: "removeFromSplit",
+        text: LocalizedStringResource("Remove from Split")
+    )
+    static let keepLoaded = MenuLabel(tag: 30, name: "keepLoaded", text: LocalizedStringResource("Keep Loaded"))
+    static let stopKeepingLoaded = MenuLabel(
+        tag: 31,
+        name: "stopKeepingLoaded",
+        text: LocalizedStringResource("Stop Keeping Loaded")
+    )
+    static let unloadTab = MenuLabel(tag: 32, name: "unloadTab", text: LocalizedStringResource("Unload Tab"))
+    static let closeTab = MenuLabel(tag: 33, name: "closeTab", text: LocalizedStringResource("Close Tab"))
+    static let duplicateTab = MenuLabel(tag: 34, name: "duplicateTab", text: LocalizedStringResource("Duplicate Tab"))
+    static let deleteTab = MenuLabel(tag: 35, name: "deleteTab", text: LocalizedStringResource("Delete Tab"))
+    static let addToSelection = MenuLabel(
+        tag: 36,
+        name: "addToSelection",
+        text: LocalizedStringResource("Add to Selection")
+    )
+    static let selectAllTabs = MenuLabel(
+        tag: 37,
+        name: "selectAllTabs",
+        text: LocalizedStringResource("Select All Tabs")
+    )
+    static let newNestedFolder = MenuLabel(
+        tag: 38,
+        name: "newNestedFolder",
+        text: LocalizedStringResource("New Nested Folder")
+    )
+    static let renameFolder = MenuLabel(tag: 39, name: "renameFolder", text: LocalizedStringResource("Rename Folder"))
+    static let renameGroup = MenuLabel(tag: 40, name: "renameGroup", text: LocalizedStringResource("Rename Group"))
+    static let folderIcon = MenuLabel(tag: 41, name: "folderIcon", text: LocalizedStringResource("Folder Icon…"))
+    static let folderColor = MenuLabel(tag: 42, name: "folderColor", text: LocalizedStringResource("Folder Color…"))
+    static let groupColor = MenuLabel(tag: 43, name: "groupColor", text: LocalizedStringResource("Group Color…"))
+    static let convertToGroup = MenuLabel(
+        tag: 44,
+        name: "convertToGroup",
+        text: LocalizedStringResource("Convert to Group")
+    )
+    static let convertToFolder = MenuLabel(
+        tag: 45,
+        name: "convertToFolder",
+        text: LocalizedStringResource("Convert to Folder")
+    )
+    static let moveToSavedTabs = MenuLabel(
+        tag: 46,
+        name: "moveToSavedTabs",
+        text: LocalizedStringResource("Move to Saved Tabs")
+    )
+    static let moveToSavedTabsAsFolder = MenuLabel(
+        tag: 47,
+        name: "moveToSavedTabsAsFolder",
+        text: LocalizedStringResource("Move to Saved Tabs as Folder")
+    )
+    static let moveToFolder = MenuLabel(tag: 48, name: "moveToFolder", text: LocalizedStringResource("Move to Folder"))
+    static let topLevel = MenuLabel(tag: 49, name: "topLevel", text: LocalizedStringResource("Top Level"))
+    static let currentTabs = MenuLabel(tag: 50, name: "currentTabs", text: LocalizedStringResource("Current Tabs"))
+    static let folderPath = MenuLabel(
+        tag: 51,
+        name: "folderPath",
+        text: LocalizedStringResource("%@ › %@", comment: "A folder in a menu: the section that holds it, then the folders around it and its name.")
+    )
+    static let archiveTabs = MenuLabel(tag: 52, name: "archiveTabs", text: LocalizedStringResource("Archive Tabs"))
+    static let deleteFolder = MenuLabel(tag: 53, name: "deleteFolder", text: LocalizedStringResource("Delete Folder"))
+    static let ungroup = MenuLabel(tag: 54, name: "ungroup", text: LocalizedStringResource("Ungroup"))
+    static let selectAllItems = MenuLabel(
+        tag: 55,
+        name: "selectAllItems",
+        text: LocalizedStringResource("Select All Items")
+    )
+    static let itemsSelected = MenuLabel(
+        tag: 56,
+        name: "itemsSelected",
+        text: LocalizedStringResource("%lld items selected")
+    )
+    static let copyLinkURLs = MenuLabel(tag: 57, name: "copyLinkUrls", text: LocalizedStringResource("Copy Link URLs"))
+    static let unpinTabs = MenuLabel(tag: 58, name: "unpinTabs", text: LocalizedStringResource("Unpin %lld Tabs"))
+    static let saveTabs = MenuLabel(tag: 59, name: "saveTabs", text: LocalizedStringResource("Save %lld Tabs"))
+    static let unsaveTabs = MenuLabel(tag: 60, name: "unsaveTabs", text: LocalizedStringResource("Unsave %lld Tabs"))
+    static let moveToGroup = MenuLabel(tag: 61, name: "moveToGroup", text: LocalizedStringResource("Move to Group"))
+    static let newCurrentTabsFolder = MenuLabel(
+        tag: 62,
+        name: "newCurrentTabsFolder",
+        text: LocalizedStringResource("New Current Tabs Folder")
+    )
+    static let newSavedFolder = MenuLabel(
+        tag: 63,
+        name: "newSavedFolder",
+        text: LocalizedStringResource("New Saved Folder")
+    )
+    static let combineInSplitView = MenuLabel(
+        tag: 64,
+        name: "combineInSplitView",
+        text: LocalizedStringResource("Combine in Split View")
+    )
+    static let separateSelectedSplits = MenuLabel(
+        tag: 65,
+        name: "separateSelectedSplits",
+        text: LocalizedStringResource("Separate Selected Splits")
+    )
+    static let keepPagesLoaded = MenuLabel(
+        tag: 66,
+        name: "keepPagesLoaded",
+        text: LocalizedStringResource("Keep Pages Loaded")
+    )
+    static let stopKeepingPagesLoaded = MenuLabel(
+        tag: 67,
+        name: "stopKeepingPagesLoaded",
+        text: LocalizedStringResource("Stop Keeping Pages Loaded")
+    )
+    static let duplicateTabs = MenuLabel(
+        tag: 68,
+        name: "duplicateTabs",
+        text: LocalizedStringResource("Duplicate %lld Tabs")
+    )
+    static let unloadPages = MenuLabel(tag: 69, name: "unloadPages", text: LocalizedStringResource("Unload %lld Pages"))
+    static let archiveSelectedTabs = MenuLabel(
+        tag: 70,
+        name: "archiveSelectedTabs",
+        text: LocalizedStringResource("Archive Selected Tabs")
+    )
+    static let deleteTabs = MenuLabel(tag: 71, name: "deleteTabs", text: LocalizedStringResource("Delete %lld Tabs"))
+    static let deselectAll = MenuLabel(tag: 72, name: "deselectAll", text: LocalizedStringResource("Deselect All"))
+    static let renameSplitView = MenuLabel(
+        tag: 73,
+        name: "renameSplitView",
+        text: LocalizedStringResource("Rename Split View…")
+    )
+    static let changeColor = MenuLabel(tag: 74, name: "changeColor", text: LocalizedStringResource("Change Color…"))
+    static let separateAllTabs = MenuLabel(
+        tag: 75,
+        name: "separateAllTabs",
+        text: LocalizedStringResource("Separate All Tabs")
+    )
+    static let closeSplit = MenuLabel(tag: 76, name: "closeSplit", text: LocalizedStringResource("Close Split"))
+    static let tidyOpenTabs = MenuLabel(tag: 77, name: "tidyOpenTabs", text: LocalizedStringResource("Tidy Open Tabs"))
+    static let passwordsOffInPrivateBrowsing = MenuLabel(
+        tag: 78,
+        name: "passwordsOffInPrivateBrowsing",
+        text: LocalizedStringResource("Passwords Off in Private Browsing")
+    )
+    static let passwords = MenuLabel(tag: 79, name: "passwords", text: LocalizedStringResource("Passwords"))
+    static let closePrivateTabs = MenuLabel(
+        tag: 80,
+        name: "closePrivateTabs",
+        text: LocalizedStringResource("Close Private Tabs")
+    )
+    static let settings = MenuLabel(tag: 81, name: "settings", text: LocalizedStringResource("Settings"))
+    static let editSpace = MenuLabel(tag: 82, name: "editSpace", text: LocalizedStringResource("Edit Space…"))
+    static let newSpace = MenuLabel(tag: 83, name: "newSpace", text: LocalizedStringResource("New Space…"))
+    static let newSubSpace = MenuLabel(tag: 84, name: "newSubSpace", text: LocalizedStringResource("New Sub-Space"))
+    static let rename = MenuLabel(tag: 85, name: "rename", text: LocalizedStringResource("Rename"))
+    static let editCrest = MenuLabel(tag: 86, name: "editCrest", text: LocalizedStringResource("Edit Crest…"))
+    static let moveUp = MenuLabel(tag: 87, name: "moveUp", text: LocalizedStringResource("Move Up"))
+    static let moveDown = MenuLabel(tag: 88, name: "moveDown", text: LocalizedStringResource("Move Down"))
+    static let separateFromSpace = MenuLabel(
+        tag: 89,
+        name: "separateFromSpace",
+        text: LocalizedStringResource("Separate from “%@”…")
+    )
+    static let makeSubSpaceOf = MenuLabel(
+        tag: 90,
+        name: "makeSubSpaceOf",
+        text: LocalizedStringResource("Make Sub-Space of")
+    )
+    static let lockSpace = MenuLabel(tag: 91, name: "lockSpace", text: LocalizedStringResource("Lock Space"))
+    static let deleteSpaceAndSubSpaces = MenuLabel(
+        tag: 92,
+        name: "deleteSpaceAndSubSpaces",
+        text: LocalizedStringResource("Delete “%@” and Its Sub-Spaces…")
+    )
+    static let resetAppearance = MenuLabel(
+        tag: 93,
+        name: "resetAppearance",
+        text: LocalizedStringResource("Reset Appearance")
+    )
+    static let artworkCredits = MenuLabel(
+        tag: 94,
+        name: "artworkCredits",
+        text: LocalizedStringResource("Artwork Credits")
+    )
+    static let clearShortcut = MenuLabel(
+        tag: 95,
+        name: "clearShortcut",
+        text: LocalizedStringResource("Clear Shortcut")
+    )
+    static let resetToDefault = MenuLabel(
+        tag: 96,
+        name: "resetToDefault",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let whenWebsiteUsesTheseKeys = MenuLabel(
+        tag: 97,
+        name: "whenWebsiteUsesTheseKeys",
+        text: LocalizedStringResource("When a Website Uses These Keys")
+    )
+    static let ask = MenuLabel(tag: 98, name: "ask", text: LocalizedStringResource("Ask"))
+    static let allow = MenuLabel(tag: 99, name: "allow", text: LocalizedStringResource("Allow"))
+    static let block = MenuLabel(tag: 100, name: "block", text: LocalizedStringResource("Block"))
+    static let askAgain = MenuLabel(tag: 101, name: "askAgain", text: LocalizedStringResource("Ask Again"))
+    static let useAppSettings = MenuLabel(
+        tag: 102,
+        name: "useAppSettings",
+        text: LocalizedStringResource("Use App Settings")
+    )
+    static let remove = MenuLabel(tag: 103, name: "remove", text: LocalizedStringResource("Remove"))
+    static let removeSpace = MenuLabel(tag: 104, name: "removeSpace", text: LocalizedStringResource("Remove Space"))
+    static let noEarlierPages = MenuLabel(
+        tag: 105,
+        name: "noEarlierPages",
+        text: LocalizedStringResource("No Earlier Pages")
+    )
+    static let noLaterPages = MenuLabel(tag: 106, name: "noLaterPages", text: LocalizedStringResource("No Later Pages"))
+    static let showFullHistory = MenuLabel(
+        tag: 107,
+        name: "showFullHistory",
+        text: LocalizedStringResource("Show Full History")
+    )
+    static let openSidePanel = MenuLabel(
+        tag: 108,
+        name: "openSidePanel",
+        text: LocalizedStringResource("Open Side Panel")
+    )
+    static let extensionSettings = MenuLabel(
+        tag: 109,
+        name: "extensionSettings",
+        text: LocalizedStringResource("Extension Settings…")
+    )
+    static let pinToToolbar = MenuLabel(tag: 110, name: "pinToToolbar", text: LocalizedStringResource("Pin to Toolbar"))
+    static let unpinFromToolbar = MenuLabel(
+        tag: 111,
+        name: "unpinFromToolbar",
+        text: LocalizedStringResource("Unpin from Toolbar")
+    )
+    static let disableExtension = MenuLabel(
+        tag: 112,
+        name: "disableExtension",
+        text: LocalizedStringResource("Disable Extension")
+    )
+    static let enableExtension = MenuLabel(
+        tag: 113,
+        name: "enableExtension",
+        text: LocalizedStringResource("Enable Extension")
+    )
+    static let manageExtension = MenuLabel(
+        tag: 114,
+        name: "manageExtension",
+        text: LocalizedStringResource("Manage Extension…")
+    )
+    static let manageExtensions = MenuLabel(
+        tag: 115,
+        name: "manageExtensions",
+        text: LocalizedStringResource("Manage Extensions…")
+    )
+    static let viewOnChromeWebStore = MenuLabel(
+        tag: 116,
+        name: "viewOnChromeWebStore",
+        text: LocalizedStringResource("View on Chrome Web Store")
+    )
+    static let removeExtension = MenuLabel(
+        tag: 117,
+        name: "removeExtension",
+        text: LocalizedStringResource("Remove Extension…")
+    )
+    static let aboutCrest = MenuLabel(tag: 118, name: "aboutCrest", text: LocalizedStringResource("About Crest"))
+    static let checkForUpdates = MenuLabel(
+        tag: 119,
+        name: "checkForUpdates",
+        text: LocalizedStringResource("Check for Updates…")
+    )
+    static let settingsEllipsis = MenuLabel(
+        tag: 120,
+        name: "settingsEllipsis",
+        text: LocalizedStringResource("Settings…")
+    )
+    static let stopAllAgents = MenuLabel(
+        tag: 121,
+        name: "stopAllAgents",
+        text: LocalizedStringResource("Stop All Agents")
+    )
+    static let gettingStartedWithCrest = MenuLabel(
+        tag: 122,
+        name: "gettingStartedWithCrest",
+        text: LocalizedStringResource("Getting Started with Crest")
+    )
+    static let translatePage = MenuLabel(
+        tag: 123,
+        name: "translatePage",
+        text: LocalizedStringResource("Translate Page")
+    )
+    static let openPageIn = MenuLabel(tag: 124, name: "openPageIn", text: LocalizedStringResource("Open Page in %@"))
+    static let help = MenuLabel(tag: 125, name: "help", text: LocalizedStringResource("Help"))
+    static let unloadAllTabs = MenuLabel(
+        tag: 126,
+        name: "unloadAllTabs",
+        text: LocalizedStringResource("Unload All Tabs")
+    )
+    static let openLinkInPeek = MenuLabel(
+        tag: 127,
+        name: "openLinkInPeek",
+        text: LocalizedStringResource("Open Link in Peek")
+    )
+    static let openLinkInSplitView = MenuLabel(
+        tag: 128,
+        name: "openLinkInSplitView",
+        text: LocalizedStringResource("Open Link in Split View")
+    )
+    static let openLinkIn = MenuLabel(tag: 129, name: "openLinkIn", text: LocalizedStringResource("Open Link in"))
+    static let openLinkInNewQuickWindow = MenuLabel(
+        tag: 130,
+        name: "openLinkInNewQuickWindow",
+        text: LocalizedStringResource("Open Link in New Quick Window")
+    )
+    static let searchWith = MenuLabel(
+        tag: 131,
+        name: "searchWith",
+        text: LocalizedStringResource("Search with %@", comment: "Searches for the selected text with the search engine the argument names.")
+    )
+    static let blockElement = MenuLabel(tag: 132, name: "blockElement", text: LocalizedStringResource("Block Element"))
+    static let edit = MenuLabel(tag: 133, name: "edit", text: LocalizedStringResource("Edit"))
+    static let undo = MenuLabel(tag: 134, name: "undo", text: LocalizedStringResource("Undo"))
+    static let redo = MenuLabel(tag: 135, name: "redo", text: LocalizedStringResource("Redo"))
+    static let cut = MenuLabel(tag: 136, name: "cut", text: LocalizedStringResource("Cut"))
+    static let copy = MenuLabel(tag: 137, name: "copy", text: LocalizedStringResource("Copy"))
+    static let paste = MenuLabel(tag: 138, name: "paste", text: LocalizedStringResource("Paste"))
+    static let pasteAndMatchStyle = MenuLabel(
+        tag: 139,
+        name: "pasteAndMatchStyle",
+        text: LocalizedStringResource("Paste and Match Style")
+    )
+    static let delete = MenuLabel(tag: 140, name: "delete", text: LocalizedStringResource("Delete"))
+    static let selectAll = MenuLabel(tag: 141, name: "selectAll", text: LocalizedStringResource("Select All"))
+    static let find = MenuLabel(tag: 142, name: "find", text: LocalizedStringResource("Find"))
+    static let findEllipsis = MenuLabel(tag: 143, name: "findEllipsis", text: LocalizedStringResource("Find…"))
+    static let enterFullScreen = MenuLabel(
+        tag: 144,
+        name: "enterFullScreen",
+        text: LocalizedStringResource("Enter Full Screen")
+    )
+    static let exitFullScreen = MenuLabel(
+        tag: 145,
+        name: "exitFullScreen",
+        text: LocalizedStringResource("Exit Full Screen")
+    )
+    static let window = MenuLabel(tag: 146, name: "window", text: LocalizedStringResource("Window"))
+    static let minimize = MenuLabel(tag: 147, name: "minimize", text: LocalizedStringResource("Minimize"))
+    static let maximize = MenuLabel(tag: 148, name: "maximize", text: LocalizedStringResource("Maximize"))
+    static let restore = MenuLabel(tag: 149, name: "restore", text: LocalizedStringResource("Restore"))
+    static let bringAllToFront = MenuLabel(
+        tag: 150,
+        name: "bringAllToFront",
+        text: LocalizedStringResource("Bring All to Front")
+    )
+    static let quitCrest = MenuLabel(tag: 151, name: "quitCrest", text: LocalizedStringResource("Quit Crest"))
+
+    static let all: [MenuLabel] = [
+        stopSharing,
+        copyLinkURL,
+        pinTab,
+        pinTabs,
+        tabsSelected,
+        deleteSpace,
+        renameTab,
+        editTab,
+        replaceWithCurrentURL,
+        returnToSavedURL,
+        pullNewIcon,
+        clearIcon,
+        changeIcon,
+        unpinTab,
+        unsaveTab,
+        saveTab,
+        addToGroup,
+        newGroup,
+        addToCurrentTabsFolder,
+        newFolder,
+        removeFromFolder,
+        removeFromGroup,
+        saveInFolder,
+        savedTabs,
+        moveToCurrentTabs,
+        moveToSpace,
+        splitWithCurrentTab,
+        moveLeft,
+        moveRight,
+        removeFromSplit,
+        keepLoaded,
+        stopKeepingLoaded,
+        unloadTab,
+        closeTab,
+        duplicateTab,
+        deleteTab,
+        addToSelection,
+        selectAllTabs,
+        newNestedFolder,
+        renameFolder,
+        renameGroup,
+        folderIcon,
+        folderColor,
+        groupColor,
+        convertToGroup,
+        convertToFolder,
+        moveToSavedTabs,
+        moveToSavedTabsAsFolder,
+        moveToFolder,
+        topLevel,
+        currentTabs,
+        folderPath,
+        archiveTabs,
+        deleteFolder,
+        ungroup,
+        selectAllItems,
+        itemsSelected,
+        copyLinkURLs,
+        unpinTabs,
+        saveTabs,
+        unsaveTabs,
+        moveToGroup,
+        newCurrentTabsFolder,
+        newSavedFolder,
+        combineInSplitView,
+        separateSelectedSplits,
+        keepPagesLoaded,
+        stopKeepingPagesLoaded,
+        duplicateTabs,
+        unloadPages,
+        archiveSelectedTabs,
+        deleteTabs,
+        deselectAll,
+        renameSplitView,
+        changeColor,
+        separateAllTabs,
+        closeSplit,
+        tidyOpenTabs,
+        passwordsOffInPrivateBrowsing,
+        passwords,
+        closePrivateTabs,
+        settings,
+        editSpace,
+        newSpace,
+        newSubSpace,
+        rename,
+        editCrest,
+        moveUp,
+        moveDown,
+        separateFromSpace,
+        makeSubSpaceOf,
+        lockSpace,
+        deleteSpaceAndSubSpaces,
+        resetAppearance,
+        artworkCredits,
+        clearShortcut,
+        resetToDefault,
+        whenWebsiteUsesTheseKeys,
+        ask,
+        allow,
+        block,
+        askAgain,
+        useAppSettings,
+        remove,
+        removeSpace,
+        noEarlierPages,
+        noLaterPages,
+        showFullHistory,
+        openSidePanel,
+        extensionSettings,
+        pinToToolbar,
+        unpinFromToolbar,
+        disableExtension,
+        enableExtension,
+        manageExtension,
+        manageExtensions,
+        viewOnChromeWebStore,
+        removeExtension,
+        aboutCrest,
+        checkForUpdates,
+        settingsEllipsis,
+        stopAllAgents,
+        gettingStartedWithCrest,
+        translatePage,
+        openPageIn,
+        help,
+        unloadAllTabs,
+        openLinkInPeek,
+        openLinkInSplitView,
+        openLinkIn,
+        openLinkInNewQuickWindow,
+        searchWith,
+        blockElement,
+        edit,
+        undo,
+        redo,
+        cut,
+        copy,
+        paste,
+        pasteAndMatchStyle,
+        delete,
+        selectAll,
+        find,
+        findEllipsis,
+        enterFullScreen,
+        exitFullScreen,
+        window,
+        minimize,
+        maximize,
+        restore,
+        bringAllToFront,
+        quitCrest
+    ]
+
+    static func named(_ name: String?) -> MenuLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: MenuLabel, rhs: MenuLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -18968,6 +30975,64 @@ struct NewTabPosition: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `NumberTextStyle`. A member's wire tag is its index in `all`.
+struct NumberTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var isPercent: Bool { facts.isPercent }
+    var maximumFractionDigits: Int { facts.maximumFractionDigits }
+    var jsStyle: String { facts.jsStyle }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, isPercent: Bool, maximumFractionDigits: Int, jsStyle: String) {
+        self.tag = tag
+        facts = Facts(name: name, isPercent: isPercent, maximumFractionDigits: maximumFractionDigits, jsStyle: jsStyle)
+    }
+
+    static let wholePercent = NumberTextStyle(
+        tag: 0,
+        name: "wholePercent",
+        isPercent: true,
+        maximumFractionDigits: 0,
+        jsStyle: "percent"
+    )
+    static let integer = NumberTextStyle(
+        tag: 1,
+        name: "integer",
+        isPercent: false,
+        maximumFractionDigits: 0,
+        jsStyle: "decimal"
+    )
+
+    static let all: [NumberTextStyle] = [wholePercent, integer]
+
+    static func named(_ name: String?) -> NumberTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: NumberTextStyle, rhs: NumberTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let isPercent: Bool
+        let maximumFractionDigits: Int
+        let jsStyle: String
+
+        init(name: String, isPercent: Bool, maximumFractionDigits: Int, jsStyle: String) {
+            self.name = name
+            self.isPercent = isPercent
+            self.maximumFractionDigits = maximumFractionDigits
+            self.jsStyle = jsStyle
+        }
+    }
+}
+
 /// The members of the core's `NumberedSelectionTarget`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `choosing`.
 struct NumberedSelectionTarget: Hashable, Sendable {
@@ -19086,6 +31151,105 @@ struct OneTimeCodeStyle: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `OperatingSystemFeature`. A member's wire tag is its index in `all`.
+struct OperatingSystemFeature: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let automaticTranslation = OperatingSystemFeature(tag: 0, name: "automaticTranslation")
+    static let highFrameRateFeatureFlag = OperatingSystemFeature(tag: 1, name: "highFrameRateFeatureFlag")
+
+    static let all: [OperatingSystemFeature] = [automaticTranslation, highFrameRateFeatureFlag]
+
+    static func named(_ name: String?) -> OperatingSystemFeature? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: OperatingSystemFeature, rhs: OperatingSystemFeature) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `PageContentMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `title`, `offers`, `perform`.
+struct PageContentMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var isTrailing: Bool { facts.isTrailing }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, isTrailing: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, isTrailing: isTrailing)
+    }
+
+    static let peek = PageContentMenuAction(tag: 0, name: "peek", symbol: "rectangle.on.rectangle", isTrailing: false)
+    static let splitView = PageContentMenuAction(
+        tag: 1,
+        name: "splitView",
+        symbol: "rectangle.split.2x1",
+        isTrailing: false
+    )
+    static let quickWindow = PageContentMenuAction(
+        tag: 2,
+        name: "quickWindow",
+        symbol: "macwindow.badge.plus",
+        isTrailing: false
+    )
+    static let searchSelection = PageContentMenuAction(
+        tag: 3,
+        name: "searchSelection",
+        symbol: "magnifyingglass",
+        isTrailing: false
+    )
+    static let blockElement = PageContentMenuAction(tag: 4, name: "blockElement", symbol: "eye.slash", isTrailing: true)
+
+    static let all: [PageContentMenuAction] = [peek, splitView, quickWindow, searchSelection, blockElement]
+
+    static func named(_ name: String?) -> PageContentMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PageContentMenuAction, rhs: PageContentMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let isTrailing: Bool
+
+        init(name: String, symbol: String, isTrailing: Bool) {
+            self.name = name
+            self.symbol = symbol
+            self.isTrailing = isTrailing
         }
     }
 }
@@ -19437,86 +31601,32 @@ struct PageSecurity: Hashable, Sendable {
     }
 }
 
-/// The members of the core's `PaletteActivation`. A member's wire tag is its index in `all`.
-struct PaletteActivation: Hashable, Sendable {
+/// The members of the core's `PageZoomStep`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `nextFactor`.
+struct PageZoomStep: Hashable, Sendable {
+    static let tolerance = 0.001
+
     let tag: Int
     var name: String { facts.name }
-    var closesPalette: Bool { facts.closesPalette }
-    var opensWhereKeysChoose: Bool { facts.opensWhereKeysChoose }
+    var appliesWhenUnchanged: Bool { facts.appliesWhenUnchanged }
     private let facts: Facts
 
-    private init(tag: Int, name: String, closesPalette: Bool, opensWhereKeysChoose: Bool) {
+    private init(tag: Int, name: String, appliesWhenUnchanged: Bool) {
         self.tag = tag
-        facts = Facts(name: name, closesPalette: closesPalette, opensWhereKeysChoose: opensWhereKeysChoose)
+        facts = Facts(name: name, appliesWhenUnchanged: appliesWhenUnchanged)
     }
 
-    static let switchesToTab = PaletteActivation(
-        tag: 0,
-        name: "switchesToTab",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let opensAddress = PaletteActivation(
-        tag: 1,
-        name: "opensAddress",
-        closesPalette: true,
-        opensWhereKeysChoose: true
-    )
-    static let searches = PaletteActivation(tag: 2, name: "searches", closesPalette: true, opensWhereKeysChoose: true)
-    static let runsCommand = PaletteActivation(
-        tag: 3,
-        name: "runsCommand",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let opensSettingsPage = PaletteActivation(
-        tag: 4,
-        name: "opensSettingsPage",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let showsSpace = PaletteActivation(
-        tag: 5,
-        name: "showsSpace",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let reopensArchivedTab = PaletteActivation(
-        tag: 6,
-        name: "reopensArchivedTab",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let copiesAnswer = PaletteActivation(
-        tag: 7,
-        name: "copiesAnswer",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let entersScope = PaletteActivation(
-        tag: 8,
-        name: "entersScope",
-        closesPalette: false,
-        opensWhereKeysChoose: false
-    )
+    static let `in` = PageZoomStep(tag: 0, name: "in", appliesWhenUnchanged: false)
+    static let out = PageZoomStep(tag: 1, name: "out", appliesWhenUnchanged: false)
+    static let reset = PageZoomStep(tag: 2, name: "reset", appliesWhenUnchanged: true)
 
-    static let all: [PaletteActivation] = [
-        switchesToTab,
-        opensAddress,
-        searches,
-        runsCommand,
-        opensSettingsPage,
-        showsSpace,
-        reopensArchivedTab,
-        copiesAnswer,
-        entersScope
-    ]
+    static let all: [PageZoomStep] = [`in`, out, reset]
 
-    static func named(_ name: String?) -> PaletteActivation? {
+    static func named(_ name: String?) -> PageZoomStep? {
         all.first { $0.name == name }
     }
 
-    static func == (lhs: PaletteActivation, rhs: PaletteActivation) -> Bool {
+    static func == (lhs: PageZoomStep, rhs: PageZoomStep) -> Bool {
         lhs.tag == rhs.tag
     }
 
@@ -19526,13 +31636,135 @@ struct PaletteActivation: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
-        let closesPalette: Bool
-        let opensWhereKeysChoose: Bool
+        let appliesWhenUnchanged: Bool
 
-        init(name: String, closesPalette: Bool, opensWhereKeysChoose: Bool) {
+        init(name: String, appliesWhenUnchanged: Bool) {
             self.name = name
-            self.closesPalette = closesPalette
-            self.opensWhereKeysChoose = opensWhereKeysChoose
+            self.appliesWhenUnchanged = appliesWhenUnchanged
+        }
+    }
+}
+
+/// The members of the core's `PaletteDestinationKind`. A member's wire tag is its index in `all`.
+struct PaletteDestinationKind: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let address = PaletteDestinationKind(tag: 0, name: "address")
+    static let folder = PaletteDestinationKind(tag: 1, name: "folder")
+    static let command = PaletteDestinationKind(tag: 2, name: "command")
+    static let space = PaletteDestinationKind(tag: 3, name: "space")
+    static let settingsPage = PaletteDestinationKind(tag: 4, name: "settingsPage")
+    static let scope = PaletteDestinationKind(tag: 5, name: "scope")
+
+    static let all: [PaletteDestinationKind] = [address, folder, command, space, settingsPage, scope]
+
+    static func named(_ name: String?) -> PaletteDestinationKind? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteDestinationKind, rhs: PaletteDestinationKind) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `PaletteLabel`. A member's wire tag is its index in `all`.
+struct PaletteLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let dialogTitle = PaletteLabel(tag: 0, name: "dialogTitle", text: LocalizedStringResource("Command Palette"))
+    static let resultsTitle = PaletteLabel(tag: 1, name: "resultsTitle", text: LocalizedStringResource("Results"))
+    static let providersTitle = PaletteLabel(
+        tag: 2,
+        name: "providersTitle",
+        text: LocalizedStringResource("Search providers")
+    )
+    static let close = PaletteLabel(tag: 3, name: "close", text: LocalizedStringResource("Close"))
+    static let tabKey = PaletteLabel(tag: 4, name: "tabKey", text: LocalizedStringResource("Tab"))
+    static let acceptCompletion = PaletteLabel(
+        tag: 5,
+        name: "acceptCompletion",
+        text: LocalizedStringResource("Accept URL completion")
+    )
+    static let acceptCompletionHelp = PaletteLabel(
+        tag: 6,
+        name: "acceptCompletionHelp",
+        text: LocalizedStringResource("Accept URL completion (Tab or Right Arrow)")
+    )
+    static let placeholder = PaletteLabel(
+        tag: 7,
+        name: "placeholder",
+        text: LocalizedStringResource("Search or Enter URL…")
+    )
+    static let showAllResults = PaletteLabel(
+        tag: 8,
+        name: "showAllResults",
+        text: LocalizedStringResource("Show all results")
+    )
+    static let noResults = PaletteLabel(tag: 9, name: "noResults", text: LocalizedStringResource("No results"))
+    static let oneResult = PaletteLabel(tag: 10, name: "oneResult", text: LocalizedStringResource("1 result"))
+    static let resultCount = PaletteLabel(tag: 11, name: "resultCount", text: LocalizedStringResource("%lld results"))
+
+    static let all: [PaletteLabel] = [
+        dialogTitle,
+        resultsTitle,
+        providersTitle,
+        close,
+        tabKey,
+        acceptCompletion,
+        acceptCompletionHelp,
+        placeholder,
+        showAllResults,
+        noResults,
+        oneResult,
+        resultCount
+    ]
+
+    static func named(_ name: String?) -> PaletteLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteLabel, rhs: PaletteLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -19586,6 +31818,80 @@ struct PaletteLayout: Hashable, Sendable {
             self.name = name
             self.title = title
             self.groupsByKind = groupsByKind
+        }
+    }
+}
+
+/// The members of the core's `PaletteOpening`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offered`, `move`, `open`.
+struct PaletteOpening: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var modifiers: ShortcutModifiers { facts.modifiers }
+    var title: LocalizedStringResource? { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, modifiers: ShortcutModifiers, title: LocalizedStringResource?, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, modifiers: modifiers, title: title, symbol: symbol)
+    }
+
+    static let here = PaletteOpening(tag: 0, name: "here", modifiers: [], title: nil, symbol: "arrow.turn.down.left")
+    static let backgroundTab = PaletteOpening(
+        tag: 1,
+        name: "backgroundTab",
+        modifiers: [.command],
+        title: LocalizedStringResource("Open in Background"),
+        symbol: "square.on.square"
+    )
+    static let newTab = PaletteOpening(
+        tag: 2,
+        name: "newTab",
+        modifiers: [.command, .shift],
+        title: LocalizedStringResource("Open in New Tab"),
+        symbol: "plus.square.on.square"
+    )
+    static let splitView = PaletteOpening(
+        tag: 3,
+        name: "splitView",
+        modifiers: [.shift],
+        title: LocalizedStringResource("Open in Split View"),
+        symbol: "rectangle.split.2x1"
+    )
+    static let quickWindow = PaletteOpening(
+        tag: 4,
+        name: "quickWindow",
+        modifiers: [.option],
+        title: LocalizedStringResource("Open in Quick Window"),
+        symbol: "macwindow"
+    )
+
+    static let all: [PaletteOpening] = [here, backgroundTab, newTab, splitView, quickWindow]
+
+    static func named(_ name: String?) -> PaletteOpening? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteOpening, rhs: PaletteOpening) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let modifiers: ShortcutModifiers
+        let title: LocalizedStringResource?
+        let symbol: String
+
+        init(name: String, modifiers: ShortcutModifiers, title: LocalizedStringResource?, symbol: String) {
+            self.name = name
+            self.modifiers = modifiers
+            self.title = title
+            self.symbol = symbol
         }
     }
 }
@@ -19666,7 +31972,7 @@ struct PaletteReason: Hashable, Sendable {
 }
 
 /// The members of the core's `PaletteRowKind`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `destination`.
+/// Core-only behavior, not emitted: `destination`, `subject`.
 struct PaletteRowKind: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -19674,8 +31980,6 @@ struct PaletteRowKind: Hashable, Sendable {
     var action: LocalizedStringResource? { facts.action }
     var label: LocalizedStringResource { facts.label }
     var isPrimary: Bool { facts.isPrimary }
-    var activation: PaletteActivation { facts.activation }
-    var forgetsFromHistory: Bool { facts.forgetsFromHistory }
     private let facts: Facts
 
     private init(
@@ -19684,20 +31988,10 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: String,
         action: LocalizedStringResource?,
         label: LocalizedStringResource,
-        isPrimary: Bool,
-        activation: PaletteActivation,
-        forgetsFromHistory: Bool
+        isPrimary: Bool
     ) {
         self.tag = tag
-        facts = Facts(
-            name: name,
-            symbol: symbol,
-            action: action,
-            label: label,
-            isPrimary: isPrimary,
-            activation: activation,
-            forgetsFromHistory: forgetsFromHistory
-        )
+        facts = Facts(name: name, symbol: symbol, action: action, label: label, isPrimary: isPrimary)
     }
 
     static let openAddress = PaletteRowKind(
@@ -19706,9 +32000,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "globe",
         action: nil,
         label: LocalizedStringResource("Website"),
-        isPrimary: true,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let search = PaletteRowKind(
         tag: 1,
@@ -19716,9 +32008,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "magnifyingglass",
         action: nil,
         label: LocalizedStringResource("Search"),
-        isPrimary: true,
-        activation: PaletteActivation.searches,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let searchSuggestion = PaletteRowKind(
         tag: 2,
@@ -19726,9 +32016,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "magnifyingglass",
         action: LocalizedStringResource("Search"),
         label: LocalizedStringResource("Suggestion"),
-        isPrimary: false,
-        activation: PaletteActivation.searches,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let tab = PaletteRowKind(
         tag: 3,
@@ -19736,9 +32024,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "rectangle.stack.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Open Tab"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let pinnedTab = PaletteRowKind(
         tag: 4,
@@ -19746,9 +32032,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "pin.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Pinned"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let savedTab = PaletteRowKind(
         tag: 5,
@@ -19756,9 +32040,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "bookmark.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Saved"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let folder = PaletteRowKind(
         tag: 6,
@@ -19766,9 +32048,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "folder",
         action: LocalizedStringResource("Open First Tab"),
         label: LocalizedStringResource("Folder"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let command = PaletteRowKind(
         tag: 7,
@@ -19776,9 +32056,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "command",
         action: nil,
         label: LocalizedStringResource("Action"),
-        isPrimary: false,
-        activation: PaletteActivation.runsCommand,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let history = PaletteRowKind(
         tag: 8,
@@ -19786,9 +32064,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "clock",
         action: LocalizedStringResource("Open"),
         label: LocalizedStringResource("History"),
-        isPrimary: false,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: true
+        isPrimary: false
     )
     static let space = PaletteRowKind(
         tag: 9,
@@ -19796,9 +32072,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "square.stack",
         action: LocalizedStringResource("Switch to Space"),
         label: LocalizedStringResource("Space"),
-        isPrimary: false,
-        activation: PaletteActivation.showsSpace,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let archivedTab = PaletteRowKind(
         tag: 10,
@@ -19806,9 +32080,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "archivebox",
         action: LocalizedStringResource("Reopen"),
         label: LocalizedStringResource("Archived"),
-        isPrimary: false,
-        activation: PaletteActivation.reopensArchivedTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let settingsPage = PaletteRowKind(
         tag: 11,
@@ -19816,9 +32088,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "gearshape",
         action: LocalizedStringResource("Open Settings"),
         label: LocalizedStringResource("Settings"),
-        isPrimary: false,
-        activation: PaletteActivation.opensSettingsPage,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let calculation = PaletteRowKind(
         tag: 12,
@@ -19826,9 +32096,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "equal",
         action: LocalizedStringResource("Copy"),
         label: LocalizedStringResource("Calculator"),
-        isPrimary: true,
-        activation: PaletteActivation.copiesAnswer,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let pasteAndGo = PaletteRowKind(
         tag: 13,
@@ -19836,9 +32104,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "doc.on.clipboard",
         action: nil,
         label: LocalizedStringResource("Clipboard"),
-        isPrimary: true,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let scope = PaletteRowKind(
         tag: 14,
@@ -19846,9 +32112,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "line.3.horizontal.decrease",
         action: LocalizedStringResource("Search"),
         label: LocalizedStringResource("Scope"),
-        isPrimary: false,
-        activation: PaletteActivation.entersScope,
-        forgetsFromHistory: false
+        isPrimary: false
     )
 
     static let all: [PaletteRowKind] = [
@@ -19887,25 +32151,19 @@ struct PaletteRowKind: Hashable, Sendable {
         let action: LocalizedStringResource?
         let label: LocalizedStringResource
         let isPrimary: Bool
-        let activation: PaletteActivation
-        let forgetsFromHistory: Bool
 
         init(
             name: String,
             symbol: String,
             action: LocalizedStringResource?,
             label: LocalizedStringResource,
-            isPrimary: Bool,
-            activation: PaletteActivation,
-            forgetsFromHistory: Bool
+            isPrimary: Bool
         ) {
             self.name = name
             self.symbol = symbol
             self.action = action
             self.label = label
             self.isPrimary = isPrimary
-            self.activation = activation
-            self.forgetsFromHistory = forgetsFromHistory
         }
     }
 }
@@ -20391,6 +32649,132 @@ struct PaletteSource: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PaletteSurface`. A member's wire tag is its index in `all`.
+struct PaletteSurface: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var startsNewTab: Bool { facts.startsNewTab }
+    var offersCommands: Bool { facts.offersCommands }
+    var offersRestingCommands: Bool { facts.offersRestingCommands }
+    var offersSettings: Bool { facts.offersSettings }
+    var offersAlternateOpenings: Bool { facts.offersAlternateOpenings }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        startsNewTab: Bool,
+        offersCommands: Bool,
+        offersRestingCommands: Bool,
+        offersSettings: Bool,
+        offersAlternateOpenings: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            startsNewTab: startsNewTab,
+            offersCommands: offersCommands,
+            offersRestingCommands: offersRestingCommands,
+            offersSettings: offersSettings,
+            offersAlternateOpenings: offersAlternateOpenings
+        )
+    }
+
+    static let newTab = PaletteSurface(
+        tag: 0,
+        name: "newTab",
+        startsNewTab: true,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: true
+    )
+    static let location = PaletteSurface(
+        tag: 1,
+        name: "location",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: true
+    )
+    static let embedded = PaletteSurface(
+        tag: 2,
+        name: "embedded",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: false,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
+    static let detached = PaletteSurface(
+        tag: 3,
+        name: "detached",
+        startsNewTab: false,
+        offersCommands: false,
+        offersRestingCommands: false,
+        offersSettings: false,
+        offersAlternateOpenings: false
+    )
+    static let compact = PaletteSurface(
+        tag: 4,
+        name: "compact",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
+    static let preview = PaletteSurface(
+        tag: 5,
+        name: "preview",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: false,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
+
+    static let all: [PaletteSurface] = [newTab, location, embedded, detached, compact, preview]
+
+    static func named(_ name: String?) -> PaletteSurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteSurface, rhs: PaletteSurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let startsNewTab: Bool
+        let offersCommands: Bool
+        let offersRestingCommands: Bool
+        let offersSettings: Bool
+        let offersAlternateOpenings: Bool
+
+        init(
+            name: String,
+            startsNewTab: Bool,
+            offersCommands: Bool,
+            offersRestingCommands: Bool,
+            offersSettings: Bool,
+            offersAlternateOpenings: Bool
+        ) {
+            self.name = name
+            self.startsNewTab = startsNewTab
+            self.offersCommands = offersCommands
+            self.offersRestingCommands = offersRestingCommands
+            self.offersSettings = offersSettings
+            self.offersAlternateOpenings = offersAlternateOpenings
+        }
+    }
+}
+
 /// The members of the core's `PasskeyAccessStatus`. A member's wire tag is its index in `all`.
 struct PasskeyAccessStatus: Hashable, Sendable {
     let tag: Int
@@ -20747,6 +33131,547 @@ struct PasswordStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PeekLabel`. A member's wire tag is its index in `all`.
+struct PeekLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let close = PeekLabel(tag: 0, name: "close", text: LocalizedStringResource("Close Peek"))
+    static let closeHelp = PeekLabel(
+        tag: 1,
+        name: "closeHelp",
+        text: LocalizedStringResource("Close Peek (Esc or Ctrl+W)")
+    )
+    static let openIn = PeekLabel(tag: 2, name: "openIn", text: LocalizedStringResource("Open In…"))
+    static let openInSpace = PeekLabel(tag: 3, name: "openInSpace", text: LocalizedStringResource("Open in %@"))
+    static let chooseDestinationSpace = PeekLabel(
+        tag: 4,
+        name: "chooseDestinationSpace",
+        text: LocalizedStringResource("Choose Destination Space")
+    )
+    static let openInAnotherSpace = PeekLabel(
+        tag: 5,
+        name: "openInAnotherSpace",
+        text: LocalizedStringResource("Open in another Space")
+    )
+    static let source = PeekLabel(tag: 6, name: "source", text: LocalizedStringResource("Peek from %@"))
+    static let unnamedSource = PeekLabel(tag: 7, name: "unnamedSource", text: LocalizedStringResource("page"))
+    static let openingHost = PeekLabel(tag: 8, name: "openingHost", text: LocalizedStringResource("Opening %@…"))
+    static let openingPage = PeekLabel(tag: 9, name: "openingPage", text: LocalizedStringResource("Opening page…"))
+
+    static let all: [PeekLabel] = [
+        close,
+        closeHelp,
+        openIn,
+        openInSpace,
+        chooseDestinationSpace,
+        openInAnotherSpace,
+        source,
+        unnamedSource,
+        openingHost,
+        openingPage
+    ]
+
+    static func named(_ name: String?) -> PeekLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PeekLabel, rhs: PeekLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `PickerLabel`. A member's wire tag is its index in `all`.
+struct PickerLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let customColor = PickerLabel(tag: 0, name: "customColor", text: LocalizedStringResource("Custom Color"))
+    static let emojiPrompt = PickerLabel(
+        tag: 1,
+        name: "emojiPrompt",
+        text: LocalizedStringResource("Type an emoji (Win + .)")
+    )
+
+    static let all: [PickerLabel] = [customColor, emojiPrompt]
+
+    static func named(_ name: String?) -> PickerLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PickerLabel, rhs: PickerLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `PinLayout`. A member's wire tag is its index in `all`.
+struct PinLayout: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var namedCount: Int? { facts.namedCount }
+    var preferredColumns: Int { facts.preferredColumns }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, namedCount: Int?, preferredColumns: Int) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, namedCount: namedCount, preferredColumns: preferredColumns)
+    }
+
+    static let balanced = PinLayout(
+        tag: 0,
+        name: "balanced",
+        title: LocalizedStringResource("Balanced rows"),
+        namedCount: nil,
+        preferredColumns: 0
+    )
+    static let onePerRow = PinLayout(
+        tag: 1,
+        name: "onePerRow",
+        title: LocalizedStringResource("One per row"),
+        namedCount: nil,
+        preferredColumns: 1
+    )
+    static let upToTwo = PinLayout(
+        tag: 2,
+        name: "upToTwo",
+        title: LocalizedStringResource("Up to \(2) per row"),
+        namedCount: 2,
+        preferredColumns: 2
+    )
+    static let upToThree = PinLayout(
+        tag: 3,
+        name: "upToThree",
+        title: LocalizedStringResource("Up to \(3) per row"),
+        namedCount: 3,
+        preferredColumns: 3
+    )
+    static let upToFour = PinLayout(
+        tag: 4,
+        name: "upToFour",
+        title: LocalizedStringResource("Up to \(4) per row"),
+        namedCount: 4,
+        preferredColumns: 4
+    )
+    static let upToFive = PinLayout(
+        tag: 5,
+        name: "upToFive",
+        title: LocalizedStringResource("Up to \(5) per row"),
+        namedCount: 5,
+        preferredColumns: 5
+    )
+    static let upToSix = PinLayout(
+        tag: 6,
+        name: "upToSix",
+        title: LocalizedStringResource("Up to \(6) per row"),
+        namedCount: 6,
+        preferredColumns: 6
+    )
+
+    static let all: [PinLayout] = [balanced, onePerRow, upToTwo, upToThree, upToFour, upToFive, upToSix]
+
+    static func named(_ name: String?) -> PinLayout? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PinLayout, rhs: PinLayout) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let namedCount: Int?
+        let preferredColumns: Int
+
+        init(name: String, title: LocalizedStringResource, namedCount: Int?, preferredColumns: Int) {
+            self.name = name
+            self.title = title
+            self.namedCount = namedCount
+            self.preferredColumns = preferredColumns
+        }
+    }
+}
+
+/// The members of the core's `PortabilityAction`. A member's wire tag is its index in `all`.
+struct PortabilityAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var fileDescription: LocalizedStringResource { facts.fileDescription }
+    var fileExtension: String { facts.fileExtension }
+    var exportFormat: ExportFormat? { facts.exportFormat }
+    var failureMessage: LocalizedStringResource { facts.failureMessage }
+    var progressMessage: LocalizedStringResource { facts.progressMessage }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        fileDescription: LocalizedStringResource,
+        fileExtension: String,
+        exportFormat: ExportFormat?,
+        failureMessage: LocalizedStringResource,
+        progressMessage: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            fileDescription: fileDescription,
+            fileExtension: fileExtension,
+            exportFormat: exportFormat,
+            failureMessage: failureMessage,
+            progressMessage: progressMessage
+        )
+    }
+
+    static let exportBrowserData = PortabilityAction(
+        tag: 0,
+        name: "exportBrowserData",
+        title: LocalizedStringResource("Export Browser Data…"),
+        fileDescription: LocalizedStringResource("Crest Browser Data"),
+        fileExtension: "json",
+        exportFormat: ExportFormat.browserData,
+        failureMessage: LocalizedStringResource("The browser-data file couldn’t be written."),
+        progressMessage: LocalizedStringResource("Preparing browser data…")
+    )
+    static let importBrowserData = PortabilityAction(
+        tag: 1,
+        name: "importBrowserData",
+        title: LocalizedStringResource("Import Browser Data…"),
+        fileDescription: LocalizedStringResource("Crest Browser Data"),
+        fileExtension: "json",
+        exportFormat: nil,
+        failureMessage: LocalizedStringResource("Crest could not import this browser-data file."),
+        progressMessage: LocalizedStringResource("Reading browser data…")
+    )
+    static let exportBookmarks = PortabilityAction(
+        tag: 2,
+        name: "exportBookmarks",
+        title: LocalizedStringResource("Export Bookmarks as HTML…"),
+        fileDescription: LocalizedStringResource("HTML Bookmarks"),
+        fileExtension: "html",
+        exportFormat: ExportFormat.bookmarks,
+        failureMessage: LocalizedStringResource("The bookmarks file couldn’t be written."),
+        progressMessage: LocalizedStringResource("Preparing bookmarks…")
+    )
+
+    static let all: [PortabilityAction] = [exportBrowserData, importBrowserData, exportBookmarks]
+
+    static func named(_ name: String?) -> PortabilityAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PortabilityAction, rhs: PortabilityAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let fileDescription: LocalizedStringResource
+        let fileExtension: String
+        let exportFormat: ExportFormat?
+        let failureMessage: LocalizedStringResource
+        let progressMessage: LocalizedStringResource
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            fileDescription: LocalizedStringResource,
+            fileExtension: String,
+            exportFormat: ExportFormat?,
+            failureMessage: LocalizedStringResource,
+            progressMessage: LocalizedStringResource
+        ) {
+            self.name = name
+            self.title = title
+            self.fileDescription = fileDescription
+            self.fileExtension = fileExtension
+            self.exportFormat = exportFormat
+            self.failureMessage = failureMessage
+            self.progressMessage = progressMessage
+        }
+    }
+}
+
+/// The members of the core's `PracticeAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `perform`.
+struct PracticeAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var touchTitle: LocalizedStringResource { facts.touchTitle }
+    var symbol: String { facts.symbol }
+    var touchSymbol: String { facts.touchSymbol }
+    var isPrimary: Bool { facts.isPrimary }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        touchTitle: LocalizedStringResource,
+        symbol: String,
+        touchSymbol: String,
+        isPrimary: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            touchTitle: touchTitle,
+            symbol: symbol,
+            touchSymbol: touchSymbol,
+            isPrimary: isPrimary
+        )
+    }
+
+    static let pinMail = PracticeAction(
+        tag: 0,
+        name: "pinMail",
+        title: LocalizedStringResource("Pin Gmail"),
+        touchTitle: LocalizedStringResource("Pin Gmail"),
+        symbol: "pin.fill",
+        touchSymbol: "pin.fill",
+        isPrimary: true
+    )
+    static let saveTrail = PracticeAction(
+        tag: 1,
+        name: "saveTrail",
+        title: LocalizedStringResource("Save this tab"),
+        touchTitle: LocalizedStringResource("Save A weekend away"),
+        symbol: "bookmark.fill",
+        touchSymbol: "bookmark",
+        isPrimary: true
+    )
+    static let addFolder = PracticeAction(
+        tag: 2,
+        name: "addFolder",
+        title: LocalizedStringResource("Add folder"),
+        touchTitle: LocalizedStringResource("Add folder"),
+        symbol: "folder.badge.plus",
+        touchSymbol: "folder.badge.plus",
+        isPrimary: false
+    )
+    static let nestFolder = PracticeAction(
+        tag: 3,
+        name: "nestFolder",
+        title: LocalizedStringResource("Nest a folder"),
+        touchTitle: LocalizedStringResource("Nest a folder"),
+        symbol: "folder",
+        touchSymbol: "folder",
+        isPrimary: false
+    )
+    static let clearOtherTabs = PracticeAction(
+        tag: 4,
+        name: "clearOtherTabs",
+        title: LocalizedStringResource("Clear Other Tabs"),
+        touchTitle: LocalizedStringResource("Clear Other Tabs"),
+        symbol: "archivebox",
+        touchSymbol: "archivebox",
+        isPrimary: true
+    )
+    static let splitExampleTabs = PracticeAction(
+        tag: 5,
+        name: "splitExampleTabs",
+        title: LocalizedStringResource("Add Packing list"),
+        touchTitle: LocalizedStringResource("Add Packing list"),
+        symbol: "plus.rectangle.on.rectangle",
+        touchSymbol: "plus.rectangle.on.rectangle",
+        isPrimary: true
+    )
+
+    static let all: [PracticeAction] = [pinMail, saveTrail, addFolder, nestFolder, clearOtherTabs, splitExampleTabs]
+
+    static func named(_ name: String?) -> PracticeAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PracticeAction, rhs: PracticeAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let touchTitle: LocalizedStringResource
+        let symbol: String
+        let touchSymbol: String
+        let isPrimary: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            touchTitle: LocalizedStringResource,
+            symbol: String,
+            touchSymbol: String,
+            isPrimary: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.touchTitle = touchTitle
+            self.symbol = symbol
+            self.touchSymbol = touchSymbol
+            self.isPrimary = isPrimary
+        }
+    }
+}
+
+/// The members of the core's `PracticeDocument`. A member's wire tag is its index in `all`.
+struct PracticeDocument: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String? { facts.symbol }
+    var heading: LocalizedStringResource { facts.heading }
+    var detail: LocalizedStringResource? { facts.detail }
+    var itemSymbol: String? { facts.itemSymbol }
+    var items: [GuideLabel] { facts.items }
+    var showsSplitRearrange: Bool { facts.showsSplitRearrange }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        symbol: String?,
+        heading: LocalizedStringResource,
+        detail: LocalizedStringResource?,
+        itemSymbol: String?,
+        items: [GuideLabel],
+        showsSplitRearrange: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            symbol: symbol,
+            heading: heading,
+            detail: detail,
+            itemSymbol: itemSymbol,
+            items: items,
+            showsSplitRearrange: showsSplitRearrange
+        )
+    }
+
+    static let trail = PracticeDocument(
+        tag: 0,
+        name: "trail",
+        symbol: "mountain.2",
+        heading: LocalizedStringResource("Weekend trail guide"),
+        detail: LocalizedStringResource("Distance: 4.2 miles\nDuration: 2 hours\nRoute: lakeside loop"),
+        itemSymbol: nil,
+        items: [],
+        showsSplitRearrange: false
+    )
+    static let packing = PracticeDocument(
+        tag: 1,
+        name: "packing",
+        symbol: nil,
+        heading: LocalizedStringResource("Packing list"),
+        detail: nil,
+        itemSymbol: "checkmark.circle",
+        items: [GuideLabel.walkingShoes, GuideLabel.waterBottle, GuideLabel.trailMap],
+        showsSplitRearrange: true
+    )
+
+    static let all: [PracticeDocument] = [trail, packing]
+
+    static func named(_ name: String?) -> PracticeDocument? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PracticeDocument, rhs: PracticeDocument) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String?
+        let heading: LocalizedStringResource
+        let detail: LocalizedStringResource?
+        let itemSymbol: String?
+        let items: [GuideLabel]
+        let showsSplitRearrange: Bool
+
+        init(
+            name: String,
+            symbol: String?,
+            heading: LocalizedStringResource,
+            detail: LocalizedStringResource?,
+            itemSymbol: String?,
+            items: [GuideLabel],
+            showsSplitRearrange: Bool
+        ) {
+            self.name = name
+            self.symbol = symbol
+            self.heading = heading
+            self.detail = detail
+            self.itemSymbol = itemSymbol
+            self.items = items
+            self.showsSplitRearrange = showsSplitRearrange
+        }
+    }
+}
+
 /// The members of the core's `PracticeTab`. A member's wire tag is its index in `all`.
 struct PracticeTab: Hashable, Sendable {
     let tag: Int
@@ -20755,11 +33680,20 @@ struct PracticeTab: Hashable, Sendable {
     var url: String { facts.url }
     var placement: TabPlacement { facts.placement }
     var artwork: String { facts.artwork }
+    var document: PracticeDocument { facts.document }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: String, url: String, placement: TabPlacement, artwork: String) {
+    private init(
+        tag: Int,
+        name: String,
+        title: String,
+        url: String,
+        placement: TabPlacement,
+        artwork: String,
+        document: PracticeDocument
+    ) {
         self.tag = tag
-        facts = Facts(name: name, title: title, url: url, placement: placement, artwork: artwork)
+        facts = Facts(name: name, title: title, url: url, placement: placement, artwork: artwork, document: document)
     }
 
     static let calendar = PracticeTab(
@@ -20768,7 +33702,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Calendar",
         url: "https://calendar.google.com",
         placement: TabPlacement.pinned,
-        artwork: "GuideCalendar"
+        artwork: "GuideCalendar",
+        document: PracticeDocument.trail
     )
     static let reading = PracticeTab(
         tag: 1,
@@ -20776,7 +33711,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Wikipedia",
         url: "https://wikipedia.org",
         placement: TabPlacement.saved,
-        artwork: "GuideWikipedia"
+        artwork: "GuideWikipedia",
+        document: PracticeDocument.trail
     )
     static let mail = PracticeTab(
         tag: 2,
@@ -20784,7 +33720,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Gmail",
         url: "https://mail.google.com",
         placement: TabPlacement.current,
-        artwork: "GuideGmail"
+        artwork: "GuideGmail",
+        document: PracticeDocument.trail
     )
     static let trail = PracticeTab(
         tag: 3,
@@ -20792,7 +33729,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "A weekend away",
         url: "https://www.alltrails.com",
         placement: TabPlacement.current,
-        artwork: "GuideAllTrails"
+        artwork: "GuideAllTrails",
+        document: PracticeDocument.trail
     )
     static let packing = PracticeTab(
         tag: 4,
@@ -20800,7 +33738,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Packing list",
         url: "https://todoist.com",
         placement: TabPlacement.current,
-        artwork: "GuideTodoist"
+        artwork: "GuideTodoist",
+        document: PracticeDocument.packing
     )
 
     static let all: [PracticeTab] = [calendar, reading, mail, trail, packing]
@@ -20823,13 +33762,239 @@ struct PracticeTab: Hashable, Sendable {
         let url: String
         let placement: TabPlacement
         let artwork: String
+        let document: PracticeDocument
 
-        init(name: String, title: String, url: String, placement: TabPlacement, artwork: String) {
+        init(
+            name: String,
+            title: String,
+            url: String,
+            placement: TabPlacement,
+            artwork: String,
+            document: PracticeDocument
+        ) {
             self.name = name
             self.title = title
             self.url = url
             self.placement = placement
             self.artwork = artwork
+            self.document = document
+        }
+    }
+}
+
+/// The members of the core's `PromptLabel`. A member's wire tag is its index in `all`.
+struct PromptLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let product = PromptLabel(tag: 0, name: "product", text: LocalizedStringResource("Crest"))
+    static let scriptSource = PromptLabel(tag: 1, name: "scriptSource", text: LocalizedStringResource("%@ says"))
+    static let okay = PromptLabel(tag: 2, name: "okay", text: LocalizedStringResource("OK"))
+    static let cancel = PromptLabel(tag: 3, name: "cancel", text: LocalizedStringResource("Cancel"))
+    static let leavePageQuestion = PromptLabel(
+        tag: 4,
+        name: "leavePageQuestion",
+        text: LocalizedStringResource("Leave this page?")
+    )
+    static let unsavedChanges = PromptLabel(
+        tag: 5,
+        name: "unsavedChanges",
+        text: LocalizedStringResource("Changes you made on %@ may not be saved.")
+    )
+    static let leavePage = PromptLabel(tag: 6, name: "leavePage", text: LocalizedStringResource("Leave Page"))
+    static let stayOnPage = PromptLabel(tag: 7, name: "stayOnPage", text: LocalizedStringResource("Stay on Page"))
+    static let signInSource = PromptLabel(tag: 8, name: "signInSource", text: LocalizedStringResource("Sign in to %@"))
+    static let realm = PromptLabel(tag: 9, name: "realm", text: LocalizedStringResource("Realm: %@"))
+    static let signInKept = PromptLabel(
+        tag: 10,
+        name: "signInKept",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it.")
+    )
+    static let signInNotKept = PromptLabel(
+        tag: 11,
+        name: "signInNotKept",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS.")
+    )
+    static let signInScope = PromptLabel(
+        tag: 12,
+        name: "signInScope",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space.")
+    )
+    static let credentialsRejected = PromptLabel(
+        tag: 13,
+        name: "credentialsRejected",
+        text: LocalizedStringResource("The previous credentials were not accepted.")
+    )
+    static let insecureSignIn = PromptLabel(
+        tag: 14,
+        name: "insecureSignIn",
+        text: LocalizedStringResource("Warning: this connection is not protected by HTTPS.")
+    )
+    static let signIn = PromptLabel(tag: 15, name: "signIn", text: LocalizedStringResource("Sign In"))
+    static let username = PromptLabel(tag: 16, name: "username", text: LocalizedStringResource("Username"))
+    static let password = PromptLabel(tag: 17, name: "password", text: LocalizedStringResource("Password"))
+    static let permissionFrame = PromptLabel(
+        tag: 18,
+        name: "permissionFrame",
+        text: LocalizedStringResource("%@, inside %@")
+    )
+    static let deny = PromptLabel(tag: 19, name: "deny", text: LocalizedStringResource("Deny"))
+    static let allow = PromptLabel(tag: 20, name: "allow", text: LocalizedStringResource("Allow"))
+    static let denyPermission = PromptLabel(
+        tag: 21,
+        name: "denyPermission",
+        text: LocalizedStringResource("Deny %@ %@")
+    )
+    static let allowPermission = PromptLabel(
+        tag: 22,
+        name: "allowPermission",
+        text: LocalizedStringResource("Allow %@ %@")
+    )
+    static let rememberPermission = PromptLabel(
+        tag: 23,
+        name: "rememberPermission",
+        text: LocalizedStringResource("Remember in %@")
+    )
+    static let downloadQuestion = PromptLabel(
+        tag: 24,
+        name: "downloadQuestion",
+        text: LocalizedStringResource("Download “%@”?")
+    )
+    static let keepQuestion = PromptLabel(tag: 25, name: "keepQuestion", text: LocalizedStringResource("Keep “%@”?"))
+    static let download = PromptLabel(tag: 26, name: "download", text: LocalizedStringResource("Download"))
+    static let keepDownload = PromptLabel(tag: 27, name: "keepDownload", text: LocalizedStringResource("Keep Download"))
+    static let downloadSourceAndSpace = PromptLabel(
+        tag: 28,
+        name: "downloadSourceAndSpace",
+        text: LocalizedStringResource("Source: %@ · Space: %@")
+    )
+    static let downloadSpace = PromptLabel(tag: 29, name: "downloadSpace", text: LocalizedStringResource("Space: %@"))
+    static let macQuarantine = PromptLabel(
+        tag: 30,
+        name: "macQuarantine",
+        text: LocalizedStringResource("macOS will quarantine the completed file. Open it only if you trust its source.")
+    )
+    static let windowsMarking = PromptLabel(
+        tag: 31,
+        name: "windowsMarking",
+        text: LocalizedStringResource("Windows marks the finished file as downloaded from the internet. Open it only if you trust its source.")
+    )
+    static let removeExtensionQuestion = PromptLabel(
+        tag: 32,
+        name: "removeExtensionQuestion",
+        text: LocalizedStringResource("Remove Extension?")
+    )
+    static let removeFromSpace = PromptLabel(
+        tag: 33,
+        name: "removeFromSpace",
+        text: LocalizedStringResource("Remove from %@")
+    )
+    static let removedFromGroup = PromptLabel(
+        tag: 34,
+        name: "removedFromGroup",
+        text: LocalizedStringResource("%@ and its data are removed from every Space in this group.")
+    )
+    static let removedFromSpace = PromptLabel(
+        tag: 35,
+        name: "removedFromSpace",
+        text: LocalizedStringResource("%@ and its data are removed from this Space only.")
+    )
+    static let externalApplicationQuestion = PromptLabel(
+        tag: 36,
+        name: "externalApplicationQuestion",
+        text: LocalizedStringResource("Open this “%@” link in another app?")
+    )
+    static let externalApplicationDestination = PromptLabel(
+        tag: 37,
+        name: "externalApplicationDestination",
+        text: LocalizedStringResource("%@ wants to leave Crest and open %@.")
+    )
+    static let externalApplicationScope = PromptLabel(
+        tag: 38,
+        name: "externalApplicationScope",
+        text: LocalizedStringResource("%@ The choice belongs only to the %@ Space and can be changed in Settings > Site Permissions.")
+    )
+    static let openExternalApplication = PromptLabel(
+        tag: 39,
+        name: "openExternalApplication",
+        text: LocalizedStringResource("Open")
+    )
+    static let rememberExternalApplication = PromptLabel(
+        tag: 40,
+        name: "rememberExternalApplication",
+        text: LocalizedStringResource("Always Allow in %@")
+    )
+
+    static let all: [PromptLabel] = [
+        product,
+        scriptSource,
+        okay,
+        cancel,
+        leavePageQuestion,
+        unsavedChanges,
+        leavePage,
+        stayOnPage,
+        signInSource,
+        realm,
+        signInKept,
+        signInNotKept,
+        signInScope,
+        credentialsRejected,
+        insecureSignIn,
+        signIn,
+        username,
+        password,
+        permissionFrame,
+        deny,
+        allow,
+        denyPermission,
+        allowPermission,
+        rememberPermission,
+        downloadQuestion,
+        keepQuestion,
+        download,
+        keepDownload,
+        downloadSourceAndSpace,
+        downloadSpace,
+        macQuarantine,
+        windowsMarking,
+        removeExtensionQuestion,
+        removeFromSpace,
+        removedFromGroup,
+        removedFromSpace,
+        externalApplicationQuestion,
+        externalApplicationDestination,
+        externalApplicationScope,
+        openExternalApplication,
+        rememberExternalApplication
+    ]
+
+    static func named(_ name: String?) -> PromptLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PromptLabel, rhs: PromptLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -20901,6 +34066,176 @@ struct QuickWindowArchivePolicy: Hashable, Sendable {
             self.name = name
             self.title = title
             self.lifetime = lifetime
+        }
+    }
+}
+
+/// The members of the core's `ReaderModeState`. A member's wire tag is its index in `all`.
+struct ReaderModeState: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var canToggle: Bool { facts.canToggle }
+    var isActive: Bool { facts.isActive }
+    var actionTitle: LocalizedStringResource { facts.actionTitle }
+    var symbol: String { facts.symbol }
+    var siteControlsTitle: LocalizedStringResource { facts.siteControlsTitle }
+    var siteControlsStatus: LocalizedStringResource { facts.siteControlsStatus }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        canToggle: Bool,
+        isActive: Bool,
+        actionTitle: LocalizedStringResource,
+        symbol: String,
+        siteControlsTitle: LocalizedStringResource,
+        siteControlsStatus: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            canToggle: canToggle,
+            isActive: isActive,
+            actionTitle: actionTitle,
+            symbol: symbol,
+            siteControlsTitle: siteControlsTitle,
+            siteControlsStatus: siteControlsStatus
+        )
+    }
+
+    static let unavailable = ReaderModeState(
+        tag: 0,
+        name: "unavailable",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let checking = ReaderModeState(
+        tag: 1,
+        name: "checking",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let available = ReaderModeState(
+        tag: 2,
+        name: "available",
+        canToggle: true,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let activating = ReaderModeState(
+        tag: 3,
+        name: "activating",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let active = ReaderModeState(
+        tag: 4,
+        name: "active",
+        canToggle: true,
+        isActive: true,
+        actionTitle: LocalizedStringResource("Hide Reader"),
+        symbol: "doc.plaintext.fill",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("On")
+    )
+
+    static let all: [ReaderModeState] = [unavailable, checking, available, activating, active]
+
+    static func named(_ name: String?) -> ReaderModeState? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ReaderModeState, rhs: ReaderModeState) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let canToggle: Bool
+        let isActive: Bool
+        let actionTitle: LocalizedStringResource
+        let symbol: String
+        let siteControlsTitle: LocalizedStringResource
+        let siteControlsStatus: LocalizedStringResource
+
+        init(
+            name: String,
+            canToggle: Bool,
+            isActive: Bool,
+            actionTitle: LocalizedStringResource,
+            symbol: String,
+            siteControlsTitle: LocalizedStringResource,
+            siteControlsStatus: LocalizedStringResource
+        ) {
+            self.name = name
+            self.canToggle = canToggle
+            self.isActive = isActive
+            self.actionTitle = actionTitle
+            self.symbol = symbol
+            self.siteControlsTitle = siteControlsTitle
+            self.siteControlsStatus = siteControlsStatus
+        }
+    }
+}
+
+/// The members of the core's `RecentTabLabel`. A member's wire tag is its index in `all`.
+struct RecentTabLabel: Hashable, Sendable {
+    static let position = "%@, %lld of %lld"
+    static let spacePosition = "%@, %@, %lld of %lld"
+
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let panel = RecentTabLabel(tag: 0, name: "panel", text: LocalizedStringResource("Recent tabs"))
+
+    static let all: [RecentTabLabel] = [panel]
+
+    static func named(_ name: String?) -> RecentTabLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: RecentTabLabel, rhs: RecentTabLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -22092,54 +35427,3733 @@ struct SearchProviderSpaceTrigger: Hashable, Sendable {
     }
 }
 
-/// The members of the core's `SetupEntry`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `opensGuide`.
-struct SetupEntry: Hashable, Sendable {
+/// The members of the core's `SelectedTabStyle`. A member's wire tag is its index in `all`.
+struct SelectedTabStyle: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
-    var firstStep: SetupStep { facts.firstStep }
-    var isGuided: Bool { facts.isGuided }
-    var startsManualSetupOver: Bool { facts.startsManualSetupOver }
+    var title: LocalizedStringResource { facts.title }
+    var liesOnPaper: Bool { facts.liesOnPaper }
     private let facts: Facts
 
-    private init(tag: Int, name: String, firstStep: SetupStep, isGuided: Bool, startsManualSetupOver: Bool) {
+    private init(tag: Int, name: String, title: LocalizedStringResource, liesOnPaper: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, liesOnPaper: liesOnPaper)
+    }
+
+    static let white = SelectedTabStyle(
+        tag: 0,
+        name: "white",
+        title: LocalizedStringResource("White"),
+        liesOnPaper: true
+    )
+    static let material = SelectedTabStyle(
+        tag: 1,
+        name: "material",
+        title: LocalizedStringResource("Material"),
+        liesOnPaper: false
+    )
+
+    static let all: [SelectedTabStyle] = [white, material]
+
+    static func named(_ name: String?) -> SelectedTabStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SelectedTabStyle, rhs: SelectedTabStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let liesOnPaper: Bool
+
+        init(name: String, title: LocalizedStringResource, liesOnPaper: Bool) {
+            self.name = name
+            self.title = title
+            self.liesOnPaper = liesOnPaper
+        }
+    }
+}
+
+/// The members of the core's `SelectionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct SelectionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let copyLinks = SelectionMenuAction(
+        tag: 0,
+        name: "copyLinks",
+        label: MenuLabel.copyLinkURLs,
+        symbol: "link",
+        isDestructive: false
+    )
+    static let unpin = SelectionMenuAction(
+        tag: 1,
+        name: "unpin",
+        label: MenuLabel.unpinTabs,
+        symbol: "pin.slash",
+        isDestructive: false
+    )
+    static let pin = SelectionMenuAction(
+        tag: 2,
+        name: "pin",
+        label: MenuLabel.pinTabs,
+        symbol: "pin",
+        isDestructive: false
+    )
+    static let unsave = SelectionMenuAction(
+        tag: 3,
+        name: "unsave",
+        label: MenuLabel.unsaveTabs,
+        symbol: "bookmark.slash",
+        isDestructive: false
+    )
+    static let save = SelectionMenuAction(
+        tag: 4,
+        name: "save",
+        label: MenuLabel.saveTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = SelectionMenuAction(
+        tag: 5,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let moveToSavedTabs = SelectionMenuAction(
+        tag: 6,
+        name: "moveToSavedTabs",
+        label: MenuLabel.moveToSavedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let newGroup = SelectionMenuAction(
+        tag: 7,
+        name: "newGroup",
+        label: MenuLabel.newGroup,
+        symbol: "rectangle.stack.badge.plus",
+        isDestructive: false
+    )
+    static let newCurrentTabsFolder = SelectionMenuAction(
+        tag: 8,
+        name: "newCurrentTabsFolder",
+        label: MenuLabel.newCurrentTabsFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let newSavedFolder = SelectionMenuAction(
+        tag: 9,
+        name: "newSavedFolder",
+        label: MenuLabel.newSavedFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let saveToSavedTabs = SelectionMenuAction(
+        tag: 10,
+        name: "saveToSavedTabs",
+        label: MenuLabel.savedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let combineInSplitView = SelectionMenuAction(
+        tag: 11,
+        name: "combineInSplitView",
+        label: MenuLabel.combineInSplitView,
+        symbol: "rectangle.split.2x1",
+        isDestructive: false
+    )
+    static let separateSplits = SelectionMenuAction(
+        tag: 12,
+        name: "separateSplits",
+        label: MenuLabel.separateSelectedSplits,
+        symbol: "rectangle.split.2x1.slash",
+        isDestructive: false
+    )
+    static let keepPagesLoaded = SelectionMenuAction(
+        tag: 13,
+        name: "keepPagesLoaded",
+        label: MenuLabel.keepPagesLoaded,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let stopKeepingPagesLoaded = SelectionMenuAction(
+        tag: 14,
+        name: "stopKeepingPagesLoaded",
+        label: MenuLabel.stopKeepingPagesLoaded,
+        symbol: "lock.open",
+        isDestructive: false
+    )
+    static let duplicate = SelectionMenuAction(
+        tag: 15,
+        name: "duplicate",
+        label: MenuLabel.duplicateTabs,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let unload = SelectionMenuAction(
+        tag: 16,
+        name: "unload",
+        label: MenuLabel.unloadPages,
+        symbol: "minus",
+        isDestructive: false
+    )
+    static let archive = SelectionMenuAction(
+        tag: 17,
+        name: "archive",
+        label: MenuLabel.archiveSelectedTabs,
+        symbol: "archivebox",
+        isDestructive: false
+    )
+    static let delete = SelectionMenuAction(
+        tag: 18,
+        name: "delete",
+        label: MenuLabel.deleteTabs,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let selectAllTabs = SelectionMenuAction(
+        tag: 19,
+        name: "selectAllTabs",
+        label: MenuLabel.selectAllTabs,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let selectAllItems = SelectionMenuAction(
+        tag: 20,
+        name: "selectAllItems",
+        label: MenuLabel.selectAllItems,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let deselectAll = SelectionMenuAction(
+        tag: 21,
+        name: "deselectAll",
+        label: MenuLabel.deselectAll,
+        symbol: "xmark.circle",
+        isDestructive: false
+    )
+
+    static let all: [SelectionMenuAction] = [
+        copyLinks,
+        unpin,
+        pin,
+        unsave,
+        save,
+        moveToCurrentTabs,
+        moveToSavedTabs,
+        newGroup,
+        newCurrentTabsFolder,
+        newSavedFolder,
+        saveToSavedTabs,
+        combineInSplitView,
+        separateSplits,
+        keepPagesLoaded,
+        stopKeepingPagesLoaded,
+        duplicate,
+        unload,
+        archive,
+        delete,
+        selectAllTabs,
+        selectAllItems,
+        deselectAll
+    ]
+
+    static func named(_ name: String?) -> SelectionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SelectionMenuAction, rhs: SelectionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `SettingsClearingOutcome`. A member's wire tag is its index in `all`.
+struct SettingsClearingOutcome: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    var symbol: String { facts.symbol }
+    var isComplete: Bool { facts.isComplete }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource, symbol: String, isComplete: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, text: text, symbol: symbol, isComplete: isComplete)
+    }
+
+    static let cleared = SettingsClearingOutcome(
+        tag: 0,
+        name: "cleared",
+        text: LocalizedStringResource("Cleared"),
+        symbol: "checkmark",
+        isComplete: true
+    )
+    static let incomplete = SettingsClearingOutcome(
+        tag: 1,
+        name: "incomplete",
+        text: LocalizedStringResource("Couldn’t clear everything"),
+        symbol: "exclamationmark.triangle",
+        isComplete: false
+    )
+
+    static let all: [SettingsClearingOutcome] = [cleared, incomplete]
+
+    static func named(_ name: String?) -> SettingsClearingOutcome? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsClearingOutcome, rhs: SettingsClearingOutcome) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+        let symbol: String
+        let isComplete: Bool
+
+        init(name: String, text: LocalizedStringResource, symbol: String, isComplete: Bool) {
+            self.name = name
+            self.text = text
+            self.symbol = symbol
+            self.isComplete = isComplete
+        }
+    }
+}
+
+/// The members of the core's `SettingsDestination`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`.
+struct SettingsDestination: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    var formAccessibilityIdentifier: String { facts.formAccessibilityIdentifier }
+    var title: LocalizedStringResource { facts.title }
+    var navigationTitle: LocalizedStringResource { facts.navigationTitle }
+    var subtitle: LocalizedStringResource { facts.subtitle }
+    var searchTerms: LocalizedStringResource { facts.searchTerms }
+    var symbol: String { facts.symbol }
+    var color: BrandColor { facts.color }
+    var placement: SettingsSidebarPlacement { facts.placement }
+    var parent: SettingsDestination? { facts.parent }
+    var requiredCapability: EngineCapability? { facts.requiredCapability }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        accessibilityIdentifier: String,
+        formAccessibilityIdentifier: String,
+        title: LocalizedStringResource,
+        navigationTitle: LocalizedStringResource,
+        subtitle: LocalizedStringResource,
+        searchTerms: LocalizedStringResource,
+        symbol: String,
+        color: BrandColor,
+        placement: SettingsSidebarPlacement,
+        parent: SettingsDestination?,
+        requiredCapability: EngineCapability?
+    ) {
         self.tag = tag
         facts = Facts(
             name: name,
-            firstStep: firstStep,
-            isGuided: isGuided,
-            startsManualSetupOver: startsManualSetupOver
+            accessibilityIdentifier: accessibilityIdentifier,
+            formAccessibilityIdentifier: formAccessibilityIdentifier,
+            title: title,
+            navigationTitle: navigationTitle,
+            subtitle: subtitle,
+            searchTerms: searchTerms,
+            symbol: symbol,
+            color: color,
+            placement: placement,
+            parent: parent,
+            requiredCapability: requiredCapability
         )
     }
 
-    static let firstRun = SetupEntry(
+    static let general = SettingsDestination(
         tag: 0,
-        name: "firstRun",
-        firstStep: SetupStep.welcome,
-        isGuided: true,
-        startsManualSetupOver: false
+        name: "general",
+        accessibilityIdentifier: "settings-general",
+        formAccessibilityIdentifier: "settings-form-general",
+        title: LocalizedStringResource("General"),
+        navigationTitle: LocalizedStringResource("General"),
+        subtitle: LocalizedStringResource("Browsing and startup"),
+        searchTerms: LocalizedStringResource("browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar"),
+        symbol: "gearshape.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
     )
-    static let importBrowser = SetupEntry(
+    static let tabs = SettingsDestination(
         tag: 1,
-        name: "importBrowser",
-        firstStep: SetupStep.importBrowser,
-        isGuided: false,
-        startsManualSetupOver: false
+        name: "tabs",
+        accessibilityIdentifier: "settings-tabs",
+        formAccessibilityIdentifier: "settings-form-tabs",
+        title: LocalizedStringResource("Tabs"),
+        navigationTitle: LocalizedStringResource("Tabs"),
+        subtitle: LocalizedStringResource("New, pinned and saved tabs"),
+        searchTerms: LocalizedStringResource("focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards"),
+        symbol: "square.fill.on.square.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
     )
-    static let manualSetup = SetupEntry(
+    static let search = SettingsDestination(
         tag: 2,
-        name: "manualSetup",
-        firstStep: SetupStep.manualSetup,
-        isGuided: false,
-        startsManualSetupOver: false
+        name: "search",
+        accessibilityIdentifier: "settings-search",
+        formAccessibilityIdentifier: "settings-form-search",
+        title: LocalizedStringResource("Search"),
+        navigationTitle: LocalizedStringResource("Search"),
+        subtitle: LocalizedStringResource("Search engine, command palette and site searches"),
+        searchTerms: LocalizedStringResource("search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons"),
+        symbol: "magnifyingglass",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
     )
-    static let rerun = SetupEntry(
+    static let lookAndFeel = SettingsDestination(
         tag: 3,
-        name: "rerun",
-        firstStep: SetupStep.welcome,
-        isGuided: true,
-        startsManualSetupOver: true
+        name: "lookAndFeel",
+        accessibilityIdentifier: "settings-lookAndFeel",
+        formAccessibilityIdentifier: "settings-form-lookAndFeel",
+        title: LocalizedStringResource("Appearance"),
+        navigationTitle: LocalizedStringResource("Appearance"),
+        subtitle: LocalizedStringResource("Window, tabs, zoom and motion"),
+        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic"),
+        symbol: "paintpalette.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
     )
+    static let links = SettingsDestination(
+        tag: 4,
+        name: "links",
+        accessibilityIdentifier: "settings-links",
+        formAccessibilityIdentifier: "settings-form-links",
+        title: LocalizedStringResource("Links"),
+        navigationTitle: LocalizedStringResource("Links"),
+        subtitle: LocalizedStringResource("Quick Window and Peek"),
+        searchTerms: LocalizedStringResource("external apps Quick Window Peek pinned saved routing open"),
+        symbol: "link",
+        color: BrandColor(red: 0.5529411764705883, green: 0.7490196078431373, blue: 0.6039215686274509, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let engines = SettingsDestination(
+        tag: 5,
+        name: "engines",
+        accessibilityIdentifier: "settings-engines",
+        formAccessibilityIdentifier: "settings-form-engines",
+        title: LocalizedStringResource("Engines"),
+        navigationTitle: LocalizedStringResource("Engines"),
+        subtitle: LocalizedStringResource("Default engine and website rules"),
+        searchTerms: LocalizedStringResource("Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility"),
+        symbol: "cpu.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let shortcuts = SettingsDestination(
+        tag: 6,
+        name: "shortcuts",
+        accessibilityIdentifier: "settings-shortcuts",
+        formAccessibilityIdentifier: "settings-form-shortcuts",
+        title: LocalizedStringResource("Shortcuts"),
+        navigationTitle: LocalizedStringResource("Shortcuts"),
+        subtitle: LocalizedStringResource("Keyboard commands"),
+        searchTerms: LocalizedStringResource("keyboard keys commands rebind remap hotkeys navigation tabs Spaces page"),
+        symbol: "keyboard.fill",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let spaces = SettingsDestination(
+        tag: 7,
+        name: "spaces",
+        accessibilityIdentifier: "settings-spaces",
+        formAccessibilityIdentifier: "settings-form-spaces",
+        title: LocalizedStringResource("Spaces"),
+        navigationTitle: LocalizedStringResource("Spaces"),
+        subtitle: LocalizedStringResource("Profiles and appearance"),
+        searchTerms: LocalizedStringResource("profile name identity icon color appearance theme search cleanup isolation reorder browsing archive independence folder intensity text color light dark automatic preview"),
+        symbol: "square.grid.2x2.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.spacePage,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let sync = SettingsDestination(
+        tag: 8,
+        name: "sync",
+        accessibilityIdentifier: "settings-sync",
+        formAccessibilityIdentifier: "settings-form-sync",
+        title: LocalizedStringResource("Sync"),
+        navigationTitle: LocalizedStringResource("Sync"),
+        subtitle: LocalizedStringResource("iCloud setup and status"),
+        searchTerms: LocalizedStringResource("iCloud CloudKit account upload download conflict status monitor diagnostics pending records"),
+        symbol: "arrow.triangle.2.circlepath.icloud.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let privacy = SettingsDestination(
+        tag: 9,
+        name: "privacy",
+        accessibilityIdentifier: "settings-privacy",
+        formAccessibilityIdentifier: "settings-form-privacy",
+        title: LocalizedStringResource("Privacy & Permissions"),
+        navigationTitle: LocalizedStringResource("Privacy"),
+        subtitle: LocalizedStringResource("Site access and data"),
+        searchTerms: LocalizedStringResource("camera microphone site access history cookies data website cache clear browsing"),
+        symbol: "hand.raised.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let adBlocking = SettingsDestination(
+        tag: 10,
+        name: "adBlocking",
+        accessibilityIdentifier: "settings-adBlocking",
+        formAccessibilityIdentifier: "settings-form-adBlocking",
+        title: LocalizedStringResource("Ad Blocking"),
+        navigationTitle: LocalizedStringResource("Ad Blocking"),
+        subtitle: LocalizedStringResource("Filter lists, your rules and sites"),
+        searchTerms: LocalizedStringResource("ads trackers content blocking filter lists subscribe EasyList uBlock AdGuard my filters custom rules block element cookie notices strict balanced"),
+        symbol: "shield.fill",
+        color: BrandColor(red: 0.5529411764705883, green: 0.7490196078431373, blue: 0.6039215686274509, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: EngineCapability.contentBlocking
+    )
+    static let passwords = SettingsDestination(
+        tag: 11,
+        name: "passwords",
+        accessibilityIdentifier: "settings-passwords",
+        formAccessibilityIdentifier: "settings-form-passwords",
+        title: LocalizedStringResource("Autofill"),
+        navigationTitle: LocalizedStringResource("Autofill"),
+        subtitle: LocalizedStringResource("Passwords, codes, addresses and cards"),
+        searchTerms: LocalizedStringResource("passwords credentials autofill iCloud Keychain passkeys synchronization one-time codes authenticator two-factor addresses payment cards credit"),
+        symbol: "key.fill",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let extensions = SettingsDestination(
+        tag: 12,
+        name: "extensions",
+        accessibilityIdentifier: "settings-extensions",
+        formAccessibilityIdentifier: "settings-form-extensions",
+        title: LocalizedStringResource("Extensions"),
+        navigationTitle: LocalizedStringResource("Extensions"),
+        subtitle: LocalizedStringResource("Space extensions and permissions"),
+        searchTerms: LocalizedStringResource("extensions permissions Chromium Chrome Web Store install copies Spaces"),
+        symbol: "puzzlepiece.extension.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.spacePage,
+        parent: nil,
+        requiredCapability: EngineCapability.extensions
+    )
+    static let agents = SettingsDestination(
+        tag: 13,
+        name: "agents",
+        accessibilityIdentifier: "settings-agents",
+        formAccessibilityIdentifier: "settings-form-agents",
+        title: LocalizedStringResource("Agents"),
+        navigationTitle: LocalizedStringResource("Agents"),
+        subtitle: LocalizedStringResource("Coding agents and scripts"),
+        searchTerms: LocalizedStringResource("agents AI MCP model context protocol coding agents scripts automation Claude Codex Cursor command line terminal"),
+        symbol: "sparkles",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let advanced = SettingsDestination(
+        tag: 14,
+        name: "advanced",
+        accessibilityIdentifier: "settings-advanced",
+        formAccessibilityIdentifier: "settings-form-advanced",
+        title: LocalizedStringResource("Advanced"),
+        navigationTitle: LocalizedStringResource("Advanced"),
+        subtitle: LocalizedStringResource("Import, export, and runtime"),
+        searchTerms: LocalizedStringResource("import export backup portability data records"),
+        symbol: "switch.2",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let featureFlags = SettingsDestination(
+        tag: 15,
+        name: "featureFlags",
+        accessibilityIdentifier: "settings-featureFlags",
+        formAccessibilityIdentifier: "settings-form-featureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        navigationTitle: LocalizedStringResource("Feature Flags"),
+        subtitle: LocalizedStringResource("Engine experiments"),
+        searchTerms: LocalizedStringResource("WebKit Chromium experimental preview testable developer stable runtime flags features"),
+        symbol: "flag.2.crossed.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.subpage,
+        parent: SettingsDestination.advanced,
+        requiredCapability: EngineCapability.featureFlags
+    )
+    static let about = SettingsDestination(
+        tag: 16,
+        name: "about",
+        accessibilityIdentifier: "settings-about",
+        formAccessibilityIdentifier: "settings-form-about",
+        title: LocalizedStringResource("About"),
+        navigationTitle: LocalizedStringResource("About"),
+        subtitle: LocalizedStringResource("Version, updates, and support"),
+        searchTerms: LocalizedStringResource("version build updates changelog what's new feedback Reddit GitHub issues roadmap support community"),
+        symbol: "info.circle.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let moreCustomization = SettingsDestination(
+        tag: 17,
+        name: "moreCustomization",
+        accessibilityIdentifier: "settings-moreCustomization",
+        formAccessibilityIdentifier: "settings-form-moreCustomization",
+        title: LocalizedStringResource("More Customization"),
+        navigationTitle: LocalizedStringResource("More Customization"),
+        subtitle: LocalizedStringResource("Fills, borders and highlights"),
+        searchTerms: LocalizedStringResource("fine tune window border material color dim sidebar hover area stretch pins color borders accent outline selected tab opacity tint glow hover fill address field folder group highlights"),
+        symbol: "slider.horizontal.3",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.subpage,
+        parent: SettingsDestination.lookAndFeel,
+        requiredCapability: nil
+    )
+
+    static let all: [SettingsDestination] = [
+        general,
+        tabs,
+        search,
+        lookAndFeel,
+        links,
+        engines,
+        shortcuts,
+        spaces,
+        sync,
+        privacy,
+        adBlocking,
+        passwords,
+        extensions,
+        agents,
+        advanced,
+        featureFlags,
+        about,
+        moreCustomization
+    ]
+
+    static func named(_ name: String?) -> SettingsDestination? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsDestination, rhs: SettingsDestination) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let accessibilityIdentifier: String
+        let formAccessibilityIdentifier: String
+        let title: LocalizedStringResource
+        let navigationTitle: LocalizedStringResource
+        let subtitle: LocalizedStringResource
+        let searchTerms: LocalizedStringResource
+        let symbol: String
+        let color: BrandColor
+        let placement: SettingsSidebarPlacement
+        let parent: SettingsDestination?
+        let requiredCapability: EngineCapability?
+
+        init(
+            name: String,
+            accessibilityIdentifier: String,
+            formAccessibilityIdentifier: String,
+            title: LocalizedStringResource,
+            navigationTitle: LocalizedStringResource,
+            subtitle: LocalizedStringResource,
+            searchTerms: LocalizedStringResource,
+            symbol: String,
+            color: BrandColor,
+            placement: SettingsSidebarPlacement,
+            parent: SettingsDestination?,
+            requiredCapability: EngineCapability?
+        ) {
+            self.name = name
+            self.accessibilityIdentifier = accessibilityIdentifier
+            self.formAccessibilityIdentifier = formAccessibilityIdentifier
+            self.title = title
+            self.navigationTitle = navigationTitle
+            self.subtitle = subtitle
+            self.searchTerms = searchTerms
+            self.symbol = symbol
+            self.color = color
+            self.placement = placement
+            self.parent = parent
+            self.requiredCapability = requiredCapability
+        }
+    }
+}
+
+/// The members of the core's `SettingsFootnote`. A member's wire tag is its index in `all`.
+struct SettingsFootnote: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let spellingAppliesAfterRestart = SettingsFootnote(
+        tag: 0,
+        name: "spellingAppliesAfterRestart",
+        text: LocalizedStringResource("Spelling changes apply after Crest restarts.")
+    )
+    static let localPages = SettingsFootnote(
+        tag: 1,
+        name: "localPages",
+        text: LocalizedStringResource("Local pages are localhost, private network addresses, .local, .test and files.")
+    )
+    static let translationLanguagesInSystemSettings = SettingsFootnote(
+        tag: 2,
+        name: "translationLanguagesInSystemSettings",
+        text: LocalizedStringResource("Add languages in System Settings › General › Language & Region.")
+    )
+    static let translationLanguagesInTranslateApp = SettingsFootnote(
+        tag: 3,
+        name: "translationLanguagesInTranslateApp",
+        text: LocalizedStringResource("Download languages in the Translate app.")
+    )
+    static let peekClicksAndDrags = SettingsFootnote(
+        tag: 4,
+        name: "peekClicksAndDrags",
+        text: LocalizedStringResource("Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself.")
+    )
+    static let peekClicks = SettingsFootnote(
+        tag: 5,
+        name: "peekClicks",
+        text: LocalizedStringResource("Command-click opens a new tab, or Option-click when Command opens Peek.")
+    )
+    static let peekClicksWithCtrl = SettingsFootnote(
+        tag: 6,
+        name: "peekClicksWithCtrl",
+        text: LocalizedStringResource("Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek.")
+    )
+    static let linkRoutes = SettingsFootnote(
+        tag: 7,
+        name: "linkRoutes",
+        text: LocalizedStringResource("Routes apply to links from other apps. The first matching route wins.")
+    )
+    static let redditIsPublic = SettingsFootnote(
+        tag: 8,
+        name: "redditIsPublic",
+        text: LocalizedStringResource("Reddit is public. Leave out private details.")
+    )
+    static let dataPortabilityExclusions = SettingsFootnote(
+        tag: 9,
+        name: "dataPortabilityExclusions",
+        text: LocalizedStringResource("Exports never include passwords, cookies, website data or extensions.")
+    )
+    static let defaultSearchPerDevice = SettingsFootnote(
+        tag: 10,
+        name: "defaultSearchPerDevice",
+        text: LocalizedStringResource("Each device keeps its own default search. Search suggestions send what you type to the search engine.")
+    )
+    static let dragsPaletteSections = SettingsFootnote(
+        tag: 11,
+        name: "dragsPaletteSections",
+        text: LocalizedStringResource("Drag to change the order.")
+    )
+    static let movesPaletteSectionsWithArrows = SettingsFootnote(
+        tag: 12,
+        name: "movesPaletteSectionsWithArrows",
+        text: LocalizedStringResource("Use the arrows to change the order.")
+    )
+    static let learnedChoicesStay = SettingsFootnote(
+        tag: 13,
+        name: "learnedChoicesStay",
+        text: LocalizedStringResource("Learned choices stay on this device.")
+    )
+    static let customFilterListsSubscribe = SettingsFootnote(
+        tag: 14,
+        name: "customFilterListsSubscribe",
+        text: LocalizedStringResource("Subscribe to any list by its address. It updates with the built-in lists.")
+    )
+    static let customFiltersWithBlockElement = SettingsFootnote(
+        tag: 15,
+        name: "customFiltersWithBlockElement",
+        text: LocalizedStringResource("One rule per line, as filter lists write them. Block Element adds its rules here.")
+    )
+    static let customFiltersPlain = SettingsFootnote(
+        tag: 16,
+        name: "customFiltersPlain",
+        text: LocalizedStringResource("One rule per line, as filter lists write them.")
+    )
+    static let blockingSitesFromPageMenu = SettingsFootnote(
+        tag: 17,
+        name: "blockingSitesFromPageMenu",
+        text: LocalizedStringResource("Turn blocking off for a site from its page menu. Ad blocking settings stay on this device.")
+    )
+    static let blockingSitesFromSiteControls = SettingsFootnote(
+        tag: 18,
+        name: "blockingSitesFromSiteControls",
+        text: LocalizedStringResource("Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device.")
+    )
+    static let superCopy = SettingsFootnote(
+        tag: 19,
+        name: "superCopy",
+        text: LocalizedStringResource("With Super Copy, copying or sharing a link leaves out its trackers, using AdGuard's URL Tracking filter. Copying the selected address keeps everything.")
+    )
+    static let lookAndFeelStaysOnDevice = SettingsFootnote(
+        tag: 20,
+        name: "lookAndFeelStaysOnDevice",
+        text: LocalizedStringResource("Applies to every Space on this device. Doesn’t sync.")
+    )
+    static let searchSuggestionsSendTyping = SettingsFootnote(
+        tag: 21,
+        name: "searchSuggestionsSendTyping",
+        text: LocalizedStringResource("Search suggestions send what you type to the search engine.")
+    )
+    static let downloadRecordsStay = SettingsFootnote(
+        tag: 22,
+        name: "downloadRecordsStay",
+        text: LocalizedStringResource("Removing download records doesn’t delete the files.")
+    )
+    static let locksInBackground = SettingsFootnote(
+        tag: 23,
+        name: "locksInBackground",
+        text: LocalizedStringResource("Locks again when Crest goes to the background.")
+    )
+    static let eachSpaceKeepsPrivacy = SettingsFootnote(
+        tag: 24,
+        name: "eachSpaceKeepsPrivacy",
+        text: LocalizedStringResource("Each Space keeps its own history and site permissions.")
+    )
+
+    static let all: [SettingsFootnote] = [
+        spellingAppliesAfterRestart,
+        localPages,
+        translationLanguagesInSystemSettings,
+        translationLanguagesInTranslateApp,
+        peekClicksAndDrags,
+        peekClicks,
+        peekClicksWithCtrl,
+        linkRoutes,
+        redditIsPublic,
+        dataPortabilityExclusions,
+        defaultSearchPerDevice,
+        dragsPaletteSections,
+        movesPaletteSectionsWithArrows,
+        learnedChoicesStay,
+        customFilterListsSubscribe,
+        customFiltersWithBlockElement,
+        customFiltersPlain,
+        blockingSitesFromPageMenu,
+        blockingSitesFromSiteControls,
+        superCopy,
+        lookAndFeelStaysOnDevice,
+        searchSuggestionsSendTyping,
+        downloadRecordsStay,
+        locksInBackground,
+        eachSpaceKeepsPrivacy
+    ]
+
+    static func named(_ name: String?) -> SettingsFootnote? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsFootnote, rhs: SettingsFootnote) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SettingsItem`. A member's wire tag is its index in `all`.
+struct SettingsItem: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var subtitle: LocalizedStringResource? { facts.subtitle }
+    var accessibilityIdentifier: String? { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource?,
+        accessibilityIdentifier: String?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, subtitle: subtitle, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let defaultBrowser = SettingsItem(
+        tag: 0,
+        name: "defaultBrowser",
+        title: LocalizedStringResource("Default browser"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let startupBehavior = SettingsItem(
+        tag: 1,
+        name: "startupBehavior",
+        title: LocalizedStringResource("When Crest opens"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let startsOnNewTab = SettingsItem(
+        tag: 2,
+        name: "startsOnNewTab",
+        title: LocalizedStringResource("Start on new tab"),
+        subtitle: nil,
+        accessibilityIdentifier: "start-on-new-tab"
+    )
+    static let defaultSpace = SettingsItem(
+        tag: 3,
+        name: "defaultSpace",
+        title: LocalizedStringResource("Default Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-space-picker"
+    )
+    static let allowsFloatingSidebar = SettingsItem(
+        tag: 4,
+        name: "allowsFloatingSidebar",
+        title: LocalizedStringResource("Allow floating sidebar"),
+        subtitle: nil,
+        accessibilityIdentifier: "allow-floating-sidebar"
+    )
+    static let offersTranslation = SettingsItem(
+        tag: 5,
+        name: "offersTranslation",
+        title: LocalizedStringResource("Offer to translate pages"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let automaticallyTranslates = SettingsItem(
+        tag: 6,
+        name: "automaticallyTranslates",
+        title: LocalizedStringResource("Translate automatically"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-translation-toggle"
+    )
+    static let translationLanguages = SettingsItem(
+        tag: 7,
+        name: "translationLanguages",
+        title: LocalizedStringResource("Translate automatically from"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let checksSpelling = SettingsItem(
+        tag: 8,
+        name: "checksSpelling",
+        title: LocalizedStringResource("Check spelling"),
+        subtitle: nil,
+        accessibilityIdentifier: "continuous-spell-checking-toggle"
+    )
+    static let pictureInPicturePreview = SettingsItem(
+        tag: 9,
+        name: "pictureInPicturePreview",
+        title: LocalizedStringResource("Picture in Picture preview"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsPictureInPictureBorder = SettingsItem(
+        tag: 10,
+        name: "showsPictureInPictureBorder",
+        title: LocalizedStringResource("Show border"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-window-border"
+    )
+    static let usesSquarePictureInPictureCorners = SettingsItem(
+        tag: 11,
+        name: "usesSquarePictureInPictureCorners",
+        title: LocalizedStringResource("Square corners"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-square-corners"
+    )
+    static let automaticallyEntersPictureInPicture = SettingsItem(
+        tag: 12,
+        name: "automaticallyEntersPictureInPicture",
+        title: LocalizedStringResource("When switching tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-picture-in-picture-toggle"
+    )
+    static let floatsVideoOnAppSwitch = SettingsItem(
+        tag: 13,
+        name: "floatsVideoOnAppSwitch",
+        title: LocalizedStringResource("When switching apps"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let floatsVideoOnDesktopSwitch = SettingsItem(
+        tag: 14,
+        name: "floatsVideoOnDesktopSwitch",
+        title: LocalizedStringResource("When leaving Crest’s desktop"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let floatsMutedVideo = SettingsItem(
+        tag: 15,
+        name: "floatsMutedVideo",
+        title: LocalizedStringResource("Float muted videos"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-muted-video"
+    )
+    static let redocksVideoOnFocus = SettingsItem(
+        tag: 16,
+        name: "redocksVideoOnFocus",
+        title: LocalizedStringResource("Return video when its tab regains focus"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let automaticallyShowsDeveloperToolbar = SettingsItem(
+        tag: 17,
+        name: "automaticallyShowsDeveloperToolbar",
+        title: LocalizedStringResource("Developer toolbar on local pages"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-developer-toolbar-toggle"
+    )
+    static let confirmsQuit = SettingsItem(
+        tag: 18,
+        name: "confirmsQuit",
+        title: LocalizedStringResource("Ask before quitting"),
+        subtitle: nil,
+        accessibilityIdentifier: "ask-before-quitting"
+    )
+    static let focusesNewTabs = SettingsItem(
+        tag: 19,
+        name: "focusesNewTabs",
+        title: LocalizedStringResource("Switch to tabs opened from links"),
+        subtitle: LocalizedStringResource("Hold Shift as you open a link to do the opposite."),
+        accessibilityIdentifier: "focus-new-tabs-opened-from-links-toggle"
+    )
+    static let followsMovedTabs = SettingsItem(
+        tag: 20,
+        name: "followsMovedTabs",
+        title: LocalizedStringResource("Follow tabs moved to another Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "follow-tabs-moved-to-another-space-toggle"
+    )
+    static let newTabPosition = SettingsItem(
+        tag: 21,
+        name: "newTabPosition",
+        title: LocalizedStringResource("Open new tabs at"),
+        subtitle: nil,
+        accessibilityIdentifier: "new-tab-position"
+    )
+    static let newTabsJoinFolder = SettingsItem(
+        tag: 22,
+        name: "newTabsJoinFolder",
+        title: LocalizedStringResource("Open new tabs in the current folder"),
+        subtitle: nil,
+        accessibilityIdentifier: "new-tabs-join-folder-toggle"
+    )
+    static let pinnedTabClose = SettingsItem(
+        tag: 23,
+        name: "pinnedTabClose",
+        title: LocalizedStringResource("Pinned tabs after closing"),
+        subtitle: nil,
+        accessibilityIdentifier: "pinned-tab-close-policy"
+    )
+    static let savedTabClose = SettingsItem(
+        tag: 24,
+        name: "savedTabClose",
+        title: LocalizedStringResource("Saved tabs after closing"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-close-policy"
+    )
+    static let unloadedSavedTabsStay = SettingsItem(
+        tag: 25,
+        name: "unloadedSavedTabsStay",
+        title: LocalizedStringResource("Keep saved tabs after unloading"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-unload-keeps-tab"
+    )
+    static let savedTabFaviconReturnsToSavedURL = SettingsItem(
+        tag: 26,
+        name: "savedTabFaviconReturnsToSavedUrl",
+        title: LocalizedStringResource("Click the favicon to return to the saved URL"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-favicon-root-return"
+    )
+    static let splitFocusFollowsMouse = SettingsItem(
+        tag: 27,
+        name: "splitFocusFollowsMouse",
+        title: LocalizedStringResource("Focus follows pointer"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsRecentTabs = SettingsItem(
+        tag: 28,
+        name: "showsRecentTabs",
+        title: LocalizedStringResource("Show recent tabs while switching"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabTidying = SettingsItem(
+        tag: 29,
+        name: "tabTidying",
+        title: LocalizedStringResource("Offer Tidy for open tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "offer-tab-tidying-toggle"
+    )
+    static let sidebarWidgets = SettingsItem(
+        tag: 30,
+        name: "sidebarWidgets",
+        title: LocalizedStringResource("Sidebar widgets"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let externalLinkDestination = SettingsItem(
+        tag: 31,
+        name: "externalLinkDestination",
+        title: LocalizedStringResource("Open in"),
+        subtitle: nil,
+        accessibilityIdentifier: "external-link-destination"
+    )
+    static let externalLinkSpace = SettingsItem(
+        tag: 32,
+        name: "externalLinkSpace",
+        title: LocalizedStringResource("Space"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let quickWindowArchivePolicy = SettingsItem(
+        tag: 33,
+        name: "quickWindowArchivePolicy",
+        title: LocalizedStringResource("Auto-archive"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let remembersSpaceBySite = SettingsItem(
+        tag: 34,
+        name: "remembersSpaceBySite",
+        title: LocalizedStringResource("Remember the chosen Space for each site"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let opensPeekAutomatically = SettingsItem(
+        tag: 35,
+        name: "opensPeekAutomatically",
+        title: LocalizedStringResource("Open cross-site links from pinned and saved tabs in Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-peek"
+    )
+    static let peekModifier = SettingsItem(
+        tag: 36,
+        name: "peekModifier",
+        title: LocalizedStringResource("Open Peek with"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-click-modifier"
+    )
+    static let dragsLinksToPeek = SettingsItem(
+        tag: 37,
+        name: "dragsLinksToPeek",
+        title: LocalizedStringResource("Drag links to Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "drag-links-to-peek-toggle"
+    )
+    static let dimsPageBehindPeek = SettingsItem(
+        tag: 38,
+        name: "dimsPageBehindPeek",
+        title: LocalizedStringResource("Dim the page behind Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "dim-page-behind-peek-toggle"
+    )
+    static let peekSize = SettingsItem(
+        tag: 39,
+        name: "peekSize",
+        title: LocalizedStringResource("Peek size"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-size"
+    )
+    static let peekOpenLength = SettingsItem(
+        tag: 40,
+        name: "peekOpenLength",
+        title: LocalizedStringResource("Peek animation time"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-animation-time"
+    )
+    static let testPeek = SettingsItem(
+        tag: 41,
+        name: "testPeek",
+        title: LocalizedStringResource("Test Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "test-peek"
+    )
+    static let linkRoutes = SettingsItem(
+        tag: 42,
+        name: "linkRoutes",
+        title: LocalizedStringResource("Routing"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let appIdentity = SettingsItem(
+        tag: 43,
+        name: "appIdentity",
+        title: LocalizedStringResource("Crest Browser"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let softwareUpdates = SettingsItem(
+        tag: 44,
+        name: "softwareUpdates",
+        title: LocalizedStringResource("Software updates"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let releaseNotes = SettingsItem(
+        tag: 45,
+        name: "releaseNotes",
+        title: LocalizedStringResource("What's New"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-whats-new-link"
+    )
+    static let shareFeedback = SettingsItem(
+        tag: 46,
+        name: "shareFeedback",
+        title: LocalizedStringResource("Share Feedback on r/CrestBrowser"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-feedback-link"
+    )
+    static let reportIssue = SettingsItem(
+        tag: 47,
+        name: "reportIssue",
+        title: LocalizedStringResource("Report an Issue"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-issues-link"
+    )
+    static let viewRoadmap = SettingsItem(
+        tag: 48,
+        name: "viewRoadmap",
+        title: LocalizedStringResource("View the Roadmap"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-roadmap-link"
+    )
+    static let rerunOnboarding = SettingsItem(
+        tag: 49,
+        name: "rerunOnboarding",
+        title: LocalizedStringResource("Rerun onboarding"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let reviewAndCustomizeSetup = SettingsItem(
+        tag: 50,
+        name: "reviewAndCustomizeSetup",
+        title: LocalizedStringResource("Review & Customize Setup…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let importFromAnotherBrowser = SettingsItem(
+        tag: 51,
+        name: "importFromAnotherBrowser",
+        title: LocalizedStringResource("Import from Another Browser…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let featureFlags = SettingsItem(
+        tag: 52,
+        name: "featureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        subtitle: nil,
+        accessibilityIdentifier: "settings-featureFlags"
+    )
+    static let dataPortability = SettingsItem(
+        tag: 53,
+        name: "dataPortability",
+        title: LocalizedStringResource("Import and export"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let defaultSearch = SettingsItem(
+        tag: 54,
+        name: "defaultSearch",
+        title: LocalizedStringResource("Default search"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-search"
+    )
+    static let privateSearch = SettingsItem(
+        tag: 55,
+        name: "privateSearch",
+        title: LocalizedStringResource("Private windows"),
+        subtitle: nil,
+        accessibilityIdentifier: "private-search"
+    )
+    static let searchSuggestions = SettingsItem(
+        tag: 56,
+        name: "searchSuggestions",
+        title: LocalizedStringResource("Search suggestions"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-search-suggestions"
+    )
+    static let tabToSearchProviders = SettingsItem(
+        tag: 57,
+        name: "tabToSearchProviders",
+        title: LocalizedStringResource("Tab to search providers"),
+        subtitle: LocalizedStringResource("Type a provider’s name or shortcut and press Tab."),
+        accessibilityIdentifier: "palette-tab-to-search"
+    )
+    static let spaceToSearchProviders = SettingsItem(
+        tag: 58,
+        name: "spaceToSearchProviders",
+        title: LocalizedStringResource("Space to search providers"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-space-to-search"
+    )
+    static let resultsLayout = SettingsItem(
+        tag: 59,
+        name: "resultsLayout",
+        title: LocalizedStringResource("Layout"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-layout"
+    )
+    static let showsTopHit = SettingsItem(
+        tag: 60,
+        name: "showsTopHit",
+        title: LocalizedStringResource("Top Hit"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-top-hit"
+    )
+    static let prefersOpenTabs = SettingsItem(
+        tag: 61,
+        name: "prefersOpenTabs",
+        title: LocalizedStringResource("Prefer open tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-prefer-open-tabs"
+    )
+    static let showsMatchReasons = SettingsItem(
+        tag: 62,
+        name: "showsMatchReasons",
+        title: LocalizedStringResource("Show match reasons"),
+        subtitle: LocalizedStringResource("Notes why each result is there, such as “Often visited” or “Already open”."),
+        accessibilityIdentifier: "palette-shows-reasons"
+    )
+    static let paletteSections = SettingsItem(
+        tag: 63,
+        name: "paletteSections",
+        title: LocalizedStringResource("Sections"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let resetPaletteSectionOrder = SettingsItem(
+        tag: 64,
+        name: "resetPaletteSectionOrder",
+        title: LocalizedStringResource("Reset Order"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-reset-order"
+    )
+    static let showsSettingsPages = SettingsItem(
+        tag: 65,
+        name: "showsSettingsPages",
+        title: LocalizedStringResource("Settings Pages"),
+        subtitle: LocalizedStringResource("Finds Settings pages by name."),
+        accessibilityIdentifier: "palette-source-settingsPages"
+    )
+    static let showsScopeFilters = SettingsItem(
+        tag: 66,
+        name: "showsScopeFilters",
+        title: LocalizedStringResource("@ Filters"),
+        subtitle: LocalizedStringResource("Type @tabs, @saved, @history, @actions or @spaces, then a space or Tab, to show only that kind."),
+        accessibilityIdentifier: "palette-source-scopes"
+    )
+    static let showsCalculator = SettingsItem(
+        tag: 67,
+        name: "showsCalculator",
+        title: LocalizedStringResource("Calculator"),
+        subtitle: LocalizedStringResource("Answers arithmetic such as 24 * 7. Return copies the answer."),
+        accessibilityIdentifier: "palette-source-calculator"
+    )
+    static let showsPasteAndGo = SettingsItem(
+        tag: 68,
+        name: "showsPasteAndGo",
+        title: LocalizedStringResource("Paste and Go"),
+        subtitle: LocalizedStringResource("Offers the address you copied when the palette opens."),
+        accessibilityIdentifier: "palette-source-pasteAndGo"
+    )
+    static let prefersSitesOverSearch = SettingsItem(
+        tag: 69,
+        name: "prefersSitesOverSearch",
+        title: LocalizedStringResource("Sites before search"),
+        subtitle: LocalizedStringResource("Type a space after a word to search it."),
+        accessibilityIdentifier: "palette-prefers-sites"
+    )
+    static let completesInline = SettingsItem(
+        tag: 70,
+        name: "completesInline",
+        title: LocalizedStringResource("Complete addresses inline"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-completes-inline"
+    )
+    static let learnsChoices = SettingsItem(
+        tag: 71,
+        name: "learnsChoices",
+        title: LocalizedStringResource("Learn from my choices"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-learns-choices"
+    )
+    static let clearLearnedChoices = SettingsItem(
+        tag: 72,
+        name: "clearLearnedChoices",
+        title: LocalizedStringResource("Clear Learned Choices…"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-clear-learned"
+    )
+    static let searchProviders = SettingsItem(
+        tag: 73,
+        name: "searchProviders",
+        title: LocalizedStringResource("Search providers"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let contentBlockingLevel = SettingsItem(
+        tag: 74,
+        name: "contentBlockingLevel",
+        title: LocalizedStringResource("Blocking"),
+        subtitle: nil,
+        accessibilityIdentifier: "ad-blocking-level"
+    )
+    static let adsAndTrackersFilterLists = SettingsItem(
+        tag: 75,
+        name: "adsAndTrackersFilterLists",
+        title: LocalizedStringResource("Ads and Trackers"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let regionalFilterLists = SettingsItem(
+        tag: 76,
+        name: "regionalFilterLists",
+        title: LocalizedStringResource("Regional"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let annoyancesFilterLists = SettingsItem(
+        tag: 77,
+        name: "annoyancesFilterLists",
+        title: LocalizedStringResource("Annoyances"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let filterListUpdates = SettingsItem(
+        tag: 78,
+        name: "filterListUpdates",
+        title: LocalizedStringResource("Updated"),
+        subtitle: nil,
+        accessibilityIdentifier: "ad-blocking-update-now"
+    )
+    static let customFilterLists = SettingsItem(
+        tag: 79,
+        name: "customFilterLists",
+        title: LocalizedStringResource("Your Lists"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let customFilters = SettingsItem(
+        tag: 80,
+        name: "customFilters",
+        title: LocalizedStringResource("My Filters"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let blockingSites = SettingsItem(
+        tag: 81,
+        name: "blockingSites",
+        title: LocalizedStringResource("Sites with Blocking Off"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let shortcuts = SettingsItem(
+        tag: 82,
+        name: "shortcuts",
+        title: LocalizedStringResource("Shortcuts"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let backgroundTabActivity = SettingsItem(
+        tag: 83,
+        name: "backgroundTabActivity",
+        title: LocalizedStringResource("Background tab activity"),
+        subtitle: LocalizedStringResource("Throttle keeps background tabs working and uses more power. Applies to new tabs."),
+        accessibilityIdentifier: "webkit-performance-background-tab-activity"
+    )
+    static let allowsHighFrameRate = SettingsItem(
+        tag: 84,
+        name: "allowsHighFrameRate",
+        title: LocalizedStringResource("Allow 120 FPS"),
+        subtitle: nil,
+        accessibilityIdentifier: "webkit-performance-allow-120-fps"
+    )
+    static let engineFeatureFlags = SettingsItem(
+        tag: 85,
+        name: "engineFeatureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let lookAndFeelPreview = SettingsItem(
+        tag: 86,
+        name: "lookAndFeelPreview",
+        title: LocalizedStringResource("Appearance"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressBarPlacement = SettingsItem(
+        tag: 87,
+        name: "addressBarPlacement",
+        title: LocalizedStringResource("Address bar"),
+        subtitle: nil,
+        accessibilityIdentifier: "address-bar-placement"
+    )
+    static let spaceIconDisplay = SettingsItem(
+        tag: 88,
+        name: "spaceIconDisplay",
+        title: LocalizedStringResource("Space icons"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let sidebarOnRight = SettingsItem(
+        tag: 89,
+        name: "sidebarOnRight",
+        title: LocalizedStringResource("Sidebar on right"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-on-right"
+    )
+    static let followsSpaceAccent = SettingsItem(
+        tag: 90,
+        name: "followsSpaceAccent",
+        title: LocalizedStringResource("Follow Space accent"),
+        subtitle: nil,
+        accessibilityIdentifier: "follows-space-accent"
+    )
+    static let appearanceMode = SettingsItem(
+        tag: 91,
+        name: "appearanceMode",
+        title: LocalizedStringResource("Appearance"),
+        subtitle: nil,
+        accessibilityIdentifier: "appearance-mode"
+    )
+    static let animatesSpacePages = SettingsItem(
+        tag: 92,
+        name: "animatesSpacePages",
+        title: LocalizedStringResource("Animate pages when switching Spaces"),
+        subtitle: nil,
+        accessibilityIdentifier: "animate-space-pages"
+    )
+    static let sidebarRevealDelay = SettingsItem(
+        tag: 93,
+        name: "sidebarRevealDelay",
+        title: LocalizedStringResource("Sidebar hover delay"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-reveal-delay"
+    )
+    static let sidebarSlideLength = SettingsItem(
+        tag: 94,
+        name: "sidebarSlideLength",
+        title: LocalizedStringResource("Sidebar slide time"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-slide-time"
+    )
+    static let revealsSidebarInFullScreen = SettingsItem(
+        tag: 95,
+        name: "revealsSidebarInFullScreen",
+        title: LocalizedStringResource("Show sidebar on hover in full screen"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-fullscreen-reveal"
+    )
+    static let revealsSidebarOnSpaceShortcut = SettingsItem(
+        tag: 96,
+        name: "revealsSidebarOnSpaceShortcut",
+        title: LocalizedStringResource("Show sidebar when switching Spaces with shortcuts"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-space-shortcut-reveal"
+    )
+    static let defaultPageZoom = SettingsItem(
+        tag: 97,
+        name: "defaultPageZoom",
+        title: LocalizedStringResource("Default page zoom"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-page-zoom-slider"
+    )
+    static let cornerRadius = SettingsItem(
+        tag: 98,
+        name: "cornerRadius",
+        title: LocalizedStringResource("Corner radius"),
+        subtitle: nil,
+        accessibilityIdentifier: "tab-corner-radius"
+    )
+    static let tabSize = SettingsItem(
+        tag: 99,
+        name: "tabSize",
+        title: LocalizedStringResource("Tab size"),
+        subtitle: nil,
+        accessibilityIdentifier: "tab-scale"
+    )
+    static let sidebarSpacing = SettingsItem(
+        tag: 100,
+        name: "sidebarSpacing",
+        title: LocalizedStringResource("Spacing"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-spacing"
+    )
+    static let pinLayout = SettingsItem(
+        tag: 101,
+        name: "pinLayout",
+        title: LocalizedStringResource("Pin layout"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let usesWebsitePinColor = SettingsItem(
+        tag: 102,
+        name: "usesWebsitePinColor",
+        title: LocalizedStringResource("Website colors for pins"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let dimsUnloadedTabs = SettingsItem(
+        tag: 103,
+        name: "dimsUnloadedTabs",
+        title: LocalizedStringResource("Dim unloaded tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabStatusStyle = SettingsItem(
+        tag: 104,
+        name: "tabStatusStyle",
+        title: LocalizedStringResource("Status"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressDisplay = SettingsItem(
+        tag: 105,
+        name: "addressDisplay",
+        title: LocalizedStringResource("Address"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tintsPaletteWithSpaceAccent = SettingsItem(
+        tag: 106,
+        name: "tintsPaletteWithSpaceAccent",
+        title: LocalizedStringResource("Space accent in command palette"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsCopyURLButton = SettingsItem(
+        tag: 107,
+        name: "showsCopyUrlButton",
+        title: LocalizedStringResource("Copy URL button"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let cleansCopiedLinks = SettingsItem(
+        tag: 108,
+        name: "cleansCopiedLinks",
+        title: LocalizedStringResource("Super Copy"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let foldersIconOnly = SettingsItem(
+        tag: 109,
+        name: "foldersIconOnly",
+        title: LocalizedStringResource("Icon Only Folders"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-icon-only"
+    )
+    static let foldersShowTabCounts = SettingsItem(
+        tag: 110,
+        name: "foldersShowTabCounts",
+        title: LocalizedStringResource("Show folder tab counts"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-show-tab-counts"
+    )
+    static let groupsShowTabCounts = SettingsItem(
+        tag: 111,
+        name: "groupsShowTabCounts",
+        title: LocalizedStringResource("Show group tab counts"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-show-tab-counts"
+    )
+    static let previewsTabsOnHover = SettingsItem(
+        tag: 112,
+        name: "previewsTabsOnHover",
+        title: LocalizedStringResource("Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let previewsFoldersOnHover = SettingsItem(
+        tag: 113,
+        name: "previewsFoldersOnHover",
+        title: LocalizedStringResource("Folders"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let appIcon = SettingsItem(
+        tag: 114,
+        name: "appIcon",
+        title: LocalizedStringResource("App icon"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let moreCustomization = SettingsItem(
+        tag: 115,
+        name: "moreCustomization",
+        title: LocalizedStringResource("More Customization"),
+        subtitle: nil,
+        accessibilityIdentifier: "more-customization"
+    )
+    static let resetLookAndFeel = SettingsItem(
+        tag: 116,
+        name: "resetLookAndFeel",
+        title: LocalizedStringResource("Reset All…"),
+        subtitle: nil,
+        accessibilityIdentifier: "reset-look-and-feel"
+    )
+    static let fitsSpaceIcons = SettingsItem(
+        tag: 117,
+        name: "fitsSpaceIcons",
+        title: LocalizedStringResource("Fit Space icons to sidebar"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-icons-fit-sidebar"
+    )
+    static let spaceIconScale = SettingsItem(
+        tag: 118,
+        name: "spaceIconScale",
+        title: LocalizedStringResource("Space icon size"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-icon-size"
+    )
+    static let windowBorderWidth = SettingsItem(
+        tag: 119,
+        name: "windowBorderWidth",
+        title: LocalizedStringResource("Window border"),
+        subtitle: nil,
+        accessibilityIdentifier: "window-border-width"
+    )
+    static let surfaceMaterial = SettingsItem(
+        tag: 120,
+        name: "surfaceMaterial",
+        title: LocalizedStringResource("Material"),
+        subtitle: nil,
+        accessibilityIdentifier: "surface-material"
+    )
+    static let surfaceTone = SettingsItem(
+        tag: 121,
+        name: "surfaceTone",
+        title: LocalizedStringResource("Material color"),
+        subtitle: nil,
+        accessibilityIdentifier: "surface-material-color"
+    )
+    static let darkSpaceDimming = SettingsItem(
+        tag: 122,
+        name: "darkSpaceDimming",
+        title: LocalizedStringResource("Dim Space colors in dark"),
+        subtitle: nil,
+        accessibilityIdentifier: "dark-space-dimming"
+    )
+    static let sidebarRevealWidth = SettingsItem(
+        tag: 123,
+        name: "sidebarRevealWidth",
+        title: LocalizedStringResource("Sidebar hover area"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-reveal-width"
+    )
+    static let pinsFillRow = SettingsItem(
+        tag: 124,
+        name: "pinsFillRow",
+        title: LocalizedStringResource("Stretch pins to fill the row"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabBorders = SettingsItem(
+        tag: 125,
+        name: "tabBorders",
+        title: LocalizedStringResource("Color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let outlinesSelectedTabs = SettingsItem(
+        tag: 126,
+        name: "outlinesSelectedTabs",
+        title: LocalizedStringResource("Accent outline on selected tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let selectedTabStyle = SettingsItem(
+        tag: 127,
+        name: "selectedTabStyle",
+        title: LocalizedStringResource("Selected tab"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-tab-style"
+    )
+    static let selectedTabOpacity = SettingsItem(
+        tag: 128,
+        name: "selectedTabOpacity",
+        title: LocalizedStringResource("Selected tab opacity"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-tab-opacity"
+    )
+    static let tintsSelectedPins = SettingsItem(
+        tag: 129,
+        name: "tintsSelectedPins",
+        title: LocalizedStringResource("Tint selected pins"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-pin-tint"
+    )
+    static let pinFill = SettingsItem(
+        tag: 130,
+        name: "pinFill",
+        title: LocalizedStringResource("Pinned fill"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let pinGlow = SettingsItem(
+        tag: 131,
+        name: "pinGlow",
+        title: LocalizedStringResource("Selected tab glow"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let hoverFill = SettingsItem(
+        tag: 132,
+        name: "hoverFill",
+        title: LocalizedStringResource("Hover tint"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsAudioVisualizer = SettingsItem(
+        tag: 133,
+        name: "showsAudioVisualizer",
+        title: LocalizedStringResource("Audio visualizer"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressFill = SettingsItem(
+        tag: 134,
+        name: "addressFill",
+        title: LocalizedStringResource("Color fill"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressBorder = SettingsItem(
+        tag: 135,
+        name: "addressBorder",
+        title: LocalizedStringResource("Border"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let usesAccentWhenEditing = SettingsItem(
+        tag: 136,
+        name: "usesAccentWhenEditing",
+        title: LocalizedStringResource("Accent outline while editing"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let animatesIntoCommandPalette = SettingsItem(
+        tag: 137,
+        name: "animatesIntoCommandPalette",
+        title: LocalizedStringResource("Animate into command palette"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let foldersTintTitle = SettingsItem(
+        tag: 138,
+        name: "foldersTintTitle",
+        title: LocalizedStringResource("Tint Folder Title"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-tint-title"
+    )
+    static let foldersAlwaysVisible = SettingsItem(
+        tag: 139,
+        name: "foldersAlwaysVisible",
+        title: LocalizedStringResource("Always show folder highlights"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-always-show-highlights"
+    )
+    static let foldersShowBorders = SettingsItem(
+        tag: 140,
+        name: "foldersShowBorders",
+        title: LocalizedStringResource("Show folder color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-show-color-borders"
+    )
+    static let groupsTintTitle = SettingsItem(
+        tag: 141,
+        name: "groupsTintTitle",
+        title: LocalizedStringResource("Tint Group Name"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-tint-title"
+    )
+    static let groupsAlwaysVisible = SettingsItem(
+        tag: 142,
+        name: "groupsAlwaysVisible",
+        title: LocalizedStringResource("Always show group highlights"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-always-show-highlights"
+    )
+    static let groupsShowBorders = SettingsItem(
+        tag: 143,
+        name: "groupsShowBorders",
+        title: LocalizedStringResource("Show group color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-show-color-borders"
+    )
+    static let spaceSearch = SettingsItem(
+        tag: 144,
+        name: "spaceSearch",
+        title: LocalizedStringResource("Search with"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-search-provider"
+    )
+    static let spaceSearchSuggestions = SettingsItem(
+        tag: 145,
+        name: "spaceSearchSuggestions",
+        title: LocalizedStringResource("Search suggestions"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-search-suggestions"
+    )
+    static let currentTabCleanup = SettingsItem(
+        tag: 146,
+        name: "currentTabCleanup",
+        title: LocalizedStringResource("Archive current tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-tab-cleanup-policy"
+    )
+    static let archiveCurrentTabsNow = SettingsItem(
+        tag: 147,
+        name: "archiveCurrentTabsNow",
+        title: LocalizedStringResource("Archive Now"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spaceAutofill = SettingsItem(
+        tag: 148,
+        name: "spaceAutofill",
+        title: LocalizedStringResource("Passwords and Autofill"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-settings-autofill"
+    )
+    static let separatePinnedTabs = SettingsItem(
+        tag: 149,
+        name: "separatePinnedTabs",
+        title: LocalizedStringResource("Separate Pinned Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-separate-pinned-tabs"
+    )
+    static let asksWhereToSaveDownloads = SettingsItem(
+        tag: 150,
+        name: "asksWhereToSaveDownloads",
+        title: LocalizedStringResource("Ask where to save each download"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-download-save-panel"
+    )
+    static let downloadLocation = SettingsItem(
+        tag: 151,
+        name: "downloadLocation",
+        title: LocalizedStringResource("Download location"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spaceLock = SettingsItem(
+        tag: 152,
+        name: "spaceLock",
+        title: LocalizedStringResource("Lock Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "private-space-toggle"
+    )
+    static let keepsHistory = SettingsItem(
+        tag: 153,
+        name: "keepsHistory",
+        title: LocalizedStringResource("History"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-history-picker"
+    )
+    static let keepsArchivedTabs = SettingsItem(
+        tag: 154,
+        name: "keepsArchivedTabs",
+        title: LocalizedStringResource("Archived Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-archive-picker"
+    )
+    static let keepsDownloadRecords = SettingsItem(
+        tag: 155,
+        name: "keepsDownloadRecords",
+        title: LocalizedStringResource("Download Records"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-downloads-picker"
+    )
+    static let systemPermissions = SettingsItem(
+        tag: 156,
+        name: "systemPermissions",
+        title: LocalizedStringResource("System permissions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spacePrivacyLinks = SettingsItem(
+        tag: 157,
+        name: "spacePrivacyLinks",
+        title: LocalizedStringResource("Spaces"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let chosenSpacePrivacy = SettingsItem(
+        tag: 158,
+        name: "chosenSpacePrivacy",
+        title: LocalizedStringResource("Space"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spaceExtensions = SettingsItem(
+        tag: 159,
+        name: "spaceExtensions",
+        title: LocalizedStringResource("Extensions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let savedSitePermissions = SettingsItem(
+        tag: 160,
+        name: "savedSitePermissions",
+        title: LocalizedStringResource("Site permissions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let resetSitePermissions = SettingsItem(
+        tag: 161,
+        name: "resetSitePermissions",
+        title: LocalizedStringResource("Reset All…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let websiteData = SettingsItem(
+        tag: 162,
+        name: "websiteData",
+        title: LocalizedStringResource("Website data"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let clearBrowsingData = SettingsItem(
+        tag: 163,
+        name: "clearBrowsingData",
+        title: LocalizedStringResource("Clear browsing data"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsNowPlaying = SettingsItem(
+        tag: 164,
+        name: "showsNowPlaying",
+        title: LocalizedStringResource("Now Playing"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
+    )
+
+    static let all: [SettingsItem] = [
+        defaultBrowser,
+        startupBehavior,
+        startsOnNewTab,
+        defaultSpace,
+        allowsFloatingSidebar,
+        offersTranslation,
+        automaticallyTranslates,
+        translationLanguages,
+        checksSpelling,
+        pictureInPicturePreview,
+        showsPictureInPictureBorder,
+        usesSquarePictureInPictureCorners,
+        automaticallyEntersPictureInPicture,
+        floatsVideoOnAppSwitch,
+        floatsVideoOnDesktopSwitch,
+        floatsMutedVideo,
+        redocksVideoOnFocus,
+        automaticallyShowsDeveloperToolbar,
+        confirmsQuit,
+        focusesNewTabs,
+        followsMovedTabs,
+        newTabPosition,
+        newTabsJoinFolder,
+        pinnedTabClose,
+        savedTabClose,
+        unloadedSavedTabsStay,
+        savedTabFaviconReturnsToSavedURL,
+        splitFocusFollowsMouse,
+        showsRecentTabs,
+        tabTidying,
+        sidebarWidgets,
+        externalLinkDestination,
+        externalLinkSpace,
+        quickWindowArchivePolicy,
+        remembersSpaceBySite,
+        opensPeekAutomatically,
+        peekModifier,
+        dragsLinksToPeek,
+        dimsPageBehindPeek,
+        peekSize,
+        peekOpenLength,
+        testPeek,
+        linkRoutes,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        shareFeedback,
+        reportIssue,
+        viewRoadmap,
+        rerunOnboarding,
+        reviewAndCustomizeSetup,
+        importFromAnotherBrowser,
+        featureFlags,
+        dataPortability,
+        defaultSearch,
+        privateSearch,
+        searchSuggestions,
+        tabToSearchProviders,
+        spaceToSearchProviders,
+        resultsLayout,
+        showsTopHit,
+        prefersOpenTabs,
+        showsMatchReasons,
+        paletteSections,
+        resetPaletteSectionOrder,
+        showsSettingsPages,
+        showsScopeFilters,
+        showsCalculator,
+        showsPasteAndGo,
+        prefersSitesOverSearch,
+        completesInline,
+        learnsChoices,
+        clearLearnedChoices,
+        searchProviders,
+        contentBlockingLevel,
+        adsAndTrackersFilterLists,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        backgroundTabActivity,
+        allowsHighFrameRate,
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBarPlacement,
+        spaceIconDisplay,
+        sidebarOnRight,
+        followsSpaceAccent,
+        appearanceMode,
+        animatesSpacePages,
+        sidebarRevealDelay,
+        sidebarSlideLength,
+        revealsSidebarInFullScreen,
+        revealsSidebarOnSpaceShortcut,
+        defaultPageZoom,
+        cornerRadius,
+        tabSize,
+        sidebarSpacing,
+        pinLayout,
+        usesWebsitePinColor,
+        dimsUnloadedTabs,
+        tabStatusStyle,
+        addressDisplay,
+        tintsPaletteWithSpaceAccent,
+        showsCopyURLButton,
+        cleansCopiedLinks,
+        foldersIconOnly,
+        foldersShowTabCounts,
+        groupsShowTabCounts,
+        previewsTabsOnHover,
+        previewsFoldersOnHover,
+        appIcon,
+        moreCustomization,
+        resetLookAndFeel,
+        fitsSpaceIcons,
+        spaceIconScale,
+        windowBorderWidth,
+        surfaceMaterial,
+        surfaceTone,
+        darkSpaceDimming,
+        sidebarRevealWidth,
+        pinsFillRow,
+        tabBorders,
+        outlinesSelectedTabs,
+        selectedTabStyle,
+        selectedTabOpacity,
+        tintsSelectedPins,
+        pinFill,
+        pinGlow,
+        hoverFill,
+        showsAudioVisualizer,
+        addressFill,
+        addressBorder,
+        usesAccentWhenEditing,
+        animatesIntoCommandPalette,
+        foldersTintTitle,
+        foldersAlwaysVisible,
+        foldersShowBorders,
+        groupsTintTitle,
+        groupsAlwaysVisible,
+        groupsShowBorders,
+        spaceSearch,
+        spaceSearchSuggestions,
+        currentTabCleanup,
+        archiveCurrentTabsNow,
+        spaceAutofill,
+        separatePinnedTabs,
+        asksWhereToSaveDownloads,
+        downloadLocation,
+        spaceLock,
+        keepsHistory,
+        keepsArchivedTabs,
+        keepsDownloadRecords,
+        systemPermissions,
+        spacePrivacyLinks,
+        chosenSpacePrivacy,
+        spaceExtensions,
+        savedSitePermissions,
+        resetSitePermissions,
+        websiteData,
+        clearBrowsingData,
+        showsNowPlaying
+    ]
+
+    static func named(_ name: String?) -> SettingsItem? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsItem, rhs: SettingsItem) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let subtitle: LocalizedStringResource?
+        let accessibilityIdentifier: String?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            subtitle: LocalizedStringResource?,
+            accessibilityIdentifier: String?
+        ) {
+            self.name = name
+            self.title = title
+            self.subtitle = subtitle
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// The members of the core's `SettingsLabel`. A member's wire tag is its index in `all`.
+struct SettingsLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let instant = SettingsLabel(tag: 0, name: "instant", text: LocalizedStringResource("Instant"))
+    static let milliseconds = SettingsLabel(tag: 1, name: "milliseconds", text: LocalizedStringResource("%lld ms"))
+    static let clearLearnedChoicesQuestion = SettingsLabel(
+        tag: 2,
+        name: "clearLearnedChoicesQuestion",
+        text: LocalizedStringResource("Clear what the palette learned?")
+    )
+    static let clearLearnedChoicesMessage = SettingsLabel(
+        tag: 3,
+        name: "clearLearnedChoicesMessage",
+        text: LocalizedStringResource("The palette forgets which results you chose for what you typed.")
+    )
+    static let clearLearnedChoices = SettingsLabel(
+        tag: 4,
+        name: "clearLearnedChoices",
+        text: LocalizedStringResource("Clear Learned Choices")
+    )
+    static let customized = SettingsLabel(tag: 5, name: "customized", text: LocalizedStringResource("Customized"))
+    static let filterListUpdateFailed = SettingsLabel(
+        tag: 6,
+        name: "filterListUpdateFailed",
+        text: LocalizedStringResource("Couldn’t update")
+    )
+    static let filterListUpdating = SettingsLabel(
+        tag: 7,
+        name: "filterListUpdating",
+        text: LocalizedStringResource("Updating…")
+    )
+    static let filterListNotYetUpdated = SettingsLabel(
+        tag: 8,
+        name: "filterListNotYetUpdated",
+        text: LocalizedStringResource("Not yet")
+    )
+    static let filterListUpdateNow = SettingsLabel(
+        tag: 9,
+        name: "filterListUpdateNow",
+        text: LocalizedStringResource("Update Now")
+    )
+    static let filterListAddress = SettingsLabel(
+        tag: 10,
+        name: "filterListAddress",
+        text: LocalizedStringResource("Filter list address")
+    )
+    static let addFilterList = SettingsLabel(tag: 11, name: "addFilterList", text: LocalizedStringResource("Add List"))
+    static let filterListTooLarge = SettingsLabel(
+        tag: 12,
+        name: "filterListTooLarge",
+        text: LocalizedStringResource("Too large to use")
+    )
+    static let removeFilterList = SettingsLabel(
+        tag: 13,
+        name: "removeFilterList",
+        text: LocalizedStringResource("Remove %@")
+    )
+    static let customFilterListLimitReached = SettingsLabel(
+        tag: 14,
+        name: "customFilterListLimitReached",
+        text: LocalizedStringResource("You can add up to %lld lists.")
+    )
+    static let enterHttpsAddress = SettingsLabel(
+        tag: 15,
+        name: "enterHttpsAddress",
+        text: LocalizedStringResource("Enter an https address.")
+    )
+    static let revert = SettingsLabel(tag: 16, name: "revert", text: LocalizedStringResource("Revert"))
+    static let save = SettingsLabel(tag: 17, name: "save", text: LocalizedStringResource("Save"))
+    static let customFiltersTooLarge = SettingsLabel(
+        tag: 18,
+        name: "customFiltersTooLarge",
+        text: LocalizedStringResource("These filters are too long to keep.")
+    )
+    static let searchSites = SettingsLabel(tag: 19, name: "searchSites", text: LocalizedStringResource("Search Sites"))
+    static let noBlockingSites = SettingsLabel(tag: 20, name: "noBlockingSites", text: LocalizedStringResource("None"))
+    static let noSitesFound = SettingsLabel(
+        tag: 21,
+        name: "noSitesFound",
+        text: LocalizedStringResource("No Sites Found")
+    )
+    static let turnOnBlockingForSite = SettingsLabel(
+        tag: 22,
+        name: "turnOnBlockingForSite",
+        text: LocalizedStringResource("Turn on blocking for %@")
+    )
+    static let searchShortcuts = SettingsLabel(
+        tag: 23,
+        name: "searchShortcuts",
+        text: LocalizedStringResource("Search shortcuts")
+    )
+    static let resetAllEllipsis = SettingsLabel(
+        tag: 24,
+        name: "resetAllEllipsis",
+        text: LocalizedStringResource("Reset All…")
+    )
+    static let customShortcut = SettingsLabel(tag: 25, name: "customShortcut", text: LocalizedStringResource("Custom"))
+    static let shortcutActions = SettingsLabel(
+        tag: 26,
+        name: "shortcutActions",
+        text: LocalizedStringResource("Shortcut Actions")
+    )
+    static let shortcutActionsForCommand = SettingsLabel(
+        tag: 27,
+        name: "shortcutActionsForCommand",
+        text: LocalizedStringResource("Actions for %@")
+    )
+    static let shortcutAlreadyInUse = SettingsLabel(
+        tag: 28,
+        name: "shortcutAlreadyInUse",
+        text: LocalizedStringResource("Shortcut Already in Use")
+    )
+    static let replaceExistingShortcut = SettingsLabel(
+        tag: 29,
+        name: "replaceExistingShortcut",
+        text: LocalizedStringResource("Replace Existing Shortcut")
+    )
+    static let resetAllShortcutsQuestion = SettingsLabel(
+        tag: 30,
+        name: "resetAllShortcutsQuestion",
+        text: LocalizedStringResource("Reset all Crest shortcuts?")
+    )
+    static let resetAllShortcutsMessage = SettingsLabel(
+        tag: 31,
+        name: "resetAllShortcutsMessage",
+        text: LocalizedStringResource("Every Crest command will return to its default shortcut.")
+    )
+    static let resetCrestShortcuts = SettingsLabel(
+        tag: 32,
+        name: "resetCrestShortcuts",
+        text: LocalizedStringResource("Reset Crest Shortcuts")
+    )
+    static let shortcutGuidance = SettingsLabel(
+        tag: 33,
+        name: "shortcutGuidance",
+        text: LocalizedStringResource("Click a shortcut, then press the new keys.")
+    )
+    static let invalidShortcutWithCommand = SettingsLabel(
+        tag: 34,
+        name: "invalidShortcutWithCommand",
+        text: LocalizedStringResource("Use a function key, or a key with Command, Option, Control, or Shift.")
+    )
+    static let invalidShortcutWithCtrl = SettingsLabel(
+        tag: 35,
+        name: "invalidShortcutWithCtrl",
+        text: LocalizedStringResource("Use a function key, or a key with Ctrl, Alt, or Shift.")
+    )
+    static let typeShortcut = SettingsLabel(
+        tag: 36,
+        name: "typeShortcut",
+        text: LocalizedStringResource("Type Shortcut")
+    )
+    static let shortcutRecorderHelp = SettingsLabel(
+        tag: 37,
+        name: "shortcutRecorderHelp",
+        text: LocalizedStringResource("Click, then press the new shortcut")
+    )
+    static let shortcutForCommand = SettingsLabel(
+        tag: 38,
+        name: "shortcutForCommand",
+        text: LocalizedStringResource("Shortcut for %@")
+    )
+    static let noResultsForQuery = SettingsLabel(
+        tag: 39,
+        name: "noResultsForQuery",
+        text: LocalizedStringResource("No Results for “%@”")
+    )
+    static let shortcutAssignedSingle = SettingsLabel(
+        tag: 40,
+        name: "shortcutAssignedSingle",
+        text: LocalizedStringResource("%@ is assigned to %@. Replacing it will clear the shortcut from that command.")
+    )
+    static let shortcutAssignedMultiple = SettingsLabel(
+        tag: 41,
+        name: "shortcutAssignedMultiple",
+        text: LocalizedStringResource("%@ is assigned to %@. Replacing it will clear the shortcut from those commands.")
+    )
+    static let featureFlagsUnavailable = SettingsLabel(
+        tag: 42,
+        name: "featureFlagsUnavailable",
+        text: LocalizedStringResource("Feature Flags Unavailable")
+    )
+    static let chromiumFeatureFlags = SettingsLabel(
+        tag: 43,
+        name: "chromiumFeatureFlags",
+        text: LocalizedStringResource("Chromium Feature Flags")
+    )
+    static let resetSettingToDefault = SettingsLabel(
+        tag: 44,
+        name: "resetSettingToDefault",
+        text: LocalizedStringResource("Reset %@ to default")
+    )
+    static let resetToDefault = SettingsLabel(
+        tag: 45,
+        name: "resetToDefault",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let reset = SettingsLabel(tag: 46, name: "reset", text: LocalizedStringResource("Reset"))
+    static let resetGroupToDefaults = SettingsLabel(
+        tag: 47,
+        name: "resetGroupToDefaults",
+        text: LocalizedStringResource("Reset %@ to defaults")
+    )
+    static let points = SettingsLabel(tag: 48, name: "points", text: LocalizedStringResource("%lld pt"))
+    static let borderless = SettingsLabel(tag: 49, name: "borderless", text: LocalizedStringResource("Borderless"))
+    static let off = SettingsLabel(tag: 50, name: "off", text: LocalizedStringResource("Off"))
+    static let full = SettingsLabel(tag: 51, name: "full", text: LocalizedStringResource("Full"))
+    static let snap = SettingsLabel(tag: 52, name: "snap", text: LocalizedStringResource("Snap"))
+    static let noneOfColor = SettingsLabel(tag: 53, name: "noneOfColor", text: LocalizedStringResource("None"))
+    static let strong = SettingsLabel(tag: 54, name: "strong", text: LocalizedStringResource("Strong"))
+    static let neutral = SettingsLabel(tag: 55, name: "neutral", text: LocalizedStringResource("Neutral"))
+    static let accent = SettingsLabel(tag: 56, name: "accent", text: LocalizedStringResource("Accent"))
+    static let thin = SettingsLabel(tag: 57, name: "thin", text: LocalizedStringResource("Thin"))
+    static let compact = SettingsLabel(tag: 58, name: "compact", text: LocalizedStringResource("Compact"))
+    static let standardSize = SettingsLabel(tag: 59, name: "standardSize", text: LocalizedStringResource("Default"))
+    static let comfortable = SettingsLabel(tag: 60, name: "comfortable", text: LocalizedStringResource("Comfortable"))
+    static let large = SettingsLabel(tag: 61, name: "large", text: LocalizedStringResource("Large"))
+    static let opaque = SettingsLabel(tag: 62, name: "opaque", text: LocalizedStringResource("Opaque"))
+    static let customValue = SettingsLabel(tag: 63, name: "customValue", text: LocalizedStringResource("Custom"))
+    static let customAccent = SettingsLabel(
+        tag: 64,
+        name: "customAccent",
+        text: LocalizedStringResource("Custom accent")
+    )
+    static let resetLookAndFeelQuestion = SettingsLabel(
+        tag: 65,
+        name: "resetLookAndFeelQuestion",
+        text: LocalizedStringResource("Reset all Look and Feel settings?")
+    )
+    static let resetLookAndFeelMessage = SettingsLabel(
+        tag: 66,
+        name: "resetLookAndFeelMessage",
+        text: LocalizedStringResource("Window, tab, address field, folder, and app icon choices return to their defaults.")
+    )
+    static let resetAll = SettingsLabel(tag: 67, name: "resetAll", text: LocalizedStringResource("Reset All"))
+    static let defaultNamed = SettingsLabel(
+        tag: 68,
+        name: "defaultNamed",
+        text: LocalizedStringResource("Default (%@)")
+    )
+    static let defaultOn = SettingsLabel(tag: 69, name: "defaultOn", text: LocalizedStringResource("Default (On)"))
+    static let defaultOff = SettingsLabel(tag: 70, name: "defaultOff", text: LocalizedStringResource("Default (Off)"))
+    static let on = SettingsLabel(tag: 71, name: "on", text: LocalizedStringResource("On"))
+    static let retentionShorteningQuestion = SettingsLabel(
+        tag: 72,
+        name: "retentionShorteningQuestion",
+        text: LocalizedStringResource("Permanently delete older records?")
+    )
+    static let retentionShorteningMessage = SettingsLabel(
+        tag: 73,
+        name: "retentionShorteningMessage",
+        text: LocalizedStringResource("This immediately and permanently deletes %@ older than %@ in this Space, including synced copies. Downloaded files stay on disk.")
+    )
+    static let useRetention = SettingsLabel(tag: 74, name: "useRetention", text: LocalizedStringResource("Use %@"))
+    static let ownPinnedTabs = SettingsLabel(
+        tag: 75,
+        name: "ownPinnedTabs",
+        text: LocalizedStringResource("Each Space of %@’s group shows its own pinned tabs.")
+    )
+    static let sharedPinnedTabs = SettingsLabel(
+        tag: 76,
+        name: "sharedPinnedTabs",
+        text: LocalizedStringResource("Every Space of %@’s group shows %@’s pinned tabs.")
+    )
+    static let requireWindowsHello = SettingsLabel(
+        tag: 77,
+        name: "requireWindowsHello",
+        text: LocalizedStringResource("Require Windows Hello")
+    )
+    static let updatingSpaceProtection = SettingsLabel(
+        tag: 78,
+        name: "updatingSpaceProtection",
+        text: LocalizedStringResource("Updating Space protection…")
+    )
+    static let noSavedPermissions = SettingsLabel(
+        tag: 79,
+        name: "noSavedPermissions",
+        text: LocalizedStringResource("No saved permissions")
+    )
+    static let permissionWithDetail = SettingsLabel(
+        tag: 80,
+        name: "permissionWithDetail",
+        text: LocalizedStringResource("%@ (%@)")
+    )
+    static let permissionForSite = SettingsLabel(
+        tag: 81,
+        name: "permissionForSite",
+        text: LocalizedStringResource("%@ for %@")
+    )
+    static let resetPermissionsMessage = SettingsLabel(
+        tag: 82,
+        name: "resetPermissionsMessage",
+        text: LocalizedStringResource("Makes every site ask again in this Space")
+    )
+    static let resetGroupPermissionsMessage = SettingsLabel(
+        tag: 83,
+        name: "resetGroupPermissionsMessage",
+        text: LocalizedStringResource("Makes every site ask again in this Space and the others of its group")
+    )
+    static let searchWebsites = SettingsLabel(
+        tag: 84,
+        name: "searchWebsites",
+        text: LocalizedStringResource("Search Websites")
+    )
+    static let noWebsiteData = SettingsLabel(
+        tag: 85,
+        name: "noWebsiteData",
+        text: LocalizedStringResource("No website data")
+    )
+    static let remove = SettingsLabel(tag: 86, name: "remove", text: LocalizedStringResource("Remove"))
+    static let removeDataForSite = SettingsLabel(
+        tag: 87,
+        name: "removeDataForSite",
+        text: LocalizedStringResource("Remove data for %@")
+    )
+    static let websiteDataNotAllRemoved = SettingsLabel(
+        tag: 88,
+        name: "websiteDataNotAllRemoved",
+        text: LocalizedStringResource("Some data couldn’t be removed")
+    )
+    static let removeAllEllipsis = SettingsLabel(
+        tag: 89,
+        name: "removeAllEllipsis",
+        text: LocalizedStringResource("Remove All…")
+    )
+    static let someSitesMissing = SettingsLabel(
+        tag: 90,
+        name: "someSitesMissing",
+        text: LocalizedStringResource("Some sites may be missing.")
+    )
+    static let loading = SettingsLabel(tag: 91, name: "loading", text: LocalizedStringResource("Loading"))
+    static let removeAllWebsiteDataQuestion = SettingsLabel(
+        tag: 92,
+        name: "removeAllWebsiteDataQuestion",
+        text: LocalizedStringResource("Remove all website data in “%@”?")
+    )
+    static let signedOutOfSpace = SettingsLabel(
+        tag: 93,
+        name: "signedOutOfSpace",
+        text: LocalizedStringResource("You’ll be signed out of every site in this Space.")
+    )
+    static let signedOutOfGroup = SettingsLabel(
+        tag: 94,
+        name: "signedOutOfGroup",
+        text: LocalizedStringResource("You’ll be signed out of every site in this Space and the others of its group.")
+    )
+    static let removeAll = SettingsLabel(tag: 95, name: "removeAll", text: LocalizedStringResource("Remove All"))
+    static let timeRange = SettingsLabel(tag: 96, name: "timeRange", text: LocalizedStringResource("Time range"))
+    static let clearEllipsis = SettingsLabel(tag: 97, name: "clearEllipsis", text: LocalizedStringResource("Clear…"))
+    static let clearBrowsingDataQuestion = SettingsLabel(
+        tag: 98,
+        name: "clearBrowsingDataQuestion",
+        text: LocalizedStringResource("Clear browsing data in “%@”?")
+    )
+    static let clearBrowsingDataMessage = SettingsLabel(
+        tag: 99,
+        name: "clearBrowsingDataMessage",
+        text: LocalizedStringResource("%@: %@. Other Spaces aren’t affected.")
+    )
+    static let clear = SettingsLabel(tag: 100, name: "clear", text: LocalizedStringResource("Clear"))
+    static let sharedBySubSpaces = SettingsLabel(
+        tag: 101,
+        name: "sharedBySubSpaces",
+        text: LocalizedStringResource("Shared by %@’s Sub-Spaces.")
+    )
+    static let chromiumVersion = SettingsLabel(
+        tag: 102,
+        name: "chromiumVersion",
+        text: LocalizedStringResource("Chromium %@")
+    )
+    static let searchSettings = SettingsLabel(
+        tag: 103,
+        name: "searchSettings",
+        text: LocalizedStringResource("Search settings")
+    )
+    static let arrangeSpaces = SettingsLabel(
+        tag: 104,
+        name: "arrangeSpaces",
+        text: LocalizedStringResource("Arrange Spaces")
+    )
+    static let doneArrangingSpaces = SettingsLabel(
+        tag: 105,
+        name: "doneArrangingSpaces",
+        text: LocalizedStringResource("Done arranging Spaces")
+    )
+    static let addSpace = SettingsLabel(tag: 106, name: "addSpace", text: LocalizedStringResource("Add Space"))
+    static let moveSpaceUp = SettingsLabel(tag: 107, name: "moveSpaceUp", text: LocalizedStringResource("Move %@ up"))
+    static let moveSpaceDown = SettingsLabel(
+        tag: 108,
+        name: "moveSpaceDown",
+        text: LocalizedStringResource("Move %@ down")
+    )
+    static let backToPage = SettingsLabel(tag: 109, name: "backToPage", text: LocalizedStringResource("Back to %@"))
+    static let subSpaces = SettingsLabel(tag: 110, name: "subSpaces", text: LocalizedStringResource("Sub-Spaces"))
+    static let lockedSpace = SettingsLabel(tag: 111, name: "lockedSpace", text: LocalizedStringResource("Locked"))
+    static let unlockSpaceSettings = SettingsLabel(
+        tag: 112,
+        name: "unlockSpaceSettings",
+        text: LocalizedStringResource("Unlock this Space to see its settings.")
+    )
+    static let authenticating = SettingsLabel(
+        tag: 113,
+        name: "authenticating",
+        text: LocalizedStringResource("Authenticating…")
+    )
+    static let unlockSpaceNamed = SettingsLabel(
+        tag: 114,
+        name: "unlockSpaceNamed",
+        text: LocalizedStringResource("Unlock %@")
+    )
+    static let unlockSpace = SettingsLabel(tag: 115, name: "unlockSpace", text: LocalizedStringResource("Unlock"))
+    static let spaceName = SettingsLabel(tag: 116, name: "spaceName", text: LocalizedStringResource("Space name"))
+    static let spaceActions = SettingsLabel(
+        tag: 117,
+        name: "spaceActions",
+        text: LocalizedStringResource("Space actions")
+    )
+    static let spaceSettings = SettingsLabel(
+        tag: 118,
+        name: "spaceSettings",
+        text: LocalizedStringResource("Space settings")
+    )
+    static let downloadsFolder = SettingsLabel(
+        tag: 119,
+        name: "downloadsFolder",
+        text: LocalizedStringResource("Downloads")
+    )
+    static let chooseFolder = SettingsLabel(
+        tag: 120,
+        name: "chooseFolder",
+        text: LocalizedStringResource("Choose Folder…")
+    )
+    static let useDownloads = SettingsLabel(
+        tag: 121,
+        name: "useDownloads",
+        text: LocalizedStringResource("Use Downloads")
+    )
+    static let chooseDownloadFolderFor = SettingsLabel(
+        tag: 122,
+        name: "chooseDownloadFolderFor",
+        text: LocalizedStringResource("Choose Download Folder for %@")
+    )
+    static let addProviderEllipsis = SettingsLabel(
+        tag: 123,
+        name: "addProviderEllipsis",
+        text: LocalizedStringResource("Add Provider…")
+    )
+    static let restoreDefaultsEllipsis = SettingsLabel(
+        tag: 124,
+        name: "restoreDefaultsEllipsis",
+        text: LocalizedStringResource("Restore Defaults…")
+    )
+    static let restoreProvidersQuestion = SettingsLabel(
+        tag: 125,
+        name: "restoreProvidersQuestion",
+        text: LocalizedStringResource("Restore the built-in providers?")
+    )
+    static let restoreProvidersMessage = SettingsLabel(
+        tag: 126,
+        name: "restoreProvidersMessage",
+        text: LocalizedStringResource("Shortcuts and options you changed go back to how they ship. Providers you added stay.")
+    )
+    static let restoreDefaults = SettingsLabel(
+        tag: 127,
+        name: "restoreDefaults",
+        text: LocalizedStringResource("Restore Defaults")
+    )
+    static let editEllipsis = SettingsLabel(tag: 128, name: "editEllipsis", text: LocalizedStringResource("Edit…"))
+    static let editShortcuts = SettingsLabel(
+        tag: 129,
+        name: "editShortcuts",
+        text: LocalizedStringResource("Edit Shortcuts…")
+    )
+    static let automatic = SettingsLabel(tag: 130, name: "automatic", text: LocalizedStringResource("Automatic"))
+    static let addProvider = SettingsLabel(tag: 131, name: "addProvider", text: LocalizedStringResource("Add Provider"))
+    static let editProvider = SettingsLabel(
+        tag: 132,
+        name: "editProvider",
+        text: LocalizedStringResource("Edit Provider")
+    )
+    static let shortcuts = SettingsLabel(tag: 133, name: "shortcuts", text: LocalizedStringResource("Shortcuts"))
+    static let useBuiltInShortcuts = SettingsLabel(
+        tag: 134,
+        name: "useBuiltInShortcuts",
+        text: LocalizedStringResource("Use Built-In Shortcuts")
+    )
+    static let separateShortcutsWithCommas = SettingsLabel(
+        tag: 135,
+        name: "separateShortcutsWithCommas",
+        text: LocalizedStringResource("Separate shortcuts with commas.")
+    )
+    static let providerKind = SettingsLabel(tag: 136, name: "providerKind", text: LocalizedStringResource("Kind"))
+    static let providerName = SettingsLabel(tag: 137, name: "providerName", text: LocalizedStringResource("Name"))
+    static let searchURL = SettingsLabel(tag: 138, name: "searchUrl", text: LocalizedStringResource("Search URL"))
+    static let suggestionsURL = SettingsLabel(
+        tag: 139,
+        name: "suggestionsUrl",
+        text: LocalizedStringResource("Suggestions URL")
+    )
+    static let optional = SettingsLabel(tag: 140, name: "optional", text: LocalizedStringResource("Optional"))
+    static let providerColor = SettingsLabel(tag: 141, name: "providerColor", text: LocalizedStringResource("Color"))
+    static let searchWordsPlaceholder = SettingsLabel(
+        tag: 142,
+        name: "searchWordsPlaceholder",
+        text: LocalizedStringResource("Use %@ where the search words go.")
+    )
+    static let removeProvider = SettingsLabel(
+        tag: 143,
+        name: "removeProvider",
+        text: LocalizedStringResource("Remove Provider")
+    )
+    static let unlockSpacesToExport = SettingsLabel(
+        tag: 144,
+        name: "unlockSpacesToExport",
+        text: LocalizedStringResource("Unlock these Spaces to export their tabs and history.")
+    )
+    static let importedBrowserData = SettingsLabel(
+        tag: 145,
+        name: "importedBrowserData",
+        text: LocalizedStringResource("Imported %@.")
+    )
+    static let importedOneHistoryEntry = SettingsLabel(
+        tag: 146,
+        name: "importedOneHistoryEntry",
+        text: LocalizedStringResource("%lld history entry")
+    )
+    static let importedHistoryEntries = SettingsLabel(
+        tag: 147,
+        name: "importedHistoryEntries",
+        text: LocalizedStringResource("%lld history entries")
+    )
+
+    static let all: [SettingsLabel] = [
+        instant,
+        milliseconds,
+        clearLearnedChoicesQuestion,
+        clearLearnedChoicesMessage,
+        clearLearnedChoices,
+        customized,
+        filterListUpdateFailed,
+        filterListUpdating,
+        filterListNotYetUpdated,
+        filterListUpdateNow,
+        filterListAddress,
+        addFilterList,
+        filterListTooLarge,
+        removeFilterList,
+        customFilterListLimitReached,
+        enterHttpsAddress,
+        revert,
+        save,
+        customFiltersTooLarge,
+        searchSites,
+        noBlockingSites,
+        noSitesFound,
+        turnOnBlockingForSite,
+        searchShortcuts,
+        resetAllEllipsis,
+        customShortcut,
+        shortcutActions,
+        shortcutActionsForCommand,
+        shortcutAlreadyInUse,
+        replaceExistingShortcut,
+        resetAllShortcutsQuestion,
+        resetAllShortcutsMessage,
+        resetCrestShortcuts,
+        shortcutGuidance,
+        invalidShortcutWithCommand,
+        invalidShortcutWithCtrl,
+        typeShortcut,
+        shortcutRecorderHelp,
+        shortcutForCommand,
+        noResultsForQuery,
+        shortcutAssignedSingle,
+        shortcutAssignedMultiple,
+        featureFlagsUnavailable,
+        chromiumFeatureFlags,
+        resetSettingToDefault,
+        resetToDefault,
+        reset,
+        resetGroupToDefaults,
+        points,
+        borderless,
+        off,
+        full,
+        snap,
+        noneOfColor,
+        strong,
+        neutral,
+        accent,
+        thin,
+        compact,
+        standardSize,
+        comfortable,
+        large,
+        opaque,
+        customValue,
+        customAccent,
+        resetLookAndFeelQuestion,
+        resetLookAndFeelMessage,
+        resetAll,
+        defaultNamed,
+        defaultOn,
+        defaultOff,
+        on,
+        retentionShorteningQuestion,
+        retentionShorteningMessage,
+        useRetention,
+        ownPinnedTabs,
+        sharedPinnedTabs,
+        requireWindowsHello,
+        updatingSpaceProtection,
+        noSavedPermissions,
+        permissionWithDetail,
+        permissionForSite,
+        resetPermissionsMessage,
+        resetGroupPermissionsMessage,
+        searchWebsites,
+        noWebsiteData,
+        remove,
+        removeDataForSite,
+        websiteDataNotAllRemoved,
+        removeAllEllipsis,
+        someSitesMissing,
+        loading,
+        removeAllWebsiteDataQuestion,
+        signedOutOfSpace,
+        signedOutOfGroup,
+        removeAll,
+        timeRange,
+        clearEllipsis,
+        clearBrowsingDataQuestion,
+        clearBrowsingDataMessage,
+        clear,
+        sharedBySubSpaces,
+        chromiumVersion,
+        searchSettings,
+        arrangeSpaces,
+        doneArrangingSpaces,
+        addSpace,
+        moveSpaceUp,
+        moveSpaceDown,
+        backToPage,
+        subSpaces,
+        lockedSpace,
+        unlockSpaceSettings,
+        authenticating,
+        unlockSpaceNamed,
+        unlockSpace,
+        spaceName,
+        spaceActions,
+        spaceSettings,
+        downloadsFolder,
+        chooseFolder,
+        useDownloads,
+        chooseDownloadFolderFor,
+        addProviderEllipsis,
+        restoreDefaultsEllipsis,
+        restoreProvidersQuestion,
+        restoreProvidersMessage,
+        restoreDefaults,
+        editEllipsis,
+        editShortcuts,
+        automatic,
+        addProvider,
+        editProvider,
+        shortcuts,
+        useBuiltInShortcuts,
+        separateShortcutsWithCommas,
+        providerKind,
+        providerName,
+        searchURL,
+        suggestionsURL,
+        optional,
+        providerColor,
+        searchWordsPlaceholder,
+        removeProvider,
+        unlockSpacesToExport,
+        importedBrowserData,
+        importedOneHistoryEntry,
+        importedHistoryEntries
+    ]
+
+    static func named(_ name: String?) -> SettingsLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsLabel, rhs: SettingsLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SettingsSection`. A member's wire tag is its index in `all`.
+struct SettingsSection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource? { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource?) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let defaultBrowser = SettingsSection(tag: 0, name: "defaultBrowser", title: nil)
+    static let startup = SettingsSection(tag: 1, name: "startup", title: LocalizedStringResource("Startup"))
+    static let sidebar = SettingsSection(tag: 2, name: "sidebar", title: LocalizedStringResource("Sidebar"))
+    static let translation = SettingsSection(tag: 3, name: "translation", title: LocalizedStringResource("Translation"))
+    static let translationLanguages = SettingsSection(
+        tag: 4,
+        name: "translationLanguages",
+        title: LocalizedStringResource("Translate automatically from")
+    )
+    static let webpages = SettingsSection(tag: 5, name: "webpages", title: LocalizedStringResource("Webpages"))
+    static let pictureInPicture = SettingsSection(
+        tag: 6,
+        name: "pictureInPicture",
+        title: LocalizedStringResource("Picture in Picture")
+    )
+    static let developer = SettingsSection(tag: 7, name: "developer", title: LocalizedStringResource("Developer"))
+    static let quitting = SettingsSection(tag: 8, name: "quitting", title: LocalizedStringResource("Quitting"))
+    static let newTabs = SettingsSection(tag: 9, name: "newTabs", title: LocalizedStringResource("New tabs"))
+    static let pinnedAndSavedTabs = SettingsSection(
+        tag: 10,
+        name: "pinnedAndSavedTabs",
+        title: LocalizedStringResource("Pinned and saved tabs")
+    )
+    static let splitView = SettingsSection(tag: 11, name: "splitView", title: LocalizedStringResource("Split View"))
+    static let switching = SettingsSection(tag: 12, name: "switching", title: LocalizedStringResource("Switching"))
+    static let tidy = SettingsSection(tag: 13, name: "tidy", title: LocalizedStringResource("Tidy"))
+    static let sidebarWidgets = SettingsSection(
+        tag: 14,
+        name: "sidebarWidgets",
+        title: LocalizedStringResource("Sidebar widgets")
+    )
+    static let externalLinks = SettingsSection(
+        tag: 15,
+        name: "externalLinks",
+        title: LocalizedStringResource("Links from other apps")
+    )
+    static let quickWindow = SettingsSection(
+        tag: 16,
+        name: "quickWindow",
+        title: LocalizedStringResource("Quick Window")
+    )
+    static let peek = SettingsSection(tag: 17, name: "peek", title: LocalizedStringResource("Peek"))
+    static let routing = SettingsSection(tag: 18, name: "routing", title: LocalizedStringResource("Routing"))
+    static let appIdentity = SettingsSection(tag: 19, name: "appIdentity", title: nil)
+    static let softwareUpdates = SettingsSection(
+        tag: 20,
+        name: "softwareUpdates",
+        title: LocalizedStringResource("Software updates")
+    )
+    static let releaseNotes = SettingsSection(tag: 21, name: "releaseNotes", title: nil)
+    static let communityAndSupport = SettingsSection(
+        tag: 22,
+        name: "communityAndSupport",
+        title: LocalizedStringResource("Community and support")
+    )
+    static let setup = SettingsSection(tag: 23, name: "setup", title: LocalizedStringResource("Setup"))
+    static let featureFlags = SettingsSection(tag: 24, name: "featureFlags", title: nil)
+    static let importAndExport = SettingsSection(
+        tag: 25,
+        name: "importAndExport",
+        title: LocalizedStringResource("Import and export")
+    )
+    static let search = SettingsSection(tag: 26, name: "search", title: LocalizedStringResource("Search"))
+    static let results = SettingsSection(tag: 27, name: "results", title: LocalizedStringResource("Results"))
+    static let paletteSections = SettingsSection(
+        tag: 28,
+        name: "paletteSections",
+        title: LocalizedStringResource("Sections")
+    )
+    static let alsoShow = SettingsSection(tag: 29, name: "alsoShow", title: LocalizedStringResource("Also show"))
+    static let typing = SettingsSection(tag: 30, name: "typing", title: LocalizedStringResource("Typing"))
+    static let searchProviders = SettingsSection(tag: 31, name: "searchProviders", title: nil)
+    static let contentBlockingLevel = SettingsSection(tag: 32, name: "contentBlockingLevel", title: nil)
+    static let adsAndTrackers = SettingsSection(
+        tag: 33,
+        name: "adsAndTrackers",
+        title: LocalizedStringResource("Ads and Trackers")
+    )
+    static let regionalFilterLists = SettingsSection(
+        tag: 34,
+        name: "regionalFilterLists",
+        title: LocalizedStringResource("Regional")
+    )
+    static let annoyancesFilterLists = SettingsSection(
+        tag: 35,
+        name: "annoyancesFilterLists",
+        title: LocalizedStringResource("Annoyances")
+    )
+    static let filterListUpdates = SettingsSection(tag: 36, name: "filterListUpdates", title: nil)
+    static let customFilterLists = SettingsSection(
+        tag: 37,
+        name: "customFilterLists",
+        title: LocalizedStringResource("Your Lists")
+    )
+    static let customFilters = SettingsSection(
+        tag: 38,
+        name: "customFilters",
+        title: LocalizedStringResource("My Filters")
+    )
+    static let blockingSites = SettingsSection(
+        tag: 39,
+        name: "blockingSites",
+        title: LocalizedStringResource("Sites with Blocking Off")
+    )
+    static let shortcuts = SettingsSection(tag: 40, name: "shortcuts", title: nil)
+    static let performance = SettingsSection(
+        tag: 41,
+        name: "performance",
+        title: LocalizedStringResource("Performance")
+    )
+    static let engineFeatureFlags = SettingsSection(tag: 42, name: "engineFeatureFlags", title: nil)
+    static let lookAndFeelPreview = SettingsSection(tag: 43, name: "lookAndFeelPreview", title: nil)
+    static let addressBar = SettingsSection(tag: 44, name: "addressBar", title: LocalizedStringResource("Address bar"))
+    static let spaceIcons = SettingsSection(tag: 45, name: "spaceIcons", title: LocalizedStringResource("Space icons"))
+    static let window = SettingsSection(tag: 46, name: "window", title: LocalizedStringResource("Window"))
+    static let tabsAndPins = SettingsSection(
+        tag: 47,
+        name: "tabsAndPins",
+        title: LocalizedStringResource("Tabs and pins")
+    )
+    static let tabStatus = SettingsSection(tag: 48, name: "tabStatus", title: LocalizedStringResource("Tab status"))
+    static let addressField = SettingsSection(
+        tag: 49,
+        name: "addressField",
+        title: LocalizedStringResource("Address field")
+    )
+    static let folders = SettingsSection(tag: 50, name: "folders", title: LocalizedStringResource("Folders"))
+    static let groups = SettingsSection(tag: 51, name: "groups", title: LocalizedStringResource("Groups"))
+    static let hoverPreviews = SettingsSection(
+        tag: 52,
+        name: "hoverPreviews",
+        title: LocalizedStringResource("Preview hover")
+    )
+    static let holdPreviews = SettingsSection(tag: 53, name: "holdPreviews", title: LocalizedStringResource("Previews"))
+    static let page = SettingsSection(tag: 54, name: "page", title: LocalizedStringResource("Page"))
+    static let appIcon = SettingsSection(tag: 55, name: "appIcon", title: LocalizedStringResource("App icon"))
+    static let moreCustomization = SettingsSection(tag: 56, name: "moreCustomization", title: nil)
+    static let lookAndFeelReset = SettingsSection(tag: 57, name: "lookAndFeelReset", title: nil)
+    static let spaceBrowsing = SettingsSection(
+        tag: 58,
+        name: "spaceBrowsing",
+        title: LocalizedStringResource("Browsing")
+    )
+    static let spaceAutofill = SettingsSection(tag: 59, name: "spaceAutofill", title: nil)
+    static let spacePinnedTabs = SettingsSection(tag: 60, name: "spacePinnedTabs", title: nil)
+    static let spaceDownloads = SettingsSection(
+        tag: 61,
+        name: "spaceDownloads",
+        title: LocalizedStringResource("Downloads")
+    )
+    static let spaceLock = SettingsSection(tag: 62, name: "spaceLock", title: LocalizedStringResource("Lock"))
+    static let keep = SettingsSection(tag: 63, name: "keep", title: LocalizedStringResource("Keep"))
+    static let systemPermissions = SettingsSection(
+        tag: 64,
+        name: "systemPermissions",
+        title: LocalizedStringResource("System permissions")
+    )
+    static let spacesPrivacy = SettingsSection(tag: 65, name: "spacesPrivacy", title: LocalizedStringResource("Spaces"))
+    static let chosenSpacePrivacy = SettingsSection(tag: 66, name: "chosenSpacePrivacy", title: nil)
+    static let spaceExtensions = SettingsSection(tag: 67, name: "spaceExtensions", title: nil)
+    static let sitePermissions = SettingsSection(
+        tag: 68,
+        name: "sitePermissions",
+        title: LocalizedStringResource("Site permissions")
+    )
+    static let websiteData = SettingsSection(
+        tag: 69,
+        name: "websiteData",
+        title: LocalizedStringResource("Website data")
+    )
+    static let clearBrowsingData = SettingsSection(
+        tag: 70,
+        name: "clearBrowsingData",
+        title: LocalizedStringResource("Clear browsing data")
+    )
+    static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil)
+
+    static let all: [SettingsSection] = [
+        defaultBrowser,
+        startup,
+        sidebar,
+        translation,
+        translationLanguages,
+        webpages,
+        pictureInPicture,
+        developer,
+        quitting,
+        newTabs,
+        pinnedAndSavedTabs,
+        splitView,
+        switching,
+        tidy,
+        sidebarWidgets,
+        externalLinks,
+        quickWindow,
+        peek,
+        routing,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        communityAndSupport,
+        setup,
+        featureFlags,
+        importAndExport,
+        search,
+        results,
+        paletteSections,
+        alsoShow,
+        typing,
+        searchProviders,
+        contentBlockingLevel,
+        adsAndTrackers,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        performance,
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBar,
+        spaceIcons,
+        window,
+        tabsAndPins,
+        tabStatus,
+        addressField,
+        folders,
+        groups,
+        hoverPreviews,
+        holdPreviews,
+        page,
+        appIcon,
+        moreCustomization,
+        lookAndFeelReset,
+        spaceBrowsing,
+        spaceAutofill,
+        spacePinnedTabs,
+        spaceDownloads,
+        spaceLock,
+        keep,
+        systemPermissions,
+        spacesPrivacy,
+        chosenSpacePrivacy,
+        spaceExtensions,
+        sitePermissions,
+        websiteData,
+        clearBrowsingData,
+        spaceGroupSharing
+    ]
+
+    static func named(_ name: String?) -> SettingsSection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSection, rhs: SettingsSection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource?
+
+        init(name: String, title: LocalizedStringResource?) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SettingsSidebarPlacement`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `listsInLeading`, `listsInTrailing`.
+struct SettingsSidebarPlacement: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let leading = SettingsSidebarPlacement(tag: 0, name: "leading")
+    static let trailing = SettingsSidebarPlacement(tag: 1, name: "trailing")
+    static let spacePage = SettingsSidebarPlacement(tag: 2, name: "spacePage")
+    static let subpage = SettingsSidebarPlacement(tag: 3, name: "subpage")
+
+    static let all: [SettingsSidebarPlacement] = [leading, trailing, spacePage, subpage]
+
+    static func named(_ name: String?) -> SettingsSidebarPlacement? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSidebarPlacement, rhs: SettingsSidebarPlacement) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `SettingsSpaceTab`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`.
+struct SettingsSpaceTab: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var searchTerms: LocalizedStringResource { facts.searchTerms }
+    var destination: SettingsDestination? { facts.destination }
+    var requiredCapability: EngineCapability? { facts.requiredCapability }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        searchTerms: LocalizedStringResource,
+        destination: SettingsDestination?,
+        requiredCapability: EngineCapability?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            searchTerms: searchTerms,
+            destination: destination,
+            requiredCapability: requiredCapability
+        )
+    }
+
+    static let appearance = SettingsSpaceTab(
+        tag: 0,
+        name: "appearance",
+        title: LocalizedStringResource("Appearance"),
+        searchTerms: LocalizedStringResource("crest studio name icon emblem colors theme banner background sidebar pattern gradient accent"),
+        destination: SettingsDestination.spaces,
+        requiredCapability: nil
+    )
+    static let browsing = SettingsSpaceTab(
+        tag: 1,
+        name: "browsing",
+        title: LocalizedStringResource("Browsing"),
+        searchTerms: LocalizedStringResource("search engine suggestions archive tabs cleanup downloads folder save location delete Space"),
+        destination: nil,
+        requiredCapability: nil
+    )
+    static let privacy = SettingsSpaceTab(
+        tag: 2,
+        name: "privacy",
+        title: LocalizedStringResource("Privacy"),
+        searchTerms: LocalizedStringResource("privacy lock Touch ID password private history retention archive downloads records content blocking ads trackers site permissions camera microphone location notifications"),
+        destination: nil,
+        requiredCapability: nil
+    )
+    static let extensions = SettingsSpaceTab(
+        tag: 3,
+        name: "extensions",
+        title: LocalizedStringResource("Extensions"),
+        searchTerms: LocalizedStringResource("extensions add-ons Chrome Web Store install remove"),
+        destination: SettingsDestination.extensions,
+        requiredCapability: EngineCapability.extensions
+    )
+
+    static let all: [SettingsSpaceTab] = [appearance, browsing, privacy, extensions]
+
+    static func named(_ name: String?) -> SettingsSpaceTab? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSpaceTab, rhs: SettingsSpaceTab) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let searchTerms: LocalizedStringResource
+        let destination: SettingsDestination?
+        let requiredCapability: EngineCapability?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            searchTerms: LocalizedStringResource,
+            destination: SettingsDestination?,
+            requiredCapability: EngineCapability?
+        ) {
+            self.name = name
+            self.title = title
+            self.searchTerms = searchTerms
+            self.destination = destination
+            self.requiredCapability = requiredCapability
+        }
+    }
+}
+
+/// The members of the core's `SettingsSurface`. A member's wire tag is its index in `all`.
+struct SettingsSurface: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let defaultBrowser = SettingsSurface(tag: 0, name: "defaultBrowser")
+    static let translationLanguages = SettingsSurface(tag: 1, name: "translationLanguages")
+    static let pictureInPicturePreview = SettingsSurface(tag: 2, name: "pictureInPicturePreview")
+    static let tabTidying = SettingsSurface(tag: 3, name: "tabTidying")
+    static let sidebarWidgets = SettingsSurface(tag: 4, name: "sidebarWidgets")
+    static let linkRoutes = SettingsSurface(tag: 5, name: "linkRoutes")
+    static let appIdentity = SettingsSurface(tag: 6, name: "appIdentity")
+    static let softwareUpdates = SettingsSurface(tag: 7, name: "softwareUpdates")
+    static let releaseNotes = SettingsSurface(tag: 8, name: "releaseNotes")
+    static let dataPortability = SettingsSurface(tag: 9, name: "dataPortability")
+    static let paletteSections = SettingsSurface(tag: 10, name: "paletteSections")
+    static let searchProviders = SettingsSurface(tag: 11, name: "searchProviders")
+    static let adsAndTrackersFilterLists = SettingsSurface(tag: 12, name: "adsAndTrackersFilterLists")
+    static let regionalFilterLists = SettingsSurface(tag: 13, name: "regionalFilterLists")
+    static let annoyancesFilterLists = SettingsSurface(tag: 14, name: "annoyancesFilterLists")
+    static let filterListUpdates = SettingsSurface(tag: 15, name: "filterListUpdates")
+    static let customFilterLists = SettingsSurface(tag: 16, name: "customFilterLists")
+    static let customFilters = SettingsSurface(tag: 17, name: "customFilters")
+    static let blockingSites = SettingsSurface(tag: 18, name: "blockingSites")
+    static let shortcuts = SettingsSurface(tag: 19, name: "shortcuts")
+    static let engineFeatureFlags = SettingsSurface(tag: 20, name: "engineFeatureFlags")
+    static let lookAndFeelPreview = SettingsSurface(tag: 21, name: "lookAndFeelPreview")
+    static let addressBarPlacement = SettingsSurface(tag: 22, name: "addressBarPlacement")
+    static let spaceIconDisplay = SettingsSurface(tag: 23, name: "spaceIconDisplay")
+    static let appearanceAccent = SettingsSurface(tag: 24, name: "appearanceAccent")
+    static let appIcon = SettingsSurface(tag: 25, name: "appIcon")
+    static let downloadLocation = SettingsSurface(tag: 26, name: "downloadLocation")
+    static let spaceLock = SettingsSurface(tag: 27, name: "spaceLock")
+    static let systemPermissions = SettingsSurface(tag: 28, name: "systemPermissions")
+    static let chosenSpacePrivacy = SettingsSurface(tag: 29, name: "chosenSpacePrivacy")
+    static let spaceExtensions = SettingsSurface(tag: 30, name: "spaceExtensions")
+    static let savedSitePermissions = SettingsSurface(tag: 31, name: "savedSitePermissions")
+    static let websiteData = SettingsSurface(tag: 32, name: "websiteData")
+    static let clearBrowsingData = SettingsSurface(tag: 33, name: "clearBrowsingData")
+
+    static let all: [SettingsSurface] = [
+        defaultBrowser,
+        translationLanguages,
+        pictureInPicturePreview,
+        tabTidying,
+        sidebarWidgets,
+        linkRoutes,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        dataPortability,
+        paletteSections,
+        searchProviders,
+        adsAndTrackersFilterLists,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBarPlacement,
+        spaceIconDisplay,
+        appearanceAccent,
+        appIcon,
+        downloadLocation,
+        spaceLock,
+        systemPermissions,
+        chosenSpacePrivacy,
+        spaceExtensions,
+        savedSitePermissions,
+        websiteData,
+        clearBrowsingData
+    ]
+
+    static func named(_ name: String?) -> SettingsSurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSurface, rhs: SettingsSurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// Visits each member of `SettingsSurface` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsSurfaceVisitor<Result> {
+    associatedtype Result
+    func defaultBrowser() -> Result
+    func translationLanguages() -> Result
+    func pictureInPicturePreview() -> Result
+    func tabTidying() -> Result
+    func sidebarWidgets() -> Result
+    func linkRoutes() -> Result
+    func appIdentity() -> Result
+    func softwareUpdates() -> Result
+    func releaseNotes() -> Result
+    func dataPortability() -> Result
+    func paletteSections() -> Result
+    func searchProviders() -> Result
+    func adsAndTrackersFilterLists() -> Result
+    func regionalFilterLists() -> Result
+    func annoyancesFilterLists() -> Result
+    func filterListUpdates() -> Result
+    func customFilterLists() -> Result
+    func customFilters() -> Result
+    func blockingSites() -> Result
+    func shortcuts() -> Result
+    func engineFeatureFlags() -> Result
+    func lookAndFeelPreview() -> Result
+    func addressBarPlacement() -> Result
+    func spaceIconDisplay() -> Result
+    func appearanceAccent() -> Result
+    func appIcon() -> Result
+    func downloadLocation() -> Result
+    func spaceLock() -> Result
+    func systemPermissions() -> Result
+    func chosenSpacePrivacy() -> Result
+    func spaceExtensions() -> Result
+    func savedSitePermissions() -> Result
+    func websiteData() -> Result
+    func clearBrowsingData() -> Result
+}
+
+extension SettingsSurface {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SettingsSurfaceVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.defaultBrowser.tag: visitor.defaultBrowser()
+        case Self.translationLanguages.tag: visitor.translationLanguages()
+        case Self.pictureInPicturePreview.tag: visitor.pictureInPicturePreview()
+        case Self.tabTidying.tag: visitor.tabTidying()
+        case Self.sidebarWidgets.tag: visitor.sidebarWidgets()
+        case Self.linkRoutes.tag: visitor.linkRoutes()
+        case Self.appIdentity.tag: visitor.appIdentity()
+        case Self.softwareUpdates.tag: visitor.softwareUpdates()
+        case Self.releaseNotes.tag: visitor.releaseNotes()
+        case Self.dataPortability.tag: visitor.dataPortability()
+        case Self.paletteSections.tag: visitor.paletteSections()
+        case Self.searchProviders.tag: visitor.searchProviders()
+        case Self.adsAndTrackersFilterLists.tag: visitor.adsAndTrackersFilterLists()
+        case Self.regionalFilterLists.tag: visitor.regionalFilterLists()
+        case Self.annoyancesFilterLists.tag: visitor.annoyancesFilterLists()
+        case Self.filterListUpdates.tag: visitor.filterListUpdates()
+        case Self.customFilterLists.tag: visitor.customFilterLists()
+        case Self.customFilters.tag: visitor.customFilters()
+        case Self.blockingSites.tag: visitor.blockingSites()
+        case Self.shortcuts.tag: visitor.shortcuts()
+        case Self.engineFeatureFlags.tag: visitor.engineFeatureFlags()
+        case Self.lookAndFeelPreview.tag: visitor.lookAndFeelPreview()
+        case Self.addressBarPlacement.tag: visitor.addressBarPlacement()
+        case Self.spaceIconDisplay.tag: visitor.spaceIconDisplay()
+        case Self.appearanceAccent.tag: visitor.appearanceAccent()
+        case Self.appIcon.tag: visitor.appIcon()
+        case Self.downloadLocation.tag: visitor.downloadLocation()
+        case Self.spaceLock.tag: visitor.spaceLock()
+        case Self.systemPermissions.tag: visitor.systemPermissions()
+        case Self.chosenSpacePrivacy.tag: visitor.chosenSpacePrivacy()
+        case Self.spaceExtensions.tag: visitor.spaceExtensions()
+        case Self.savedSitePermissions.tag: visitor.savedSitePermissions()
+        case Self.websiteData.tag: visitor.websiteData()
+        case Self.clearBrowsingData.tag: visitor.clearBrowsingData()
+        default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `SetupButton`. A member's wire tag is its index in `all`.
+struct SetupButton: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String? { facts.symbol }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String?,
+        accessibilityIdentifier: String
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let `continue` = SetupButton(
+        tag: 0,
+        name: "continue",
+        title: LocalizedStringResource("Continue"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-continue"
+    )
+    static let done = SetupButton(
+        tag: 1,
+        name: "done",
+        title: LocalizedStringResource("Done"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-done"
+    )
+    static let startBrowsing = SetupButton(
+        tag: 2,
+        name: "startBrowsing",
+        title: LocalizedStringResource("Start Browsing"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-start-browsing"
+    )
+    static let back = SetupButton(
+        tag: 3,
+        name: "back",
+        title: LocalizedStringResource("Back"),
+        symbol: "chevron.left",
+        accessibilityIdentifier: "setup-back"
+    )
+    static let cancel = SetupButton(
+        tag: 4,
+        name: "cancel",
+        title: LocalizedStringResource("Cancel"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-cancel"
+    )
+
+    static let all: [SetupButton] = [`continue`, done, startBrowsing, back, cancel]
+
+    static func named(_ name: String?) -> SetupButton? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupButton, rhs: SetupButton) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String?
+        let accessibilityIdentifier: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String?, accessibilityIdentifier: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// The members of the core's `SetupEntry`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `opensGuide`, `opening`, `leavable`.
+struct SetupEntry: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var startsManualSetupOver: Bool { facts.startsManualSetupOver }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, startsManualSetupOver: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, startsManualSetupOver: startsManualSetupOver)
+    }
+
+    static let firstRun = SetupEntry(tag: 0, name: "firstRun", startsManualSetupOver: false)
+    static let importBrowser = SetupEntry(tag: 1, name: "importBrowser", startsManualSetupOver: false)
+    static let manualSetup = SetupEntry(tag: 2, name: "manualSetup", startsManualSetupOver: false)
+    static let rerun = SetupEntry(tag: 3, name: "rerun", startsManualSetupOver: true)
 
     static let all: [SetupEntry] = [firstRun, importBrowser, manualSetup, rerun]
 
@@ -22157,14 +39171,10 @@ struct SetupEntry: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
-        let firstStep: SetupStep
-        let isGuided: Bool
         let startsManualSetupOver: Bool
 
-        init(name: String, firstStep: SetupStep, isGuided: Bool, startsManualSetupOver: Bool) {
+        init(name: String, startsManualSetupOver: Bool) {
             self.name = name
-            self.firstStep = firstStep
-            self.isGuided = isGuided
             self.startsManualSetupOver = startsManualSetupOver
         }
     }
@@ -22208,6 +39218,185 @@ struct SetupFailureReason: Hashable, Sendable {
         init(name: String, returnsToReview: Bool) {
             self.name = name
             self.returnsToReview = returnsToReview
+        }
+    }
+}
+
+/// The members of the core's `SetupLabel`. A member's wire tag is its index in `all`.
+struct SetupLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let welcomeTitle = SetupLabel(
+        tag: 0,
+        name: "welcomeTitle",
+        text: LocalizedStringResource("Welcome to Crest")
+    )
+    static let windowTitle = SetupLabel(tag: 1, name: "windowTitle", text: LocalizedStringResource("Crest Setup"))
+    static let steps = SetupLabel(tag: 2, name: "steps", text: LocalizedStringResource("Setup steps"))
+    static let starting = SetupLabel(tag: 3, name: "starting", text: LocalizedStringResource("Starting Crest"))
+    static let preview = SetupLabel(tag: 4, name: "preview", text: LocalizedStringResource("Preview of Crest"))
+    static let previewSpaceActions = SetupLabel(
+        tag: 5,
+        name: "previewSpaceActions",
+        text: LocalizedStringResource("Space Actions")
+    )
+    static let previewHideSidebar = SetupLabel(
+        tag: 6,
+        name: "previewHideSidebar",
+        text: LocalizedStringResource("Hide Sidebar")
+    )
+    static let noSpaceToEdit = SetupLabel(
+        tag: 7,
+        name: "noSpaceToEdit",
+        text: LocalizedStringResource("No Space to Edit")
+    )
+    static let untitledSpace = SetupLabel(
+        tag: 8,
+        name: "untitledSpace",
+        text: LocalizedStringResource("Untitled Space")
+    )
+    static let spaceName = SetupLabel(tag: 9, name: "spaceName", text: LocalizedStringResource("Name"))
+    static let spaceColors = SetupLabel(tag: 10, name: "spaceColors", text: LocalizedStringResource("Colors"))
+    static let spaceIcon = SetupLabel(tag: 11, name: "spaceIcon", text: LocalizedStringResource("Icon"))
+    static let addSubSpace = SetupLabel(tag: 12, name: "addSubSpace", text: LocalizedStringResource("Add Sub-Space"))
+    static let addSubSpaceTo = SetupLabel(
+        tag: 13,
+        name: "addSubSpaceTo",
+        text: LocalizedStringResource("Add a Sub-Space to %@")
+    )
+    static let subSpaceRow = SetupLabel(tag: 14, name: "subSpaceRow", text: LocalizedStringResource("%@, Sub-Space"))
+    static let subSpacesExplained = SetupLabel(
+        tag: 15,
+        name: "subSpacesExplained",
+        text: LocalizedStringResource("A Sub-Space shares its Space’s sign-ins and history, with tabs and a look of its own.")
+    )
+    static let newSpace = SetupLabel(tag: 16, name: "newSpace", text: LocalizedStringResource("New Space"))
+    static let searchWith = SetupLabel(tag: 17, name: "searchWith", text: LocalizedStringResource("Search with"))
+    static let unexplained = SetupLabel(
+        tag: 18,
+        name: "unexplained",
+        text: LocalizedStringResource("Crest couldn’t complete that. Try again.")
+    )
+    static let findBrowsers = SetupLabel(
+        tag: 19,
+        name: "findBrowsers",
+        text: LocalizedStringResource("Look for Other Browsers")
+    )
+    static let noBrowsers = SetupLabel(
+        tag: 20,
+        name: "noBrowsers",
+        text: LocalizedStringResource("Crest couldn’t find another browser. Not every browser can be found.")
+    )
+    static let chooseImportProfile = SetupLabel(
+        tag: 21,
+        name: "chooseImportProfile",
+        text: LocalizedStringResource("Choose a Profile")
+    )
+    static let importNoProfiles = SetupLabel(
+        tag: 22,
+        name: "importNoProfiles",
+        text: LocalizedStringResource("Crest could not read %@ data there.")
+    )
+    static let importReading = SetupLabel(tag: 23, name: "importReading", text: LocalizedStringResource("Reading…"))
+    static let importApplying = SetupLabel(tag: 24, name: "importApplying", text: LocalizedStringResource("Importing…"))
+    static let importRetry = SetupLabel(tag: 25, name: "importRetry", text: LocalizedStringResource("Try Again"))
+    static let importNewSpace = SetupLabel(
+        tag: 26,
+        name: "importNewSpace",
+        text: LocalizedStringResource("New Space · %@")
+    )
+    static let importJoinsSpace = SetupLabel(
+        tag: 27,
+        name: "importJoinsSpace",
+        text: LocalizedStringResource("Joins your %@ · %@")
+    )
+    static let importSubSpace = SetupLabel(
+        tag: 28,
+        name: "importSubSpace",
+        text: LocalizedStringResource("Sub-Space of %@ · %@")
+    )
+    static let importReady = SetupLabel(tag: 29, name: "importReady", text: LocalizedStringResource("%@ · %@"))
+    static let importFinished = SetupLabel(
+        tag: 30,
+        name: "importFinished",
+        text: LocalizedStringResource("Imported %@ and %@.")
+    )
+    static let importOneSpace = SetupLabel(tag: 31, name: "importOneSpace", text: LocalizedStringResource("%lld Space"))
+    static let importSpaces = SetupLabel(tag: 32, name: "importSpaces", text: LocalizedStringResource("%lld Spaces"))
+    static let importOneTab = SetupLabel(tag: 33, name: "importOneTab", text: LocalizedStringResource("%lld tab"))
+    static let importTabs = SetupLabel(tag: 34, name: "importTabs", text: LocalizedStringResource("%lld tabs"))
+    static let importNoSpaceRoom = SetupLabel(
+        tag: 35,
+        name: "importNoSpaceRoom",
+        text: LocalizedStringResource("There’s no room for another Space.")
+    )
+
+    static let all: [SetupLabel] = [
+        welcomeTitle,
+        windowTitle,
+        steps,
+        starting,
+        preview,
+        previewSpaceActions,
+        previewHideSidebar,
+        noSpaceToEdit,
+        untitledSpace,
+        spaceName,
+        spaceColors,
+        spaceIcon,
+        addSubSpace,
+        addSubSpaceTo,
+        subSpaceRow,
+        subSpacesExplained,
+        newSpace,
+        searchWith,
+        unexplained,
+        findBrowsers,
+        noBrowsers,
+        chooseImportProfile,
+        importNoProfiles,
+        importReading,
+        importApplying,
+        importRetry,
+        importNewSpace,
+        importJoinsSpace,
+        importSubSpace,
+        importReady,
+        importFinished,
+        importOneSpace,
+        importSpaces,
+        importOneTab,
+        importTabs,
+        importNoSpaceRoom
+    ]
+
+    static func named(_ name: String?) -> SetupLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupLabel, rhs: SetupLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -22275,17 +39464,18 @@ struct SetupPhase: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var isBusy: Bool { facts.isBusy }
+    var holdsWalk: Bool { facts.holdsWalk }
     private let facts: Facts
 
-    private init(tag: Int, name: String, isBusy: Bool) {
+    private init(tag: Int, name: String, isBusy: Bool, holdsWalk: Bool) {
         self.tag = tag
-        facts = Facts(name: name, isBusy: isBusy)
+        facts = Facts(name: name, isBusy: isBusy, holdsWalk: holdsWalk)
     }
 
-    static let idle = SetupPhase(tag: 0, name: "idle", isBusy: false)
-    static let reading = SetupPhase(tag: 1, name: "reading", isBusy: true)
-    static let reviewing = SetupPhase(tag: 2, name: "reviewing", isBusy: false)
-    static let committing = SetupPhase(tag: 3, name: "committing", isBusy: true)
+    static let idle = SetupPhase(tag: 0, name: "idle", isBusy: false, holdsWalk: false)
+    static let reading = SetupPhase(tag: 1, name: "reading", isBusy: true, holdsWalk: false)
+    static let reviewing = SetupPhase(tag: 2, name: "reviewing", isBusy: false, holdsWalk: false)
+    static let committing = SetupPhase(tag: 3, name: "committing", isBusy: true, holdsWalk: true)
 
     static let all: [SetupPhase] = [idle, reading, reviewing, committing]
 
@@ -22304,69 +39494,60 @@ struct SetupPhase: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let isBusy: Bool
+        let holdsWalk: Bool
 
-        init(name: String, isBusy: Bool) {
+        init(name: String, isBusy: Bool, holdsWalk: Bool) {
             self.name = name
             self.isBusy = isBusy
+            self.holdsWalk = holdsWalk
         }
     }
 }
 
-/// The members of the core's `SetupStep`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `next`, `back`.
-struct SetupStep: Hashable, Sendable {
-    enum Kinds: Sendable {
-        case welcome
-        case featureSpaces
-        case featureTabs
-        case featureSync
-        case importBrowser
-        case review
-        case manualSetup
-        case complete
-        case look
-    }
-
-    static let progressCount = 6
-
+/// The members of the core's `SetupSpaceMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `perform`.
+struct SetupSpaceMenuAction: Hashable, Sendable {
     let tag: Int
-    var kind: Kinds { facts.kind }
     var name: String { facts.name }
-    var progressPosition: Int { facts.progressPosition }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, progressPosition: Int) {
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, progressPosition: progressPosition)
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
     }
 
-    static let welcome = SetupStep(tag: 0, kind: .welcome, name: "welcome", progressPosition: 0)
-    static let featureSpaces = SetupStep(tag: 1, kind: .featureSpaces, name: "featureSpaces", progressPosition: 0)
-    static let featureTabs = SetupStep(tag: 2, kind: .featureTabs, name: "featureTabs", progressPosition: 0)
-    static let featureSync = SetupStep(tag: 3, kind: .featureSync, name: "featureSync", progressPosition: 0)
-    static let importBrowser = SetupStep(tag: 4, kind: .importBrowser, name: "importBrowser", progressPosition: 2)
-    static let review = SetupStep(tag: 5, kind: .review, name: "review", progressPosition: 3)
-    static let manualSetup = SetupStep(tag: 6, kind: .manualSetup, name: "manualSetup", progressPosition: 4)
-    static let complete = SetupStep(tag: 7, kind: .complete, name: "complete", progressPosition: 5)
-    static let look = SetupStep(tag: 8, kind: .look, name: "look", progressPosition: 1)
+    static let moveUp = SetupSpaceMenuAction(
+        tag: 0,
+        name: "moveUp",
+        label: MenuLabel.moveUp,
+        symbol: "arrow.up",
+        isDestructive: false
+    )
+    static let moveDown = SetupSpaceMenuAction(
+        tag: 1,
+        name: "moveDown",
+        label: MenuLabel.moveDown,
+        symbol: "arrow.down",
+        isDestructive: false
+    )
+    static let removeSpace = SetupSpaceMenuAction(
+        tag: 2,
+        name: "removeSpace",
+        label: MenuLabel.removeSpace,
+        symbol: "trash",
+        isDestructive: true
+    )
 
-    static let all: [SetupStep] = [
-        welcome,
-        featureSpaces,
-        featureTabs,
-        featureSync,
-        importBrowser,
-        review,
-        manualSetup,
-        complete,
-        look
-    ]
+    static let all: [SetupSpaceMenuAction] = [moveUp, moveDown, removeSpace]
 
-    static func named(_ name: String?) -> SetupStep? {
+    static func named(_ name: String?) -> SetupSpaceMenuAction? {
         all.first { $0.name == name }
     }
 
-    static func == (lhs: SetupStep, rhs: SetupStep) -> Bool {
+    static func == (lhs: SetupSpaceMenuAction, rhs: SetupSpaceMenuAction) -> Bool {
         lhs.tag == rhs.tag
     }
 
@@ -22375,20 +39556,125 @@ struct SetupStep: Hashable, Sendable {
     }
 
     private final class Facts: Sendable {
-        let kind: Kinds
         let name: String
-        let progressPosition: Int
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
 
-        init(kind: Kinds, name: String, progressPosition: Int) {
-            self.kind = kind
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
             self.name = name
-            self.progressPosition = progressPosition
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `SetupWalkStep`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `taken`, `edits`.
+struct SetupWalkStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var greeting: LocalizedStringResource? { facts.greeting }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        greeting: LocalizedStringResource?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, greeting: greeting)
+    }
+
+    static let bring = SetupWalkStep(
+        tag: 0,
+        name: "bring",
+        title: LocalizedStringResource("Bring Tabs"),
+        symbol: "square.and.arrow.down.fill",
+        greeting: LocalizedStringResource("Bring your tabs over, then set up your Spaces.")
+    )
+    static let yourSpace = SetupWalkStep(
+        tag: 1,
+        name: "yourSpace",
+        title: LocalizedStringResource("Your Space"),
+        symbol: "square.fill",
+        greeting: LocalizedStringResource("Set up your Spaces, then make Crest home.")
+    )
+    static let spaces = SetupWalkStep(
+        tag: 2,
+        name: "spaces",
+        title: LocalizedStringResource("Spaces"),
+        symbol: "square.grid.2x2.fill",
+        greeting: nil
+    )
+    static let home = SetupWalkStep(
+        tag: 3,
+        name: "home",
+        title: LocalizedStringResource("Make It Home"),
+        symbol: "house.fill",
+        greeting: nil
+    )
+
+    static let all: [SetupWalkStep] = [bring, yourSpace, spaces, home]
+
+    static func named(_ name: String?) -> SetupWalkStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupWalkStep, rhs: SetupWalkStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let greeting: LocalizedStringResource?
+
+        init(name: String, title: LocalizedStringResource, symbol: String, greeting: LocalizedStringResource?) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.greeting = greeting
+        }
+    }
+}
+
+/// Visits each member of `SetupWalkStep` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupWalkStepVisitor<Result> {
+    associatedtype Result
+    func bring() -> Result
+    func yourSpace() -> Result
+    func spaces() -> Result
+    func home() -> Result
+}
+
+extension SetupWalkStep {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SetupWalkStepVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.bring.tag: visitor.bring()
+        case Self.yourSpace.tag: visitor.yourSpace()
+        case Self.spaces.tag: visitor.spaces()
+        case Self.home.tag: visitor.home()
+        default: preconditionFailure("Unknown SetupWalkStep tag \(tag)")
         }
     }
 }
 
 /// The members of the core's `ShortcutCommand`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `availableWhen`.
+/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `pageToggle`, `perform`.
 struct ShortcutCommand: Hashable, Sendable {
     enum Kinds: Sendable {
         case newWindow
@@ -22477,6 +39763,12 @@ struct ShortcutCommand: Hashable, Sendable {
     var isOptionAlternate: Bool { facts.isOptionAlternate }
     var isReservedFromPages: Bool { facts.isReservedFromPages }
     var defaultPreference: ShortcutPreference { facts.defaultPreference }
+    var actsOnPage: Bool { facts.actsOnPage }
+    var managesPalette: Bool { facts.managesPalette }
+    var waitsInPaletteUntilAvailable: Bool { facts.waitsInPaletteUntilAvailable }
+    var recentTabDirection: AdjacentDirection? { facts.recentTabDirection }
+    var spaceDirection: AdjacentDirection? { facts.spaceDirection }
+    var runsWithoutWindow: Bool { facts.runsWithoutWindow }
     private let facts: Facts
 
     private init(
@@ -22496,7 +39788,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: Bool,
         isOptionAlternate: Bool,
         isReservedFromPages: Bool,
-        defaultPreference: ShortcutPreference
+        defaultPreference: ShortcutPreference,
+        actsOnPage: Bool,
+        managesPalette: Bool,
+        waitsInPaletteUntilAvailable: Bool,
+        recentTabDirection: AdjacentDirection?,
+        spaceDirection: AdjacentDirection?,
+        runsWithoutWindow: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -22515,7 +39813,13 @@ struct ShortcutCommand: Hashable, Sendable {
             offersInPalette: offersInPalette,
             isOptionAlternate: isOptionAlternate,
             isReservedFromPages: isReservedFromPages,
-            defaultPreference: defaultPreference
+            defaultPreference: defaultPreference,
+            actsOnPage: actsOnPage,
+            managesPalette: managesPalette,
+            waitsInPaletteUntilAvailable: waitsInPaletteUntilAvailable,
+            recentTabDirection: recentTabDirection,
+            spaceDirection: spaceDirection,
+            runsWithoutWindow: runsWithoutWindow
         )
     }
 
@@ -22552,7 +39856,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let newBlankWindow = ShortcutCommand(
         tag: 1,
@@ -22577,7 +39887,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let newTab = ShortcutCommand(
         tag: 2,
@@ -22612,7 +39928,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let newQuickWindow = ShortcutCommand(
         tag: 3,
@@ -22642,7 +39964,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let newPrivateWindow = ShortcutCommand(
         tag: 4,
@@ -22677,7 +40005,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let closeTabOrWindow = ShortcutCommand(
         tag: 5,
@@ -22712,7 +40046,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let closeWindow = ShortcutCommand(
         tag: 6,
@@ -22747,7 +40087,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let openLocation = ShortcutCommand(
         tag: 7,
@@ -22782,7 +40128,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let back = ShortcutCommand(
         tag: 8,
@@ -22817,7 +40169,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let forward = ShortcutCommand(
         tag: 9,
@@ -22852,7 +40210,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let reloadPage = ShortcutCommand(
         tag: 10,
@@ -22887,7 +40251,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let stopLoading = ShortcutCommand(
         tag: 11,
@@ -22922,7 +40292,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let reloadFromOrigin = ShortcutCommand(
         tag: 12,
@@ -22957,7 +40333,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSelectedTabPinned = ShortcutCommand(
         tag: 13,
@@ -22992,7 +40374,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let duplicateTab = ShortcutCommand(
         tag: 14,
@@ -23011,7 +40399,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let reopenClosedTab = ShortcutCommand(
         tag: 15,
@@ -23046,7 +40440,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let clearOtherTabs = ShortcutCommand(
         tag: 16,
@@ -23081,7 +40481,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let archiveTab = ShortcutCommand(
         tag: 17,
@@ -23116,7 +40522,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let previousTab = ShortcutCommand(
         tag: 18,
@@ -23151,7 +40563,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let nextTab = ShortcutCommand(
         tag: 19,
@@ -23186,7 +40604,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let mostRecentTab = ShortcutCommand(
         tag: 20,
@@ -23221,7 +40645,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: AdjacentDirection.next,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab1 = ShortcutCommand(
         tag: 21,
@@ -23256,7 +40686,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab2 = ShortcutCommand(
         tag: 22,
@@ -23291,7 +40727,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab3 = ShortcutCommand(
         tag: 23,
@@ -23326,7 +40768,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab4 = ShortcutCommand(
         tag: 24,
@@ -23361,7 +40809,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab5 = ShortcutCommand(
         tag: 25,
@@ -23396,7 +40850,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab6 = ShortcutCommand(
         tag: 26,
@@ -23431,7 +40891,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab7 = ShortcutCommand(
         tag: 27,
@@ -23466,7 +40932,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab8 = ShortcutCommand(
         tag: 28,
@@ -23501,7 +40973,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab9 = ShortcutCommand(
         tag: 29,
@@ -23536,7 +41014,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let previousSpace = ShortcutCommand(
         tag: 30,
@@ -23571,7 +41055,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: AdjacentDirection.previous,
+        runsWithoutWindow: false
     )
     static let nextSpace = ShortcutCommand(
         tag: 31,
@@ -23606,7 +41096,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: AdjacentDirection.next,
+        runsWithoutWindow: false
     )
     static let selectSpace1 = ShortcutCommand(
         tag: 32,
@@ -23641,7 +41137,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace2 = ShortcutCommand(
         tag: 33,
@@ -23676,7 +41178,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace3 = ShortcutCommand(
         tag: 34,
@@ -23711,7 +41219,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace4 = ShortcutCommand(
         tag: 35,
@@ -23746,7 +41260,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace5 = ShortcutCommand(
         tag: 36,
@@ -23781,7 +41301,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace6 = ShortcutCommand(
         tag: 37,
@@ -23816,7 +41342,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace7 = ShortcutCommand(
         tag: 38,
@@ -23851,7 +41383,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace8 = ShortcutCommand(
         tag: 39,
@@ -23886,7 +41424,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace9 = ShortcutCommand(
         tag: 40,
@@ -23921,7 +41465,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleReaderMode = ShortcutCommand(
         tag: 41,
@@ -23940,7 +41490,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleContentBlocking = ShortcutCommand(
         tag: 42,
@@ -23959,7 +41515,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let blockElement = ShortcutCommand(
         tag: 43,
@@ -23978,7 +41540,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showBlockedElements = ShortcutCommand(
         tag: 44,
@@ -23997,7 +41565,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let findInPage = ShortcutCommand(
         tag: 45,
@@ -24032,7 +41606,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let zoomIn = ShortcutCommand(
         tag: 46,
@@ -24067,7 +41647,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let zoomOut = ShortcutCommand(
         tag: 47,
@@ -24102,7 +41688,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let actualSize = ShortcutCommand(
         tag: 48,
@@ -24137,7 +41729,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageLink = ShortcutCommand(
         tag: 49,
@@ -24172,7 +41770,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageLinkAsMarkdown = ShortcutCommand(
         tag: 50,
@@ -24202,7 +41806,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let sharePage = ShortcutCommand(
         tag: 51,
@@ -24221,7 +41831,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let exportPDF = ShortcutCommand(
         tag: 52,
@@ -24240,7 +41856,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let saveWebArchive = ShortcutCommand(
         tag: 53,
@@ -24259,7 +41881,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let printPage = ShortcutCommand(
         tag: 54,
@@ -24294,7 +41922,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSidebar = ShortcutCommand(
         tag: 55,
@@ -24329,7 +41963,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showHistory = ShortcutCommand(
         tag: 56,
@@ -24364,7 +42004,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showArchive = ShortcutCommand(
         tag: 57,
@@ -24383,7 +42029,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showDownloads = ShortcutCommand(
         tag: 58,
@@ -24418,7 +42070,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showWebInspector = ShortcutCommand(
         tag: 59,
@@ -24453,7 +42111,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let splitWithNextTab = ShortcutCommand(
         tag: 60,
@@ -24472,7 +42136,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let focusNextSplitCard = ShortcutCommand(
         tag: 61,
@@ -24502,7 +42172,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let focusPreviousSplitCard = ShortcutCommand(
         tag: 62,
@@ -24532,7 +42208,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let removeTabFromSplit = ShortcutCommand(
         tag: 63,
@@ -24551,7 +42233,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let separateSplitTabs = ShortcutCommand(
         tag: 64,
@@ -24581,7 +42269,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let moveSplitCardLeft = ShortcutCommand(
         tag: 65,
@@ -24616,7 +42310,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let moveSplitCardRight = ShortcutCommand(
         tag: 66,
@@ -24651,7 +42351,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleDeveloperToolbar = ShortcutCommand(
         tag: 67,
@@ -24686,7 +42392,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleTranslationToolbar = ShortcutCommand(
         tag: 68,
@@ -24721,7 +42433,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let openFile = ShortcutCommand(
         tag: 69,
@@ -24740,7 +42458,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let findNext = ShortcutCommand(
         tag: 70,
@@ -24770,7 +42494,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let findPrevious = ShortcutCommand(
         tag: 71,
@@ -24800,7 +42530,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let capturePage = ShortcutCommand(
         tag: 72,
@@ -24830,7 +42566,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let mostRecentTabBackward = ShortcutCommand(
         tag: 73,
@@ -24865,7 +42607,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: AdjacentDirection.previous,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let clearSiteCookies = ShortcutCommand(
         tag: 74,
@@ -24884,7 +42632,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let clearSiteCache = ShortcutCommand(
         tag: 75,
@@ -24903,7 +42657,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSelectedTabSaved = ShortcutCommand(
         tag: 76,
@@ -24922,7 +42682,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let openNextExtension = ShortcutCommand(
         tag: 77,
@@ -24952,7 +42718,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: true
     )
     static let clearAllTabs = ShortcutCommand(
         tag: 78,
@@ -24987,7 +42759,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: true,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let collapseAllFolders = ShortcutCommand(
         tag: 79,
@@ -25006,7 +42784,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageTitle = ShortcutCommand(
         tag: 80,
@@ -25025,7 +42809,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let showPageQRCode = ShortcutCommand(
         tag: 81,
@@ -25044,7 +42834,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let openPageInPrivateWindow = ShortcutCommand(
         tag: 82,
@@ -25063,7 +42859,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
     static let returnToSavedAddress = ShortcutCommand(
         tag: 83,
@@ -25082,7 +42884,13 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
     )
 
     static let all: [ShortcutCommand] = [
@@ -25201,6 +43009,12 @@ struct ShortcutCommand: Hashable, Sendable {
         let isOptionAlternate: Bool
         let isReservedFromPages: Bool
         let defaultPreference: ShortcutPreference
+        let actsOnPage: Bool
+        let managesPalette: Bool
+        let waitsInPaletteUntilAvailable: Bool
+        let recentTabDirection: AdjacentDirection?
+        let spaceDirection: AdjacentDirection?
+        let runsWithoutWindow: Bool
 
         init(
             kind: Kinds,
@@ -25218,7 +43032,13 @@ struct ShortcutCommand: Hashable, Sendable {
             offersInPalette: Bool,
             isOptionAlternate: Bool,
             isReservedFromPages: Bool,
-            defaultPreference: ShortcutPreference
+            defaultPreference: ShortcutPreference,
+            actsOnPage: Bool,
+            managesPalette: Bool,
+            waitsInPaletteUntilAvailable: Bool,
+            recentTabDirection: AdjacentDirection?,
+            spaceDirection: AdjacentDirection?,
+            runsWithoutWindow: Bool
         ) {
             self.kind = kind
             self.name = name
@@ -25236,6 +43056,12 @@ struct ShortcutCommand: Hashable, Sendable {
             self.isOptionAlternate = isOptionAlternate
             self.isReservedFromPages = isReservedFromPages
             self.defaultPreference = defaultPreference
+            self.actsOnPage = actsOnPage
+            self.managesPalette = managesPalette
+            self.waitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable
+            self.recentTabDirection = recentTabDirection
+            self.spaceDirection = spaceDirection
+            self.runsWithoutWindow = runsWithoutWindow
         }
     }
 }
@@ -25245,18 +43071,20 @@ struct ShortcutMenu: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
     var groups: [[ShortcutCommand]] { facts.groups }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: LocalizedStringResource, groups: [[ShortcutCommand]]) {
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String, groups: [[ShortcutCommand]]) {
         self.tag = tag
-        facts = Facts(name: name, title: title, groups: groups)
+        facts = Facts(name: name, title: title, symbol: symbol, groups: groups)
     }
 
     static let file = ShortcutMenu(
         tag: 0,
         name: "file",
         title: LocalizedStringResource("File"),
+        symbol: "doc",
         groups: [
             [
                 ShortcutCommand.newWindow,
@@ -25275,6 +43103,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 1,
         name: "view",
         title: LocalizedStringResource("View"),
+        symbol: "eye",
         groups: [
             [
                 ShortcutCommand.toggleSidebar,
@@ -25288,6 +43117,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 2,
         name: "navigate",
         title: LocalizedStringResource("Navigate"),
+        symbol: "safari",
         groups: [
             [ShortcutCommand.openLocation],
             [
@@ -25303,6 +43133,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 3,
         name: "tabs",
         title: LocalizedStringResource("Tabs"),
+        symbol: "square.on.square",
         groups: [
             [
                 ShortcutCommand.toggleSelectedTabPinned,
@@ -25346,6 +43177,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 4,
         name: "spaces",
         title: LocalizedStringResource("Spaces"),
+        symbol: "rectangle.3.group",
         groups: [
             [ShortcutCommand.previousSpace, ShortcutCommand.nextSpace],
             [
@@ -25365,6 +43197,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 5,
         name: "page",
         title: LocalizedStringResource("Page"),
+        symbol: "globe",
         groups: [
             [
                 ShortcutCommand.toggleReaderMode,
@@ -25392,6 +43225,7 @@ struct ShortcutMenu: Hashable, Sendable {
         tag: 6,
         name: "develop",
         title: LocalizedStringResource("Develop"),
+        symbol: "hammer",
         groups: [[ShortcutCommand.toggleDeveloperToolbar], [ShortcutCommand.showWebInspector]]
     )
 
@@ -25412,12 +43246,68 @@ struct ShortcutMenu: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let symbol: String
         let groups: [[ShortcutCommand]]
 
-        init(name: String, title: LocalizedStringResource, groups: [[ShortcutCommand]]) {
+        init(name: String, title: LocalizedStringResource, symbol: String, groups: [[ShortcutCommand]]) {
             self.name = name
             self.title = title
+            self.symbol = symbol
             self.groups = groups
+        }
+    }
+}
+
+/// The members of the core's `ShortcutMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `allows`, `perform`.
+struct ShortcutMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol)
+    }
+
+    static let clearShortcut = ShortcutMenuAction(
+        tag: 0,
+        name: "clearShortcut",
+        label: MenuLabel.clearShortcut,
+        symbol: "delete.left"
+    )
+    static let resetToDefault = ShortcutMenuAction(
+        tag: 1,
+        name: "resetToDefault",
+        label: MenuLabel.resetToDefault,
+        symbol: "arrow.counterclockwise"
+    )
+
+    static let all: [ShortcutMenuAction] = [clearShortcut, resetToDefault]
+
+    static func named(_ name: String?) -> ShortcutMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ShortcutMenuAction, rhs: ShortcutMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+
+        init(name: String, label: MenuLabel, symbol: String) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
         }
     }
 }
@@ -25962,6 +43852,428 @@ struct ShortcutSpecialKey: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SidebarChromeLabel`. A member's wire tag is its index in `all`.
+struct SidebarChromeLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let savedTabsLabel = SidebarChromeLabel(
+        tag: 0,
+        name: "savedTabsLabel",
+        text: LocalizedStringResource("%@ saved tabs")
+    )
+    static let collapsesSavedTabs = SidebarChromeLabel(
+        tag: 1,
+        name: "collapsesSavedTabs",
+        text: LocalizedStringResource("Collapses saved tabs")
+    )
+    static let expandsSavedTabs = SidebarChromeLabel(
+        tag: 2,
+        name: "expandsSavedTabs",
+        text: LocalizedStringResource("Expands saved tabs")
+    )
+    static let privateSpace = SidebarChromeLabel(
+        tag: 3,
+        name: "privateSpace",
+        text: LocalizedStringResource("Private Space")
+    )
+    static let spaceActions = SidebarChromeLabel(
+        tag: 4,
+        name: "spaceActions",
+        text: LocalizedStringResource("Space Actions")
+    )
+    static let hideSidebar = SidebarChromeLabel(
+        tag: 5,
+        name: "hideSidebar",
+        text: LocalizedStringResource("Hide Sidebar")
+    )
+    static let dockSidebar = SidebarChromeLabel(
+        tag: 6,
+        name: "dockSidebar",
+        text: LocalizedStringResource("Dock Sidebar")
+    )
+    static let groupColor = SidebarChromeLabel(tag: 7, name: "groupColor", text: LocalizedStringResource("Group Color"))
+    static let folderColor = SidebarChromeLabel(
+        tag: 8,
+        name: "folderColor",
+        text: LocalizedStringResource("Folder Color")
+    )
+    static let folderIcon = SidebarChromeLabel(tag: 9, name: "folderIcon", text: LocalizedStringResource("Folder Icon"))
+    static let useFolderIcon = SidebarChromeLabel(
+        tag: 10,
+        name: "useFolderIcon",
+        text: LocalizedStringResource("Use Folder Icon")
+    )
+    static let tabIcon = SidebarChromeLabel(tag: 11, name: "tabIcon", text: LocalizedStringResource("Tab Icon"))
+    static let useWebsiteIcon = SidebarChromeLabel(
+        tag: 12,
+        name: "useWebsiteIcon",
+        text: LocalizedStringResource("Use Website Icon")
+    )
+    static let tabName = SidebarChromeLabel(tag: 13, name: "tabName", text: LocalizedStringResource("Tab Name"))
+    static let groupName = SidebarChromeLabel(tag: 14, name: "groupName", text: LocalizedStringResource("Group Name"))
+    static let folderName = SidebarChromeLabel(
+        tag: 15,
+        name: "folderName",
+        text: LocalizedStringResource("Folder Name")
+    )
+    static let addToSplitView = SidebarChromeLabel(
+        tag: 16,
+        name: "addToSplitView",
+        text: LocalizedStringResource("Add to Split View")
+    )
+    static let splitViewColumns = SidebarChromeLabel(
+        tag: 17,
+        name: "splitViewColumns",
+        text: LocalizedStringResource("Split View Columns")
+    )
+    static let expandsSplitView = SidebarChromeLabel(
+        tag: 18,
+        name: "expandsSplitView",
+        text: LocalizedStringResource("Expands this Split View")
+    )
+    static let collapsesSplitView = SidebarChromeLabel(
+        tag: 19,
+        name: "collapsesSplitView",
+        text: LocalizedStringResource("Collapses this Split View")
+    )
+    static let splitViewActions = SidebarChromeLabel(
+        tag: 20,
+        name: "splitViewActions",
+        text: LocalizedStringResource("Split View actions")
+    )
+    static let splitViewColor = SidebarChromeLabel(
+        tag: 21,
+        name: "splitViewColor",
+        text: LocalizedStringResource("Split View Color")
+    )
+    static let useDefaultColor = SidebarChromeLabel(
+        tag: 22,
+        name: "useDefaultColor",
+        text: LocalizedStringResource("Use Default Color")
+    )
+    static let splitViewIcon = SidebarChromeLabel(
+        tag: 23,
+        name: "splitViewIcon",
+        text: LocalizedStringResource("Split View Icon")
+    )
+    static let useStackedIcons = SidebarChromeLabel(
+        tag: 24,
+        name: "useStackedIcons",
+        text: LocalizedStringResource("Use Stacked Icons")
+    )
+    static let splitViewName = SidebarChromeLabel(
+        tag: 25,
+        name: "splitViewName",
+        text: LocalizedStringResource("Split View Name")
+    )
+    static let showMoreTabs = SidebarChromeLabel(
+        tag: 26,
+        name: "showMoreTabs",
+        text: LocalizedStringResource("Show more tabs")
+    )
+    static let resizeSidebar = SidebarChromeLabel(
+        tag: 27,
+        name: "resizeSidebar",
+        text: LocalizedStringResource("Resize Sidebar")
+    )
+    static let renameTab = SidebarChromeLabel(tag: 28, name: "renameTab", text: LocalizedStringResource("Rename Tab"))
+    static let cancel = SidebarChromeLabel(tag: 29, name: "cancel", text: LocalizedStringResource("Cancel"))
+    static let unloadAllTabs = SidebarChromeLabel(
+        tag: 30,
+        name: "unloadAllTabs",
+        text: LocalizedStringResource("Unload All Tabs")
+    )
+    static let archiveAllTabs = SidebarChromeLabel(
+        tag: 31,
+        name: "archiveAllTabs",
+        text: LocalizedStringResource("Archive All Tabs")
+    )
+    static let unloadAllTabsIn = SidebarChromeLabel(
+        tag: 32,
+        name: "unloadAllTabsIn",
+        text: LocalizedStringResource("Unload All Tabs in %@")
+    )
+    static let archiveAllTabsIn = SidebarChromeLabel(
+        tag: 33,
+        name: "archiveAllTabsIn",
+        text: LocalizedStringResource("Archive All Tabs in %@")
+    )
+    static let playingAudio = SidebarChromeLabel(
+        tag: 34,
+        name: "playingAudio",
+        text: LocalizedStringResource("Playing Audio")
+    )
+    static let mutedAudio = SidebarChromeLabel(tag: 35, name: "mutedAudio", text: LocalizedStringResource("Muted"))
+    static let muteTab = SidebarChromeLabel(tag: 36, name: "muteTab", text: LocalizedStringResource("Mute Tab"))
+    static let unmuteTab = SidebarChromeLabel(tag: 37, name: "unmuteTab", text: LocalizedStringResource("Unmute Tab"))
+    static let sharedTab = SidebarChromeLabel(tag: 38, name: "sharedTab", text: LocalizedStringResource("Shared"))
+    static let sharingTab = SidebarChromeLabel(
+        tag: 39,
+        name: "sharingTab",
+        text: LocalizedStringResource("Sharing a Tab")
+    )
+    static let tabs = SidebarChromeLabel(tag: 40, name: "tabs", text: LocalizedStringResource("Tabs"))
+    static let pinnedTabs = SidebarChromeLabel(
+        tag: 41,
+        name: "pinnedTabs",
+        text: LocalizedStringResource("Pinned Tabs")
+    )
+    static let pinned = SidebarChromeLabel(tag: 42, name: "pinned", text: LocalizedStringResource("Pinned"))
+    static let loaded = SidebarChromeLabel(tag: 43, name: "loaded", text: LocalizedStringResource("Loaded"))
+    static let notLoaded = SidebarChromeLabel(tag: 44, name: "notLoaded", text: LocalizedStringResource("Not loaded"))
+    static let addressAndSearch = SidebarChromeLabel(
+        tag: 45,
+        name: "addressAndSearch",
+        text: LocalizedStringResource("Address and search")
+    )
+    static let navigation = SidebarChromeLabel(tag: 46, name: "navigation", text: LocalizedStringResource("Navigation"))
+    static let sidebarWidgets = SidebarChromeLabel(
+        tag: 47,
+        name: "sidebarWidgets",
+        text: LocalizedStringResource("Sidebar Widgets")
+    )
+    static let chooseSidebarWidget = SidebarChromeLabel(
+        tag: 48,
+        name: "chooseSidebarWidget",
+        text: LocalizedStringResource("Choose sidebar widget")
+    )
+    static let sidebarWidgetChoice = SidebarChromeLabel(
+        tag: 49,
+        name: "sidebarWidgetChoice",
+        text: LocalizedStringResource("Widget %lld, %@")
+    )
+    static let closeNamedTab = SidebarChromeLabel(
+        tag: 50,
+        name: "closeNamedTab",
+        text: LocalizedStringResource("Close %@")
+    )
+    static let unloadNamedTab = SidebarChromeLabel(
+        tag: 51,
+        name: "unloadNamedTab",
+        text: LocalizedStringResource("Unload %@")
+    )
+    static let deleteNamedTab = SidebarChromeLabel(
+        tag: 52,
+        name: "deleteNamedTab",
+        text: LocalizedStringResource("Delete %@")
+    )
+    static let folderActions = SidebarChromeLabel(
+        tag: 53,
+        name: "folderActions",
+        text: LocalizedStringResource("Folder actions")
+    )
+    static let groupActions = SidebarChromeLabel(
+        tag: 54,
+        name: "groupActions",
+        text: LocalizedStringResource("Group actions")
+    )
+    static let closeSidePanel = SidebarChromeLabel(
+        tag: 55,
+        name: "closeSidePanel",
+        text: LocalizedStringResource("Close Side Panel")
+    )
+    static let extensionSidePanel = SidebarChromeLabel(
+        tag: 56,
+        name: "extensionSidePanel",
+        text: LocalizedStringResource("Extension side panel: %@")
+    )
+    static let resizeSidePanel = SidebarChromeLabel(
+        tag: 57,
+        name: "resizeSidePanel",
+        text: LocalizedStringResource("Resize Side Panel")
+    )
+    static let sidePanelUnavailable = SidebarChromeLabel(
+        tag: 58,
+        name: "sidePanelUnavailable",
+        text: LocalizedStringResource("This extension's side panel is unavailable on this page.")
+    )
+    static let sidePanelNeedsMainWindow = SidebarChromeLabel(
+        tag: 59,
+        name: "sidePanelNeedsMainWindow",
+        text: LocalizedStringResource("Side panels open in the main window. Open this page there to use it.")
+    )
+
+    static let all: [SidebarChromeLabel] = [
+        savedTabsLabel,
+        collapsesSavedTabs,
+        expandsSavedTabs,
+        privateSpace,
+        spaceActions,
+        hideSidebar,
+        dockSidebar,
+        groupColor,
+        folderColor,
+        folderIcon,
+        useFolderIcon,
+        tabIcon,
+        useWebsiteIcon,
+        tabName,
+        groupName,
+        folderName,
+        addToSplitView,
+        splitViewColumns,
+        expandsSplitView,
+        collapsesSplitView,
+        splitViewActions,
+        splitViewColor,
+        useDefaultColor,
+        splitViewIcon,
+        useStackedIcons,
+        splitViewName,
+        showMoreTabs,
+        resizeSidebar,
+        renameTab,
+        cancel,
+        unloadAllTabs,
+        archiveAllTabs,
+        unloadAllTabsIn,
+        archiveAllTabsIn,
+        playingAudio,
+        mutedAudio,
+        muteTab,
+        unmuteTab,
+        sharedTab,
+        sharingTab,
+        tabs,
+        pinnedTabs,
+        pinned,
+        loaded,
+        notLoaded,
+        addressAndSearch,
+        navigation,
+        sidebarWidgets,
+        chooseSidebarWidget,
+        sidebarWidgetChoice,
+        closeNamedTab,
+        unloadNamedTab,
+        deleteNamedTab,
+        folderActions,
+        groupActions,
+        closeSidePanel,
+        extensionSidePanel,
+        resizeSidePanel,
+        sidePanelUnavailable,
+        sidePanelNeedsMainWindow
+    ]
+
+    static func named(_ name: String?) -> SidebarChromeLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarChromeLabel, rhs: SidebarChromeLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SidebarLabel`. A member's wire tag is its index in `all`.
+struct SidebarLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let addressPrompt = SidebarLabel(
+        tag: 0,
+        name: "addressPrompt",
+        text: LocalizedStringResource("Search or enter website")
+    )
+    static let clear = SidebarLabel(tag: 1, name: "clear", text: LocalizedStringResource("Clear"))
+    static let clearAll = SidebarLabel(tag: 2, name: "clearAll", text: LocalizedStringResource("Clear All"))
+    static let clearOthersTitle = SidebarLabel(
+        tag: 3,
+        name: "clearOthersTitle",
+        text: LocalizedStringResource("Clear Other Tabs")
+    )
+    static let clearAllTitle = SidebarLabel(
+        tag: 4,
+        name: "clearAllTitle",
+        text: LocalizedStringResource("Clear All Tabs")
+    )
+    static let clearOthersDescription = SidebarLabel(
+        tag: 5,
+        name: "clearOthersDescription",
+        text: LocalizedStringResource("Moves the other open tabs to Archive")
+    )
+    static let clearAllDescription = SidebarLabel(
+        tag: 6,
+        name: "clearAllDescription",
+        text: LocalizedStringResource("Moves all open tabs to Archive")
+    )
+    static let resizeColumns = SidebarLabel(
+        tag: 7,
+        name: "resizeColumns",
+        text: LocalizedStringResource("Resize Split View Columns")
+    )
+    static let dividerPosition = SidebarLabel(
+        tag: 8,
+        name: "dividerPosition",
+        text: LocalizedStringResource("Divider %lld")
+    )
+    static let spaces = SidebarLabel(tag: 9, name: "spaces", text: LocalizedStringResource("Spaces"))
+
+    static let all: [SidebarLabel] = [
+        addressPrompt,
+        clear,
+        clearAll,
+        clearOthersTitle,
+        clearAllTitle,
+        clearOthersDescription,
+        clearAllDescription,
+        resizeColumns,
+        dividerPosition,
+        spaces
+    ]
+
+    static func named(_ name: String?) -> SidebarLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarLabel, rhs: SidebarLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SidebarRowKind`. A member's wire tag is its index in `all`.
 struct SidebarRowKind: Hashable, Sendable {
     let tag: Int
@@ -26006,7 +44318,364 @@ struct SidebarRowKind: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SidebarSpacing`. A member's wire tag is its index in `all`.
+struct SidebarSpacing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var factor: Double { facts.factor }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, factor: Double) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, factor: factor)
+    }
+
+    static let none = SidebarSpacing(tag: 0, name: "none", title: LocalizedStringResource("None"), factor: 0)
+    static let tight = SidebarSpacing(tag: 1, name: "tight", title: LocalizedStringResource("Tight"), factor: 0.5)
+    static let standard = SidebarSpacing(tag: 2, name: "default", title: LocalizedStringResource("Default"), factor: 1)
+    static let relaxed = SidebarSpacing(tag: 3, name: "relaxed", title: LocalizedStringResource("Relaxed"), factor: 1.5)
+
+    static let all: [SidebarSpacing] = [none, tight, standard, relaxed]
+
+    static func named(_ name: String?) -> SidebarSpacing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarSpacing, rhs: SidebarSpacing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let factor: Double
+
+        init(name: String, title: LocalizedStringResource, factor: Double) {
+            self.name = name
+            self.title = title
+            self.factor = factor
+        }
+    }
+}
+
+/// The members of the core's `SidebarTabAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `showsButton`, `intent`.
+struct SidebarTabAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var tooltip: MenuLabel? { facts.tooltip }
+    var accessibleLabel: SidebarChromeLabel { facts.accessibleLabel }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, tooltip: MenuLabel?, accessibleLabel: SidebarChromeLabel) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, tooltip: tooltip, accessibleLabel: accessibleLabel)
+    }
+
+    static let close = SidebarTabAction(
+        tag: 0,
+        name: "close",
+        symbol: "xmark",
+        tooltip: nil,
+        accessibleLabel: SidebarChromeLabel.closeNamedTab
+    )
+    static let unload = SidebarTabAction(
+        tag: 1,
+        name: "unload",
+        symbol: "minus",
+        tooltip: MenuLabel.unloadTab,
+        accessibleLabel: SidebarChromeLabel.unloadNamedTab
+    )
+    static let delete = SidebarTabAction(
+        tag: 2,
+        name: "delete",
+        symbol: "xmark",
+        tooltip: MenuLabel.deleteTab,
+        accessibleLabel: SidebarChromeLabel.deleteNamedTab
+    )
+
+    static let all: [SidebarTabAction] = [close, unload, delete]
+
+    static func named(_ name: String?) -> SidebarTabAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarTabAction, rhs: SidebarTabAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let tooltip: MenuLabel?
+        let accessibleLabel: SidebarChromeLabel
+
+        init(name: String, symbol: String, tooltip: MenuLabel?, accessibleLabel: SidebarChromeLabel) {
+            self.name = name
+            self.symbol = symbol
+            self.tooltip = tooltip
+            self.accessibleLabel = accessibleLabel
+        }
+    }
+}
+
+/// The members of the core's `SidebarWidgetAction`. A member's wire tag is its index in `all`.
+struct SidebarWidgetAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var accessibilityLabel: LocalizedStringResource { facts.accessibilityLabel }
+    var help: LocalizedStringResource { facts.help }
+    var isProminent: Bool { facts.isProminent }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        accessibilityLabel: LocalizedStringResource,
+        help: LocalizedStringResource,
+        isProminent: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            symbol: symbol,
+            accessibilityLabel: accessibilityLabel,
+            help: help,
+            isProminent: isProminent
+        )
+    }
+
+    static let showTab = SidebarWidgetAction(
+        tag: 0,
+        name: "showTab",
+        title: LocalizedStringResource("Show Tab"),
+        symbol: "globe",
+        accessibilityLabel: LocalizedStringResource("Show Tab"),
+        help: LocalizedStringResource("Show Tab"),
+        isProminent: false
+    )
+    static let hideNowPlaying = SidebarWidgetAction(
+        tag: 1,
+        name: "hideNowPlaying",
+        title: LocalizedStringResource("Hide Now Playing"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Hide Now Playing"),
+        help: LocalizedStringResource("Hide until this tab plays again"),
+        isProminent: false
+    )
+    static let mute = SidebarWidgetAction(
+        tag: 2,
+        name: "mute",
+        title: LocalizedStringResource("Mute"),
+        symbol: "speaker.wave.2.fill",
+        accessibilityLabel: LocalizedStringResource("Mute"),
+        help: LocalizedStringResource("Mute"),
+        isProminent: false
+    )
+    static let unmute = SidebarWidgetAction(
+        tag: 3,
+        name: "unmute",
+        title: LocalizedStringResource("Unmute"),
+        symbol: "speaker.slash.fill",
+        accessibilityLabel: LocalizedStringResource("Unmute"),
+        help: LocalizedStringResource("Unmute"),
+        isProminent: false
+    )
+    static let play = SidebarWidgetAction(
+        tag: 4,
+        name: "play",
+        title: LocalizedStringResource("Play"),
+        symbol: "play.fill",
+        accessibilityLabel: LocalizedStringResource("Play"),
+        help: LocalizedStringResource("Play"),
+        isProminent: true
+    )
+    static let pause = SidebarWidgetAction(
+        tag: 5,
+        name: "pause",
+        title: LocalizedStringResource("Pause"),
+        symbol: "pause.fill",
+        accessibilityLabel: LocalizedStringResource("Pause"),
+        help: LocalizedStringResource("Pause"),
+        isProminent: true
+    )
+    static let previousTrack = SidebarWidgetAction(
+        tag: 6,
+        name: "previousTrack",
+        title: LocalizedStringResource("Previous Track"),
+        symbol: "backward.fill",
+        accessibilityLabel: LocalizedStringResource("Previous Track"),
+        help: LocalizedStringResource("Previous Track"),
+        isProminent: false
+    )
+    static let nextTrack = SidebarWidgetAction(
+        tag: 7,
+        name: "nextTrack",
+        title: LocalizedStringResource("Next Track"),
+        symbol: "forward.fill",
+        accessibilityLabel: LocalizedStringResource("Next Track"),
+        help: LocalizedStringResource("Next Track"),
+        isProminent: false
+    )
+    static let hideUpdate = SidebarWidgetAction(
+        tag: 8,
+        name: "hideUpdate",
+        title: LocalizedStringResource("Hide Update"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Hide Update"),
+        help: LocalizedStringResource("Hide until you check for updates"),
+        isProminent: false
+    )
+    static let openReleaseNotes = SidebarWidgetAction(
+        tag: 9,
+        name: "openReleaseNotes",
+        title: LocalizedStringResource("What's New"),
+        symbol: "",
+        accessibilityLabel: LocalizedStringResource("Open the update's release notes"),
+        help: LocalizedStringResource("Open the update's release notes"),
+        isProminent: false
+    )
+    static let skipUpdate = SidebarWidgetAction(
+        tag: 10,
+        name: "skipUpdate",
+        title: LocalizedStringResource("Skip"),
+        symbol: "forward.end",
+        accessibilityLabel: LocalizedStringResource("Skip This Version"),
+        help: LocalizedStringResource("Skip This Version"),
+        isProminent: false
+    )
+    static let downloadUpdate = SidebarWidgetAction(
+        tag: 11,
+        name: "downloadUpdate",
+        title: LocalizedStringResource("Download"),
+        symbol: "arrow.down.circle",
+        accessibilityLabel: LocalizedStringResource("Download Update"),
+        help: LocalizedStringResource("Download Update"),
+        isProminent: true
+    )
+    static let dismissUpdate = SidebarWidgetAction(
+        tag: 12,
+        name: "dismissUpdate",
+        title: LocalizedStringResource("Dismiss"),
+        symbol: "xmark",
+        accessibilityLabel: LocalizedStringResource("Dismiss"),
+        help: LocalizedStringResource("Dismiss"),
+        isProminent: false
+    )
+
+    static let all: [SidebarWidgetAction] = [
+        showTab,
+        hideNowPlaying,
+        mute,
+        unmute,
+        play,
+        pause,
+        previousTrack,
+        nextTrack,
+        hideUpdate,
+        openReleaseNotes,
+        skipUpdate,
+        downloadUpdate,
+        dismissUpdate
+    ]
+
+    static func named(_ name: String?) -> SidebarWidgetAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarWidgetAction, rhs: SidebarWidgetAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let accessibilityLabel: LocalizedStringResource
+        let help: LocalizedStringResource
+        let isProminent: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            accessibilityLabel: LocalizedStringResource,
+            help: LocalizedStringResource,
+            isProminent: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.accessibilityLabel = accessibilityLabel
+            self.help = help
+            self.isProminent = isProminent
+        }
+    }
+}
+
+/// Visits each member of `SidebarWidgetAction` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SidebarWidgetActionVisitor<Result> {
+    associatedtype Result
+    func showTab() -> Result
+    func hideNowPlaying() -> Result
+    func mute() -> Result
+    func unmute() -> Result
+    func play() -> Result
+    func pause() -> Result
+    func previousTrack() -> Result
+    func nextTrack() -> Result
+    func hideUpdate() -> Result
+    func openReleaseNotes() -> Result
+    func skipUpdate() -> Result
+    func downloadUpdate() -> Result
+    func dismissUpdate() -> Result
+}
+
+extension SidebarWidgetAction {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SidebarWidgetActionVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.showTab.tag: visitor.showTab()
+        case Self.hideNowPlaying.tag: visitor.hideNowPlaying()
+        case Self.mute.tag: visitor.mute()
+        case Self.unmute.tag: visitor.unmute()
+        case Self.play.tag: visitor.play()
+        case Self.pause.tag: visitor.pause()
+        case Self.previousTrack.tag: visitor.previousTrack()
+        case Self.nextTrack.tag: visitor.nextTrack()
+        case Self.hideUpdate.tag: visitor.hideUpdate()
+        case Self.openReleaseNotes.tag: visitor.openReleaseNotes()
+        case Self.skipUpdate.tag: visitor.skipUpdate()
+        case Self.downloadUpdate.tag: visitor.downloadUpdate()
+        case Self.dismissUpdate.tag: visitor.dismissUpdate()
+        default: preconditionFailure("Unknown SidebarWidgetAction tag \(tag)")
+        }
+    }
+}
+
 /// The members of the core's `SiteControlAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`, `perform`, `isAvailable`.
 struct SiteControlAction: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -26159,7 +44828,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.capturePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26278,7 +44947,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.splitWithNextTab,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26363,7 +45032,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.reloadFromOrigin,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26516,7 +45185,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.toggleDeveloperToolbar,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26533,7 +45202,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26550,7 +45219,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26567,7 +45236,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26584,7 +45253,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: true
     )
@@ -26774,6 +45443,398 @@ struct SiteControlActionGroup: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SiteControlLabel`. A member's wire tag is its index in `all`.
+struct SiteControlLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let controls = SiteControlLabel(tag: 0, name: "controls", text: LocalizedStringResource("Site Controls"))
+    static let permissions = SiteControlLabel(tag: 1, name: "permissions", text: LocalizedStringResource("Permissions"))
+    static let permissionSelection = SiteControlLabel(
+        tag: 2,
+        name: "permissionSelection",
+        text: LocalizedStringResource("%@: %@")
+    )
+    static let blocking = SiteControlLabel(tag: 3, name: "blocking", text: LocalizedStringResource("Ads and trackers"))
+    static let turnOffBlocking = SiteControlLabel(
+        tag: 4,
+        name: "turnOffBlocking",
+        text: LocalizedStringResource("Turn Off Blocking on %@")
+    )
+    static let turnOnBlocking = SiteControlLabel(
+        tag: 5,
+        name: "turnOnBlocking",
+        text: LocalizedStringResource("Turn On Blocking on %@")
+    )
+    static let reviewCertificate = SiteControlLabel(
+        tag: 6,
+        name: "reviewCertificate",
+        text: LocalizedStringResource("Review Certificate")
+    )
+    static let certificate = SiteControlLabel(tag: 7, name: "certificate", text: LocalizedStringResource("Certificate"))
+    static let connectionSecure = SiteControlLabel(
+        tag: 8,
+        name: "connectionSecure",
+        text: LocalizedStringResource("Connection Secure")
+    )
+    static let connectionNotSecure = SiteControlLabel(
+        tag: 9,
+        name: "connectionNotSecure",
+        text: LocalizedStringResource("Connection Not Secure")
+    )
+    static let connectionUnconfirmed = SiteControlLabel(
+        tag: 10,
+        name: "connectionUnconfirmed",
+        text: LocalizedStringResource("Connection Details Unavailable")
+    )
+    static let installExtension = SiteControlLabel(
+        tag: 11,
+        name: "installExtension",
+        text: LocalizedStringResource("Install Extension…")
+    )
+    static let allow = SiteControlLabel(tag: 12, name: "allow", text: LocalizedStringResource("Allow"))
+    static let allowPopups = SiteControlLabel(
+        tag: 13,
+        name: "allowPopups",
+        text: LocalizedStringResource("Allow automatic pop-ups for %@")
+    )
+    static let allowPopupsHint = SiteControlLabel(
+        tag: 14,
+        name: "allowPopupsHint",
+        text: LocalizedStringResource("Saves this permission in the current Space. Retry the action on the site afterward")
+    )
+    static let noticeAndControls = SiteControlLabel(
+        tag: 15,
+        name: "noticeAndControls",
+        text: LocalizedStringResource("%@. Site Controls")
+    )
+    static let extensions = SiteControlLabel(tag: 16, name: "extensions", text: LocalizedStringResource("Extensions"))
+    static let manageExtensions = SiteControlLabel(
+        tag: 17,
+        name: "manageExtensions",
+        text: LocalizedStringResource("Manage Extensions")
+    )
+    static let noExtensionActions = SiteControlLabel(
+        tag: 18,
+        name: "noExtensionActions",
+        text: LocalizedStringResource("No extension actions for this page")
+    )
+    static let pinExtension = SiteControlLabel(
+        tag: 19,
+        name: "pinExtension",
+        text: LocalizedStringResource("Pin Extension")
+    )
+    static let unpinExtension = SiteControlLabel(
+        tag: 20,
+        name: "unpinExtension",
+        text: LocalizedStringResource("Unpin Extension")
+    )
+    static let permissionWaiting = SiteControlLabel(
+        tag: 21,
+        name: "permissionWaiting",
+        text: LocalizedStringResource("Site Controls, permission request waiting")
+    )
+    static let connection = SiteControlLabel(tag: 22, name: "connection", text: LocalizedStringResource("Connection"))
+    static let siteData = SiteControlLabel(tag: 23, name: "siteData", text: LocalizedStringResource("Site Data"))
+    static let downloads = SiteControlLabel(tag: 24, name: "downloads", text: LocalizedStringResource("Downloads"))
+    static let moreActions = SiteControlLabel(
+        tag: 25,
+        name: "moreActions",
+        text: LocalizedStringResource("More Actions")
+    )
+    static let editActions = SiteControlLabel(
+        tag: 26,
+        name: "editActions",
+        text: LocalizedStringResource("Edit Actions")
+    )
+    static let resetActions = SiteControlLabel(
+        tag: 27,
+        name: "resetActions",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let savedOnDevice = SiteControlLabel(
+        tag: 28,
+        name: "savedOnDevice",
+        text: LocalizedStringResource("Saved on this device.")
+    )
+    static let showAllDownloads = SiteControlLabel(
+        tag: 29,
+        name: "showAllDownloads",
+        text: LocalizedStringResource("Show All Downloads")
+    )
+    static let downloadsInProgress = SiteControlLabel(
+        tag: 30,
+        name: "downloadsInProgress",
+        text: LocalizedStringResource("%@ in progress")
+    )
+    static let newDownloads = SiteControlLabel(
+        tag: 31,
+        name: "newDownloads",
+        text: LocalizedStringResource("%@ new downloads")
+    )
+    static let inSpace = SiteControlLabel(tag: 32, name: "inSpace", text: LocalizedStringResource("In %@"))
+    static let openThisPageIn = SiteControlLabel(
+        tag: 33,
+        name: "openThisPageIn",
+        text: LocalizedStringResource("Open This Page in")
+    )
+    static let openInAnotherSpace = SiteControlLabel(
+        tag: 34,
+        name: "openInAnotherSpace",
+        text: LocalizedStringResource("Open This Page in Another Space")
+    )
+    static let zoom = SiteControlLabel(tag: 35, name: "zoom", text: LocalizedStringResource("Zoom"))
+    static let pageZoom = SiteControlLabel(tag: 36, name: "pageZoom", text: LocalizedStringResource("Page Zoom"))
+    static let back = SiteControlLabel(tag: 37, name: "back", text: LocalizedStringResource("Back"))
+    static let selectSlot = SiteControlLabel(
+        tag: 38,
+        name: "selectSlot",
+        text: LocalizedStringResource("Select slot %@")
+    )
+    static let inSlot = SiteControlLabel(tag: 39, name: "inSlot", text: LocalizedStringResource("In slot %@"))
+    static let putInSlot = SiteControlLabel(
+        tag: 40,
+        name: "putInSlot",
+        text: LocalizedStringResource("Put %@ in slot %@")
+    )
+    static let removeAction = SiteControlLabel(
+        tag: 41,
+        name: "removeAction",
+        text: LocalizedStringResource("Remove %@ from the top actions")
+    )
+    static let blockingLevel = SiteControlLabel(
+        tag: 42,
+        name: "blockingLevel",
+        text: LocalizedStringResource("Blocking Level")
+    )
+    static let blockingInSpace = SiteControlLabel(
+        tag: 43,
+        name: "blockingInSpace",
+        text: LocalizedStringResource("Saved in %@. Other Spaces decide for themselves.")
+    )
+    static let clearsSignIn = SiteControlLabel(
+        tag: 44,
+        name: "clearsSignIn",
+        text: LocalizedStringResource("Signs you out of this site")
+    )
+    static let actions = SiteControlLabel(tag: 45, name: "actions", text: LocalizedStringResource("Actions"))
+    static let edit = SiteControlLabel(tag: 46, name: "edit", text: LocalizedStringResource("Edit"))
+    static let editTopActions = SiteControlLabel(
+        tag: 47,
+        name: "editTopActions",
+        text: LocalizedStringResource("Edit Top Actions")
+    )
+    static let editActionsHint = SiteControlLabel(
+        tag: 48,
+        name: "editActionsHint",
+        text: LocalizedStringResource("Drag actions in, out and along the row, or choose a slot and then an action.")
+    )
+    static let spaceChip = SiteControlLabel(tag: 49, name: "spaceChip", text: LocalizedStringResource("%@ Space"))
+    static let moveLeft = SiteControlLabel(tag: 50, name: "moveLeft", text: LocalizedStringResource("Move Left"))
+    static let moveRight = SiteControlLabel(tag: 51, name: "moveRight", text: LocalizedStringResource("Move Right"))
+    static let removeFromActions = SiteControlLabel(
+        tag: 52,
+        name: "removeFromActions",
+        text: LocalizedStringResource("Remove from Actions")
+    )
+    static let replaceWith = SiteControlLabel(
+        tag: 53,
+        name: "replaceWith",
+        text: LocalizedStringResource("Replace With")
+    )
+    static let custom = SiteControlLabel(tag: 54, name: "custom", text: LocalizedStringResource("Custom"))
+    static let hiddenByYou = SiteControlLabel(
+        tag: 55,
+        name: "hiddenByYou",
+        text: LocalizedStringResource("Hidden by you")
+    )
+    static let blockedOn = SiteControlLabel(tag: 56, name: "blockedOn", text: LocalizedStringResource("Blocked on %@"))
+    static let allowedOn = SiteControlLabel(tag: 57, name: "allowedOn", text: LocalizedStringResource("Allowed on %@"))
+    static let allowed = SiteControlLabel(tag: 58, name: "allowed", text: LocalizedStringResource("%@ allowed"))
+    static let blocked = SiteControlLabel(tag: 59, name: "blocked", text: LocalizedStringResource("%@ blocked"))
+    static let done = SiteControlLabel(tag: 60, name: "done", text: LocalizedStringResource("Done"))
+
+    static let all: [SiteControlLabel] = [
+        controls,
+        permissions,
+        permissionSelection,
+        blocking,
+        turnOffBlocking,
+        turnOnBlocking,
+        reviewCertificate,
+        certificate,
+        connectionSecure,
+        connectionNotSecure,
+        connectionUnconfirmed,
+        installExtension,
+        allow,
+        allowPopups,
+        allowPopupsHint,
+        noticeAndControls,
+        extensions,
+        manageExtensions,
+        noExtensionActions,
+        pinExtension,
+        unpinExtension,
+        permissionWaiting,
+        connection,
+        siteData,
+        downloads,
+        moreActions,
+        editActions,
+        resetActions,
+        savedOnDevice,
+        showAllDownloads,
+        downloadsInProgress,
+        newDownloads,
+        inSpace,
+        openThisPageIn,
+        openInAnotherSpace,
+        zoom,
+        pageZoom,
+        back,
+        selectSlot,
+        inSlot,
+        putInSlot,
+        removeAction,
+        blockingLevel,
+        blockingInSpace,
+        clearsSignIn,
+        actions,
+        edit,
+        editTopActions,
+        editActionsHint,
+        spaceChip,
+        moveLeft,
+        moveRight,
+        removeFromActions,
+        replaceWith,
+        custom,
+        hiddenByYou,
+        blockedOn,
+        allowedOn,
+        allowed,
+        blocked,
+        done
+    ]
+
+    static func named(_ name: String?) -> SiteControlLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SiteControlLabel, rhs: SiteControlLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SiteControlSlotEdit`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `apply`.
+struct SiteControlSlotEdit: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: SiteControlLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var opensEditor: Bool { facts.opensEditor }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: SiteControlLabel, symbol: String, opensEditor: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, opensEditor: opensEditor)
+    }
+
+    static let replace = SiteControlSlotEdit(
+        tag: 0,
+        name: "replace",
+        label: SiteControlLabel.replaceWith,
+        symbol: "arrow.left.arrow.right",
+        opensEditor: false
+    )
+    static let moveLeft = SiteControlSlotEdit(
+        tag: 1,
+        name: "moveLeft",
+        label: SiteControlLabel.moveLeft,
+        symbol: "arrow.left",
+        opensEditor: false
+    )
+    static let moveRight = SiteControlSlotEdit(
+        tag: 2,
+        name: "moveRight",
+        label: SiteControlLabel.moveRight,
+        symbol: "arrow.right",
+        opensEditor: false
+    )
+    static let remove = SiteControlSlotEdit(
+        tag: 3,
+        name: "remove",
+        label: SiteControlLabel.removeFromActions,
+        symbol: "minus.circle",
+        opensEditor: false
+    )
+    static let edit = SiteControlSlotEdit(
+        tag: 4,
+        name: "edit",
+        label: SiteControlLabel.editActions,
+        symbol: "pencil",
+        opensEditor: true
+    )
+    static let reset = SiteControlSlotEdit(
+        tag: 5,
+        name: "reset",
+        label: SiteControlLabel.resetActions,
+        symbol: "arrow.uturn.backward",
+        opensEditor: false
+    )
+
+    static let all: [SiteControlSlotEdit] = [replace, moveLeft, moveRight, remove, edit, reset]
+
+    static func named(_ name: String?) -> SiteControlSlotEdit? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SiteControlSlotEdit, rhs: SiteControlSlotEdit) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: SiteControlLabel
+        let symbol: String
+        let opensEditor: Bool
+
+        init(name: String, label: SiteControlLabel, symbol: String, opensEditor: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.opensEditor = opensEditor
+        }
+    }
+}
+
 /// The members of the core's `SitePermission`. A member's wire tag is its index in `all`.
 struct SitePermission: Hashable, Sendable {
     let tag: Int
@@ -26787,6 +45848,7 @@ struct SitePermission: Hashable, Sendable {
     var isMedia: Bool { facts.isMedia }
     var isEngineEnforced: Bool { facts.isEngineEnforced }
     var isAskedBySystem: Bool { facts.isAskedBySystem }
+    var followsAppSettings: Bool { facts.followsAppSettings }
     var components: [SitePermission] { facts.components }
     var platforms: [DevicePlatform] { facts.platforms }
     private let facts: Facts
@@ -26803,6 +45865,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: Bool,
         isEngineEnforced: Bool,
         isAskedBySystem: Bool,
+        followsAppSettings: Bool,
         components: [SitePermission],
         platforms: [DevicePlatform]
     ) {
@@ -26818,6 +45881,7 @@ struct SitePermission: Hashable, Sendable {
             isMedia: isMedia,
             isEngineEnforced: isEngineEnforced,
             isAskedBySystem: isAskedBySystem,
+            followsAppSettings: followsAppSettings,
             components: components,
             platforms: platforms
         )
@@ -26835,6 +45899,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26850,6 +45915,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26865,6 +45931,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [SitePermission.camera, SitePermission.microphone],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26880,6 +45947,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26895,6 +45963,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26910,6 +45979,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26925,6 +45995,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26940,6 +46011,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -26955,8 +46027,9 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: true,
+        followsAppSettings: false,
         components: [],
-        platforms: [DevicePlatform.desktop]
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows]
     )
     static let automaticPictureInPicture = SitePermission(
         tag: 9,
@@ -26970,8 +46043,9 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: true,
         components: [],
-        platforms: [DevicePlatform.desktop]
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows]
     )
 
     static let all: [SitePermission] = [
@@ -27010,6 +46084,7 @@ struct SitePermission: Hashable, Sendable {
         let isMedia: Bool
         let isEngineEnforced: Bool
         let isAskedBySystem: Bool
+        let followsAppSettings: Bool
         let components: [SitePermission]
         let platforms: [DevicePlatform]
 
@@ -27024,6 +46099,7 @@ struct SitePermission: Hashable, Sendable {
             isMedia: Bool,
             isEngineEnforced: Bool,
             isAskedBySystem: Bool,
+            followsAppSettings: Bool,
             components: [SitePermission],
             platforms: [DevicePlatform]
         ) {
@@ -27037,6 +46113,7 @@ struct SitePermission: Hashable, Sendable {
             self.isMedia = isMedia
             self.isEngineEnforced = isEngineEnforced
             self.isAskedBySystem = isAskedBySystem
+            self.followsAppSettings = followsAppSettings
             self.components = components
             self.platforms = platforms
         }
@@ -27185,6 +46262,72 @@ struct SitePermissionDecision: Hashable, Sendable {
             self.isPersistent = isPersistent
             self.precedence = precedence
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SitePermissionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `title`.
+struct SitePermissionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var decision: SitePermissionDecision { facts.decision }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, decision: SitePermissionDecision) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, decision: decision)
+    }
+
+    static let ask = SitePermissionMenuAction(
+        tag: 0,
+        name: "ask",
+        label: MenuLabel.ask,
+        symbol: "questionmark.circle",
+        decision: SitePermissionDecision.ask
+    )
+    static let allow = SitePermissionMenuAction(
+        tag: 1,
+        name: "allow",
+        label: MenuLabel.allow,
+        symbol: "checkmark.circle",
+        decision: SitePermissionDecision.grantPersistently
+    )
+    static let block = SitePermissionMenuAction(
+        tag: 2,
+        name: "block",
+        label: MenuLabel.block,
+        symbol: "nosign",
+        decision: SitePermissionDecision.denyPersistently
+    )
+
+    static let all: [SitePermissionMenuAction] = [ask, allow, block]
+
+    static func named(_ name: String?) -> SitePermissionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SitePermissionMenuAction, rhs: SitePermissionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let decision: SitePermissionDecision
+
+        init(name: String, label: MenuLabel, symbol: String, decision: SitePermissionDecision) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.decision = decision
         }
     }
 }
@@ -27548,6 +46691,77 @@ struct SpaceAccent: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceAccessLabel`. A member's wire tag is its index in `all`.
+struct SpaceAccessLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let authenticationDenied = SpaceAccessLabel(
+        tag: 0,
+        name: "authenticationDenied",
+        text: LocalizedStringResource("Authentication failed. Try again.")
+    )
+    static let authenticationUnavailable = SpaceAccessLabel(
+        tag: 1,
+        name: "authenticationUnavailable",
+        text: LocalizedStringResource("Authentication didn’t complete. Try again.")
+    )
+    static let setUpWindowsHello = SpaceAccessLabel(
+        tag: 2,
+        name: "setUpWindowsHello",
+        text: LocalizedStringResource("Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options.")
+    )
+    static let locked = SpaceAccessLabel(tag: 3, name: "locked", text: LocalizedStringResource("Space Locked"))
+    static let unlockToViewTabs = SpaceAccessLabel(
+        tag: 4,
+        name: "unlockToViewTabs",
+        text: LocalizedStringResource("Unlock to view your tabs.")
+    )
+    static let switchSpace = SpaceAccessLabel(
+        tag: 5,
+        name: "switchSpace",
+        text: LocalizedStringResource("Switch Space")
+    )
+
+    static let all: [SpaceAccessLabel] = [
+        authenticationDenied,
+        authenticationUnavailable,
+        setUpWindowsHello,
+        locked,
+        unlockToViewTabs,
+        switchSpace
+    ]
+
+    static func named(_ name: String?) -> SpaceAccessLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceAccessLabel, rhs: SpaceAccessLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SpaceBannerPattern`. A member's wire tag is its index in `all`.
 struct SpaceBannerPattern: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -27562,16 +46776,47 @@ struct SpaceBannerPattern: Hashable, Sendable {
         case lozenges
     }
 
+    static let minimumCellSize = 16
+    static let cellsAcrossWidth = 5
+    static let maximumGridExtent = 200
+    static let tileOpacity = 0.35
+    static let reducedTransparencyMinimumStrength = 0.85
+    static let reducedTransparencyMinimumFade = 0.42
+    static let readabilityFadeFactor = 0.55
+    static let increasedContrastFadeBonus = 0.1
+    static let maximumReadabilityFade = 0.7
+    static let fullGrainOpacity = 0.38
+
     let tag: Int
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var isTiled: Bool { facts.isTiled }
+    var rects: [BannerRectRegion] { facts.rects }
+    var polygons: [BannerPolygonRegion] { facts.polygons }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        isTiled: Bool,
+        rects: [BannerRectRegion],
+        polygons: [BannerPolygonRegion]
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            isTiled: isTiled,
+            rects: rects,
+            polygons: polygons
+        )
     }
 
     static let solid = SpaceBannerPattern(
@@ -27579,63 +46824,151 @@ struct SpaceBannerPattern: Hashable, Sendable {
         kind: .solid,
         name: "solid",
         title: LocalizedStringResource("Solid"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: []
     )
     static let split = SpaceBannerPattern(
         tag: 1,
         kind: .split,
         name: "split",
         title: LocalizedStringResource("Split"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [
+            BannerRectRegion(x: 0, y: 0, width: 0.5, height: 1, colorSlot: 0, usesOwnFillBox: true),
+            BannerRectRegion(x: 0.5, y: 0, width: 0.5, height: 1, colorSlot: 1, usesOwnFillBox: true)
+        ],
+        polygons: []
     )
     static let bands = SpaceBannerPattern(
         tag: 2,
         kind: .bands,
         name: "bands",
         title: LocalizedStringResource("Bands"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [
+            BannerRectRegion(x: 0, y: 0, width: 1, height: 0.3333333333333333, colorSlot: 0, usesOwnFillBox: true),
+            BannerRectRegion(
+                x: 0,
+                y: 0.3333333333333333,
+                width: 1,
+                height: 0.3333333333333333,
+                colorSlot: 1,
+                usesOwnFillBox: true
+            ),
+            BannerRectRegion(
+                x: 0,
+                y: 0.6666666666666666,
+                width: 1,
+                height: 0.3333333333333333,
+                colorSlot: 2,
+                usesOwnFillBox: true
+            )
+        ],
+        polygons: []
     )
     static let diagonal = SpaceBannerPattern(
         tag: 3,
         kind: .diagonal,
         name: "diagonal",
         title: LocalizedStringResource("Diagonal"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: [
+            BannerPolygonRegion(
+                points: [
+                    CrestPoint(x: 0, y: 0.5),
+                    CrestPoint(x: 1, y: 0.34),
+                    CrestPoint(x: 1, y: 0.5),
+                    CrestPoint(x: 0, y: 0.68)
+                ],
+                colorSlot: 1
+            ),
+            BannerPolygonRegion(
+                points: [CrestPoint(x: 0, y: 0.68), CrestPoint(x: 1, y: 0.5), CrestPoint(x: 1, y: 1), CrestPoint(x: 0, y: 1)],
+                colorSlot: 2
+            )
+        ]
     )
     static let chevron = SpaceBannerPattern(
         tag: 4,
         kind: .chevron,
         name: "chevron",
         title: LocalizedStringResource("Chevron"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: [
+            BannerPolygonRegion(
+                points: [
+                    CrestPoint(x: 0, y: 0.42),
+                    CrestPoint(x: 0.5, y: 0.58),
+                    CrestPoint(x: 1, y: 0.42),
+                    CrestPoint(x: 1, y: 0.62),
+                    CrestPoint(x: 0.5, y: 0.78),
+                    CrestPoint(x: 0, y: 0.62)
+                ],
+                colorSlot: 1
+            ),
+            BannerPolygonRegion(
+                points: [
+                    CrestPoint(x: 0, y: 0.62),
+                    CrestPoint(x: 0.5, y: 0.78),
+                    CrestPoint(x: 1, y: 0.62),
+                    CrestPoint(x: 1, y: 1),
+                    CrestPoint(x: 0, y: 1)
+                ],
+                colorSlot: 2
+            )
+        ]
     )
     static let quartered = SpaceBannerPattern(
         tag: 5,
         kind: .quartered,
         name: "quartered",
         title: LocalizedStringResource("Quartered"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isTiled: false,
+        rects: [
+            BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false),
+            BannerRectRegion(x: 0.5, y: 0, width: 0.5, height: 0.5, colorSlot: 1, usesOwnFillBox: false),
+            BannerRectRegion(x: 0, y: 0.5, width: 0.5, height: 0.5, colorSlot: 2, usesOwnFillBox: false)
+        ],
+        polygons: []
     )
     static let stripes = SpaceBannerPattern(
         tag: 6,
         kind: .stripes,
         name: "stripes",
         title: LocalizedStringResource("Stripes"),
-        drawnSince: CrestVocabulary.customization
+        drawnSince: CrestVocabulary.customization,
+        isTiled: true,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: []
     )
     static let checkered = SpaceBannerPattern(
         tag: 7,
         kind: .checkered,
         name: "checkered",
         title: LocalizedStringResource("Checkered"),
-        drawnSince: CrestVocabulary.customization
+        drawnSince: CrestVocabulary.customization,
+        isTiled: true,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: []
     )
     static let lozenges = SpaceBannerPattern(
         tag: 8,
         kind: .lozenges,
         name: "lozenges",
         title: LocalizedStringResource("Lozenges"),
-        drawnSince: CrestVocabulary.customization
+        drawnSince: CrestVocabulary.customization,
+        isTiled: true,
+        rects: [BannerRectRegion(x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false)],
+        polygons: []
     )
 
     static let all: [SpaceBannerPattern] = [
@@ -27667,17 +47000,66 @@ struct SpaceBannerPattern: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let isTiled: Bool
+        let rects: [BannerRectRegion]
+        let polygons: [BannerPolygonRegion]
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            isTiled: Bool,
+            rects: [BannerRectRegion],
+            polygons: [BannerPolygonRegion]
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.isTiled = isTiled
+            self.rects = rects
+            self.polygons = polygons
+        }
+    }
+}
+
+/// Visits each member of `SpaceBannerPattern` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SpaceBannerPatternVisitor<Result> {
+    associatedtype Result
+    func solid() -> Result
+    func split() -> Result
+    func bands() -> Result
+    func diagonal() -> Result
+    func chevron() -> Result
+    func quartered() -> Result
+    func stripes() -> Result
+    func checkered() -> Result
+    func lozenges() -> Result
+}
+
+extension SpaceBannerPattern {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SpaceBannerPatternVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.solid.tag: visitor.solid()
+        case Self.split.tag: visitor.split()
+        case Self.bands.tag: visitor.bands()
+        case Self.diagonal.tag: visitor.diagonal()
+        case Self.chevron.tag: visitor.chevron()
+        case Self.quartered.tag: visitor.quartered()
+        case Self.stripes.tag: visitor.stripes()
+        case Self.checkered.tag: visitor.checkered()
+        case Self.lozenges.tag: visitor.lozenges()
+        default: preconditionFailure("Unknown SpaceBannerPattern tag \(tag)")
         }
     }
 }
 
 /// The members of the core's `SpaceGradientKind`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `drawing`.
 struct SpaceGradientKind: Hashable, Sendable {
     enum Kinds: Sendable {
         case linear
@@ -27689,30 +47071,34 @@ struct SpaceGradientKind: Hashable, Sendable {
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var takesDirection: Bool { facts.takesDirection }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource) {
+    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, takesDirection: Bool) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title)
+        facts = Facts(kind: kind, name: name, title: title, takesDirection: takesDirection)
     }
 
     static let linear = SpaceGradientKind(
         tag: 0,
         kind: .linear,
         name: "linear",
-        title: LocalizedStringResource("Linear")
+        title: LocalizedStringResource("Linear"),
+        takesDirection: true
     )
     static let radial = SpaceGradientKind(
         tag: 1,
         kind: .radial,
         name: "radial",
-        title: LocalizedStringResource("Radial")
+        title: LocalizedStringResource("Radial"),
+        takesDirection: false
     )
     static let angular = SpaceGradientKind(
         tag: 2,
         kind: .angular,
         name: "angular",
-        title: LocalizedStringResource("Angular")
+        title: LocalizedStringResource("Angular"),
+        takesDirection: true
     )
 
     static let all: [SpaceGradientKind] = [linear, radial, angular]
@@ -27733,11 +47119,13 @@ struct SpaceGradientKind: Hashable, Sendable {
         let kind: Kinds
         let name: String
         let title: LocalizedStringResource
+        let takesDirection: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource) {
+        init(kind: Kinds, name: String, title: LocalizedStringResource, takesDirection: Bool) {
             self.kind = kind
             self.name = name
             self.title = title
+            self.takesDirection = takesDirection
         }
     }
 }
@@ -28947,6 +48335,94 @@ struct SpaceHouseStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceIconDisplay`. A member's wire tag is its index in `all`.
+struct SpaceIconDisplay: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsDots: Bool { facts.showsDots }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsDots: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsDots: showsDots)
+    }
+
+    static let icons = SpaceIconDisplay(
+        tag: 0,
+        name: "icons",
+        title: LocalizedStringResource("Icons"),
+        showsDots: false
+    )
+    static let dots = SpaceIconDisplay(tag: 1, name: "dots", title: LocalizedStringResource("Dots"), showsDots: true)
+
+    static let all: [SpaceIconDisplay] = [icons, dots]
+
+    static func named(_ name: String?) -> SpaceIconDisplay? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceIconDisplay, rhs: SpaceIconDisplay) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsDots: Bool
+
+        init(name: String, title: LocalizedStringResource, showsDots: Bool) {
+            self.name = name
+            self.title = title
+            self.showsDots = showsDots
+        }
+    }
+}
+
+/// The members of the core's `SpaceIconSizing`. A member's wire tag is its index in `all`.
+struct SpaceIconSizing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var fitsStrip: Bool { facts.fitsStrip }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, fitsStrip: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, fitsStrip: fitsStrip)
+    }
+
+    static let automatic = SpaceIconSizing(tag: 0, name: "automatic", fitsStrip: true)
+    static let manual = SpaceIconSizing(tag: 1, name: "manual", fitsStrip: false)
+
+    static let all: [SpaceIconSizing] = [automatic, manual]
+
+    static func named(_ name: String?) -> SpaceIconSizing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceIconSizing, rhs: SpaceIconSizing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let fitsStrip: Bool
+
+        init(name: String, fitsStrip: Bool) {
+            self.name = name
+            self.fitsStrip = fitsStrip
+        }
+    }
+}
+
 /// The members of the core's `SpaceIconStyle`. A member's wire tag is its index in `all`.
 struct SpaceIconStyle: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -29001,6 +48477,731 @@ struct SpaceIconStyle: Hashable, Sendable {
             self.kind = kind
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SpaceMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `title`, `perform`.
+struct SpaceMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let newSavedFolder = SpaceMenuAction(
+        tag: 0,
+        name: "newSavedFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let tidyOpenTabs = SpaceMenuAction(
+        tag: 1,
+        name: "tidyOpenTabs",
+        label: MenuLabel.tidyOpenTabs,
+        symbol: "wand.and.sparkles",
+        isDestructive: false
+    )
+    static let showPasswords = SpaceMenuAction(
+        tag: 2,
+        name: "showPasswords",
+        label: MenuLabel.passwords,
+        symbol: "key.fill",
+        isDestructive: false
+    )
+    static let closePrivateTabs = SpaceMenuAction(
+        tag: 3,
+        name: "closePrivateTabs",
+        label: MenuLabel.closePrivateTabs,
+        symbol: "xmark.square",
+        isDestructive: true
+    )
+    static let openSettings = SpaceMenuAction(
+        tag: 4,
+        name: "openSettings",
+        label: MenuLabel.settings,
+        symbol: "gearshape",
+        isDestructive: false
+    )
+    static let editSpace = SpaceMenuAction(
+        tag: 5,
+        name: "editSpace",
+        label: MenuLabel.editSpace,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let newSpace = SpaceMenuAction(
+        tag: 6,
+        name: "newSpace",
+        label: MenuLabel.newSpace,
+        symbol: "plus",
+        isDestructive: false
+    )
+    static let newSubSpaceHere = SpaceMenuAction(
+        tag: 7,
+        name: "newSubSpaceHere",
+        label: MenuLabel.newSubSpace,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let rename = SpaceMenuAction(
+        tag: 8,
+        name: "rename",
+        label: MenuLabel.rename,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let editCrest = SpaceMenuAction(
+        tag: 9,
+        name: "editCrest",
+        label: MenuLabel.editCrest,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let moveUp = SpaceMenuAction(
+        tag: 10,
+        name: "moveUp",
+        label: MenuLabel.moveUp,
+        symbol: "arrow.up",
+        isDestructive: false
+    )
+    static let moveDown = SpaceMenuAction(
+        tag: 11,
+        name: "moveDown",
+        label: MenuLabel.moveDown,
+        symbol: "arrow.down",
+        isDestructive: false
+    )
+    static let moveLeft = SpaceMenuAction(
+        tag: 12,
+        name: "moveLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let moveRight = SpaceMenuAction(
+        tag: 13,
+        name: "moveRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
+    static let newSubSpace = SpaceMenuAction(
+        tag: 14,
+        name: "newSubSpace",
+        label: MenuLabel.newSubSpace,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let separateFromPrimary = SpaceMenuAction(
+        tag: 15,
+        name: "separateFromPrimary",
+        label: MenuLabel.separateFromSpace,
+        symbol: "rectangle.portrait.and.arrow.right",
+        isDestructive: false
+    )
+    static let turnLockOn = SpaceMenuAction(
+        tag: 16,
+        name: "turnLockOn",
+        label: MenuLabel.lockSpace,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let turnLockOff = SpaceMenuAction(
+        tag: 17,
+        name: "turnLockOff",
+        label: MenuLabel.lockSpace,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let delete = SpaceMenuAction(
+        tag: 18,
+        name: "delete",
+        label: MenuLabel.deleteSpace,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let deleteWithSubSpaces = SpaceMenuAction(
+        tag: 19,
+        name: "deleteWithSubSpaces",
+        label: MenuLabel.deleteSpaceAndSubSpaces,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let resetAppearance = SpaceMenuAction(
+        tag: 20,
+        name: "resetAppearance",
+        label: MenuLabel.resetAppearance,
+        symbol: "arrow.counterclockwise",
+        isDestructive: false
+    )
+    static let artworkCredits = SpaceMenuAction(
+        tag: 21,
+        name: "artworkCredits",
+        label: MenuLabel.artworkCredits,
+        symbol: "info.circle",
+        isDestructive: false
+    )
+    static let movePickerLeft = SpaceMenuAction(
+        tag: 22,
+        name: "movePickerLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let movePickerRight = SpaceMenuAction(
+        tag: 23,
+        name: "movePickerRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
+
+    static let all: [SpaceMenuAction] = [
+        newSavedFolder,
+        tidyOpenTabs,
+        showPasswords,
+        closePrivateTabs,
+        openSettings,
+        editSpace,
+        newSpace,
+        newSubSpaceHere,
+        rename,
+        editCrest,
+        moveUp,
+        moveDown,
+        moveLeft,
+        moveRight,
+        newSubSpace,
+        separateFromPrimary,
+        turnLockOn,
+        turnLockOff,
+        delete,
+        deleteWithSubSpaces,
+        resetAppearance,
+        artworkCredits,
+        movePickerLeft,
+        movePickerRight
+    ]
+
+    static func named(_ name: String?) -> SpaceMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceMenuAction, rhs: SpaceMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `SpacePalette`. A member's wire tag is its index in `all`.
+struct SpacePalette: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var background: [BrandColor] { facts.background }
+    var accent: [BrandColor] { facts.accent }
+    var degrees: Double { facts.degrees }
+    var texture: Double { facts.texture }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        background: [BrandColor],
+        accent: [BrandColor],
+        degrees: Double,
+        texture: Double
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            background: background,
+            accent: accent,
+            degrees: degrees,
+            texture: texture
+        )
+    }
+
+    static let crest = SpacePalette(
+        tag: 0,
+        name: "crest",
+        title: LocalizedStringResource("Crest"),
+        background: [
+            BrandColor(red: 0.09, green: 0.133, blue: 0.22, alpha: 1),
+            BrandColor(red: 0.18, green: 0.294, blue: 0.408, alpha: 1),
+            BrandColor(red: 0.353, green: 0.608, blue: 0.784, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.949, green: 0.757, blue: 0.306, alpha: 1)],
+        degrees: 75,
+        texture: 0
+    )
+    static let blossom = SpacePalette(
+        tag: 1,
+        name: "blossom",
+        title: LocalizedStringResource("Blossom"),
+        background: [
+            BrandColor(red: 0.997, green: 0.814, blue: 0.864, alpha: 1),
+            BrandColor(red: 1, green: 0.846, blue: 0.778, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.779, green: 0.382, blue: 0.455, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let lagoon = SpacePalette(
+        tag: 2,
+        name: "lagoon",
+        title: LocalizedStringResource("Lagoon"),
+        background: [
+            BrandColor(red: 0.752, green: 0.929, blue: 0.876, alpha: 1),
+            BrandColor(red: 0.73, green: 0.904, blue: 0.962, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0, green: 0.537, blue: 0.628, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let lilac = SpacePalette(
+        tag: 3,
+        name: "lilac",
+        title: LocalizedStringResource("Lilac"),
+        background: [
+            BrandColor(red: 0.876, green: 0.831, blue: 0.971, alpha: 1),
+            BrandColor(red: 0.799, green: 0.876, blue: 1, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.504, green: 0.409, blue: 0.747, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let linen = SpacePalette(
+        tag: 4,
+        name: "linen",
+        title: LocalizedStringResource("Linen"),
+        background: [
+            BrandColor(red: 0.965, green: 0.899, blue: 0.811, alpha: 1),
+            BrandColor(red: 0.991, green: 0.866, blue: 0.812, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.749, green: 0.433, blue: 0.244, alpha: 1)],
+        degrees: 90,
+        texture: 0.5
+    )
+    static let sunset = SpacePalette(
+        tag: 5,
+        name: "sunset",
+        title: LocalizedStringResource("Sunset"),
+        background: [
+            BrandColor(red: 0.963, green: 0.533, blue: 0.425, alpha: 1),
+            BrandColor(red: 0.953, green: 0.682, blue: 0.346, alpha: 1)
+        ],
+        accent: [BrandColor(red: 1, green: 0.97, blue: 0.922, alpha: 1)],
+        degrees: 90,
+        texture: 0.2
+    )
+    static let ocean = SpacePalette(
+        tag: 6,
+        name: "ocean",
+        title: LocalizedStringResource("Ocean"),
+        background: [
+            BrandColor(red: 0.207, green: 0.609, blue: 0.852, alpha: 1),
+            BrandColor(red: 0.211, green: 0.729, blue: 0.729, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.874, green: 0.987, blue: 0.992, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let orchid = SpacePalette(
+        tag: 7,
+        name: "orchid",
+        title: LocalizedStringResource("Orchid"),
+        background: [
+            BrandColor(red: 0.648, green: 0.39, blue: 0.821, alpha: 1),
+            BrandColor(red: 0.873, green: 0.415, blue: 0.651, alpha: 1)
+        ],
+        accent: [BrandColor(red: 1, green: 0.94, blue: 0.992, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let citrus = SpacePalette(
+        tag: 8,
+        name: "citrus",
+        title: LocalizedStringResource("Citrus"),
+        background: [
+            BrandColor(red: 0.707, green: 0.86, blue: 0.406, alpha: 1),
+            BrandColor(red: 0.93, green: 0.853, blue: 0.387, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.205, green: 0.386, blue: 0.164, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let midnight = SpacePalette(
+        tag: 9,
+        name: "midnight",
+        title: LocalizedStringResource("Midnight"),
+        background: [
+            BrandColor(red: 0.092, green: 0.152, blue: 0.295, alpha: 1),
+            BrandColor(red: 0.211, green: 0.169, blue: 0.375, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.705, green: 0.834, blue: 0.971, alpha: 1)],
+        degrees: 90,
+        texture: 0.2
+    )
+    static let forest = SpacePalette(
+        tag: 10,
+        name: "forest",
+        title: LocalizedStringResource("Forest"),
+        background: [
+            BrandColor(red: 0.038, green: 0.215, blue: 0.138, alpha: 1),
+            BrandColor(red: 0, green: 0.268, blue: 0.257, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.727, green: 0.866, blue: 0.696, alpha: 1)],
+        degrees: 90,
+        texture: 0.25
+    )
+    static let ember = SpacePalette(
+        tag: 11,
+        name: "ember",
+        title: LocalizedStringResource("Ember"),
+        background: [
+            BrandColor(red: 0.321, green: 0.083, blue: 0.102, alpha: 1),
+            BrandColor(red: 0.434, green: 0.104, blue: 0.05, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.954, green: 0.786, blue: 0.595, alpha: 1)],
+        degrees: 90,
+        texture: 0.35
+    )
+    static let plum = SpacePalette(
+        tag: 12,
+        name: "plum",
+        title: LocalizedStringResource("Plum"),
+        background: [
+            BrandColor(red: 0.253, green: 0.102, blue: 0.243, alpha: 1),
+            BrandColor(red: 0.249, green: 0.168, blue: 0.372, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.923, green: 0.801, blue: 0.908, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+
+    static let all: [SpacePalette] = [
+        crest,
+        blossom,
+        lagoon,
+        lilac,
+        linen,
+        sunset,
+        ocean,
+        orchid,
+        citrus,
+        midnight,
+        forest,
+        ember,
+        plum
+    ]
+
+    static func named(_ name: String?) -> SpacePalette? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpacePalette, rhs: SpacePalette) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let background: [BrandColor]
+        let accent: [BrandColor]
+        let degrees: Double
+        let texture: Double
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            background: [BrandColor],
+            accent: [BrandColor],
+            degrees: Double,
+            texture: Double
+        ) {
+            self.name = name
+            self.title = title
+            self.background = background
+            self.accent = accent
+            self.degrees = degrees
+            self.texture = texture
+        }
+    }
+}
+
+/// The members of the core's `SpacePickerLabel`. A member's wire tag is its index in `all`.
+struct SpacePickerLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let space = SpacePickerLabel(tag: 0, name: "space", text: LocalizedStringResource("Space"))
+    static let openSpace = SpacePickerLabel(tag: 1, name: "openSpace", text: LocalizedStringResource("Open Space"))
+    static let privateSpace = SpacePickerLabel(
+        tag: 2,
+        name: "privateSpace",
+        text: LocalizedStringResource("Private Space")
+    )
+    static let selectedOpenSpace = SpacePickerLabel(
+        tag: 3,
+        name: "selectedOpenSpace",
+        text: LocalizedStringResource("Selected, Open Space")
+    )
+    static let selectedPrivateSpace = SpacePickerLabel(
+        tag: 4,
+        name: "selectedPrivateSpace",
+        text: LocalizedStringResource("Selected, Private Space")
+    )
+    static let selectHint = SpacePickerLabel(
+        tag: 5,
+        name: "selectHint",
+        text: LocalizedStringResource("Select this Space, or drop a tab to move it here")
+    )
+    static let showNextSpaces = SpacePickerLabel(
+        tag: 6,
+        name: "showNextSpaces",
+        text: LocalizedStringResource("Show Next Spaces")
+    )
+    static let showPreviousSpaces = SpacePickerLabel(
+        tag: 7,
+        name: "showPreviousSpaces",
+        text: LocalizedStringResource("Show Previous Spaces")
+    )
+
+    static let all: [SpacePickerLabel] = [
+        space,
+        openSpace,
+        privateSpace,
+        selectedOpenSpace,
+        selectedPrivateSpace,
+        selectHint,
+        showNextSpaces,
+        showPreviousSpaces
+    ]
+
+    static func named(_ name: String?) -> SpacePickerLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpacePickerLabel, rhs: SpacePickerLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SpaceQuestionLabel`. A member's wire tag is its index in `all`.
+struct SpaceQuestionLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let separateTitle = SpaceQuestionLabel(
+        tag: 0,
+        name: "separateTitle",
+        text: LocalizedStringResource("Separate “%@” from “%@”?")
+    )
+    static let separateMessage = SpaceQuestionLabel(
+        tag: 1,
+        name: "separateMessage",
+        text: LocalizedStringResource("%@ will use sign-ins and extensions of its own. It keeps its tabs.")
+    )
+    static let separateConfirm = SpaceQuestionLabel(
+        tag: 2,
+        name: "separateConfirm",
+        text: LocalizedStringResource("Separate")
+    )
+    static let joinTitle = SpaceQuestionLabel(
+        tag: 3,
+        name: "joinTitle",
+        text: LocalizedStringResource("Make “%@” a Sub-Space of “%@”?")
+    )
+    static let joinMessage = SpaceQuestionLabel(
+        tag: 4,
+        name: "joinMessage",
+        text: LocalizedStringResource("%@ will use %@’s sign-ins, history and extensions. Its own sign-ins and website data stay on this device and come back if you separate it.")
+    )
+    static let joinConfirm = SpaceQuestionLabel(
+        tag: 5,
+        name: "joinConfirm",
+        text: LocalizedStringResource("Make Sub-Space")
+    )
+    static let groupUpdateNotice = SpaceQuestionLabel(
+        tag: 6,
+        name: "groupUpdateNotice",
+        text: LocalizedStringResource("Update Crest on your other devices to share sign-ins there.")
+    )
+    static let deleteSpaceTitle = SpaceQuestionLabel(
+        tag: 7,
+        name: "deleteSpaceTitle",
+        text: LocalizedStringResource("Delete “%@”?")
+    )
+    static let deleteSubSpaceMessage = SpaceQuestionLabel(
+        tag: 8,
+        name: "deleteSubSpaceMessage",
+        text: LocalizedStringResource("Deletes its tabs. %@’s sign-ins, history, passwords and extensions stay.")
+    )
+    static let deleteSubSpaceConfirm = SpaceQuestionLabel(
+        tag: 9,
+        name: "deleteSubSpaceConfirm",
+        text: LocalizedStringResource("Delete Sub-Space")
+    )
+    static let deleteStandaloneMessage = SpaceQuestionLabel(
+        tag: 10,
+        name: "deleteStandaloneMessage",
+        text: LocalizedStringResource("This permanently removes this Space’s browser data from Crest. Downloaded files you already saved are kept.")
+    )
+    static let deleteStandaloneConfirm = SpaceQuestionLabel(
+        tag: 11,
+        name: "deleteStandaloneConfirm",
+        text: LocalizedStringResource("Delete Space and Data")
+    )
+    static let deleteGroupTitle = SpaceQuestionLabel(
+        tag: 12,
+        name: "deleteGroupTitle",
+        text: LocalizedStringResource("Delete “%@” and its %lld Sub-Spaces?")
+    )
+    static let deleteGroupMessage = SpaceQuestionLabel(
+        tag: 13,
+        name: "deleteGroupMessage",
+        text: LocalizedStringResource("This permanently removes their tabs and browser data from Crest. Downloaded files you already saved are kept.")
+    )
+    static let deleteGroupConfirm = SpaceQuestionLabel(
+        tag: 14,
+        name: "deleteGroupConfirm",
+        text: LocalizedStringResource("Delete Spaces and Data")
+    )
+    static let deletePrimaryMessage = SpaceQuestionLabel(
+        tag: 15,
+        name: "deletePrimaryMessage",
+        text: LocalizedStringResource("Choose the Space that keeps %@’s sign-ins, history, passwords and pinned tabs.")
+    )
+    static let deletePrimaryConfirm = SpaceQuestionLabel(
+        tag: 16,
+        name: "deletePrimaryConfirm",
+        text: LocalizedStringResource("Delete %@")
+    )
+    static let unlockReason = SpaceQuestionLabel(
+        tag: 17,
+        name: "unlockReason",
+        text: LocalizedStringResource("Authenticate to unlock the %@ Space in Crest.")
+    )
+    static let lockChangeFailed = SpaceQuestionLabel(
+        tag: 18,
+        name: "lockChangeFailed",
+        text: LocalizedStringResource("Couldn’t change the lock on “%@”")
+    )
+    static let spaceRelocked = SpaceQuestionLabel(
+        tag: 19,
+        name: "spaceRelocked",
+        text: LocalizedStringResource("“%@” locked again. Try again.")
+    )
+    static let protectReason = SpaceQuestionLabel(
+        tag: 20,
+        name: "protectReason",
+        text: LocalizedStringResource("Authenticate to protect the %@ Space in Crest.")
+    )
+
+    static let all: [SpaceQuestionLabel] = [
+        separateTitle,
+        separateMessage,
+        separateConfirm,
+        joinTitle,
+        joinMessage,
+        joinConfirm,
+        groupUpdateNotice,
+        deleteSpaceTitle,
+        deleteSubSpaceMessage,
+        deleteSubSpaceConfirm,
+        deleteStandaloneMessage,
+        deleteStandaloneConfirm,
+        deleteGroupTitle,
+        deleteGroupMessage,
+        deleteGroupConfirm,
+        deletePrimaryMessage,
+        deletePrimaryConfirm,
+        unlockReason,
+        lockChangeFailed,
+        spaceRelocked,
+        protectReason
+    ]
+
+    static func named(_ name: String?) -> SpaceQuestionLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceQuestionLabel, rhs: SpaceQuestionLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -29103,6 +49304,7 @@ struct SpaceScheme: Hashable, Sendable {
 }
 
 /// The members of the core's `SpaceTextColorMode`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `forcing`.
 struct SpaceTextColorMode: Hashable, Sendable {
     enum Kinds: Sendable {
         case automatic
@@ -29164,6 +49366,46 @@ struct SpaceTextColorMode: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceTextTone`. A member's wire tag is its index in `all`.
+struct SpaceTextTone: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var readsLight: Bool { facts.readsLight }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, readsLight: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, readsLight: readsLight)
+    }
+
+    static let light = SpaceTextTone(tag: 0, name: "light", readsLight: true)
+    static let dark = SpaceTextTone(tag: 1, name: "dark", readsLight: false)
+
+    static let all: [SpaceTextTone] = [light, dark]
+
+    static func named(_ name: String?) -> SpaceTextTone? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceTextTone, rhs: SpaceTextTone) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let readsLight: Bool
+
+        init(name: String, readsLight: Bool) {
+            self.name = name
+            self.readsLight = readsLight
+        }
+    }
+}
+
 /// The members of the core's `SpaceThemeMode`. A member's wire tag is its index in `all`.
 struct SpaceThemeMode: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -29213,6 +49455,522 @@ struct SpaceThemeMode: Hashable, Sendable {
             self.kind = kind
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// Visits each member of `SpaceThemeMode` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SpaceThemeModeVisitor<Result> {
+    associatedtype Result
+    func banner() -> Result
+    func gradient() -> Result
+}
+
+extension SpaceThemeMode {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SpaceThemeModeVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.banner.tag: visitor.banner()
+        case Self.gradient.tag: visitor.gradient()
+        default: preconditionFailure("Unknown SpaceThemeMode tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `SpaceWell`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `reading`, `setting`.
+struct SpaceWell: Hashable, Sendable {
+    let tag: Int
+    var slot: Int { facts.slot }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var caption: LocalizedStringResource { facts.caption }
+    var addTitle: LocalizedStringResource { facts.addTitle }
+    var removeTitle: LocalizedStringResource { facts.removeTitle }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        slot: Int,
+        name: String,
+        title: LocalizedStringResource,
+        caption: LocalizedStringResource,
+        addTitle: LocalizedStringResource,
+        removeTitle: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            slot: slot,
+            name: name,
+            title: title,
+            caption: caption,
+            addTitle: addTitle,
+            removeTitle: removeTitle
+        )
+    }
+
+    static let background = SpaceWell(
+        tag: 0,
+        slot: 0,
+        name: "background",
+        title: LocalizedStringResource("Background"),
+        caption: LocalizedStringResource("The sidebar behind your tabs"),
+        addTitle: LocalizedStringResource("Add Background Color"),
+        removeTitle: LocalizedStringResource("Remove Background Color")
+    )
+    static let accent = SpaceWell(
+        tag: 1,
+        slot: 1,
+        name: "accent",
+        title: LocalizedStringResource("Accent"),
+        caption: LocalizedStringResource("Selected tabs, pins, the address field and the Space picker"),
+        addTitle: LocalizedStringResource("Add Accent Color"),
+        removeTitle: LocalizedStringResource("Remove Accent Color")
+    )
+    static let pattern = SpaceWell(
+        tag: 2,
+        slot: 2,
+        name: "pattern",
+        title: LocalizedStringResource("Pattern"),
+        caption: LocalizedStringResource("The pattern’s last band and the gradient’s end"),
+        addTitle: LocalizedStringResource("Add Pattern Color"),
+        removeTitle: LocalizedStringResource("Remove Pattern Color")
+    )
+
+    static let all: [SpaceWell] = [background, accent, pattern]
+
+    static func named(_ name: String?) -> SpaceWell? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceWell, rhs: SpaceWell) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let slot: Int
+        let name: String
+        let title: LocalizedStringResource
+        let caption: LocalizedStringResource
+        let addTitle: LocalizedStringResource
+        let removeTitle: LocalizedStringResource
+
+        init(
+            slot: Int,
+            name: String,
+            title: LocalizedStringResource,
+            caption: LocalizedStringResource,
+            addTitle: LocalizedStringResource,
+            removeTitle: LocalizedStringResource
+        ) {
+            self.slot = slot
+            self.name = name
+            self.title = title
+            self.caption = caption
+            self.addTitle = addTitle
+            self.removeTitle = removeTitle
+        }
+    }
+}
+
+/// The members of the core's `SpectrumHue`. A member's wire tag is its index in `all`.
+struct SpectrumHue: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var color: BrandColor { facts.color }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, color: BrandColor) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, color: color)
+    }
+
+    static let red = SpectrumHue(
+        tag: 0,
+        name: "red",
+        title: LocalizedStringResource("Red"),
+        color: BrandColor(red: 0.8390115590542092, green: 0.4659355367012941, blue: 0.4395610539804501, alpha: 1)
+    )
+    static let orange = SpectrumHue(
+        tag: 1,
+        name: "orange",
+        title: LocalizedStringResource("Orange"),
+        color: BrandColor(red: 0.8646327994761275, green: 0.5559124907607578, blue: 0.33551163061696776, alpha: 1)
+    )
+    static let yellow = SpectrumHue(
+        tag: 2,
+        name: "yellow",
+        title: LocalizedStringResource("Yellow"),
+        color: BrandColor(red: 0.8281557527546255, green: 0.6665713836850827, blue: 0.3047266075595711, alpha: 1)
+    )
+    static let lime = SpectrumHue(
+        tag: 3,
+        name: "lime",
+        title: LocalizedStringResource("Lime"),
+        color: BrandColor(red: 0.735497175685627, green: 0.7815951669912785, blue: 0.4114044392755316, alpha: 1)
+    )
+    static let green = SpectrumHue(
+        tag: 4,
+        name: "green",
+        title: LocalizedStringResource("Green"),
+        color: BrandColor(red: 0.5085955787055273, green: 0.7863568323290087, blue: 0.517208398858362, alpha: 1)
+    )
+    static let mint = SpectrumHue(
+        tag: 5,
+        name: "mint",
+        title: LocalizedStringResource("Mint"),
+        color: BrandColor(red: 0.3152552227327431, green: 0.8129168036380405, blue: 0.6981086670196903, alpha: 1)
+    )
+    static let teal = SpectrumHue(
+        tag: 6,
+        name: "teal",
+        title: LocalizedStringResource("Teal"),
+        color: BrandColor(red: 0.20206644177131783, green: 0.7845677933381325, blue: 0.8417635199677598, alpha: 1)
+    )
+    static let sky = SpectrumHue(
+        tag: 7,
+        name: "sky",
+        title: LocalizedStringResource("Sky"),
+        color: BrandColor(red: 0.2921793804253464, green: 0.6848917303061356, blue: 0.8914040591499711, alpha: 1)
+    )
+    static let blue = SpectrumHue(
+        tag: 8,
+        name: "blue",
+        title: LocalizedStringResource("Blue"),
+        color: BrandColor(red: 0.39444004987949494, green: 0.5251909536690679, blue: 0.8197308766948271, alpha: 1)
+    )
+    static let violet = SpectrumHue(
+        tag: 9,
+        name: "violet",
+        title: LocalizedStringResource("Violet"),
+        color: BrandColor(red: 0.5643867851482933, green: 0.4802278024128273, blue: 0.7963590601676959, alpha: 1)
+    )
+    static let purple = SpectrumHue(
+        tag: 10,
+        name: "purple",
+        title: LocalizedStringResource("Purple"),
+        color: BrandColor(red: 0.7544330099267138, green: 0.5024554181861949, blue: 0.7681114036463829, alpha: 1)
+    )
+    static let pink = SpectrumHue(
+        tag: 11,
+        name: "pink",
+        title: LocalizedStringResource("Pink"),
+        color: BrandColor(red: 0.823539235225574, green: 0.46965940673544565, blue: 0.6130774367504509, alpha: 1)
+    )
+
+    static let all: [SpectrumHue] = [red, orange, yellow, lime, green, mint, teal, sky, blue, violet, purple, pink]
+
+    static func named(_ name: String?) -> SpectrumHue? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpectrumHue, rhs: SpectrumHue) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let color: BrandColor
+
+        init(name: String, title: LocalizedStringResource, color: BrandColor) {
+            self.name = name
+            self.title = title
+            self.color = color
+        }
+    }
+}
+
+/// The members of the core's `SplitGroupMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct SplitGroupMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let rename = SplitGroupMenuAction(
+        tag: 0,
+        name: "rename",
+        label: MenuLabel.renameSplitView,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let changeIcon = SplitGroupMenuAction(
+        tag: 1,
+        name: "changeIcon",
+        label: MenuLabel.changeIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let changeColor = SplitGroupMenuAction(
+        tag: 2,
+        name: "changeColor",
+        label: MenuLabel.changeColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let separateAllTabs = SplitGroupMenuAction(
+        tag: 3,
+        name: "separateAllTabs",
+        label: MenuLabel.separateAllTabs,
+        symbol: "rectangle.split.2x1.slash",
+        isDestructive: false
+    )
+    static let closeSplit = SplitGroupMenuAction(
+        tag: 4,
+        name: "closeSplit",
+        label: MenuLabel.closeSplit,
+        symbol: "xmark",
+        isDestructive: true
+    )
+
+    static let all: [SplitGroupMenuAction] = [rename, changeIcon, changeColor, separateAllTabs, closeSplit]
+
+    static func named(_ name: String?) -> SplitGroupMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SplitGroupMenuAction, rhs: SplitGroupMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `StandardMenuAction`. A member's wire tag is its index in `all`.
+struct StandardMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var activeLabel: MenuLabel? { facts.activeLabel }
+    var symbol: String { facts.symbol }
+    var activeSymbol: String? { facts.activeSymbol }
+    var keys: KeyCombination? { facts.keys }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        label: MenuLabel,
+        activeLabel: MenuLabel?,
+        symbol: String,
+        activeSymbol: String?,
+        keys: KeyCombination?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            label: label,
+            activeLabel: activeLabel,
+            symbol: symbol,
+            activeSymbol: activeSymbol,
+            keys: keys
+        )
+    }
+
+    static let undo = StandardMenuAction(
+        tag: 0,
+        name: "undo",
+        label: MenuLabel.undo,
+        activeLabel: nil,
+        symbol: "arrow.uturn.backward",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "z", isSpecialKey: false, modifiers: [.command])
+    )
+    static let redo = StandardMenuAction(
+        tag: 1,
+        name: "redo",
+        label: MenuLabel.redo,
+        activeLabel: nil,
+        symbol: "arrow.uturn.forward",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "y", isSpecialKey: false, modifiers: [.command])
+    )
+    static let cut = StandardMenuAction(
+        tag: 2,
+        name: "cut",
+        label: MenuLabel.cut,
+        activeLabel: nil,
+        symbol: "scissors",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "x", isSpecialKey: false, modifiers: [.command])
+    )
+    static let copy = StandardMenuAction(
+        tag: 3,
+        name: "copy",
+        label: MenuLabel.copy,
+        activeLabel: nil,
+        symbol: "doc.on.doc",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "c", isSpecialKey: false, modifiers: [.command])
+    )
+    static let paste = StandardMenuAction(
+        tag: 4,
+        name: "paste",
+        label: MenuLabel.paste,
+        activeLabel: nil,
+        symbol: "doc.on.clipboard",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "v", isSpecialKey: false, modifiers: [.command])
+    )
+    static let pasteAndMatchStyle = StandardMenuAction(
+        tag: 5,
+        name: "pasteAndMatchStyle",
+        label: MenuLabel.pasteAndMatchStyle,
+        activeLabel: nil,
+        symbol: "clipboard",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "v", isSpecialKey: false, modifiers: [.command, .shift])
+    )
+    static let delete = StandardMenuAction(
+        tag: 6,
+        name: "delete",
+        label: MenuLabel.delete,
+        activeLabel: nil,
+        symbol: "delete.left",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let selectAll = StandardMenuAction(
+        tag: 7,
+        name: "selectAll",
+        label: MenuLabel.selectAll,
+        activeLabel: nil,
+        symbol: "text.cursor",
+        activeSymbol: nil,
+        keys: KeyCombination(key: "a", isSpecialKey: false, modifiers: [.command])
+    )
+    static let toggleFullScreen = StandardMenuAction(
+        tag: 8,
+        name: "toggleFullScreen",
+        label: MenuLabel.enterFullScreen,
+        activeLabel: MenuLabel.exitFullScreen,
+        symbol: "arrow.up.left.and.arrow.down.right",
+        activeSymbol: "arrow.down.right.and.arrow.up.left",
+        keys: nil
+    )
+    static let minimize = StandardMenuAction(
+        tag: 9,
+        name: "minimize",
+        label: MenuLabel.minimize,
+        activeLabel: nil,
+        symbol: "minus.rectangle",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let zoom = StandardMenuAction(
+        tag: 10,
+        name: "zoom",
+        label: MenuLabel.maximize,
+        activeLabel: MenuLabel.restore,
+        symbol: "macwindow",
+        activeSymbol: "rectangle.compress.vertical",
+        keys: nil
+    )
+    static let bringAllToFront = StandardMenuAction(
+        tag: 11,
+        name: "bringAllToFront",
+        label: MenuLabel.bringAllToFront,
+        activeLabel: nil,
+        symbol: "macwindow.on.rectangle",
+        activeSymbol: nil,
+        keys: nil
+    )
+    static let quit = StandardMenuAction(
+        tag: 12,
+        name: "quit",
+        label: MenuLabel.quitCrest,
+        activeLabel: nil,
+        symbol: "power",
+        activeSymbol: nil,
+        keys: nil
+    )
+
+    static let all: [StandardMenuAction] = [
+        undo,
+        redo,
+        cut,
+        copy,
+        paste,
+        pasteAndMatchStyle,
+        delete,
+        selectAll,
+        toggleFullScreen,
+        minimize,
+        zoom,
+        bringAllToFront,
+        quit
+    ]
+
+    static func named(_ name: String?) -> StandardMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: StandardMenuAction, rhs: StandardMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let activeLabel: MenuLabel?
+        let symbol: String
+        let activeSymbol: String?
+        let keys: KeyCombination?
+
+        init(
+            name: String,
+            label: MenuLabel,
+            activeLabel: MenuLabel?,
+            symbol: String,
+            activeSymbol: String?,
+            keys: KeyCombination?
+        ) {
+            self.name = name
+            self.label = label
+            self.activeLabel = activeLabel
+            self.symbol = symbol
+            self.activeSymbol = activeSymbol
+            self.keys = keys
         }
     }
 }
@@ -29286,17 +50044,39 @@ struct StartupBehavior: Hashable, Sendable {
 struct StatusTone: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
+    var light: DesignRgb { facts.light }
+    var dark: DesignRgb { facts.dark }
     private let facts: Facts
 
-    private init(tag: Int, name: String) {
+    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb) {
         self.tag = tag
-        facts = Facts(name: name)
+        facts = Facts(name: name, light: light, dark: dark)
     }
 
-    static let success = StatusTone(tag: 0, name: "success")
-    static let warning = StatusTone(tag: 1, name: "warning")
-    static let danger = StatusTone(tag: 2, name: "danger")
-    static let info = StatusTone(tag: 3, name: "info")
+    static let success = StatusTone(
+        tag: 0,
+        name: "success",
+        light: DesignRgb(red: 47, green: 112, blue: 66),
+        dark: DesignRgb(red: 134, green: 196, blue: 142)
+    )
+    static let warning = StatusTone(
+        tag: 1,
+        name: "warning",
+        light: DesignRgb(red: 138, green: 90, blue: 8),
+        dark: DesignRgb(red: 236, green: 190, blue: 92)
+    )
+    static let danger = StatusTone(
+        tag: 2,
+        name: "danger",
+        light: DesignRgb(red: 178, green: 50, blue: 37),
+        dark: DesignRgb(red: 238, green: 106, blue: 92)
+    )
+    static let info = StatusTone(
+        tag: 3,
+        name: "info",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 79, green: 142, blue: 224)
+    )
 
     static let all: [StatusTone] = [success, warning, danger, info]
 
@@ -29314,9 +50094,13 @@ struct StatusTone: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
+        let light: DesignRgb
+        let dark: DesignRgb
 
-        init(name: String) {
+        init(name: String, light: DesignRgb, dark: DesignRgb) {
             self.name = name
+            self.light = light
+            self.dark = dark
         }
     }
 }
@@ -29384,6 +50168,50 @@ struct StorageFailure: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `StudioLabel`. A member's wire tag is its index in `all`.
+struct StudioLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let iconColor = StudioLabel(tag: 0, name: "iconColor", title: LocalizedStringResource("Color"))
+    static let chooseCrest = StudioLabel(
+        tag: 1,
+        name: "chooseCrest",
+        title: LocalizedStringResource("Choose Crest under Emblem to color the crest")
+    )
+
+    static let all: [StudioLabel] = [iconColor, chooseCrest]
+
+    static func named(_ name: String?) -> StudioLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: StudioLabel, rhs: StudioLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
 /// The members of the core's `SubmitTrigger`. A member's wire tag is its index in `all`.
 struct SubmitTrigger: Hashable, Sendable {
     let tag: Int
@@ -29419,6 +50247,186 @@ struct SubmitTrigger: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `SupportLink`. A member's wire tag is its index in `all`.
+struct SupportLink: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var url: String { facts.url }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, url: String) {
+        self.tag = tag
+        facts = Facts(name: name, url: url)
+    }
+
+    static let feedback = SupportLink(tag: 0, name: "feedback", url: "https://www.reddit.com/r/CrestBrowser")
+    static let issues = SupportLink(
+        tag: 1,
+        name: "issues",
+        url: "https://github.com/crest-browser/Crest/issues/new/choose"
+    )
+    static let roadmap = SupportLink(tag: 2, name: "roadmap", url: "https://github.com/orgs/crest-browser/projects/1")
+
+    static let all: [SupportLink] = [feedback, issues, roadmap]
+
+    static func named(_ name: String?) -> SupportLink? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SupportLink, rhs: SupportLink) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let url: String
+
+        init(name: String, url: String) {
+            self.name = name
+            self.url = url
+        }
+    }
+}
+
+/// The members of the core's `SurfaceMaterial`. A member's wire tag is its index in `all`.
+struct SurfaceMaterial: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let ultraThin = SurfaceMaterial(tag: 0, name: "ultraThin", title: LocalizedStringResource("Ultra Thin"))
+    static let thin = SurfaceMaterial(tag: 1, name: "thin", title: LocalizedStringResource("Thin"))
+    static let regular = SurfaceMaterial(tag: 2, name: "regular", title: LocalizedStringResource("Regular"))
+    static let thick = SurfaceMaterial(tag: 3, name: "thick", title: LocalizedStringResource("Thick"))
+    static let ultraThick = SurfaceMaterial(tag: 4, name: "ultraThick", title: LocalizedStringResource("Ultra Thick"))
+
+    static let all: [SurfaceMaterial] = [ultraThin, thin, regular, thick, ultraThick]
+
+    static func named(_ name: String?) -> SurfaceMaterial? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SurfaceMaterial, rhs: SurfaceMaterial) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `SurfaceMaterial` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SurfaceMaterialVisitor<Result> {
+    associatedtype Result
+    func ultraThin() -> Result
+    func thin() -> Result
+    func regular() -> Result
+    func thick() -> Result
+    func ultraThick() -> Result
+}
+
+extension SurfaceMaterial {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SurfaceMaterialVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.ultraThin.tag: visitor.ultraThin()
+        case Self.thin.tag: visitor.thin()
+        case Self.regular.tag: visitor.regular()
+        case Self.thick.tag: visitor.thick()
+        case Self.ultraThick.tag: visitor.ultraThick()
+        default: preconditionFailure("Unknown SurfaceMaterial tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `SurfaceTone`. A member's wire tag is its index in `all`.
+struct SurfaceTone: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let automatic = SurfaceTone(tag: 0, name: "automatic", title: LocalizedStringResource("Automatic"))
+    static let light = SurfaceTone(tag: 1, name: "light", title: LocalizedStringResource("Light"))
+    static let dark = SurfaceTone(tag: 2, name: "dark", title: LocalizedStringResource("Dark"))
+    static let system = SurfaceTone(tag: 3, name: "system", title: LocalizedStringResource("System"))
+
+    static let all: [SurfaceTone] = [automatic, light, dark, system]
+
+    static func named(_ name: String?) -> SurfaceTone? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SurfaceTone, rhs: SurfaceTone) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `SurfaceTone` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SurfaceToneVisitor<Result> {
+    associatedtype Result
+    func automatic() -> Result
+    func light() -> Result
+    func dark() -> Result
+    func system() -> Result
+}
+
+extension SurfaceTone {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SurfaceToneVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.automatic.tag: visitor.automatic()
+        case Self.light.tag: visitor.light()
+        case Self.dark.tag: visitor.dark()
+        case Self.system.tag: visitor.system()
+        default: preconditionFailure("Unknown SurfaceTone tag \(tag)")
         }
     }
 }
@@ -29717,6 +50725,71 @@ struct SyncStagingFailure: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `TabBorderScope`. A member's wire tag is its index in `all`.
+struct TabBorderScope: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var bordersPins: Bool { facts.bordersPins }
+    var bordersEveryTab: Bool { facts.bordersEveryTab }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, bordersPins: Bool, bordersEveryTab: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, bordersPins: bordersPins, bordersEveryTab: bordersEveryTab)
+    }
+
+    static let selected = TabBorderScope(
+        tag: 0,
+        name: "selected",
+        title: LocalizedStringResource("Selected"),
+        bordersPins: false,
+        bordersEveryTab: false
+    )
+    static let pinned = TabBorderScope(
+        tag: 1,
+        name: "pinned",
+        title: LocalizedStringResource("Pins"),
+        bordersPins: true,
+        bordersEveryTab: false
+    )
+    static let allTabs = TabBorderScope(
+        tag: 2,
+        name: "all",
+        title: LocalizedStringResource("All tabs"),
+        bordersPins: true,
+        bordersEveryTab: true
+    )
+
+    static let all: [TabBorderScope] = [selected, pinned, allTabs]
+
+    static func named(_ name: String?) -> TabBorderScope? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabBorderScope, rhs: TabBorderScope) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let bordersPins: Bool
+        let bordersEveryTab: Bool
+
+        init(name: String, title: LocalizedStringResource, bordersPins: Bool, bordersEveryTab: Bool) {
+            self.name = name
+            self.title = title
+            self.bordersPins = bordersPins
+            self.bordersEveryTab = bordersEveryTab
+        }
+    }
+}
+
 /// The members of the core's `TabGroupColor`. A member's wire tag is its index in `all`.
 struct TabGroupColor: Hashable, Sendable {
     let tag: Int
@@ -29868,6 +50941,302 @@ struct TabIconMode: Hashable, Sendable {
             self.followsPage = followsPage
             self.requiresFavicon = requiresFavicon
             self.showsFavicon = showsFavicon
+        }
+    }
+}
+
+/// The members of the core's `TabMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct TabMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let stopSharing = TabMenuAction(
+        tag: 0,
+        name: "stopSharing",
+        label: MenuLabel.stopSharing,
+        symbol: "rectangle.slash",
+        isDestructive: false
+    )
+    static let copyLinkURL = TabMenuAction(
+        tag: 1,
+        name: "copyLinkUrl",
+        label: MenuLabel.copyLinkURL,
+        symbol: "link",
+        isDestructive: false
+    )
+    static let rename = TabMenuAction(
+        tag: 2,
+        name: "rename",
+        label: MenuLabel.renameTab,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let replaceWithCurrentURL = TabMenuAction(
+        tag: 3,
+        name: "replaceWithCurrentUrl",
+        label: MenuLabel.replaceWithCurrentURL,
+        symbol: "arrow.triangle.2.circlepath",
+        isDestructive: false
+    )
+    static let returnToSavedURL = TabMenuAction(
+        tag: 4,
+        name: "returnToSavedUrl",
+        label: MenuLabel.returnToSavedURL,
+        symbol: "arrow.uturn.backward",
+        isDestructive: false
+    )
+    static let pullNewIcon = TabMenuAction(
+        tag: 5,
+        name: "pullNewIcon",
+        label: MenuLabel.pullNewIcon,
+        symbol: "arrow.clockwise.circle",
+        isDestructive: false
+    )
+    static let clearIcon = TabMenuAction(
+        tag: 6,
+        name: "clearIcon",
+        label: MenuLabel.clearIcon,
+        symbol: "xmark.circle",
+        isDestructive: false
+    )
+    static let changeIcon = TabMenuAction(
+        tag: 7,
+        name: "changeIcon",
+        label: MenuLabel.changeIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let pin = TabMenuAction(tag: 8, name: "pin", label: MenuLabel.pinTab, symbol: "pin", isDestructive: false)
+    static let unpin = TabMenuAction(
+        tag: 9,
+        name: "unpin",
+        label: MenuLabel.unpinTab,
+        symbol: "pin.slash",
+        isDestructive: false
+    )
+    static let unsave = TabMenuAction(
+        tag: 10,
+        name: "unsave",
+        label: MenuLabel.unsaveTab,
+        symbol: "bookmark.slash",
+        isDestructive: false
+    )
+    static let save = TabMenuAction(
+        tag: 11,
+        name: "save",
+        label: MenuLabel.saveTab,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let newGroup = TabMenuAction(
+        tag: 12,
+        name: "newGroup",
+        label: MenuLabel.newGroup,
+        symbol: "rectangle.stack.badge.plus",
+        isDestructive: false
+    )
+    static let newFolder = TabMenuAction(
+        tag: 13,
+        name: "newFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let removeFromFolder = TabMenuAction(
+        tag: 14,
+        name: "removeFromFolder",
+        label: MenuLabel.removeFromFolder,
+        symbol: "folder.badge.minus",
+        isDestructive: false
+    )
+    static let removeFromGroup = TabMenuAction(
+        tag: 15,
+        name: "removeFromGroup",
+        label: MenuLabel.removeFromGroup,
+        symbol: "folder.badge.minus",
+        isDestructive: false
+    )
+    static let saveToSavedTabs = TabMenuAction(
+        tag: 16,
+        name: "saveToSavedTabs",
+        label: MenuLabel.savedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = TabMenuAction(
+        tag: 17,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let splitWithCurrentTab = TabMenuAction(
+        tag: 18,
+        name: "splitWithCurrentTab",
+        label: MenuLabel.splitWithCurrentTab,
+        symbol: "rectangle.split.2x1",
+        isDestructive: false
+    )
+    static let moveLeft = TabMenuAction(
+        tag: 19,
+        name: "moveLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let moveRight = TabMenuAction(
+        tag: 20,
+        name: "moveRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
+    static let removeFromSplit = TabMenuAction(
+        tag: 21,
+        name: "removeFromSplit",
+        label: MenuLabel.removeFromSplit,
+        symbol: "rectangle.badge.minus",
+        isDestructive: false
+    )
+    static let keepLoaded = TabMenuAction(
+        tag: 22,
+        name: "keepLoaded",
+        label: MenuLabel.keepLoaded,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let stopKeepingLoaded = TabMenuAction(
+        tag: 23,
+        name: "stopKeepingLoaded",
+        label: MenuLabel.stopKeepingLoaded,
+        symbol: "lock.open",
+        isDestructive: false
+    )
+    static let unload = TabMenuAction(
+        tag: 24,
+        name: "unload",
+        label: MenuLabel.unloadTab,
+        symbol: "minus",
+        isDestructive: false
+    )
+    static let putPageAway = TabMenuAction(
+        tag: 25,
+        name: "putPageAway",
+        label: MenuLabel.closeTab,
+        symbol: "xmark",
+        isDestructive: false
+    )
+    static let duplicate = TabMenuAction(
+        tag: 26,
+        name: "duplicate",
+        label: MenuLabel.duplicateTab,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let close = TabMenuAction(
+        tag: 27,
+        name: "close",
+        label: MenuLabel.closeTab,
+        symbol: "xmark",
+        isDestructive: true
+    )
+    static let delete = TabMenuAction(
+        tag: 28,
+        name: "delete",
+        label: MenuLabel.deleteTab,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let addToSelection = TabMenuAction(
+        tag: 29,
+        name: "addToSelection",
+        label: MenuLabel.addToSelection,
+        symbol: "plus.circle",
+        isDestructive: false
+    )
+    static let selectAllTabs = TabMenuAction(
+        tag: 30,
+        name: "selectAllTabs",
+        label: MenuLabel.selectAllTabs,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let newSavedFolder = TabMenuAction(
+        tag: 31,
+        name: "newSavedFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+
+    static let all: [TabMenuAction] = [
+        stopSharing,
+        copyLinkURL,
+        rename,
+        replaceWithCurrentURL,
+        returnToSavedURL,
+        pullNewIcon,
+        clearIcon,
+        changeIcon,
+        pin,
+        unpin,
+        unsave,
+        save,
+        newGroup,
+        newFolder,
+        removeFromFolder,
+        removeFromGroup,
+        saveToSavedTabs,
+        moveToCurrentTabs,
+        splitWithCurrentTab,
+        moveLeft,
+        moveRight,
+        removeFromSplit,
+        keepLoaded,
+        stopKeepingLoaded,
+        unload,
+        putPageAway,
+        duplicate,
+        close,
+        delete,
+        addToSelection,
+        selectAllTabs,
+        newSavedFolder
+    ]
+
+    static func named(_ name: String?) -> TabMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabMenuAction, rhs: TabMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
         }
     }
 }
@@ -30037,6 +51406,99 @@ struct TabPlacement: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `TabPreviewLabel`. A member's wire tag is its index in `all`.
+struct TabPreviewLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let searchTabs = TabPreviewLabel(tag: 0, name: "searchTabs", text: LocalizedStringResource("Search Tabs"))
+    static let noTabs = TabPreviewLabel(tag: 1, name: "noTabs", text: LocalizedStringResource("No Tabs"))
+
+    static let all: [TabPreviewLabel] = [searchTabs, noTabs]
+
+    static func named(_ name: String?) -> TabPreviewLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabPreviewLabel, rhs: TabPreviewLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `TabStatusStyle`. A member's wire tag is its index in `all`.
+struct TabStatusStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var replacesIcon: Bool { facts.replacesIcon }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, replacesIcon: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, replacesIcon: replacesIcon)
+    }
+
+    static let badge = TabStatusStyle(
+        tag: 0,
+        name: "badge",
+        title: LocalizedStringResource("Badge"),
+        replacesIcon: false
+    )
+    static let replaceIcon = TabStatusStyle(
+        tag: 1,
+        name: "icon",
+        title: LocalizedStringResource("Replace Icon"),
+        replacesIcon: true
+    )
+
+    static let all: [TabStatusStyle] = [badge, replaceIcon]
+
+    static func named(_ name: String?) -> TabStatusStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabStatusStyle, rhs: TabStatusStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let replacesIcon: Bool
+
+        init(name: String, title: LocalizedStringResource, replacesIcon: Bool) {
+            self.name = name
+            self.title = title
+            self.replacesIcon = replacesIcon
+        }
+    }
+}
+
 /// The members of the core's `TabSurface`. A member's wire tag is its index in `all`.
 struct TabSurface: Hashable, Sendable {
     let tag: Int
@@ -30074,6 +51536,60 @@ struct TabSurface: Hashable, Sendable {
         init(name: String, showsPage: Bool) {
             self.name = name
             self.showsPage = showsPage
+        }
+    }
+}
+
+/// The members of the core's `TextJoinStyle`. A member's wire tag is its index in `all`.
+struct TextJoinStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var separatorFormat: LocalizedStringResource? { facts.separatorFormat }
+    var isConjunction: Bool { facts.isConjunction }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, separatorFormat: LocalizedStringResource?, isConjunction: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, separatorFormat: separatorFormat, isConjunction: isConjunction)
+    }
+
+    static let comma = TextJoinStyle(
+        tag: 0,
+        name: "comma",
+        separatorFormat: LocalizedStringResource("%@, %@"),
+        isConjunction: false
+    )
+    static let middleDot = TextJoinStyle(
+        tag: 1,
+        name: "middleDot",
+        separatorFormat: LocalizedStringResource("%@ · %@"),
+        isConjunction: false
+    )
+    static let conjunction = TextJoinStyle(tag: 2, name: "conjunction", separatorFormat: nil, isConjunction: true)
+
+    static let all: [TextJoinStyle] = [comma, middleDot, conjunction]
+
+    static func named(_ name: String?) -> TextJoinStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TextJoinStyle, rhs: TextJoinStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let separatorFormat: LocalizedStringResource?
+        let isConjunction: Bool
+
+        init(name: String, separatorFormat: LocalizedStringResource?, isConjunction: Bool) {
+            self.name = name
+            self.separatorFormat = separatorFormat
+            self.isConjunction = isConjunction
         }
     }
 }
@@ -30659,6 +52175,146 @@ struct Tincture: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ToastNotice`. A member's wire tag is its index in `all`.
+struct ToastNotice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, text: text, symbol: symbol)
+    }
+
+    static let copiedURL = ToastNotice(
+        tag: 0,
+        name: "copiedUrl",
+        text: LocalizedStringResource("URL Copied"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let copied = ToastNotice(
+        tag: 1,
+        name: "copied",
+        text: LocalizedStringResource("Copied"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let unavailable = ToastNotice(
+        tag: 2,
+        name: "unavailable",
+        text: LocalizedStringResource("This is not available in Crest yet."),
+        symbol: "info.circle"
+    )
+    static let unavailableAutofill = ToastNotice(
+        tag: 3,
+        name: "unavailableAutofill",
+        text: LocalizedStringResource("Autofill is not connected in Crest yet."),
+        symbol: "person"
+    )
+    static let unavailablePaymentAutofill = ToastNotice(
+        tag: 4,
+        name: "unavailablePaymentAutofill",
+        text: LocalizedStringResource("Payment autofill is not available in Crest yet."),
+        symbol: "creditcard"
+    )
+    static let unavailableAddressAutofill = ToastNotice(
+        tag: 5,
+        name: "unavailableAddressAutofill",
+        text: LocalizedStringResource("Address autofill is not available in Crest yet."),
+        symbol: "person.text.rectangle"
+    )
+    static let unavailableAutofillAI = ToastNotice(
+        tag: 6,
+        name: "unavailableAutofillAI",
+        text: LocalizedStringResource("Autofill with AI is not available in Crest yet."),
+        symbol: "sparkles"
+    )
+    static let unavailableProfiles = ToastNotice(
+        tag: 7,
+        name: "unavailableProfiles",
+        text: LocalizedStringResource("Profiles are not available in Crest yet."),
+        symbol: "person.crop.circle"
+    )
+    static let unavailableEyeDropper = ToastNotice(
+        tag: 8,
+        name: "unavailableEyeDropper",
+        text: LocalizedStringResource("The eye dropper is not available in Crest yet."),
+        symbol: "eyedropper"
+    )
+    static let unavailableCaretBrowsing = ToastNotice(
+        tag: 9,
+        name: "unavailableCaretBrowsing",
+        text: LocalizedStringResource("Caret browsing is not available in Crest yet."),
+        symbol: "text.cursor"
+    )
+    static let unavailablePrivateBrowsing = ToastNotice(
+        tag: 10,
+        name: "unavailablePrivateBrowsing",
+        text: LocalizedStringResource("This private browsing option is not available in Crest yet."),
+        symbol: "eye.slash"
+    )
+    static let unavailableExperiments = ToastNotice(
+        tag: 11,
+        name: "unavailableExperiments",
+        text: LocalizedStringResource("Chrome Labs is not available in Crest."),
+        symbol: "flask"
+    )
+    static let unavailableTranslation = ToastNotice(
+        tag: 12,
+        name: "unavailableTranslation",
+        text: LocalizedStringResource("Translating a selection is not available in Crest yet."),
+        symbol: "translate"
+    )
+    static let updateAvailable = ToastNotice(
+        tag: 13,
+        name: "updateAvailable",
+        text: LocalizedStringResource("Crest %@ is available in Settings › About"),
+        symbol: "arrow.down.circle.fill"
+    )
+
+    static let all: [ToastNotice] = [
+        copiedURL,
+        copied,
+        unavailable,
+        unavailableAutofill,
+        unavailablePaymentAutofill,
+        unavailableAddressAutofill,
+        unavailableAutofillAI,
+        unavailableProfiles,
+        unavailableEyeDropper,
+        unavailableCaretBrowsing,
+        unavailablePrivateBrowsing,
+        unavailableExperiments,
+        unavailableTranslation,
+        updateAvailable
+    ]
+
+    static func named(_ name: String?) -> ToastNotice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ToastNotice, rhs: ToastNotice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, text: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.text = text
+            self.symbol = symbol
+        }
+    }
+}
+
 /// The members of the core's `TransientPresentation`. A member's wire tag is its index in `all`.
 struct TransientPresentation: Hashable, Sendable {
     let tag: Int
@@ -30696,6 +52352,501 @@ struct TransientPresentation: Hashable, Sendable {
         init(name: String, opensNewTabsInFront: Bool) {
             self.name = name
             self.opensNewTabsInFront = opensNewTabsInFront
+        }
+    }
+}
+
+/// The members of the core's `UpdateChannel`. A member's wire tag is its index in `all`.
+struct UpdateChannel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var guidance: LocalizedStringResource { facts.guidance }
+    var acceptsOwnTag: Bool { facts.acceptsOwnTag }
+    var offeredOnlyWhenPackaged: Bool { facts.offeredOnlyWhenPackaged }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        guidance: LocalizedStringResource,
+        acceptsOwnTag: Bool,
+        offeredOnlyWhenPackaged: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            guidance: guidance,
+            acceptsOwnTag: acceptsOwnTag,
+            offeredOnlyWhenPackaged: offeredOnlyWhenPackaged
+        )
+    }
+
+    static let stable = UpdateChannel(
+        tag: 0,
+        name: "stable",
+        title: LocalizedStringResource("Stable"),
+        guidance: LocalizedStringResource("Recommended for everyday use."),
+        acceptsOwnTag: false,
+        offeredOnlyWhenPackaged: false
+    )
+    static let nightly = UpdateChannel(
+        tag: 1,
+        name: "nightly",
+        title: LocalizedStringResource("Nightly"),
+        guidance: LocalizedStringResource("Daily builds. May be less reliable."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: false
+    )
+    static let development = UpdateChannel(
+        tag: 2,
+        name: "development",
+        title: LocalizedStringResource("Development"),
+        guidance: LocalizedStringResource("Updates several times a day."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: false
+    )
+    static let experimental = UpdateChannel(
+        tag: 3,
+        name: "experimental",
+        title: LocalizedStringResource("Experimental"),
+        guidance: LocalizedStringResource("Work in testing before it reaches Development."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: true
+    )
+
+    static let all: [UpdateChannel] = [stable, nightly, development, experimental]
+
+    static func named(_ name: String?) -> UpdateChannel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateChannel, rhs: UpdateChannel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let guidance: LocalizedStringResource
+        let acceptsOwnTag: Bool
+        let offeredOnlyWhenPackaged: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            guidance: LocalizedStringResource,
+            acceptsOwnTag: Bool,
+            offeredOnlyWhenPackaged: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.guidance = guidance
+            self.acceptsOwnTag = acceptsOwnTag
+            self.offeredOnlyWhenPackaged = offeredOnlyWhenPackaged
+        }
+    }
+}
+
+/// The members of the core's `UpdateCommand`. A member's wire tag is its index in `all`.
+struct UpdateCommand: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let check = UpdateCommand(tag: 0, name: "check", title: LocalizedStringResource("Check for Updates…"))
+    static let install = UpdateCommand(tag: 1, name: "install", title: LocalizedStringResource("Download and Install"))
+    static let dismiss = UpdateCommand(tag: 2, name: "dismiss", title: LocalizedStringResource("Dismiss"))
+
+    static let all: [UpdateCommand] = [check, install, dismiss]
+
+    static func named(_ name: String?) -> UpdateCommand? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateCommand, rhs: UpdateCommand) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `UpdateCommand` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UpdateCommandVisitor<Result> {
+    associatedtype Result
+    func check() -> Result
+    func install() -> Result
+    func dismiss() -> Result
+}
+
+extension UpdateCommand {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: UpdateCommandVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.check.tag: visitor.check()
+        case Self.install.tag: visitor.install()
+        case Self.dismiss.tag: visitor.dismiss()
+        default: preconditionFailure("Unknown UpdateCommand tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `UpdateFailure`. A member's wire tag is its index in `all`.
+struct UpdateFailure: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var message: LocalizedStringResource { facts.message }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, message: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, message: message)
+    }
+
+    static let unreachable = UpdateFailure(
+        tag: 0,
+        name: "unreachable",
+        message: LocalizedStringResource("Crest couldn't reach its updates. Check your connection, then try again.")
+    )
+    static let download = UpdateFailure(
+        tag: 1,
+        name: "download",
+        message: LocalizedStringResource("The update couldn't be downloaded. Try again later.")
+    )
+    static let length = UpdateFailure(
+        tag: 2,
+        name: "length",
+        message: LocalizedStringResource("The update didn't arrive whole, so Crest didn't install it.")
+    )
+    static let signature = UpdateFailure(
+        tag: 3,
+        name: "signature",
+        message: LocalizedStringResource("The update isn't signed by Crest's releases, so Crest didn't install it.")
+    )
+    static let launch = UpdateFailure(
+        tag: 4,
+        name: "launch",
+        message: LocalizedStringResource("The update's installer couldn't start.")
+    )
+    static let unavailable = UpdateFailure(
+        tag: 5,
+        name: "unavailable",
+        message: LocalizedStringResource("This copy of Crest can't install updates.")
+    )
+
+    static let all: [UpdateFailure] = [unreachable, download, length, signature, launch, unavailable]
+
+    static func named(_ name: String?) -> UpdateFailure? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateFailure, rhs: UpdateFailure) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let message: LocalizedStringResource
+
+        init(name: String, message: LocalizedStringResource) {
+            self.name = name
+            self.message = message
+        }
+    }
+}
+
+/// The members of the core's `UpdateLabel`. A member's wire tag is its index in `all`.
+struct UpdateLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let checksAutomatically = UpdateLabel(
+        tag: 0,
+        name: "checksAutomatically",
+        text: LocalizedStringResource("Check for updates automatically")
+    )
+    static let channel = UpdateLabel(tag: 1, name: "channel", text: LocalizedStringResource("Update channel"))
+    static let version = UpdateLabel(tag: 2, name: "version", text: LocalizedStringResource("Version %@"))
+    static let progress = UpdateLabel(
+        tag: 3,
+        name: "progress",
+        text: LocalizedStringResource("Software update progress")
+    )
+    static let uninstalled = UpdateLabel(
+        tag: 4,
+        name: "uninstalled",
+        text: LocalizedStringResource("Crest updates itself once it is installed.")
+    )
+    static let thisReleaseNotes = UpdateLabel(
+        tag: 5,
+        name: "thisReleaseNotes",
+        text: LocalizedStringResource("What's New in Crest %@")
+    )
+    static let openUpdateReleaseNotes = UpdateLabel(
+        tag: 6,
+        name: "openUpdateReleaseNotes",
+        text: LocalizedStringResource("Open the update's release notes")
+    )
+
+    static let all: [UpdateLabel] = [
+        checksAutomatically,
+        channel,
+        version,
+        progress,
+        uninstalled,
+        thisReleaseNotes,
+        openUpdateReleaseNotes
+    ]
+
+    static func named(_ name: String?) -> UpdateLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateLabel, rhs: UpdateLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `UpdateStep`. A member's wire tag is its index in `all`.
+struct UpdateStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsStatus: Bool { facts.showsStatus }
+    var isWorking: Bool { facts.isWorking }
+    var isTransferring: Bool { facts.isTransferring }
+    var offers: [UpdateCommand] { facts.offers }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        showsStatus: Bool,
+        isWorking: Bool,
+        isTransferring: Bool,
+        offers: [UpdateCommand]
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            showsStatus: showsStatus,
+            isWorking: isWorking,
+            isTransferring: isTransferring,
+            offers: offers
+        )
+    }
+
+    static let idle = UpdateStep(
+        tag: 0,
+        name: "idle",
+        title: LocalizedStringResource("Software Update"),
+        showsStatus: false,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let permission = UpdateStep(
+        tag: 1,
+        name: "permission",
+        title: LocalizedStringResource("Keep Crest Up to Date"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let checking = UpdateStep(
+        tag: 2,
+        name: "checking",
+        title: LocalizedStringResource("Checking for Updates"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: false,
+        offers: []
+    )
+    static let available = UpdateStep(
+        tag: 3,
+        name: "available",
+        title: LocalizedStringResource("Update Available"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.install]
+    )
+    static let downloading = UpdateStep(
+        tag: 4,
+        name: "downloading",
+        title: LocalizedStringResource("Downloading Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: true,
+        offers: []
+    )
+    static let extracting = UpdateStep(
+        tag: 5,
+        name: "extracting",
+        title: LocalizedStringResource("Preparing Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: true,
+        offers: []
+    )
+    static let readyToInstall = UpdateStep(
+        tag: 6,
+        name: "readyToInstall",
+        title: LocalizedStringResource("Ready to Install"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let installing = UpdateStep(
+        tag: 7,
+        name: "installing",
+        title: LocalizedStringResource("Installing Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: false,
+        offers: []
+    )
+    static let upToDate = UpdateStep(
+        tag: 8,
+        name: "upToDate",
+        title: LocalizedStringResource("Crest Is Up to Date"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let failed = UpdateStep(
+        tag: 9,
+        name: "failed",
+        title: LocalizedStringResource("Update Check Failed"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let installed = UpdateStep(
+        tag: 10,
+        name: "installed",
+        title: LocalizedStringResource("Update Installed"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let unavailable = UpdateStep(
+        tag: 11,
+        name: "unavailable",
+        title: LocalizedStringResource("Software Update Unavailable"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+
+    static let all: [UpdateStep] = [
+        idle,
+        permission,
+        checking,
+        available,
+        downloading,
+        extracting,
+        readyToInstall,
+        installing,
+        upToDate,
+        failed,
+        installed,
+        unavailable
+    ]
+
+    static func named(_ name: String?) -> UpdateStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateStep, rhs: UpdateStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsStatus: Bool
+        let isWorking: Bool
+        let isTransferring: Bool
+        let offers: [UpdateCommand]
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            showsStatus: Bool,
+            isWorking: Bool,
+            isTransferring: Bool,
+            offers: [UpdateCommand]
+        ) {
+            self.name = name
+            self.title = title
+            self.showsStatus = showsStatus
+            self.isWorking = isWorking
+            self.isTransferring = isTransferring
+            self.offers = offers
         }
     }
 }
@@ -30819,6 +52970,476 @@ struct UrlScheme: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `UtilityFilter`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `passes`.
+struct UtilityFilter: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let everything = UtilityFilter(
+        tag: 0,
+        name: "all",
+        title: LocalizedStringResource("All"),
+        symbol: "line.3.horizontal.decrease"
+    )
+    static let archiveClosed = UtilityFilter(
+        tag: 1,
+        name: "archive.closed",
+        title: LocalizedStringResource("Closed"),
+        symbol: "xmark.circle.fill"
+    )
+    static let archiveAutomatic = UtilityFilter(
+        tag: 2,
+        name: "archive.automatic",
+        title: LocalizedStringResource("Automatically Cleaned"),
+        symbol: "archivebox.fill"
+    )
+    static let archiveSynced = UtilityFilter(
+        tag: 3,
+        name: "archive.synced",
+        title: LocalizedStringResource("Synced from Another Device"),
+        symbol: "icloud.and.arrow.down.fill"
+    )
+    static let archiveQuickWindow = UtilityFilter(
+        tag: 4,
+        name: "archive.quickWindow",
+        title: LocalizedStringResource("Quick Windows"),
+        symbol: "timer"
+    )
+    static let historyToday = UtilityFilter(
+        tag: 5,
+        name: "history.today",
+        title: LocalizedStringResource("Today"),
+        symbol: "calendar"
+    )
+    static let historyPastWeek = UtilityFilter(
+        tag: 6,
+        name: "history.pastWeek",
+        title: LocalizedStringResource("Past Week"),
+        symbol: "calendar.badge.clock"
+    )
+    static let historyPastMonth = UtilityFilter(
+        tag: 7,
+        name: "history.pastMonth",
+        title: LocalizedStringResource("Past Month"),
+        symbol: "calendar.badge.clock"
+    )
+    static let downloadsInProgress = UtilityFilter(
+        tag: 8,
+        name: "downloads.inProgress",
+        title: LocalizedStringResource("In Progress"),
+        symbol: "arrow.down.circle"
+    )
+    static let downloadsFinished = UtilityFilter(
+        tag: 9,
+        name: "downloads.finished",
+        title: LocalizedStringResource("Finished"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let downloadsNeedsAttention = UtilityFilter(
+        tag: 10,
+        name: "downloads.needsAttention",
+        title: LocalizedStringResource("Needs Attention"),
+        symbol: "exclamationmark.triangle.fill"
+    )
+
+    static let all: [UtilityFilter] = [
+        everything,
+        archiveClosed,
+        archiveAutomatic,
+        archiveSynced,
+        archiveQuickWindow,
+        historyToday,
+        historyPastWeek,
+        historyPastMonth,
+        downloadsInProgress,
+        downloadsFinished,
+        downloadsNeedsAttention
+    ]
+
+    static func named(_ name: String?) -> UtilityFilter? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityFilter, rhs: UtilityFilter) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `UtilityLabel`. A member's wire tag is its index in `all`.
+struct UtilityLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let noResults = UtilityLabel(tag: 0, name: "noResults", text: LocalizedStringResource("No Results"))
+    static let noFilteredItems = UtilityLabel(
+        tag: 1,
+        name: "noFilteredItems",
+        text: LocalizedStringResource("No items match the selected filter.")
+    )
+    static let clearSearch = UtilityLabel(tag: 2, name: "clearSearch", text: LocalizedStringResource("Clear"))
+    static let restoreTab = UtilityLabel(tag: 3, name: "restoreTab", text: LocalizedStringResource("Restore %@"))
+    static let openHistoryEntry = UtilityLabel(
+        tag: 4,
+        name: "openHistoryEntry",
+        text: LocalizedStringResource("Open %@")
+    )
+    static let historyVisits = UtilityLabel(
+        tag: 5,
+        name: "historyVisits",
+        text: LocalizedStringResource("%@ · %lld visits")
+    )
+    static let paused = UtilityLabel(tag: 6, name: "paused", text: LocalizedStringResource("Paused"))
+    static let transferRate = UtilityLabel(tag: 7, name: "transferRate", text: LocalizedStringResource("%@/s"))
+    static let timeRemaining = UtilityLabel(
+        tag: 8,
+        name: "timeRemaining",
+        text: LocalizedStringResource("%@ remaining")
+    )
+    static let transferRateAndTimeRemaining = UtilityLabel(
+        tag: 9,
+        name: "transferRateAndTimeRemaining",
+        text: LocalizedStringResource("%@/s · %@ remaining")
+    )
+    static let bytesDownloaded = UtilityLabel(
+        tag: 10,
+        name: "bytesDownloaded",
+        text: LocalizedStringResource("%@ downloaded")
+    )
+    static let bytesOfTotal = UtilityLabel(tag: 11, name: "bytesOfTotal", text: LocalizedStringResource("%@ of %@"))
+    static let transferRateSpoken = UtilityLabel(
+        tag: 12,
+        name: "transferRateSpoken",
+        text: LocalizedStringResource("%@ per second")
+    )
+    static let downloadsCount = UtilityLabel(
+        tag: 13,
+        name: "downloadsCount",
+        text: LocalizedStringResource("%lld downloads")
+    )
+    static let newDownloadsCount = UtilityLabel(
+        tag: 14,
+        name: "newDownloadsCount",
+        text: LocalizedStringResource("%lld new downloads")
+    )
+    static let commonListsTooltip = UtilityLabel(
+        tag: 15,
+        name: "commonListsTooltip",
+        text: LocalizedStringResource("Archive, History, and Downloads")
+    )
+    static let expanded = UtilityLabel(tag: 16, name: "expanded", text: LocalizedStringResource("Expanded"))
+    static let collapsed = UtilityLabel(tag: 17, name: "collapsed", text: LocalizedStringResource("Collapsed"))
+    static let selected = UtilityLabel(tag: 18, name: "selected", text: LocalizedStringResource("Selected"))
+    static let notSelected = UtilityLabel(tag: 19, name: "notSelected", text: LocalizedStringResource("Not selected"))
+
+    static let all: [UtilityLabel] = [
+        noResults,
+        noFilteredItems,
+        clearSearch,
+        restoreTab,
+        openHistoryEntry,
+        historyVisits,
+        paused,
+        transferRate,
+        timeRemaining,
+        transferRateAndTimeRemaining,
+        bytesDownloaded,
+        bytesOfTotal,
+        transferRateSpoken,
+        downloadsCount,
+        newDownloadsCount,
+        commonListsTooltip,
+        expanded,
+        collapsed,
+        selected,
+        notSelected
+    ]
+
+    static func named(_ name: String?) -> UtilityLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityLabel, rhs: UtilityLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `UtilitySurface`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `collect`.
+struct UtilitySurface: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var searchPrompt: LocalizedStringResource { facts.searchPrompt }
+    var emptyTitle: LocalizedStringResource { facts.emptyTitle }
+    var emptyDescription: LocalizedStringResource { facts.emptyDescription }
+    var noResultsFormat: LocalizedStringResource { facts.noResultsFormat }
+    var filterLabel: LocalizedStringResource { facts.filterLabel }
+    var filters: [UtilityFilter] { facts.filters }
+    var clearActionTitle: LocalizedStringResource? { facts.clearActionTitle }
+    var clearActionSymbol: String? { facts.clearActionSymbol }
+    var clearsHistory: Bool { facts.clearsHistory }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        searchPrompt: LocalizedStringResource,
+        emptyTitle: LocalizedStringResource,
+        emptyDescription: LocalizedStringResource,
+        noResultsFormat: LocalizedStringResource,
+        filterLabel: LocalizedStringResource,
+        filters: [UtilityFilter],
+        clearActionTitle: LocalizedStringResource?,
+        clearActionSymbol: String?,
+        clearsHistory: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            symbol: symbol,
+            searchPrompt: searchPrompt,
+            emptyTitle: emptyTitle,
+            emptyDescription: emptyDescription,
+            noResultsFormat: noResultsFormat,
+            filterLabel: filterLabel,
+            filters: filters,
+            clearActionTitle: clearActionTitle,
+            clearActionSymbol: clearActionSymbol,
+            clearsHistory: clearsHistory
+        )
+    }
+
+    static let archive = UtilitySurface(
+        tag: 0,
+        name: "archive",
+        title: LocalizedStringResource("Archive"),
+        symbol: "archivebox",
+        searchPrompt: LocalizedStringResource("Search Archive…"),
+        emptyTitle: LocalizedStringResource("No Archived Tabs"),
+        emptyDescription: LocalizedStringResource("Closed and automatically cleaned tabs from this Space appear here."),
+        noResultsFormat: LocalizedStringResource("No archived tabs in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter Archive"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.archiveClosed,
+            UtilityFilter.archiveAutomatic,
+            UtilityFilter.archiveSynced,
+            UtilityFilter.archiveQuickWindow
+        ],
+        clearActionTitle: nil,
+        clearActionSymbol: nil,
+        clearsHistory: false
+    )
+    static let history = UtilitySurface(
+        tag: 1,
+        name: "history",
+        title: LocalizedStringResource("History"),
+        symbol: "clock.arrow.circlepath",
+        searchPrompt: LocalizedStringResource("Search History…"),
+        emptyTitle: LocalizedStringResource("No History"),
+        emptyDescription: LocalizedStringResource("Completed visits from this Space appear here and remain separate from every other Space."),
+        noResultsFormat: LocalizedStringResource("No history entries in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter History"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.historyToday,
+            UtilityFilter.historyPastWeek,
+            UtilityFilter.historyPastMonth
+        ],
+        clearActionTitle: LocalizedStringResource("Clear History"),
+        clearActionSymbol: "trash",
+        clearsHistory: true
+    )
+    static let downloads = UtilitySurface(
+        tag: 2,
+        name: "downloads",
+        title: LocalizedStringResource("Downloads"),
+        symbol: "arrow.down.circle",
+        searchPrompt: LocalizedStringResource("Search Downloads…"),
+        emptyTitle: LocalizedStringResource("No Downloads"),
+        emptyDescription: LocalizedStringResource("Downloads from this Space appear here."),
+        noResultsFormat: LocalizedStringResource("No downloads in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter Downloads"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.downloadsInProgress,
+            UtilityFilter.downloadsFinished,
+            UtilityFilter.downloadsNeedsAttention
+        ],
+        clearActionTitle: nil,
+        clearActionSymbol: nil,
+        clearsHistory: false
+    )
+
+    static let all: [UtilitySurface] = [archive, history, downloads]
+
+    static func named(_ name: String?) -> UtilitySurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilitySurface, rhs: UtilitySurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let searchPrompt: LocalizedStringResource
+        let emptyTitle: LocalizedStringResource
+        let emptyDescription: LocalizedStringResource
+        let noResultsFormat: LocalizedStringResource
+        let filterLabel: LocalizedStringResource
+        let filters: [UtilityFilter]
+        let clearActionTitle: LocalizedStringResource?
+        let clearActionSymbol: String?
+        let clearsHistory: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            searchPrompt: LocalizedStringResource,
+            emptyTitle: LocalizedStringResource,
+            emptyDescription: LocalizedStringResource,
+            noResultsFormat: LocalizedStringResource,
+            filterLabel: LocalizedStringResource,
+            filters: [UtilityFilter],
+            clearActionTitle: LocalizedStringResource?,
+            clearActionSymbol: String?,
+            clearsHistory: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.searchPrompt = searchPrompt
+            self.emptyTitle = emptyTitle
+            self.emptyDescription = emptyDescription
+            self.noResultsFormat = noResultsFormat
+            self.filterLabel = filterLabel
+            self.filters = filters
+            self.clearActionTitle = clearActionTitle
+            self.clearActionSymbol = clearActionSymbol
+            self.clearsHistory = clearsHistory
+        }
+    }
+}
+
+/// The members of the core's `UtilityTimeSection`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `matches`, `describe`.
+struct UtilityTimeSection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource? { facts.title }
+    var titleFormat: LocalizedStringResource? { facts.titleFormat }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, titleFormat: titleFormat)
+    }
+
+    static let today = UtilityTimeSection(
+        tag: 0,
+        name: "today",
+        title: LocalizedStringResource("Today"),
+        titleFormat: nil
+    )
+    static let daysAgo = UtilityTimeSection(
+        tag: 1,
+        name: "daysAgo",
+        title: nil,
+        titleFormat: LocalizedStringResource("%lld days ago")
+    )
+    static let weeksAgo = UtilityTimeSection(
+        tag: 2,
+        name: "weeksAgo",
+        title: nil,
+        titleFormat: LocalizedStringResource("%lld weeks ago")
+    )
+    static let month = UtilityTimeSection(tag: 3, name: "month", title: nil, titleFormat: nil)
+
+    static let all: [UtilityTimeSection] = [today, daysAgo, weeksAgo, month]
+
+    static func named(_ name: String?) -> UtilityTimeSection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityTimeSection, rhs: UtilityTimeSection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource?
+        let titleFormat: LocalizedStringResource?
+
+        init(name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
+            self.name = name
+            self.title = title
+            self.titleFormat = titleFormat
+        }
+    }
+}
+
 /// The members of the core's `WebScheme`. A member's wire tag is its index in `all`.
 struct WebScheme: Hashable, Sendable {
     let tag: Int
@@ -30902,6 +53523,265 @@ struct WebsiteDataKind: Hashable, Sendable {
         init(name: String, title: LocalizedStringResource) {
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `WindowChromeLabel`. A member's wire tag is its index in `all`.
+struct WindowChromeLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let minimize = WindowChromeLabel(tag: 0, name: "minimize", text: LocalizedStringResource("Minimize"))
+    static let maximize = WindowChromeLabel(tag: 1, name: "maximize", text: LocalizedStringResource("Maximize"))
+    static let restore = WindowChromeLabel(tag: 2, name: "restore", text: LocalizedStringResource("Restore"))
+    static let restoreDown = WindowChromeLabel(
+        tag: 3,
+        name: "restoreDown",
+        text: LocalizedStringResource("Restore Down")
+    )
+    static let close = WindowChromeLabel(tag: 4, name: "close", text: LocalizedStringResource("Close"))
+    static let downloadStarted = WindowChromeLabel(
+        tag: 5,
+        name: "downloadStarted",
+        text: LocalizedStringResource("Download started")
+    )
+    static let unsupportedNativeTabTitle = WindowChromeLabel(
+        tag: 6,
+        name: "unsupportedNativeTabTitle",
+        text: LocalizedStringResource("This tab needs a newer Crest")
+    )
+    static let unsupportedNativeTabDescription = WindowChromeLabel(
+        tag: 7,
+        name: "unsupportedNativeTabDescription",
+        text: LocalizedStringResource("Its content is still saved. Update Crest to open it.")
+    )
+    static let workspaceNotOpened = WindowChromeLabel(
+        tag: 8,
+        name: "workspaceNotOpened",
+        text: LocalizedStringResource("The core opened no workspace.")
+    )
+    static let splitPageBar = WindowChromeLabel(
+        tag: 9,
+        name: "splitPageBar",
+        text: LocalizedStringResource("Page bar for %@")
+    )
+    static let linkDestination = WindowChromeLabel(
+        tag: 10,
+        name: "linkDestination",
+        text: LocalizedStringResource("Link destination")
+    )
+    static let tryAgain = WindowChromeLabel(tag: 11, name: "tryAgain", text: LocalizedStringResource("Try Again"))
+    static let tryAgainHint = WindowChromeLabel(
+        tag: 12,
+        name: "tryAgainHint",
+        text: LocalizedStringResource("Retries the failed address")
+    )
+    static let goBack = WindowChromeLabel(tag: 13, name: "goBack", text: LocalizedStringResource("Go Back"))
+    static let goBackHint = WindowChromeLabel(
+        tag: 14,
+        name: "goBackHint",
+        text: LocalizedStringResource("Returns to the last page")
+    )
+    static let showFailureDetails = WindowChromeLabel(
+        tag: 15,
+        name: "showFailureDetails",
+        text: LocalizedStringResource("Details")
+    )
+    static let hideFailureDetails = WindowChromeLabel(
+        tag: 16,
+        name: "hideFailureDetails",
+        text: LocalizedStringResource("Hide Details")
+    )
+    static let failureSuggestions = WindowChromeLabel(
+        tag: 17,
+        name: "failureSuggestions",
+        text: LocalizedStringResource("Try this")
+    )
+    static let failureErrorCode = WindowChromeLabel(
+        tag: 18,
+        name: "failureErrorCode",
+        text: LocalizedStringResource("Error code")
+    )
+    static let technicalDetails = WindowChromeLabel(
+        tag: 19,
+        name: "technicalDetails",
+        text: LocalizedStringResource("Technical Details")
+    )
+    static let failureAddress = WindowChromeLabel(
+        tag: 20,
+        name: "failureAddress",
+        text: LocalizedStringResource("Address")
+    )
+    static let failureErrorDomain = WindowChromeLabel(
+        tag: 21,
+        name: "failureErrorDomain",
+        text: LocalizedStringResource("Error Domain")
+    )
+    static let failureErrorNumber = WindowChromeLabel(
+        tag: 22,
+        name: "failureErrorNumber",
+        text: LocalizedStringResource("Error Number")
+    )
+    static let failureLoadingStage = WindowChromeLabel(
+        tag: 23,
+        name: "failureLoadingStage",
+        text: LocalizedStringResource("Loading Stage")
+    )
+    static let failedBeforeContent = WindowChromeLabel(
+        tag: 24,
+        name: "failedBeforeContent",
+        text: LocalizedStringResource("Before content loaded")
+    )
+    static let failedAfterContent = WindowChromeLabel(
+        tag: 25,
+        name: "failedAfterContent",
+        text: LocalizedStringResource("After content started loading")
+    )
+    static let hideInfoBarHint = WindowChromeLabel(
+        tag: 26,
+        name: "hideInfoBarHint",
+        text: LocalizedStringResource("Hide until you come back to this tab")
+    )
+    static let dismissInfoBar = WindowChromeLabel(
+        tag: 27,
+        name: "dismissInfoBar",
+        text: LocalizedStringResource("Dismiss")
+    )
+    static let sessionNotOpened = WindowChromeLabel(
+        tag: 28,
+        name: "sessionNotOpened",
+        text: LocalizedStringResource("Crest couldn't open your session")
+    )
+    static let sessionFilesPreserved = WindowChromeLabel(
+        tag: 29,
+        name: "sessionFilesPreserved",
+        text: LocalizedStringResource("Your saved files are preserved. Browsing will stay stopped until your session can be opened.")
+    )
+    static let sessionFromNewerApp = WindowChromeLabel(
+        tag: 30,
+        name: "sessionFromNewerApp",
+        text: LocalizedStringResource("This session was saved by a newer version of Crest. Update Crest before opening it.")
+    )
+    static let recoveryCheckpointAvailable = WindowChromeLabel(
+        tag: 31,
+        name: "recoveryCheckpointAvailable",
+        text: LocalizedStringResource("A recovery checkpoint is available from %@.")
+    )
+    static let noRecoveryCheckpoint = WindowChromeLabel(
+        tag: 32,
+        name: "noRecoveryCheckpoint",
+        text: LocalizedStringResource("No recovery checkpoint is available. Retry after checking that your disk is available and has free space.")
+    )
+    static let restoreCheckpoint = WindowChromeLabel(
+        tag: 33,
+        name: "restoreCheckpoint",
+        text: LocalizedStringResource("Restore Checkpoint")
+    )
+    static let retrySession = WindowChromeLabel(tag: 34, name: "retrySession", text: LocalizedStringResource("Retry"))
+    static let showSavedFiles = WindowChromeLabel(
+        tag: 35,
+        name: "showSavedFiles",
+        text: LocalizedStringResource("Show Saved Files")
+    )
+    static let restoreCheckpointQuestion = WindowChromeLabel(
+        tag: 36,
+        name: "restoreCheckpointQuestion",
+        text: LocalizedStringResource("Restore the last checkpoint?")
+    )
+    static let restoreCheckpointWarning = WindowChromeLabel(
+        tag: 37,
+        name: "restoreCheckpointWarning",
+        text: LocalizedStringResource("Changes made after this checkpoint may be missing. Crest will keep a separate copy of the current files.")
+    )
+    static let checkpointNotRestored = WindowChromeLabel(
+        tag: 38,
+        name: "checkpointNotRestored",
+        text: LocalizedStringResource("Crest couldn’t restore the checkpoint.")
+    )
+    static let failingSite = WindowChromeLabel(tag: 39, name: "failingSite", text: LocalizedStringResource("this site"))
+    static let downloadFinished = WindowChromeLabel(
+        tag: 40,
+        name: "downloadFinished",
+        text: LocalizedStringResource("Downloaded {0}")
+    )
+    static let openFinishedDownload = WindowChromeLabel(
+        tag: 41,
+        name: "openFinishedDownload",
+        text: LocalizedStringResource("Open")
+    )
+
+    static let all: [WindowChromeLabel] = [
+        minimize,
+        maximize,
+        restore,
+        restoreDown,
+        close,
+        downloadStarted,
+        unsupportedNativeTabTitle,
+        unsupportedNativeTabDescription,
+        workspaceNotOpened,
+        splitPageBar,
+        linkDestination,
+        tryAgain,
+        tryAgainHint,
+        goBack,
+        goBackHint,
+        showFailureDetails,
+        hideFailureDetails,
+        failureSuggestions,
+        failureErrorCode,
+        technicalDetails,
+        failureAddress,
+        failureErrorDomain,
+        failureErrorNumber,
+        failureLoadingStage,
+        failedBeforeContent,
+        failedAfterContent,
+        hideInfoBarHint,
+        dismissInfoBar,
+        sessionNotOpened,
+        sessionFilesPreserved,
+        sessionFromNewerApp,
+        recoveryCheckpointAvailable,
+        noRecoveryCheckpoint,
+        restoreCheckpoint,
+        retrySession,
+        showSavedFiles,
+        restoreCheckpointQuestion,
+        restoreCheckpointWarning,
+        checkpointNotRestored,
+        failingSite,
+        downloadFinished,
+        openFinishedDownload
+    ]
+
+    static func named(_ name: String?) -> WindowChromeLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: WindowChromeLabel, rhs: WindowChromeLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -31091,6 +53971,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         access(keyPath: \.displayColor)
         return displayColorStorage
     }
+    var inkTone: SpaceTextTone {
+        access(keyPath: \.inkTone)
+        return inkToneStorage
+    }
 
     @ObservationIgnored private var locationStorage: TabPlacement
     @ObservationIgnored private var titleStorage: String
@@ -31104,6 +53988,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var madeByTidyStorage: Bool
     @ObservationIgnored private var displaySymbolStorage: String
     @ObservationIgnored private var displayColorStorage: BrandColor
+    @ObservationIgnored private var inkToneStorage: SpaceTextTone
 
     var value: FolderState {
         FolderState(
@@ -31119,7 +54004,8 @@ final class FolderStateModel: ObservedModel, Identifiable {
             isGroup: isGroup,
             madeByTidy: madeByTidy,
             displaySymbol: displaySymbol,
-            displayColor: displayColor
+            displayColor: displayColor,
+            inkTone: inkTone
         )
     }
 
@@ -31137,6 +54023,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
         madeByTidyStorage = value.madeByTidy
         displaySymbolStorage = value.displaySymbol
         displayColorStorage = value.displayColor
+        inkToneStorage = value.inkTone
     }
 
     func update(_ value: FolderState) {
@@ -31189,6 +54076,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
             displayColorStorage = value.displayColor
             withMutation(keyPath: \.displayColor) {}
         }
+        if inkToneStorage != value.inkTone {
+            inkToneStorage = value.inkTone
+            withMutation(keyPath: \.inkTone) {}
+        }
     }
 }
 
@@ -31223,6 +54114,14 @@ final class PageStateModel: ObservedModel, Identifiable {
         access(keyPath: \.live)
         return liveStorage
     }
+    var siteControlDocument: SiteControlDocument? {
+        access(keyPath: \.siteControlDocument)
+        return siteControlDocumentStorage
+    }
+    var windowID: UUID? {
+        access(keyPath: \.windowID)
+        return windowIDStorage
+    }
 
     @ObservationIgnored private var workspaceIDStorage: UUID
     @ObservationIgnored private var spaceIDStorage: UUID
@@ -31230,6 +54129,8 @@ final class PageStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var engineStorage: EngineKind
     @ObservationIgnored private var phaseStorage: PagePhase
     @ObservationIgnored private var liveStorage: PageLiveState
+    @ObservationIgnored private var siteControlDocumentStorage: SiteControlDocument?
+    @ObservationIgnored private var windowIDStorage: UUID?
 
     var value: PageState {
         PageState(
@@ -31239,7 +54140,9 @@ final class PageStateModel: ObservedModel, Identifiable {
             tabID: tabID,
             engine: engine,
             phase: phase,
-            live: live
+            live: live,
+            siteControlDocument: siteControlDocument,
+            windowID: windowID
         )
     }
 
@@ -31251,6 +54154,8 @@ final class PageStateModel: ObservedModel, Identifiable {
         engineStorage = value.engine
         phaseStorage = value.phase
         liveStorage = value.live
+        siteControlDocumentStorage = value.siteControlDocument
+        windowIDStorage = value.windowID
     }
 
     func update(_ value: PageState) {
@@ -31278,6 +54183,14 @@ final class PageStateModel: ObservedModel, Identifiable {
         if liveStorage != value.live {
             liveStorage = value.live
             withMutation(keyPath: \.live) {}
+        }
+        if siteControlDocumentStorage != value.siteControlDocument {
+            siteControlDocumentStorage = value.siteControlDocument
+            withMutation(keyPath: \.siteControlDocument) {}
+        }
+        if windowIDStorage != value.windowID {
+            windowIDStorage = value.windowID
+            withMutation(keyPath: \.windowID) {}
         }
     }
 }
@@ -31348,6 +54261,10 @@ final class SpaceSettingsModel: ObservedModel {
         access(keyPath: \.look)
         return lookStorage
     }
+    var paint: SpacePaint {
+        access(keyPath: \.paint)
+        return paintStorage
+    }
     var requiresAuthentication: Bool {
         access(keyPath: \.requiresAuthentication)
         return requiresAuthenticationStorage
@@ -31368,6 +54285,7 @@ final class SpaceSettingsModel: ObservedModel {
     @ObservationIgnored private var separatesPinnedTabsModifiedAtStorage: Date?
     @ObservationIgnored private var protectionModifiedAtStorage: Date?
     @ObservationIgnored private var lookStorage: SpaceBranding
+    @ObservationIgnored private var paintStorage: SpacePaint
     @ObservationIgnored private var requiresAuthenticationStorage: Bool
 
     var value: SpaceSettings {
@@ -31387,6 +54305,7 @@ final class SpaceSettingsModel: ObservedModel {
             separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt,
             protectionModifiedAt: protectionModifiedAt,
             look: look,
+            paint: paint,
             requiresAuthentication: requiresAuthentication
         )
     }
@@ -31407,6 +54326,7 @@ final class SpaceSettingsModel: ObservedModel {
         separatesPinnedTabsModifiedAtStorage = value.separatesPinnedTabsModifiedAt
         protectionModifiedAtStorage = value.protectionModifiedAt
         lookStorage = value.look
+        paintStorage = value.paint
         requiresAuthenticationStorage = value.requiresAuthentication
     }
 
@@ -31470,6 +54390,10 @@ final class SpaceSettingsModel: ObservedModel {
         if lookStorage != value.look {
             lookStorage = value.look
             withMutation(keyPath: \.look) {}
+        }
+        if paintStorage != value.paint {
+            paintStorage = value.paint
+            withMutation(keyPath: \.paint) {}
         }
         if requiresAuthenticationStorage != value.requiresAuthentication {
             requiresAuthenticationStorage = value.requiresAuthentication
@@ -31577,6 +54501,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         access(keyPath: \.pageIconIsCurrent)
         return pageIconIsCurrentStorage
     }
+    var displayAddress: AddressLines? {
+        access(keyPath: \.displayAddress)
+        return displayAddressStorage
+    }
     var surface: TabSurface {
         access(keyPath: \.surface)
         return surfaceStorage
@@ -31609,6 +54537,7 @@ final class TabStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var displayTitleStorage: String
     @ObservationIgnored private var isAwayFromSavedAddressStorage: Bool
     @ObservationIgnored private var pageIconIsCurrentStorage: Bool
+    @ObservationIgnored private var displayAddressStorage: AddressLines?
     @ObservationIgnored private var surfaceStorage: TabSurface
     @ObservationIgnored private var nativeViewStorage: NativeView?
 
@@ -31638,6 +54567,7 @@ final class TabStateModel: ObservedModel, Identifiable {
             displayTitle: displayTitle,
             isAwayFromSavedAddress: isAwayFromSavedAddress,
             pageIconIsCurrent: pageIconIsCurrent,
+            displayAddress: displayAddress,
             surface: surface,
             nativeView: nativeView
         )
@@ -31668,6 +54598,7 @@ final class TabStateModel: ObservedModel, Identifiable {
         displayTitleStorage = value.displayTitle
         isAwayFromSavedAddressStorage = value.isAwayFromSavedAddress
         pageIconIsCurrentStorage = value.pageIconIsCurrent
+        displayAddressStorage = value.displayAddress
         surfaceStorage = value.surface
         nativeViewStorage = value.nativeView
     }
@@ -31765,6 +54696,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         if pageIconIsCurrentStorage != value.pageIconIsCurrent {
             pageIconIsCurrentStorage = value.pageIconIsCurrent
             withMutation(keyPath: \.pageIconIsCurrent) {}
+        }
+        if displayAddressStorage != value.displayAddress {
+            displayAddressStorage = value.displayAddress
+            withMutation(keyPath: \.displayAddress) {}
         }
         if surfaceStorage != value.surface {
             surfaceStorage = value.surface

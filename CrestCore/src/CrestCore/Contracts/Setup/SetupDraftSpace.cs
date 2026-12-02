@@ -13,6 +13,11 @@ public sealed record SetupDraftSpace(Guid SpaceId, Guid ProfileId, bool IsNew, S
     [Resolved]
     public string ShownName => SpaceCustomization.Resolved(Customization.Name);
 
+    /// Everything a drawing of the Space's icon needs, worked out from the look it takes, as a Space's own
+    /// paint is.
+    [Resolved]
+    public SpacePaint Paint => Customization.Branding.Paint();
+
     #endregion
 
     #region Actions - Setup

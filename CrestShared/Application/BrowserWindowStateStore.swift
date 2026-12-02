@@ -27,12 +27,8 @@ final class BrowserWindowStateStore {
         layouts.save(state)
     }
 
-    func splitColumnFractions(for groupID: UUID) -> [Double]? {
-        browser.window.splitColumnFractions(for: groupID)
-    }
-
-    func captureSplitLayout(fractions: [Double], for groupID: UUID) {
-        browser.resizeSplitColumns(fractions, for: groupID)
+    func captureSplitLayout(fractions: [Double], for groupID: UUID, expectedMembers: [UUID]) {
+        browser.resizeSplitColumns(fractions, for: groupID, expectedMembers: expectedMembers)
     }
 
     func removePersistedState() {

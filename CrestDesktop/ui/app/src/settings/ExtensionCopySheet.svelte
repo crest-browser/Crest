@@ -1,63 +1,100 @@
 <script lang="ts">
-  import { EngineKind, ExtensionCopyDestinations, type InstalledExtension, type SpaceState } from "@crest/contracts";
-  import { untrack } from "svelte";
+    import { untrack } from "svelte";
 
-  import type { Session } from "../boot";
-  import { extensions } from "../extensions";
-  import { Sheet } from "../shell/prompts/PromptSheet";
+    import { ExtensionCopyLabel, type InstalledExtension, PromptLabel } from "@crest/contracts";
 
-  /** BrowserExtensionCopySheet: the other Spaces a copy of a Web Store extension may go to, each chosen or not. */
-  let { session, space, spaces, item, onDone }: {
-    session: Session;
-    space: SpaceState;
-    spaces: readonly SpaceState[];
-    item: InstalledExtension;
-    onDone: () => void;
-  } = $props();
+    import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
+    import { Button } from "./controls";
+    import { ExtensionCopyModel } from "./ExtensionCopyModel.svelte";
+    import type { ExtensionTabModel } from "./ExtensionTabModel.svelte";
 
-  let destinations = $state.raw<readonly string[] | null>(null);
-  // A query the core couldn't answer, which the sheet says and offers again, apart from a Space list that is empty.
-  let failed = $state(false);
-  let chosen = $state.raw<readonly string[]>([]);
-  const find = (spaceId: string, extensionId: string) => {
-    failed = false;
-    void session.core.query(ExtensionCopyDestinations({ spaceId, engine: EngineKind.chromium, extensionId }))
-      .then((answer) => {
-        destinations = answer.spaceIds;
-      }, () => {
-        failed = true;
-      });
-  };
-  $effect(() => {
-    const spaceId = space.id;
-    const extensionId = item.id;
-    untrack(() => find(spaceId, extensionId));
-  });
+    /** A multi-selection sheet for reviewing an extension package in other Spaces. */
+    let { tab, item }: { tab: ExtensionTabModel; item: InstalledExtension } = $props();
+    const copy = new ExtensionCopyModel(
+        untrack(() => tab),
+        untrack(() => item),
+    );
+    let dialog: HTMLDialogElement;
 </script>
 
-<Sheet title={`Install ${item.name} in Other Spaces`} primary="Install" secondary="Cancel"
-  onPrimary={() => {
-    onDone();
-    const [first, ...rest] = chosen;
-    if (first) void extensions.install(session, item.id, first, rest);
-  }}
-  onEscape={onDone}>
-  <div class="extension-spaces" role="group" aria-label="Spaces">
-    {#if failed}
-      <p class="sheet-message">Crest couldn’t find the other Spaces.</p>
-      <button type="button" class="sheet-button" onclick={() => find(space.id, item.id)}>Try Again</button>
-    {:else if destinations === null}
-      <p class="sheet-message">Finding Spaces…</p>
-    {:else if destinations.length === 0}
-      <p class="sheet-message">Every Space that can run it has it already.</p>
-    {:else}
-      {#each destinations as spaceId (spaceId)}
-        {@const checked = chosen.includes(spaceId)}
-        <label class="extension-space">
-          <input type="checkbox" {checked}
-            onchange={() => (chosen = checked ? chosen.filter((id) => id !== spaceId) : [...chosen, spaceId])} />{spaces.find((candidate) => candidate.id === spaceId)?.settings.name ?? "Space"}
-        </label>
-      {/each}
-    {/if}
-  </div>
-</Sheet>
+<dialog
+    bind:this={dialog}
+    class="sheet extension-review extension-copy"
+    aria-label={ExtensionCopyLabel.title.text}
+    onclose={() => copy.dismiss()}
+    {@attach copy.show()}
+>
+    <div class="sheet-body">
+        <h2 class="sheet-title">{ExtensionCopyLabel.title.text}</h2>
+        <strong>{item.name}</strong>
+        <p class="sheet-message">{ExtensionCopyLabel.dataNote.text}</p>
+        {#if copy.refusal}
+            <p class="sheet-message">{copy.refusal}</p>
+        {/if}
+        {#if copy.isReady}
+            {#if copy.destinations.length === 0}
+                <p class="sheet-message">{ExtensionCopyLabel.unavailable.text}</p>
+            {:else}
+                <div class="extension-other-spaces">
+                    <span>{copy.count}</span>
+                    <span class="settings-spacer"></span>
+                    <Button onClick={() => copy.toggleAll()}>
+                        {copy.allSelected ? ExtensionCopyLabel.deselectAll.text : ExtensionCopyLabel.selectAll.text}
+                    </Button>
+                </div>
+                <div class="extension-spaces">
+                    {#each copy.destinations as space (space.id)}
+                        <label class="extension-space">
+                            <input
+                                type="checkbox"
+                                checked={copy.includes(space.id)}
+                                onchange={() => copy.toggle(space.id)}
+                            />
+                            <SpaceIdentityIcon
+                                symbol={space.settings.symbol}
+                                branding={space.settings.look}
+                                paint={space.settings.paint}
+                                size={24}
+                            />
+                            {space.settings.name}
+                        </label>
+                    {/each}
+                </div>
+            {/if}
+        {/if}
+    </div>
+    <div class="sheet-actions">
+        <Button classes="sheet-button" onClick={() => copy.dismiss(dialog)}>{PromptLabel.cancel.text}</Button>
+        <Button classes="sheet-button primary" disabled={!copy.canReview} onClick={() => void copy.review(dialog)}>
+            {ExtensionCopyLabel.review.text}
+        </Button>
+    </div>
+</dialog>
+
+<style>
+    .extension-copy {
+        --prompt-surface: var(--settings-card);
+        --prompt-ink: var(--settings-ink);
+        --prompt-ink-secondary: var(--settings-secondary);
+        --alert-ink: var(--settings-ink);
+        --alert-button: var(--settings-hairline);
+        border: 0;
+        padding: 0;
+        background: var(--prompt-surface);
+        color: var(--prompt-ink);
+        -webkit-app-region: initial;
+    }
+
+    .extension-copy .sheet-message {
+        color: var(--prompt-ink-secondary);
+    }
+
+    .extension-copy::backdrop {
+        background: rgb(0 0 0 / 0.55);
+    }
+
+    .extension-spaces {
+        max-height: min(280px, 30vh);
+        overflow: auto;
+    }
+</style>

@@ -69,7 +69,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     }
     var isFindPresented: Bool { findSession.isPresented }
     var findQuery: String { findSession.query }
-    var findMatchState: BrowserFindMatchState { findSession.matchState }
+    var findMatchState: FindBarStatus { findSession.matchState }
     var findFocusRequest: Int { findSession.focusRequest }
     var pageZoom: CGFloat { zoomSession.factor }
     /// The page's zoom: its site's in the page's profile, or the default.
@@ -697,6 +697,10 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     func presentFind() {
         findSession.present(hasLoadedPage: webView.url != nil)
+    }
+
+    func invalidateFindDocument() {
+        findSession.invalidateDocument()
     }
 
     func dismissFind() {

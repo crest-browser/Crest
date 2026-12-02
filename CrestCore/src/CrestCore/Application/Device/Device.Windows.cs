@@ -13,34 +13,17 @@ internal sealed partial class Device {
         foreach (var change in published) changes.Publish(change);
     }
 
+    /// Keeps the affected cards selected while their explicitly unloaded pages go.
+    internal void HoldUnloaded(Guid workspaceId, SpaceState space, IReadOnlySet<Guid> tabIds, ChangeFeed changes) {
+        var session = Workspace(workspaceId).Current;
+        lock (gate)
+            Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId),
+                window => window.HoldUnloaded(space, tabIds), session), changes);
+    }
+
     #endregion
 
     #region Actions - Queries
-
-    /// The palette of a window at `now`: over the Space it shows, leaving out
-    /// the tab it shows there, or over `asked` for a page outside its tabs,
-    /// leaving out none, unless that Space is locked or being deleted; under
-    /// the device's app-wide preferences and with what the palette of the
-    /// Space's group remembers, offering the workspace's other Spaces to
-    /// switch to. It searches the whole group's history.
-    public Palette Palette(Guid windowId, Guid? asked, bool allowsInternalPages, DateTimeOffset now) {
-        var window = Opened(windowId);
-        var authority = Workspace(window.WorkspaceId);
-        Guid spaceId;
-        Guid? shown;
-        lock (gate) {
-            spaceId = asked ?? window.ShownSpaceId;
-            shown = asked is null ? window.Tab(spaceId) : null;
-        }
-        var session = authority.Current;
-        var space = Available(session, spaceId);
-        if (space is not null && authority.IsLocked(space)) space = null;
-        var others = session.Spaces.Where(other => other.Id != spaceId && Available(session, other.Id) is not null).ToList();
-        var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
-        var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
-        return new(space is null ? null : session.Searched(space), shown, authority.Kind.IsPrivate, allowsInternalPages, preferences,
-            SearchCatalog, memory, others, now);
-    }
 
     /// The rule that would refuse `intent` in `authority` now, or null when it
     /// would be accepted. The identities a check draws are never used.
@@ -53,6 +36,56 @@ internal sealed partial class Device {
         }
     }
 
+    /// The rule that would refuse `intent` in `authority` on `basis` at `now`,
+    /// or null when it would be accepted. The identities a check draws are
+    /// never used.
+    internal static Rejection? Refusal(NativeSessionAuthority authority, SessionState basis, SessionIntent intent,
+        DateTimeOffset now, Pages pages) {
+        try {
+            authority.Check(basis, intent, now, new SystemIdSource(), pages);
+            return null;
+        } catch (Rejected refused) {
+            return refused.Rejection;
+        }
+    }
+
+    /// Prepares one sidebar lift on a single captured session basis: previews
+    /// the picks, releases pinned tabs mixed with other picks in sidebar order,
+    /// refuses a pressed released pin with `PinnedTabsDragAlone`, and otherwise
+    /// discovers the drop targets for the surviving selection.
+    internal PreparedSidebarLift PrepareLift(PrepareSidebarLift request, Pages pages) {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(pages);
+        var window = Opened(request.WindowId);
+        var authority = Workspace(request.WorkspaceId);
+        SessionState basis;
+        SpaceState space;
+        try {
+            lock (NativeSessionAuthority.Gate) {
+                basis = authority.IntentBasis();
+                if (authority.IssuingWindow(request.WindowId)?.ShownSpaceId != request.SpaceId)
+                    throw new Rejected(new SelectionChanged());
+                space = authority.Editable(basis, request.SpaceId);
+            }
+        } catch (Rejected refused) {
+            SelectedTabs empty = new(new([], [], []), [], [], []);
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, []));
+        }
+        var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
+        Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
+        if (pins.Length == 0 || (pins.Length == initial.Members.Count && initial.FolderIds.Count == 0)) {
+            return new(initial, [], DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
+                request.WindowId, request.SpaceId, initial.Selection, clock.Now, pages));
+        }
+        var released = pins.ToHashSet();
+        Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
+        var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
+        if (released.Contains(request.PressedRowId))
+            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, []));
+        return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
+            request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
+    }
+
     #endregion
 
     #region Actions - Lookup
@@ -60,6 +93,11 @@ internal sealed partial class Device {
     /// The open window, or `WindowNotOpen`.
     internal Window Opened(Guid windowId) {
         lock (gate) return open.TryGetValue(windowId, out var window) ? window : throw new Rejected(new WindowNotOpen(windowId));
+    }
+
+    /// The open window `windowId` names, or null when no such window is open.
+    internal Window? OpenWindow(Guid windowId) {
+        lock (gate) return open.GetValueOrDefault(windowId);
     }
 
     /// What `window` switches between in `space` (see `Window.RecentItems`):
@@ -122,6 +160,23 @@ internal sealed partial class Device {
             return workspaces.TryGetValue(workspaceId, out var authority) ? authority : throw new Rejected(new UnknownWorkspace(workspaceId));
     }
 
+    /// What the open window `windowId` shows on screen: the workspace it is
+    /// over, the Space it shows and the cards of that Space it shows; null for
+    /// a window that is not open.
+    internal (Guid WorkspaceId, Guid SpaceId, IReadOnlyList<Guid> TabIds)? OnScreen(Guid windowId) {
+        Guid workspaceId;
+        lock (gate) {
+            if (!open.TryGetValue(windowId, out var window)) return null;
+            workspaceId = window.WorkspaceId;
+        }
+        // The session is read outside the device lock, as the windows' rules read it.
+        var session = Attached(workspaceId)?.Current;
+        lock (gate) {
+            if (!open.TryGetValue(windowId, out var window)) return null;
+            return (window.WorkspaceId, window.ShownSpaceId, session is null ? [] : window.OnScreen(session));
+        }
+    }
+
     /// The tabs the open windows over the workspace show on screen: the cards
     /// of the Space each one shows.
     internal IReadOnlySet<Guid> OnScreenTabs(Guid workspaceId) {
@@ -130,6 +185,13 @@ internal sealed partial class Device {
         lock (gate)
             return open.Values.Where(window => window.WorkspaceId == workspaceId).SelectMany(window => window.OnScreen(session))
                 .ToHashSet();
+    }
+
+    /// The windows whose on-screen cards include the tab, including a shared pinned tab.
+    internal Guid[] WindowsShowingTab(Guid workspaceId, Guid tabId) {
+        if (Attached(workspaceId)?.Current is not { } session) return [];
+        lock (gate) return [.. open.Values.Where(window => window.WorkspaceId == workspaceId
+            && window.OnScreen(session).Contains(tabId)).Select(window => window.Id)];
     }
 
     /// Whether a window over the workspace shows `tabId` of `spaceId` on

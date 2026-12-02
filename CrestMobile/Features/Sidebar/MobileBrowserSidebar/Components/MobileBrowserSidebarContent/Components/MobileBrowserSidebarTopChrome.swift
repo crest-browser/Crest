@@ -128,6 +128,8 @@ struct MobileBrowserSidebarTopChrome: View {
         BrowserSidebarAddressFieldConfiguration(
             text: configuration.address,
             isEditing: configuration.isAddressEditing,
+            displayAddress: selectedPageActions?.activePage?.live.displayAddress
+                ?? configuration.context.browser.shownTab?.displayAddress,
             isSecure: PageSecurity.isSecure(
                 page: selectedPageActions?.activePage?.live,
                 storedAddress: configuration.context.browser.shownTab?.url

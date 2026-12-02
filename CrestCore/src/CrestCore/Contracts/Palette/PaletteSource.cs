@@ -109,19 +109,19 @@ public sealed class PaletteSource {
 
     /// The rows the kind offers for `query`, every one when the person
     /// narrowed the palette to it and typed nothing.
-    internal IEnumerable<PaletteCandidate> Candidates(PaletteContext context, PaletteQuery query, PaletteSuggestions question, bool narrowed) =>
+    internal IEnumerable<PaletteCandidate> Candidates(PaletteContext context, PaletteQuery query, PaletteRankingInput question, bool narrowed) =>
         finders.SelectMany(finder => finder.Find(context, this, query, question, narrowed));
 
     /// The rows the kind offers before anything is typed.
-    internal IReadOnlyList<PaletteRow> RestingRows(PaletteContext context, PaletteSuggestions question) =>
+    internal IReadOnlyList<PaletteRow> RestingRows(PaletteContext context, PaletteRankingInput question) =>
         [.. finders.SelectMany(finder => finder.Resting(context, question))];
 
     /// The rows the kind adds beside the address or search typed text runs.
-    internal IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteSuggestions question) =>
+    internal IEnumerable<PaletteRow> Offers(PaletteContext context, PaletteQuery query, PaletteRankingInput question) =>
         finders.SelectMany(finder => finder.Offers(context, query, question));
 
     /// The rows the kind adds before anything is typed, above every section.
-    internal IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteSuggestions question) =>
+    internal IEnumerable<PaletteRow> RestingOffers(PaletteContext context, PaletteRankingInput question) =>
         finders.SelectMany(finder => finder.RestingOffers(context, question));
 
     #endregion

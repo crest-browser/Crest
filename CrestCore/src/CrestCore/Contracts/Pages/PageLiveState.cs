@@ -23,5 +23,16 @@ public sealed record PageLiveState(string? Url, string? PendingUrl, string Title
     [Resolved]
     public string? Address => Failure?.Url ?? PendingUrl ?? Url;
 
+    /// What an address field shows for `Address`, as `WebAddress.Display`
+    /// reads it, or null while the page shows none.
+    [Resolved]
+    public AddressLines? DisplayAddress => DisplayedAddress.Lines(Address);
+
+    /// Remembers what `DisplayAddress` read, so a page that publishes again
+    /// with the same address reads it without parsing. The page that owns
+    /// the state hands each state it makes the same one; it is never part of
+    /// the state's value.
+    internal DisplayedAddress DisplayedAddress { private get; init; } = new();
+
     #endregion
 }

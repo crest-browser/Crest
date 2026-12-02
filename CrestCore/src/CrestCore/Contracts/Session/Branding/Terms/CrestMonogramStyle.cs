@@ -1,6 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// The letterforms of a monogram charge.
+/// The letterforms of a monogram charge. Platforms resolve each style to its typeface through the generated visitor.
+[HasVisitor]
 public sealed class CrestMonogramStyle {
     #region Types
 
@@ -11,16 +12,25 @@ public sealed class CrestMonogramStyle {
 
     #region Static Variables
 
-    public static readonly CrestMonogramStyle Serif = new(Kinds.Serif, "serif", "Serif", CrestVocabulary.Studio);
-    public static readonly CrestMonogramStyle Sans = new(Kinds.Sans, "sans", "Sans", CrestVocabulary.Studio);
+    /// Traditional serif letterforms.
+    public static readonly CrestMonogramStyle Serif = new(kind: Kinds.Serif, name: "serif", title: "Serif",
+        drawnSince: CrestVocabulary.Studio);
 
+    /// Clean sans-serif letterforms.
+    public static readonly CrestMonogramStyle Sans = new(kind: Kinds.Sans, name: "sans", title: "Sans",
+        drawnSince: CrestVocabulary.Studio);
+
+    /// Every monogram style, in wire tag order.
     public static IReadOnlyList<CrestMonogramStyle> All { get; } = [Serif, Sans];
 
     #endregion
 
     #region Variables
 
+    /// The member case tag for this monogram style.
     public Kinds Kind { get; }
+
+    /// The stored and wire name of this monogram style.
     public string Name { get; }
 
     /// The term's name in the Studio.
@@ -45,6 +55,7 @@ public sealed class CrestMonogramStyle {
 
     #region Actions - Lookup
 
+    /// The monogram style with stored name `name`, or null if none matches.
     public static CrestMonogramStyle? Named(string? name) => All.FirstOrDefault(monogramStyle => monogramStyle.Name == name);
 
     #endregion

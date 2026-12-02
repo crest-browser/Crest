@@ -23,10 +23,11 @@ extension MobileBrowserCommandContext {
     @MainActor
     var paletteRegistry: BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            commands: MobileBrowserCommand.all.filter { isOffered($0.command) && $0.isAvailable(self) }.map(\.command),
             perform: performFromPalette,
-            switchSpace: selectSpace,
-            reopenArchivedTab: reopenArchivedTab,
+            openSettings: {
+                openSettings($0)
+                return true
+            },
             copy: { UIPasteboard.general.string = $0 }
         )
     }
@@ -48,8 +49,11 @@ extension MobileBrowserCommandContext {
     /// Runs `command` as the platform does, when it has an answer for it and
     /// can run it now.
     @MainActor
-    private func performFromPalette(_ command: ShortcutCommand) {
-        guard let action = MobileBrowserCommand.of(command), action.isAvailable(self) else { return }
+    private func performFromPalette(_ command: ShortcutCommand) -> Bool {
+        guard isOffered(command), let action = MobileBrowserCommand.of(command), action.isAvailable(self) else {
+            return false
+        }
         action.run(self)
+        return true
     }
 }

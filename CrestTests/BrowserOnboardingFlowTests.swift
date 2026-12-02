@@ -20,7 +20,7 @@ final class BrowserOnboardingFlowTests: XCTestCase {
 
         flow.toggleImportSelection(.chrome)
         flow.continueImportQueue()
-        try await waitUntil { flow.step == .review }
+        try await waitUntil { flow.state?.phase == .reviewing }
         XCTAssertEqual(discovery.readApplications, [.chrome])
     }
 

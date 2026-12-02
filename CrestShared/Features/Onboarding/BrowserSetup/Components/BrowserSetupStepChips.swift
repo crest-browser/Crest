@@ -31,62 +31,58 @@ struct BrowserSetupStepChips: View {
 
     // MARK: - Variables
 
-    /// The steps the walk takes, in order, ending with starting Crest.
-    let steps: [BrowserSetupStep]
-    /// The step open now, or nil on the welcome, before any.
-    let current: BrowserSetupStep?
+    let chips: [SetupWalkChip]
     let size: Size
-    /// Opens a step, when the chips lead to their steps.
-    var open: ((BrowserSetupStep) -> Void)?
+    /// Opens the place named by a chip, where the chips can be pressed.
+    var open: ((SetupWalkChip) -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.liesOnBrowserSetupPaper) private var liesOnPaper
-
-    private var reached: Int {
-        current.flatMap { steps.firstIndex(of: $0) } ?? -1
-    }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
         if let open {
-            chips { index, step in
+            row { index, chip in
                 Button {
-                    open(step)
+                    open(chip)
                 } label: {
-                    chip(step, at: index)
+                    tile(chip, at: index)
                 }
                 .buttonStyle(BrowserSetupStepChipButtonStyle())
-                .accessibilityLabel(Text(step.title))
-                .accessibilityAddTraits(index == reached ? .isSelected : [])
-                .accessibilityIdentifier("setup-step-\(step.name)")
+                .accessibilityLabel(Text(chip.step.title))
+                .accessibilityAddTraits(chip.isOpen ? .isSelected : [])
+                .accessibilityIdentifier("setup-step-\(chip.step.name)")
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Setup steps"))
+            .accessibilityLabel(Text(SetupLabel.steps.text))
         } else {
-            chips { index, step in chip(step, at: index) }
+            row { index, chip in tile(chip, at: index) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Setup progress"))
-                .accessibilityValue(current.map { Text($0.title) } ?? Text("Welcome"))
+                .accessibilityValue(chips.first(where: \.isOpen).map { Text($0.step.title) } ?? Text("Welcome"))
         }
     }
 
     /// The chips in a row, each as `content` draws it, set at its angle.
-    private func chips<Chip: View>(@ViewBuilder _ content: @escaping (Int, BrowserSetupStep) -> Chip) -> some View {
+    private func row<Chip: View>(@ViewBuilder _ content: @escaping (Int, SetupWalkChip) -> Chip) -> some View {
         CrestFlowLayout(gap: size.gap, alignment: .center) {
-            ForEach(Array(steps.enumerated()), id: \.element) { index, step in
-                content(index, step)
+            ForEach(Array(chips.enumerated()), id: \.element.step) { index, chip in
+                content(index, chip)
                     .rotationEffect(.degrees(BrowserSetupStepChipsMetrics.tilt(at: index)))
             }
         }
-        .animation(BrowserSetupStepChipsMetrics.motion.unlessReducingMotion(reduceMotion), value: reached)
+        .animation(
+            BrowserSetupStepChipsMetrics.motion.unlessReducingMotion(reduceMotion),
+            value: chips.firstIndex(where: \.isOpen))
     }
 
     /// A step's chip: its number, and its name where the chip names it, on
     /// its color once the walk has reached it, or on paper while it waits.
-    private func chip(_ step: BrowserSetupStep, at index: Int) -> some View {
-        let isOpen = index == reached
-        let isColored = size.namesEvery || index <= reached
+    private func tile(_ chip: SetupWalkChip, at index: Int) -> some View {
+        let step = chip.step
+        let isOpen = chip.isOpen
+        let isColored = size.namesEvery || chip.isReached
         let shape = RoundedRectangle(cornerRadius: size.radius, style: .continuous)
         return HStack(spacing: CrestSpacing.small) {
             Text(verbatim: String(format: "%02d", index + 1))
@@ -106,7 +102,7 @@ struct BrowserSetupStepChips: View {
         .frame(height: size.height)
         .background {
             if isColored {
-                shape.fill(step.color)
+                shape.fill(step.visit(with: BrowserSetupStepColors()))
             } else {
                 shape.fill(liesOnPaper ? BrowserSetupPaper.raisedFill : CrestBrandTheme.surface)
                     .overlay {

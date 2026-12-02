@@ -115,6 +115,10 @@ NS_SWIFT_UI_ACTOR
 // Answers whether Crest's own drag took it; otherwise the engine's goes on.
 - (BOOL)beginLinkDrag:(NSURL *)url title:(NSString *)title page:(NSUUID *)pageID
     NS_SWIFT_NAME(beginLinkDrag(_:title:page:));
+// A native back swipe reached the first history entry. Ask Crest whether
+// Back is available there, then return to Crest when the swipe completes.
+- (BOOL)canUseBackSwipeFallbackForPage:(NSUUID *)pageID NS_SWIFT_NAME(canUseBackSwipeFallback(page:));
+- (void)completeBackSwipeFallbackForPage:(NSUUID *)pageID NS_SWIFT_NAME(completeBackSwipeFallback(page:));
 // Where the popup that `extensionID` opened itself, with
 // `chrome.action.openPopup()`, shows over the page `pageID`: the control a
 // click on the extension's own button would have opened it from. Nil when the

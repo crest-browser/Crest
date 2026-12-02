@@ -20,7 +20,9 @@ extension BrowserPlatformPage {
 
     /// The page's address as copying or sharing it hands it out.
     var linkToCopy: BrowserCopiedLink? {
-        live.documentURL.map(downloadCenter.core.linkToCopy)
+        guard let url = live.documentURL else { return nil }
+        let link = downloadCenter.core.linkToCopy(url, title: live.title)
+        return link.url == nil ? nil : link
     }
 
     /// Copies the page's address, without its trackers while Super Copy is on.
@@ -31,7 +33,7 @@ extension BrowserPlatformPage {
 
     @discardableResult
     func copyPageLinkAsMarkdown() -> Bool {
-        BrowserPageLinkClipboard.copyMarkdown(linkToCopy, title: live.title)
+        BrowserPageLinkClipboard.copyMarkdown(linkToCopy)
     }
 
     // MARK: - Actions - Zoom
@@ -40,14 +42,14 @@ extension BrowserPlatformPage {
     @discardableResult
     func zoomIn() -> Bool {
         guard allowsPageZoomChange else { return false }
-        return zoomSession.set(pageZoom.pageZoomIncreased)
+        return zoomSession.step(.in)
     }
 
     /// Zooms the page out a step, which its site keeps in the page's profile.
     @discardableResult
     func zoomOut() -> Bool {
         guard allowsPageZoomChange else { return false }
-        return zoomSession.set(pageZoom.pageZoomDecreased)
+        return zoomSession.step(.out)
     }
 
     /// Returns the page and its site to the default zoom and undoes a pinch.

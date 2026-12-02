@@ -57,6 +57,19 @@ internal sealed partial class Device {
     /// `SetupBusy` otherwise.
     internal static SetupFlowState Idle(SetupFlowState flow) => flow.Phase.IsBusy ? throw new Rejected(new SetupBusy()) : flow;
 
+    /// The walk facts for `flow` as this device currently holds them. The
+    /// caller holds the device lock.
+    internal SetupWalkContext Walking(SetupFlowState flow) => new(platform, flow.Entry, flow.Phase, flow.Review, setupDraft);
+
+    /// The flow setup opens on for `entry` over `workspaceId`. The caller holds the device lock.
+    internal SetupFlowState Opening(Guid workspaceId, SetupEntry entry) {
+        var walk = new SetupWalkContext(platform, entry, SetupPhase.Idle, review: null, setupDraft);
+        var place = entry.Opening(walk);
+        return new(workspaceId, entry, SetupPhase.Idle,
+            Offered: setupFlow?.Offered ?? [], Selected: [], Queue: null, Source: null, Review: null, Failure: null, Summary: null,
+            OpensGuide: false, OpensCrestFromWelcome: false, SetupLook.Heraldic, place, CameBack: false, walk.Walk(place));
+    }
+
     #endregion
 
     #region Actions - Reviews
@@ -86,7 +99,7 @@ internal sealed partial class Device {
         var authority = Attached(flow.WorkspaceId) ?? throw new Rejected(new NoSetup());
         if (!authority.Kind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(flow.WorkspaceId));
         lock (gate) {
-            var draft = flow.Step.AppliesManualSetup && setupDraft?.WorkspaceId == flow.WorkspaceId ? setupDraft : null;
+            var draft = setupDraft?.WorkspaceId == flow.WorkspaceId ? setupDraft : null;
             return new(flow.WorkspaceId, draft is not null, flow.Entry.OpensGuide(setupCompleted), draft?.Spaces.Count(space => space.IsNew) ?? 0);
         }
     }
@@ -107,7 +120,6 @@ internal sealed partial class Device {
             }
             if (setupFlow is { } flow)
                 Publish(flow with {
-                    Step = SetupStep.Complete,
                     Phase = SetupPhase.Idle,
                     Summary = finish.AppliesManualSetup
                         ? new SetupSummary(IsImport: false, 0, 0, finish.CreatedSpaces, flow.Summary?.UnsavedPasswordCount ?? 0)
@@ -121,20 +133,31 @@ internal sealed partial class Device {
 
     #region Actions - Publishing
 
-    /// Holds `flow` with where Back and Next lead from its step and what
-    /// finishing opens, and publishes it. The flow setup already holds, which
-    /// an intent that changed nothing answers, is not published again. The
-    /// caller holds the device lock.
+    /// Holds and publishes `flow` with the resolved walk and what finishing
+    /// opens. The caller holds the device lock.
     internal void Publish(SetupFlowState flow, ChangeFeed changes) {
         if (ReferenceEquals(flow, setupFlow)) return;
         bool opensGuide = flow.Entry.OpensGuide(setupCompleted);
+        var walk = Walking(flow);
+        var place = flow.Place.Following(walk);
         setupFlow = flow with {
-            BackStep = flow.Step.Back(flow.Entry, platform),
-            NextStep = flow.Step.Next(platform),
             OpensGuide = opensGuide,
-            OpensCrestFromWelcome = setupCompleted && !opensGuide
+            OpensCrestFromWelcome = setupCompleted && !opensGuide,
+            Place = place,
+            Walk = walk.Walk(place)
         };
         changes.Publish(new SetupFlowChanged(setupFlow));
+    }
+
+    /// The flow following the manual setup as it changed: republished only
+    /// when the place or the Space its page edits moved. The caller holds the
+    /// device lock.
+    private void FollowWalk(ChangeFeed changes) {
+        if (setupFlow is not { } flow) return;
+        var walk = Walking(flow);
+        var place = flow.Place.Following(walk);
+        if (place == flow.Place && place.EditedSpace(walk) == flow.Walk.EditedSpaceId) return;
+        Publish(flow with { Place = place }, changes);
     }
 
     #endregion

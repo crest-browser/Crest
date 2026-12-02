@@ -12,17 +12,16 @@ struct BrowserSetupPageStack<Page: View>: View {
     private struct Level: Identifiable {
         let id = UUID()
         /// The page, or nil for the list of steps under every other.
-        let destination: BrowserSetupDestination?
+        let destination: SetupPlace?
     }
 
     // MARK: - Variables
 
-    /// The pages open over the list of steps, deepest last.
-    let path: [BrowserSetupDestination]
+    let place: SetupPlace
     /// Whether a move that is neither opening nor closing pages goes back, as
     /// Back from a page deeper in a step leads to the step's own page.
-    let isGoingBack: Bool
-    @ViewBuilder let page: (BrowserSetupDestination?) -> Page
+    let cameBack: Bool
+    @ViewBuilder let page: (SetupPlace?) -> Page
 
     @State private var levels = [Level(destination: nil)]
     /// The page in the row the panel shows.
@@ -44,14 +43,17 @@ struct BrowserSetupPageStack<Page: View>: View {
             }
         }
         .clipped()
-        .onAppear { settle(on: path) }
-        .onChange(of: path) { old, new in turn(from: old, to: new) }
+        .onAppear { settle(on: place.visit(with: BrowserSetupPageLevels())) }
+        .onChange(of: place) { old, new in
+            let levels = BrowserSetupPageLevels()
+            turn(from: old.visit(with: levels), to: new.visit(with: levels))
+        }
     }
 
     // MARK: - Mutators
 
     /// Shows `path` at once, with nothing to slide from.
-    private func settle(on path: [BrowserSetupDestination]) {
+    private func settle(on path: [SetupPlace]) {
         levels = [Level(destination: nil)] + path.map { Level(destination: $0) }
         shown = path.count
     }
@@ -59,12 +61,12 @@ struct BrowserSetupPageStack<Page: View>: View {
     /// Slides from the pages `old` opened to the ones `new` opens. The pages
     /// both open stay where they are; the rest come in on the side the move
     /// goes toward, and the pages it leaves go once the slide ends.
-    private func turn(from old: [BrowserSetupDestination], to new: [BrowserSetupDestination]) {
+    private func turn(from old: [SetupPlace], to new: [SetupPlace]) {
         let kept = zip(old, new).prefix { $0 == $1 }.count
         let common = Array(levels.prefix(kept + 1))
         let leaving = Array(levels.dropFirst(kept + 1))
         let arriving = new.dropFirst(kept).map { Level(destination: $0) }
-        let goesBack = new.count < old.count && arriving.isEmpty || isGoingBack
+        let goesBack = new.count < old.count && arriving.isEmpty || cameBack
         guard !reduceMotion else {
             levels = common + arriving
             shown = levels.count - 1

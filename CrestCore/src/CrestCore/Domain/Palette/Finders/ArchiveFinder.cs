@@ -16,7 +16,7 @@ internal sealed class ArchiveFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (context.Space is not { } space) yield break;
         foreach (var archived in space.ArchivedTabs.OrderByDescending(archived => archived.ArchivedAt)) {
             var tab = archived.Tab;
