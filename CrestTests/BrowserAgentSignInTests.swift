@@ -246,16 +246,12 @@ final class BrowserAgentSignInTests: XCTestCase {
             """, arguments: ["password": Self.password], in: nil, contentWorld: .page)
         await assertRefused(fixture, tool: "screenshot", reference, .filledPasswordShown)
         _ = try await page.webView.evaluateJavaScript("document.querySelector('iframe').remove()")
-        do {
-            let screenshot = try XCTUnwrap(BrowserAgentTool.named("screenshot"))
-            let shot = try await screenshot.perform(
-                BrowserAgentCall(
-                    agents: fixture.agents, link: fixture.link, sessionID: fixture.sessionID,
-                    arguments: .object(reference)))
-            XCTAssertEqual(shot.content.first?.type, .image)
-        } catch let failure as BrowserAgentFailure {
-            XCTAssertNotEqual(failure.message, BrowserAgentFailure.filledPasswordShown.message)
-        }
+        let screenshot = try XCTUnwrap(BrowserAgentTool.named("screenshot"))
+        let shot = try await screenshot.perform(
+            BrowserAgentCall(
+                agents: fixture.agents, link: fixture.link, sessionID: fixture.sessionID,
+                arguments: .object(reference)))
+        XCTAssertEqual(shot.content.first?.type, .image)
         let step = try await fixture.message("take_snapshot", reference)
         let username = try Self.uid(in: step) { $0.contains("- textbox") }
         _ = try await fixture.message("fill_credential", reference.merging(["uid": .string(username)]) { $1 })
