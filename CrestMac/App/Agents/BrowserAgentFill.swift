@@ -8,16 +8,19 @@ import Foundation
 /// While the page is open, no answer to an agent holds what Crest filled: a
 /// password is taken out wherever it appears, spelled as it is,
 /// percent-encoded, form-encoded or escaped for JSON once or twice, and a
-/// username wherever it makes up a whole part of an address, such as a path
-/// segment or a query value, never inside a word such as a host name.
+/// username wherever an address carries it whole as a query or fragment
+/// name or value, or as its user, never inside a word such as a host name.
 struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     // MARK: - Static Variables
 
     /// What an answer shows where it held something Crest filled.
     static let hiddenText = "(hidden by Crest)"
-    /// What may stand before and after a part of an address.
-    private static let addressBefore = #"(?<=[/?#&=;:@])"#
-    private static let addressAfter = #"(?=[/?#&=;:@,\s"'<>\])\\]|$)"#
+    /// What may stand before and after a username where an address carries
+    /// it as a form would send it, or as its user: a query's or fragment's
+    /// name or value, or the user before a host. A path segment is left, as
+    /// a site's own addresses, such as a profile's, put it there.
+    private static let addressBefore = #"(?<=[?&=#;]|//)"#
+    private static let addressAfter = #"(?=[&=#;:@,\s"'<>\])\\]|$)"#
 
     // MARK: - Types
 
