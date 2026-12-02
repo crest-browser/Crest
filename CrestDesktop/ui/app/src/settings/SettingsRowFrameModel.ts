@@ -3,14 +3,13 @@ import { motion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
-import { SettingsResetLine } from "./SettingsResetLine";
 
 /**
  * What every row of a Settings page the core describes draws around its
  * control, as the Mac's `CrestSettingRow`: the reset beside the title, which
  * keeps its slot there and shows only while the core answers one, named for
- * the row in the core's words, and offered again as "Reset to Default" in the
- * row's menu on the window's menu layer; and the quiet note the core puts
+ * the row in the core's words (the row's menu offers it again as "Reset to
+ * Default", through `SettingsPageLinks`); and the quiet note the core puts
  * before the control, such as "Customized". Pressing the reset commits what
  * the core says it commits.
  */
@@ -56,17 +55,6 @@ export class SettingsRowFrameModel {
     /** Puts `row` back as it ships, as its reset commits. */
     public reset(row: SettingsRow): void {
         if (row.reset) this.page.commit(row.reset);
-    }
-
-    /** Opens `row`'s menu where the person asked for it, offering its reset while it has one, as the Mac's row does. */
-    public openMenu(row: SettingsRow, event: MouseEvent): void {
-        const reset = row.reset;
-        if (!reset || !row.isEnabled) return;
-        event.preventDefault();
-        event.stopPropagation();
-        void this.page.menus.present({ clientX: event.clientX, clientY: event.clientY }, [
-            new SettingsResetLine(this.page, reset),
-        ]);
     }
 
     // #endregion

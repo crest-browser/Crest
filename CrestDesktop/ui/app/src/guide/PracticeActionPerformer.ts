@@ -1,6 +1,7 @@
 import type * as Actions from "@crest/contracts";
 import { GuideLabel, messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
+import { WindowSettings } from "../settings/WindowSettings";
 import type { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import { WindowNotices } from "../WindowNotices";
@@ -256,6 +257,11 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public openSettings(action: Actions.OpenSettings): void {
         this.neverOffered(action);
+    }
+
+    /** The practice window has no Settings, so a settings link opens in the browser window that holds it. */
+    public openSettingsLink(action: Actions.OpenSettingsLink): void {
+        WindowSettings.ofDocument()?.openLink(action.link);
     }
 
     public shareHostPage(_action: Actions.ShareHostPage): void {}

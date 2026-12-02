@@ -2,6 +2,7 @@ import {
     NativeView,
     OpenTab,
     type SettingsDestination as SettingsPageDestination,
+    type SettingsLink,
     SettingsSpaceTab,
     ShowTab,
     type SpaceState,
@@ -10,7 +11,7 @@ import {
 
 import type { Session } from "../Session";
 import type { WindowContents } from "../shell/WindowContents.svelte";
-import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
+import { type SettingsDestination, SettingsRequests, type SettingsTarget } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";
 
 /**
@@ -26,6 +27,13 @@ export class WindowSettings {
 
     /** Each window's Settings, by the session it is open over: each window is its own document. */
     private static readonly windows = new WeakMap<Session, WindowSettings>();
+
+    /**
+     * The Settings of the browser window this document draws, which a window
+     * drawn inside it, as Getting Started's practice window is, hands a
+     * settings link to.
+     */
+    private static drawn: WindowSettings | undefined;
 
     // #endregion
 
@@ -52,6 +60,7 @@ export class WindowSettings {
         this.session = session;
         this.contents = contents;
         WindowSettings.windows.set(session, this);
+        WindowSettings.drawn = this;
     }
 
     // #endregion
@@ -61,6 +70,11 @@ export class WindowSettings {
     /** The Settings of the window open over `session`, once it has drawn. */
     public static of(session: Session): WindowSettings | undefined {
         return WindowSettings.windows.get(session);
+    }
+
+    /** The Settings of the browser window this document draws, once it has drawn. */
+    public static ofDocument(): WindowSettings | undefined {
+        return WindowSettings.drawn;
     }
 
     // #endregion
@@ -74,18 +88,34 @@ export class WindowSettings {
     }
 
     /**
-     * Shows Settings on the page the palette's Settings Pages named: a page
-     * whose subject a Space holds opens on the tab of the shown Space's page
-     * that holds it (`SettingsSpaceTab.destination`), as the Mac's do.
+     * Shows Settings on the page the palette's Settings Pages named, scrolled
+     * to `target` when a settings link names one: a page whose subject a
+     * Space holds opens on the tab of the shown Space's page that holds it
+     * (`SettingsSpaceTab.destination`), as the Mac's do.
      */
-    public openPage(destination: SettingsPageDestination): void {
+    public openPage(destination: SettingsPageDestination, target: SettingsTarget | null = null): void {
         const space = this.contents.space;
         if (!space) return;
         const spaceTab = SettingsSpaceTab.all.find((tab) => tab.destination === destination);
         this.show(
             space,
             spaceTab ? { kind: "space", spaceId: space.id, tab: spaceTab.name } : { kind: "page", destination },
+            target,
         );
+    }
+
+    /**
+     * Shows what a settings link (`crest://preferences/…`) names, as the
+     * Mac's `OpenSettingsLink` does: its page, scrolled to its section and
+     * pointing out its row, or Settings as Ctrl+, opens it where the link
+     * names no page the core knows.
+     */
+    public openLink(link: SettingsLink): void {
+        if (!link.destination) {
+            this.open();
+            return;
+        }
+        this.openPage(link.destination, link.section ? { section: link.section, item: link.item } : null);
     }
 
     /** Shows a Space's own page of Settings on its appearance, in that Space. */
@@ -108,11 +138,14 @@ export class WindowSettings {
         if (space) this.show(space, { kind: "space", spaceId: space.id, tab: "extensions" });
     }
 
-    /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
-    private show(space: SpaceState, selection: SettingsDestination | null): void {
+    /**
+     * Shows `space`'s Settings tab, opening one there when it has none, and
+     * asks it for `selection`, scrolled to `target`.
+     */
+    private show(space: SpaceState, selection: SettingsDestination | null, target: SettingsTarget | null = null): void {
         if (!this.session.readyCatalogs) {
             void this.session.catalogs.then(
-                () => this.show(space, selection),
+                () => this.show(space, selection, target),
                 () => undefined,
             );
             return;
@@ -120,7 +153,7 @@ export class WindowSettings {
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
         const opening = this.opening.get(space.id);
         const tabId = existing?.id ?? opening ?? crypto.randomUUID();
-        if (selection) SettingsRequests.shared.request(tabId, selection);
+        if (selection) SettingsRequests.shared.request(tabId, selection, target);
         const { windowId, workspaceId } = this.session;
         if (existing) {
             this.send(ShowTab({ windowId, spaceId: space.id, tabId }));

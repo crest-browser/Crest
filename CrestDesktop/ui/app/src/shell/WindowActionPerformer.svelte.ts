@@ -144,6 +144,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.settings.open();
     }
 
+    /** A settings link opens Settings at its page, scrolled to its section or row, in this window. */
+    public openSettingsLink(action: Actions.OpenSettingsLink): void {
+        this.parts.settings.openLink(action.link);
+    }
+
     public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
         this.parts.settings.openSpaceAppearance(action.spaceId);
     }
