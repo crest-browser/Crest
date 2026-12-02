@@ -1,6 +1,14 @@
 import { type Snippet, untrack } from "svelte";
 
-import { CanPreviewSpace, type FolderState, type SpaceState, type TabState } from "@crest/contracts";
+import {
+    CanPreviewSpace,
+    ChangeResponder,
+    type FolderState,
+    type SpaceLockChanged,
+    type SpaceSettingsChanged,
+    type SpaceState,
+    type TabState,
+} from "@crest/contracts";
 
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { SpecialKey } from "../core/SpecialKey";
@@ -28,7 +36,7 @@ export interface TabPreviewLayerProps {
 // #endregion
 
 /** The window's tab and folder hover previews, as the Mac's BrowserTabPreviewLayer. */
-export class TabPreviewLayerModel {
+export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boolean> {
     // #region Static Variables
 
     private static readonly arrowKey = /^Arrow/u;
@@ -82,12 +90,7 @@ export class TabPreviewLayerModel {
 
     /** Whether the sidebar allows a preview beside its rows. */
     public get enabled(): boolean {
-        return (
-            this.sidebar.enabled &&
-            !this.access.isPending &&
-            !this.access.refusal &&
-            this.access.currentFor(this.previewAccess) === true
-        );
+        return this.sidebar.enabled && this.access.freshFor(this.previewAccess) === true;
     }
 
     private get previewAccess(): CanPreviewSpace {
@@ -105,8 +108,9 @@ export class TabPreviewLayerModel {
 
     /** Follows this sidebar's rows and dismisses previews when the window leaves them. */
     public constructor(sidebar: TabPreviewLayerProps) {
+        super();
         this.sidebar = sidebar;
-        this.access = new CoreAnswer(sidebar.session, () => this.previewAccess);
+        this.access = new CoreAnswer(sidebar.session, () => this.previewAccess, null, this);
         this.lastTyped = -Infinity;
         this.outer = PreviewState.shared;
         this.inner = new PreviewState();
@@ -156,6 +160,18 @@ export class TabPreviewLayerModel {
             this.close();
         });
         $effect(() => this.listen());
+    }
+
+    // #endregion
+
+    // #region Actions - Space access
+
+    public override spaceLockChanged(change: SpaceLockChanged, question: CanPreviewSpace): boolean {
+        return change.spaceId === question.spaceId;
+    }
+
+    public override spaceSettingsChanged(change: SpaceSettingsChanged, question: CanPreviewSpace): boolean {
+        return change.spaceId === question.spaceId;
     }
 
     // #endregion
