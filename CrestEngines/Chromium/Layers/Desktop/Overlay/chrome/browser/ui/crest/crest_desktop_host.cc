@@ -1399,7 +1399,6 @@ bool DesktopHost::OpenJumpTask(std::string command) {
     if (started_) OpenWindow();
     return started_;
   }
-  // Chromium can replay a startup switch for each of its saved profiles.
   // One pending task opens one Quick Window when Crest's interface is ready.
   pending_quick_window_ = true;
   if (!started_) return false;
@@ -1462,29 +1461,24 @@ bool DesktopHost::OfferJumpTasks(const base::ListValue& choices) {
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
+  // Crest closing its windows to quit has nowhere to open them.
+  if (quitting_) return true;
+  const bool opens_addresses = !urls.empty();
 #if BUILDFLAG(IS_WIN)
   // Each launch carrying links has its own source or clears the previous one.
   // Record it before showing a Crest frame can change the foreground window.
-  if (!urls.empty() && !quitting_) launch_source_ = ForeignForegroundWindow();
+  if (opens_addresses) launch_source_ = ForeignForegroundWindow();
 #endif
-  if (!started_) {
-    // The first launch: the window it is about to open takes them.
-    launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
-    return false;
-  }
-  // Crest closing its windows to quit has nowhere to open them.
-  if (quitting_) return true;
-  const bool routing = HasDeferredBrowser();
-  for (auto& url : urls) {
-    if (!routing || !std::ranges::contains(launch_opens_, url)) launch_opens_.push_back(std::move(url));
-  }
+  for (auto& url : urls) launch_opens_.push_back(std::move(url));
+  // The first launch: the window it is about to open takes them.
+  if (!started_) return false;
   DesktopFrame* frame = BrowsingFrameInUse();
   if (!frame) {
     if (launch_opens_.empty()) OpenWindow();
     else DeferBrowserForLaunch();
     return true;
   }
-  if (urls.empty()) {
+  if (!opens_addresses) {
     // Launching Crest again while it runs brings it forward, as Windows
     // browsers come forward.
     BringForward(frame);
@@ -3188,11 +3182,8 @@ bool IsEnabled() {
 
 bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, const base::FilePath& cur_dir) {
   DesktopHost& host = DesktopHost::Get();
-  // Profile restore can start with a copy that omits the launch's addresses.
-  // Crest's first frame belongs to the process launch, not that profile.
-  const auto& launch = host.started() ? command_line : *base::CommandLine::ForCurrentProcess();
 #if BUILDFLAG(IS_WIN)
-  auto task = launch.GetSwitchValueASCII(kJumpTaskSwitch);
+  auto task = command_line.GetSwitchValueASCII(kJumpTaskSwitch);
   if (IsJumpTask(task)) return host.OpenJumpTask(std::move(task));
 #endif
   // Chromium reads the links and documents as it reads its own launches:
@@ -3200,7 +3191,7 @@ bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, con
   // against the folder the launch ran in. A tab only an unregistered direct
   // launch scheme would bring is no launch of Crest's.
   std::vector<std::string> urls;
-  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(launch, cur_dir, profile)) {
+  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(command_line, cur_dir, profile)) {
     if (tab.url.is_valid() && !tab.is_untrusted_launch) urls.push_back(tab.url.spec());
   }
   return host.OpenLaunch(std::move(urls));

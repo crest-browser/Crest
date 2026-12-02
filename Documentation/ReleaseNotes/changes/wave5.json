@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-repeated-external-link-opening",
+      "category": "fixed",
+      "message": "Crest opens each link you send it from another app, even when you open the same link twice in quick succession.",
+      "platforms": ["windows"]
+    }
+  ]
+}
