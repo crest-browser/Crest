@@ -318,6 +318,8 @@ class DesktopHost : public EngineBinding::Shell {
   void ReplaceEngineAutofillPage(content::WebContents* contents);
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
+  bool AddressesEnabled() const;
+  CoreReply ManageAddresses(DesktopBridge* sender);
   uint64_t LoginManagementSession(const std::string& window);
   std::optional<std::string> LoginUnlockName(const std::string& window,
                                             const std::string& space,
@@ -520,6 +522,8 @@ class DesktopHost : public EngineBinding::Shell {
     base::TimeTicks choice_input;
     std::string held_form;
     bool has_offer = false;
+    bool address_offer = false;
+    std::optional<engine::Guid> address_save;
     bool validating_save = false;
     base::OneShotTimer expiry;
   };

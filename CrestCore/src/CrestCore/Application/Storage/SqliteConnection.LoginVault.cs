@@ -82,20 +82,26 @@ internal sealed partial class SqliteConnection {
         Sqlite.ColumnBlob(statement, 5));
 
     internal void AddLogin(LoginVaultRevision version, byte[] envelope) =>
+        AddVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
+
+    internal void AddVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
         Insert("INSERT INTO vault_record (owner, revision, kind, schema_version, envelope, id) VALUES (?, ?, ?, ?, ?, ?)",
-            statement => BindLoginRow(statement, version, envelope));
+            statement => BindVaultRow(statement, version, kind, envelope));
 
     internal void ReplaceLogin(LoginVaultRevision version, byte[] envelope) =>
+        ReplaceVaultRow(version, LoginVaultRecordKind.WebLogin, envelope);
+
+    internal void ReplaceVaultRow(LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) =>
         Insert("UPDATE vault_record SET owner = ?, revision = ?, kind = ?, schema_version = ?, envelope = ? WHERE id = ?",
-            statement => BindLoginRow(statement, version, envelope));
+            statement => BindVaultRow(statement, version, kind, envelope));
 
     internal void RemoveLogin(Guid id) =>
         Insert("DELETE FROM vault_record WHERE id = ?", statement => Bind(statement, 1, Spelling(id)));
 
-    private void BindLoginRow(nint statement, LoginVaultRevision version, byte[] envelope) {
+    private void BindVaultRow(nint statement, LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Bind(statement, 1, Spelling(version.Owner));
         Checked(Sqlite.sqlite3_bind_int64(statement, 2, version.Revision));
-        Checked(Sqlite.sqlite3_bind_int64(statement, 3, (int)LoginVaultRecordKind.WebLogin));
+        Checked(Sqlite.sqlite3_bind_int64(statement, 3, (int)kind));
         Checked(Sqlite.sqlite3_bind_int64(statement, 4, LoginVaultCipher.Schema));
         Checked(Sqlite.BindBlob(statement, 5, envelope));
         Bind(statement, 6, Spelling(version.Id));

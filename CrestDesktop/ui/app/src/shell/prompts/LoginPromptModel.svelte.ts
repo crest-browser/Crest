@@ -26,6 +26,10 @@ export class LoginPromptModel {
 
     public readonly offer = $derived.by(() => this.source.current.offer);
     public readonly anchored = $derived(this.offer.field !== null);
+    public readonly symbol = $derived(this.offer.isAddress ? "house.fill" : "key");
+    public readonly showsPasswordSettings = $derived.by(
+        () => this.anchored && !this.offer.isAddress && this.prompts.offersSettings,
+    );
     public readonly position = $derived(this.place());
     public readonly entrance = $derived<PresenceOptions>({
         pose: this.anchored

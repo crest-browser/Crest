@@ -25,6 +25,8 @@ void ShowPasswordPanel(views::Widget* parent,
                        std::string selection,
                        LoginActionDone done);
 
+void ShowAddressPanel(views::Widget* parent, CoreLibrary* core, LoginSessionLookup session);
+
 base::ScopedClosureRunner ShowImportPasswordComparison(
     views::Widget* parent, CoreLibrary* core, LoginSessionLookup session,
     const engine::Guid& review, int account_row, LoginActionDone done);

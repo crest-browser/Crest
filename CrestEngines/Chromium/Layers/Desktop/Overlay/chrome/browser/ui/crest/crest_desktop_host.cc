@@ -2521,6 +2521,17 @@ void DesktopHost::PresentLogin(DesktopBridge* sender,
   const bool keeps_offer = login.has_offer && login.offer_revision == revision;
   login.offer_revision = revision;
   login.has_offer = redacted != "null";
+  const auto offer = base::JSONReader::ReadDict(redacted, base::JSON_PARSE_RFC);
+  login.address_offer = offer && offer->FindBool("isAddress").value_or(false);
+  login.address_save.reset();
+  if (login.address_offer && login.held_form.empty()) {
+    if (const auto* choices = offer->FindList("choices"); choices && !choices->empty()) {
+      if (const auto* primary = choices->front().GetIfDict()) {
+        if (const auto* handle = primary->FindString("handle"))
+          login.address_save = ParseGuid(*handle);
+      }
+    }
+  }
   if (!keeps_offer) {
     login.choice_input = base::TimeTicks();
   }
@@ -2579,6 +2590,8 @@ void DesktopHost::ClearLogin(const std::string& window,
     sender->LoginOffer(GuidText(login.page), 1.0, "null");
   }
   login.has_offer = false;
+  login.address_offer = false;
+  login.address_save.reset();
   login.validating_save = false;
   login.choice_input = base::TimeTicks();
   login.expiry.Stop();
@@ -2629,6 +2642,32 @@ void DesktopHost::UpdateLoginPage(const engine::Guid& page,
 
 bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
+}
+
+bool DesktopHost::AddressesEnabled() const {
+#if BUILDFLAG(IS_WIN)
+  return LoginManagementEnabled() && core_->HasAddresses();
+#else
+  return false;
+#endif
+}
+
+CoreReply DesktopHost::ManageAddresses(DesktopBridge* sender) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!AddressesEnabled() || !frame || BridgeFor(frame) != sender || !frame->widget()->IsActive())
+    return {CREST_EMPTY, {}};
+  const auto login = LoginManagementSession(window);
+  if (!login) return {CREST_EMPTY, {}};
+  ShowAddressPanel(frame->widget(), core_.get(), base::BindRepeating(
+      [](DesktopHost* host, const std::string& window, uint64_t login) -> uint64_t {
+        return host->LoginManagementSession(window) == login ? login : 0;
+      }, base::Unretained(this), window, login));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
 }
 
 bool DesktopHost::LoginFilesEnabled() const {
@@ -2753,7 +2792,7 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   if (!FreshLoginInput(std::exchange(login.choice_input, base::TimeTicks()))) {
     return {CREST_EMPTY, {}};
   }
-  if (login.held_form.empty()) {
+  if (login.held_form.empty() && !login.address_offer) {
     login.validating_save = EvaluateLogin(
         *page, login.frame,
         "return globalThis.__crestCredentialBridge?.canSaveVisibleLogin() ?? false;",
@@ -2782,6 +2821,7 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
     raw_ptr<EnginePage> page;
     const engine::ContentFrame& frame;
   } delivery{this, page, login.frame};
+  const bool saves_address = login.address_save == choice;
   const auto status = core_->ChooseLogin(
       login.handle, LoginContext(page->id(), login.frame, true), choice, &delivery,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
@@ -2824,14 +2864,33 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
               target.page->web_contents()->GetPrimaryMainFrame());
         }
         return accepted ? CREST_OK : CREST_INVALID_STATE;
+      },
+      [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
+         int32_t focused, const uint8_t* plan, size_t plan_size) -> crest_status_t {
+        auto& target = *static_cast<Delivery*>(context);
+        const std::string_view form_id(reinterpret_cast<const char*>(form), form_size);
+        const std::string_view values(reinterpret_cast<const char*>(plan), plan_size);
+        const bool accepted = target.host->EvaluateLogin(
+            *target.page, target.frame,
+            "return globalThis.__crestCredentialBridge?.fillVisibleAddress(" +
+                JsonArgument(base::Value(form_id)) + "," + base::NumberToString(reading) + "," +
+                base::NumberToString(focused) + "," + std::string(values) + ") ?? false;",
+            std::nullopt);
+        if (accepted) {
+          FilledLoginDocument::CreateForCurrentDocument(
+              target.page->web_contents()->GetPrimaryMainFrame());
+        }
+        return accepted ? CREST_OK : CREST_INVALID_STATE;
       });
   login.validating_save = false;
   if (status != CREST_OK) {
+    if (saves_address) sender->Notice("Crest couldn’t save this.", "confirmation");
     ClearLogin(sender, LoginLifecycle::kClear);
     return status;
   }
   PresentLogin(sender, *page, login.frame, core_->ReportLogin(
       login.handle, LoginContext(page->id(), login.frame, false), {}));
+  if (saves_address) sender->Notice("Address saved", "confirmation");
   return status;
 }
 

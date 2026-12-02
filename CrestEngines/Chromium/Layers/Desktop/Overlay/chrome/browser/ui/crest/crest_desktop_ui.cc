@@ -1667,6 +1667,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     if (DesktopFrame* frame = host.FrameFor(Window())) {
       hello.Set("passwordManagement", frame->kind() == WindowKind::kBrowser && host.LoginManagementEnabled());
       hello.Set("passwordFiles", frame->kind() == WindowKind::kBrowser && host.LoginFilesEnabled());
+      hello.Set("addresses", frame->kind() == WindowKind::kBrowser && host.AddressesEnabled());
       hello.Set("frame", frame->State());
       hello.Set("launch", frame->launches());
       hello.Set("defersBrowser", frame->defers_browser());
@@ -1784,6 +1785,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "answerLogin") {
     return host.AnswerLogin(this, StringAt(arguments, 2));
   }
+  if (op == "manageAddresses") return host.ManageAddresses(this);
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
   if (op == "inspectorSurface") return Text(host.InspectorSurface(this, StringAt(arguments, 2)));
   if (op == "sidePanelForPage") {

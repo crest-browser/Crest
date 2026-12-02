@@ -59,6 +59,7 @@ interface HelloPayload {
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;
     readonly passwordFiles?: boolean;
+    readonly addresses?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -121,6 +122,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Redacted login prompts for this window. */
     private passwordManagementAvailable = false;
     private passwordFilesAvailable = false;
+    private addressesAvailable = false;
+
+    /** Whether the host can open the protected Addresses editor in this window. */
+    public get supportsAddresses(): boolean {
+        return this.addressesAvailable;
+    }
 
     /** Whether this isolated native host can open password management. */
     public get supportsPasswordManagement(): boolean {
@@ -264,6 +271,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
         this.passwordManagementAvailable = payload.passwordManagement === true;
         this.passwordFilesAvailable = payload.passwordFiles === true;
+        this.addressesAvailable = payload.addresses === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -447,6 +455,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Chooses a redacted offer by handle, or dismisses it. */
     public async answerLogin(choice: string | null): Promise<boolean> {
         const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Addresses page without exchanging any address fields. */
+    public async manageAddresses(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.manageAddresses);
         return ReplyStatus.from(reply.status).isOk;
     }
 

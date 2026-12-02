@@ -20,6 +20,7 @@ export class ShellRequest {
     public static readonly showReaderMode = new ShellRequest("showReaderMode");
     public static readonly hideReaderMode = new ShellRequest("hideReaderMode");
     public static readonly answerLogin = new ShellRequest("answerLogin");
+    public static readonly manageAddresses = new ShellRequest("manageAddresses");
     public static readonly listPasswords = new ShellRequest("listPasswords");
     public static readonly managePasswords = new ShellRequest("managePasswords");
     public static readonly importPasswords = new ShellRequest("importPasswords");
@@ -93,6 +94,7 @@ export class ShellRequest {
         ShellRequest.showReaderMode,
         ShellRequest.hideReaderMode,
         ShellRequest.answerLogin,
+        ShellRequest.manageAddresses,
         ShellRequest.listPasswords,
         ShellRequest.managePasswords,
         ShellRequest.importPasswords,

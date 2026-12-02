@@ -81,6 +81,16 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_import_compare_v1"));
   core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
+  core->login_open_with_addresses_ = reinterpret_cast<decltype(core->login_open_with_addresses_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v2"));
+  core->login_choose_with_addresses_ = reinterpret_cast<decltype(core->login_choose_with_addresses_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v5"));
+  core->address_list_ = reinterpret_cast<decltype(core->address_list_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_addresses_list_v1"));
+  core->address_save_ = reinterpret_cast<decltype(core->address_save_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_address_save_v1"));
+  core->address_delete_ = reinterpret_cast<decltype(core->address_delete_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_address_delete_v1"));
   core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v2"));
   core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
@@ -194,7 +204,8 @@ uint64_t CoreLibrary::OpenLogin(uint64_t app,
   }
   const std::string path = profile.AsUTF8Unsafe();
   uint64_t login = 0;
-  return login_open_(app, window.data(),
+  const auto open = HasAddresses() ? login_open_with_addresses_ : login_open_;
+  return open(app, window.data(),
                      reinterpret_cast<const uint8_t*>(path.data()), path.size(),
                      &login) == CREST_OK
              ? login
@@ -215,9 +226,32 @@ crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
                                        const engine::Bytes& context,
                                        const engine::Guid& choice,
                                        void* sink_context,
-                                       LoginFillSink sink) {
+                                       LoginFillSink sink,
+                                       AddressFillSink address_sink) {
+  if (HasAddresses()) {
+    return login_choose_with_addresses_(login, context.data(), context.size(),
+                                        choice.data(), sink_context, sink, address_sink);
+  }
   return login_choose_(login, context.data(), context.size(), choice.data(),
                        sink_context, sink);
+}
+
+bool CoreLibrary::HasAddresses() const {
+  return login_open_with_addresses_ && login_choose_with_addresses_ &&
+         address_list_ && address_save_ && address_delete_;
+}
+
+crest_status_t CoreLibrary::ListAddresses(uint64_t login, std::string_view search,
+                                         void* target, GeneratedPasswordSink receive) {
+  return address_list_(login, reinterpret_cast<const uint8_t*>(search.data()), search.size(), target, receive);
+}
+
+crest_status_t CoreLibrary::SaveAddress(uint64_t login, int64_t revision, std::string_view record) {
+  return address_save_(login, revision, reinterpret_cast<const uint8_t*>(record.data()), record.size());
+}
+
+crest_status_t CoreLibrary::DeleteAddress(uint64_t login, const engine::Guid& id, int64_t revision) {
+  return address_delete_(login, id.data(), revision);
 }
 
 void CoreLibrary::ConfirmLoginFill(uint64_t login,

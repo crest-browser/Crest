@@ -37,6 +37,8 @@ using LoginFillSink = crest_status_t(CREST_CALL*)(
     const uint8_t*, int64_t, int32_t);
 
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
+using AddressFillSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t);
 
 using LoginRecordSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
@@ -81,7 +83,13 @@ class CoreLibrary {
                             const engine::Bytes& context,
                             const engine::Guid& choice,
                             void* sink_context,
-                            LoginFillSink sink);
+                            LoginFillSink sink,
+                            AddressFillSink address_sink);
+  bool HasAddresses() const;
+  crest_status_t ListAddresses(uint64_t login, std::string_view search,
+                               void* target, GeneratedPasswordSink receive);
+  crest_status_t SaveAddress(uint64_t login, int64_t revision, std::string_view record);
+  crest_status_t DeleteAddress(uint64_t login, const engine::Guid& id, int64_t revision);
   void ConfirmLoginFill(uint64_t login,
                         const engine::Bytes& context,
                         const LoginFillRevision& version);
@@ -162,6 +170,13 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* bridge_source_)(const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_open_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
+  decltype(login_open_) login_open_with_addresses_ = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_addresses_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink, AddressFillSink) = nullptr;
+  crest_status_t(CREST_CALL* address_list_)(
+      uint64_t, const uint8_t*, size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* address_save_)(uint64_t, int64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* address_delete_)(uint64_t, const uint8_t*, int64_t) = nullptr;
   crest_status_t(CREST_CALL* login_report_)(uint64_t, const uint8_t*, size_t,
                                            const uint8_t*, size_t,
                                            crest_buffer_t*) = nullptr;

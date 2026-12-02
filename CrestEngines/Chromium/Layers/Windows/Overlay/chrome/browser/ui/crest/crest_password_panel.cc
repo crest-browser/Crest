@@ -5,6 +5,7 @@
 #include <windows.security.credentials.ui.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <memory>
@@ -16,6 +17,8 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
@@ -26,17 +29,23 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "base/timer/timer.h"
+#include "base/values.h"
+#include "base/uuid.h"
 #include "base/win/core_winrt_util.h"
 #include "base/win/hstring_reference.h"
 #include "base/win/post_async_results.h"
 #include "crypto/hmac.h"
+#include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "ui/base/ime/text_input_type.h"
+#include "ui/base/models/simple_combobox_model.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/controls/textarea/textarea.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/win/hwnd_util.h"
@@ -841,6 +850,292 @@ class PasswordPanel final : public views::DialogDelegate,
   base::WeakPtrFactory<PasswordPanel> weak_{this};
 };
 
+// Native counterpart of BrowserAddressSettingsPane and BrowserAddressEditor.
+// The list, search and editor share the parent Settings window's session.
+class AddressPanel final : public views::DialogDelegate,
+                           public views::WidgetObserver,
+                           public views::TextfieldController {
+ public:
+  AddressPanel(CoreLibrary* core, LoginSessionLookup session)
+      : core_(core), session_(std::move(session)), country_model_({}) {
+    SetTitle(u"Addresses");
+    SetModalType(ui::mojom::ModalType::kWindow);
+    set_use_custom_frame(false);
+    SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel));
+    SetButtonLabel(ui::mojom::DialogButton::kCancel, u"Close");
+
+    auto contents = std::make_unique<views::View>();
+    Stack(contents.get(), 16);
+    contents->SetPreferredSize(gfx::Size(480, 550));
+    status_ = contents->AddChildView(std::make_unique<views::Label>());
+    status_->SetMultiLine(true);
+    status_->SetVisible(false);
+
+    list_ = contents->AddChildView(std::make_unique<views::View>());
+    Stack(list_);
+    list_->AddChildView(std::make_unique<views::Label>(u"Shared with all Spaces."));
+    search_ = Field(list_, u"Search addresses");
+    search_->SetPlaceholderText(u"Search addresses");
+    search_->SetController(this);
+    rows_ = list_->AddChildView(std::make_unique<views::ScrollView>());
+    rows_->ClipHeightTo(0, 358);
+    Button(list_, u"Add Address", base::BindRepeating(&AddressPanel::Add, base::Unretained(this)));
+
+    editor_ = contents->AddChildView(std::make_unique<views::View>());
+    Stack(editor_);
+    auto* scroll = editor_->AddChildView(std::make_unique<views::ScrollView>());
+    scroll->ClipHeightTo(0, 440);
+    auto form = std::make_unique<views::View>();
+    Stack(form.get());
+    AddField(form.get(), "label", u"Label");
+    fields_.back().input->SetPlaceholderText(u"Home");
+    form->AddChildView(std::make_unique<views::Label>(u"Name"));
+    AddField(form.get(), "givenName", u"First name");
+    AddField(form.get(), "additionalName", u"Middle name");
+    AddField(form.get(), "familyName", u"Last name");
+    AddField(form.get(), "organization", u"Organisation");
+    form->AddChildView(std::make_unique<views::Label>(u"Address"));
+    street_[0] = Field(form.get(), u"Street");
+    street_[1] = Field(form.get(), u"Apartment, suite, etc.");
+    street_[2] = Field(form.get(), u"Additional street line");
+    street_[2]->SetVisible(false);
+    AddField(form.get(), "city", u"City");
+    AddField(form.get(), "region", u"State or region");
+    AddField(form.get(), "postalCode", u"Postal code");
+    form->AddChildView(std::make_unique<views::Label>(u"Country or region"));
+    country_ = form->AddChildView(std::make_unique<views::Combobox>(&country_model_));
+    country_->GetViewAccessibility().SetName(u"Country or region");
+    form->AddChildView(std::make_unique<views::Label>(u"Contact"));
+    AddField(form.get(), "phone", u"Phone");
+    AddField(form.get(), "email", u"Email");
+    scroll->SetContents(std::move(form));
+    auto* actions = editor_->AddChildView(std::make_unique<views::View>());
+    actions->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
+    remove_ = Button(actions, u"Delete Address…",
+                     base::BindRepeating(&AddressPanel::ConfirmDelete, base::Unretained(this)));
+    Button(actions, u"Cancel", base::BindRepeating(&AddressPanel::ShowList, base::Unretained(this)));
+    save_ = Button(actions, u"Save", base::BindRepeating(&AddressPanel::Save, base::Unretained(this)));
+    editor_->SetVisible(false);
+    SetContentsView(std::move(contents));
+  }
+
+  void Show(views::Widget* parent) {
+    widget_ = std::make_unique<views::Widget>();
+    auto params = GetDialogWidgetInitParams(this, nullptr, parent->GetNativeView(), {});
+    params.ownership = views::Widget::InitParams::CLIENT_OWNS_WIDGET;
+    params.native_widget = new views::DesktopNativeWidgetAura(widget_.get());
+    widget_->Init(std::move(params));
+    widget_->AddObserver(this);
+    const HWND window = views::HWNDForWidget(widget_.get());
+    if (window) ::SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE);
+    widget_->Show();
+    Refresh();
+  }
+
+  void WidgetIsZombie(views::Widget* widget) override {
+    widget->RemoveObserver(this);
+    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE, this);
+  }
+
+  void ContentsChanged(views::Textfield* sender, const std::u16string& text) override {
+    Refresh();
+  }
+
+ private:
+  struct AddressField {
+    const char* name;
+    raw_ptr<views::Textfield> input;
+  };
+
+  static void Stack(views::View* view, int inset = 0) {
+    view->SetLayoutManager(std::make_unique<views::BoxLayout>(
+        views::BoxLayout::Orientation::kVertical, gfx::Insets(inset), 8));
+  }
+
+  static views::Textfield* Field(views::View* parent, std::u16string_view label) {
+    auto title = std::make_unique<views::Label>(label);
+    title->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    parent->AddChildView(std::move(title));
+    auto* field = parent->AddChildView(std::make_unique<views::Textfield>());
+    field->GetViewAccessibility().SetName(std::u16string(label));
+    return field;
+  }
+
+  static views::MdTextButton* Button(views::View* parent, std::u16string_view title,
+                                     base::RepeatingClosure action) {
+    return parent->AddChildView(std::make_unique<views::MdTextButton>(std::move(action), std::u16string(title)));
+  }
+
+  void AddField(views::View* parent, const char* name, std::u16string_view label) {
+    fields_.push_back({name, Field(parent, label)});
+  }
+
+  void Status(std::u16string_view message) {
+    status_->SetText(message);
+    status_->SetVisible(!message.empty());
+  }
+
+  void Refresh() {
+    std::optional<base::DictValue> response;
+    const uint64_t login = session_.Run();
+    if (login) {
+      core_->ListAddresses(login, base::UTF16ToUTF8(search_->GetText()), &response,
+          [](void* target, const uint8_t* bytes, size_t length) -> crest_status_t {
+            auto& result = *static_cast<std::optional<base::DictValue>*>(target);
+            result = base::JSONReader::ReadDict(Bytes(bytes, length), base::JSON_PARSE_RFC);
+            return result ? CREST_OK : CREST_INTERNAL_ERROR;
+          });
+    }
+    auto contents = std::make_unique<views::View>();
+    Stack(contents.get());
+    Status(response ? u"" : u"Crest couldn’t read your addresses.");
+    if (response) {
+      ReadCountries(*response);
+      if (const auto* records = response->FindList("rows")) {
+        if (records->empty() && !search_->GetText().empty())
+          contents->AddChildView(std::make_unique<views::Label>(u"No matches"));
+        for (const auto& value : *records) {
+          const auto* item = value.GetIfDict();
+          if (!item) continue;
+          const auto* address = item->FindDict("record");
+          const auto* revision = item->FindString("revision");
+          const auto* title = item->FindString("title");
+          const auto* detail = item->FindString("detail");
+          int64_t version;
+          if (!address || !revision || !title || !detail || !base::StringToInt64(*revision, &version)) continue;
+          Button(contents.get(), base::UTF8ToUTF16(title->empty() ? "Address" : *title),
+                 base::BindRepeating(&AddressPanel::Edit, base::Unretained(this), address->Clone(), version));
+          if (!detail->empty()) contents->AddChildView(std::make_unique<views::Label>(base::UTF8ToUTF16(*detail)));
+        }
+      }
+    }
+    rows_->SetContents(std::move(contents));
+  }
+
+  void ReadCountries(const base::DictValue& response) {
+    if (!country_codes_.empty()) return;
+    country_codes_.push_back("");
+    std::vector<ui::SimpleComboboxModel::Item> choices;
+    choices.emplace_back(u"None");
+    if (const auto* countries = response.FindList("countries")) {
+      for (const auto& value : *countries) {
+        const auto* country = value.GetIfDict();
+        const auto* code = country ? country->FindString("code") : nullptr;
+        const auto* name = country ? country->FindString("name") : nullptr;
+        if (!code || !name) continue;
+        country_codes_.push_back(*code);
+        choices.emplace_back(base::UTF8ToUTF16(*name));
+      }
+    }
+    country_model_.UpdateItemList(std::move(choices));
+    if (const auto* code = response.FindString("defaultCountry")) default_country_ = *code;
+  }
+
+  void Add() {
+    Edit(base::DictValue().Set("id", base::Uuid::GenerateRandomV4().AsLowercaseString())
+                          .Set("country", default_country_), 0);
+  }
+
+  void Edit(const base::DictValue& record, int64_t revision) {
+    if (!GetWidget()->IsActive()) return;
+    const auto* id = record.FindString("id");
+    if (!id) return;
+    id_ = *id;
+    revision_ = revision;
+    const auto* label = record.FindString("label");
+    SetTitle(revision == 0 ? u"New Address" : label && !label->empty() ? base::UTF8ToUTF16(*label) : u"Address");
+    for (const auto& field : fields_) {
+      const auto* text = record.FindString(field.name);
+      field.input->SetText(text ? base::UTF8ToUTF16(*text) : u"");
+    }
+    const auto* lines = record.FindList("streetLines");
+    for (size_t index = 0; index < street_.size(); ++index) {
+      const auto* text = lines && index < lines->size() ? (*lines)[index].GetIfString() : nullptr;
+      street_[index]->SetText(text ? base::UTF8ToUTF16(*text) : u"");
+    }
+    street_[2]->SetVisible(!street_[2]->GetText().empty());
+    const auto* country = record.FindString("country");
+    auto found = country ? std::ranges::find(country_codes_, *country) : country_codes_.end();
+    if (!country_codes_.empty())
+      country_->SetSelectedIndex(found != country_codes_.end() ? found - country_codes_.begin() : 0);
+    confirming_ = false;
+    Status(u"");
+    list_->SetVisible(false);
+    editor_->SetVisible(true);
+    remove_->SetVisible(revision > 0);
+    remove_->SetText(u"Delete Address…");
+    save_->SetVisible(true);
+    fields_.front().input->RequestFocus();
+  }
+
+  void Save() {
+    if (!GetWidget()->IsActive()) return;
+    const uint64_t login = session_.Run();
+    if (!login) return;
+    base::DictValue record;
+    record.Set("id", id_);
+    for (const auto& field : fields_) record.Set(field.name, base::UTF16ToUTF8(field.input->GetText()));
+    base::ListValue lines;
+    for (const auto& input : street_) lines.Append(base::UTF16ToUTF8(input->GetText()));
+    record.Set("streetLines", std::move(lines));
+    const size_t selected = country_->GetSelectedIndex().value_or(0);
+    record.Set("country", selected < country_codes_.size() ? country_codes_[selected] : "");
+    auto json = base::WriteJson(record);
+    const auto status = json ? core_->SaveAddress(login, revision_, *json) : CREST_INTERNAL_ERROR;
+    if (json) ::SecureZeroMemory(json->data(), json->size());
+    if (status == CREST_OK) ShowList(); else Status(u"Crest couldn’t save that address.");
+  }
+
+  void ConfirmDelete() {
+    if (!GetWidget()->IsActive()) return;
+    if (!confirming_) {
+      confirming_ = true;
+      Status(u"Delete Address?");
+      remove_->SetText(u"Delete");
+      save_->SetVisible(false);
+      return;
+    }
+    const uint64_t login = session_.Run();
+    const auto id = ParseGuid(id_);
+    if (login && id && core_->DeleteAddress(login, *id, revision_) == CREST_OK) {
+      ShowList();
+    } else {
+      Status(u"Crest couldn’t save that address.");
+    }
+  }
+
+  void ShowList() {
+    for (const auto& field : fields_) field.input->SetText(u"");
+    for (const auto& input : street_) input->SetText(u"");
+    editor_->SetVisible(false);
+    list_->SetVisible(true);
+    SetTitle(u"Addresses");
+    Refresh();
+    search_->RequestFocus();
+  }
+
+  const raw_ptr<CoreLibrary> core_;
+  LoginSessionLookup session_;
+  ui::SimpleComboboxModel country_model_;
+  std::vector<std::string> country_codes_;
+  std::string default_country_;
+  std::vector<AddressField> fields_;
+  std::array<raw_ptr<views::Textfield>, 3> street_;
+  raw_ptr<views::View> list_ = nullptr;
+  raw_ptr<views::View> editor_ = nullptr;
+  raw_ptr<views::ScrollView> rows_ = nullptr;
+  raw_ptr<views::Textfield> search_ = nullptr;
+  raw_ptr<views::Combobox> country_ = nullptr;
+  raw_ptr<views::Label> status_ = nullptr;
+  raw_ptr<views::MdTextButton> remove_ = nullptr;
+  raw_ptr<views::MdTextButton> save_ = nullptr;
+  std::string id_;
+  int64_t revision_ = 0;
+  bool confirming_ = false;
+  std::unique_ptr<views::Widget> widget_;
+};
+
 }  // namespace
 
 void ShowPasswordPanel(views::Widget* parent,
@@ -853,6 +1148,10 @@ void ShowPasswordPanel(views::Widget* parent,
   auto* panel = new PasswordPanel(core, std::move(session), action,
                                   std::move(selection), std::move(done));
   panel->Show(parent);
+}
+
+void ShowAddressPanel(views::Widget* parent, CoreLibrary* core, LoginSessionLookup session) {
+  (new AddressPanel(core, std::move(session)))->Show(parent);
 }
 
 base::ScopedClosureRunner ShowImportPasswordComparison(

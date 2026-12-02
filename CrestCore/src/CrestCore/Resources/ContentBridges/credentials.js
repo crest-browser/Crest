@@ -442,6 +442,37 @@
       return allowsVisibleLogin() && !hasVisiblePasswordField();
     },
 
+    // The host addresses the active document and the core selects one section
+    // from this reading. Recheck its controls before disclosing each value.
+    fillVisibleAddress(formID, readingID, focusedIndex, entries) {
+      if (!allowsVisibleLogin() || offeredForm !== formID || trackedField?.readingID !== readingID) return false;
+      const original = readings.get(readingID)?.fields;
+      const currentField = (index) => {
+        const input = inputAt(formID, readingID, index);
+        if (!input || !isReadable(input) || isPassword(input) || !isVisible(input)
+            || !input.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
+        const current = describe(input, index);
+        const previous = original?.[index];
+        if (!previous || !["type", "autocomplete", "name", "id", "label", "placeholder", "maxLength", "inputMode"]
+            .every((key) => current[key] === previous[key])) return null;
+        if (JSON.stringify(current.options) !== JSON.stringify(previous.options)) return null;
+        return input;
+      };
+      const focused = currentField(focusedIndex);
+      if (!focused || focused !== trackedField.input.deref() || focused.getRootNode().activeElement !== focused) return false;
+      const targets = entries.map(({ field, value }) => ({ field, value, input: currentField(field) }));
+      if (!targets.length || targets.some(({ input }) => !input)) return false;
+      for (const { field, input, value } of targets) {
+        if (currentField(focusedIndex) !== focused || focused.getRootNode().activeElement !== focused
+            || currentField(field) !== input) return false;
+        setInputValue(input, value);
+        enteredValues.delete(input);
+      }
+      heldForm = null;
+      offeredForm = null;
+      return true;
+    },
+
     // A desktop login offer names the exact reading of the visible sign-in
     // form. The native host addresses this document, and only the bridge can
     // still resolve these fields after the person chooses an account.

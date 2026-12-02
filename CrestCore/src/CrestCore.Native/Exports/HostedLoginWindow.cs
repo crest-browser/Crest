@@ -11,13 +11,14 @@ namespace CrestCore.Native;
 internal sealed record HostedLoginChoice(Guid Handle, string Label, string? Detail);
 internal sealed record HostedLoginOffer(string Title, string Origin, LoginFieldRect? Field,
     IReadOnlyList<HostedLoginChoice> Choices, string? DismissLabel, HostedLoginChoice? NotNow = null,
-    HostedLoginChoice? Never = null, HostedLoginChoice? Reoffer = null);
+    HostedLoginChoice? Never = null, HostedLoginChoice? Reoffer = null, bool IsAddress = false, string? Footnote = null);
 
 #endregion
 
 /// Owns the observations needed to recheck the current redacted prompt when the
 /// native window answers it. Only a report being processed may contain values.
-internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session, LoginManagement management) : IDisposable {
+internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session, LoginManagement management,
+    HostedAddressSession? addresses) : IDisposable {
     #region Variables
 
     private Observation? fill;
@@ -25,6 +26,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     private bool answerChangedOffer;
 
     internal LoginManagement Management { get; } = management;
+    internal HostedAddressSession? Addresses { get; } = addresses;
     internal Guid WindowId { get; } = windowId;
     internal HostedLoginOffer? Offer { get; private set; }
     internal ulong OfferRevision { get; private set; }
@@ -37,7 +39,8 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     internal bool Recheck(LoginPageContext context) {
         Key = "";
-        if (session.IsCurrent(context)) return TakeAnswerChange();
+        if (session.IsCurrent(context) && (Offer?.IsAddress != true || Addresses?.IsCurrent(context) == true))
+            return TakeAnswerChange();
         Clear();
         return true;
     }
@@ -61,6 +64,7 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if (report.EventName == "key" && report.Key == "dismiss" && report.IsTrusted
             && fill is { } old && old.Matches(context) && old.Target?.FormId == report.FormId) {
             session.DismissFill();
+            Addresses?.DismissFill();
             fill = null;
             Offer = null;
             return true;
@@ -75,7 +79,9 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         context = context with { HasTrustedInput = report.IsTrusted && context.HasTrustedInput };
         if ((facts.Event == CredentialCaptureEvent.Submit || facts.Event == CredentialCaptureEvent.Username)
             && report.Target is { } submitted) {
-            if (report.Capture(session, context, submitted, facts) != LoginVaultStatus.Success) return false;
+            bool loginCaptured = report.Capture(session, context, submitted, facts) == LoginVaultStatus.Success;
+            if (Addresses?.Capture(context, facts, report) == true) return OfferAddressSave(context, facts);
+            if (!loginCaptured) return false;
             ForgetOffers();
             return true;
         }
@@ -88,9 +94,17 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         if (save is not null) return false;
         bool hadFill = fill is not null;
         session.DismissFill();
+        Addresses?.DismissFill();
         ForgetOffers();
-        if (report.FieldRect is not { } rect || session.OfferFill(context, target, facts, out var accounts) != LoginVaultStatus.Success
-            || accounts is null) return hadFill;
+        if (report.FieldRect is not { } rect) return hadFill;
+        if (session.OfferFill(context, target, facts, out var accounts) != LoginVaultStatus.Success || accounts is null) {
+            if (Addresses?.OfferFill(context, target, facts) is not { Count: > 0 } choices) return hadFill;
+            fill = new(context.PageId, context.Frame.Id, facts, target);
+            Offer = new("Addresses", facts.TopLevelOrigin.Spelling, rect,
+                choices.Select(choice => new HostedLoginChoice(choice.Handle, choice.Label, null)).ToArray(), null, IsAddress: true);
+            OfferRevision++;
+            return true;
+        }
         fill = new(context.PageId, context.Frame.Id, facts, target);
         string title = accounts.FillsCode ? "Crest one-time codes"
             : accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
@@ -107,11 +121,23 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
             return true;
         }
         if (session.OfferSave(context, facts, out var account) != LoginVaultStatus.Success || account is null) {
+            if (!session.HasSaveOffer && OfferAddressSave(context, facts)) return true;
+            if (Offer?.IsAddress == true && Addresses?.IsCurrent(context) == true) return false;
             if (save is null || session.HasSaveOffer) return false;
             ForgetOffers();
             return true;
         }
         PresentSave(context, facts, account);
+        return true;
+    }
+
+    private bool OfferAddressSave(LoginPageContext context, CredentialFormFacts facts) {
+        if (Addresses?.SaveOffer(context) is not { } handle || Offer?.Choices.FirstOrDefault()?.Handle == handle) return false;
+        fill = null;
+        save = new(context.PageId, context.Frame.Id, facts, null);
+        Offer = new("Save address?", facts.TopLevelOrigin.Spelling, null, [new(handle, "Save", null)],
+            DismissLabel: null, NotNow: new(Guid.NewGuid(), "Not Now", null), IsAddress: true, Footnote: "Shared with all Spaces");
+        OfferRevision++;
         return true;
     }
 
@@ -135,12 +161,19 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     #region Actions - Answering
 
-    internal LoginVaultStatus Choose(LoginPageContext context, Guid handle, LoginFillSink sink) {
+    internal LoginVaultStatus Choose(LoginPageContext context, Guid handle, LoginFillSink sink, AddressFillSink? addressSink) {
         if (Offer is not { } shown || !context.HasTrustedInput) return LoginVaultStatus.StaleRevision;
         answerChangedOffer = true;
         var currentFill = fill;
         var currentSave = save;
         ForgetOffers();
+        if (shown.IsAddress && Addresses is { } addresses) {
+            if (currentFill?.Matches(context) == true && addressSink is not null) return addresses.Fill(context, handle, addressSink);
+            if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } address)
+                return LoginVaultStatus.StaleRevision;
+            return shown.NotNow?.Handle == handle ? addresses.Save(context, address.Handle, dismiss: true)
+                : addresses.Save(context, handle, dismiss: false);
+        }
         if (currentFill is { Target: { } target } && currentFill.Matches(context))
             return session.Fill(context, target, currentFill.Facts, handle, sink);
         if (currentSave is null || !currentSave.Matches(context)) return LoginVaultStatus.StaleRevision;
@@ -168,17 +201,20 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
     internal void NavigationStarted() {
         answerChangedOffer = false;
         session.NavigationStarted();
+        Addresses?.DismissFill();
         ForgetOffers();
     }
 
     internal void Clear() {
         answerChangedOffer = false;
         session.Clear();
+        Addresses?.Clear();
         ForgetOffers();
     }
 
     public void Dispose() {
         session.Dispose();
+        Addresses?.Clear();
         ForgetOffers();
     }
 

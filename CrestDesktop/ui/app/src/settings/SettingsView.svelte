@@ -7,6 +7,7 @@
     import { RovingFocus } from "../shell/RovingFocus";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { AddressSettingsModel } from "./AddressSettingsModel.svelte";
     import PasswordSettings from "./PasswordSettings.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsViewModel, type SettingsViewSource } from "./SettingsViewModel.svelte";
@@ -15,6 +16,7 @@
 
     let source: SettingsViewSource = $props();
     const model = untrack(() => new SettingsViewModel(source));
+    const addresses = untrack(() => new AddressSettingsModel(source.session));
 </script>
 
 {#snippet pageRow(destination: SettingsDestination)}
@@ -154,6 +156,23 @@
                 <div class="settings-scroll" {...model.pageScroll}>
                     {#if source.acceptsPasswordActions}
                         <PasswordSettings session={source.session} space={source.shownSpace.id} />
+                    {/if}
+                    {#if addresses.available}
+                        <div class="settings-column">
+                            <section class="settings-form" aria-label={addresses.title}>
+                                <div class="settings-row">
+                                    <button
+                                        class="sheet-button"
+                                        type="button"
+                                        disabled={!source.acceptsPasswordActions}
+                                        onclick={() => addresses.open()}
+                                    >
+                                        <SymbolIcon name={addresses.symbol} />{addresses.title}
+                                    </button>
+                                    <small>{addresses.caption}</small>
+                                </div>
+                            </section>
+                        </div>
                     {/if}
                 </div>
             {:else if model.destination && model.question}

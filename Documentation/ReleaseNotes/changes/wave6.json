@@ -11,6 +11,12 @@
       "category": "internal",
       "message": "Added one-time code setup, viewing, copying and form fill to the Windows development vault.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-development-vault-addresses",
+      "category": "internal",
+      "message": "The Windows development vault can save and fill addresses shared across Spaces.",
+      "platforms": ["windows"]
     }
   ]
 }
