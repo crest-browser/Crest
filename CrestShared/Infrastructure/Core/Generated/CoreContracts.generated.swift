@@ -95,6 +95,15 @@ extension BrowsingDataClearing {
     }
 }
 
+extension CanPreviewSpace {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed: true
+        default: false
+        }
+    }
+}
+
 extension CardDetails {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -4658,6 +4667,13 @@ struct CanChangeExtensions: Query, Equatable, Sendable {
 
     let spaceID: UUID
     let engine: EngineKind
+}
+
+struct CanPreviewSpace: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let workspaceID: UUID
+    let spaceID: UUID
 }
 
 struct CanReturnToSavedAddress: Query, Equatable, Sendable {

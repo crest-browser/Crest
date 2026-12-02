@@ -4,10 +4,9 @@ import SwiftUI
 /// sidebar row, pinned tile or folder, and where it sits, so the window can
 /// show its card beside the sidebar.
 ///
-/// It reports only while the window draws cards, the preference is on, the
-/// shell has a pointer and nothing is being dragged. The frame is measured
-/// only while the row is rested on, so a scrolling list measures nothing for
-/// the rows the pointer isn't on.
+/// It reports only for the current unlocked Space, while the window draws
+/// cards, the preference is on, the shell has a pointer and nothing is being
+/// dragged. The frame is measured only while the row is rested on.
 struct BrowserTabPreviewSource: ViewModifier {
     // MARK: - Variables
 
@@ -36,7 +35,7 @@ struct BrowserTabPreviewSource: ViewModifier {
     /// previewed.
     private var isRested: Bool {
         guard let preview, preview.isHosted, preview.isSidebarShown, let context, context.capabilities.supportsHover,
-            subject.isTurnedOn, !isDragging
+            subject.isTurnedOn, !isDragging, context.isCurrentAndUnlocked
         else { return false }
         return isPointerOver || isKeyboardFocused(in: context)
     }
