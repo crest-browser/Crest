@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "Crest opens each link you send it from another app, even when you open the same link twice in quick succession.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-external-app-prompt-after-reload",
+      "category": "fixed",
+      "message": "Links to other apps can show their confirmation prompt again after Crest reloads its interface.",
+      "platforms": ["windows"]
     }
   ]
 }

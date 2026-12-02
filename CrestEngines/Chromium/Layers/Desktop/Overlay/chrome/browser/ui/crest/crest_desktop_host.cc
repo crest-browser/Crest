@@ -1749,7 +1749,7 @@ void DesktopHost::RequestExternalApplication(
 
   auto* bridge = BridgeShowing(source);
   auto* page = EngineBinding::Get().PageFor(source);
-  if (!bridge || !page) return;
+  if (!bridge || !bridge->IsJavascriptAllowed() || !page) return;
   const auto pending = external_applications_.find(bridge);
   if (pending != external_applications_.end() && pending->second.page == page->key() &&
       pending->second.navigation == page->navigation_revision() &&
