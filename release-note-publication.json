@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "picture-in-picture-first-frame",
+    "development": "windows-single-download-destination",
     "nightly": "windows-camera-microphone-allow"
   }
 }
