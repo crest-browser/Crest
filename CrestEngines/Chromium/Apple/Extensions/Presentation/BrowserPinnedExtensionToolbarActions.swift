@@ -26,20 +26,28 @@ struct BrowserPinnedExtensionToolbarActions: View {
     var body: some View {
         // The first row that fits wins: every action, then one fewer beside
         // the overflow button, down to the overflow button alone.
+        let rows = (0...actions.count).reversed().map { count in
+            (count: count, view: row(showing: count))
+        }
         ViewThatFits(in: .horizontal) {
-            ForEach(Array(stride(from: actions.count, through: 0, by: -1)), id: \.self) { shown in
-                row(showing: shown)
+            // On macOS 15, SwiftUI can ask for these rows on its DisplayLink
+            // queue while measuring the page bar during a transition.
+            ForEach(rows, id: \.count) { @Sendable row in
+                row.view
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Pinned Extensions")
     }
 
+    // MARK: - Actions - Presentation
+
     private func row(showing shown: Int) -> some View {
         let (visible, overflow) = arrangement(showing: shown)
-        return HStack(spacing: Self.spacing) {
-            ForEach(visible) { action in
-                BrowserPinnedExtensionActionButton(
+        let buttons = visible.map { action in
+            (
+                id: action.id,
+                view: BrowserPinnedExtensionActionButton(
                     action: action,
                     perform: { anchor in
                         pendingRunID = nil
@@ -49,6 +57,11 @@ struct BrowserPinnedExtensionToolbarActions: View {
                     presentMenu: { presentMenu(action, $0) },
                     performsOnceAnchored: pendingRunID == action.id
                 )
+            )
+        }
+        return HStack(spacing: Self.spacing) {
+            ForEach(buttons, id: \.id) { @Sendable button in
+                button.view
             }
             if !overflow.isEmpty {
                 BrowserPinnedExtensionOverflowButton(
