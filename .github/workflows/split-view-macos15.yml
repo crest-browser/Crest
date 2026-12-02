@@ -1,0 +1,215 @@
+name: Split View on macOS 15
+
+# Branch-only reproduction harness for the macOS 15 Split View crash. It never
+# lands on main. It builds the WebKit review app from the pushed commit and
+# also takes the published 0.11.0 app, then drives each of them on GitHub's
+# macOS 15 runner, natively and under Rosetta. An injected driver
+# (.github/split-view-repro/driver.m) adds cards to splits, removes and
+# reorders them, drags dividers and resizes the window for several minutes.
+# Crash reports and the driver's log are uploaded.
+on:
+  push:
+    branches: ["1052-sv-ci-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: split-view-macos15-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the review app and the driver
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-apple-build
+
+      - name: Build the native core
+        run: CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py
+
+      - name: Build the review app
+        run: |
+          xcodebuild build \
+            -project Crest.xcodeproj \
+            -scheme CrestNativeCore \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/sv-derived-data" \
+            ONLY_ACTIVE_ARCH=NO \
+            CREST_NATIVE_CORE_BUNDLE_IDENTIFIER=com.pauldavis.crest.svrepro \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            DEVELOPMENT_TEAM= \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGN_ENTITLEMENTS= \
+            ENABLE_HARDENED_RUNTIME=NO
+          app="$RUNNER_TEMP/sv-derived-data/Build/Products/Debug/CrestNativeCore.app"
+          for arch in arm64 x86_64; do lipo "$app/Contents/MacOS/CrestNativeCore" -verify_arch "$arch"; done
+          mkdir -p "$RUNNER_TEMP/out"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/out/CrestReview.zip"
+
+      - name: Build the driver
+        run: |
+          clang -dynamiclib -fobjc-arc -framework AppKit -arch arm64 -arch x86_64 -mmacosx-version-min=15.0 \
+            -o "$RUNNER_TEMP/out/driver.dylib" .github/split-view-repro/driver.m
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sv-review-app
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+
+      - name: Remove generated build data
+        if: always()
+        run: find "$RUNNER_TEMP/sv-derived-data" -depth -delete 2>/dev/null || true
+
+  loop:
+    name: ${{ matrix.flavor }} on macOS 15 (${{ matrix.architecture }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [review, release-0.11.0]
+        architecture: [arm64, x86_64]
+    runs-on: blacksmith-6vcpu-macos-15
+    timeout-minutes: 30
+    env:
+      SECONDS_TO_RUN: "420"
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sv-review-app
+          path: ${{ runner.temp }}/in
+
+      - name: Prepare the copy
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sw_vers
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/copy"
+          if [[ "${{ matrix.flavor }}" == review ]]; then
+            ditto -x -k "$RUNNER_TEMP/in/CrestReview.zip" "$RUNNER_TEMP/copy"
+            app="$RUNNER_TEMP/copy/CrestNativeCore.app"
+            binary="$app/Contents/MacOS/CrestNativeCore"
+            codesign --force --deep --sign - "$app"
+          else
+            gh release download v0.11.0 --repo "${{ github.repository }}" --pattern 'Installer-Crest-0.11.0.dmg' \
+              --dir "$RUNNER_TEMP/dmg"
+            hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/dmg/Installer-Crest-0.11.0.dmg"
+            ditto "$RUNNER_TEMP/mnt/Crest.app" "$RUNNER_TEMP/copy/Crest.app"
+            hdiutil detach "$RUNNER_TEMP/mnt"
+            app="$RUNNER_TEMP/copy/Crest.app"
+            binary="$app/Contents/MacOS/Chromium"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrelease" "$app/Contents/Info.plist"
+            # The outer binary only, so the driver loads; the engine keeps its own signature.
+            codesign --force --sign - "$binary"
+            codesign --force --sign - "$app"
+          fi
+          xattr -cr "$app"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          echo "BINARY=$binary" >> "$GITHUB_ENV"
+          echo "PROCESS=$(basename "$binary")" >> "$GITHUB_ENV"
+          defaults write com.pauldavis.crest.isolated.svrepro crest.onboarding.completed -bool YES
+
+      - name: Drive Split View
+        shell: bash
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/out"
+          extra=()
+          if [[ "$PROCESS" == Chromium ]]; then
+            extra=(--user-data-dir="$RUNNER_TEMP/userdata" --use-mock-keychain --no-first-run)
+          fi
+          touch "$out/.start"
+          variables=(
+            DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/in/driver.dylib"
+            SPLIT_DRIVER_LOG="$out/driver.log"
+            SPLIT_DRIVER_SECONDS="$SECONDS_TO_RUN"
+            SPLIT_DRIVER_SEED="${{ github.run_attempt }}${{ strategy.job-index }}"
+            CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=svrepro
+            CREST_USE_IN_MEMORY_CREDENTIALS=1 CREST_SHOWCASE_SESSION=1
+          )
+          # Straight from this shell first; if the app can't reach the window server from here, through
+          # LaunchServices as the macOS 15 smoke launches it.
+          arch_flags=()
+          for variable in "${variables[@]}"; do arch_flags+=(-e "$variable"); done
+          arch -arch "${{ matrix.architecture }}" "${arch_flags[@]}" \
+            "$BINARY" "${extra[@]}" -ApplePersistenceIgnoreState YES > "$out/stdout.txt" 2>&1 &
+          pid=$!
+          for _ in $(seq 45); do grep -q ' window ' "$out/driver.log" 2>/dev/null && break; sleep 1; done
+          if ! grep -q ' window ' "$out/driver.log" 2>/dev/null; then
+            echo "::warning::no window from a direct launch; launching through LaunchServices"
+            kill "$pid" 2>/dev/null || true
+            sleep 3
+            open_flags=()
+            for variable in "${variables[@]}"; do open_flags+=(--env "$variable"); done
+            open -n --arch "${{ matrix.architecture }}" --stdout "$out/stdout-open.txt" --stderr "$out/stderr-open.txt" \
+              "${open_flags[@]}" "$APP" --args "${extra[@]}" -ApplePersistenceIgnoreState YES
+            for _ in $(seq 30); do pid=$(pgrep -f "$BINARY" | head -1 || true); [[ -n "$pid" ]] && break; sleep 1; done
+          fi
+          echo "pid $pid"
+          deadline=$((SECONDS + SECONDS_TO_RUN + 180))
+          status=alive
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$pid" 2>/dev/null; then status=exited; break; fi
+            if grep -q FINISHED "$out/driver.log" 2>/dev/null; then status=finished; break; fi
+            sleep 5
+          done
+          screencapture -x "$out/screen.png" || true
+          ps -o pid,stat,etime,command -p "$pid" || true
+          echo "status: $status"
+          tail -40 "$out/driver.log" || true
+          file "$BINARY" > "$out/architecture.txt" 2>&1 || true
+          ps -o pid,command -p "$pid" >> "$out/architecture.txt" 2>&1 || true
+          vmmap --summary "$pid" 2>/dev/null | grep -i -m3 'arch\|translated' >> "$out/architecture.txt" || true
+          kill "$pid" 2>/dev/null || true
+          sleep 20
+          find ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports -name "*$PROCESS*" -newer "$out/.start" \
+            -exec cp {} "$out/" \; 2>/dev/null || true
+          log show --style compact --last 15m \
+            --predicate "process == \"$PROCESS\" AND (eventMessage CONTAINS[c] \"executor\" OR eventMessage CONTAINS[c] \"isolat\" OR messageType == fault)" \
+            > "$out/system-log.txt" 2>&1 || true
+          ls -la "$out"
+          if ls "$out"/*.ips >/dev/null 2>&1; then
+            for report in "$out"/*.ips; do
+              echo "::group::$report"
+              python3 - "$report" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read()
+          header, _, body = text.partition("\n")
+          report = json.loads(body)
+          print(report.get("exception"), report.get("termination", {}).get("indicator"))
+          images = report.get("usedImages", [])
+          for index, thread in enumerate(report.get("threads", [])):
+              if not thread.get("triggered"):
+                  continue
+              print("crashed thread", index, thread.get("queue"), thread.get("name"))
+              for frame in thread.get("frames", [])[:40]:
+                  image = images[frame["imageIndex"]].get("name", "?") if frame.get("imageIndex") is not None else "?"
+                  print(f"  {image:32} {frame.get('symbol', hex(frame.get('imageOffset', 0)))} +{frame.get('symbolLocation', 0)}")
+          PY
+              echo "::endgroup::"
+            done
+            echo "::error::$PROCESS crashed"
+            exit 1
+          fi
+          if [[ "$status" != finished ]]; then
+            echo "::error::the driver did not finish ($status)"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sv-${{ matrix.flavor }}-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
