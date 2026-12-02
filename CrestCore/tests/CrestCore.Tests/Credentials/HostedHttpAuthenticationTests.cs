@@ -22,6 +22,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
 
         Assert.NotNull(authentication.Begin(challenge, retry: true, NoHttpCredential));
+        authentication.Submit(context.PageId, "Fixture user", "unsaved-fixture-password"u8, save: false);
+        authentication.Finish(context.PageId, succeeded: true);
+        Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
+
+        Assert.NotNull(authentication.Begin(challenge, retry: true, NoHttpCredential));
         authentication.Submit(context.PageId, "Fixture user", "accepted-fixture-password"u8, save: true);
         authentication.Finish(context.PageId, succeeded: true);
         var entry = Assert.Single(host.Profile.Vault.Inventory([host.Space]).Entries);

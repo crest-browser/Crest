@@ -15,13 +15,12 @@ public sealed partial class CrestApp {
     internal (LoginPageSession Page, LoginManagement Management, HostedAddressSession Addresses, HostedCardSession Cards,
         HostedHttpAuthentication HttpAuthentication)
         OpenHostedLogins(
-        Guid windowId, string profileRoot, bool nativeHttpAuthentication = false) {
+        Guid windowId, string profileRoot) {
         lock (Gate) {
             var vault = new LoginVault(profileRoot, OperatingSystem.IsWindows()
                 ? new WindowsLoginVaultProtection() : new UnavailableLoginVaultProtection());
             access.RequireNativeVerification();
             HasNativeLoginTestSession = true;
-            prompts.UsesNativeHttpAuthentication |= nativeHttpAuthentication;
             var management = new LoginManagement(this, vault, windowId);
             return (new(this, vault, windowId), management, new(this, vault, windowId, management),
                 new(this, vault, windowId, management), new(this, vault, windowId));

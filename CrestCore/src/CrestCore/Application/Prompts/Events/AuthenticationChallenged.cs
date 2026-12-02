@@ -9,10 +9,6 @@ public sealed record AuthenticationChallenged(Guid PromptId, Guid PageId, Authen
 
     internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         var decline = new SettleAuthentication(PromptId, Credential: null);
-        if (prompts.UsesNativeHttpAuthentication) {
-            issue(engine, decline);
-            return;
-        }
         if (prompts.Raised(engine, PromptId, PageId, Question, decline, issue, SignIn))
             changes.Publish(new AuthenticationAsked(PromptId, PageId, Question));
     }

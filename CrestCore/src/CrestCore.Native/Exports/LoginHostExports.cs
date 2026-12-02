@@ -44,10 +44,10 @@ public static unsafe partial class Exports {
 
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v4", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginOpenWithHttpAuthentication(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>
-        OpenHostedLogin(app, window, root, rootLength, handle, addresses: true, cards: true, nativeHttpAuthentication: true);
+        OpenHostedLogin(app, window, root, rootLength, handle, addresses: true, cards: true);
 
     private static int OpenHostedLogin(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle,
-        bool addresses, bool cards, bool nativeHttpAuthentication = false) {
+        bool addresses, bool cards) {
         if (handle == null) return CoreStatus.InvalidArgument;
         *handle = 0;
         if (!OperatingSystem.IsWindows() || window == null || root == null || rootLength is 0 or > 4096)
@@ -57,7 +57,7 @@ public static unsafe partial class Exports {
             var windowId = new Guid(new ReadOnlySpan<byte>(window, 16), bigEndian: true);
             var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
             if (windowId == Guid.Empty || !Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
-            var sessions = crest.OpenHostedLogins(windowId, path, nativeHttpAuthentication);
+            var sessions = crest.OpenHostedLogins(windowId, path);
             var windowSession = new HostedLoginWindow(windowId, sessions.Page, sessions.Management,
                 addresses ? sessions.Addresses : null, cards ? sessions.Cards : null, sessions.HttpAuthentication);
             ulong key = checked((ulong)Interlocked.Increment(ref nextHandle));
