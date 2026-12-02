@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "subtle-page-loading-shimmer",
+    "development": "picture-in-picture-first-frame",
     "nightly": "windows-camera-microphone-allow"
   }
 }
