@@ -4,6 +4,9 @@
 
     /// Worker and extension notifications live with their profile while the
     /// app runs. Every delivery and click rechecks the core's access decision.
+    /// An extension's notification asks the system when it has not decided
+    /// whether Crest may show notifications: unlike a site, an extension is
+    /// never allowed through a page prompt that asks the system first.
     @MainActor
     final class ChromiumProfileNotifications {
         // MARK: - Types
@@ -54,7 +57,10 @@
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 // Revocation or replacement can race system delivery.
-                let shown = await center.show(delivery, while: { isCurrent(identifier, generation) }) { [weak self] _ in
+                let shown = await center.show(
+                    delivery, askingSystem: notification.source == .extension,
+                    while: { isCurrent(identifier, generation) }
+                ) { [weak self] _ in
                     guard let self, isCurrent(identifier, generation) else { return }
                     posted.removeValue(forKey: identifier)
                     NSApp.activate()

@@ -13,14 +13,17 @@ extension BrowserHostedWebNotificationCentering {
     /// Shows `delivery` through the system, its title and body cut to what a
     /// notification holds, while `isCurrent` holds: the system must let Crest
     /// show notifications, and one that stops being current while the system
-    /// answers is taken down again. `eventHandler` hears a click. Answers
-    /// whether it shows.
+    /// answers is taken down again. A system that has not decided is asked
+    /// only when `asksSystem`, for a notification no page prompt stands
+    /// behind; a system that refused is left alone. `eventHandler` hears a
+    /// click. Answers whether it shows.
     func show(
         _ delivery: BrowserHostedWebNotificationDelivery,
+        askingSystem asksSystem: Bool = false,
         while isCurrent: @MainActor () -> Bool,
         eventHandler: @escaping @MainActor (BrowserHostedWebNotificationEvent) -> Void
     ) async -> Bool {
-        guard isCurrent(), await currentAuthorization() == .authorized, isCurrent() else { return false }
+        guard isCurrent(), await systemAuthorizes(asking: asksSystem), isCurrent() else { return false }
         let shown = BrowserHostedWebNotificationDelivery(
             identifier: delivery.identifier,
             title: String(delivery.title.prefix(BrowserHostedWebNotificationDelivery.maximumTitleLength)),
@@ -36,5 +39,18 @@ extension BrowserHostedWebNotificationCentering {
             return false
         }
         return true
+    }
+
+    /// Whether the system lets Crest show notifications, asking the person
+    /// when `asks` and it has not decided. Nothing here offers to undo a
+    /// refusal: no page is waiting on the answer.
+    private func systemAuthorizes(asking asks: Bool) async -> Bool {
+        let authorization = await currentAuthorization()
+        guard asks else { return authorization == .authorized }
+        return await authorization.authorizes(
+            through: BrowserSystemAuthorizationAccess(
+                current: { [self] in await currentAuthorization() },
+                request: { [self] in await requestAuthorization() },
+                recover: {}))
     }
 }
