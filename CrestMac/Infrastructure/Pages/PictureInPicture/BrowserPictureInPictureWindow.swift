@@ -97,6 +97,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         override func hitTest(_ point: NSPoint) -> NSView? {
             let local = convert(point, from: superview)
             guard bounds.contains(local) else { return nil }
+            if player?.isResizePoint(local) == true { return self }
             let shown = { (control: NSView) in !control.isHidden && control.alphaValue > 0.01 }
             if player?.controlsVisible == true,
                 let control = controls.first(where: { shown($0) && $0.frame.contains(local) })
@@ -120,16 +121,16 @@ final class BrowserPictureInPictureWindow: NSPanel {
             player?.resizeCursor(at: convert(event.locationInWindow, from: nil)).set()
         }
         override func mouseDown(with event: NSEvent) {
-            player?.beginDrag(at: convert(event.locationInWindow, from: nil), time: event.timestamp)
+            player?.beginDrag(with: event)
         }
-        override func mouseDragged(with event: NSEvent) { player?.moveDrag(at: event.timestamp) }
-        override func mouseUp(with event: NSEvent) { player?.endDrag(at: event.timestamp) }
+        override func mouseDragged(with event: NSEvent) { player?.moveDrag(with: event) }
+        override func mouseUp(with event: NSEvent) { player?.endDrag(with: event) }
     }
 
     // MARK: - Static Variables
 
     static let inset: CGFloat = CrestSpacing.medium
-    private static let resizeMargin: CGFloat = 6
+    private static let resizeMargin: CGFloat = 8
     private static let initialWidth: CGFloat = 360
     static let minimumWidth: CGFloat = 180
     private static let flyDuration: CFTimeInterval = 0.26
@@ -345,7 +346,8 @@ final class BrowserPictureInPictureWindow: NSPanel {
         if showsBackdrop, backdrop.frame != bounds {
             backdrop.frame = bounds
         }
-        let videoFrame = bounds.insetBy(dx: borderWidth, dy: borderWidth)
+        let insetVideoFrame = bounds.insetBy(dx: borderWidth, dy: borderWidth)
+        let videoFrame = insetVideoFrame.isNull ? .zero : insetVideoFrame
         if videoContainer.frame != videoFrame {
             videoContainer.frame = videoFrame
         }
@@ -421,16 +423,25 @@ final class BrowserPictureInPictureWindow: NSPanel {
     /// that leaves the groups room, and otherwise sits between them; a player
     /// too small for all three leaves the timeline out, then the top group.
     private func layoutControls(in area: CGRect) {
-        func place(_ control: NSView?, in frame: CGRect) {
-            guard let control else { return }
+        guard let top, let transport, let timeline else { return }
+        // Insetting a temporarily undersized panel can yield CGRect.null,
+        // whose infinite origin must never reach a hosting view.
+        guard !area.isEmpty else {
+            for control in controls { control.isHidden = true }
+            return
+        }
+        func place(_ control: NSView, in frame: CGRect, visible: Bool = true) {
+            control.isHidden = !visible
+            guard visible else { return }
             let frame = frame.integral
+            guard frame.minX.isFinite, frame.minY.isFinite, frame.width.isFinite, frame.height.isFinite else { return }
             if control.frame != frame { control.frame = frame }
         }
-        let upper = top?.fittingSize ?? CGSize(width: CGFloat.infinity, height: 0)
-        let middle = transport?.fittingSize ?? .zero
-        let lowerHeight = timeline?.fittingSize.height ?? 0
+        let upper = top.fittingSize
+        let middle = transport.fittingSize
+        let lowerHeight = BrowserPictureInPictureControls.Timeline.height
         var showsTop = upper.width <= area.width
-        var showsTimeline = timeline != nil && BrowserPictureInPictureControls.Timeline.shows(playback)
+        var showsTimeline = BrowserPictureInPictureControls.Timeline.shows(playback)
         // The lowest and highest playback may sit, clear of the groups shown.
         func room() -> (low: CGFloat, high: CGFloat) {
             (
@@ -446,10 +457,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
         place(transport, in: CGRect(x: area.midX - middle.width / 2, y: y, width: middle.width, height: middle.height))
         place(
             top,
-            in: CGRect(origin: CGPoint(x: area.midX - upper.width / 2, y: area.maxY - upper.height), size: upper))
-        place(timeline, in: CGRect(x: area.minX, y: area.minY, width: area.width, height: lowerHeight))
-        top?.isHidden = !showsTop
-        timeline?.isHidden = !showsTimeline
+            in: CGRect(origin: CGPoint(x: area.midX - upper.width / 2, y: area.maxY - upper.height), size: upper),
+            visible: showsTop)
+        place(
+            timeline, in: CGRect(x: area.minX, y: area.minY, width: area.width, height: lowerHeight),
+            visible: showsTimeline)
     }
 
     /// Lays the controls out again when the video starts or stops offering a
@@ -560,6 +572,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     // MARK: - Actions - Pointer
 
+    private func isResizePoint(_ point: CGPoint) -> Bool {
+        let edges = resizeEdges(at: point)
+        return edges.horizontal != 0 || edges.vertical != 0
+    }
+
     private func resizeEdges(at point: CGPoint) -> (horizontal: CGFloat, vertical: CGFloat) {
         let margin = max(Self.resizeMargin, borderWidth)
         let horizontal: CGFloat = point.x <= margin ? -1 : point.x >= surface.bounds.width - margin ? 1 : 0
@@ -584,28 +601,36 @@ final class BrowserPictureInPictureWindow: NSPanel {
         return .frameResize(position: position, directions: .all)
     }
 
-    private func beginDrag(at point: CGPoint, time: TimeInterval) {
+    private func beginDrag(with event: NSEvent) {
         cancelFrameAnimation()
+        let point = surface.convert(event.locationInWindow, from: nil)
         let edges = resizeEdges(at: point)
-        let start = NSEvent.mouseLocation
+        let start = pointerSample(for: event)
         let visibleFrame =
             screen?.visibleFrame
-            ?? NSScreen.screens.first { $0.frame.contains(start) }?.visibleFrame
+            ?? NSScreen.screens.first { $0.frame.contains(start.location) }?.visibleFrame
             ?? NSScreen.main?.visibleFrame
             ?? frame
         drag = Drag(
-            original: frame, visibleFrame: visibleFrame, start: start,
+            original: frame, visibleFrame: visibleFrame, start: start.location,
             horizontalEdge: edges.horizontal, verticalEdge: edges.vertical,
-            samples: [PointerSample(location: start, time: time)])
+            samples: [start])
         if edges.horizontal != 0 || edges.vertical != 0 {
             updateControlVisibility()
         }
     }
 
-    private func moveDrag(at time: TimeInterval) {
+    private func pointerSample(for event: NSEvent) -> PointerSample {
+        // The window may have moved by the time a queued drag is delivered.
+        let location = event.cgEvent?.unflippedLocation ?? convertPoint(toScreen: event.locationInWindow)
+        return PointerSample(location: location, time: event.timestamp)
+    }
+
+    private func moveDrag(with event: NSEvent) {
         guard var drag else { return }
-        let mouse = NSEvent.mouseLocation
-        drag.record(PointerSample(location: mouse, time: time))
+        let sample = pointerSample(for: event)
+        let mouse = sample.location
+        drag.record(sample)
         self.drag = drag
         let dx = mouse.x - drag.start.x
         let dy = mouse.y - drag.start.y
@@ -626,10 +651,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
         }
     }
 
-    private func endDrag(at time: TimeInterval) {
+    private func endDrag(with event: NSEvent) {
         guard let drag else { return }
         self.drag = nil
-        let mouse = NSEvent.mouseLocation
+        let sample = pointerSample(for: event)
+        let mouse = sample.location
         defer {
             let local = surface.convert(convertPoint(fromScreen: mouse), from: nil)
             (frame.contains(mouse) ? resizeCursor(at: local) : .arrow).set()
@@ -660,7 +686,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let settled = Self.resized(
             dropped, to: dropped.width, in: visible,
             borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
-        guard let velocity = drag.flick(at: PointerSample(location: mouse, time: time)) else {
+        guard let velocity = drag.flick(at: sample) else {
             if Self.framesNearlyEqual(frame, settled) {
                 destination = settled
                 if frame != settled { applyFrameWithoutActions(settled) }
