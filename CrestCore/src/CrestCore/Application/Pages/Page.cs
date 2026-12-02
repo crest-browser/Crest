@@ -108,7 +108,7 @@ internal sealed partial class Page {
     public PageLiveState Live => new(ShownAddress, shown.PendingUrl, shown.Title, shown.IsLoading,
         History.CanGoBack || failure is { ReplacedDocument: false } && ShownAddress is not null || OpenerTabId is not null,
         History.CanGoForward, LeadsElsewhere ? PageSecurity.None : Security, failure, shown.Media,
-        TabSharingSessions) {
+        TabSharing) {
         RequestedUrl = RequestedAddress,
         DisplayedAddress = displayedAddress,
     };
@@ -259,6 +259,11 @@ internal sealed partial class Page {
     /// Picture in Picture window, playing or paused. Such a page stays loaded
     /// whatever memory pressure or cleanup would otherwise take.
     public bool RunsMedia => Phase == PagePhase.Live && shown.Media != PageMediaActivity.None;
+
+    /// Whether the page takes part in a running tab share, as either end: it
+    /// captures a tab, or another page shares it as one. Such a page stays
+    /// loaded whatever memory pressure or cleanup would otherwise take.
+    public bool HoldsTabSharing => TabSharing.Sessions.Count > 0 || TabSharing.SharedByPageIds.Count > 0;
 
     /// How many times in a row the page's renderer stopped where a window
     /// showed it, or came back once shown, since a document last finished

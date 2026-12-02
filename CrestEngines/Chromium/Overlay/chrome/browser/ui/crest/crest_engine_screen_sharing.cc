@@ -209,6 +209,7 @@ class TabSharingCaptureRegistry {
     ++capture.attachment_generation;
     const uint64_t generation = capture.attachment_generation;
     Publish(capture.capturer_page_id);
+    SyncParticipation();
     return generation;
   }
 
@@ -222,6 +223,7 @@ class TabSharingCaptureRegistry {
     it->second.source_callback.Reset();
     it->second.can_switch_source = false;
     Publish(it->second.capturer_page_id);
+    SyncParticipation();
   }
 
   // The page used the captured surface control, which a source change keeps.
@@ -285,6 +287,7 @@ class TabSharingCaptureRegistry {
       const bool captured_surface_control_active =
           capture.captured_surface_control_active;
       source_callback.Run(media_id, captured_surface_control_active);
+      SyncParticipation();
       return true;
     }
     return false;
@@ -317,6 +320,7 @@ class TabSharingCaptureRegistry {
         capture.pending = attempt;
         capture.can_switch_source = false;
         Publish(capture.capturer_page_id);
+        SyncParticipation();
         return;
       }
       case TabSharingLifecycleEvent::kSourceChangeRejected:
@@ -327,11 +331,13 @@ class TabSharingCaptureRegistry {
         capture.pending_destination.reset();
         capture.can_switch_source = !capture.source_callback.is_null();
         Publish(capture.capturer_page_id);
+        SyncParticipation();
         return;
       case TabSharingLifecycleEvent::kCaptureEnded: {
         const engine::Guid page_id = capture.capturer_page_id;
         captures_.erase(it);
         Publish(page_id);
+        SyncParticipation();
         return;
       }
     }
@@ -349,6 +355,7 @@ class TabSharingCaptureRegistry {
     const engine::Guid page_id = it->second.capturer_page_id;
     captures_.erase(it);
     Publish(page_id);
+    SyncParticipation();
   }
 
   void PageStopped(const engine::Guid& page_id) {
@@ -379,6 +386,7 @@ class TabSharingCaptureRegistry {
     for (const auto& affected_page : affected) {
       Publish(affected_page);
     }
+    SyncParticipation();
   }
 
   void CapturerDocumentChanged(const engine::Guid& page_id) {
@@ -395,15 +403,52 @@ class TabSharingCaptureRegistry {
     if (changed) {
       Publish(page_id);
     }
+    SyncParticipation();
   }
 
   void Clear() {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
     captures_.clear();
     sequences_.clear();
+    participating_.clear();
   }
 
  private:
+  // Tells every page that took part, or takes part now, what its part is: it
+  // captures a tab, another page shares it as one, or neither. The pages
+  // draw their marks from this, so the captures here are the only writer.
+  void SyncParticipation() {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (EngineBinding::Get().disposing()) {
+      return;
+    }
+    std::set<engine::Guid> captures;
+    std::set<engine::Guid> shares;
+    for (const auto& entry : captures_) {
+      const Capture& capture = entry.second;
+      captures.insert(capture.capturer_page_id);
+      if (capture.source_page_id) {
+        shares.insert(*capture.source_page_id);
+      }
+    }
+    std::set<engine::Guid> pages = participating_;
+    participating_.clear();
+    pages.insert(captures.begin(), captures.end());
+    pages.insert(shares.begin(), shares.end());
+    for (const engine::Guid& page_id : pages) {
+      EnginePage* page = EngineBinding::Get().Find(GuidText(page_id));
+      if (!page || page->id() != page_id) {
+        continue;
+      }
+      const bool captures_tab = captures.contains(page_id);
+      const bool shared_as_tab = shares.contains(page_id);
+      page->SetTabSharing(captures_tab, shared_as_tab);
+      if (captures_tab || shared_as_tab) {
+        participating_.insert(page_id);
+      }
+    }
+  }
+
   std::optional<engine::Guid> PageIdFor(content::WebContents* contents) {
     EnginePage* page = EngineBinding::Get().PageFor(contents);
     return page ? std::optional<engine::Guid>(page->id()) : std::nullopt;
@@ -484,6 +529,8 @@ class TabSharingCaptureRegistry {
 
   std::map<std::string, Capture> captures_;
   std::map<engine::Guid, int64_t> sequences_;
+  // The pages the captures mark now, so one that stops taking part is told.
+  std::set<engine::Guid> participating_;
 };
 
 TabSharingCaptureRegistry& CaptureRegistry() {
@@ -848,9 +895,6 @@ TabSharingIndicator::~TabSharingIndicator() {
   }
   weak_factory_.InvalidateWeakPtrs();
   std::erase_if(Started(), [](const base::WeakPtr<TabSharingIndicator>& indicator) { return !indicator; });
-  if (started_) {
-    MarkShared(false);
-  }
   while (!bars_.empty()) {
     infobars::InfoBar* bar = bars_.back().bar;
     bars_.pop_back();
@@ -886,7 +930,6 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
   }
   started_ = true;
   Started().push_back(weak_factory_.GetWeakPtr());
-  MarkShared(true);
   // The bars say where the tab goes, as Chrome's do: to the site the page
   // that captures it shows, which sends it on to the people it shares with.
   // The shared tab is named by its title, or its site when it has none.
@@ -939,17 +982,6 @@ void TabSharingIndicator::CapturedSurfaceControlUsed() {
 
 void TabSharingIndicator::Removed(const SharingBar* delegate) {
   std::erase_if(bars_, [delegate](const Shown& shown) { return shown.delegate == delegate; });
-}
-
-// The core keeps a shared tab's page loaded, as it keeps a page that
-// captures, and both tabs show their part in it.
-void TabSharingIndicator::MarkShared(bool shared) {
-  if (EnginePage* page = shared_ ? EngineBinding::Get().PageFor(shared_.get()) : nullptr) {
-    page->SharedChanged(shared);
-  }
-  if (EnginePage* page = capturer_ ? EngineBinding::Get().PageFor(ShownContents(capturer_.get())) : nullptr) {
-    page->SharingChanged(shared);
-  }
 }
 
 // The indicators whose sharing lasts now.

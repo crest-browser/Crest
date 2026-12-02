@@ -141,13 +141,13 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var engineInfoBars: [BrowserEngineInfoBar] = []
     /// The engine's offer of tabs to share, while the person chooses.
     var shareSourceOffer: BrowserShareSourceOffer?
+    /// The tab sharing the page takes part in, as the core holds it: the
+    /// captures it runs and the pages that share it as a tab.
+    var tabSharing: TabSharingPageFacts { corePage.live.tabSharing }
     /// Whether another page shares this one as a tab now.
-    var isSharedAsTab = false
+    var isSharedAsTab: Bool { !tabSharing.sharedByPageIDs.isEmpty }
     /// Whether this page shares another tab now.
-    var isSharingTab = false
-    /// The pages of the tabs this page chose to share in the picker, while
-    /// it shares any.
-    var sharedTabPageIDs: Set<UUID> = []
+    var isSharingTab: Bool { !tabSharing.sessions.isEmpty }
     /// The bars the person hid until they come back to the page.
     var minimizedInfoBarIDs: Set<Int> = []
     /// The engine's bars the page shows now.
@@ -662,9 +662,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         engineInfoBars = []
         shareSourceOffer = nil
         isRegionCapturePresented = false
-        isSharedAsTab = false
-        isSharingTab = false
-        sharedTabPageIDs = []
         minimizedInfoBarIDs = []
         developerPanel = nil
         webContentFailureMessage = nil
@@ -912,7 +909,6 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     func answer(_ offer: BrowserShareSourceOffer, with choice: BrowserShareSourceOffer.Choice) {
         guard shareSourceOffer?.id == offer.id else { return }
         shareSourceOffer = nil
-        if let tabPageID = choice.tabPageID { sharedTabPageIDs.insert(tabPageID) }
         enginePage.chooseShareSource(
             offer.id, choice: choice.kind, tabPageID: choice.tabPageID, audio: choice.sharesAudio)
     }

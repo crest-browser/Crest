@@ -13,6 +13,6 @@ extension PageLiveState {
         security: .none,
         failure: nil,
         media: [],
-        tabSharingSessions: [],
+        tabSharing: TabSharingPageFacts(sessions: [], sharedByPageIDs: []),
         address: nil)
 }

@@ -23,6 +23,11 @@ public sealed partial class BrowserContractsTests {
         return page;
     }
 
+    /// The page changes one batch of reports made, by page: every page that
+    /// changed appears once, whatever part in a capture it played.
+    private static Dictionary<Guid, PageState> Changed(CrestApp app) =>
+        app.Drain().OfType<PageChanged>().ToDictionary(change => change.Page.Id, change => change.Page);
+
     [Fact]
     public void ASessionKeepsItsConfirmedSourceUntilTheReplacementStartsAndRejectsOldSnapshots() {
         var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
@@ -32,9 +37,12 @@ public sealed partial class BrowserContractsTests {
         var attemptId = Guid.NewGuid();
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, capturer)]));
-        var started = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var startedChange = Changed(app);
+        var started = Assert.Single(startedChange[capturer].Live.TabSharing.Sessions);
         Assert.Equal(1, started.Revision);
         Assert.Equal(capturer, started.SourcePageId);
+        // A page that shares its own tab is both ends of the capture.
+        Assert.Equal([capturer], startedChange[capturer].Live.TabSharing.SharedByPageIds);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 1, []));
         Assert.Empty(app.Drain());
@@ -42,27 +50,34 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new TabSharingSessionsReported(capturer, 2,
             [Capture(sessionId, capturer, capturer, canSwitch: false,
                 new TabSharingAttempt(attemptId, destination))]));
-        var pending = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var pending = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(capturer, pending.SourcePageId);
         Assert.Equal(destination, pending.PendingSwitch?.DestinationPageId);
         Assert.Equal(2, pending.Revision);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 3,
             [Capture(sessionId, capturer, capturer)]));
-        var rejected = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var rejected = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(capturer, rejected.SourcePageId);
         Assert.Null(rejected.PendingSwitch);
         Assert.Equal(3, rejected.Revision);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 4, [Capture(sessionId, capturer, destination)]));
-        var confirmed = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var confirmedChange = Changed(app);
+        var confirmed = Assert.Single(confirmedChange[capturer].Live.TabSharing.Sessions);
         Assert.Equal(sessionId, confirmed.Id);
         Assert.Equal(destination, confirmed.SourcePageId);
         Assert.Null(confirmed.PendingSwitch);
         Assert.Equal(4, confirmed.Revision);
+        // The tab it shares learns that it takes part, and the page that
+        // shared its own tab no longer does.
+        Assert.Equal([capturer], confirmedChange[destination].Live.TabSharing.SharedByPageIds);
+        Assert.Empty(confirmedChange[capturer].Live.TabSharing.SharedByPageIds);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 5, []));
-        Assert.Empty(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var ended = Changed(app);
+        Assert.Empty(ended[capturer].Live.TabSharing.Sessions);
+        Assert.Empty(ended[destination].Live.TabSharing.SharedByPageIds);
         app.Report(engine, new TabSharingSessionsReported(capturer, 4, [Capture(sessionId, capturer, capturer)]));
         Assert.Empty(app.Drain());
     }
@@ -77,14 +92,14 @@ public sealed partial class BrowserContractsTests {
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 1,
             [Capture(first, capturer, source), Capture(second, capturer, source)]));
-        Assert.Equal(2, Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharingSessions.Count);
+        Assert.Equal(2, Changed(app)[capturer].Live.TabSharing.Sessions.Count);
 
         app.Report(engine, new PageStateChanged(capturer, Showing("https://meet.example/", "Meet")));
-        var ordinaryReport = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharingSessions;
+        var ordinaryReport = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharing.Sessions;
         Assert.Equal(2, ordinaryReport.Count);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(second, capturer, source)]));
-        var remaining = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var remaining = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(second, remaining.Id);
         Assert.Equal(1, remaining.Revision);
     }
@@ -98,7 +113,7 @@ public sealed partial class BrowserContractsTests {
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 1,
             [Capture(sessionId, capturer, capturer)]));
-        Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 2,
             [Capture(sessionId, capturer, destination), Capture(Guid.NewGuid(), Guid.NewGuid(), capturer)]));
@@ -106,7 +121,7 @@ public sealed partial class BrowserContractsTests {
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 2,
             [Capture(sessionId, capturer, destination)]));
-        var accepted = Assert.Single(Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page.Live.TabSharingSessions);
+        var accepted = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(destination, accepted.SourcePageId);
         Assert.Equal(2, accepted.Revision);
     }
@@ -125,31 +140,168 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
 
         var sourceRemoval = app.Send(new ReleasePage(source, KeepsState: false));
-        var afterSourceRemoval = Assert.Single(sourceRemoval.OfType<PageChanged>()).Page.Live.TabSharingSessions;
-        var surviving = Assert.Single(afterSourceRemoval);
+        var afterSourceRemoval = Assert.Single(sourceRemoval.OfType<PageChanged>()).Page;
+        Assert.Equal(capturer, afterSourceRemoval.Id);
+        var surviving = Assert.Single(afterSourceRemoval.Live.TabSharing.Sessions);
         Assert.Null(surviving.SourcePageId);
         Assert.Equal(2, surviving.Revision);
         Assert.Equal(destination, surviving.PendingSwitch?.DestinationPageId);
 
         var destinationRemoval = app.Send(new ReleasePage(destination, KeepsState: false));
-        var afterDestinationRemoval = Assert.Single(destinationRemoval.OfType<PageChanged>()).Page.Live.TabSharingSessions;
-        surviving = Assert.Single(afterDestinationRemoval);
+        var afterDestinationRemoval = Assert.Single(destinationRemoval.OfType<PageChanged>()).Page;
+        Assert.Equal(capturer, afterDestinationRemoval.Id);
+        surviving = Assert.Single(afterDestinationRemoval.Live.TabSharing.Sessions);
         Assert.Equal(attemptId, surviving.PendingSwitch?.Id);
         Assert.Null(surviving.PendingSwitch?.DestinationPageId);
         Assert.Equal(3, surviving.Revision);
 
         app.Report(engine, new NavigationCommitted(capturer, "https://meet.example/next", SameDocument: false));
-        var afterDocumentChange = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharingSessions;
-        Assert.Empty(afterDocumentChange);
+        Assert.Empty(Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharing.Sessions);
         app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, capturer)]));
         Assert.Empty(app.Drain());
 
         app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, capturer)]));
         app.Drain();
         app.UnregisterEngine(engine);
-        Assert.Empty(Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharingSessions);
+        Assert.Empty(Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharing.Sessions);
         app.Report(engine, new TabSharingSessionsReported(capturer, 3, [Capture(sessionId, capturer, capturer)]));
         Assert.Empty(app.Drain());
+    }
+
+    [Fact]
+    public void AReportPublishesBothEndsOnceAndAReportThatChangesNothingPublishesNone() {
+        var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var source = AnotherLivePage(app, engine, workspace, space, window);
+        var sessionId = Guid.NewGuid();
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, source)]));
+        var started = Changed(app);
+        Assert.Equal(new[] { capturer, source }.OrderBy(id => id), started.Keys.OrderBy(id => id));
+        Assert.Single(started[capturer].Live.TabSharing.Sessions);
+        Assert.Equal([capturer], started[source].Live.TabSharing.SharedByPageIds);
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, source)]));
+        Assert.Empty(app.Drain());
+    }
+
+    [Fact]
+    public void AConfirmedSwitchRepublishesTheSourceItLeftAndTheOneItTook() {
+        var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var first = AnotherLivePage(app, engine, workspace, space, window);
+        var second = AnotherLivePage(app, engine, workspace, space, window);
+        var sessionId = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, first)]));
+        Assert.Equal([capturer], Changed(app)[first].Live.TabSharing.SharedByPageIds);
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, second)]));
+        var switched = Changed(app);
+        Assert.Empty(switched[first].Live.TabSharing.SharedByPageIds);
+        Assert.Equal([capturer], switched[second].Live.TabSharing.SharedByPageIds);
+        Assert.Single(switched[capturer].Live.TabSharing.Sessions);
+    }
+
+    [Fact]
+    public void TwoCapturesSharingOnePageKeepOneEntryEachAndBothEndingsAreNeededToClearIt() {
+        var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var otherCapturer = AnotherLivePage(app, engine, workspace, space, window);
+        var source = AnotherLivePage(app, engine, workspace, space, window);
+        var otherSession = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1,
+            [Capture(Guid.NewGuid(), capturer, source)]));
+        app.Report(engine, new TabSharingSessionsReported(otherCapturer, 1,
+            [Capture(otherSession, otherCapturer, source)]));
+        Assert.Equal(new[] { capturer, otherCapturer }.OrderBy(id => id),
+            Changed(app)[source].Live.TabSharing.SharedByPageIds);
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, []));
+        Assert.Equal([otherCapturer], Changed(app)[source].Live.TabSharing.SharedByPageIds);
+
+        app.Report(engine, new TabSharingSessionsReported(otherCapturer, 2, []));
+        Assert.Empty(Changed(app)[source].Live.TabSharing.SharedByPageIds);
+    }
+
+    [Fact]
+    public void EndingEitherEndOfACaptureClearsWhatTheOtherHolds() {
+        var (app, engine, _, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var first = AnotherLivePage(app, engine, workspace, space, window);
+        var second = AnotherLivePage(app, engine, workspace, space, window);
+        var firstSession = Guid.NewGuid();
+        var secondSession = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1,
+            [Capture(firstSession, capturer, first), Capture(secondSession, capturer, second)]));
+        app.Drain();
+
+        // A page that closes ends the capture that shared it.
+        var closed = app.Send(new ReleasePage(first, KeepsState: false));
+        var sessions = Assert.Single(closed.OfType<PageChanged>()).Page.Live.TabSharing.Sessions;
+        var ended = Assert.Single(sessions, session => session.Id == firstSession);
+        Assert.Null(ended.SourcePageId);
+        Assert.Equal(second, Assert.Single(sessions, session => session.Id == secondSession).SourcePageId);
+
+        // A document the capturing page leaves ends its captures, and the tab
+        // it shared learns that it no longer takes part.
+        app.Report(engine, new NavigationCommitted(capturer, "https://meet.example/next", SameDocument: false));
+        var left = Changed(app);
+        Assert.Empty(left[capturer].Live.TabSharing.Sessions);
+        Assert.Empty(left[second].Live.TabSharing.SharedByPageIds);
+
+        // A page that closes while it is shared stops being shared.
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2,
+            [Capture(secondSession, capturer, second)]));
+        app.Drain();
+        var sourceClosed = app.Send(new ReleasePage(second, KeepsState: false));
+        var afterSourceClose = Assert.Single(sourceClosed.OfType<PageChanged>()).Page;
+        Assert.Equal(capturer, afterSourceClose.Id);
+        Assert.Null(Assert.Single(afterSourceClose.Live.TabSharing.Sessions).SourcePageId);
+    }
+
+    [Fact]
+    public void PressureKeepsBothEndsOfAUsedCaptureThoughNeitherReportsMediaAndTakesThemOnceItEnds() {
+        var (app, engine, _, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (_, capturer) = ShowNewTab(app, engine, clock, workspace, window, space, "https://meet.example/");
+        var (_, source) = ShowNewTab(app, engine, clock, workspace, window, space, "https://meet.example/source");
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+        app.Drain();
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1,
+            [Capture(Guid.NewGuid(), capturer, source)]));
+        app.Drain();
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+
+        // Once the capture ends, neither page takes part any more, and the
+        // pressure takes them, the page hidden longest first.
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, []));
+        app.Drain();
+        Assert.Equal([capturer], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        Assert.Equal([source], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+    }
+
+    [Fact]
+    public void TabCleanupKeepsTheTabsOfBothEndsOfARunningShare() {
+        var (app, engine, _, capturer, workspace, window, space, capturerTab) = LivePage();
+        using var disposal = app;
+        var sourceTab = Guid.NewGuid();
+        var source = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, sourceTab, new TabContent("https://meet.example/source", null, "Source"),
+            TabPlacement.Current, AfterTabId: null, Shows: false));
+        app.Send(new OpenPage(source, workspace, space, sourceTab, window));
+        app.Report(engine, new PageCreated(source));
+        app.Drain();
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1,
+            [Capture(Guid.NewGuid(), capturer, source)]));
+        app.Drain();
+        Assert.Equal(new[] { capturerTab, sourceTab }.OrderBy(id => id),
+            app.Pages.TabsHoldingTabSharing(workspace).OrderBy(id => id));
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, []));
+        app.Drain();
+        Assert.Empty(app.Pages.TabsHoldingTabSharing(workspace));
     }
 
     [Fact]
@@ -176,7 +328,7 @@ public sealed partial class BrowserContractsTests {
         // The confirmed change advances the revision, and the request after it
         // goes again from what the engine reported.
         app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, destination)]));
-        var confirmed = Assert.Single(Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live.TabSharingSessions);
+        var confirmed = Assert.Single(Changed(app)[capturer].Live.TabSharing.Sessions);
         Assert.Equal(destination, confirmed.SourcePageId);
         Assert.Equal(2, confirmed.Revision);
         Assert.Empty(app.Send(new SwitchSharedTab(capturer, sessionId, 2, source, window)));

@@ -42,26 +42,91 @@ internal sealed partial class Pages {
             });
         }
 
-        if (capturer.ReconcileTabSharing(sequence, facts)) changes.Publish(new PageChanged(capturer.State));
+        var changed = capturer.ReconcileTabSharing(sequence, facts);
+        var participation = ReconcileTabSharingParticipation(engine, changes, [capturer.Id]);
+        if (changed || participation.Contains(capturer.Id)) changes.Publish(new PageChanged(capturer.State));
+    }
+
+    /// Rebuilds the pages of `page`'s engine that share it as a tab, after
+    /// `page` ended the captures it ran and nothing else reported them; the
+    /// page has its own change queued already.
+    internal void ReconcileTabSharing(Page page, ChangeFeed changes) =>
+        ReconcileTabSharingParticipation(page.Engine, changes, [page.Id]);
+
+    /// Rebuilds every live page's participation on each of `engines`.
+    private void ReconcileTabSharingParticipation(IEnumerable<Engine> engines, ChangeFeed changes,
+        IReadOnlyList<Guid>? published = null) {
+        foreach (var engine in engines) ReconcileTabSharingParticipation(engine, changes, published);
+    }
+
+    /// Recomputes the pages that share each live page of `engine` as a tab,
+    /// from the sessions those pages' capturers report, and publishes one
+    /// page change for each page whose list differs from what it held. The
+    /// index is rebuilt, never patched, so a page that lost its capturer can
+    /// not stay shared.
+    private HashSet<Guid> ReconcileTabSharingParticipation(Engine engine, ChangeFeed changes, IReadOnlyList<Guid>? published = null) {
+        var capturers = new Dictionary<Guid, SortedSet<Guid>>();
+        var live = open.Values.Where(page => ReferenceEquals(page.Engine, engine) && page.Phase == PagePhase.Live).ToArray();
+        foreach (var page in live)
+            foreach (var session in page.TabSharingSessions)
+                if (session.SourcePageId is { } source) {
+                    if (!capturers.TryGetValue(source, out var capturing)) capturers[source] = capturing = [];
+                    capturing.Add(page.Id);
+                }
+        var changed = new HashSet<Guid>();
+        foreach (var page in live)
+            if (page.ReconcileSharedBy(capturers.TryGetValue(page.Id, out var capturing) ? capturing.ToArray() : [])) {
+                changed.Add(page.Id);
+                if (published?.Contains(page.Id) != true) changes.Publish(new PageChanged(page.State));
+            }
+        return changed;
     }
 
     /// Clears sessions and page references invalidated by a page's document
     /// or renderer ending. A source reload does not call this method.
     internal void ForgetTabSharingPage(Guid pageId, ChangeFeed changes, bool clearCapturer) {
+        var published = new List<Guid>();
+        var engines = new HashSet<Engine>();
         foreach (var page in open.Values.Where(page => page.Id != pageId).ToArray())
-            if (page.ForgetTabSharingPage(pageId)) changes.Publish(new PageChanged(page.State));
-        if (clearCapturer && Hosted(pageId) is { } capturer && capturer.ClearTabSharingSessions())
+            if (page.ForgetTabSharingPage(pageId)) {
+                changes.Publish(new PageChanged(page.State));
+                published.Add(page.Id);
+                engines.Add(page.Engine);
+            }
+        if (clearCapturer && Hosted(pageId) is { } capturer && capturer.ClearTabSharingSessions()) {
             changes.Publish(new PageChanged(capturer.State));
+            published.Add(capturer.Id);
+            engines.Add(capturer.Engine);
+        }
+        if (Hosted(pageId) is { } forgotten) engines.Add(forgotten.Engine);
+        ReconcileTabSharingParticipation(engines, changes, published);
     }
 
     /// Removes references to pages that are leaving together, publishing one
     /// page change for each surviving capturer that loses any relationship.
     internal void ForgetTabSharingPages(IReadOnlySet<Guid> pageIds, ChangeFeed changes) {
+        var published = new List<Guid>();
+        var engines = new HashSet<Engine>();
+        // The pages that leave take the captures they ran with them, so no
+        // surviving page stays shared by a capture that ends. A page going
+        // away publishes no change of its own.
+        foreach (var pageId in pageIds) {
+            published.Add(pageId);
+            if (Hosted(pageId) is { } leaving) {
+                leaving.ClearTabSharingSessions();
+                engines.Add(leaving.Engine);
+            }
+        }
         foreach (var page in open.Values.Where(page => !pageIds.Contains(page.Id)).ToArray()) {
             var changed = false;
             foreach (var pageId in pageIds) changed |= page.ForgetTabSharingPage(pageId);
-            if (changed) changes.Publish(new PageChanged(page.State));
+            if (changed) {
+                changes.Publish(new PageChanged(page.State));
+                published.Add(page.Id);
+                engines.Add(page.Engine);
+            }
         }
+        ReconcileTabSharingParticipation(engines, changes, published);
     }
 
     /// Clears every session involving the engine before its registration is

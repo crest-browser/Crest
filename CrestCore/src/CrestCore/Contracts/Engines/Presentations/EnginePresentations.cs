@@ -247,11 +247,6 @@ public sealed record ShareSourcesWithdrawn(Guid PageId, Guid ShareId) : EnginePa
 /// address and its icon as a PNG, when it has them.
 public sealed record ShareableTab(Guid PageId, string Title, string? Url, byte[]? Icon);
 
-/// The page's part in tab sharing changed: `Shared` while another page shares
-/// it as a tab, and `Sharing` while it shares another tab, so its tab can show
-/// it and offer to stop.
-public sealed record TabSharingChanged(Guid PageId, bool Shared, bool Sharing) : EnginePagePresentation(PageId);
-
 /// Whether a media session plays.
 public enum MediaPlayback {
     /// It has nothing to play.

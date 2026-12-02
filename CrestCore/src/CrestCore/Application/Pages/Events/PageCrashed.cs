@@ -15,9 +15,11 @@ public sealed record PageCrashed(Guid PageId, string Domain, long Code) : PageEv
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
         if (page.Phase != PagePhase.Live) return;
         turn.Closing.PageStopped(page.Id, turn.Changes);
-        pages.ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         var recovers = false;
         pages.Update(page, turn.Changes, () => recovers = page.Crash(pages.IsShown(page), Domain, Code));
+        // The crash ended the captures the page ran, so the pages it shared
+        // learn it after the page's own change.
+        pages.ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (recovers) turn.Issue(page.Engine, new RecoverPage(page.Id));
     }
 

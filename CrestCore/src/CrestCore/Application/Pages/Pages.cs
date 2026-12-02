@@ -169,10 +169,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             LoadAfresh(page, entryId, turn);
             return;
         }
+        var from = page.Engine;
         var (_, restore, load) = page.History.Return(entryId);
         ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
-        if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: true));
+        if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Return(engine, restore?.Url ?? entry.Url, load?.Id));
+        // The captures the page ran end as it leaves its engine, so the tabs
+        // it shared learn they stopped being shared.
+        ReconcileTabSharingParticipation(from, turn.Changes, [page.Id]);
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
             page.NativeWindowId, restore));
     }
@@ -185,6 +189,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Rehost(engine, address, reason));
+        // The captures the page ran end as it leaves its engine, so the tabs
+        // it shared learn they stopped being shared.
+        ReconcileTabSharingParticipation(from, turn.Changes, [page.Id]);
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
             page.NativeWindowId, RestoreState: null));
         turn.Changes.Publish(new PageRehosted(page.Id, page.SpaceId, address is null ? null : new WebAddress(address).Origin, from.Kind,
@@ -488,6 +495,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// loaded however long nobody looks at them.
     internal IReadOnlySet<Guid> TabsRunningMedia(Guid workspaceId) =>
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.RunsMedia).Select(page => page.TabId).OfType<Guid>()
+            .ToHashSet();
+
+    /// The tabs of `workspaceId` whose pages take part in a running tab
+    /// share, which stay open and loaded however long nobody looks at them.
+    internal IReadOnlySet<Guid> TabsHoldingTabSharing(Guid workspaceId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.HoldsTabSharing).Select(page => page.TabId).OfType<Guid>()
             .ToHashSet();
 
     /// Forgets what a tab kept once both its sidebar and Archive records are gone.

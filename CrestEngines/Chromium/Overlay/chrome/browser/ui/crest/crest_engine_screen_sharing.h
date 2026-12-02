@@ -177,9 +177,6 @@ class TabSharingIndicator final : public MediaStreamUI {
   void CapturedSurfaceControlUsed();
   // The bar `delegate` belongs to went, with its page or on its own.
   void Removed(const SharingBar* delegate);
-  // Tells the shared tab's page and the page that shares it that the
-  // sharing began or ended.
-  void MarkShared(bool shared);
 
   const base::WeakPtr<content::WebContents> capturer_;
   base::WeakPtr<content::WebContents> shared_;

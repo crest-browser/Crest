@@ -338,7 +338,8 @@ engine::PageMediaActivity PageMedia::Activity() const {
     activity = activity | PageMediaActivity::kPlaying;
   }
   auto indicator = MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
-  if (shares_ > 0 || sharing_ > 0 || contents_->IsBeingCaptured() || indicator->IsCapturingUserMedia(contents_) ||
+  if (shared_as_tab_ || captures_tab_ || contents_->IsBeingCaptured() ||
+      indicator->IsCapturingUserMedia(contents_) ||
       indicator->IsCapturingTab(contents_) || indicator->IsCapturingWindow(contents_) ||
       indicator->IsCapturingDisplay(contents_)) {
     activity = activity | PageMediaActivity::kCapturing;
@@ -499,15 +500,12 @@ void PageMedia::PictureInPictureChanged(bool active) {
                      weak_factory_.GetWeakPtr()));
 }
 
-void PageMedia::SharedChanged(bool shared) {
-  // A page the engine followed anew after the sharing began has no share
-  // of it to end.
-  shares_ = std::max(0, shares_ + (shared ? 1 : -1));
-  changed_.Run();
-}
-
-void PageMedia::SharingChanged(bool sharing) {
-  sharing_ = std::max(0, sharing_ + (sharing ? 1 : -1));
+void PageMedia::SetTabSharing(bool capturing, bool shared) {
+  if (capturing == captures_tab_ && shared == shared_as_tab_) {
+    return;
+  }
+  captures_tab_ = capturing;
+  shared_as_tab_ = shared;
   changed_.Run();
 }
 

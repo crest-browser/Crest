@@ -1357,9 +1357,6 @@ void EnginePage::Watch() {
   if (infobars_) {
     infobars_->PresentAll();
   }
-  if (media_ && (media_->shared() || media_->sharing())) {
-    PresentSharing();
-  }
   StateChanged();
 }
 
@@ -1624,31 +1621,12 @@ engine::PageMediaActivity EnginePage::MediaActivity() const {
   return media_ ? media_->Activity() : engine::PageMediaActivity::kNone;
 }
 
-// The page's tab shows its part in tab sharing for as long as it lasts.
-void EnginePage::SharedChanged(bool shared) {
-  if (!media_) {
-    return;
+// A page that captures a tab, or one another page shares as a tab, runs a
+// capture as the marks that report capture read it.
+void EnginePage::SetTabSharing(bool capturing, bool shared) {
+  if (media_) {
+    media_->SetTabSharing(capturing, shared);
   }
-  const bool was_shared = media_->shared();
-  media_->SharedChanged(shared);
-  if (media_->shared() != was_shared) {
-    PresentSharing();
-  }
-}
-
-void EnginePage::SharingChanged(bool sharing) {
-  if (!media_) {
-    return;
-  }
-  const bool was_sharing = media_->sharing();
-  media_->SharingChanged(sharing);
-  if (media_->sharing() != was_sharing) {
-    PresentSharing();
-  }
-}
-
-void EnginePage::PresentSharing() {
-  Present(engine::TabSharingChanged{.page_id = id_, .shared = media_->shared(), .sharing = media_->sharing()});
 }
 
 bool EnginePage::Answer(const engine::EnterPictureInPicture& request) {

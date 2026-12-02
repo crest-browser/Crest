@@ -8,8 +8,13 @@ namespace CrestCore.Contracts;
 public sealed record NavigationCommitted(Guid PageId, string Url, bool SameDocument) : PageEvent(PageId) {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, Page page, PageTurn turn) =>
+    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+        var held = page.TabSharingSessions.Count > 0;
         pages.Update(page, turn.Changes, () => page.Commit(Url, SameDocument));
+        // A new document ends the captures the page ran, so the tabs it
+        // shared learn they stopped being shared.
+        if (!SameDocument && held) pages.ReconcileTabSharing(page, turn.Changes);
+    }
 
     #endregion
 }

@@ -8,6 +8,16 @@ public sealed record TabSharingAttempt(Guid Id, Guid? DestinationPageId);
 public sealed record TabSharingSession(Guid Id, Guid CapturingPageId, Guid? SourcePageId, long Revision,
     bool CanSwitchSource, TabSharingAttempt? PendingSwitch, SiteOrigin? RequestingOrigin);
 
+/// What tab sharing a page takes part in as its engine reports it: the
+/// captures it runs, and the pages that share it as a tab. Runtime only.
+public sealed record TabSharingPageFacts(IReadOnlyList<TabSharingSession> Sessions, IReadOnlyList<Guid> SharedByPageIds) {
+    #region Static Variables
+
+    internal static TabSharingPageFacts None { get; } = new([], []);
+
+    #endregion
+}
+
 /// The running capture a Space may ask to share another tab, and the pages it
 /// may share instead. Every field is null or empty when the Space runs no
 /// capture it may switch.

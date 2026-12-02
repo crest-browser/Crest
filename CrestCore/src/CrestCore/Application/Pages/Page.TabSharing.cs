@@ -7,6 +7,9 @@ internal sealed partial class Page {
 
     private TabSharingSession[] tabSharingSessions = [];
     private IReadOnlyList<TabSharingSession> tabSharingSessionsView = Array.Empty<TabSharingSession>();
+    /// The pages that capture this one as a tab now, ordered and distinct.
+    private Guid[] tabSharingSharedBy = [];
+    private TabSharingPageFacts tabSharingFacts = TabSharingPageFacts.None;
     private Dictionary<Guid, string> tabSharingRequestingDocuments = [];
     /// The captures the core asked to switch since the engine last reported,
     /// so one request waits for its report at a time. Never read by a view.
@@ -14,6 +17,9 @@ internal sealed partial class Page {
     private long tabSharingReportSequence;
 
     internal IReadOnlyList<TabSharingSession> TabSharingSessions => tabSharingSessionsView;
+
+    /// What tab sharing the page takes part in, as its engine reported it.
+    internal TabSharingPageFacts TabSharing => tabSharingFacts;
 
     #endregion
 
@@ -42,10 +48,19 @@ internal sealed partial class Page {
         var changedState = !tabSharingSessions.SequenceEqual(next);
         if (changedState) {
             tabSharingSessions = next;
-            tabSharingSessionsView = next.Length == 0 ? Array.Empty<TabSharingSession>() : Array.AsReadOnly(next);
+            ApplyTabSharingSessions();
         }
         tabSharingRequestingDocuments = facts.ToDictionary(fact => fact.Id, fact => fact.RequestingDocumentId);
         return changedState;
+    }
+
+    /// The pages that capture this one as a tab now, as the pages that run
+    /// those captures report them. Answers whether the list changed.
+    internal bool ReconcileSharedBy(IReadOnlyList<Guid> capturingPageIds) {
+        if (tabSharingSharedBy.SequenceEqual(capturingPageIds)) return false;
+        tabSharingSharedBy = capturingPageIds.ToArray();
+        ApplyTabSharingFacts();
+        return true;
     }
 
     /// A live session identity remains bound to the requesting document that
@@ -60,7 +75,7 @@ internal sealed partial class Page {
         requestedTabSharingSwitches.Clear();
         if (tabSharingSessions.Length == 0) return false;
         tabSharingSessions = [];
-        tabSharingSessionsView = Array.Empty<TabSharingSession>();
+        ApplyTabSharingSessions();
         tabSharingRequestingDocuments.Clear();
         return true;
     }
@@ -72,6 +87,7 @@ internal sealed partial class Page {
     /// Clears captures when this page moves to a different engine instance.
     internal bool ResetTabSharingForRehost() {
         var changed = ClearTabSharingSessions();
+        changed |= ReconcileSharedBy([]);
         tabSharingReportSequence = 0;
         return changed;
     }
@@ -90,7 +106,7 @@ internal sealed partial class Page {
         }).ToArray();
         if (tabSharingSessions.SequenceEqual(next)) return false;
         tabSharingSessions = next;
-        tabSharingSessionsView = next.Length == 0 ? Array.Empty<TabSharingSession>() : Array.AsReadOnly(next);
+        ApplyTabSharingSessions();
         return true;
     }
 
@@ -98,9 +114,26 @@ internal sealed partial class Page {
     /// session unregisters.
     internal bool ClearTabSharingForEngine() {
         var changed = ClearTabSharingSessions();
+        changed |= ReconcileSharedBy([]);
         tabSharingReportSequence = 0;
         return changed;
     }
+
+    #endregion
+
+    #region Actions - Tab sharing facts
+
+    private void ApplyTabSharingSessions() {
+        tabSharingSessionsView = tabSharingSessions.Length == 0 ? Array.Empty<TabSharingSession>() : Array.AsReadOnly(tabSharingSessions);
+        ApplyTabSharingFacts();
+    }
+
+    /// Keeps the facts a view reads one record, rebuilt whenever either half
+    /// changes, so two reads of the same state compare equal.
+    private void ApplyTabSharingFacts() => tabSharingFacts = tabSharingSessionsView.Count == 0 && tabSharingSharedBy.Length == 0
+        ? TabSharingPageFacts.None
+        : new TabSharingPageFacts(tabSharingSessionsView,
+            tabSharingSharedBy.Length == 0 ? Array.Empty<Guid>() : Array.AsReadOnly(tabSharingSharedBy));
 
     #endregion
 }

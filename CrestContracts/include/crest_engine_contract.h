@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0x12, 0xfc, 0x17, 0x43, 0x6c, 0x9c, 0x25, 0xa3, 0xe1, 0x61, 0x13, 0xc1, 0xfe, 0xe2, 0x22, 0xb7, 0x9a, 0x37, 0xfa, 0x85, 0xff, 0x31, 0x8d, 0xd3, 0xd6, 0x10, 0x0f, 0x1e, 0x33, 0xa3, 0x28, 0xab};
+    0x74, 0xc6, 0x34, 0xf2, 0x42, 0xa0, 0xb6, 0x3e, 0xd5, 0x18, 0xb7, 0xaa, 0x90, 0xa3, 0x1c, 0x97, 0xe6, 0x0b, 0xcb, 0xdf, 0xe6, 0xe9, 0x47, 0xd3, 0x42, 0x3e, 0x60, 0x22, 0x6a, 0x2b, 0xe0, 0x8f};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -4255,24 +4255,6 @@ inline bool Read(WireReader& reader, TabSharingAttempt& value) {
       && Read(reader, value.destination_page_id);
 }
 
-struct TabSharingChanged {
-  Guid page_id = {};
-  bool shared = false;
-  bool sharing = false;
-
-  friend bool operator==(const TabSharingChanged&, const TabSharingChanged&) = default;
-};
-inline void Write(WireWriter& writer, const TabSharingChanged& value) {
-  Write(writer, value.page_id);
-  Write(writer, value.shared);
-  Write(writer, value.sharing);
-}
-inline bool Read(WireReader& reader, TabSharingChanged& value) {
-  return Read(reader, value.page_id)
-      && Read(reader, value.shared)
-      && Read(reader, value.sharing);
-}
-
 struct TabSharingSessionFact {
   Guid id = {};
   Guid capturing_page_id = {};
@@ -5355,7 +5337,7 @@ inline bool Read(WireReader& reader, PageRequest& value) {
   }
 }
 
-using EnginePresentation = std::variant<AudioSpectrumChanged, ContentFullscreenChanged, ContentMessagePosted, ContentScriptEvaluated, ExtensionDownloadProgressed, ExtensionsChanged, FindFinished, InfoBarRemoved, InfoBarShown, InspectorClosed, InspectorLayoutChanged, LinkHovered, MediaSessionChanged, PageCaptured, PageContentPainted, PageExported, PageInputDelivered, PageInteracted, PageLoadProgressed, PageLoadingChanged, PageNavigationCommitted, PageNavigationFailed, PageNavigationStarted, PagePasswordControlChanged, PageRendererGone, PageScriptEvaluated, PageThemeChanged, PageViewClosed, PageViewReady, PageViewUnavailable, PeekRequested, PopupBlocked, ProfileNotificationClosed, ProfileNotificationPosted, ProfileReleased, ScreenCaptureAccessMissing, ShareSourcesOffered, ShareSourcesWithdrawn, SidePanelRequested, StoreInstallRequested, StoreRemovalRequested, TabSharingChanged, WebNotificationClosed, WebNotificationPosted>;
+using EnginePresentation = std::variant<AudioSpectrumChanged, ContentFullscreenChanged, ContentMessagePosted, ContentScriptEvaluated, ExtensionDownloadProgressed, ExtensionsChanged, FindFinished, InfoBarRemoved, InfoBarShown, InspectorClosed, InspectorLayoutChanged, LinkHovered, MediaSessionChanged, PageCaptured, PageContentPainted, PageExported, PageInputDelivered, PageInteracted, PageLoadProgressed, PageLoadingChanged, PageNavigationCommitted, PageNavigationFailed, PageNavigationStarted, PagePasswordControlChanged, PageRendererGone, PageScriptEvaluated, PageThemeChanged, PageViewClosed, PageViewReady, PageViewUnavailable, PeekRequested, PopupBlocked, ProfileNotificationClosed, ProfileNotificationPosted, ProfileReleased, ScreenCaptureAccessMissing, ShareSourcesOffered, ShareSourcesWithdrawn, SidePanelRequested, StoreInstallRequested, StoreRemovalRequested, WebNotificationClosed, WebNotificationPosted>;
 inline void Write(WireWriter& writer, const EnginePresentation& value) {
   writer.WriteVarint(value.index());
   std::visit([&writer](const auto& member) { Write(writer, member); }, value);
@@ -5609,18 +5591,12 @@ inline bool Read(WireReader& reader, EnginePresentation& value) {
       return true;
     }
     case 41: {
-      TabSharingChanged member;
-      if (!Read(reader, member)) return false;
-      value = std::move(member);
-      return true;
-    }
-    case 42: {
       WebNotificationClosed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
-    case 43: {
+    case 42: {
       WebNotificationPosted member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
