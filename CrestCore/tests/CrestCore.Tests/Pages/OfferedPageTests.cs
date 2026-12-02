@@ -219,6 +219,16 @@ public sealed partial class BrowserContractsTests {
         Assert.True(app.Query(new WindowToReopen([frame])).OpensWindow);
 
         app.Report(engine, new PageCreated(frame));
+        const string address = "https://standalone.example/";
+        var origin = new PaletteOrigin(frame, space, TabId: null, PageId: frame, PaletteSurface.Detached);
+        var rows = Ranked(app.Query(Matching(origin, address)));
+        var move = Assert.Single(rows.Select(row => row.Primary.Move).OfType<PaletteNativeOpenMove>(),
+            move => move.Address == address);
+        Assert.Equal(origin, move.Origin);
+        var otherFrame = origin with { WindowId = Guid.NewGuid() };
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() =>
+            app.Query(Matching(otherFrame, address))).Rejection);
+
         app.Send(new ReleaseQuickWindowPage(frame, frame));
         Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
     }
