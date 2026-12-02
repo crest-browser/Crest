@@ -79,7 +79,7 @@ jobs:
             app="$RUNNER_TEMP/copy/Crest.app"
           fi
           binary="$app/Contents/MacOS/Chromium"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrepro-seed" "$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrepro" "$app/Contents/Info.plist"
           codesign --force --sign - "$app"
           echo "APP=$app" >> "$GITHUB_ENV"
           echo "BINARY=$binary" >> "$GITHUB_ENV"
@@ -97,13 +97,21 @@ jobs:
           {"manifest_version":3,"name":"Split View Fixture","version":"1.0","action":{"default_popup":"popup.html"}}
           JSON
           echo '<p>Split View Fixture</p>' > "$ext/popup.html"
+
+          # Keep the setup app and its window restoration state separate
+          # from the copy used for the exercise. Both use the fixture profile.
+          seed_app="$RUNNER_TEMP/seed/Crest.app"
+          ditto "$APP" "$seed_app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrepro-seed" "$seed_app/Contents/Info.plist"
+          codesign --force --sign - "$seed_app"
+          seed_binary="$seed_app/Contents/MacOS/Chromium"
           arch -arch "${{ matrix.architecture }}" \
             -e DYLD_INSERT_LIBRARIES="$RUNNER_TEMP/in/driver.dylib" \
             -e SPLIT_DRIVER_LOG="$RUNNER_TEMP/out/seed.log" \
             -e SPLIT_DRIVER_SEED_ONLY=1 \
             -e CREST_ISOLATED_SESSION=1 -e CREST_ISOLATED_PERSISTENCE_ID=svrepro \
             -e CREST_USE_IN_MEMORY_CREDENTIALS=1 -e CREST_SHOWCASE_SESSION=1 \
-            "$BINARY" --crest-control-plane --user-data-dir="$RUNNER_TEMP/userdata" --use-mock-keychain \
+            "$seed_binary" --crest-control-plane --user-data-dir="$RUNNER_TEMP/userdata" --use-mock-keychain \
             --load-extension="$ext" -ApplePersistenceIgnoreState YES > "$RUNNER_TEMP/out/seed-stdout.txt" 2>&1 &
           pid=$!
           for _ in $(seq 80); do
@@ -116,11 +124,6 @@ jobs:
           wait "$pid" || true
           grep -F 'SEED COMPLETE' "$RUNNER_TEMP/out/seed.log"
           python3 .github/split-view-repro/seed-pins.py "$RUNNER_TEMP/userdata" "$ext"
-
-          # Use a fresh app identity for the exercise. AppKit can show a
-          # restore dialog on relaunch after the seed process is stopped.
-          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.pauldavis.crest.svrepro" "$APP/Contents/Info.plist"
-          codesign --force --sign - "$APP"
 
       - name: Drive Split View
         shell: bash
@@ -138,11 +141,15 @@ jobs:
             CREST_ISOLATED_SESSION=1 CREST_ISOLATED_PERSISTENCE_ID=svrepro
             CREST_USE_IN_MEMORY_CREDENTIALS=1 CREST_SHOWCASE_SESSION=1
           )
-          arch_flags=()
-          for variable in "${variables[@]}"; do arch_flags+=(-e "$variable"); done
-          arch -arch "${{ matrix.architecture }}" "${arch_flags[@]}" \
-            "$BINARY" "${extra[@]}" -ApplePersistenceIgnoreState YES > "$out/stdout.txt" 2>&1 &
-          pid=$!
+          open_flags=()
+          for variable in "${variables[@]}"; do open_flags+=(--env "$variable"); done
+          open -Fn --arch "${{ matrix.architecture }}" --stdout "$out/stdout.txt" --stderr "$out/stderr.txt" \
+            "${open_flags[@]}" "$APP" --args "${extra[@]}" -ApplePersistenceIgnoreState YES
+          for _ in $(seq 30); do
+            pid=$(pgrep -f "^$BINARY([[:space:]]|$)" | head -1 || true)
+            [[ -n "$pid" ]] && break
+            sleep 1
+          done
           echo "pid $pid"
           deadline=$((SECONDS + SECONDS_TO_RUN + 180))
           status=alive
