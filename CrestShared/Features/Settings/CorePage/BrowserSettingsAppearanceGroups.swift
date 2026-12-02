@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The core's two Appearance pages in the Apple form's existing inline disclosure.
+/// The core's two Appearance pages in one Apple form, the second behind its
+/// existing inline disclosure.
 struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Variables
 
@@ -42,14 +43,22 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
+        BrowserSettingsPane(.lookAndFeel, hidden: hiddenMore) { groups }
+    }
+
+    /// More Customization's sections, which a link to one of their rows
+    /// shows. The page decides this outside the form, which draws only the
+    /// rows in view and so might never draw the header far below.
+    private var hiddenMore: BrowserSettingsTargetPage.Hidden {
+        BrowserSettingsTargetPage.Hidden(
+            isShown: showsMore, holds: { owner(of: $0) === more }, show: { showsMore = true })
+    }
+
+    @ViewBuilder
+    private var groups: some View {
         ForEach(primarySections, id: \.section) { section in
             if section.section == .moreCustomization {
                 BrowserMoreCustomizationHeader(isExpanded: $showsMore)
-                    .browserSettingsTargetReveal(
-                        section.section,
-                        claims: { !showsMore && owner(of: $0) === more },
-                        reveal: { showsMore = true }
-                    )
             } else {
                 primaryGroup(section)
                     .browserSettingsTargetScroll(
@@ -63,7 +72,7 @@ struct BrowserSettingsAppearanceGroups: View {
                 group(section, presenter: more)
                     .browserSettingsTargetScroll(
                         section.section, rows: section.rows.map(\.item),
-                        claims: { $0.section == section.section && owner(of: $0) === more }
+                        claims: { $0.section == section.section && owner(of: $0) === more }, isHidden: true
                     )
             }
         }

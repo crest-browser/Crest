@@ -3,6 +3,15 @@ import SwiftUI
 /// A section of a Settings page, and optionally one row in it, that the page
 /// scrolls to and points out when it next shows them.
 struct BrowserSettingsTarget: Hashable, Sendable {
+    // MARK: - Types
+
+    /// The scroll identity of one drawing of a section, which tells apart
+    /// the drawing of a section a page also draws among its hidden ones.
+    struct Anchor: Hashable, Sendable {
+        let section: SettingsSection
+        let isHidden: Bool
+    }
+
     // MARK: - Static Variables
 
     /// How long the target row stays pointed out after the page scrolls to it.
@@ -24,9 +33,8 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     /// Whether this drawing of the section answers `target`, where a page
     /// draws one section more than once.
     let claims: (BrowserSettingsTarget) -> Bool
-    /// Shows the target's section where it's drawn hidden, leaving the
-    /// target for that section once it appears, instead of scrolling here.
-    let reveal: (() -> Void)?
+    /// Whether this drawing is among the page's hidden sections.
+    let isHidden: Bool
 
     @State private var highlightedItem: SettingsItem?
     @Environment(\.browserSettingsTarget) private var environmentTarget
@@ -42,11 +50,9 @@ struct BrowserSettingsTargetScroll: ViewModifier {
         ScrollViewReader { sectionProxy in
             let proxy = pageProxy ?? sectionProxy
             content
-                .id(section)
                 .environment(\.browserSettingsHighlightedItem, highlightedItem)
                 .task(id: target) {
                     guard let target, claims(target) else { return }
-                    if let reveal { return reveal() }
                     await Task.yield()
                     guard !Task.isCancelled, self.target == target else { return }
                     let item = target.item.flatMap { rows.contains($0) ? $0 : nil }
@@ -54,7 +60,7 @@ struct BrowserSettingsTargetScroll: ViewModifier {
                         proxy.scrollTo(item, anchor: .center)
                         withAnimation(appearing) { highlightedItem = item }
                     } else {
-                        proxy.scrollTo(section, anchor: .top)
+                        proxy.scrollTo(anchor, anchor: .top)
                     }
                     clearTarget()
                 }
@@ -65,6 +71,11 @@ struct BrowserSettingsTargetScroll: ViewModifier {
                     withAnimation(fading) { highlightedItem = nil }
                 }
         }
+        .id(anchor)
+    }
+
+    private var anchor: BrowserSettingsTarget.Anchor {
+        BrowserSettingsTarget.Anchor(section: section, isHidden: isHidden)
     }
 
     private var appearing: Animation? {
@@ -96,11 +107,29 @@ struct BrowserSettingsTargetScroll: ViewModifier {
 }
 
 /// Gives a page's sections the scroll view they sit in, and brings the
-/// target's section or row on screen. A form draws only the rows in view, so
-/// a section further down draws, and scrolls to and points out its row
-/// itself, only once this has brought it there.
+/// target's section on screen. A form draws only the rows in view, and can
+/// scroll only to a section it hasn't drawn, so a section further down
+/// draws, and scrolls to and points out its row itself, only once this has
+/// brought it there.
 struct BrowserSettingsTargetPage: ViewModifier {
+    // MARK: - Types
+
+    /// Sections a page draws only once they're shown, which a target among
+    /// them shows before the page scrolls to it.
+    struct Hidden {
+        let isShown: Bool
+        let holds: (BrowserSettingsTarget) -> Bool
+        let show: () -> Void
+    }
+
+    private struct Pending: Hashable {
+        let target: BrowserSettingsTarget
+        let showsHidden: Bool?
+    }
+
     // MARK: - Variables
+
+    let hidden: Hidden?
 
     @Environment(\.browserSettingsTarget) private var environmentTarget
     #if os(macOS)
@@ -113,14 +142,22 @@ struct BrowserSettingsTargetPage: ViewModifier {
         ScrollViewReader { proxy in
             content
                 .environment(\.browserSettingsScrollProxy, proxy)
-                .task(id: target) {
+                .task(id: pending) {
                     guard let target else { return }
+                    let isHidden = hidden?.holds(target) ?? false
+                    // Showing the hidden sections changes `pending`, which
+                    // runs this again once they're drawn.
+                    if let hidden, !hidden.isShown, isHidden { return hidden.show() }
                     await Task.yield()
                     guard !Task.isCancelled, self.target == target else { return }
-                    proxy.scrollTo(target.section, anchor: .top)
-                    if let item = target.item { proxy.scrollTo(item, anchor: .center) }
+                    let anchor = BrowserSettingsTarget.Anchor(section: target.section, isHidden: isHidden)
+                    proxy.scrollTo(anchor, anchor: .top)
                 }
         }
+    }
+
+    private var pending: Pending? {
+        target.map { Pending(target: $0, showsHidden: hidden?.isShown) }
     }
 
     // MARK: - Actions - Target
@@ -135,33 +172,25 @@ struct BrowserSettingsTargetPage: ViewModifier {
 
 extension View {
     /// Lets the Settings page this form draws scroll to a target, wherever
-    /// in the form its section sits.
-    func browserSettingsTargetPage() -> some View {
-        modifier(BrowserSettingsTargetPage())
+    /// in the form its section sits, showing its `hidden` sections first
+    /// when the target is among them.
+    func browserSettingsTargetPage(hidden: BrowserSettingsTargetPage.Hidden? = nil) -> some View {
+        modifier(BrowserSettingsTargetPage(hidden: hidden))
     }
 
     /// Lets a target that names `section` scroll this drawing of it into view
     /// and point out one of its `rows`. Where a page draws the section more
-    /// than once, `claims` picks the drawing that answers a target.
+    /// than once, `claims` picks the drawing that answers a target, and
+    /// `isHidden` marks the one among the page's hidden sections.
     func browserSettingsTargetScroll(
         _ section: SettingsSection,
         rows: [SettingsItem],
-        claims: ((BrowserSettingsTarget) -> Bool)? = nil
+        claims: ((BrowserSettingsTarget) -> Bool)? = nil,
+        isHidden: Bool = false
     ) -> some View {
         modifier(
             BrowserSettingsTargetScroll(
-                section: section, rows: rows, claims: claims ?? { $0.section == section }, reveal: nil))
-    }
-
-    /// Calls `reveal` when a target that `claims` takes names a section
-    /// drawn hidden behind this view, so the section can appear and scroll
-    /// to the target itself.
-    func browserSettingsTargetReveal(
-        _ section: SettingsSection,
-        claims: @escaping (BrowserSettingsTarget) -> Bool,
-        reveal: @escaping () -> Void
-    ) -> some View {
-        modifier(BrowserSettingsTargetScroll(section: section, rows: [], claims: claims, reveal: reveal))
+                section: section, rows: rows, claims: claims ?? { $0.section == section }, isHidden: isHidden))
     }
 }
 

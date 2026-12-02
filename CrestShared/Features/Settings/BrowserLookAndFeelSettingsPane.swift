@@ -45,10 +45,8 @@ struct BrowserLookAndFeelSettingsPane: View {
     }
 
     private func form(showsInlinePreviews: Bool) -> some View {
-        BrowserSettingsPane(.lookAndFeel) {
-            BrowserSettingsAppearanceGroups(
-                browser: browser, space: space, showsInlinePreviews: showsInlinePreviews, showsMore: $showsMore
-            )
-        }
+        BrowserSettingsAppearanceGroups(
+            browser: browser, space: space, showsInlinePreviews: showsInlinePreviews, showsMore: $showsMore
+        )
     }
 }
