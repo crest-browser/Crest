@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "windows-protected-web-inspector",
+    "development": "mac-media-keys-track-skipping",
     "nightly": "windows-protected-web-inspector"
   }
 }
