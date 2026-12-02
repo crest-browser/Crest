@@ -194,6 +194,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
   void RunCommand(const std::string& command);
+  void HistorySwipe(const std::string& page, float progress, bool complete);
   void PageKept(const std::string& command);
   // The window was asked to close, for `reason` (CloseReasonName); `stack`
   // is the windows' identities, front first, and `pages` the pages it shows.

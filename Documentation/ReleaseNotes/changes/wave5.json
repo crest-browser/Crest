@@ -65,6 +65,18 @@
       "category": "fixed",
       "message": "Full-page captures show Crest's error screen when a page fails to load.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-page-resize-continuity",
+      "category": "fixed",
+      "message": "Pages stay visible as you drag the sidebar or resize a split.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-page-history-swipes",
+      "category": "improved",
+      "message": "Swipe with a touchpad to go back or forward, including back to the tab that opened the page.",
+      "platforms": ["windows"]
     }
   ]
 }

@@ -36,6 +36,14 @@ export interface ShellWheel {
     readonly time: number;
 }
 
+/** Progress or completion of a history swipe on an embedded page. */
+export interface ShellHistorySwipe {
+    readonly pageId: string;
+    /** Negative progress goes Back, positive goes Forward, and zero clears the indicator. */
+    readonly progress: number;
+    readonly complete: boolean;
+}
+
 /** The window around the interface, which the interface draws the buttons of. */
 export interface ShellFrame {
     readonly maximized: boolean;
@@ -323,6 +331,7 @@ export interface ShellCallbacks {
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
     crestLinkPull?: (report: ShellLinkPull) => void;
+    crestHistorySwipe?: (pageId: string, progress: number, complete: boolean) => void;
     crestLoginOffer?: (page: string, zoom: number, offer: string) => void;
     crestLoginKey?: (action: string) => void;
     crestUnavailable?: (feature: number) => void;

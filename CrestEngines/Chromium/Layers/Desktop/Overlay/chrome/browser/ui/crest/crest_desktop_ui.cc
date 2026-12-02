@@ -1840,6 +1840,13 @@ void DesktopBridge::WindowState(const base::DictValue& state) {
   CallJavascriptFunction("crestWindowState", base::Value(state.Clone()));
 }
 
+void DesktopBridge::HistorySwipe(const std::string& page, float progress,
+                                 bool complete) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestHistorySwipe", base::Value(page),
+                         base::Value(static_cast<double>(progress)), base::Value(complete));
+}
+
 void DesktopBridge::RunCommand(const std::string& command) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestShortcut", base::Value(command));

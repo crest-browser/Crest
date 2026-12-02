@@ -76,6 +76,7 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/crest_link_pull.h"
+#include "content/public/browser/crest_surface_history_swipe.h"  // nogncheck
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/surface_embed_connector.h"
@@ -2850,6 +2851,15 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   }
   DesktopPeekSource::CreateForWebContents(contents);
   DesktopPictureInPicture::CreateForWebContents(contents);
+  content::SetCrestSurfaceHistorySwipe(
+      contents, base::BindRepeating([](content::WebContents* source,
+                                      float progress, bool complete) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->HistorySwipe(page->key(), progress, complete);
+        }
+      }));
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);

@@ -17,6 +17,7 @@ import type {
     ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellHistorySwipe,
     ShellLinkBounds,
     ShellLinkPull,
     ShellLoginOffer,
@@ -135,6 +136,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** A page's engine reports the factor it shows. */
     public onLinkPull?: (report: ShellLinkPull) => void;
+    /** A history swipe was offered by the page surface. */
+    public onHistorySwipe?: (report: ShellHistorySwipe) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
     public onSidePanelsChanged?: () => void;
@@ -1067,6 +1070,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Forwards the page's reported engine zoom. */
     public deliverLinkPull(report: ShellLinkPull): void {
         this.onLinkPull?.(report);
+    }
+
+    /** Delivers a history swipe to the window that embeds its source. */
+    public deliverHistorySwipe(report: ShellHistorySwipe): void {
+        this.onHistorySwipe?.(report);
     }
 
     public deliverSidePanelsChanged(): void {
