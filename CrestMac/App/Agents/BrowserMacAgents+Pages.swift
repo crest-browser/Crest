@@ -183,12 +183,24 @@ extension BrowserMacAgents {
 
     /// A request as get_network_request shows it, its credentials hidden and,
     /// as in the listing, what the engine doesn't know left out.
-    private struct RequestDetail: Encodable {
-        /// Headers whose values carry the person's sign-ins, which an agent
-        /// never reads.
-        private static let privateHeaders: Set<String> = [
-            "cookie", "set-cookie", "authorization", "proxy-authorization", "x-csrf-token", "x-xsrf-token",
-            "x-api-key",
+    struct RequestDetail: Encodable {
+        /// The standard headers an agent may read. Sites name their sign-in
+        /// headers their own way, as in `X-Auth-Token`, so every other header
+        /// is hidden.
+        private static let shownHeaders: Set<String> = [
+            "accept", "accept-encoding", "accept-language", "accept-ranges", "access-control-allow-credentials",
+            "access-control-allow-headers", "access-control-allow-methods", "access-control-allow-origin",
+            "access-control-expose-headers", "access-control-max-age", "access-control-request-headers",
+            "access-control-request-method", "age", "alt-svc", "cache-control", "connection",
+            "content-disposition", "content-encoding", "content-language", "content-length", "content-range",
+            "content-security-policy", "content-type", "cross-origin-embedder-policy",
+            "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "host",
+            "if-modified-since", "if-none-match", "keep-alive", "last-modified", "link", "location", "origin",
+            "permissions-policy", "pragma", "range", "referer", "referrer-policy", "retry-after",
+            "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode",
+            "sec-fetch-site", "sec-fetch-user", "server", "server-timing", "strict-transport-security",
+            "timing-allow-origin", "transfer-encoding", "upgrade-insecure-requests", "user-agent", "vary",
+            "via", "x-content-type-options", "x-frame-options",
         ]
 
         let id: Int64
@@ -223,7 +235,7 @@ extension BrowserMacAgents {
         private static func shown(_ headers: [PageHeader]) -> [String: String]? {
             guard !headers.isEmpty else { return nil }
             let shown = headers.map {
-                ($0.name, privateHeaders.contains($0.name.lowercased()) ? "(hidden by Crest)" : $0.value)
+                ($0.name, shownHeaders.contains($0.name.lowercased()) ? $0.value : "(hidden by Crest)")
             }
             return Dictionary(shown, uniquingKeysWith: { first, _ in first })
         }
