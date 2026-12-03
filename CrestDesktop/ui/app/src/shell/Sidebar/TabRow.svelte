@@ -47,9 +47,11 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { MenuLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import TabShareEmblem from "../TabStatus/TabShareEmblem.svelte";
     import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
     import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
     import TabStatusSurfaces from "../TabStatus/TabStatusSurfaces.svelte";
@@ -158,6 +160,20 @@
         <RenameField initial={tab.displayTitle} placeholder={model.renamePlaceholder} onDone={onRenamed} />
     {:else}
         <span class="row-title">{tab.displayTitle}</span>
+    {/if}
+    {#if model.shareDestination}
+        <button
+            type="button"
+            class="row-share"
+            data-roving-action
+            aria-label={MenuLabel.shareThisTab.text}
+            title={MenuLabel.shareThisTab.text}
+            onpointerdown={(event) => model.stopRowGesture(event)}
+            onclick={(event) => model.share(event)}
+            ondblclick={(event) => model.stopRowGesture(event)}
+        >
+            <TabShareEmblem />
+        </button>
     {/if}
     {#if action}
         <button

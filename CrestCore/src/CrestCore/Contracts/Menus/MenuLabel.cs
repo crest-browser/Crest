@@ -15,6 +15,10 @@ public sealed class MenuLabel {
         name: "stopSharing",
         text: "Stop Sharing",
         textComment: "Stops the tab sharing a tab takes part in.");
+    public static readonly MenuLabel ShareThisTab = new(
+        name: "shareThisTab",
+        text: "Share This Tab",
+        textComment: "Makes a running tab share capture this tab instead.");
     public static readonly MenuLabel CopyLinkUrl = new(name: "copyLinkUrl", text: "Copy Link URL");
     public static readonly MenuLabel PinTab = new(name: "pinTab", text: "Pin Tab");
     public static readonly MenuLabel PinTabs = new(name: "pinTabs", text: "Pin %lld Tabs");
@@ -252,7 +256,8 @@ public sealed class MenuLabel {
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
-        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping
+        ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
+        ShareThisTab
     ];
 
     #endregion

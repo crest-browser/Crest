@@ -22,7 +22,13 @@ public sealed partial class BrowserContractsTests {
     /// A live page of a tab the Space holds, which a capture may share instead
     /// even while no window shows it. `AnotherLivePage` opens a page no tab
     /// holds, as a Quick Window's, which no row can offer as a destination.
-    private static Guid AnotherLiveTabbedPage(CrestApp app, Engine engine, Guid workspace, Guid space, Guid window) {
+    private static Guid AnotherLiveTabbedPage(CrestApp app, Engine engine, Guid workspace, Guid space, Guid window) =>
+        AnotherLiveTabbedTab(app, engine, workspace, space, window).Page;
+
+    /// The tab `AnotherLiveTabbedPage` opens, with the page it holds, so a
+    /// test can name either end of a row.
+    private static (Guid Tab, Guid Page) AnotherLiveTabbedTab(CrestApp app, Engine engine, Guid workspace, Guid space,
+        Guid window) {
         var tab = Guid.NewGuid();
         var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, tab,
@@ -31,8 +37,23 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenPage(page, workspace, space, tab, window));
         app.Report(engine, new PageCreated(page));
         app.Drain();
-        return page;
+        return (tab, page);
     }
+
+    /// The tab menu's row that shares the Space's running capture as `tabId`'s
+    /// tab, with whether the menu offers it enabled, or null when the menu does
+    /// not hold it.
+    private static (TabMenuChoice Choice, bool IsEnabled)? ShareRow(CrestApp app, Guid workspace, Guid window, Guid space,
+        Guid tabId) {
+        var menu = app.Query(new TabContextMenu(workspace, window, space, tabId, InterfaceLayoutDirection.LeftToRight));
+        foreach (var (choice, isEnabled) in Choosable(menu.Rows)) {
+            if (choice is TabMenuChoice tab && tab.Action == TabMenuAction.ShareThisTab) return (tab, isEnabled);
+        }
+        return null;
+    }
+
+    /// The context a menu row chosen in `window` runs in.
+    private static CommandContext WindowContext(Guid window) => new(window, PageId: null, InterfaceLayoutDirection.LeftToRight);
 
     /// The page changes one batch of reports made, by page: every page that
     /// changed appears once, whatever part in a capture it played.
@@ -547,6 +568,42 @@ public sealed partial class BrowserContractsTests {
             [Capture(sessionId, capturer, source, canSwitch: false, pending: new TabSharingAttempt(Guid.NewGuid(), first))]));
         app.Drain();
         Assert.Null(app.Query(new CanSwitchSharedTab(workspace, space)).SessionId);
+    }
+
+    /// The tab menu offers the switch on the tabs the capture may take instead,
+    /// as the Mac's `BrowserTabSharingMenu` does, and choosing it asks the
+    /// engine for the capture the offer named while the capture keeps the
+    /// source it shares until the engine reports the new one.
+    [Fact]
+    public void TheTabMenuOffersTheSpaceCaptureOnTheTabsItMayShareInsteadAndChoosingItSwitches() {
+        var (app, engine, binding, capturer, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var (sourceTab, source) = AnotherLiveTabbedTab(app, engine, workspace, space, window);
+        var (destinationTab, destination) = AnotherLiveTabbedTab(app, engine, workspace, space, window);
+        var sessionId = Guid.NewGuid();
+        app.Report(engine, new TabSharingSessionsReported(capturer, 1, [Capture(sessionId, capturer, source)]));
+        app.Drain();
+
+        // The tab the capture already shares offers no row, and a capture that
+        // may not switch offers none either.
+        var offered = ShareRow(app, workspace, window, space, destinationTab);
+        Assert.True(offered is { IsEnabled: true }, "the menu offers the switch on the tab the capture may take");
+        Assert.Null(ShareRow(app, workspace, window, space, sourceTab));
+
+        int issued = binding.Commands.Count;
+        app.Send(new ChooseMenuEntry(offered!.Value.Choice, WindowContext(window)));
+        Assert.Equal([new SwitchSharedTabSource(capturer, sessionId, destination)], binding.Commands.Skip(issued));
+
+        // The row withdraws while the switch waits for the engine's report, and
+        // returns on the tab the capture took.
+        Assert.Null(ShareRow(app, workspace, window, space, destinationTab));
+        app.Report(engine, new TabSharingSessionsReported(capturer, 2, [Capture(sessionId, capturer, destination)]));
+        app.Drain();
+        Assert.NotNull(ShareRow(app, workspace, window, space, sourceTab));
+
+        app.Report(engine, new TabSharingSessionsReported(capturer, 3, [Capture(sessionId, capturer, source, canSwitch: false)]));
+        app.Drain();
+        Assert.Null(ShareRow(app, workspace, window, space, destinationTab));
     }
 
     [Fact]

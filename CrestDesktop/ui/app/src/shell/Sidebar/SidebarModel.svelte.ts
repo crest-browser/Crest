@@ -40,6 +40,7 @@ import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte"
 import { WindowNotices } from "../../WindowNotices";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
+import { TabSharingOffer } from "../TabStatus/TabSharingOffer.svelte";
 import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
 import { WindowCommands } from "../WindowCommands";
 import { FolderClosing } from "./FolderClosing";
@@ -89,6 +90,9 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
 
     /** The core's trailing and middle-click actions in this sidebar. */
     public readonly tabControls: SidebarTabControlsModel;
+
+    /** The switch the Space's running share offers, as the core answers it. */
+    public readonly tabSharing: TabSharingOffer;
 
     /** The window's Library, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
@@ -314,6 +318,7 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.input = new SidebarInput(session, owner, menus);
         this.tabControls = new SidebarTabControlsModel(session, source, menus.presenter);
+        this.tabSharing = new TabSharingOffer(session, () => this.spaceId);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 
         $effect.pre(() => {

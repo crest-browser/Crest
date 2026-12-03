@@ -194,6 +194,18 @@ internal sealed partial class Pages {
             DestinationsFor(capturer, session).Select(page => page.Id).ToArray());
     }
 
+    /// The switch a menu row for `destinationPageId` asks for now, in the window
+    /// the person acted in: the capture and revision the Space offers, for the
+    /// page the tab holds. Null when that offer names no such page, so a row
+    /// drawn from an offer the person no longer sees sends nothing.
+    internal SwitchSharedTab? TabShareSwitch(Guid workspaceId, Guid spaceId, Guid windowId, Guid destinationPageId) {
+        var offer = SwitchableTabShare(workspaceId, spaceId);
+        return offer.CapturingPageId is { } capturing && offer.SessionId is { } session
+            && offer.Destinations.Contains(destinationPageId)
+                ? new SwitchSharedTab(capturing, session, offer.Revision, destinationPageId, windowId)
+                : null;
+    }
+
     /// The captures of one Space and profile whose requesting document is
     /// Meet, which are the only ones a switch may change.
     private IEnumerable<(Page Capturer, TabSharingSession Session)> MeetCaptures(Guid workspaceId, Guid spaceId, Guid profileId) =>
