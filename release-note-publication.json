@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "desktop-keyboard-zoom-plus",
+    "development": "command-palette-window-source",
     "nightly": "desktop-keyboard-zoom-plus"
   }
 }
