@@ -84,6 +84,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/crest_link_pull.h"
 #include "content/public/browser/crest_surface_history_swipe.h"  // nogncheck
+#include "content/public/browser/crest_surface_wheel_zoom.h"  // nogncheck
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/global_request_id.h"
@@ -1954,9 +1955,27 @@ CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
   }
+#if BUILDFLAG(IS_WIN)
+  // Only the newly loaded device store gives us the entire launch inventory.
+  // A stack of native frames can be missing windows still waiting to reopen.
+  if (const auto windows = core_->SavedWindowsForLaunch(app_)) {
+    std::vector<std::string> ids;
+    ids.reserve(windows->size());
+    for (const auto& window : *windows) ids.push_back(GuidText(window));
+    DesktopFrame::PruneBrowserPlacements(interface_profile_.get(), ids);
+  }
+#endif
   filter_updater_ = std::make_unique<FilterUpdater>(*this);
   core_->SetWake(app_, &DesktopHost::Wake, this);
   return reply;
+}
+
+bool DesktopHost::RetainsBrowserPlacement(const std::string& window) const {
+  if (!app_) return true;
+  const auto windows = core_->SavedWindowsForLaunch(app_);
+  return !windows || std::ranges::any_of(*windows, [&window](const auto& id) {
+    return GuidText(id) == window;
+  });
 }
 
 CoreReply DesktopHost::Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent) {
@@ -3466,6 +3485,14 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
         auto* page = EngineBinding::Get().PageFor(source);
         if (bridge && page) {
           bridge->HistorySwipe(page->key(), progress, complete);
+        }
+      }));
+  content::SetCrestSurfaceWheelZoom(
+      contents, base::BindRepeating([](content::WebContents* source, bool zoom_in) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->RunPageZoomStep(page->key(), zoom_in);
         }
       }));
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);

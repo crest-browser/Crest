@@ -35,9 +35,13 @@
 >
     <div class="sheet-body" {@attach sheet.measure()}>
         <h2 class="sheet-title" id={question.titleId}>{question.title}</h2>
-        {#each question.paragraphs as paragraph, index (index)}
-            <p class="sheet-message" id={question.paragraphId(index)}>{paragraph}</p>
-        {/each}
+        {#if question.paragraphs.length > 0}
+            <div class="sheet-messages">
+                {#each question.paragraphs as paragraph, index (index)}
+                    <p class="sheet-message" id={question.paragraphId(index)}>{paragraph}</p>
+                {/each}
+            </div>
+        {/if}
         {#if question.fields}
             <question.fields.component {...question.fields.props} />
         {/if}

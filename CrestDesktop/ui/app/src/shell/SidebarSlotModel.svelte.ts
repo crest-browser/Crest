@@ -317,7 +317,9 @@ export class SidebarSlotModel {
         const { x, y } = this.pointer;
         const { top, bottom } = this.slot.getBoundingClientRect();
         const distance = this.props.appearance.current.sidebarOnRight ? innerWidth - x : x;
-        return distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom;
+        if (distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom) return true;
+        const panel = document.elementFromPoint(x, y)?.closest(".site-control-panel:not([inert])") ?? null;
+        return this.slot.contains(panel);
     }
 
     private keepsCard(): boolean {

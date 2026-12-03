@@ -2080,6 +2080,8 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
       frame->Adopt(saved);
+    } else if (frame && action == "browserReady") {
+      frame->RestoreBrowserPlacement();
     } else if (action == "focus") {
       // With no explicit target, bring this live interface's own frame forward.
       DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
@@ -2195,6 +2197,11 @@ void DesktopBridge::HistorySwipe(const std::string& page, float progress,
 void DesktopBridge::RunCommand(const std::string& command) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestShortcut", base::Value(command));
+}
+
+void DesktopBridge::RunPageZoomStep(const std::string& page, bool zoom_in) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestPageZoomStep", base::Value(page), base::Value(zoom_in));
 }
 
 void DesktopBridge::ReplaceEngineAutofillPage(const std::string& page, bool empty) {

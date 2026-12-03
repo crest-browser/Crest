@@ -196,6 +196,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
   void RunCommand(const std::string& command);
+  void RunPageZoomStep(const std::string& page, bool zoom_in);
   void ReplaceEngineAutofillPage(const std::string& page, bool empty);
   void HistorySwipe(const std::string& page, float progress, bool complete);
   void PageKept(const std::string& command);

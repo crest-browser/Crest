@@ -275,6 +275,8 @@ class DesktopHost : public EngineBinding::Shell {
   // first interface asks for makes the app every window shares; a later one
   // joins it. What an intent changed reaches every other interface too.
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
+  // Conservatively keeps a frame's geometry if the core cannot answer.
+  bool RetainsBrowserPlacement(const std::string& window) const;
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
   CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
                         const std::string& destination);

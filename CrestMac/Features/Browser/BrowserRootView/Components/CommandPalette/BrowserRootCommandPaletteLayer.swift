@@ -31,7 +31,6 @@ struct BrowserRootCommandPaletteLayer: View {
                         windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
                         settings: spaceSettingsPresentation),
                     surface: mode.surface,
-                    pageID: model.pages.activePage?.corePage.id,
                     didCommit: model.paletteDidCommit,
                     isSourceAvailable: model.isPaletteSourceAvailable,
                     openQuickWindow: { source, url, fallbackInput in

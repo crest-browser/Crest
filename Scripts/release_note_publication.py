@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from crest_version import VersionError  # noqa: E402
 from release_note_catalog import (  # noqa: E402
+    ENTRY_ID,
     PUBLICATION_CHANNELS,
     CatalogValidationError,
     ReleaseNoteCatalog,
@@ -83,6 +84,7 @@ def validate_channels(
     raw_channels: object,
     source: str,
     catalog: ReleaseNoteCatalog,
+    active_channel: str | None = None,
 ) -> dict[str, str]:
     if not isinstance(raw_channels, dict) or set(raw_channels) != set(
         PUBLICATION_CHANNELS
@@ -95,7 +97,10 @@ def validate_channels(
     validated: dict[str, str] = {}
     for channel in PUBLICATION_CHANNELS:
         marker = raw_channels[channel]
-        if not isinstance(marker, str) or marker not in catalog.entries:
+        if not isinstance(marker, str) or len(marker) > 80 or not ENTRY_ID.fullmatch(marker):
+            raise CatalogValidationError(f"{source}: invalid {channel} cursor {marker!r}")
+        # A different channel can already point beyond this checkout's catalog.
+        if (active_channel is None or active_channel == channel) and marker not in catalog.entries:
             raise CatalogValidationError(
                 f"{source}: {channel} cursor '{marker}' must identify a catalog entry"
             )
@@ -107,6 +112,8 @@ def parse_publication_state(
     contents: str,
     source: str,
     catalog: ReleaseNoteCatalog,
+    *,
+    active_channel: str | None = None,
 ) -> PublicationState:
     try:
         document = json.loads(contents, object_pairs_hook=unique_json_object)
@@ -123,19 +130,23 @@ def parse_publication_state(
         raise CatalogValidationError(
             f"{source}: schemaVersion must be {PUBLICATION_STATE_SCHEMA_VERSION}"
         )
-    return PublicationState(validate_channels(document["channels"], source, catalog))
+    if active_channel is not None and active_channel not in PUBLICATION_CHANNELS:
+        raise CatalogValidationError(f"unsupported publication channel '{active_channel}'")
+    return PublicationState(validate_channels(document["channels"], source, catalog, active_channel))
 
 
 def effective_publication_state(
     catalog: ReleaseNoteCatalog,
     state_contents: str | None,
     source: str = PUBLICATION_STATE_FILENAME,
+    *,
+    active_channel: str | None = None,
 ) -> PublicationState:
     if state_contents is None:
         raise CatalogValidationError(
             f"{source} is missing; the updates branch keeps each channel's cursor"
         )
-    return parse_publication_state(state_contents, source, catalog)
+    return parse_publication_state(state_contents, source, catalog, active_channel=active_channel)
 
 
 def advance_channel(
@@ -201,7 +212,7 @@ def main() -> int:
     arguments = parse_arguments()
     catalog = read_working_catalog(arguments.repository_root)
     state_contents, state_source = read_optional(arguments.state)
-    state = effective_publication_state(catalog, state_contents, state_source)
+    state = effective_publication_state(catalog, state_contents, state_source, active_channel=arguments.channel)
 
     if arguments.command == "marker":
         if arguments.output is not None:

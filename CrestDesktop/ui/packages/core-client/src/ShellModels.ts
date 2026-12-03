@@ -380,6 +380,7 @@ export interface ShellCallbacks {
     crestSidePanelsChanged?: () => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
+    crestPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
     crestLinkPull?: (report: ShellLinkPull) => void;
     crestHistorySwipe?: (pageId: string, progress: number, complete: boolean) => void;
     crestLoginOffer?: (page: string, zoom: number, offer: string) => void;

@@ -87,6 +87,27 @@ public static unsafe partial class Exports {
         }
     }
 
+    /// The persisted window inventory used to reconcile native frame geometry.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_saved_windows_for_launch_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopSavedWindowsForLaunch(ulong app, CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        if (crest.Storage?.Device is null) return CoreStatus.InvalidState;
+        var writer = new WireWriter();
+        try {
+            var windows = crest.Device.SavedWindowsForLaunch();
+            writer.WriteCount(windows.Count);
+            foreach (var window in windows) writer.WriteGuid(window);
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch {
+            return CoreStatus.InternalError;
+        } finally {
+            writer.Clear();
+        }
+    }
+
     /// Checks or publishes a desktop frame handoff on the browser thread.
     [UnmanagedCallersOnly(EntryPoint = "crest_desktop_handoff_page_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int DesktopHandoffPage(ulong app, byte* page, byte* source, byte* destination, int commit,

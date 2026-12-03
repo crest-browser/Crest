@@ -38,6 +38,7 @@
         class:page-frame-fullscreen={model.isFullscreen}
         type="application/x-chromium-surface-embed"
         data-content-id={model.content}
+        data-allow-pinch-zoom=""
         tabindex={0}
         aria-label={SettingsSection.peek.title}
         style:opacity={model.canReveal ? 1 : 0}

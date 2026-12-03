@@ -72,6 +72,8 @@ class CoreLibrary {
   CoreReply Dispatch(uint64_t app, const std::vector<uint8_t>& intent);
   // Discards a removed transient frame's workspace, even without its UI.
   CoreReply FrameRemoved(uint64_t app, const std::string& window);
+  // The core's saved launch inventory. No answer means placement is left alone.
+  std::optional<std::vector<engine::Guid>> SavedWindowsForLaunch(uint64_t app);
   CoreReply HandoffPage(uint64_t app, const std::string& page, const std::string& source,
                         const std::string& destination, bool commit);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
@@ -190,6 +192,7 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
   crest_status_t (CREST_CALL* frame_removed_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* saved_windows_for_launch_)(uint64_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* handoff_page_)(uint64_t, const char*, const char*, const char*,
                                            int32_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* enable_filter_downloads_)(uint64_t, int32_t) = nullptr;

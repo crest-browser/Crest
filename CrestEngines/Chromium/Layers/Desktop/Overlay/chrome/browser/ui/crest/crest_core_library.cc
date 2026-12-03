@@ -43,6 +43,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
   core->frame_removed_ = reinterpret_cast<decltype(core->frame_removed_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
+  core->saved_windows_for_launch_ = reinterpret_cast<decltype(core->saved_windows_for_launch_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_saved_windows_for_launch_v1"));
   core->handoff_page_ = reinterpret_cast<decltype(core->handoff_page_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_handoff_page_v1"));
   core->bridge_source_ = reinterpret_cast<decltype(core->bridge_source_)>(
@@ -192,6 +194,15 @@ CoreReply CoreLibrary::HandoffPage(uint64_t app, const std::string& page, const 
   crest_buffer_t output{};
   const auto status = handoff_page_(app, page.c_str(), source.c_str(), destination.c_str(), commit, &output);
   return {status, Take(output)};
+}
+
+std::optional<std::vector<engine::Guid>> CoreLibrary::SavedWindowsForLaunch(uint64_t app) {
+  if (!saved_windows_for_launch_) return std::nullopt;
+  crest_buffer_t buffer{};
+  const auto status = saved_windows_for_launch_(app, &buffer);
+  const auto bytes = Take(buffer);
+  if (status != CREST_OK) return std::nullopt;
+  return engine::Decode<std::vector<engine::Guid>>(bytes.data(), bytes.size());
 }
 
 CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {

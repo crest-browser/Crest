@@ -165,6 +165,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onHistorySwipe?: (report: ShellHistorySwipe) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
+    public onPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
     public onSidePanelsChanged?: () => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
@@ -1017,6 +1018,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ReplyStatus.from(reply.status).verifyOk(reply, command);
     }
 
+    /** Begins keeping the native frame after the ordinary browser window has opened. */
+    public async browserReady(): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.browserReady.name, "");
+    }
+
     /** Makes this launch's first window the saved window `window`. */
     public adoptWindow(window: string): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.adopt.name, window);
@@ -1189,6 +1195,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     public deliverPageZoom(pageId: string, factor: number): void {
         this.onPageZoom?.(pageId, factor);
+    }
+
+    public deliverPageZoomStep(pageId: string, zoomIn: boolean): void {
+        this.onPageZoomStep?.(pageId, zoomIn);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */

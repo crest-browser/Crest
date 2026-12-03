@@ -231,6 +231,10 @@
     "after": "8c30f066993f5daf7d9f2f0cf372bc68a0f6e3b3ce970eae6e781decf790e240",
     "before": "bb7fa9910817e9a3e3043780b5d9b8af3296dbbf1a7c59305520bab271b0683e"
   },
+  "content/browser/web_contents/web_contents_impl.cc": {
+    "after": "83934600db6c644d8248af1c42f37193a077e9bdcf54b4ea0a0e7d2ea15076ef",
+    "before": "2697b28049276bce42b9b80267acf3eea13a43e786924be30c74ac74121d911f"
+  },
   "content/browser/web_contents/web_contents_view_aura.cc": {
     "after": "03f5c38c3232f2028ce99fb737399b1c3f22781d315d18277b5eed2a32f4ab72",
     "before": "6e0191bd38fd69440d3065f93e10eded8d67720ac7c9f4495cb7bdb1cef695f9"
