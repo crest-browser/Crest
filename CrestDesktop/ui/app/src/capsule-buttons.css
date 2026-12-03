@@ -61,11 +61,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .crest-capsule-button {
+    :is(.crest-capsule-button, .setup-button) {
         transition: none;
     }
 
-    .crest-capsule-button:active:not(:disabled) {
+    :is(.crest-capsule-button, .setup-button):active:not(:disabled) {
         scale: none;
     }
 }
