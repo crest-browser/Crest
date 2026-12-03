@@ -24,6 +24,8 @@ export interface ColumnCard {
     readonly focused: boolean;
     /** How the card moves into the place the row gives it. */
     readonly transition: Timing;
+    /** Whether the embed takes its viewport size from the layout box during column motion. */
+    readonly fixedViewport: boolean;
 }
 
 /** Reactive inputs supplied to a page columns row. */
@@ -137,11 +139,11 @@ export class PageColumnsModel {
         const drawn: ColumnEntry[] = [];
         for (let index = 0; index < slots.length; index += 1) {
             const { id, member } = slots[index];
-            const last = drawn.at(-1);
-            if (last) {
+            if (index > 0) {
                 drawn.push(
                     ColumnEntry.forGap({
-                        key: `divider-${last.key}`,
+                        // Dividers belong to the boundary so a reorder keeps the same gaps in flow.
+                        key: `divider-${index - 1}`,
                         divider: placeholder === null ? member - 1 : null,
                     }),
                 );

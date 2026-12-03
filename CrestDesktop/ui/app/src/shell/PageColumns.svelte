@@ -95,7 +95,7 @@
             <!-- Move Split Card Left and Right already provide keyboard reordering. -->
             <div class="split-card-grip" aria-hidden="true"></div>
         {/if}
-        {@render renderCard(slot.tabId, { focused, transition: model.pageTransition })}
+        {@render renderCard(slot.tabId, { focused, transition: model.pageTransition, fixedViewport: model.several })}
     </div>
 {/snippet}
 
