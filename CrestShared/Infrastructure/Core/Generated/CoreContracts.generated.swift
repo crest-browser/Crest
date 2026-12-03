@@ -1275,6 +1275,7 @@ enum Rejection: Equatable, Error, Sendable {
     case legacyCloudStateUnreadable(LegacyCloudStateUnreadable)
     case linkPatternTooLong(LinkPatternTooLong)
     case linkRouteExists(LinkRouteExists)
+    case linkRouteUnavailable(LinkRouteUnavailable)
     case linkRoutesFull(LinkRoutesFull)
     case mediaSessionLimitReached(MediaSessionLimitReached)
     case mismatchedCodeLength(MismatchedCodeLength)
@@ -1877,6 +1878,11 @@ enum Rejection: Equatable, Error, Sendable {
         if case .linkRouteExists(let value) = self { value } else { nil }
     }
 
+    /// The `LinkRouteUnavailable` this rejection carries, or nil for another member.
+    var linkRouteUnavailable: LinkRouteUnavailable? {
+        if case .linkRouteUnavailable(let value) = self { value } else { nil }
+    }
+
     /// The `LinkRoutesFull` this rejection carries, or nil for another member.
     var linkRoutesFull: LinkRoutesFull? {
         if case .linkRoutesFull(let value) = self { value } else { nil }
@@ -2414,6 +2420,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .invalidSearchShortcut(let value): value.message
         case .invalidSyncRecords(let value): value.message
         case .legacyCloudStateUnreadable(let value): value.message
+        case .linkRouteUnavailable(let value): value.message
         case .noIncludedSpaces(let value): value.message
         case .noManualSetup(let value): value.message
         case .noSetup(let value): value.message
@@ -8090,6 +8097,14 @@ struct InternalLinkFollowed: EngineEvent, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let foreground: Bool
+    let placement: InternalLinkRoute
+    let sourceIsCurrent: Bool
+}
+
+struct InternalLinkRoute: Equatable, Sendable {
+    var windowID: UUID
+    var sourceSpaceID: UUID
+    var destinationSpaceID: UUID
 }
 
 struct InvalidAgent: Equatable, Sendable {
@@ -8477,6 +8492,7 @@ struct LinkHovered: Equatable, Sendable {
 
 struct LinkNavigationAnswer: Equatable, Sendable {
     let decision: LinkNavigationDecision
+    let route: InternalLinkRoute?
 }
 
 struct LinkPatternTooLong: Equatable, Sendable {
@@ -8514,6 +8530,12 @@ struct LinkRoute: Equatable, Sendable, Identifiable {
 
 struct LinkRouteExists: Equatable, Sendable {
     let routeID: UUID
+}
+
+struct LinkRouteUnavailable: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Crest couldn’t route this link. Click the link again to retry.")
+    }
 }
 
 struct LinkRoutesFull: Equatable, Sendable {

@@ -81,10 +81,35 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ARouteEditedByAnOlderReleaseNeedsRenewedConsentForInternalLinks() {
+        using var directory = new StorageDirectory();
+        var route = Guid.NewGuid();
+        var (app, _, spaces) = DeviceApp(directory);
+        using (app) {
+            app.Send(new AddLinkRoute(route, SpaceId(spaces[0]!)));
+            app.Send(new EditLinkRoute(route, null, null, "old.example", null));
+            app.Send(new EditLinkRoute(route, null, null, null, null, IncludesInternalLinks: true));
+        }
+
+        // A release without the toggle writes the base table alone.
+        using (var olderStore = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+            olderStore.Execute("UPDATE device_link_route SET pattern = 'changed.example' WHERE pattern = 'old.example'");
+
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var disposal = relaunched;
+        var restored = Assert.Single(relaunched.Device.Links.Routes);
+        Assert.Equal("changed.example", restored.Pattern);
+        Assert.False(restored.IncludesInternalLinks);
+    }
+
+    [Fact]
     public void OnlyOptedInRulesRouteClicksAndPaletteAddressesFromTheSourceWindow() {
         var session = TwoSpaceSession();
         var (source, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
         var destination = SpaceId(session["spaces"]![1]!);
+        var alternate = SavedSession().Document["session"]!["spaces"]![0]!.DeepClone();
+        session["spaces"]!.AsArray().Add(alternate);
+        var alternateSpace = SpaceId(alternate);
         var (app, engine, _, workspace, window) = PageHost(session);
         using var disposal = app;
         app.Send(new ShowTab(window, source, tab));
@@ -104,11 +129,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(source, app.Query(new RouteExternalLink([window], url)).SpaceId);
 
         app.Send(new EditLinkRoute(internalRoute, null, null, null, null, IncludesInternalLinks: true));
-        Assert.Equal(LinkNavigationDecision.RouteToSpace, app.Ask(engine, click).Decision);
+        var answer = app.Ask(engine, click);
+        Assert.Equal(LinkNavigationDecision.RouteToSpace, answer.Decision);
+        var placement = Assert.IsType<InternalLinkRoute>(answer.Route);
+        Assert.Equal(new InternalLinkRoute(window, source, destination), placement);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { TopLevel = false } }).Decision.RoutesToSpace);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { UserActivated = false } }).Decision.RoutesToSpace);
 
-        app.Report(engine, new InternalLinkFollowed(page, url, Foreground: true));
+        var followed = new InternalLinkFollowed(page, url, Foreground: true, placement, SourceIsCurrent: true);
+        app.Send(new EditLinkRoute(internalRoute, null, null, null, alternateSpace));
+        app.Report(engine, followed);
+        Assert.Contains(new PlatformActionRequested(window, new ShowRejectionNotice(new LinkRouteUnavailable())), app.Drain());
+        Assert.DoesNotContain(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == url);
+        Assert.DoesNotContain(app.Workspace(workspace).Current.ViewedSpace(alternateSpace)!.Tabs, opened => opened.Url == url);
+        Assert.Equal(source, app.Device.Showing(window, null)?.SpaceId);
+        app.Send(new EditLinkRoute(internalRoute, null, null, null, destination));
+
+        app.Report(engine, followed);
         Assert.Equal(destination, app.Device.Showing(window, null)?.SpaceId);
         Assert.Contains(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == url);
 

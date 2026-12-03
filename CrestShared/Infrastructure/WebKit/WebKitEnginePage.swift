@@ -107,19 +107,24 @@ final class WebKitEnginePage: EngineHostedPage {
     /// loads in the page. A page no binding holds lets a person's own
     /// top-level click open a new tab, so a pinned or saved tab never leaves
     /// the page it keeps.
-    func linkActivation(to url: URL?, gesture: LinkGesture) -> LinkNavigationDecision {
-        guard let url else { return .navigate }
+    func linkActivation(to url: URL?, gesture: LinkGesture) -> LinkNavigationAnswer {
+        guard let url else { return LinkNavigationAnswer(decision: .navigate, route: nil) }
         guard let answer = binding?.ask(LinkActivation(pageID: id, url: url.absoluteString, gesture: gesture)) else {
-            return gesture.userActivated && gesture.topLevel ? .foregroundTab : .navigate
+            return LinkNavigationAnswer(
+                decision: gesture.userActivated && gesture.topLevel ? .foregroundTab : .navigate, route: nil)
         }
-        return answer.decision
+        return answer
     }
 
     /// Defers the routed opening until the navigation policy has answered WebKit.
-    func followRoutedLink(_ url: URL, selecting: Bool) {
+    func followRoutedLink(_ url: URL, selecting: Bool, placement: InternalLinkRoute) {
+        let sourceURL = webView.url
         Task { @MainActor [weak self] in
             guard let self else { return }
-            binding?.report(InternalLinkFollowed(pageID: id, url: url.absoluteString, foreground: selecting))
+            binding?.report(
+                InternalLinkFollowed(
+                    pageID: id, url: url.absoluteString, foreground: selecting, placement: placement,
+                    sourceIsCurrent: webView.url == sourceURL))
         }
     }
 

@@ -822,7 +822,10 @@ bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::
       return StageForPeek(*page, params);
     case engine::LinkNavigationDecision::kRouteToSpace:
     case engine::LinkNavigationDecision::kRouteToBackgroundSpace:
-      ReportRoutedLinkSoon(*page, PresentedURL(params.url), answer->decision);
+      if (!answer->route) {
+        return false;
+      }
+      ReportRoutedLinkSoon(*page, PresentedURL(params.url), *answer);
       params.crest_download_fallback = nullptr;
       return true;
     case engine::LinkNavigationDecision::kNavigate:
@@ -869,8 +872,8 @@ bool EngineBinding::InterceptsLink(content::NavigationHandle& navigation) {
   if (!answer) {
     return false;
   }
-  if (RoutesToSpace(answer->decision)) {
-    ReportRoutedLinkSoon(*page, url, answer->decision);
+  if (RoutesToSpace(answer->decision) && answer->route) {
+    ReportRoutedLinkSoon(*page, url, *answer);
     return true;
   }
   if (!OpensPeek(answer->decision)) {
@@ -954,15 +957,19 @@ bool EngineBinding::InterceptsWindowLink(content::NavigationHandle& navigation) 
   const std::string url = PlatformURL(navigation.GetURL());
   const auto answer = Ask(engine::LinkActivation{
       .page_id = source->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
-  if (!answer || (!OpensPeek(answer->decision) && !RoutesToSpace(answer->decision))) {
+  if (!answer) {
+    return false;
+  }
+  const bool routes = RoutesToSpace(answer->decision) && answer->route.has_value();
+  if (!OpensPeek(answer->decision) && !routes) {
     return false;
   }
   // The window closes once Chromium's navigation stack has unwound.
   withheld_.push_back(contents->GetWeakPtr());
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&EngineBinding::CloseWithheld, weak_factory_.GetWeakPtr(), contents->GetWeakPtr()));
-  if (RoutesToSpace(answer->decision)) {
-    ReportRoutedLinkSoon(*source, url, answer->decision);
+  if (routes) {
+    ReportRoutedLinkSoon(*source, url, *answer);
     return true;
   }
   const auto link = StageLink(StagedLink::In(*source, LinkRequest(navigation)));
@@ -991,14 +998,15 @@ void EngineBinding::ForgetRoutedTabs() {
 
 void EngineBinding::ReportRoutedLinkSoon(const EnginePage& page,
                                         std::string url,
-                                        engine::LinkNavigationDecision decision) {
+                                        const engine::LinkNavigationAnswer& answer) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&EngineBinding::ReportRoutedLink, weak_factory_.GetWeakPtr(), page.key(),
                      page.navigation_revision(), page.navigation_generation(),
                      engine::InternalLinkFollowed{.page_id = page.id(),
                                                  .url = std::move(url),
-                                                 .foreground = decision == engine::LinkNavigationDecision::kRouteToSpace}));
+                                                 .foreground = answer.decision == engine::LinkNavigationDecision::kRouteToSpace,
+                                                 .placement = *answer.route}));
 }
 
 void EngineBinding::ReportRoutedLink(const std::string& key,
@@ -1006,8 +1014,8 @@ void EngineBinding::ReportRoutedLink(const std::string& key,
                                     uint64_t generation,
                                     engine::InternalLinkFollowed event) {
   EnginePage* page = Find(key);
-  if (!disposing_ && page && page->web_contents() && page->navigation_revision() == revision &&
-      page->navigation_generation() == generation) {
+  if (!disposing_ && page && page->web_contents()) {
+    event.source_is_current = page->navigation_revision() == revision && page->navigation_generation() == generation;
     Report(std::move(event));
   }
 }

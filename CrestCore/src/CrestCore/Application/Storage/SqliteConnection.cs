@@ -415,8 +415,11 @@ internal sealed partial class SqliteConnection : IDisposable {
                 links = behavior.Setting(links, Sqlite.sqlite3_column_int(statement, 1) != 0);
         });
         var routes = new List<LinkRoute>();
-        Rows("SELECT route.id, route.enabled, route.match, route.pattern, route.space, internal.id IS NOT NULL "
-            + "FROM device_link_route route LEFT JOIN device_link_internal_route internal ON internal.id = route.id ORDER BY route.position",
+        // A release without the opt-in can still edit routes. Only retain consent for the rule as it was approved.
+        Rows("SELECT route.id, route.enabled, route.match, route.pattern, route.space, opted.id IS NOT NULL "
+            + "FROM device_link_route route LEFT JOIN device_link_internal_consent opted ON opted.id = route.id "
+            + "AND opted.enabled = route.enabled AND opted.match = route.match AND opted.pattern = route.pattern AND opted.space = route.space "
+            + "ORDER BY route.position",
             statement => {
                 if (Identity(statement, 0) is { } id && LinkRouteMatch.Named(Sqlite.ColumnText(statement, 2)) is { } match
                     && Identity(statement, 4) is { } space)
@@ -718,7 +721,7 @@ internal sealed partial class SqliteConnection : IDisposable {
     /// preference under its behavior's `Name`, and the routes and remembered
     /// sites in order.
     internal void WriteLinks(LinkPreferences links) {
-        foreach (var table in new[] { "device_link", "device_link_behavior", "device_link_route", "device_link_internal_route", "device_link_site" })
+        foreach (var table in new[] { "device_link", "device_link_behavior", "device_link_route", "device_link_internal_consent", "device_link_site" })
             Execute($"DELETE FROM {table}");
         Insert("INSERT INTO device_link(id, destination, destination_space, peek_modifier, archive_policy) VALUES(0,?,?,?,?)", statement => {
             Bind(statement, 1, links.Destination.Name);
@@ -741,7 +744,13 @@ internal sealed partial class SqliteConnection : IDisposable {
                 Checked(Sqlite.sqlite3_bind_int64(statement, 6, index));
             });
         foreach (var route in links.Routes.Where(candidate => candidate.IncludesInternalLinks))
-            Insert("INSERT INTO device_link_internal_route(id) VALUES(?)", statement => Bind(statement, 1, Spelling(route.Id)));
+            Insert("INSERT INTO device_link_internal_consent(id, enabled, match, pattern, space) VALUES(?,?,?,?,?)", statement => {
+                Bind(statement, 1, Spelling(route.Id));
+                Checked(Sqlite.sqlite3_bind_int64(statement, 2, route.IsEnabled ? 1 : 0));
+                Bind(statement, 3, route.Match.Name);
+                Bind(statement, 4, route.Pattern);
+                Bind(statement, 5, Spelling(route.DestinationSpaceId));
+            });
         InsertInOrder("INSERT INTO device_link_site(site, space, position) VALUES(?,?,?)",
             links.RememberedSites, (statement, remembered, index) => {
                 Bind(statement, 1, remembered.Site);

@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0xbd, 0x15, 0xde, 0xb7, 0x36, 0x02, 0xa9, 0x0d, 0xde, 0x34, 0x9e, 0x6a, 0x54, 0x51, 0x91, 0x03, 0x91, 0xdf, 0x47, 0x52, 0x07, 0x09, 0xb3, 0xc4, 0x0c, 0x76, 0x7f, 0xe9, 0x2b, 0x6d, 0xd3, 0xe3};
+    0x64, 0xfd, 0xa6, 0x45, 0x46, 0xbb, 0x92, 0xe8, 0xbb, 0xe8, 0x49, 0x5b, 0x31, 0xe8, 0x33, 0xd8, 0xa4, 0x8d, 0x61, 0x0f, 0x83, 0xe7, 0xb9, 0x74, 0x16, 0x1f, 0xe1, 0x76, 0xa0, 0x93, 0x7e, 0x53};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -2197,10 +2197,30 @@ inline bool Read(WireReader& reader, InteractionState& value) {
   return Read(reader, value.state);
 }
 
+struct InternalLinkRoute {
+  Guid window_id = {};
+  Guid source_space_id = {};
+  Guid destination_space_id = {};
+
+  friend bool operator==(const InternalLinkRoute&, const InternalLinkRoute&) = default;
+};
+inline void Write(WireWriter& writer, const InternalLinkRoute& value) {
+  Write(writer, value.window_id);
+  Write(writer, value.source_space_id);
+  Write(writer, value.destination_space_id);
+}
+inline bool Read(WireReader& reader, InternalLinkRoute& value) {
+  return Read(reader, value.window_id)
+      && Read(reader, value.source_space_id)
+      && Read(reader, value.destination_space_id);
+}
+
 struct InternalLinkFollowed {
   Guid page_id = {};
   std::string url;
   bool foreground = false;
+  InternalLinkRoute placement;
+  bool source_is_current = false;
 
   friend bool operator==(const InternalLinkFollowed&, const InternalLinkFollowed&) = default;
 };
@@ -2208,11 +2228,15 @@ inline void Write(WireWriter& writer, const InternalLinkFollowed& value) {
   Write(writer, value.page_id);
   Write(writer, value.url);
   Write(writer, value.foreground);
+  Write(writer, value.placement);
+  Write(writer, value.source_is_current);
 }
 inline bool Read(WireReader& reader, InternalLinkFollowed& value) {
   return Read(reader, value.page_id)
       && Read(reader, value.url)
-      && Read(reader, value.foreground);
+      && Read(reader, value.foreground)
+      && Read(reader, value.placement)
+      && Read(reader, value.source_is_current);
 }
 
 struct LayoutInspector {
@@ -2289,14 +2313,17 @@ inline bool Read(WireReader& reader, LinkHovered& value) {
 
 struct LinkNavigationAnswer {
   LinkNavigationDecision decision = {};
+  std::optional<InternalLinkRoute> route;
 
   friend bool operator==(const LinkNavigationAnswer&, const LinkNavigationAnswer&) = default;
 };
 inline void Write(WireWriter& writer, const LinkNavigationAnswer& value) {
   Write(writer, value.decision);
+  Write(writer, value.route);
 }
 inline bool Read(WireReader& reader, LinkNavigationAnswer& value) {
-  return Read(reader, value.decision);
+  return Read(reader, value.decision)
+      && Read(reader, value.route);
 }
 
 struct ListEngineExtensions {

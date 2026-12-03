@@ -346,7 +346,7 @@ class EngineBinding {
   void PresentPeekSoon(const EnginePage& page, engine::PeekRequested request);
   void PresentPeek(const std::string& page, uint64_t revision, uint64_t generation, engine::PeekRequested request);
   // Lets the core route the clicked address after the engine's navigation policy returns.
-  void ReportRoutedLinkSoon(const EnginePage& page, std::string url, engine::LinkNavigationDecision decision);
+  void ReportRoutedLinkSoon(const EnginePage& page, std::string url, const engine::LinkNavigationAnswer& answer);
   void ReportRoutedLink(const std::string& page, uint64_t revision, uint64_t generation, engine::InternalLinkFollowed event);
   // Drops the links followed in `page`, which is going.
   void DropStagedLinksFrom(const std::string& page);

@@ -73,9 +73,10 @@ internal sealed partial class Device {
             gesture.Modifiers.HasFlag(ShortcutModifiers.Shift), focuses, hasContext: tab is not null, tab?.Placement,
             tab?.SavedAddress, preferences.OpensPeekAutomatically);
         if (decision != LinkNavigationDecision.PeekModifier && gesture.UserActivated && gesture.TopLevel && question.Url is { } url
-            && page is not null && InternalLinkDestination(page, url) is not null)
+            && page is not null && InternalLinkDestination(page, url) is { } destination)
             return new(decision == LinkNavigationDecision.BackgroundTab
-                ? LinkNavigationDecision.RouteToBackgroundSpace : LinkNavigationDecision.RouteToSpace);
+                ? LinkNavigationDecision.RouteToBackgroundSpace : LinkNavigationDecision.RouteToSpace,
+                new InternalLinkRoute(page.WindowId, page.SpaceId, destination));
         return new(decision);
     }
 

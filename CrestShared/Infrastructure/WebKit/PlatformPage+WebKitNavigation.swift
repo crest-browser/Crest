@@ -54,12 +54,12 @@ extension BrowserPlatformPage {
         let sourcePresentation = linkSourcePresentation(for: navigationAction, in: webView)
         // The core decides what the link does, as it does for Chromium's.
         let webKitPage = webKitEnginePage
-        let decision =
-            webKitPage?.linkActivation(to: navigationAction.request.url, gesture: navigationAction.linkGesture)
-            ?? .navigate
-        if decision.routesToSpace, let url = navigationAction.request.url, let webKitPage {
+        let answer = webKitPage?.linkActivation(to: navigationAction.request.url, gesture: navigationAction.linkGesture)
+        let decision = answer?.decision ?? .navigate
+        if decision.routesToSpace, let placement = answer?.route, let url = navigationAction.request.url, let webKitPage
+        {
             decisionHandler(.cancel)
-            webKitPage.followRoutedLink(url, selecting: decision.selectsTab)
+            webKitPage.followRoutedLink(url, selecting: decision.selectsTab, placement: placement)
             return
         }
         // A Peek keeps its link's referrer through a staged request, as it
