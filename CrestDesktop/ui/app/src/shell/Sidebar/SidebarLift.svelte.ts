@@ -258,6 +258,7 @@ export class SidebarLift {
         // The source leaves layout during a lift; the sidebar keeps the pointer.
         const capture = this.scope.sidebar ?? document.documentElement;
         let letGo: (() => void) | null = null;
+        let releaseSidebar: (() => void) | null = null;
         let scrolling = 0;
         let deadline: ReturnType<typeof setTimeout> | undefined;
 
@@ -366,6 +367,9 @@ export class SidebarLift {
                 this.released = true;
                 this.quietUntil = performance.now() + SidebarLift.activationQuiet;
                 cancelAnimationFrame(scrolling);
+                releaseSidebar = PointerHold.sidebarDrop.take();
+                letGo?.();
+                letGo = null;
                 deadline = setTimeout(cancel, SidebarLift.dropWait);
                 if (this.plan) void this.drop(own);
             } catch (error: unknown) {
@@ -396,6 +400,7 @@ export class SidebarLift {
         this.cleanup = () => {
             clearTimeout(deadline);
             stopFrame?.();
+            releaseSidebar?.();
             letGo?.();
             cancelAnimationFrame(scrolling);
             window.removeEventListener("pointermove", move);

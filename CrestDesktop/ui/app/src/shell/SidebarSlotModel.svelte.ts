@@ -147,13 +147,17 @@ export class SidebarSlotModel {
         return this.props.presentation.isFloating;
     }
 
+    private get gestureHoldsSidebar(): boolean {
+        return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
+    }
+
     /** Whether moving off the float into a guest page can put the card away. */
     public get tracksRetreat(): boolean {
         return (
             this.isFloating &&
             !this.morphing &&
             this.spaceHold === undefined &&
-            !PointerHold.shared.isHeld &&
+            !this.gestureHoldsSidebar &&
             !PreviewState.shared.shown &&
             !this.props.menuLayer.isOpen
         );
@@ -195,7 +199,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!PointerHold.shared.isHeld && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
                 untrack(() => this.retreat());
         });
 
@@ -297,7 +301,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
-            PointerHold.shared.isHeld ||
+            this.gestureHoldsSidebar ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||

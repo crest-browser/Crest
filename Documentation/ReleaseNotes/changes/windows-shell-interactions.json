@@ -16,7 +16,7 @@
       "id": "pin-preview-matches-destination-tile",
       "category": "fixed",
       "message": "A tab you drag into the pinned grid settles into its tile without stretching its icon.",
-      "platforms": ["windows"]
+      "platforms": ["windows", "linux"]
     }
   ]
 }
