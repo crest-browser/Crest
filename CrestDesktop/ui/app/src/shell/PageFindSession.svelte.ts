@@ -34,6 +34,7 @@ export class PageFindSession {
     private generation: number;
     private deadline: ReturnType<typeof setTimeout> | null;
     private queued: Completion | null;
+    private clearing: Promise<boolean> | null;
     private describing: boolean;
     private lastQuery: string;
 
@@ -70,6 +71,7 @@ export class PageFindSession {
         this.generation = 0;
         this.deadline = null;
         this.queued = null;
+        this.clearing = null;
         this.describing = false;
         this.lastQuery = $state("");
         this.presented = $state(false);
@@ -103,8 +105,9 @@ export class PageFindSession {
 
     /** Clears the highlight and invalidates results from before the close. */
     public dismiss(): void {
+        const hadQuery = this.query.length > 0;
         this.reset();
-        void this.request(this.generation, "", false);
+        if (hadQuery) this.clear();
     }
 
     /** Starts typing or stepping locally, and asks the engine to search. */
@@ -114,21 +117,35 @@ export class PageFindSession {
         this.query = query;
         if (query.length) this.lastQuery = query;
         this.reading = { status: query.length ? FindBarStatus.searching : FindBarStatus.idle, count: null };
-        if (query.length) {
-            this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
+        if (!query.length) {
+            this.clear();
+            return;
         }
-        void this.request(generation, query, backwards);
+        this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
+        void this.requestSearch(generation, query, backwards);
     }
 
-    private async request(generation: number, query: string, backwards: boolean): Promise<void> {
+    private clear(): void {
+        if (this.clearing) return;
+        this.clearing = this.request("", false).finally(() => {
+            this.clearing = null;
+        });
+    }
+
+    private async requestSearch(generation: number, query: string, backwards: boolean): Promise<void> {
+        // The native clear reports zero matches before replying. Keep that
+        // completion out of a new search, and drop searches retired while waiting.
+        if (this.clearing) await this.clearing;
+        if (generation !== this.generation) return;
+        if (!(await this.request(query, backwards))) this.unavailable(generation);
+    }
+
+    private async request(query: string, backwards: boolean): Promise<boolean> {
         try {
-            const started = await this.core.request(
-                FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }),
-            );
-            if (!started && query.length) this.unavailable(generation);
+            return await this.core.request(FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }));
         } catch (error) {
             if (!(error instanceof CoreFailure || error instanceof CoreRejection)) throw error;
-            if (query.length) this.unavailable(generation);
+            return false;
         }
     }
 
@@ -138,7 +155,7 @@ export class PageFindSession {
 
     /** Describes the final report for the current search, one question per page at a time. */
     public finished(report: FindFinished): void {
-        if (this.reading.status !== FindBarStatus.searching) return;
+        if (this.clearing || this.reading.status !== FindBarStatus.searching) return;
         this.queued = { generation: this.generation, report };
         void this.describe();
     }
@@ -181,10 +198,10 @@ export class PageFindSession {
             live.url !== this.document || (live.pendingUrl !== null && live.pendingUrl !== this.pendingDocument);
         this.document = live.url;
         this.pendingDocument = live.pendingUrl;
-        if (navigated) this.reset();
+        if (navigated) this.dismiss();
     }
 
-    /** Drops the active reading when the page navigates or leaves this window. */
+    /** Drops local state when the page leaves this window. */
     public reset(): void {
         this.invalidate();
         this.presented = false;
