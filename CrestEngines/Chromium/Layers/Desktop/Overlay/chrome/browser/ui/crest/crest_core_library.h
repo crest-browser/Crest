@@ -76,6 +76,7 @@ class CoreLibrary {
                         const std::string& destination, bool commit);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
   bool EnableFilterDownloads(uint64_t app, bool protects_scriptlets);
+  bool HasLoginVaultRegistration() const { return register_login_vault_ != nullptr; }
   bool RegisterLoginVault(uint64_t app, const base::FilePath& profile);
   CoreReply DueFilterDownloads(uint64_t app);
   CoreReply FinishFilterDownload(uint64_t app, const engine::Bytes& result);

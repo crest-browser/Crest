@@ -46,6 +46,12 @@ internal sealed partial class SqliteConnection {
                 Sqlite.ColumnBlob(statement, 2), Sqlite.ColumnBlob(statement, 3));
         });
 
+    internal Guid? ReadLoginVaultId() => Query<Guid?>("SELECT vault_id FROM vault_key WHERE slot = 0", statement => {
+        int result = Sqlite.sqlite3_step(statement);
+        if (result == Sqlite.Done) return null;
+        return result == Sqlite.Row ? Identity(statement, 0) : throw Failure(result);
+    });
+
     #endregion
 
     #region Actions - Vault rows

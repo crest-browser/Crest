@@ -228,6 +228,59 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVault.MaximumRecordsPerSpace + 2, CredentialFile.Read(export.Contents).Credentials.Count);
     }
 
+    [Fact]
+    public void ReturningToAVaultBuildReplaysOnlyItsPersistedDeletions() {
+        using var directory = new StorageDirectory();
+        using var profile = new LoginVaultProfile();
+        var configuration = new AppConfiguration(Path.Combine(directory.Path, "Crest"), DevicePlatform.Windows);
+        var vault = new LoginVault(directory.Path, profile.Protection);
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
+        var successor = Guid.NewGuid();
+        var purged = Guid.NewGuid();
+        var handoverId = Guid.NewGuid();
+        var erasureId = Guid.NewGuid();
+        var orphan = Assert.IsType<LoginVaultRevision>(vault.Create(Guid.NewGuid(), descriptor, "orphan"u8.ToArray()).Version);
+        LoginVaultRevision original;
+        using (var app = new CrestApp(configuration)) {
+            app.RegisterHostedLoginVault(directory.Path, profile.Protection);
+            app.Send(new AdoptLegacySession(new(null, null, [], null), Seed: null));
+            var (workspace, _) = TestWorkspaces.OpenStored(app);
+            var source = Assert.Single(app.Workspace(workspace).Current.Spaces).Id;
+            var window = Guid.NewGuid();
+            app.Send(new OpenWindow(window, workspace, false, null, source, [], RestoresTabs: true));
+            app.Send(new CreateSpace(workspace, window, successor));
+            app.Send(new CreateSpace(workspace, window, purged));
+            app.Send(new JoinSpace(workspace, successor, source));
+            original = Assert.IsType<LoginVaultRevision>(vault.Create(source, descriptor, "handover"u8.ToArray()).Version);
+            Assert.NotNull(vault.Create(purged, descriptor, "purged"u8.ToArray()).Version);
+            app.Send(new BeginDeletingSpace(workspace, window, source, handoverId, successor));
+            app.Send(new BeginDeletingSpace(workspace, window, purged, erasureId));
+        }
+
+        using (var rollback = new CrestApp(configuration)) {
+            // A core without vault hosting still finishes and saves the session.
+            var (workspace, _) = TestWorkspaces.OpenStored(rollback);
+            var authority = rollback.Workspace(workspace);
+            foreach (var deletion in authority.Current.SpaceDeletions) {
+                EraseProfiles(rollback, deletion);
+                rollback.Send(new FinishDeletingSpace(workspace, Guid.Empty, deletion.SpaceId, deletion.Id));
+            }
+            Assert.Empty(authority.Current.SpaceDeletions);
+        }
+        Assert.Equal(original, Assert.Single(vault.Inventory([original.Owner]).Entries).Version);
+        Assert.Single(vault.Inventory([purged]).Entries);
+
+        for (int launch = 0; launch < 2; launch++) {
+            using var returned = new CrestApp(configuration);
+            returned.RegisterHostedLoginVault(directory.Path, profile.Protection);
+            Assert.False(returned.HasNativeLoginTestSession);
+            Assert.Empty(vault.Inventory([original.Owner, purged]).Entries);
+            var transferred = original with { Owner = successor, Revision = original.Revision + 1 };
+            Assert.Equal(transferred, Assert.Single(vault.Inventory([successor]).Entries).Version);
+            Assert.Equal(orphan, Assert.Single(vault.Inventory([orphan.Owner]).Entries).Version);
+        }
+    }
+
     private static void EraseProfiles(CrestApp app, SpaceDeletionState deletion) {
         foreach (var profile in deletion.Erasing)
             app.Send(new DeleteProfileData(Guid.NewGuid(), profile, Ephemeral: false));

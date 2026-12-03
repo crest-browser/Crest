@@ -41,6 +41,10 @@ internal sealed partial class LoginVault {
     internal bool UsesRoot(string profileRoot) => Path.IsPathFullyQualified(profileRoot)
         && string.Equals(path, Path.Combine(Path.GetFullPath(profileRoot), FileName), StringComparison.Ordinal);
 
+    internal bool UsesStorageDirectory(string directory) => string.Equals(
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)), Path.Combine(Path.GetDirectoryName(path)!, "Crest"),
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     #endregion
 
     #region Actions - Inventory

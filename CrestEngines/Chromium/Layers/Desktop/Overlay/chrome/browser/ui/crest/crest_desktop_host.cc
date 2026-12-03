@@ -137,6 +137,7 @@
 
 #include "chrome/browser/ui/crest/crest_desktop_http_authentication.h"
 #include "chrome/browser/ui/crest/crest_engine_prompts.h"
+#include "chrome/browser/ui/crest/crest_profile_root.h"
 #include "chrome/browser/win/jumplist_updater.h"
 #include "chrome/install_static/install_util.h"
 #include "net/base/auth.h"
@@ -177,6 +178,20 @@ constexpr char kCosmeticHandler[] = "crestCosmetics";
 constexpr char kFirstPaintHandler[] = "crestFirstPaint";
 constexpr char kLoginHandler[] = "crestCredentials";
 constexpr char kLoginSwitch[] = "crest-develop-login-vault";
+#if BUILDFLAG(IS_WIN)
+// An older development core can boot a clean profile with the vault off.
+// An inaccessible path or any SQLite sidecar still needs a maintenance core.
+bool HasNoLoginVault(const base::FilePath& root) {
+  for (const auto* name : {L"login-vault.sqlite", L"login-vault.sqlite-journal",
+                           L"login-vault.sqlite-wal", L"login-vault.sqlite-shm"}) {
+    if (::GetFileAttributesW(root.Append(name).value().c_str()) != INVALID_FILE_ATTRIBUTES ||
+        ::GetLastError() != ERROR_FILE_NOT_FOUND) {
+      return false;
+    }
+  }
+  return true;
+}
+#endif
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
 constexpr auto kCardVerificationLifetime = base::Seconds(60);
@@ -1133,22 +1148,7 @@ void DesktopHost::Start(Browser* bootstrap) {
   const auto* command = base::CommandLine::ForCurrentProcess();
   const bool isolated =
       base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
-  const auto effective_root = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
-  if (IsInstalledProduct() && !isolated) {
-    vault_root_ = effective_root;
-  } else {
-    // Windows policy can replace even an absolute --user-data-dir. Also
-    // reject Chromium's fallback, which can rewrite the switch itself.
-    const auto requested_root = command->GetSwitchValuePath(switches::kUserDataDir);
-    base::FilePath requested, effective;
-    if (requested_root.IsAbsolute() &&
-        chrome::GetInvalidSpecifiedUserDataDir().empty() &&
-        base::NormalizeFilePath(requested_root.StripTrailingSeparators(), &requested) &&
-        base::NormalizeFilePath(effective_root, &effective) &&
-        requested == effective) {
-      vault_root_ = effective;
-    }
-  }
+  vault_root_ = WindowsProfileRoot();
   if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
       command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
       !command->HasSwitch("remote-allow-origins") &&
@@ -1934,13 +1934,16 @@ CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std
     LOG(ERROR) << "The requested Crest profile does not match the effective profile";
     return {CREST_INTERNAL_ERROR, {}};
   }
+  const bool needs_vault_registration = core_->HasLoginVaultRegistration() ||
+      IsInstalledProduct() || LoginDevelopmentEnabled() ||
+      !HasNoLoginVault(vault_root_);
 #endif
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
 #if BUILDFLAG(IS_WIN)
   // Space deletions resume before the first window needs credential access,
   // including on launches with the development vault disabled.
-  if (!core_->RegisterLoginVault(app_, vault_root_)) {
+  if (needs_vault_registration && !core_->RegisterLoginVault(app_, vault_root_)) {
     LOG(ERROR) << "The native core could not register the host vault root";
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
@@ -3888,6 +3891,32 @@ bool IsInstalledProduct() {
   }();
   return installed;
 }
+
+#if BUILDFLAG(IS_WIN)
+base::FilePath WindowsProfileRoot() {
+  if (!chrome::GetInvalidSpecifiedUserDataDir().empty()) return {};
+  const auto& command = *base::CommandLine::ForCurrentProcess();
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  const auto effective = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
+  if (!command.HasSwitch(switches::kUserDataDir))
+    return IsInstalledProduct() && !isolated ? effective : base::FilePath();
+
+  const auto requested = command.GetSwitchValuePath(switches::kUserDataDir);
+  if (requested.empty() || (isolated && !requested.IsAbsolute())) return {};
+  // Relative development paths were supported before vault maintenance.
+  // Canonical paths distinguish an explicit request from a policy override,
+  // including when the command-line directory is a junction.
+  base::FilePath requested_root, effective_root;
+  if (!base::NormalizeFilePath(base::MakeAbsoluteFilePath(requested).StripTrailingSeparators(),
+                               &requested_root) ||
+      !base::NormalizeFilePath(effective, &effective_root) ||
+      requested_root != effective_root) {
+    return {};
+  }
+  return effective_root;
+}
+#endif
 
 bool IsEnabled() {
   static const bool enabled = IsInstalledProduct() || base::CommandLine::ForCurrentProcess()->HasSwitch(kHostSwitch);
