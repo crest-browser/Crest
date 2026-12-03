@@ -272,6 +272,50 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(Ranked(history), row => row.Row.Reason == PaletteReason.Learned);
     }
 
+    [Fact]
+    public void NewTabPaletteCanOpenAnAddressWhileAnotherWindowHostsTheSourcePage() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var host = device.Open(space, (space, shown));
+        var page = device.ShowPage(host, space, shown, PageSnapshot.Blank);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, page, PaletteSurface.NewTab);
+        var question = Matching(origin, "destination.example");
+
+        var result = Ranked(device.Query(question))[0];
+        var move = Assert.IsType<PaletteCommitMove>(result.Primary.Move);
+        device.Send(move.Commit);
+
+        Assert.Equal(shown, device.Tab(host, space));
+        var opened = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(tab => tab.Id == device.Tab(window, space));
+        Assert.Equal("https://destination.example", opened.Url);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
+    }
+
+    [Fact]
+    public void LocationPaletteNavigatesTheSelectedTabAfterItsPageChanges() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var original = device.ShowPage(window, space, shown, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
+        var row = Ranked(device.Query(Matching(origin, "destination.example")))[0];
+        var move = Assert.IsType<PaletteCommitMove>(row.Primary.Move);
+
+        device.Send(new ReleasePage(original, KeepsState: false));
+        var host = device.Open(space, (space, shown));
+        var replacement = device.ShowPage(host, space, shown, PageSnapshot.Blank);
+        device.Send(move.Commit);
+
+        Assert.Equal(new LoadPage(replacement, "https://destination.example"), binding.Commands[^1]);
+        Assert.Equal(shown, device.Tab(window, space));
+        Assert.Single(device.Authority.Current.ViewedSpace(space)!.Tabs);
+    }
+
     /// History and its learned picks disappear together when the displayed row is forgotten.
     [Fact]
     public void PaletteForgetRemovesHistoryAndItsRememberedChoice() {

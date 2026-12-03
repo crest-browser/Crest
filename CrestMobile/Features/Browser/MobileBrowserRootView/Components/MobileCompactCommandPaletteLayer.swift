@@ -19,7 +19,6 @@ struct MobileCompactCommandPaletteLayer: View {
 
     @Binding var mode: BrowserCommandPaletteMode?
     let browser: BrowserStore
-    let pageID: UUID?
     let didCommit: () -> Void
     let commands: BrowserCommandPaletteCommandRegistry?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
@@ -37,7 +36,6 @@ struct MobileCompactCommandPaletteLayer: View {
                 initialQuery: mode.initialQuery,
                 commands: commands,
                 surface: .compact,
-                pageID: pageID,
                 didCommit: didCommit,
                 isSourceAvailable: isSourceAvailable,
                 dismiss: { self.mode = nil },

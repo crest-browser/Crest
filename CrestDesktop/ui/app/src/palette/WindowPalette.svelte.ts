@@ -157,7 +157,7 @@ export class WindowPalette implements PaletteHost {
                 windowId: this.session.windowId,
                 spaceId: space.id,
                 tabId: this.contents.tabId,
-                pageId: this.contents.page?.id ?? null,
+                pageId: null,
                 surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
             },
             text,

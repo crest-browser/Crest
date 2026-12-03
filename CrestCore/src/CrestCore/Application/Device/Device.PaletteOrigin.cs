@@ -50,7 +50,9 @@ internal sealed partial class Device {
             if (origin.TabId is not null) throw new Rejected(new PaletteSourceChanged(origin.WindowId));
             if (origin.PageId is { } transient) workspace.RequirePendingTransient(transient);
         }
-        if (origin.PageId is { } pageId && (pages.Hosted(pageId) is not { Phase.HoldsEnginePage: true } page
+        // A new-tab pick belongs to the window's selection. Its engine page can move or disappear independently.
+        if (!origin.Surface.StartsNewTab && origin.PageId is { } pageId
+            && (pages.Hosted(pageId) is not { Phase.HoldsEnginePage: true } page
             || page.WorkspaceId != workspace.WorkspaceId
             || page.SpaceId != space.Id || page.TabId != origin.TabId || page.WindowId != origin.WindowId))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));

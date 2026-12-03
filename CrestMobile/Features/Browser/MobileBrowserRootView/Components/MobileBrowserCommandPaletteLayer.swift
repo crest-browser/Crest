@@ -5,7 +5,6 @@ struct MobileBrowserCommandPaletteLayer: View {
     let browser: BrowserStore
     let space: SpaceModel?
     let selectedTabID: UUID?
-    let pageID: UUID?
     let didCommit: () -> Void
     let commands: BrowserCommandPaletteCommandRegistry
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
@@ -24,7 +23,6 @@ struct MobileBrowserCommandPaletteLayer: View {
                 initialQuery: mode.initialQuery,
                 commands: commands,
                 surface: mode.surface,
-                pageID: pageID,
                 didCommit: didCommit,
                 isSourceAvailable: isSourceAvailable,
                 dismiss: dismiss,

@@ -139,7 +139,6 @@ struct MobileBrowserDetailView: View {
                     MobileCompactCommandPaletteLayer(
                         mode: paletteMode,
                         browser: browser,
-                        pageID: pages.activePage?.corePage.id,
                         didCommit: { pages.select() },
                         commands: commands,
                         isSourceAvailable: isPaletteSourceAvailable,

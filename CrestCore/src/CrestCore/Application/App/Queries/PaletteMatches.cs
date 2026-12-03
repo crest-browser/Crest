@@ -41,7 +41,7 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
                 searchesCommandTerms: true);
             var surface = Origin.Surface;
             var catalog = device.PaletteCatalog(app);
-            var page = Origin.PageId is { } pageId ? app.Pages.Hosted(pageId) : null;
+            var page = workspace.IsLocked(space) ? null : app.Pages.PalettePage(Origin, workspace.WorkspaceId);
             var commands = window is not null && surface.OffersCommands
                 && (surface.OffersRestingCommands || !string.IsNullOrWhiteSpace(Text))
                 ? device.PaletteCommands(window, workspace, catalog, PageFacts, page) : [];
