@@ -45,17 +45,10 @@ final class BrowserSpaceSettingsPresentationState {
 
     /// Presents the page `link` names, scrolled to its section or row. A link
     /// without a page, or with one `state` doesn't offer, presents nothing,
-    /// so Settings opens where it was. Answers whether it presented a page.
-    @discardableResult
-    func present(
-        _ link: SettingsLink, offeredIn state: CoreState, assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        // More Customization is drawn inside Appearance, which shows its rows.
-        let destination = link.destination == .moreCustomization ? .lookAndFeel : link.destination
-        guard let destination, destination.isProvided(in: state) else { return false }
-        let target = link.section.map { BrowserSettingsTarget(section: $0, item: link.item) }
-        present(destination, target: target, assignment: assignment)
-        return true
+    /// so Settings opens where it was.
+    func present(_ link: SettingsLink, offeredIn state: CoreState, assignment: BrowserSpaceRuntimeAssignment) {
+        guard let opening = BrowserSettingsTarget.opening(link, in: state) else { return }
+        present(opening.destination, target: opening.target, assignment: assignment)
     }
 
     func present(

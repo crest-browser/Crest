@@ -21,6 +21,20 @@ struct BrowserSettingsTarget: Hashable, Sendable {
 
     let section: SettingsSection
     let item: SettingsItem?
+
+    // MARK: - Static Actions
+
+    /// The page `link` opens, More Customization's being Appearance, which
+    /// draws it, and the section or row it scrolls to; nil where `state`
+    /// doesn't offer the page.
+    @MainActor
+    static func opening(
+        _ link: SettingsLink, in state: CoreState
+    ) -> (destination: SettingsDestination, target: BrowserSettingsTarget?)? {
+        let destination = link.destination == .moreCustomization ? .lookAndFeel : link.destination
+        guard let destination, destination.isProvided(in: state) else { return nil }
+        return (destination, link.section.map { BrowserSettingsTarget(section: $0, item: link.item) })
+    }
 }
 
 /// Scrolls a page to its section, or to the row in it, when a target names
@@ -37,12 +51,9 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     let isHidden: Bool
 
     @State private var highlightedItem: SettingsItem?
-    @Environment(\.browserSettingsTarget) private var environmentTarget
+    private let requested = BrowserSettingsRequestedTarget()
     @Environment(\.browserSettingsScrollProxy) private var pageProxy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if os(macOS)
-        @Environment(\.browserSettingsTabState) private var tabState
-    #endif
 
     // MARK: - Actions - Drawing
 
@@ -51,10 +62,10 @@ struct BrowserSettingsTargetScroll: ViewModifier {
             let proxy = pageProxy ?? sectionProxy
             content
                 .environment(\.browserSettingsHighlightedItem, highlightedItem)
-                .task(id: target) {
-                    guard let target, claims(target) else { return }
+                .task(id: requested.target) {
+                    guard let target = requested.target, claims(target) else { return }
                     await Task.yield()
-                    guard !Task.isCancelled, self.target == target else { return }
+                    guard !Task.isCancelled, requested.target == target else { return }
                     let item = target.item.flatMap { rows.contains($0) ? $0 : nil }
                     if let item {
                         proxy.scrollTo(item, anchor: .center)
@@ -62,7 +73,7 @@ struct BrowserSettingsTargetScroll: ViewModifier {
                     } else {
                         proxy.scrollTo(anchor, anchor: .top)
                     }
-                    clearTarget()
+                    requested.clear()
                 }
                 .task(id: highlightedItem) {
                     guard highlightedItem != nil else { return }
@@ -85,17 +96,25 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     private var fading: Animation? {
         .easeOut(duration: CrestMotion.dismissalTransition).unlessReducingMotion(reduceMotion)
     }
+}
 
-    // MARK: - Actions - Target
+/// The target a Settings page scrolls to on arrival: the Mac Settings tab's,
+/// else the one the environment holds.
+struct BrowserSettingsRequestedTarget: DynamicProperty {
+    @Environment(\.browserSettingsTarget) private var environmentTarget
+    #if os(macOS)
+        @Environment(\.browserSettingsTabState) private var tabState
+    #endif
 
-    private var target: BrowserSettingsTarget? {
+    @MainActor var target: BrowserSettingsTarget? {
         #if os(macOS)
             if let tabState { return tabState.requestedTarget }
         #endif
         return environmentTarget?.wrappedValue
     }
 
-    private func clearTarget() {
+    /// Lets the target go, so no page scrolls to it again.
+    @MainActor func clear() {
         #if os(macOS)
             if let tabState {
                 tabState.requestedTarget = nil
@@ -133,10 +152,7 @@ struct BrowserSettingsTargetPage: ViewModifier {
 
     /// The target the page scrolled to that no section has claimed yet.
     @State private var unclaimed: BrowserSettingsTarget?
-    @Environment(\.browserSettingsTarget) private var environmentTarget
-    #if os(macOS)
-        @Environment(\.browserSettingsTabState) private var tabState
-    #endif
+    private let requested = BrowserSettingsRequestedTarget()
 
     // MARK: - Actions - Drawing
 
@@ -145,7 +161,7 @@ struct BrowserSettingsTargetPage: ViewModifier {
             content
                 .environment(\.browserSettingsScrollProxy, proxy)
                 .task(id: pending) {
-                    guard let target else { return }
+                    guard let target = requested.target else { return }
                     let isHidden = hidden?.holds(target) ?? false
                     // Showing the hidden sections changes `pending`, which
                     // runs this again once they're drawn.
@@ -154,7 +170,7 @@ struct BrowserSettingsTargetPage: ViewModifier {
                     // claims it first, so the page scrolls only to one it
                     // hasn't drawn, and never undoes a section's scroll.
                     try? await Task.sleep(for: Self.claimWait)
-                    guard !Task.isCancelled, self.target == target else { return }
+                    guard !Task.isCancelled, requested.target == target else { return }
                     let anchor = BrowserSettingsTarget.Anchor(section: target.section, isHidden: isHidden)
                     proxy.scrollTo(anchor, anchor: .top)
                     // A section this brought on screen claims the target as
@@ -163,12 +179,12 @@ struct BrowserSettingsTargetPage: ViewModifier {
                     // and lets it go too if the page goes first.
                     unclaimed = target
                     try? await Task.sleep(for: BrowserSettingsTarget.highlightHold)
-                    guard !Task.isCancelled, self.target == target else { return }
+                    guard !Task.isCancelled, requested.target == target else { return }
                     unclaimed = nil
-                    clearTarget()
+                    requested.clear()
                 }
                 .onDisappear {
-                    if let unclaimed, target == unclaimed { clearTarget() }
+                    if let unclaimed, requested.target == unclaimed { requested.clear() }
                     unclaimed = nil
                 }
         }
@@ -178,26 +194,7 @@ struct BrowserSettingsTargetPage: ViewModifier {
     private static let claimWait: Duration = .milliseconds(100)
 
     private var pending: Pending? {
-        target.map { Pending(target: $0, showsHidden: hidden?.isShown) }
-    }
-
-    // MARK: - Actions - Target
-
-    private var target: BrowserSettingsTarget? {
-        #if os(macOS)
-            if let tabState { return tabState.requestedTarget }
-        #endif
-        return environmentTarget?.wrappedValue
-    }
-
-    private func clearTarget() {
-        #if os(macOS)
-            if let tabState {
-                tabState.requestedTarget = nil
-                return
-            }
-        #endif
-        environmentTarget?.wrappedValue = nil
+        requested.target.map { Pending(target: $0, showsHidden: hidden?.isShown) }
     }
 }
 
