@@ -9,7 +9,7 @@ namespace CrestCore.Tests;
 public sealed partial class BrowserContractsTests {
     private static TabSharingSessionFact Capture(Guid id, Guid capturer, Guid? source, bool canSwitch = true,
         TabSharingAttempt? pending = null, SiteOrigin? origin = null) => new(id, capturer, source, canSwitch, pending,
-        origin ?? Pages.MeetOrigin, "request-document");
+        origin ?? CrestCore.Application.Pages.MeetOrigin, "request-document");
 
     private static Guid AnotherLivePage(CrestApp app, Engine engine, Guid workspace, Guid space, Guid window) {
         var page = Guid.NewGuid();
