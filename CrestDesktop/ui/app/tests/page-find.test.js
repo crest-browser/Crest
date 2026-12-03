@@ -115,6 +115,7 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
     page.dismiss();
     timeout.mock.restore();
     assert.equal(clearSignal, deadline.signal);
+    page.dismiss();
     page.search("retired");
     page.search("fresh");
     assert.deepEqual(requests, ["old", ""]);
@@ -125,10 +126,11 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(page.reading.count, { total: 2, ordinal: 1 });
 
-    page.dismiss();
+    const nextUrl = "https://next.example.test";
+    page.observe({ url: "https://example.test", pendingUrl: nextUrl });
+    page.observe({ url: nextUrl, pendingUrl: null });
     await new Promise((resolve) => setImmediate(resolve));
-    page.dismiss();
-    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(clears, 3);
     page.dismiss();
     assert.equal(clears, 3);
 });

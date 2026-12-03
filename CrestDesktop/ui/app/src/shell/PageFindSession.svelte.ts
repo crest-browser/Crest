@@ -126,12 +126,19 @@ export class PageFindSession {
     }
 
     private clear(): void {
-        if (this.clearing) return;
-        const signal = AbortSignal.timeout(PageFindSession.timeout);
-        this.clearing = this.request("", false, signal).then((cleared) => {
-            if (cleared) this.needsClear = false;
-            this.clearing = null;
-        });
+        this.clearing ??= this.clearHighlights();
+    }
+
+    private async clearHighlights(): Promise<void> {
+        let generation: number;
+        do {
+            generation = this.generation;
+            const signal = AbortSignal.timeout(PageFindSession.timeout);
+            if (await this.request("", false, signal)) this.needsClear = false;
+            // A second dismissal during a failed clear still needs its turn.
+            // A new query will replace the highlights, and a handed-off page belongs to its new window.
+        } while (this.needsClear && this.query.length === 0 && this.generation !== generation);
+        this.clearing = null;
     }
 
     private async requestSearch(generation: number, query: string, backwards: boolean): Promise<void> {
