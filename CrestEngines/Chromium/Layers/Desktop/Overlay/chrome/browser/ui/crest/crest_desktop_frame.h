@@ -87,6 +87,9 @@ class DesktopFrame : public views::WidgetDelegate,
   // The size a window of `kind` opens at, and the smallest it may be.
   static gfx::Size SizeFor(WindowKind kind);
   static gfx::Size MinimumSizeFor(WindowKind kind);
+  // Removes obsolete Crest entries once the core has loaded its saved windows.
+  static void PruneBrowserPlacements(Profile* profile,
+                                     const std::vector<std::string>& windows);
 
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }

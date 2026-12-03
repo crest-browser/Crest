@@ -103,7 +103,7 @@ internal sealed class SessionStorage : IDisposable {
     public string Directory { get; }
 
     /// What the device store held when the file was opened.
-    public DeviceRecords Device { get; }
+    public DeviceRecords? Device { get; }
 
     /// The cloud transport's state the device store held when the file was
     /// opened, or null while it held none.
@@ -140,7 +140,7 @@ internal sealed class SessionStorage : IDisposable {
         Directory = directory;
         this.connection = connection;
         written = parts;
-        Device = device ?? DeviceRecords.Empty;
+        Device = device;
         CloudTransport = cloudTransport;
         writtenDevice = device;
         writtenJournal = journal;

@@ -1,10 +1,11 @@
 // Verify that an installed Crest keeps its maximized window and restore bounds across a relaunch.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 
 // Settle a wait by its deadline, so a window that never answers still reaches cleanup.
 const within = (promise, deadline, message) => {
@@ -120,6 +121,87 @@ async function waitForFrame(evaluate, maximized) {
   throw new Error(`The frame did not reach the requested maximized state (${maximized})`);
 }
 
+// The outer frame belongs to the native Views widget, so move it through
+// Windows. Only the smoke process's first ordinary window is open here.
+async function moveAndResize(pid) {
+  const script = String.raw`
+    $ErrorActionPreference = 'Stop'
+    Add-Type @'
+    using System;
+    using System.Runtime.InteropServices;
+    public static class SmokeWindow {
+      [StructLayout(LayoutKind.Sequential)]
+      public struct Rect {
+        public int Left, Top, Right, Bottom;
+        public int[] Bounds() {
+          return new[] { Left, Top, Right - Left, Bottom - Top };
+        }
+      }
+      [StructLayout(LayoutKind.Sequential)]
+      public struct MonitorInfo {
+        public int Size;
+        public Rect Monitor, Work;
+        public int Flags;
+      }
+      [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+      [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+      [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+      [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+      [DllImport("user32.dll", ExactSpelling = true)]
+      public static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo info);
+      [DllImport("user32.dll")] public static extern bool SetWindowPos(
+          IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
+    }
+'@
+    $hwnd = (Get-Process -Id ${pid}).MainWindowHandle
+    $context = [SmokeWindow]::SetThreadDpiAwarenessContext([IntPtr](-4))
+    if ($hwnd -eq [IntPtr]::Zero -or $context -eq [IntPtr]::Zero) { throw 'No DPI-aware Crest window' }
+    $before = New-Object 'SmokeWindow+Rect'
+    $after = New-Object 'SmokeWindow+Rect'
+    $monitor = New-Object 'SmokeWindow+MonitorInfo'
+    $monitor.Size = [Runtime.InteropServices.Marshal]::SizeOf($monitor)
+    if (-not [SmokeWindow]::GetWindowRect($hwnd, [ref]$before) -or
+        -not [SmokeWindow]::GetMonitorInfoW([SmokeWindow]::MonitorFromWindow($hwnd, 2), [ref]$monitor)) {
+      throw 'Could not measure the first window and its monitor'
+    }
+    $scale = [SmokeWindow]::GetDpiForWindow($hwnd) / 96
+    $left, $top, $workWidth, $workHeight = $monitor.Work.Bounds()
+    $x = [int]($left + 40 * $scale)
+    $y = [int]($top + 32 * $scale)
+    $width = [int][Math]::Min(760 * $scale, $workWidth - 64 * $scale)
+    $height = [int][Math]::Min(520 * $scale, $workHeight - 56 * $scale)
+    if ($width -lt 640 * $scale -or $height -lt 420 * $scale) {
+      throw 'The work area cannot fit the smoke rectangle'
+    }
+    if (-not [SmokeWindow]::SetWindowPos($hwnd, [IntPtr]::Zero, $x, $y, $width, $height, 20) -or
+        -not [SmokeWindow]::GetWindowRect($hwnd, [ref]$after)) {
+      throw 'Could not move and resize the first window'
+    }
+    @{ before = $before.Bounds(); after = $after.Bounds(); expected = @($x, $y, $width, $height) } |
+      ConvertTo-Json -Compress
+  `;
+  const { stdout } = await promisify(execFile)("powershell.exe", [
+    "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64"),
+  ], { timeout: 20_000, windowsHide: true });
+  const { before, after, expected } = JSON.parse(stdout);
+  assert.deepEqual(after, expected, "Windows did not apply the requested rectangle");
+  assert.notDeepEqual(after.slice(0, 2), before.slice(0, 2), "The window did not move");
+  assert.notDeepEqual(after.slice(2), before.slice(2), "The window did not resize");
+}
+
+const bounds = "[screenX, screenY, outerWidth, outerHeight]";
+
+async function waitForBounds(evaluate, accepts) {
+  const deadline = Date.now() + 5_000;
+  let measured;
+  do {
+    measured = await evaluate(bounds);
+    if (accepts(measured)) return measured;
+    await delay(100);
+  } while (Date.now() < deadline);
+  throw new Error(`Unexpected browser bounds ${JSON.stringify(measured)}`);
+}
+
 async function quit(evaluate) {
   const exited = new Promise(resolve => browser.once("exit", resolve));
   await shell(evaluate, "quit");
@@ -129,21 +211,25 @@ async function quit(evaluate) {
 }
 
 try {
-  const bounds = "[screenX, screenY, outerWidth, outerHeight]";
   let evaluate = await openWindow(true);
   const window = await waitForFrame(evaluate, false);
-  const restored = await evaluate(bounds);
+  const initial = await evaluate(bounds);
+  await moveAndResize(browser.pid);
+  const restored = await waitForBounds(evaluate, measured =>
+    (measured[0] !== initial[0] || measured[1] !== initial[1]) &&
+    (measured[2] !== initial[2] || measured[3] !== initial[3]));
+  assert.equal(await waitForFrame(evaluate, false), window);
   await shell(evaluate, "window", "maximize", "");
-  await waitForFrame(evaluate, true);
+  assert.equal(await waitForFrame(evaluate, true), window);
   await quit(evaluate);
 
   evaluate = await openWindow(false);
   assert.equal(await waitForFrame(evaluate, true), window);
   await shell(evaluate, "window", "maximize", "");
-  await waitForFrame(evaluate, false);
-  assert.deepEqual(await evaluate(bounds), restored);
+  assert.equal(await waitForFrame(evaluate, false), window);
+  await waitForBounds(evaluate, measured => measured.every((value, index) => value === restored[index]));
   await quit(evaluate);
-  console.log("Installed Crest restored the maximized browser window and its unmaximized bounds.");
+  console.log(`Installed Crest restored window ${window}, maximized, with Restore Down bounds ${JSON.stringify(restored)}.`);
 } finally {
   socket?.close();
   if (browser?.pid && browser.exitCode === null) {

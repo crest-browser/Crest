@@ -46,6 +46,8 @@
 #include <wrl/client.h>
 
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/uuid.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_version.h"
 #include "chrome/common/pref_names.h"
@@ -62,6 +64,14 @@
 namespace crest {
 
 namespace {
+
+#if BUILDFLAG(IS_WIN)
+constexpr std::string_view kPlacementPrefix = "crest-";
+
+std::string PlacementKey(std::string_view window) {
+  return std::string(kPlacementPrefix) + std::string(window);
+}
+#endif
 
 // The window a first launch opens, which fits a laptop's work area.
 constexpr gfx::Size kInitialSize(1280, 820);
@@ -659,12 +669,32 @@ void DesktopFrame::Adopt(std::string window) {
   launches_ = false;
 }
 
+void DesktopFrame::PruneBrowserPlacements(Profile* profile,
+                                          const std::vector<std::string>& windows) {
+#if BUILDFLAG(IS_WIN)
+  auto* prefs = profile->GetPrefs();
+  std::vector<std::string> obsolete;
+  for (auto [key, value] : prefs->GetDict(prefs::kAppWindowPlacement)) {
+    if (!key.starts_with(kPlacementPrefix)) continue;
+    const auto window = base::Uuid::ParseCaseInsensitive(key.substr(kPlacementPrefix.size()));
+    if (!window.is_valid()) continue;
+    const std::string id = base::ToUpperASCII(window.AsLowercaseString());
+    if (key == PlacementKey(id) && std::ranges::find(windows, id) == windows.end()) {
+      obsolete.push_back(key);
+    }
+  }
+  if (obsolete.empty()) return;
+  ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+  for (const auto& key : obsolete) placements->Remove(key);
+#endif
+}
+
 void DesktopFrame::RestoreBrowserPlacement() {
 #if BUILDFLAG(IS_WIN)
   if (kind_ != WindowKind::kBrowser || launches_ || defers_browser_ || finishing_ ||
       std::exchange(keeps_placement_, true)) return;
   const auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
-  const auto* saved = prefs->GetDict(prefs::kAppWindowPlacement).FindDict("crest-" + window_);
+  const auto* saved = prefs->GetDict(prefs::kAppWindowPlacement).FindDict(PlacementKey(window_));
   if (!saved) return;
 
   const auto x = saved->FindInt("x");
@@ -706,7 +736,7 @@ void DesktopFrame::SaveBrowserPlacement() {
   const bool maximized = widget_->IsMinimized() ? was_maximized_ : widget_->IsMaximized();
   auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
   ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
-  placements->Set("crest-" + window_,
+  placements->Set(PlacementKey(window_),
                   base::DictValue()
                       .Set("display", base::NumberToString(display.id()))
                       .Set("x", bounds.x() - work_area.x())
@@ -771,7 +801,19 @@ void DesktopFrame::CancelClose() {
 
 void DesktopFrame::Finish() {
   if (finishing_) return;
-  SaveBrowserPlacement();
+#if BUILDFLAG(IS_WIN)
+  if (keeps_placement_) {
+    // A completed close may have discarded this window. On timeout or
+    // shutdown, the core's record can still keep it for the next launch.
+    if (DesktopHost::Get().RetainsBrowserPlacement(window_)) {
+      SaveBrowserPlacement();
+    } else {
+      auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
+      ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+      placements->Remove(PlacementKey(window_));
+    }
+  }
+#endif
   finishing_ = true;
   close_timeout_.Stop();
   widget_->Hide();
