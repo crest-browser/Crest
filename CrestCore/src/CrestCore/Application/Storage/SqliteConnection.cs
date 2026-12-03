@@ -415,11 +415,14 @@ internal sealed partial class SqliteConnection : IDisposable {
                 links = behavior.Setting(links, Sqlite.sqlite3_column_int(statement, 1) != 0);
         });
         var routes = new List<LinkRoute>();
-        Rows("SELECT id, enabled, match, pattern, space FROM device_link_route ORDER BY position", statement => {
-            if (Identity(statement, 0) is { } id && LinkRouteMatch.Named(Sqlite.ColumnText(statement, 2)) is { } match
-                && Identity(statement, 4) is { } space)
-                routes.Add(new(id, Sqlite.sqlite3_column_int(statement, 1) != 0, match, Sqlite.ColumnText(statement, 3), space));
-        });
+        Rows("SELECT route.id, route.enabled, route.match, route.pattern, route.space, internal.id IS NOT NULL "
+            + "FROM device_link_route route LEFT JOIN device_link_internal_route internal ON internal.id = route.id ORDER BY route.position",
+            statement => {
+                if (Identity(statement, 0) is { } id && LinkRouteMatch.Named(Sqlite.ColumnText(statement, 2)) is { } match
+                    && Identity(statement, 4) is { } space)
+                    routes.Add(new(id, Sqlite.sqlite3_column_int(statement, 1) != 0, match, Sqlite.ColumnText(statement, 3), space,
+                        IncludesInternalLinks: Sqlite.sqlite3_column_int(statement, 5) != 0));
+            });
         var sites = new List<RememberedSite>();
         Rows("SELECT site, space FROM device_link_site ORDER BY position", statement => {
             if (Identity(statement, 1) is { } space) sites.Add(new(Sqlite.ColumnText(statement, 0), space));
@@ -715,7 +718,7 @@ internal sealed partial class SqliteConnection : IDisposable {
     /// preference under its behavior's `Name`, and the routes and remembered
     /// sites in order.
     internal void WriteLinks(LinkPreferences links) {
-        foreach (var table in new[] { "device_link", "device_link_behavior", "device_link_route", "device_link_site" })
+        foreach (var table in new[] { "device_link", "device_link_behavior", "device_link_route", "device_link_internal_route", "device_link_site" })
             Execute($"DELETE FROM {table}");
         Insert("INSERT INTO device_link(id, destination, destination_space, peek_modifier, archive_policy) VALUES(0,?,?,?,?)", statement => {
             Bind(statement, 1, links.Destination.Name);
@@ -737,6 +740,8 @@ internal sealed partial class SqliteConnection : IDisposable {
                 Bind(statement, 5, Spelling(route.DestinationSpaceId));
                 Checked(Sqlite.sqlite3_bind_int64(statement, 6, index));
             });
+        foreach (var route in links.Routes.Where(candidate => candidate.IncludesInternalLinks))
+            Insert("INSERT INTO device_link_internal_route(id) VALUES(?)", statement => Bind(statement, 1, Spelling(route.Id)));
         InsertInOrder("INSERT INTO device_link_site(site, space, position) VALUES(?,?,?)",
             links.RememberedSites, (statement, remembered, index) => {
                 Bind(statement, 1, remembered.Site);

@@ -7797,6 +7797,9 @@
     "Include exactly one %s or {searchTerms} query placeholder." : {
 
     },
+    "Include internal links" : {
+
+    },
     "Included" : {
 
     },
@@ -12121,7 +12124,7 @@
     "Route actions" : {
 
     },
-    "Routes apply to links from other apps. The first matching route wins." : {
+    "Routes match external links by default. The first matching route wins." : {
 
     },
     "Routing" : {

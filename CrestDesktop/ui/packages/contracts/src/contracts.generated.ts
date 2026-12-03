@@ -6,9 +6,9 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f);
+export const fingerprint = Uint8Array.of(0xbb, 0xc8, 0x5e, 0xf8, 0x75, 0x43, 0x7a, 0xb3, 0x1a, 0x1d, 0x80, 0xdc, 0xa6, 0x31, 0x58, 0xa9, 0xca, 0xf7, 0x7d, 0x2e, 0xe1, 0x1c, 0x69, 0x74, 0x1c, 0xc9, 0x48, 0x9c, 0x1b, 0xaf, 0x6d, 0x1e);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
-export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
+export const engineFingerprint = Uint8Array.of(0xbd, 0x15, 0xde, 0xb7, 0x36, 0x02, 0xa9, 0x0d, 0xde, 0x34, 0x9e, 0x6a, 0x54, 0x51, 0x91, 0x03, 0x91, 0xdf, 0x47, 0x52, 0x07, 0x09, 0xb3, 0xc4, 0x0c, 0x76, 0x7f, 0xe9, 0x2b, 0x6d, 0xd3, 0xe3);
 
 // Enums
 
@@ -6250,21 +6250,26 @@ export interface LinkNavigationDecision {
     readonly protectsSavedSite: boolean;
     readonly opensTab: boolean;
     readonly selectsTab: boolean;
+    readonly routesToSpace: boolean;
     readonly stagesLink: boolean;
 }
 
-const LinkNavigationDecision_Navigate: LinkNavigationDecision = Object.freeze({ tag: 0, name: "navigate", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, stagesLink: false });
-const LinkNavigationDecision_PeekModifier: LinkNavigationDecision = Object.freeze({ tag: 1, name: "peekModifier", opensPeek: true, protectsSavedSite: false, opensTab: false, selectsTab: false, stagesLink: true });
-const LinkNavigationDecision_PeekSavedSite: LinkNavigationDecision = Object.freeze({ tag: 2, name: "peekSavedSite", opensPeek: true, protectsSavedSite: true, opensTab: false, selectsTab: false, stagesLink: true });
-const LinkNavigationDecision_BackgroundTab: LinkNavigationDecision = Object.freeze({ tag: 3, name: "backgroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: false, stagesLink: false });
-const LinkNavigationDecision_ForegroundTab: LinkNavigationDecision = Object.freeze({ tag: 4, name: "foregroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: true, stagesLink: false });
+const LinkNavigationDecision_Navigate: LinkNavigationDecision = Object.freeze({ tag: 0, name: "navigate", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_PeekModifier: LinkNavigationDecision = Object.freeze({ tag: 1, name: "peekModifier", opensPeek: true, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: true });
+const LinkNavigationDecision_PeekSavedSite: LinkNavigationDecision = Object.freeze({ tag: 2, name: "peekSavedSite", opensPeek: true, protectsSavedSite: true, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: true });
+const LinkNavigationDecision_BackgroundTab: LinkNavigationDecision = Object.freeze({ tag: 3, name: "backgroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: false, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_ForegroundTab: LinkNavigationDecision = Object.freeze({ tag: 4, name: "foregroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: true, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_RouteToSpace: LinkNavigationDecision = Object.freeze({ tag: 5, name: "routeToSpace", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: true, routesToSpace: true, stagesLink: false });
+const LinkNavigationDecision_RouteToBackgroundSpace: LinkNavigationDecision = Object.freeze({ tag: 6, name: "routeToBackgroundSpace", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: true, stagesLink: false });
 export const LinkNavigationDecision = Object.freeze({
     navigate: LinkNavigationDecision_Navigate,
     peekModifier: LinkNavigationDecision_PeekModifier,
     peekSavedSite: LinkNavigationDecision_PeekSavedSite,
     backgroundTab: LinkNavigationDecision_BackgroundTab,
     foregroundTab: LinkNavigationDecision_ForegroundTab,
-    all: [LinkNavigationDecision_Navigate, LinkNavigationDecision_PeekModifier, LinkNavigationDecision_PeekSavedSite, LinkNavigationDecision_BackgroundTab, LinkNavigationDecision_ForegroundTab] as readonly LinkNavigationDecision[],
+    routeToSpace: LinkNavigationDecision_RouteToSpace,
+    routeToBackgroundSpace: LinkNavigationDecision_RouteToBackgroundSpace,
+    all: [LinkNavigationDecision_Navigate, LinkNavigationDecision_PeekModifier, LinkNavigationDecision_PeekSavedSite, LinkNavigationDecision_BackgroundTab, LinkNavigationDecision_ForegroundTab, LinkNavigationDecision_RouteToSpace, LinkNavigationDecision_RouteToBackgroundSpace] as readonly LinkNavigationDecision[],
     named(name: string | null | undefined): LinkNavigationDecision | undefined {
         return LinkNavigationDecision.all.find(member => member.name === name);
     },
@@ -6311,6 +6316,7 @@ const LinkRouteLabel_MoveRouteDown: LinkRouteLabel = Object.freeze({ tag: 5, nam
 const LinkRouteLabel_DeleteRoute: LinkRouteLabel = Object.freeze({ tag: 6, name: "deleteRoute", text: "Delete route" });
 const LinkRouteLabel_NoRoutes: LinkRouteLabel = Object.freeze({ tag: 7, name: "noRoutes", text: "No routes yet." });
 const LinkRouteLabel_NewRoute: LinkRouteLabel = Object.freeze({ tag: 8, name: "newRoute", text: "New Route" });
+const LinkRouteLabel_IncludeInternalLinks: LinkRouteLabel = Object.freeze({ tag: 9, name: "includeInternalLinks", text: "Include internal links" });
 export const LinkRouteLabel = Object.freeze({
     enableRoute: LinkRouteLabel_EnableRoute,
     url: LinkRouteLabel_Url,
@@ -6321,7 +6327,8 @@ export const LinkRouteLabel = Object.freeze({
     deleteRoute: LinkRouteLabel_DeleteRoute,
     noRoutes: LinkRouteLabel_NoRoutes,
     newRoute: LinkRouteLabel_NewRoute,
-    all: [LinkRouteLabel_EnableRoute, LinkRouteLabel_Url, LinkRouteLabel_OpenInSpace, LinkRouteLabel_RouteActions, LinkRouteLabel_MoveRouteUp, LinkRouteLabel_MoveRouteDown, LinkRouteLabel_DeleteRoute, LinkRouteLabel_NoRoutes, LinkRouteLabel_NewRoute] as readonly LinkRouteLabel[],
+    includeInternalLinks: LinkRouteLabel_IncludeInternalLinks,
+    all: [LinkRouteLabel_EnableRoute, LinkRouteLabel_Url, LinkRouteLabel_OpenInSpace, LinkRouteLabel_RouteActions, LinkRouteLabel_MoveRouteUp, LinkRouteLabel_MoveRouteDown, LinkRouteLabel_DeleteRoute, LinkRouteLabel_NoRoutes, LinkRouteLabel_NewRoute, LinkRouteLabel_IncludeInternalLinks] as readonly LinkRouteLabel[],
     named(name: string | null | undefined): LinkRouteLabel | undefined {
         return LinkRouteLabel.all.find(member => member.name === name);
     },
@@ -7820,7 +7827,7 @@ const SettingsFootnote_TranslationLanguagesInTranslateApp: SettingsFootnote = Ob
 const SettingsFootnote_PeekClicksAndDrags: SettingsFootnote = Object.freeze({ tag: 4, name: "peekClicksAndDrags", text: "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." });
 const SettingsFootnote_PeekClicks: SettingsFootnote = Object.freeze({ tag: 5, name: "peekClicks", text: "Command-click opens a new tab, or Option-click when Command opens Peek." });
 const SettingsFootnote_PeekClicksWithCtrl: SettingsFootnote = Object.freeze({ tag: 6, name: "peekClicksWithCtrl", text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek." });
-const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "Routes apply to links from other apps. The first matching route wins." });
+const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "Routes match external links by default. The first matching route wins." });
 const SettingsFootnote_RedditIsPublic: SettingsFootnote = Object.freeze({ tag: 8, name: "redditIsPublic", text: "Reddit is public. Leave out private details." });
 const SettingsFootnote_DataPortabilityExclusions: SettingsFootnote = Object.freeze({ tag: 9, name: "dataPortabilityExclusions", text: "Exports never include passwords, cookies, website data or extensions." });
 const SettingsFootnote_DefaultSearchPerDevice: SettingsFootnote = Object.freeze({ tag: 10, name: "defaultSearchPerDevice", text: "Each device keeps its own default search. Search suggestions send what you type to the search engine." });
@@ -15869,6 +15876,7 @@ export interface EditLinkRoute {
     readonly match: LinkRouteMatch | null;
     readonly pattern: string | null;
     readonly destinationSpaceId: string | null;
+    readonly includesInternalLinks: boolean | null;
 }
 export function EditLinkRoute(fields: Omit<EditLinkRoute, "$kind">): EditLinkRoute {
     return { $kind: "EditLinkRoute", ...fields };
@@ -17636,6 +17644,16 @@ export interface InteractionState {
     readonly state: Uint8Array | null;
 }
 
+export interface InternalLinkFollowed {
+    readonly $kind: "InternalLinkFollowed";
+    readonly pageId: string;
+    readonly url: string;
+    readonly foreground: boolean;
+}
+export function InternalLinkFollowed(fields: Omit<InternalLinkFollowed, "$kind">): InternalLinkFollowed {
+    return { $kind: "InternalLinkFollowed", ...fields };
+}
+
 export interface InvalidAgent {
     readonly $kind: "InvalidAgent";
     readonly maximumName: number;
@@ -18276,6 +18294,7 @@ export interface LinkRoute {
     readonly match: LinkRouteMatch;
     readonly pattern: string;
     readonly destinationSpaceId: string;
+    readonly includesInternalLinks: boolean;
 }
 
 export interface LinkRouteExists {
@@ -29127,6 +29146,7 @@ export type EngineEvent =
     | ExtensionInstallRequested
     | ExtensionInstalled
     | ExtensionsListed
+    | InternalLinkFollowed
     | NavigationCommitted
     | NavigationFailed
     | NavigationFinished
@@ -33816,27 +33836,28 @@ export function readEngineEvent(reader: WireReader): EngineEvent {
         case 7: return readExtensionInstallRequested(reader);
         case 8: return readExtensionInstalled(reader);
         case 9: return readExtensionsListed(reader);
-        case 10: return readNavigationCommitted(reader);
-        case 11: return readNavigationFailed(reader);
-        case 12: return readNavigationFinished(reader);
-        case 13: return readNavigationStarted(reader);
-        case 14: return readPageCloseRequested(reader);
-        case 15: return readPageClosed(reader);
-        case 16: return readPageCrashed(reader);
-        case 17: return readPageCreated(reader);
-        case 18: return readPageCreationFailed(reader);
-        case 19: return readPageGroupChanged(reader);
-        case 20: return readPageHistoryReported(reader);
-        case 21: return readPageIconChanged(reader);
-        case 22: return readPageOffered(reader);
-        case 23: return readPageStateChanged(reader);
-        case 24: return readPermissionRequested(reader);
-        case 25: return readPictureInPictureReturned(reader);
-        case 26: return readPromptWithdrawn(reader);
-        case 27: return readProtectedMediaUnavailable(reader);
-        case 28: return readScriptDialogOpened(reader);
-        case 29: return readSiteDataRead(reader);
-        case 30: return readStagedLinkUnavailable(reader);
+        case 10: return readInternalLinkFollowed(reader);
+        case 11: return readNavigationCommitted(reader);
+        case 12: return readNavigationFailed(reader);
+        case 13: return readNavigationFinished(reader);
+        case 14: return readNavigationStarted(reader);
+        case 15: return readPageCloseRequested(reader);
+        case 16: return readPageClosed(reader);
+        case 17: return readPageCrashed(reader);
+        case 18: return readPageCreated(reader);
+        case 19: return readPageCreationFailed(reader);
+        case 20: return readPageGroupChanged(reader);
+        case 21: return readPageHistoryReported(reader);
+        case 22: return readPageIconChanged(reader);
+        case 23: return readPageOffered(reader);
+        case 24: return readPageStateChanged(reader);
+        case 25: return readPermissionRequested(reader);
+        case 26: return readPictureInPictureReturned(reader);
+        case 27: return readPromptWithdrawn(reader);
+        case 28: return readProtectedMediaUnavailable(reader);
+        case 29: return readScriptDialogOpened(reader);
+        case 30: return readSiteDataRead(reader);
+        case 31: return readStagedLinkUnavailable(reader);
         default: throw new Error(`Unknown EngineEvent tag ${tag}.`);
     }
 }
@@ -33853,27 +33874,28 @@ export function writeEngineEvent(writer: WireWriter, value: EngineEvent): void {
         case "ExtensionInstallRequested": writer.writeTag(7); writeExtensionInstallRequested(writer, value); break;
         case "ExtensionInstalled": writer.writeTag(8); writeExtensionInstalled(writer, value); break;
         case "ExtensionsListed": writer.writeTag(9); writeExtensionsListed(writer, value); break;
-        case "NavigationCommitted": writer.writeTag(10); writeNavigationCommitted(writer, value); break;
-        case "NavigationFailed": writer.writeTag(11); writeNavigationFailed(writer, value); break;
-        case "NavigationFinished": writer.writeTag(12); writeNavigationFinished(writer, value); break;
-        case "NavigationStarted": writer.writeTag(13); writeNavigationStarted(writer, value); break;
-        case "PageCloseRequested": writer.writeTag(14); writePageCloseRequested(writer, value); break;
-        case "PageClosed": writer.writeTag(15); writePageClosed(writer, value); break;
-        case "PageCrashed": writer.writeTag(16); writePageCrashed(writer, value); break;
-        case "PageCreated": writer.writeTag(17); writePageCreated(writer, value); break;
-        case "PageCreationFailed": writer.writeTag(18); writePageCreationFailed(writer, value); break;
-        case "PageGroupChanged": writer.writeTag(19); writePageGroupChanged(writer, value); break;
-        case "PageHistoryReported": writer.writeTag(20); writePageHistoryReported(writer, value); break;
-        case "PageIconChanged": writer.writeTag(21); writePageIconChanged(writer, value); break;
-        case "PageOffered": writer.writeTag(22); writePageOffered(writer, value); break;
-        case "PageStateChanged": writer.writeTag(23); writePageStateChanged(writer, value); break;
-        case "PermissionRequested": writer.writeTag(24); writePermissionRequested(writer, value); break;
-        case "PictureInPictureReturned": writer.writeTag(25); writePictureInPictureReturned(writer, value); break;
-        case "PromptWithdrawn": writer.writeTag(26); writePromptWithdrawn(writer, value); break;
-        case "ProtectedMediaUnavailable": writer.writeTag(27); writeProtectedMediaUnavailable(writer, value); break;
-        case "ScriptDialogOpened": writer.writeTag(28); writeScriptDialogOpened(writer, value); break;
-        case "SiteDataRead": writer.writeTag(29); writeSiteDataRead(writer, value); break;
-        case "StagedLinkUnavailable": writer.writeTag(30); writeStagedLinkUnavailable(writer, value); break;
+        case "InternalLinkFollowed": writer.writeTag(10); writeInternalLinkFollowed(writer, value); break;
+        case "NavigationCommitted": writer.writeTag(11); writeNavigationCommitted(writer, value); break;
+        case "NavigationFailed": writer.writeTag(12); writeNavigationFailed(writer, value); break;
+        case "NavigationFinished": writer.writeTag(13); writeNavigationFinished(writer, value); break;
+        case "NavigationStarted": writer.writeTag(14); writeNavigationStarted(writer, value); break;
+        case "PageCloseRequested": writer.writeTag(15); writePageCloseRequested(writer, value); break;
+        case "PageClosed": writer.writeTag(16); writePageClosed(writer, value); break;
+        case "PageCrashed": writer.writeTag(17); writePageCrashed(writer, value); break;
+        case "PageCreated": writer.writeTag(18); writePageCreated(writer, value); break;
+        case "PageCreationFailed": writer.writeTag(19); writePageCreationFailed(writer, value); break;
+        case "PageGroupChanged": writer.writeTag(20); writePageGroupChanged(writer, value); break;
+        case "PageHistoryReported": writer.writeTag(21); writePageHistoryReported(writer, value); break;
+        case "PageIconChanged": writer.writeTag(22); writePageIconChanged(writer, value); break;
+        case "PageOffered": writer.writeTag(23); writePageOffered(writer, value); break;
+        case "PageStateChanged": writer.writeTag(24); writePageStateChanged(writer, value); break;
+        case "PermissionRequested": writer.writeTag(25); writePermissionRequested(writer, value); break;
+        case "PictureInPictureReturned": writer.writeTag(26); writePictureInPictureReturned(writer, value); break;
+        case "PromptWithdrawn": writer.writeTag(27); writePromptWithdrawn(writer, value); break;
+        case "ProtectedMediaUnavailable": writer.writeTag(28); writeProtectedMediaUnavailable(writer, value); break;
+        case "ScriptDialogOpened": writer.writeTag(29); writeScriptDialogOpened(writer, value); break;
+        case "SiteDataRead": writer.writeTag(30); writeSiteDataRead(writer, value); break;
+        case "StagedLinkUnavailable": writer.writeTag(31); writeStagedLinkUnavailable(writer, value); break;
         default: throw new Error(`Not a contract EngineEvent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -41683,7 +41705,8 @@ export function readEditLinkRoute(reader: WireReader): EditLinkRoute {
     const match = (reader.readPresence() ? readLinkRouteMatch(reader) : null);
     const pattern = (reader.readPresence() ? reader.readString() : null);
     const destinationSpaceId = (reader.readPresence() ? reader.readGuid() : null);
-    return { $kind: "EditLinkRoute", routeId, isEnabled, match, pattern, destinationSpaceId };
+    const includesInternalLinks = (reader.readPresence() ? reader.readBool() : null);
+    return { $kind: "EditLinkRoute", routeId, isEnabled, match, pattern, destinationSpaceId, includesInternalLinks };
 }
 export function writeEditLinkRoute(writer: WireWriter, value: EditLinkRoute): void {
     writer.writeGuid(value.routeId);
@@ -41708,6 +41731,12 @@ export function writeEditLinkRoute(writer: WireWriter, value: EditLinkRoute): vo
     if (value.destinationSpaceId !== null && value.destinationSpaceId !== undefined) {
         writer.writePresence(true);
         writer.writeGuid(value.destinationSpaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.includesInternalLinks !== null && value.includesInternalLinks !== undefined) {
+        writer.writePresence(true);
+        writer.writeBool(value.includesInternalLinks);
     } else {
         writer.writePresence(false);
     }
@@ -44571,6 +44600,18 @@ export function writeInteractionState(writer: WireWriter, value: InteractionStat
     }
 }
 
+export function readInternalLinkFollowed(reader: WireReader): InternalLinkFollowed {
+    const pageId = reader.readGuid();
+    const url = reader.readString();
+    const foreground = reader.readBool();
+    return { $kind: "InternalLinkFollowed", pageId, url, foreground };
+}
+export function writeInternalLinkFollowed(writer: WireWriter, value: InternalLinkFollowed): void {
+    writer.writeGuid(value.pageId);
+    writer.writeString(value.url);
+    writer.writeBool(value.foreground);
+}
+
 export function readInvalidAgent(reader: WireReader): InvalidAgent {
     const maximumName = reader.readInt32();
     return { $kind: "InvalidAgent", maximumName };
@@ -45414,7 +45455,8 @@ export function readLinkRoute(reader: WireReader): LinkRoute {
     const match = readLinkRouteMatch(reader);
     const pattern = reader.readString();
     const destinationSpaceId = reader.readGuid();
-    return { id, isEnabled, match, pattern, destinationSpaceId };
+    const includesInternalLinks = reader.readBool();
+    return { id, isEnabled, match, pattern, destinationSpaceId, includesInternalLinks };
 }
 export function writeLinkRoute(writer: WireWriter, value: LinkRoute): void {
     writer.writeGuid(value.id);
@@ -45422,6 +45464,7 @@ export function writeLinkRoute(writer: WireWriter, value: LinkRoute): void {
     writeLinkRouteMatch(writer, value.match);
     writer.writeString(value.pattern);
     writer.writeGuid(value.destinationSpaceId);
+    writer.writeBool(value.includesInternalLinks);
 }
 
 export function readLinkRouteExists(reader: WireReader): LinkRouteExists {

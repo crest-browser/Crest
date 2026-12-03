@@ -115,6 +115,14 @@ final class WebKitEnginePage: EngineHostedPage {
         return answer.decision
     }
 
+    /// Defers the routed opening until the navigation policy has answered WebKit.
+    func followRoutedLink(_ url: URL, selecting: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            binding?.report(InternalLinkFollowed(pageID: id, url: url.absoluteString, foreground: selecting))
+        }
+    }
+
     /// Stages `request`, a modified link the page followed, for the Peek the
     /// core opens for it; nil for a link that cannot be staged.
     func stageLink(_ request: URLRequest) -> BrowserEngineNavigation? {

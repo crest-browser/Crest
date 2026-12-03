@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0};
+    0xbd, 0x15, 0xde, 0xb7, 0x36, 0x02, 0xa9, 0x0d, 0xde, 0x34, 0x9e, 0x6a, 0x54, 0x51, 0x91, 0x03, 0x91, 0xdf, 0x47, 0x52, 0x07, 0x09, 0xb3, 0xc4, 0x0c, 0x76, 0x7f, 0xe9, 0x2b, 0x6d, 0xd3, 0xe3};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -674,10 +674,12 @@ enum class LinkNavigationDecision : uint32_t {
   kPeekSavedSite = 2,
   kBackgroundTab = 3,
   kForegroundTab = 4,
+  kRouteToSpace = 5,
+  kRouteToBackgroundSpace = 6,
 };
 inline void Write(WireWriter& writer, LinkNavigationDecision value) { writer.WriteVarint(static_cast<uint32_t>(value)); }
 inline bool Read(WireReader& reader, LinkNavigationDecision& value) {
-  value = static_cast<LinkNavigationDecision>(reader.ReadEnum(5));
+  value = static_cast<LinkNavigationDecision>(reader.ReadEnum(7));
   return reader.ok();
 }
 
@@ -2193,6 +2195,24 @@ inline void Write(WireWriter& writer, const InteractionState& value) {
 }
 inline bool Read(WireReader& reader, InteractionState& value) {
   return Read(reader, value.state);
+}
+
+struct InternalLinkFollowed {
+  Guid page_id = {};
+  std::string url;
+  bool foreground = false;
+
+  friend bool operator==(const InternalLinkFollowed&, const InternalLinkFollowed&) = default;
+};
+inline void Write(WireWriter& writer, const InternalLinkFollowed& value) {
+  Write(writer, value.page_id);
+  Write(writer, value.url);
+  Write(writer, value.foreground);
+}
+inline bool Read(WireReader& reader, InternalLinkFollowed& value) {
+  return Read(reader, value.page_id)
+      && Read(reader, value.url)
+      && Read(reader, value.foreground);
 }
 
 struct LayoutInspector {
@@ -4479,7 +4499,7 @@ inline bool Read(WireReader& reader, EngineCommand& value) {
   }
 }
 
-using EngineEvent = std::variant<AuthenticationChallenged, BeforeUnloadAnswered, DataErased, EngineDownloadChanged, EngineDownloadDestinationRequested, ExtensionDownloaded, ExtensionInstallFailed, ExtensionInstallRequested, ExtensionInstalled, ExtensionsListed, NavigationCommitted, NavigationFailed, NavigationFinished, NavigationStarted, PageCloseRequested, PageClosed, PageCrashed, PageCreated, PageCreationFailed, PageGroupChanged, PageHistoryReported, PageIconChanged, PageOffered, PageStateChanged, PermissionRequested, PictureInPictureReturned, PromptWithdrawn, ProtectedMediaUnavailable, ScriptDialogOpened, SiteDataRead, StagedLinkUnavailable>;
+using EngineEvent = std::variant<AuthenticationChallenged, BeforeUnloadAnswered, DataErased, EngineDownloadChanged, EngineDownloadDestinationRequested, ExtensionDownloaded, ExtensionInstallFailed, ExtensionInstallRequested, ExtensionInstalled, ExtensionsListed, InternalLinkFollowed, NavigationCommitted, NavigationFailed, NavigationFinished, NavigationStarted, PageCloseRequested, PageClosed, PageCrashed, PageCreated, PageCreationFailed, PageGroupChanged, PageHistoryReported, PageIconChanged, PageOffered, PageStateChanged, PermissionRequested, PictureInPictureReturned, PromptWithdrawn, ProtectedMediaUnavailable, ScriptDialogOpened, SiteDataRead, StagedLinkUnavailable>;
 inline void Write(WireWriter& writer, const EngineEvent& value) {
   writer.WriteVarint(value.index());
   std::visit([&writer](const auto& member) { Write(writer, member); }, value);
@@ -4547,126 +4567,132 @@ inline bool Read(WireReader& reader, EngineEvent& value) {
       return true;
     }
     case 10: {
-      NavigationCommitted member;
+      InternalLinkFollowed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 11: {
-      NavigationFailed member;
+      NavigationCommitted member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 12: {
-      NavigationFinished member;
+      NavigationFailed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 13: {
-      NavigationStarted member;
+      NavigationFinished member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 14: {
-      PageCloseRequested member;
+      NavigationStarted member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 15: {
-      PageClosed member;
+      PageCloseRequested member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 16: {
-      PageCrashed member;
+      PageClosed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 17: {
-      PageCreated member;
+      PageCrashed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 18: {
-      PageCreationFailed member;
+      PageCreated member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 19: {
-      PageGroupChanged member;
+      PageCreationFailed member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 20: {
-      PageHistoryReported member;
+      PageGroupChanged member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 21: {
-      PageIconChanged member;
+      PageHistoryReported member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 22: {
-      PageOffered member;
+      PageIconChanged member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 23: {
-      PageStateChanged member;
+      PageOffered member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 24: {
-      PermissionRequested member;
+      PageStateChanged member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 25: {
-      PictureInPictureReturned member;
+      PermissionRequested member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 26: {
-      PromptWithdrawn member;
+      PictureInPictureReturned member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 27: {
-      ProtectedMediaUnavailable member;
+      PromptWithdrawn member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 28: {
-      ScriptDialogOpened member;
+      ProtectedMediaUnavailable member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 29: {
-      SiteDataRead member;
+      ScriptDialogOpened member;
       if (!Read(reader, member)) return false;
       value = std::move(member);
       return true;
     }
     case 30: {
+      SiteDataRead member;
+      if (!Read(reader, member)) return false;
+      value = std::move(member);
+      return true;
+    }
+    case 31: {
       StagedLinkUnavailable member;
       if (!Read(reader, member)) return false;
       value = std::move(member);

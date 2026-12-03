@@ -38,7 +38,7 @@ struct BrowserLinkRoutingSection: View {
         } header: {
             Text("Routing")
         } footer: {
-            CrestFormFootnote("Routes apply to links from other apps. The first matching route wins.")
+            CrestFormFootnote("Routes match external links by default. The first matching route wins.")
         }
     }
 }

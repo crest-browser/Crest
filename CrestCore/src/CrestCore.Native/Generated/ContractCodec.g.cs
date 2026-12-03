@@ -12,12 +12,12 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f
+        0xbb, 0xc8, 0x5e, 0xf8, 0x75, 0x43, 0x7a, 0xb3, 0x1a, 0x1d, 0x80, 0xdc, 0xa6, 0x31, 0x58, 0xa9, 0xca, 0xf7, 0x7d, 0x2e, 0xe1, 0x1c, 0x69, 0x74, 0x1c, 0xc9, 0x48, 0x9c, 0x1b, 0xaf, 0x6d, 0x1e
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     public static ReadOnlySpan<byte> EngineFingerprint => [
-        0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0
+        0xbd, 0x15, 0xde, 0xb7, 0x36, 0x02, 0xa9, 0x0d, 0xde, 0x34, 0x9e, 0x6a, 0x54, 0x51, 0x91, 0x03, 0x91, 0xdf, 0x47, 0x52, 0x07, 0x09, 0xb3, 0xc4, 0x0c, 0x76, 0x7f, 0xe9, 0x2b, 0x6d, 0xd3, 0xe3
     ];
 
     public static Intent ReadIntent(WireReader reader) {
@@ -4583,27 +4583,28 @@ public static class ContractCodec {
             case 7: return ReadExtensionInstallRequested(reader);
             case 8: return ReadExtensionInstalled(reader);
             case 9: return ReadExtensionsListed(reader);
-            case 10: return ReadNavigationCommitted(reader);
-            case 11: return ReadNavigationFailed(reader);
-            case 12: return ReadNavigationFinished(reader);
-            case 13: return ReadNavigationStarted(reader);
-            case 14: return ReadPageCloseRequested(reader);
-            case 15: return ReadPageClosed(reader);
-            case 16: return ReadPageCrashed(reader);
-            case 17: return ReadPageCreated(reader);
-            case 18: return ReadPageCreationFailed(reader);
-            case 19: return ReadPageGroupChanged(reader);
-            case 20: return ReadPageHistoryReported(reader);
-            case 21: return ReadPageIconChanged(reader);
-            case 22: return ReadPageOffered(reader);
-            case 23: return ReadPageStateChanged(reader);
-            case 24: return ReadPermissionRequested(reader);
-            case 25: return ReadPictureInPictureReturned(reader);
-            case 26: return ReadPromptWithdrawn(reader);
-            case 27: return ReadProtectedMediaUnavailable(reader);
-            case 28: return ReadScriptDialogOpened(reader);
-            case 29: return ReadSiteDataRead(reader);
-            case 30: return ReadStagedLinkUnavailable(reader);
+            case 10: return ReadInternalLinkFollowed(reader);
+            case 11: return ReadNavigationCommitted(reader);
+            case 12: return ReadNavigationFailed(reader);
+            case 13: return ReadNavigationFinished(reader);
+            case 14: return ReadNavigationStarted(reader);
+            case 15: return ReadPageCloseRequested(reader);
+            case 16: return ReadPageClosed(reader);
+            case 17: return ReadPageCrashed(reader);
+            case 18: return ReadPageCreated(reader);
+            case 19: return ReadPageCreationFailed(reader);
+            case 20: return ReadPageGroupChanged(reader);
+            case 21: return ReadPageHistoryReported(reader);
+            case 22: return ReadPageIconChanged(reader);
+            case 23: return ReadPageOffered(reader);
+            case 24: return ReadPageStateChanged(reader);
+            case 25: return ReadPermissionRequested(reader);
+            case 26: return ReadPictureInPictureReturned(reader);
+            case 27: return ReadPromptWithdrawn(reader);
+            case 28: return ReadProtectedMediaUnavailable(reader);
+            case 29: return ReadScriptDialogOpened(reader);
+            case 30: return ReadSiteDataRead(reader);
+            case 31: return ReadStagedLinkUnavailable(reader);
             default: throw new WireFormatException($"Unknown EngineEvent tag {tag}.");
         }
     }
@@ -4652,88 +4653,92 @@ public static class ContractCodec {
                 writer.WriteTag(9);
                 WriteExtensionsListed(writer, member);
                 break;
-            case NavigationCommitted member:
+            case InternalLinkFollowed member:
                 writer.WriteTag(10);
+                WriteInternalLinkFollowed(writer, member);
+                break;
+            case NavigationCommitted member:
+                writer.WriteTag(11);
                 WriteNavigationCommitted(writer, member);
                 break;
             case NavigationFailed member:
-                writer.WriteTag(11);
+                writer.WriteTag(12);
                 WriteNavigationFailed(writer, member);
                 break;
             case NavigationFinished member:
-                writer.WriteTag(12);
+                writer.WriteTag(13);
                 WriteNavigationFinished(writer, member);
                 break;
             case NavigationStarted member:
-                writer.WriteTag(13);
+                writer.WriteTag(14);
                 WriteNavigationStarted(writer, member);
                 break;
             case PageCloseRequested member:
-                writer.WriteTag(14);
+                writer.WriteTag(15);
                 WritePageCloseRequested(writer, member);
                 break;
             case PageClosed member:
-                writer.WriteTag(15);
+                writer.WriteTag(16);
                 WritePageClosed(writer, member);
                 break;
             case PageCrashed member:
-                writer.WriteTag(16);
+                writer.WriteTag(17);
                 WritePageCrashed(writer, member);
                 break;
             case PageCreated member:
-                writer.WriteTag(17);
+                writer.WriteTag(18);
                 WritePageCreated(writer, member);
                 break;
             case PageCreationFailed member:
-                writer.WriteTag(18);
+                writer.WriteTag(19);
                 WritePageCreationFailed(writer, member);
                 break;
             case PageGroupChanged member:
-                writer.WriteTag(19);
+                writer.WriteTag(20);
                 WritePageGroupChanged(writer, member);
                 break;
             case PageHistoryReported member:
-                writer.WriteTag(20);
+                writer.WriteTag(21);
                 WritePageHistoryReported(writer, member);
                 break;
             case PageIconChanged member:
-                writer.WriteTag(21);
+                writer.WriteTag(22);
                 WritePageIconChanged(writer, member);
                 break;
             case PageOffered member:
-                writer.WriteTag(22);
+                writer.WriteTag(23);
                 WritePageOffered(writer, member);
                 break;
             case PageStateChanged member:
-                writer.WriteTag(23);
+                writer.WriteTag(24);
                 WritePageStateChanged(writer, member);
                 break;
             case PermissionRequested member:
-                writer.WriteTag(24);
+                writer.WriteTag(25);
                 WritePermissionRequested(writer, member);
                 break;
             case PictureInPictureReturned member:
-                writer.WriteTag(25);
+                writer.WriteTag(26);
                 WritePictureInPictureReturned(writer, member);
                 break;
             case PromptWithdrawn member:
-                writer.WriteTag(26);
+                writer.WriteTag(27);
                 WritePromptWithdrawn(writer, member);
                 break;
             case ProtectedMediaUnavailable member:
-                writer.WriteTag(27);
+                writer.WriteTag(28);
                 WriteProtectedMediaUnavailable(writer, member);
                 break;
             case ScriptDialogOpened member:
-                writer.WriteTag(28);
+                writer.WriteTag(29);
                 WriteScriptDialogOpened(writer, member);
                 break;
             case SiteDataRead member:
-                writer.WriteTag(29);
+                writer.WriteTag(30);
                 WriteSiteDataRead(writer, member);
                 break;
             case StagedLinkUnavailable member:
-                writer.WriteTag(30);
+                writer.WriteTag(31);
                 WriteStagedLinkUnavailable(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract EngineEvent.");
@@ -15698,7 +15703,8 @@ public static class ContractCodec {
             reader.ReadPresence() ? (bool?)reader.ReadBool() : null,
             reader.ReadPresence() ? (LinkRouteMatch?)ReadLinkRouteMatch(reader) : null,
             reader.ReadPresence() ? (string?)reader.ReadString() : null,
-            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
+            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null,
+            reader.ReadPresence() ? (bool?)reader.ReadBool() : null);
     }
 
     public static void WriteEditLinkRoute(WireWriter writer, EditLinkRoute value) {
@@ -15726,6 +15732,12 @@ public static class ContractCodec {
         if (value.DestinationSpaceId is { } presentDestinationSpaceId) {
             writer.WritePresence(true);
             writer.WriteGuid(presentDestinationSpaceId);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.IncludesInternalLinks is { } presentIncludesInternalLinks) {
+            writer.WritePresence(true);
+            writer.WriteBool(presentIncludesInternalLinks);
         } else {
             writer.WritePresence(false);
         }
@@ -19136,6 +19148,22 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
     }
 
+    public static InternalLinkFollowed ReadInternalLinkFollowed(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new InternalLinkFollowed(
+            reader.ReadGuid(),
+            reader.ReadString(),
+            reader.ReadBool());
+    }
+
+    public static void WriteInternalLinkFollowed(WireWriter writer, InternalLinkFollowed value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.PageId);
+        writer.WriteString(value.Url);
+        writer.WriteBool(value.Foreground);
+    }
+
     public static InvalidAgent ReadInvalidAgent(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new InvalidAgent(
@@ -20242,7 +20270,8 @@ public static class ContractCodec {
             reader.ReadBool(),
             ReadLinkRouteMatch(reader),
             reader.ReadString(),
-            reader.ReadGuid());
+            reader.ReadGuid(),
+            reader.ReadBool());
     }
 
     public static void WriteLinkRoute(WireWriter writer, LinkRoute value) {
@@ -20253,6 +20282,7 @@ public static class ContractCodec {
         WriteLinkRouteMatch(writer, value.Match);
         writer.WriteString(value.Pattern);
         writer.WriteGuid(value.DestinationSpaceId);
+        writer.WriteBool(value.IncludesInternalLinks);
     }
 
     public static LinkRouteExists ReadLinkRouteExists(WireReader reader) {

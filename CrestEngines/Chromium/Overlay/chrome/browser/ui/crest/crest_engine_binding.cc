@@ -94,6 +94,11 @@ bool OpensPeek(engine::LinkNavigationDecision decision) {
          decision == engine::LinkNavigationDecision::kPeekSavedSite;
 }
 
+bool RoutesToSpace(engine::LinkNavigationDecision decision) {
+  return decision == engine::LinkNavigationDecision::kRouteToSpace ||
+         decision == engine::LinkNavigationDecision::kRouteToBackgroundSpace;
+}
+
 // The request Chromium made for a link a person followed, which `navigation`
 // carries, with the link's referrer, its initiator and the initiator's state,
 // such as the policies it hands the navigation, and its SiteInstance.
@@ -130,13 +135,12 @@ void DisableEnginePasswordManager(content::WebContents* contents) {
   }
 }
 
-// Stops a person's plain click on a link in one of Crest's pages from loading
-// when the core opens it in Peek instead, whether the link loads in its page
-// or in a window of its own. Only an actual link can: forms, scripts,
-// browser commands, subframes and redirects keep the engine's own handling.
-class PeekLinkThrottle final : public content::NavigationThrottle {
+// Stops a person's plain click when the core opens it in Peek or a routed
+// Space. Forms, scripts, browser commands, subframes and redirects keep the
+// engine's own handling.
+class LinkNavigationThrottle final : public content::NavigationThrottle {
  public:
-  explicit PeekLinkThrottle(content::NavigationThrottleRegistry& registry) : NavigationThrottle(registry) {}
+  explicit LinkNavigationThrottle(content::NavigationThrottleRegistry& registry) : NavigationThrottle(registry) {}
   const char* GetNameForLogging() override { return "CrestLinkNavigationThrottle"; }
   ThrottleCheckResult WillStartRequest() override {
     auto* navigation = navigation_handle();
@@ -146,20 +150,20 @@ class PeekLinkThrottle final : public content::NavigationThrottle {
       return PROCEED;
     }
     EngineBinding& binding = EngineBinding::Get();
-    if (navigation->WasInitiatedByLinkClick() && binding.KeepsLinkForPeek(*navigation)) {
+    if (navigation->WasInitiatedByLinkClick() && binding.InterceptsLink(*navigation)) {
       return CANCEL_AND_IGNORE;
     }
-    if (binding.KeepsWindowLinkForPeek(*navigation)) {
+    if (binding.InterceptsWindowLink(*navigation)) {
       return CANCEL_AND_IGNORE;
     }
     return binding.HoldsWindowLink(*navigation,
-                                   base::BindOnce(&PeekLinkThrottle::Resume, weak_factory_.GetWeakPtr()))
+                                   base::BindOnce(&LinkNavigationThrottle::Resume, weak_factory_.GetWeakPtr()))
                ? DEFER
                : PROCEED;
   }
 
  private:
-  base::WeakPtrFactory<PeekLinkThrottle> weak_factory_{this};
+  base::WeakPtrFactory<LinkNavigationThrottle> weak_factory_{this};
 };
 
 }  // namespace
@@ -816,6 +820,11 @@ bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::
       return false;
     case engine::LinkNavigationDecision::kPeekModifier:
       return StageForPeek(*page, params);
+    case engine::LinkNavigationDecision::kRouteToSpace:
+    case engine::LinkNavigationDecision::kRouteToBackgroundSpace:
+      ReportRoutedLinkSoon(*page, PresentedURL(params.url), answer->decision);
+      params.crest_download_fallback = nullptr;
+      return true;
     case engine::LinkNavigationDecision::kNavigate:
     case engine::LinkNavigationDecision::kPeekSavedSite:
       return false;
@@ -849,9 +858,7 @@ std::optional<engine::Guid> EngineBinding::StageLink(std::unique_ptr<StagedLink>
   return id;
 }
 
-// The Peek loads the link's own request, as a site's redirect for the links
-// that leave it can require.
-bool EngineBinding::KeepsLinkForPeek(content::NavigationHandle& navigation) {
+bool EngineBinding::InterceptsLink(content::NavigationHandle& navigation) {
   EnginePage* page = PageFor(navigation.GetWebContents());
   if (!page) {
     return false;
@@ -859,7 +866,14 @@ bool EngineBinding::KeepsLinkForPeek(content::NavigationHandle& navigation) {
   const std::string url = PlatformURL(navigation.GetURL());
   const auto answer = Ask(engine::LinkActivation{
       .page_id = page->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
-  if (!answer || !OpensPeek(answer->decision)) {
+  if (!answer) {
+    return false;
+  }
+  if (RoutesToSpace(answer->decision)) {
+    ReportRoutedLinkSoon(*page, url, answer->decision);
+    return true;
+  }
+  if (!OpensPeek(answer->decision)) {
     return false;
   }
   const auto link = StageLink(StagedLink::In(*page, LinkRequest(navigation)));
@@ -902,7 +916,7 @@ bool EngineBinding::HoldsWindowLink(content::NavigationHandle& navigation, base:
 // opener, or for a window opened without one, the navigation's initiator. A
 // window that keeps its opener counts only for a link click, so a script's
 // window.open keeps its window, as it does on WebKit.
-bool EngineBinding::KeepsWindowLinkForPeek(content::NavigationHandle& navigation) {
+bool EngineBinding::InterceptsWindowLink(content::NavigationHandle& navigation) {
   content::WebContents* contents = navigation.GetWebContents();
   if (!contents || disposing_ || PageFor(contents) || !contents->GetController().IsInitialNavigation() ||
       !ui::PageTransitionCoreTypeIs(navigation.GetPageTransition(), ui::PAGE_TRANSITION_LINK) ||
@@ -940,13 +954,17 @@ bool EngineBinding::KeepsWindowLinkForPeek(content::NavigationHandle& navigation
   const std::string url = PlatformURL(navigation.GetURL());
   const auto answer = Ask(engine::LinkActivation{
       .page_id = source->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
-  if (!answer || !OpensPeek(answer->decision)) {
+  if (!answer || (!OpensPeek(answer->decision) && !RoutesToSpace(answer->decision))) {
     return false;
   }
   // The window closes once Chromium's navigation stack has unwound.
   withheld_.push_back(contents->GetWeakPtr());
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(&EngineBinding::CloseWithheld, weak_factory_.GetWeakPtr(), contents->GetWeakPtr()));
+  if (RoutesToSpace(answer->decision)) {
+    ReportRoutedLinkSoon(*source, url, answer->decision);
+    return true;
+  }
   const auto link = StageLink(StagedLink::In(*source, LinkRequest(navigation)));
   PresentPeekSoon(*source, engine::PeekRequested{.page_id = source->id(),
                                                  .url = url,
@@ -969,6 +987,29 @@ void EngineBinding::CloseWithheld(base::WeakPtr<content::WebContents> contents) 
 
 void EngineBinding::ForgetRoutedTabs() {
   routed_tabs_.clear();
+}
+
+void EngineBinding::ReportRoutedLinkSoon(const EnginePage& page,
+                                        std::string url,
+                                        engine::LinkNavigationDecision decision) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&EngineBinding::ReportRoutedLink, weak_factory_.GetWeakPtr(), page.key(),
+                     page.navigation_revision(), page.navigation_generation(),
+                     engine::InternalLinkFollowed{.page_id = page.id(),
+                                                 .url = std::move(url),
+                                                 .foreground = decision == engine::LinkNavigationDecision::kRouteToSpace}));
+}
+
+void EngineBinding::ReportRoutedLink(const std::string& key,
+                                    uint64_t revision,
+                                    uint64_t generation,
+                                    engine::InternalLinkFollowed event) {
+  EnginePage* page = Find(key);
+  if (!disposing_ && page && page->web_contents() && page->navigation_revision() == revision &&
+      page->navigation_generation() == generation) {
+    Report(std::move(event));
+  }
 }
 
 void EngineBinding::PresentPeekSoon(const EnginePage& page, engine::PeekRequested request) {
@@ -1046,7 +1087,7 @@ void EngineBinding::DropStagedLinksFrom(const std::string& key) {
 // static
 std::unique_ptr<content::NavigationThrottle> EngineBinding::LinkThrottle(
     content::NavigationThrottleRegistry& registry) {
-  return std::make_unique<PeekLinkThrottle>(registry);
+  return std::make_unique<LinkNavigationThrottle>(registry);
 }
 
 // The platform's side.

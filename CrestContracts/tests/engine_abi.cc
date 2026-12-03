@@ -213,6 +213,7 @@ void CodecRoundTrips() {
                                                .changeable = true,
                                                .permissions = {"Read your history"},
                                                .from_web_store = true}}},
+      engine::InternalLinkFollowed{.page_id = page, .url = "https://example.com/work", .foreground = true},
       engine::NavigationCommitted{.page_id = page, .url = "https://example.com/a", .same_document = true},
       engine::NavigationFailed{.page_id = page,
                                .failure = {.error = engine::NavigationError::kCannotFindServer,

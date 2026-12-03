@@ -7,11 +7,11 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f
+        0xbb, 0xc8, 0x5e, 0xf8, 0x75, 0x43, 0x7a, 0xb3, 0x1a, 0x1d, 0x80, 0xdc, 0xa6, 0x31, 0x58, 0xa9, 0xca, 0xf7, 0x7d, 0x2e, 0xe1, 0x1c, 0x69, 0x74, 0x1c, 0xc9, 0x48, 0x9c, 0x1b, 0xaf, 0x6d, 0x1e
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
-        0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0
+        0xbd, 0x15, 0xde, 0xb7, 0x36, 0x02, 0xa9, 0x0d, 0xde, 0x34, 0x9e, 0x6a, 0x54, 0x51, 0x91, 0x03, 0x91, 0xdf, 0x47, 0x52, 0x07, 0x09, 0xb3, 0xc4, 0x0c, 0x76, 0x7f, 0xe9, 0x2b, 0x6d, 0xd3, 0xe3
     ]
 
     static func decodeIntent(from reader: inout WireReader) throws(WireError) -> any Intent {
@@ -620,27 +620,28 @@ enum CoreCodec {
         case 7: return try ExtensionInstallRequested(from: &reader)
         case 8: return try ExtensionInstalled(from: &reader)
         case 9: return try ExtensionsListed(from: &reader)
-        case 10: return try NavigationCommitted(from: &reader)
-        case 11: return try NavigationFailed(from: &reader)
-        case 12: return try NavigationFinished(from: &reader)
-        case 13: return try NavigationStarted(from: &reader)
-        case 14: return try PageCloseRequested(from: &reader)
-        case 15: return try PageClosed(from: &reader)
-        case 16: return try PageCrashed(from: &reader)
-        case 17: return try PageCreated(from: &reader)
-        case 18: return try PageCreationFailed(from: &reader)
-        case 19: return try PageGroupChanged(from: &reader)
-        case 20: return try PageHistoryReported(from: &reader)
-        case 21: return try PageIconChanged(from: &reader)
-        case 22: return try PageOffered(from: &reader)
-        case 23: return try PageStateChanged(from: &reader)
-        case 24: return try PermissionRequested(from: &reader)
-        case 25: return try PictureInPictureReturned(from: &reader)
-        case 26: return try PromptWithdrawn(from: &reader)
-        case 27: return try ProtectedMediaUnavailable(from: &reader)
-        case 28: return try ScriptDialogOpened(from: &reader)
-        case 29: return try SiteDataRead(from: &reader)
-        case 30: return try StagedLinkUnavailable(from: &reader)
+        case 10: return try InternalLinkFollowed(from: &reader)
+        case 11: return try NavigationCommitted(from: &reader)
+        case 12: return try NavigationFailed(from: &reader)
+        case 13: return try NavigationFinished(from: &reader)
+        case 14: return try NavigationStarted(from: &reader)
+        case 15: return try PageCloseRequested(from: &reader)
+        case 16: return try PageClosed(from: &reader)
+        case 17: return try PageCrashed(from: &reader)
+        case 18: return try PageCreated(from: &reader)
+        case 19: return try PageCreationFailed(from: &reader)
+        case 20: return try PageGroupChanged(from: &reader)
+        case 21: return try PageHistoryReported(from: &reader)
+        case 22: return try PageIconChanged(from: &reader)
+        case 23: return try PageOffered(from: &reader)
+        case 24: return try PageStateChanged(from: &reader)
+        case 25: return try PermissionRequested(from: &reader)
+        case 26: return try PictureInPictureReturned(from: &reader)
+        case 27: return try PromptWithdrawn(from: &reader)
+        case 28: return try ProtectedMediaUnavailable(from: &reader)
+        case 29: return try ScriptDialogOpened(from: &reader)
+        case 30: return try SiteDataRead(from: &reader)
+        case 31: return try StagedLinkUnavailable(from: &reader)
         default: throw WireError.malformed("Unknown EngineEvent tag \(tag)")
         }
     }
@@ -13535,7 +13536,14 @@ extension EditLinkRoute {
         } else {
             destinationSpaceID = nil
         }
-        self.init(routeID: routeID, isEnabled: isEnabled, match: match, pattern: pattern, destinationSpaceID: destinationSpaceID)
+        let includesInternalLinks: Bool?
+        if try reader.readPresence() {
+            let includesInternalLinksValue = try reader.readBool()
+            includesInternalLinks = includesInternalLinksValue
+        } else {
+            includesInternalLinks = nil
+        }
+        self.init(routeID: routeID, isEnabled: isEnabled, match: match, pattern: pattern, destinationSpaceID: destinationSpaceID, includesInternalLinks: includesInternalLinks)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -13561,6 +13569,12 @@ extension EditLinkRoute {
         if let present0 = destinationSpaceID {
             writer.writePresence(true)
             writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = includesInternalLinks {
+            writer.writePresence(true)
+            writer.writeBool(present0)
         } else {
             writer.writePresence(false)
         }
@@ -18473,6 +18487,26 @@ extension InteractionState {
     }
 }
 
+extension InternalLinkFollowed {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pageID = try reader.readUUID()
+        let url = try reader.readString()
+        let foreground = try reader.readBool()
+        self.init(pageID: pageID, url: url, foreground: foreground)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(pageID)
+        writer.writeString(url)
+        writer.writeBool(foreground)
+    }
+
+    func encodeEngineEvent(into writer: inout WireWriter) {
+        writer.writeTag(10)
+        encode(into: &writer)
+    }
+}
+
 extension InvalidAgent {
     init(from reader: inout WireReader) throws(WireError) {
         let maximumName = try reader.readInt()
@@ -19794,7 +19828,8 @@ extension LinkRoute {
         let match = try LinkRouteMatch(from: &reader)
         let pattern = try reader.readString()
         let destinationSpaceID = try reader.readUUID()
-        self.init(id: id, isEnabled: isEnabled, match: match, pattern: pattern, destinationSpaceID: destinationSpaceID)
+        let includesInternalLinks = try reader.readBool()
+        self.init(id: id, isEnabled: isEnabled, match: match, pattern: pattern, destinationSpaceID: destinationSpaceID, includesInternalLinks: includesInternalLinks)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -19803,6 +19838,7 @@ extension LinkRoute {
         match.encode(into: &writer)
         writer.writeString(pattern)
         writer.writeUUID(destinationSpaceID)
+        writer.writeBool(includesInternalLinks)
     }
 }
 
@@ -21498,7 +21534,7 @@ extension NavigationCommitted {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(10)
+        writer.writeTag(11)
         encode(into: &writer)
     }
 }
@@ -21516,7 +21552,7 @@ extension NavigationFailed {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(11)
+        writer.writeTag(12)
         encode(into: &writer)
     }
 }
@@ -21536,7 +21572,7 @@ extension NavigationFinished {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(12)
+        writer.writeTag(13)
         encode(into: &writer)
     }
 }
@@ -21611,7 +21647,7 @@ extension NavigationStarted {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(13)
+        writer.writeTag(14)
         encode(into: &writer)
     }
 }
@@ -23222,7 +23258,7 @@ extension PageCloseRequested {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(14)
+        writer.writeTag(15)
         encode(into: &writer)
     }
 }
@@ -23251,7 +23287,7 @@ extension PageClosed {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(15)
+        writer.writeTag(16)
         encode(into: &writer)
     }
 }
@@ -23460,7 +23496,7 @@ extension PageCrashed {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(16)
+        writer.writeTag(17)
         encode(into: &writer)
     }
 }
@@ -23476,7 +23512,7 @@ extension PageCreated {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(17)
+        writer.writeTag(18)
         encode(into: &writer)
     }
 }
@@ -23492,7 +23528,7 @@ extension PageCreationFailed {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(18)
+        writer.writeTag(19)
         encode(into: &writer)
     }
 }
@@ -23617,7 +23653,7 @@ extension PageGroupChanged {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(19)
+        writer.writeTag(20)
         encode(into: &writer)
     }
 }
@@ -23748,7 +23784,7 @@ extension PageHistoryReported {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(20)
+        writer.writeTag(21)
         encode(into: &writer)
     }
 }
@@ -23800,7 +23836,7 @@ extension PageIconChanged {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(21)
+        writer.writeTag(22)
         encode(into: &writer)
     }
 }
@@ -24309,7 +24345,7 @@ extension PageOffered {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(22)
+        writer.writeTag(23)
         encode(into: &writer)
     }
 }
@@ -24693,7 +24729,7 @@ extension PageStateChanged {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(23)
+        writer.writeTag(24)
         encode(into: &writer)
     }
 }
@@ -26478,7 +26514,7 @@ extension PermissionRequested {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(24)
+        writer.writeTag(25)
         encode(into: &writer)
     }
 }
@@ -26624,7 +26660,7 @@ extension PictureInPictureReturned {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(25)
+        writer.writeTag(26)
         encode(into: &writer)
     }
 }
@@ -27537,7 +27573,7 @@ extension PromptWithdrawn {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(26)
+        writer.writeTag(27)
         encode(into: &writer)
     }
 }
@@ -27555,7 +27591,7 @@ extension ProtectedMediaUnavailable {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(27)
+        writer.writeTag(28)
         encode(into: &writer)
     }
 }
@@ -29906,7 +29942,7 @@ extension ScriptDialogOpened {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(28)
+        writer.writeTag(29)
         encode(into: &writer)
     }
 }
@@ -35822,7 +35858,7 @@ extension SiteDataRead {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(29)
+        writer.writeTag(30)
         encode(into: &writer)
     }
 }
@@ -38124,7 +38160,7 @@ extension StagedLinkUnavailable {
     }
 
     func encodeEngineEvent(into writer: inout WireWriter) {
-        writer.writeTag(30)
+        writer.writeTag(31)
         encode(into: &writer)
     }
 }

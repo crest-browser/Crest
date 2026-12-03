@@ -28,6 +28,10 @@ internal sealed record SearchTemplate(string Pattern) {
     /// empty when it names none.
     public string Host => Uri.TryCreate(Probe(Pattern), UriKind.Absolute, out var uri) ? WithoutWww(uri.Host.ToLowerInvariant()) : "";
 
+    /// The provider's origin with a root path, without its search path, query or fragment.
+    public string? Home => Uri.TryCreate(Probe(Pattern), UriKind.Absolute, out var uri) && WebScheme.Named(uri.Scheme) is not null
+        ? uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped) + "/" : null;
+
     #endregion
 
     #region Actions - Rendering

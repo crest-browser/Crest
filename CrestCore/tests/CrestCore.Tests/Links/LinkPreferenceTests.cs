@@ -52,13 +52,17 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(expected, Links(app.Send(new AdoptLinkPreferences(Encoding.UTF8.GetBytes("""{"dragsLinksToPeek":false}""")))));
 
             app.Send(new AddLinkRoute(added, work));
-            app.Send(new EditLinkRoute(added, IsEnabled: null, Match: null, Pattern: "news", DestinationSpaceId: null));
+            Assert.All(Links(app.Send(new EditLinkRoute(added, IsEnabled: null, Match: null, Pattern: "news", DestinationSpaceId: null)))
+                .Routes, candidate => Assert.False(candidate.IncludesInternalLinks));
+            app.Send(new EditLinkRoute(added, IsEnabled: null, Match: null, Pattern: null, DestinationSpaceId: null,
+                IncludesInternalLinks: true));
             app.Send(new MoveLinkRoute(added, -1));
             app.Send(new SetLinkBehavior(LinkBehavior.DragsLinksToPeek, false));
             app.Send(new SetLinkBehavior(LinkBehavior.DimsPageBehindPeek, false));
             app.Send(new ChoosePeekModifier(LinkPeekModifier.Command));
             edited = Links(app.Send(new RememberQuickWindowSpace("https://www.Example.net/a", work)));
             Assert.Equal([added, route], edited.Routes.Select(link => link.Id));
+            Assert.True(edited.Routes[0].IncludesInternalLinks);
             Assert.Equal(new RememberedSite("example.net", work), edited.RememberedSites[^1]);
             Assert.False(edited.DimsPageBehindPeek);
             Assert.Equal(new LinkRouteExists(added), Assert.Throws<Rejected>(() => app.Send(new AddLinkRoute(added, work))).Rejection);
@@ -74,6 +78,52 @@ public sealed partial class BrowserContractsTests {
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         Assert.Equal(edited, Links(relaunched.Send(new AdoptLinkPreferences(Encoding.UTF8.GetBytes(document)))));
+    }
+
+    [Fact]
+    public void OnlyOptedInRulesRouteClicksAndPaletteAddressesFromTheSourceWindow() {
+        var session = TwoSpaceSession();
+        var (source, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var destination = SpaceId(session["spaces"]![1]!);
+        var (app, engine, _, workspace, window) = PageHost(session);
+        using var disposal = app;
+        app.Send(new ShowTab(window, source, tab));
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, source, tab, window));
+        app.Report(engine, new PageCreated(page));
+
+        const string url = "https://route.example/article";
+        var external = Guid.NewGuid();
+        var internalRoute = Guid.NewGuid();
+        app.Send(new AddLinkRoute(external, source));
+        app.Send(new EditLinkRoute(external, null, null, "route.example", null));
+        app.Send(new AddLinkRoute(internalRoute, destination));
+        app.Send(new EditLinkRoute(internalRoute, null, null, "route.example", null));
+        var click = new LinkActivation(page, url, new LinkGesture(true, true, ShortcutModifiers.None, false));
+        Assert.False(app.Ask(engine, click).Decision.RoutesToSpace);
+        Assert.Equal(source, app.Query(new RouteExternalLink([window], url)).SpaceId);
+
+        app.Send(new EditLinkRoute(internalRoute, null, null, null, null, IncludesInternalLinks: true));
+        Assert.Equal(LinkNavigationDecision.RouteToSpace, app.Ask(engine, click).Decision);
+        Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { TopLevel = false } }).Decision.RoutesToSpace);
+        Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { UserActivated = false } }).Decision.RoutesToSpace);
+
+        app.Report(engine, new InternalLinkFollowed(page, url, Foreground: true));
+        Assert.Equal(destination, app.Device.Showing(window, null)?.SpaceId);
+        Assert.Contains(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == url);
+
+        app.Send(new ShowTab(window, source, tab));
+        const string fromPalette = "https://route.example/palette";
+        var origin = new PaletteOrigin(window, source, tab, page, PaletteSurface.Location);
+        var row = Ranked(app.Query(Matching(origin, fromPalette)))[0];
+        var pick = Assert.IsType<PaletteCommitMove>(row.Primary.Move);
+        app.Send(pick.Commit);
+        Assert.Equal(destination, app.Device.Showing(window, null)?.SpaceId);
+        Assert.Contains(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == fromPalette);
+
+        app.Send(new ShowTab(window, source, tab));
+        app.Send(new SetSpaceAccess(workspace, destination, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.False(app.Ask(engine, click).Decision.RoutesToSpace);
     }
 
     [Fact]
