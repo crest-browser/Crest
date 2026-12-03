@@ -139,17 +139,39 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     /// `text` without what Crest filled, each spelling of it replaced by
     /// `hiddenText`. Text that was `cutShort` also loses a password's start
-    /// it ends with, which the cut left of a whole one.
+    /// it ends with, which the cut left of a whole one. Every login is
+    /// looked for in `text` as it came, so hiding one never leaves a piece
+    /// of another that holds it; what overlaps is hidden as one.
     func redacting(_ text: String, cutShort: Bool = false) -> String {
-        var redacted = text
+        let whole = NSRange(text.startIndex..., in: text)
+        var found: [(range: NSRange, hides: Bool)] = []
         for login in logins {
+            var sought: [(expression: NSRegularExpression?, hides: Bool)] = []
             if !login.password.isEmpty {
-                redacted = Self.replacing(login.passwordSpellings, in: redacted)
-                if cutShort { redacted = Self.replacing(login.passwordStart, in: redacted, with: "") }
+                sought.append((login.passwordSpellings, true))
+                if cutShort { sought.append((login.passwordStart, false)) }
             }
-            if !login.username.isEmpty { redacted = Self.replacing(login.usernameSpellings, in: redacted) }
+            if !login.username.isEmpty { sought.append((login.usernameSpellings, true)) }
+            for (expression, hides) in sought {
+                // An expression that didn't compile hides all of the text,
+                // which leaves nothing Crest filled behind.
+                guard let expression else { return Self.hiddenText }
+                found += expression.matches(in: text, range: whole).map { ($0.range, hides) }
+            }
         }
-        return redacted
+        var merged: [(range: NSRange, hides: Bool)] = []
+        for next in found.filter({ $0.range.length > 0 }).sorted(by: { $0.range.location < $1.range.location }) {
+            if let last = merged.last, next.range.location < NSMaxRange(last.range) {
+                merged[merged.count - 1] = (NSUnionRange(last.range, next.range), last.hides || next.hides)
+            } else {
+                merged.append(next)
+            }
+        }
+        let redacted = NSMutableString(string: text)
+        for part in merged.reversed() {
+            redacted.replaceCharacters(in: part.range, with: part.hides ? Self.hiddenText : "")
+        }
+        return redacted as String
     }
 
     // MARK: - Actions - Spellings
@@ -217,18 +239,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     private static func expression(_ pattern: String) -> NSRegularExpression? {
         try? NSRegularExpression(pattern: pattern)
-    }
-
-    /// `text` with each match of `expression` replaced; all of it hidden
-    /// when the expression didn't compile, which leaves nothing Crest filled
-    /// behind.
-    private static func replacing(
-        _ expression: NSRegularExpression?, in text: String, with replacement: String = hiddenText
-    ) -> String {
-        guard let expression else { return hiddenText }
-        return expression.stringByReplacingMatches(
-            in: text, range: NSRange(text.startIndex..., in: text),
-            withTemplate: NSRegularExpression.escapedTemplate(for: replacement))
     }
 
     // MARK: - Mutators

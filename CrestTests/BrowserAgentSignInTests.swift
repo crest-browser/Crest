@@ -344,6 +344,21 @@ final class BrowserAgentSignInTests: XCTestCase {
             }
         }
 
+        // A second login whose password holds the first's is hidden whole,
+        // not only the part the two share.
+        let longer = password + "-longer"
+        try await browser.saveCredential(username: "other", password: longer, for: url, in: fixture.space.id)
+        let saved = try await browser.credentialSuggestions(for: url, in: fixture.space.id)
+        let other = try XCTUnwrap(saved.first { $0.username == "other" })
+        let second = try await browser.credential(id: other.id, in: fixture.space.id)
+        page.keepAgentFill(try XCTUnwrap(second))
+        _ = try await page.webView.callAsyncJavaScript(
+            "document.getElementById('shown').textContent = 'Now it is ' + longer;", arguments: ["longer": longer],
+            in: nil, contentWorld: .page)
+        let both = try await fixture.message("read_page_text", reference)
+        XCTAssertTrue(both.contains("Now it is \(BrowserAgentFill.hiddenText)"), both)
+        XCTAssertFalse(both.contains("-longer"), both)
+
         // Neither a wait nor a search of history matches inside the
         // password, so no run of them can spell it out.
         let searched = try await fixture.message("search_history", ["query": .string("secret")])
