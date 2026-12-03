@@ -12,6 +12,7 @@ import { Portal } from "../Portal";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+import { PointerHold } from "./PointerHold";
 import { PreviewState } from "./PreviewState.svelte";
 import type { SidebarMotion } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarFlight, type SidebarPose } from "./SidebarFlight";
@@ -152,6 +153,7 @@ export class SidebarSlotModel {
             this.isFloating &&
             !this.morphing &&
             this.spaceHold === undefined &&
+            !PointerHold.shared.isHeld &&
             !PreviewState.shared.shown &&
             !this.props.menuLayer.isOpen
         );
@@ -193,7 +195,8 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!PreviewState.shared.shown && !this.props.menuLayer.isOpen) untrack(() => this.retreat());
+            if (!PointerHold.shared.isHeld && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+                untrack(() => this.retreat());
         });
 
         $effect(() => {
@@ -203,6 +206,9 @@ export class SidebarSlotModel {
                     this.pointer = { x: event.clientX, y: event.clientY };
                     this.outside = false;
                     this.retreat();
+                };
+                const released = (event: PointerEvent): void => {
+                    if (event.isPrimary && event.button === 0 && PointerHold.shared.isHeld) moved(event);
                 };
                 const leftWindow = (event: MouseEvent): void => {
                     const through = this.leftThroughLeadingEdge(
@@ -226,6 +232,7 @@ export class SidebarSlotModel {
                         queueMicrotask(() => this.retreat());
                 };
                 document.addEventListener("mousemove", moved, true);
+                document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
                 const lostFocus = (): void => {
@@ -238,6 +245,7 @@ export class SidebarSlotModel {
                 return () => {
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
+                    document.removeEventListener("pointerup", released, true);
                     document.removeEventListener("focusout", leftSlotFocus, true);
                     root.removeEventListener("mouseleave", leftWindow);
                     stopFrame?.();
@@ -289,6 +297,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
+            PointerHold.shared.isHeld ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||
