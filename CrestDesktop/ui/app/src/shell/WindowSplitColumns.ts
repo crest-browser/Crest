@@ -1,4 +1,5 @@
 import { MoveSplitMember, ResizeSplitColumns } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import type { SpaceCards } from "./SpaceCards";
@@ -50,7 +51,13 @@ export class WindowSplitColumns {
             !SplitColumnLayout.sameMembers(shown.tabIds, cards.tabIds)
         )
             return;
-        await core.sendQuietly(MoveSplitMember({ workspaceId, spaceId, tabId, index }));
+        // Release the drag even if the window misses the core's reply.
+        const signal = AbortSignal.timeout(5000);
+        try {
+            await core.send(MoveSplitMember({ workspaceId, spaceId, tabId, index }), signal);
+        } catch (error) {
+            if (!signal.aborted && !(error instanceof CoreRejection)) throw error;
+        }
     }
 
     // #endregion
