@@ -29,6 +29,7 @@ export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
     deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void;
     deliverPageZoom(pageId: string, factor: number): void;
+    deliverPageZoomStep(pageId: string, zoomIn: boolean): void;
     deliverSidePanelsChanged(): void;
     deliverLinkPull(report: ShellLinkPull): void;
     deliverHistorySwipe(report: ShellHistorySwipe): void;
@@ -112,6 +113,7 @@ export class ShellChannel {
             receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
         this.host.crestSidePanelsChanged = () => receiver.deliverSidePanelsChanged();
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
+        this.host.crestPageZoomStep = (pageId, zoomIn) => receiver.deliverPageZoomStep(pageId.toLowerCase(), zoomIn);
         this.host.crestLinkPull = (report) =>
             receiver.deliverLinkPull({ ...report, pageId: report.pageId.toLowerCase() });
         this.host.crestHistorySwipe = (pageId, progress, complete) =>

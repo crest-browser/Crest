@@ -160,6 +160,7 @@ export class WindowShortcuts {
             };
             window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);
+            shell.onPageZoomStep = (pageId, zoomIn): void => this.commands.context.stepPageZoom(pageId, zoomIn);
             shell.onPageKept = (name): void => this.pageKept(name);
             if (this.session.platform.supportsTaskbarIntegration && this.session.role.savesWindow) {
                 void this.session.core
@@ -176,6 +177,7 @@ export class WindowShortcuts {
             }
             return (): void => {
                 shell.onShortcut = undefined;
+                shell.onPageZoomStep = undefined;
                 shell.onPageKept = undefined;
                 window.removeEventListener("keydown", regionKey);
                 WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);

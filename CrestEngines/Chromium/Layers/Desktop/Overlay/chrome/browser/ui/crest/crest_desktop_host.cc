@@ -83,6 +83,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/crest_link_pull.h"
 #include "content/public/browser/crest_surface_history_swipe.h"  // nogncheck
+#include "content/public/browser/crest_surface_wheel_zoom.h"  // nogncheck
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/global_request_id.h"
@@ -3431,6 +3432,14 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
         auto* page = EngineBinding::Get().PageFor(source);
         if (bridge && page) {
           bridge->HistorySwipe(page->key(), progress, complete);
+        }
+      }));
+  content::SetCrestSurfaceWheelZoom(
+      contents, base::BindRepeating([](content::WebContents* source, bool zoom_in) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->RunPageZoomStep(page->key(), zoom_in);
         }
       }));
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);

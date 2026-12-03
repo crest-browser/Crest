@@ -2197,6 +2197,11 @@ void DesktopBridge::RunCommand(const std::string& command) {
   CallJavascriptFunction("crestShortcut", base::Value(command));
 }
 
+void DesktopBridge::RunPageZoomStep(const std::string& page, bool zoom_in) {
+  if (!IsJavascriptAllowed()) return;
+  CallJavascriptFunction("crestPageZoomStep", base::Value(page), base::Value(zoom_in));
+}
+
 void DesktopBridge::ReplaceEngineAutofillPage(const std::string& page, bool empty) {
   if (!IsJavascriptAllowed()) return;
   CallJavascriptFunction("crestReplaceEngineAutofillPage", base::Value(page), base::Value(empty));

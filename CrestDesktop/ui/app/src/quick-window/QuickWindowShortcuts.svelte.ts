@@ -47,8 +47,12 @@ export class QuickWindowShortcuts {
     private install(): () => void {
         const shell = this.window.shell;
         shell.onShortcut = (name): void => this.run(name);
+        shell.onPageZoomStep = (pageId, zoomIn): void => {
+            this.window.zoom.step(pageId, zoomIn, () => this.window.forPage(pageId));
+        };
         return (): void => {
             shell.onShortcut = undefined;
+            shell.onPageZoomStep = undefined;
         };
     }
 

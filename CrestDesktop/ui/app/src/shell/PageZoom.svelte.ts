@@ -1,6 +1,13 @@
 import { SvelteMap } from "svelte/reactivity";
 
-import { type PagePhase, SavedSiteZoom, ZoomPage } from "@crest/contracts";
+import {
+    type CommandContext,
+    type PagePhase,
+    PerformCommand,
+    SavedSiteZoom,
+    ShortcutCommand,
+    ZoomPage,
+} from "@crest/contracts";
 import type { CoreState, ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -40,9 +47,12 @@ export class PageZoom {
     // #region Variables
 
     private readonly session: Session;
+    private readonly pages: ZoomPages;
     private readonly developerTools: DeveloperTools;
     private readonly factors = new SvelteMap<string, number>();
     private readonly preferences = new Map<string, ZoomPreference>();
+    private readonly applying = new Map<string, Promise<void>>();
+    private readonly steps = new Map<string, Promise<void>>();
     /** Manual zooms for addresses such as local files that have no saved site zoom. */
     private readonly transient = new Map<string, number>();
 
@@ -52,6 +62,7 @@ export class PageZoom {
 
     public constructor(session: Session, pages: ZoomPages) {
         this.session = session;
+        this.pages = pages;
         this.developerTools = DeveloperTools.of(session);
         $effect(() => {
             const shell = session.shell;
@@ -81,7 +92,28 @@ export class PageZoom {
     /** Zooms the page to `factor` and says so as `percent`, once its engine has. */
     public apply(pageId: string, factor: number, percent: number): void {
         this.transient.set(pageId, factor);
-        void this.zoom(pageId, factor, percent).catch(() => undefined);
+        const applying = this.zoom(pageId, factor, percent).catch(() => undefined);
+        this.applying.set(pageId, applying);
+        void applying.then(() => {
+            if (this.applying.get(pageId) === applying) this.applying.delete(pageId);
+        });
+    }
+
+    /** Waits for each wheel step to reach the page before reading the factor for the next step. */
+    public step(pageId: string, zoomIn: boolean, context: () => CommandContext): void {
+        const command = zoomIn ? ShortcutCommand.zoomIn : ShortcutCommand.zoomOut;
+        const step = (this.steps.get(pageId) ?? Promise.resolve())
+            .then(async () => {
+                await this.applying.get(pageId);
+                if (!this.pages.livePageIds.has(pageId)) return;
+                await this.session.core.sendQuietly(PerformCommand({ command, context: context() }));
+                await this.applying.get(pageId);
+            })
+            .catch(() => undefined);
+        this.steps.set(pageId, step);
+        void step.then(() => {
+            if (this.steps.get(pageId) === step) this.steps.delete(pageId);
+        });
     }
 
     private async zoom(pageId: string, factor: number, percent: number): Promise<void> {
