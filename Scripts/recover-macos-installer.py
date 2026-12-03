@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Recover the original installer and build number from an existing release."""
+"""Recover a public Mac installer or finish uploading its private release draft."""
 
 import argparse
 import hashlib
+import json
 import pathlib
 import plistlib
 import re
@@ -37,26 +38,38 @@ def installer_build(installer: pathlib.Path, version: str, channel: str) -> str:
             subprocess.run(["hdiutil", "detach", mountpoint], stdout=subprocess.DEVNULL, check=True)
 
 
-def recover_installer(args: argparse.Namespace) -> str | None:
+def release_for_source(args: argparse.Namespace) -> dict | None:
+    # The REST tag endpoint can miss a draft until its Git tag exists.
+    # 'gh release view' also looks up the draft's pending tag name.
     release = subprocess.run(
-        ["gh", "api", "--include", f"repos/{args.repository}/releases/tags/{args.tag}",
-         "--jq", "[.draft, .prerelease] | @tsv"],
+        ["gh", "release", "view", args.tag, "--repo", args.repository,
+         "--json", "databaseId,tagName,isDraft,isPrerelease,targetCommitish,assets"],
         capture_output=True, text=True,
     )
-    status = release.stdout.splitlines()
-    if status and re.match(r"^HTTP/\S+ 404\b", status[0]):
-        return None
-    if release.returncode:
+    if release.returncode and release.stderr.strip() != "release not found":
         raise RuntimeError(release.stderr.strip())
-    expected_visibility = "false\tfalse" if args.channel == "stable" else "false\ttrue"
-    if not status or status[-1] != expected_visibility:
-        raise ValueError(f"Unexpected release visibility for {args.tag}")
+    info = None if release.returncode else json.loads(release.stdout)
+    if info and (info["tagName"] != args.tag or info["isPrerelease"] != (args.channel != "stable")):
+        raise ValueError(f"Unexpected release tag or visibility for {args.tag}")
 
     ref = f"refs/tags/{args.tag}"
     remote = subprocess.check_output(["git", "ls-remote", "origin", ref, f"{ref}^{{}}"], text=True)
     commits = {name: sha for sha, name in (line.split() for line in remote.splitlines())}
-    if commits.get(f"{ref}^{{}}", commits.get(ref)) != args.source_sha:
-        raise ValueError(f"Published release tag {args.tag} does not name {args.source_sha}")
+    tagged = commits.get(f"{ref}^{{}}", commits.get(ref))
+    needs_tag = args.channel == "stable" or (info is not None and not info["isDraft"])
+    if tagged != args.source_sha and (tagged is not None or needs_tag):
+        raise ValueError(f"Release tag {args.tag} does not name {args.source_sha}")
+    # Stable uses an existing, possibly annotated tag. Rolling drafts name
+    # their source explicitly and GitHub creates the tag on publication.
+    if info and info["isDraft"] and args.channel != "stable" and info["targetCommitish"] != args.source_sha:
+        raise ValueError(f"Draft {args.tag} targets another commit")
+    return info
+
+
+def recover_installer(args: argparse.Namespace) -> str | None:
+    release = release_for_source(args)
+    if release is None or release["isDraft"]:
+        return None
 
     installer = f"Installer-{args.asset_base}.dmg"
     checksum = f"Checksum-{args.asset_base}.dmg.sha256"
@@ -68,11 +81,9 @@ def recover_installer(args: argparse.Namespace) -> str | None:
             stdout=subprocess.DEVNULL, check=True,
         )
         downloaded_installer = pathlib.Path(download) / installer
-        entry = (pathlib.Path(download) / checksum).read_text().split()
         with downloaded_installer.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        if entry != [digest, installer]:
-            raise ValueError(f"Published checksum does not match {installer}")
+        verify_checksum(pathlib.Path(download) / checksum, installer, digest)
         # Final Experimental builds are offered on Experimental and switch the app to Development.
         app_channel = "development" if args.channel == "experimental" else args.channel
         build = installer_build(downloaded_installer, args.version, app_channel)
@@ -80,6 +91,55 @@ def recover_installer(args: argparse.Namespace) -> str | None:
         # The runner's work files can be replaced. The public release is read-only here.
         shutil.copyfile(downloaded_installer, args.output / installer)
         return build
+
+
+def verify_checksum(checksum: pathlib.Path, installer: str, digest: str) -> None:
+    if checksum.read_text().split() != [digest, installer]:
+        raise ValueError(f"Release checksum does not match {installer}")
+
+
+def publish_installer(args: argparse.Namespace) -> None:
+    files = [args.output / name for name in (
+        f"Installer-{args.asset_base}.dmg", f"Checksum-{args.asset_base}.dmg.sha256",
+        f"Debug-Symbols-{args.asset_base}.dSYM.zip",
+    )]
+    digests = {}
+    for path in files:
+        with path.open("rb") as stream:
+            digests[path.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    dmg, checksum, _ = files
+    verify_checksum(checksum, dmg.name, digests[dmg.name])
+
+    release = release_for_source(args)
+    latest = "--latest" if args.channel == "stable" else "--latest=false"
+    metadata = ["--title", args.title, "--notes-file", args.publish_notes, latest]
+    if release is None:
+        options = ["--verify-tag"] if args.channel == "stable" else ["--prerelease"]
+        subprocess.run(["gh", "release", "create", args.tag, *files, "--repo", args.repository,
+                        "--target", args.source_sha, *options, *metadata], check=True)
+        return
+    if not release["isDraft"]:
+        raise ValueError(f"{args.tag} is already public; retry with its published installer")
+
+    # The DMG, checksum and symbols belong to the same signed build.
+    staged = {asset["name"]: asset for asset in release["assets"]}
+    if staged.keys() - digests.keys():
+        raise ValueError(f"Unexpected assets on draft {args.tag}")
+
+    def verified(asset: dict) -> bool:
+        return asset["state"] == "uploaded" and asset.get("digest") == "sha256:" + digests[asset["name"]]
+
+    missing = [path for path in files if path.name not in staged or not verified(staged[path.name])]
+    if missing:
+        subprocess.run(["gh", "release", "upload", args.tag, *missing, "--repo", args.repository,
+                        "--clobber"], check=True)
+    ready = release_for_source(args)
+    if (not ready or ready["databaseId"] != release["databaseId"] or not ready["isDraft"]
+            or {asset["name"] for asset in ready["assets"]} != digests.keys()
+            or not all(verified(asset) for asset in ready["assets"])):
+        raise ValueError(f"Could not verify the complete draft asset set for {args.tag}")
+    subprocess.run(["gh", "release", "edit", args.tag, "--repo", args.repository,
+                    "--draft=false", *metadata], check=True)
 
 
 def main() -> None:
@@ -91,9 +151,17 @@ def main() -> None:
     parser.add_argument("--version", required=True)
     parser.add_argument("--asset-base", required=True)
     parser.add_argument("--output", type=pathlib.Path, required=True)
-    build = recover_installer(parser.parse_args())
-    if build is not None:
-        print(build)
+    parser.add_argument("--publish-notes", type=pathlib.Path)
+    parser.add_argument("--title")
+    args = parser.parse_args()
+    if args.publish_notes:
+        if not args.title:
+            parser.error("--publish-notes requires --title")
+        publish_installer(args)
+    else:
+        build = recover_installer(args)
+        if build is not None:
+            print(build)
 
 
 if __name__ == "__main__":

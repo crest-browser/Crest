@@ -558,8 +558,6 @@ jobs:
           publish_path="$release_root/publish"
           release_notes="$release_root/release-notes.md"
           installer_name="Installer-${RELEASE_ASSET_BASE}.dmg"
-          checksum_name="Checksum-${RELEASE_ASSET_BASE}.dmg.sha256"
-          symbols_name="Debug-Symbols-${RELEASE_ASSET_BASE}.dSYM.zip"
 
           # Reuse Crest's release-note implementation directly, adding only an
           # experimental channel description at runtime. The catalog selection,
@@ -605,10 +603,10 @@ jobs:
 
           if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          gh release create "$RELEASE_TAG" "$publish_path/$installer_name" \
-            "$publish_path/$checksum_name" "$publish_path/$symbols_name" \
-            --target "$SOURCE_SHA" --title "$RELEASE_TITLE" --notes-file "$release_notes" \
-            --prerelease --latest=false
+          python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel experimental \
+            --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
+            --output "$publish_path" --publish-notes "$release_notes" --title "$RELEASE_TITLE"
 
       - name: Publish signed experimental Sparkle appcast
         shell: zsh {0}

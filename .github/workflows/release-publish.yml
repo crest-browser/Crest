@@ -588,8 +588,6 @@ jobs:
           publish_path="$RUNNER_TEMP/crest-release/publish"
           release_notes="$RUNNER_TEMP/crest-release/release-notes.md"
           installer_name="Installer-${RELEASE_ASSET_BASE}.dmg"
-          checksum_name="Checksum-${RELEASE_ASSET_BASE}.dmg.sha256"
-          symbols_name="Debug-Symbols-${RELEASE_ASSET_BASE}.dSYM.zip"
 
           release_note_arguments=(
             --repository "$GITHUB_REPOSITORY"
@@ -610,15 +608,10 @@ jobs:
 
           if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          if [[ "$RELEASE_CHANNEL" == stable ]]; then
-            release_options=(--verify-tag --latest)
-          else
-            release_options=(--target "$SOURCE_SHA" --prerelease --latest=false)
-          fi
-          # With assets supplied, gh stages them on a draft before publishing it.
-          gh release create "$RELEASE_TAG" "$publish_path/$installer_name" \
-            "$publish_path/$checksum_name" "$publish_path/$symbols_name" \
-            --title "$RELEASE_TITLE" --notes-file "$release_notes" "${release_options[@]}"
+          python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
+            --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
+            --output "$publish_path" --publish-notes "$release_notes" --title "$RELEASE_TITLE"
 
       - name: Publish signed Sparkle appcast
         if: steps.installer.outputs.publish == 'true'

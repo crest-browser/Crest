@@ -466,13 +466,12 @@ class ReleasePreflightTests(unittest.TestCase):
         plist.write_bytes(plistlib.dumps(info))
         stubs = {
             "gh": """#!/usr/bin/env python3
-                import os, pathlib, shutil, sys
+                import json, os, pathlib, shutil, sys
                 args = sys.argv[1:]
-                if args[0] == "api":
+                if args[:2] == ["release", "view"]:
                     if os.environ.get("TEST_RELEASE_MISSING"):
-                        print("HTTP/2.0 404 Not Found")
-                        sys.exit(1)
-                    print("HTTP/2.0 200 OK\\n\\nfalse\\tfalse")
+                        sys.exit("release not found")
+                    print(json.dumps({"tagName": args[2], "isDraft": False, "isPrerelease": False}))
                 elif args[:2] == ["release", "download"]:
                     destination = pathlib.Path(args[args.index("--dir") + 1])
                     if args[2] == "2.9.6":
