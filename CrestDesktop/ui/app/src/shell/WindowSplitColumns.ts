@@ -1,6 +1,8 @@
-import { ResizeSplitColumns } from "@crest/contracts";
+import { MoveSplitMember, ResizeSplitColumns } from "@crest/contracts";
 
 import type { Session } from "../Session";
+import type { SpaceCards } from "./SpaceCards";
+import { SplitColumnLayout } from "./SplitColumnLayout";
 
 /** Saves a column resize in the window that drew it, with the exact ordered membership. */
 export class WindowSplitColumns {
@@ -30,6 +32,25 @@ export class WindowSplitColumns {
     public async save(groupId: string, members: readonly string[], shares: readonly number[]): Promise<void> {
         const { core, windowId } = this.session;
         await core.sendQuietly(ResizeSplitColumns({ windowId, groupId, shares, expectedMembers: members }));
+    }
+
+    // #endregion
+
+    // #region Actions - Reordering
+
+    /** Reorders the existing split only while this window still shows the captured members. */
+    public async move(spaceId: string, cards: SpaceCards, tabId: string, index: number): Promise<void> {
+        const { core, state, windowId, workspaceId } = this.session;
+        const window = state.windows.get(windowId);
+        const shown = window?.cards.find((entry) => entry.spaceId === spaceId);
+        if (
+            window?.shownSpaceId !== spaceId ||
+            !shown ||
+            shown.splitGroupId !== cards.groupId ||
+            !SplitColumnLayout.sameMembers(shown.tabIds, cards.tabIds)
+        )
+            return;
+        await core.sendQuietly(MoveSplitMember({ workspaceId, spaceId, tabId, index }));
     }
 
     // #endregion

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-split-card-reordering",
+      "category": "improved",
+      "message": "Drag the grip above a Split View card to move the card without changing its width.",
+      "platforms": ["windows"]
+    }
+  ]
+}

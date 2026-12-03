@@ -12,6 +12,7 @@ import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPa
 import { PointerHold } from "./PointerHold";
 import { RowMotion } from "./RowMotion";
 import type { SpaceCards } from "./SpaceCards";
+import { SplitCardDrag, type SplitCardDragContext } from "./SplitCardDrag.svelte";
 import { SplitColumnLayout } from "./SplitColumnLayout";
 import { SplitDividerDraft } from "./SplitDividerDraft.svelte";
 import { SplitDropZone } from "./SplitDropZone";
@@ -29,6 +30,7 @@ export interface ColumnCard {
 export interface PageColumnsSource {
     readonly cards: SpaceCards;
     readonly interactive: boolean;
+    readonly reorder: SplitCardDragContext | undefined;
     readonly extensionPanels: WindowExtensionPanels | undefined;
     focus(tabId: string, byPointer: boolean): void;
 }
@@ -50,15 +52,18 @@ export class PageColumnsModel {
     private readonly source: PageColumnsSource;
     private readonly identities: CardIdentities;
     private readonly motion: RowMotion;
-    private readonly centers = new Map<HTMLElement, number>();
+    private readonly centers = new Map<HTMLElement, DOMRect>();
     private readonly translations = new Map<HTMLElement, SpringAnimation>();
     private drawnMembers: readonly string[];
     private drawnPlaceholder: number | null;
+    private carried = false;
+    private settlesCarry = false;
     private snapsLayout = false;
     private measured = $state(0);
 
     /** The divider drag draft coordinating live column resizing. */
     public readonly draft: SplitDividerDraft;
+    public readonly reorder: SplitCardDrag;
 
     /** The mounted `.page-columns` container element. */
     public row = $state<HTMLDivElement | undefined>(undefined);
@@ -182,6 +187,12 @@ export class PageColumnsModel {
         this.identities = new CardIdentities();
         this.motion = new RowMotion();
         this.draft = new SplitDividerDraft(splitColumns, () => this.memberRowWidth);
+        this.reorder = new SplitCardDrag(
+            splitColumns,
+            () => (this.source.interactive && this.placeholder === null ? this.source.reorder : undefined),
+            () => this.source.cards,
+            () => this.memberRowWidth,
+        );
         this.drawnMembers = [];
         this.drawnPlaceholder = null;
 
@@ -200,7 +211,8 @@ export class PageColumnsModel {
 
     /** Focuses a card column when the row is interactive. */
     public focusCard(tabId: string, byPointer: boolean): void {
-        if (this.source.interactive && (!byPointer || this.draft.active === null)) this.source.focus(tabId, byPointer);
+        if (this.source.interactive && !this.reorder.active && (!byPointer || this.draft.active === null))
+            this.source.focus(tabId, byPointer);
     }
 
     // #endregion
@@ -225,6 +237,7 @@ export class PageColumnsModel {
             this.draft.committingPointer ||
             this.source.extensionPanels?.width.active === true;
         const pointerHeld = this.held;
+        const carrying = this.reorder.active;
         const snapping = CardSnapHold.shared.isSnapping;
         const { settles } = this.identity;
         const snaps = dragging || pointerHeld || snapping;
@@ -235,22 +248,21 @@ export class PageColumnsModel {
             const membersChanged =
                 this.drawnMembers !== members && !SplitColumnLayout.sameMembers(this.drawnMembers, members);
             const placeholderChanged = this.drawnPlaceholder !== aimed;
+            const landed = this.carried && !carrying;
+            this.carried = carrying;
+            this.settlesCarry = landed;
             this.drawnMembers = members;
             this.drawnPlaceholder = aimed;
-            this.transition = this.chooseTransition(
-                dragging,
-                membersChanged,
-                settles,
-                placeholderChanged,
-                pointerHeld || snapping,
-            );
-            this.snapsLayout = snaps && !membersChanged && !placeholderChanged;
+            this.transition = landed
+                ? tokens.collection
+                : this.chooseTransition(dragging, membersChanged, settles, placeholderChanged, pointerHeld || snapping);
+            this.snapsLayout = snaps && !membersChanged && !placeholderChanged && !landed;
             if (!this.snapsLayout) {
                 this.motion.measure(this.row);
                 this.centers.clear();
                 for (const column of this.row?.querySelectorAll<HTMLElement>(":scope > .page-column[data-tab-id]") ??
                     []) {
-                    this.centers.set(column, this.centerOf(column));
+                    this.centers.set(column, column.getBoundingClientRect());
                 }
             }
             this.measured += 1;
@@ -270,32 +282,29 @@ export class PageColumnsModel {
         });
     }
 
-    private centerOf(column: HTMLElement): number {
-        const box = column.getBoundingClientRect();
-        return box.left + box.width / 2;
-    }
-
     private settleColumns(): void {
         const timing = this.transition;
         if (!("type" in timing)) {
             this.cancelTranslations();
             return;
         }
-        for (const [column, center] of this.centers) {
+        for (const [column, before] of this.centers) {
             const prior = this.translations.get(column);
             const velocity = prior?.sample()?.velocity;
             prior?.cancel();
             this.translations.delete(column);
             if (!column.isConnected || column.inert) continue;
-            const delta = center - this.centerOf(column);
-            if (Math.abs(delta) < 0.5 && !velocity?.[0]) continue;
+            const after = column.getBoundingClientRect();
+            const dx = before.left + before.width / 2 - (after.left + after.width / 2);
+            const dy = this.settlesCarry ? before.top - after.top : 0;
+            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !velocity?.some(Boolean)) continue;
             const flight = new SpringAnimation(column);
             this.translations.set(column, flight);
             flight.play(
                 timing,
-                [delta],
-                [0],
-                ([x]) => ({ transform: `translateX(${x}px)` }),
+                [dx, dy],
+                [0, 0],
+                ([x, y]) => ({ transform: `translate(${x}px, ${y}px)` }),
                 velocity,
                 () => this.translations.delete(column),
             );

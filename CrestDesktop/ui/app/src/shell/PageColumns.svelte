@@ -17,6 +17,7 @@
     import { type ColumnCard, PageColumnsModel } from "./PageColumnsModel.svelte";
     import { RowMotion } from "./RowMotion";
     import type { SpaceCards } from "./SpaceCards";
+    import type { SplitCardDragContext } from "./SplitCardDrag.svelte";
     import SplitDivider from "./SplitDivider.svelte";
     import type { WindowSplitColumns } from "./WindowSplitColumns";
 
@@ -33,6 +34,7 @@
         interactive,
         onFocus,
         renderCard,
+        reorder,
         children,
         extensionPanels,
     }: {
@@ -44,6 +46,7 @@
         interactive: boolean;
         /** Makes a card the focused one; `byPointer` when the pointer only moved onto it. */
         onFocus: (tabId: string, byPointer: boolean) => void;
+        reorder?: SplitCardDragContext;
         renderCard: Snippet<[tabId: string, card: ColumnCard]>;
         /** What layers over the whole row, such as the window's notices. */
         children?: Snippet;
@@ -62,6 +65,9 @@
             get extensionPanels() {
                 return extensionPanels;
             },
+            get reorder() {
+                return reorder;
+            },
             focus(tabId, byPointer) {
                 onFocus(tabId, byPointer);
             },
@@ -74,16 +80,21 @@
     <!-- A press in a card, or its page taking the keys, focuses it, and the event goes on to the page. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-        class={`page-column${focused ? " focused" : ""}`}
+        class={["page-column", focused && "focused", model.reorder.carries(slot.index) && "split-card-carried"]}
         data-tab-id={slot.tabId}
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
+        style:translate={model.reorder.translation(slot.index)}
         in:Presence.transition={{ pose: { opacity: 0 }, timing: model.transition }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: model.transition }}
         onpointerdowncapture={() => model.focusCard(slot.tabId, false)}
         onfocusincapture={() => model.focusCard(slot.tabId, false)}
         onpointerenter={() => model.focusCard(slot.tabId, true)}
     >
+        {#if reorder && model.several}
+            <!-- Move Split Card Left and Right already provide keyboard reordering. -->
+            <div class="split-card-grip" aria-hidden="true"></div>
+        {/if}
         {@render renderCard(slot.tabId, { focused, transition: model.pageTransition })}
     </div>
 {/snippet}
@@ -116,13 +127,18 @@
 {/snippet}
 
 <!-- The focused card's ring, in the Space's colour, is its outline (styles.css). -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
     bind:this={model.row}
     bind:clientWidth={model.rowWidth}
     class={`page-columns${model.several || model.placeholder !== null ? " split" : ""}${model.several ? " several" : ""}`}
+    class:split-card-reorderable={reorder && model.several}
+    class:split-card-dragging={model.reorder.active}
     style:--split-accent={BrandColorStyle.css(accent, 0.9)}
     role={model.several ? "group" : undefined}
     aria-label={model.columnsLabel}
+    tabindex={reorder && model.several ? -1 : undefined}
+    onpointerdowncapture={(event) => model.reorder.begin(event, event.currentTarget)}
 >
     <!-- Each slot and gap is the row's own child, so what comes and goes with it plays as it does. -->
     {#each model.entries as entry (entry.key)}
@@ -148,3 +164,58 @@
     {/if}
     {@render children?.()}
 </div>
+
+<style>
+    .split-card-reorderable > :global(.page-column[data-tab-id]) {
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .split-card-reorderable > :global(.page-column:has(> .split-address-toolbar)) {
+        grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .split-card-grip {
+        display: grid;
+        place-items: center;
+        justify-self: center;
+        width: calc(var(--crest-space-large) * 3);
+        height: var(--crest-space-large);
+        cursor: grab;
+    }
+
+    .split-card-grip::before {
+        width: calc(var(--crest-space-large) * 2);
+        height: max(1px, var(--page-seam));
+        border-radius: var(--crest-radius-control);
+        background: var(--crest-display-ink);
+        opacity: var(--crest-opacity-unfocused-chrome);
+        content: "";
+    }
+
+    .split-card-grip:hover::before {
+        opacity: 1;
+    }
+
+    .split-card-dragging {
+        cursor: grabbing;
+        outline: none;
+    }
+
+    .split-card-dragging > :global(.split-divider) {
+        visibility: hidden;
+    }
+
+    .split-card-dragging > :global(.page-column[data-tab-id]) {
+        pointer-events: none;
+    }
+
+    .split-card-dragging > :global(.split-card-carried) {
+        z-index: 3;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .split-card-dragging > :global(.page-column[data-tab-id]:not(.split-card-carried)) {
+            transition: translate var(--crest-collection-motion);
+        }
+    }
+</style>
