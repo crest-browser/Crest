@@ -322,8 +322,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Sends an encoded query to the browser-process core. */
-    public query(query: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query));
+    public query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query), signal);
     }
 
     /** The shell drains the core itself on every wake and sends the batch. */

@@ -4,8 +4,10 @@
 
     import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import ChromeButton from "../ChromeButton.svelte";
     import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
+    import { AddressFieldCopy } from "./AddressFieldCopy.svelte";
     import AddressSwap from "./AddressSwap.svelte";
     import type { AddressSiteSummary } from "./PageAddressModel.svelte";
 
@@ -29,6 +31,7 @@
         reader = null,
         savePassword = null,
         reofferPassword,
+        copyUrl,
         secure,
         resident,
         loading,
@@ -48,6 +51,7 @@
         reader?: ReaderModeControl | null;
         savePassword?: string | null;
         reofferPassword?: () => void;
+        copyUrl?: () => void;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
         resident: boolean;
@@ -60,10 +64,22 @@
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
     const readerState = $derived(reader?.state);
+    const copy = new AddressFieldCopy();
+    const showsCopyUrl = $derived(!!copyUrl && copy.revealed);
 </script>
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
-<div class={`address-field${oneLine ? " one-line" : ""}`} data-address-space={space} style:--field-accent={accent}>
+<div
+    role="group"
+    class={`address-field${oneLine ? " one-line" : ""}`}
+    data-address-space={space}
+    style:--field-accent={accent}
+    bind:clientWidth={copy.width}
+    onpointerenter={(event) => copy.pointerEntered(event)}
+    onpointerleave={() => copy.pointerLeft()}
+    onfocusin={() => copy.focusEntered()}
+    onfocusout={(event) => copy.focusLeft(event)}
+>
     <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
         {#if site?.connection}
@@ -122,6 +138,17 @@
                 <SymbolIcon name="key.fill" size={glyphs.menu.size} />
             </button>
         {/if}
+    </AddressSwap>
+    <AddressSwap {swap} shows={showsCopyUrl}>
+        {#snippet children(owner)}
+            <!-- An outgoing control keeps its slot during the fade and cannot copy the incoming Space. -->
+            <ChromeButton
+                symbol="link"
+                label="Copy URL"
+                className="address-copy-url"
+                onClick={() => owner === swap && showsCopyUrl && copyUrl?.()}
+            />
+        {/snippet}
     </AddressSwap>
     <AddressSwap {swap} shows={!!site}>
         {#if site}

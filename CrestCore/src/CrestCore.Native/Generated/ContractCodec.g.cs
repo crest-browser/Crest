@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x5d, 0xb5, 0x15, 0x5c, 0x77, 0xe3, 0x58, 0x57, 0xf0, 0xce, 0xd4, 0xff, 0x2c, 0x40, 0x63, 0x18, 0x88, 0xe9, 0x7e, 0x33, 0xb8, 0x3e, 0x65, 0xdc, 0xd0, 0xbb, 0x7d, 0x70, 0x1d, 0x94, 0x98, 0x9e
+        0x1c, 0x05, 0x4d, 0x42, 0xea, 0xb2, 0xe5, 0x4e, 0x3a, 0x30, 0x0c, 0x89, 0x74, 0xc8, 0xd7, 0x60, 0x51, 0xff, 0x3d, 0x62, 0xc0, 0xcc, 0xce, 0x96, 0x20, 0x7f, 0xbc, 0xee, 0x76, 0x97, 0x53, 0xee
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -3533,11 +3533,12 @@ public static class ContractCodec {
             case 207: return ReadWearHouseCrest(reader);
             case 208: return ReadWebsiteDataMenu(reader);
             case 209: return ReadWebsiteDataRemoval(reader);
-            case 210: return ReadWindowCloseQuits(reader);
-            case 211: return ReadWindowPromptQueue(reader);
-            case 212: return ReadWindowToReopen(reader);
-            case 213: return ReadWorkspaceAllowsProtectedExport(reader);
-            case 214: return ReadWriteCodeSetup(reader);
+            case 210: return ReadWindowCatchUp(reader);
+            case 211: return ReadWindowCloseQuits(reader);
+            case 212: return ReadWindowPromptQueue(reader);
+            case 213: return ReadWindowToReopen(reader);
+            case 214: return ReadWorkspaceAllowsProtectedExport(reader);
+            case 215: return ReadWriteCodeSetup(reader);
             default: throw new WireFormatException($"Unknown Query tag {tag}.");
         }
     }
@@ -4386,24 +4387,28 @@ public static class ContractCodec {
                 writer.WriteTag(209);
                 WriteWebsiteDataRemoval(writer, member);
                 break;
-            case WindowCloseQuits member:
+            case WindowCatchUp member:
                 writer.WriteTag(210);
+                WriteWindowCatchUp(writer, member);
+                break;
+            case WindowCloseQuits member:
+                writer.WriteTag(211);
                 WriteWindowCloseQuits(writer, member);
                 break;
             case WindowPromptQueue member:
-                writer.WriteTag(211);
+                writer.WriteTag(212);
                 WriteWindowPromptQueue(writer, member);
                 break;
             case WindowToReopen member:
-                writer.WriteTag(212);
+                writer.WriteTag(213);
                 WriteWindowToReopen(writer, member);
                 break;
             case WorkspaceAllowsProtectedExport member:
-                writer.WriteTag(213);
+                writer.WriteTag(214);
                 WriteWorkspaceAllowsProtectedExport(writer, member);
                 break;
             case WriteCodeSetup member:
-                writer.WriteTag(214);
+                writer.WriteTag(215);
                 WriteWriteCodeSetup(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract Query.");
@@ -7865,25 +7870,29 @@ public static class ContractCodec {
                 var answer209 = answers.Query(question);
                 WriteSettingsConfirmedCommit(writer, answer209);
                 break;
-            case WindowCloseQuits question:
+            case WindowCatchUp question:
                 var answer210 = answers.Query(question);
-                writer.WriteBool(answer210);
+                WriteCaughtUp(writer, answer210);
+                break;
+            case WindowCloseQuits question:
+                var answer211 = answers.Query(question);
+                writer.WriteBool(answer211);
                 break;
             case WindowPromptQueue question:
-                var answer211 = answers.Query(question);
-                WriteWindowPromptAnswer(writer, answer211);
+                var answer212 = answers.Query(question);
+                WriteWindowPromptAnswer(writer, answer212);
                 break;
             case WindowToReopen question:
-                var answer212 = answers.Query(question);
-                WriteReopenedWindow(writer, answer212);
+                var answer213 = answers.Query(question);
+                WriteReopenedWindow(writer, answer213);
                 break;
             case WorkspaceAllowsProtectedExport question:
-                var answer213 = answers.Query(question);
-                writer.WriteBool(answer213);
+                var answer214 = answers.Query(question);
+                writer.WriteBool(answer214);
                 break;
             case WriteCodeSetup question:
-                var answer214 = answers.Query(question);
-                WriteCodeSetupLink(writer, answer214);
+                var answer215 = answers.Query(question);
+                WriteCodeSetupLink(writer, answer215);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(query), query.GetType().Name, "Not a contract Query.");
         }
@@ -21531,7 +21540,9 @@ public static class ContractCodec {
             reader.ReadGuid(),
             reader.ReadGuid(),
             reader.ReadGuid(),
-            reader.ReadInt32());
+            reader.ReadInt32(),
+            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null,
+            reader.ReadPresence() ? (IReadOnlyList<Guid>?)reader.ReadList(() => reader.ReadGuid()) : null);
     }
 
     public static void WriteMoveSplitMember(WireWriter writer, MoveSplitMember value) {
@@ -21541,6 +21552,21 @@ public static class ContractCodec {
         writer.WriteGuid(value.SpaceId);
         writer.WriteGuid(value.TabId);
         writer.WriteInt32(value.Index);
+        if (value.ExpectedGroupId is { } presentExpectedGroupId) {
+            writer.WritePresence(true);
+            writer.WriteGuid(presentExpectedGroupId);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.ExpectedMembers is { } presentExpectedMembers) {
+            writer.WritePresence(true);
+            writer.WriteCount(presentExpectedMembers.Count);
+            foreach (var itemExpectedMembersValue in presentExpectedMembers) {
+                writer.WriteGuid(itemExpectedMembersValue);
+            }
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static MoveTab ReadMoveTab(WireReader reader) {
@@ -37383,6 +37409,20 @@ public static class ContractCodec {
     public static void WriteWindowBroughtForward(WireWriter writer, WindowBroughtForward value) {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.WindowId);
+    }
+
+    public static WindowCatchUp ReadWindowCatchUp(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new WindowCatchUp(
+            reader.ReadGuid(),
+            reader.ReadGuid());
+    }
+
+    public static void WriteWindowCatchUp(WireWriter writer, WindowCatchUp value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.WorkspaceId);
         writer.WriteGuid(value.WindowId);
     }
 

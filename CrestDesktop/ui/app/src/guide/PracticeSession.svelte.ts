@@ -254,11 +254,19 @@ export class PracticeSession {
     /** Focuses a split member and moves it `offset` places. */
     public async move(tabId: string, offset: number): Promise<void> {
         const space = this.space;
-        const index = this.cards.tabIds.indexOf(tabId);
+        const { groupId, tabIds } = this.cards;
+        const index = tabIds.indexOf(tabId);
         if (!space || index < 0 || !this.canMove(tabId, offset)) return;
         await this.session.core.sendQuietly(ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
         await this.session.core.sendQuietly(
-            MoveSplitMember({ workspaceId: this.session.workspaceId, spaceId: space.id, tabId, index: index + offset }),
+            MoveSplitMember({
+                workspaceId: this.session.workspaceId,
+                spaceId: space.id,
+                tabId,
+                index: index + offset,
+                expectedGroupId: groupId,
+                expectedMembers: tabIds,
+            }),
         );
     }
 
