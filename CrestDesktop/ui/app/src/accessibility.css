@@ -222,6 +222,7 @@ embed:focus-visible {
     :is(
         .sheet-button,
         .setup-button,
+        .crest-capsule-button,
         .permission-button,
         .site-control-action,
         .site-permission-answer,
@@ -270,6 +271,7 @@ embed:focus-visible {
         .recent-tabs-card[aria-current="true"],
         .page-column.focused .page-card,
         .sheet-button.primary,
+        .crest-capsule-button.primary,
         .setup-button.primary
     ) {
         outline: 2px solid Highlight;

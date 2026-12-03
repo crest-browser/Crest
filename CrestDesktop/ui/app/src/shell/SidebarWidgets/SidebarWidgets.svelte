@@ -7,6 +7,7 @@
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import AppIcon from "../AppIcon.svelte";
+    import ProgressRing from "../DownloadsPanel/ProgressRing.svelte";
     import { SidebarWidgetsModel } from "./SidebarWidgetsModel.svelte";
 
     let { session }: { session: Session } = $props();
@@ -57,7 +58,7 @@
                         <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
                     </button>
                 {/snippet}
-                {#if selected.corner}
+                {#if selected.corner && !selected.update}
                     {@render iconButton(selected.corner, "corner")}
                 {/if}
                 {#if selected.media}
@@ -118,57 +119,59 @@
                 {/if}
                 {#if selected.update}
                     {@const update = selected.update}
-                    <div class="update-header">
-                        <span class="update-badge" aria-hidden="true">
-                            <AppIcon size={DesignLayout.sidebarWidgetBadge.points} />
-                        </span>
-                        <div class="widget-identity">
-                            <span class="widget-title">{update.title}</span>
-                            {#if update.versionLine}<span class="update-detail">{update.versionLine}</span>{/if}
-                            {#if update.releaseNotes}
-                                {@const notes = update.releaseNotes}
-                                <button
-                                    type="button"
-                                    class="settings-link-button"
-                                    aria-label={notes.accessibilityLabel}
-                                    title={notes.help}
-                                    onclick={() => model.perform(selected, notes)}
-                                >
-                                    {notes.title}
-                                </button>
-                            {/if}
+                    {@const primary = update.actions.find((action) => action.isProminent)}
+                    <div class="update-card">
+                        <div class:has-close={selected.corner !== null} class="update-header">
+                            <span class="update-badge" aria-hidden="true">
+                                <AppIcon size={DesignLayout.sidebarWidgetBadge.points} />
+                            </span>
+                            <div class="widget-identity">
+                                <span class="widget-title">{update.title}</span>
+                                {#if update.versionLine}<span class="update-detail">{update.versionLine}</span>{/if}
+                                {#if update.releaseNotes}
+                                    {@const notes = update.releaseNotes}
+                                    <button
+                                        type="button"
+                                        class="update-release-notes"
+                                        aria-label={notes.accessibilityLabel}
+                                        title={notes.help}
+                                        onclick={() => model.perform(selected, notes)}
+                                    >
+                                        {notes.title}
+                                    </button>
+                                {/if}
+                            </div>
                         </div>
+                        {#if update.progress !== null}
+                            <progress class="update-progress" aria-label={update.status} max="1" value={update.progress}
+                            ></progress>
+                        {:else if update.isWorking}
+                            <div class="update-activity" role="status">
+                                <ProgressRing value={null} size={12} />
+                                <span class="update-detail">{update.status}</span>
+                            </div>
+                        {/if}
+                        {#if update.message}<span class="update-detail update-message">{update.message}</span>{/if}
+                        {#if update.actions.length}
+                            <div class="update-actions">
+                                {#each update.actions as action (action.name)}
+                                    <button
+                                        type="button"
+                                        class={["crest-capsule-button", action === primary ? "primary" : "secondary"]}
+                                        aria-label={action.accessibilityLabel}
+                                        title={action.help}
+                                        onclick={() => model.perform(selected, action)}
+                                    >
+                                        <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
+                                        <span>{action.title}</span>
+                                    </button>
+                                {/each}
+                            </div>
+                        {/if}
+                        {#if selected.corner}
+                            {@render iconButton(selected.corner, "update-corner")}
+                        {/if}
                     </div>
-                    {#if update.progress !== null}
-                        <progress
-                            class="settings-update-progress"
-                            aria-label={update.status}
-                            max="1"
-                            value={update.progress}
-                        ></progress>
-                    {:else if update.isWorking}
-                        <div class="update-activity">
-                            <span class="settings-progress" role="progressbar" aria-label={update.status}></span>
-                            <span class="update-detail" aria-hidden="true">{update.status}</span>
-                        </div>
-                    {/if}
-                    {#if update.message}<span class="update-detail">{update.message}</span>{/if}
-                    {#if update.actions.length}
-                        <div class="update-actions">
-                            {#each update.actions as action (action.name)}
-                                <button
-                                    type="button"
-                                    class={["settings-button", action.isProminent && "widget-primary"]}
-                                    aria-label={action.accessibilityLabel}
-                                    title={action.help}
-                                    onclick={() => model.perform(selected, action)}
-                                >
-                                    <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
-                                    {action.title}
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
                 {/if}
             </div>
         {/key}
@@ -211,9 +214,6 @@
         --fg: var(--crest-display-ink);
         --fg-secondary: var(--crest-secondary-ink);
         --surface: color-mix(in srgb, var(--fg) calc(var(--crest-opacity-hover) * 100%), transparent);
-        --settings-primary: var(--primary-rgb);
-        --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
-        --settings-hairline: var(--crest-divider);
         display: flex;
         position: relative;
         flex-direction: column;
@@ -370,9 +370,28 @@
         justify-self: end;
     }
 
+    .update-card {
+        --update-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--crest-space-small) + var(--crest-space-extraExtraSmall));
+    }
+
     .update-header {
         align-items: start;
-        padding-inline-end: var(--widget-control);
+    }
+
+    .update-header.has-close {
+        padding-inline-end: calc(var(--widget-hit-target) + var(--crest-space-extraSmall));
+    }
+
+    .widget-icon.update-corner {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        border-radius: 50%;
+        color: var(--crest-secondary-ink);
     }
 
     .update-badge {
@@ -384,31 +403,81 @@
         color: var(--crest-secondary-ink);
     }
 
-    .update-header button {
+    .update-message {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .update-release-notes {
         justify-self: start;
         padding: 0;
+        border-radius: var(--crest-radius-compact);
+        color: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+        font: var(--crest-type-metadata);
+        font-weight: 500;
         text-align: start;
     }
 
-    .update-activity,
-    .update-actions {
+    .update-release-notes:hover {
+        text-decoration: underline;
+    }
+
+    .update-release-notes:active {
+        opacity: var(--crest-opacity-disabled-control);
+    }
+
+    .update-progress {
+        display: block;
+        inline-size: 100%;
+        block-size: 4px;
+        appearance: none;
+    }
+
+    .update-progress::-webkit-progress-bar {
+        border-radius: 100vmax;
+        overflow: hidden;
+        background: color-mix(in srgb, currentColor calc(var(--crest-opacity-chrome-surface) * 100%), transparent);
+    }
+
+    .update-progress::-webkit-progress-value {
+        border-radius: inherit;
+        background: var(--update-accent);
+    }
+
+    .update-activity {
+        --download-progress-ink: var(--update-accent);
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         gap: var(--crest-space-small);
     }
 
-    .update-actions > button {
-        display: inline-flex;
-        flex: auto;
-        align-items: center;
-        justify-content: center;
-        gap: var(--crest-space-extraSmall);
+    .update-actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+        gap: var(--crest-space-small);
     }
 
-    .settings-button.widget-primary {
-        background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
-        color: light-dark(var(--crest-paper), var(--crest-ink));
+    .update-actions > button {
+        min-inline-size: 0;
+        min-block-size: 28px;
+        padding: var(--crest-space-extraExtraSmall) var(--crest-space-medium);
+        gap: var(--crest-space-extraSmall);
+        font: var(--crest-type-compact-button-title);
+        overflow-wrap: anywhere;
+    }
+
+    @media (forced-colors: active) {
+        .update-progress {
+            appearance: auto;
+        }
+
+        .update-release-notes {
+            color: LinkText;
+        }
     }
 
     .widget-stepper {

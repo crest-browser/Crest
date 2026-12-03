@@ -427,75 +427,25 @@
     }
 }
 
-/* CrestButtonSurface: capsules, Crest blue with a sheen for the way forward, quiet for Back. */
 .setup-button {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    --button-quiet-ink: rgb(var(--settings-primary));
+    --capsule-motion: 100ms ease-out;
+    --capsule-elevation: 0 1px 4px rgb(0 0 0 / 0.18);
+    --capsule-rim: 1px;
     gap: 6px;
     height: 34px;
     padding: 0 18px;
-    border: 0;
-    border-radius: 999px;
     font: 700 13px var(--crest-font-display);
     white-space: nowrap;
-    transition:
-        background-color 100ms ease-out,
-        scale 100ms ease-out,
-        opacity 100ms ease-out;
-}
-
-.setup-button:active:not(:disabled) {
-    scale: 0.975;
 }
 
 .setup-button:disabled {
     opacity: 0.42;
 }
 
-.setup-button.primary {
-    background: rgb(43 108 196 / 0.92);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
-    color: white;
-}
-
-.setup-button.primary::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 1px;
-    border-radius: inherit;
-    background: linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 50%);
-    -webkit-mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-}
-
-.setup-button.primary:hover:not(:disabled) {
-    background: rgb(43 108 196);
-}
-
-.setup-button.primary:active:not(:disabled) {
-    background: rgb(43 108 196 / 0.78);
-}
-
 .setup-button.secondary {
     padding: 0 16px;
-    background: rgb(var(--settings-primary) / 0.07);
-    box-shadow: inset 0 0 0 1px rgb(var(--settings-primary) / 0.08);
     color: var(--setup-ink);
-}
-
-.setup-button.secondary:hover:not(:disabled) {
-    background: rgb(var(--settings-primary) / 0.11);
-}
-
-.setup-button.secondary:active:not(:disabled) {
-    background: rgb(var(--settings-primary) / 0.16);
 }
 
 .setup-button.large {
