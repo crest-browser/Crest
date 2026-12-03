@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-chrome-focus-outlines",
+      "category": "fixed",
+      "message": "Removed the stray blue border that could appear around the sidebar or a Quick Window.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-new-tab-focus",
+      "category": "fixed",
+      "message": "Pages opened from New Tab receive keyboard input as soon as they open.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

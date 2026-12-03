@@ -55,8 +55,8 @@
     outline: none !important;
 }
 
-/* A page shows focus inside itself. The surface that hosts it draws no ring. */
-embed:focus-visible {
+/* Focus on these containers gives the chrome or guest the keyboard. Draw rings on the controls inside them. */
+:is(.sidebar, .quick-window, embed):focus-visible {
     outline: none !important;
 }
 
