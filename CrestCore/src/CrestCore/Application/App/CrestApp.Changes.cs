@@ -32,6 +32,14 @@ public sealed partial class CrestApp {
 
     #region Actions - Changes
 
+    /// Reconciles page ownership after the workspace and its windows have
+    /// accepted a change to the Spaces or tabs they show.
+    private void ReconcileTabPages(Guid workspaceId, SessionState previous, SessionState next) {
+        var changes = new ChangeFeed();
+        pages.ReconcileTabOwners(workspaceId, previous, next, new PageTurn(changes, Issue, closePreparations));
+        foreach (var change in changes.Published) Announce(change);
+    }
+
     /// The changes the core started itself since the last drain, oldest first.
     /// A drain waits for a call that holds the lock, so it never takes part of
     /// what one report or cloud merge published. Engine commands a call from

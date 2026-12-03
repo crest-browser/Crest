@@ -247,6 +247,67 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
+    /// A tab can move, or its Space can start browsing with a different
+    /// profile. Keep pages with a valid view of their tab, including shared
+    /// pins. A page that can follow its tab within its profile keeps its
+    /// document and host window. A replaced page opens anew where a window
+    /// already shows the tab. Dismissal and transients have their own paths.
+    internal void ReconcileTabOwners(Guid workspaceId, SessionState previous, SessionState next, PageTurn turn) {
+        if (device.Attached(workspaceId) is not { } workspace) return;
+        var replaced = new Dictionary<Guid, Guid>();
+        ILookup<Guid, SpaceState>? tabOwners = null;
+        SpaceState? Owner(Guid tabId) {
+            tabOwners ??= next.Spaces.SelectMany(space => space.Tabs.Select(tab => (tab.Id, Space: space)))
+                .ToLookup(entry => entry.Id, entry => entry.Space);
+            return tabOwners[tabId].FirstOrDefault();
+        }
+
+        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray()) {
+            if (page.TabId is not { } tabId) continue;
+            var here = next.ViewedSpace(page.SpaceId);
+            if (here is not null && here.ProfileId == page.ProfileId
+                && here.Tabs.Any(tab => tab.Id == tabId)) continue;
+
+            var owner = Owner(tabId);
+            if (owner is null && (here is null || here.ProfileId == page.ProfileId)) continue;
+            if (owner is not null && owner.ProfileId == page.ProfileId && next.PendingDeletion(owner.Id) is null
+                && next.Viewed(owner).Tabs.Any(tab => tab.Id == tabId)) {
+                Update(page, turn.Changes, () => page.Move(workspaceId, owner.Id, tabId, page.WindowId));
+            } else {
+                new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
+                replaced.TryAdd(tabId, page.WindowId);
+            }
+        }
+
+        ForgetChangedProfiles(workspaceId, previous, next, Owner);
+        foreach (var (tabId, previousWindowId) in replaced) {
+            if (open.Values.Any(page => page.WorkspaceId == workspaceId && page.TabId == tabId)) continue;
+            var windows = device.WindowsRestoringTab(workspaceId, tabId);
+            foreach (var (windowId, spaceId) in windows.OrderByDescending(window => window.WindowId == previousWindowId)) {
+                if (workspace.IsDeleting(spaceId) || next.ViewedSpace(spaceId) is not { } space || workspace.IsLocked(space)
+                    || space.Tabs.FirstOrDefault(tab => tab.Id == tabId) is not { Surface: var surface } tab
+                    || surface != TabSurface.WebPage || Opening(space, tab, opener: null) is null) continue;
+                new RestoreTabPage(ids.Next(), workspaceId, spaceId, tabId, windowId).Apply(this, turn);
+                break;
+            }
+        }
+    }
+
+    /// Forgets closed page state when a Space changes profile or a tab moves
+    /// to another profile, including state its engine has yet to hand back.
+    private void ForgetChangedProfiles(Guid workspaceId, SessionState previous, SessionState next, Func<Guid, SpaceState?> owner) {
+        bool Changed(Guid spaceId, Guid tabId) => previous.Space(spaceId) is { } prior
+            && ((next.Space(spaceId) is { } current && current.ProfileId != prior.ProfileId)
+                || (owner(tabId) is { } target && target.ProfileId != prior.ProfileId));
+
+        foreach (var (key, kept) in restoreStates.ToArray())
+            if (key.WorkspaceId == workspaceId && Changed(kept.SpaceId, key.TabId)) Forget(key);
+        foreach (var (key, kept) in histories.ToArray())
+            if (key.WorkspaceId == workspaceId && Changed(kept.SpaceId, key.TabId)) ForgetHistory(key);
+        foreach (var (pageId, kept) in keeping.ToArray())
+            if (kept.WorkspaceId == workspaceId && Changed(kept.SpaceId, kept.TabId)) keeping.Remove(pageId);
+    }
+
     /// The placement of a live page in a window that already shows its tab.
     /// The host checks this before reparenting and again before publishing.
     internal MovePage ShownPageHandoff(Guid pageId, Guid sourceWindowId, Guid destinationWindowId) {
@@ -288,7 +349,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             workspace.Handle(new CloseTab(page.WorkspaceId, page.WindowId, page.SpaceId, tab.Id, returningTo), clock.Now, ids, this);
         } catch (Rejected) {
             // The Space is locked, or its only tab is the Start Page.
+            return;
         }
+        ReleaseDismissedTabs(page.WorkspaceId, new HashSet<Guid> { tab.Id }, turn);
     }
 
     #endregion

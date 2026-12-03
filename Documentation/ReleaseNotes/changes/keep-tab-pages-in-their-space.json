@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "keep-tab-pages-in-their-space",
+      "category": "fixed",
+      "platforms": ["windows"],
+      "message": "Tabs now browse in the right Space and profile after a move or a change to their Space group. Thanks to zhuPian (@zhupian)."
+    },
+    {
+      "id": "close-child-page-on-back",
+      "category": "fixed",
+      "platforms": ["windows"],
+      "message": "Going back to the tab that opened a link now stops any audio playing in the closed tab."
+    }
+  ]
+}

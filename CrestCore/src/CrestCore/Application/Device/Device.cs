@@ -56,6 +56,7 @@ internal sealed partial class Device {
     /// The grants every session this device shows consults.
     private readonly SpaceAccessAuthority access;
     private readonly Action<Change> announce;
+    private readonly Action<Guid, SessionState, SessionState> reconcileTabPages;
     /// Asks the host for a drain on its next turn.
     private readonly Action requestTurn;
     /// Closes a borrowed workspace whose owner no longer lends its Space.
@@ -89,9 +90,11 @@ internal sealed partial class Device {
     /// starting from `records`; without storage everything lives in memory.
     /// Each session it shows consults `access`. `requestTurn` asks the host
     /// for a drain on its next turn, and `closeBorrower` closes a borrowed
-    /// workspace whose owner no longer lends its Space.
+    /// workspace whose owner no longer lends its Space. `reconcileTabPages`
+    /// follows changes to tab ownership once the windows have been repaired.
     public Device(DevicePlatform platform, SessionStorage? storage, DeviceRecords records, SpaceAccessAuthority access,
-        Action<Change> announce, Action requestTurn, Action<Guid> closeBorrower, IClock clock) {
+        Action<Change> announce, Action requestTurn, Action<Guid> closeBorrower,
+        Action<Guid, SessionState, SessionState> reconcileTabPages, IClock clock) {
         ArgumentNullException.ThrowIfNull(platform);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(records);
@@ -99,12 +102,14 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(announce);
         ArgumentNullException.ThrowIfNull(requestTurn);
         ArgumentNullException.ThrowIfNull(closeBorrower);
+        ArgumentNullException.ThrowIfNull(reconcileTabPages);
         this.platform = platform;
         this.storage = storage;
         this.access = access;
         this.announce = announce;
         this.requestTurn = requestTurn;
         this.closeBorrower = closeBorrower;
+        this.reconcileTabPages = reconcileTabPages;
         this.clock = clock;
         foreach (var record in records.Windows) saved[record.Id] = record;
         reopening.AddRange(records.Reopening.Distinct());
@@ -268,6 +273,9 @@ internal sealed partial class Device {
             owner = workspaces.GetValueOrDefault(workspaceId);
         }
         foreach (var change in changes) announce(change);
+        if (platform.Tabs.ManagesTabPageResidency && changes.Any(change =>
+            change is SpacesChanged or TabsChanged { Removed.Count: > 0 } or SharedPinsChanged))
+            reconcileTabPages(workspaceId, previous, next);
         RememberPublished(workspaceId, previous, next);
         if (!SameProfiles(previous, next)) ForgetPassingSiteZoom();
         if (owner is not null) FollowOwner(owner);

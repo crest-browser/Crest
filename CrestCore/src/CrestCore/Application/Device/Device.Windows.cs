@@ -194,6 +194,13 @@ internal sealed partial class Device {
             && window.OnScreen(session).Contains(tabId)).Select(window => window.Id)];
     }
 
+    /// Shown cards that can reopen a tab's page, leaving explicitly unloaded cards alone.
+    internal (Guid WindowId, Guid SpaceId)[] WindowsRestoringTab(Guid workspaceId, Guid tabId) {
+        lock (gate) return [.. published.Values.Where(window => window.WorkspaceId == workspaceId
+            && window.Cards.Any(cards => cards.SpaceId == window.ShownSpaceId && cards.TabIds.Contains(tabId)
+                && !cards.HeldUnloadedTabIds.Contains(tabId))).Select(window => (window.Id, window.ShownSpaceId))];
+    }
+
     /// Whether a window over the workspace shows `tabId` of `spaceId` on
     /// screen: the Space is the one it shows, and it shows the tab or another
     /// member of the tab's split.

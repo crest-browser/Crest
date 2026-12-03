@@ -434,11 +434,14 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(delivered, binding.Commands.Count);
     }
 
-    [Fact]
-    public void GoingBackFromTheFirstPageOfATabAnotherTabOpenedClosesItAndShowsTheTabThatOpenedIt() {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GoingBackFromTheFirstPageOfATabAnotherTabOpenedClosesItAndShowsTheTabThatOpenedIt(bool windows) {
         var session = TwoSpaceSession();
         var (space, profile) = (SpaceId(session["spaces"]![0]!), ProfileId(session["spaces"]![0]!));
-        var (app, engine, binding, workspace, window) = PageHost(session);
+        var (app, engine, binding, workspace, window) = PageHost(session,
+            platform: windows ? DevicePlatform.Windows : DevicePlatform.Desktop);
         using var disposal = app;
         var (openerTab, opener) = LiveTab(app, engine, workspace, window, space);
         var (ownTab, own) = LiveTab(app, engine, workspace, window, space, "https://own.example/");
@@ -477,6 +480,10 @@ public sealed partial class BrowserContractsTests {
             var closed = app.Drain();
             Assert.False(IsOpen(tab));
             Assert.Equal(openerTab, ShownTab(closed, window, space));
+            if (windows) {
+                Assert.Contains(new PageRemoved(page), closed);
+                Assert.Contains(binding.Commands, command => command is ClosePage close && close.PageId == page);
+            }
         }
 
         // Unloaded and opened again, such a tab still closes back to its opener.

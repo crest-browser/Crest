@@ -106,7 +106,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             storage = SessionStorage.Open(directory, Announce, out loaded);
         }
         device = new(configuration.Platform, storage, storage?.Device ?? DeviceRecords.Empty, grants, Announce, RequestTurn,
-            CloseBorrower, clock);
+            CloseBorrower, ReconcileTabPages, clock);
         filters = new(configuration.StorageDirectory, configuration.Platform, configuration.Languages, () => device.FilterChoices,
             Announce, clock, configuration.FilterResourcesUrl);
         engines.Prefer(device.DefaultEngine);
