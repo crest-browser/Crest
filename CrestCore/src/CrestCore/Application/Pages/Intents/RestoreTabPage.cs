@@ -13,7 +13,7 @@ public sealed record RestoreTabPage(Guid PageId, Guid WorkspaceId, Guid SpaceId,
             return;
         new OpenPage(PageId, WorkspaceId, SpaceId, TabId, WindowId).Apply(pages, turn);
         if (pages.Known(PageId).Live.PendingUrl is not null) return;
-        var space = pages.Device.Workspace(WorkspaceId).Current.KnownSpace(SpaceId);
+        var space = pages.Hosting(pages.Device.Workspace(WorkspaceId), SpaceId);
         var tab = space.Tabs.FirstOrDefault(tab => tab.Id == TabId);
         var address = tab?.Url ?? tab?.SavedUrl;
         if (string.IsNullOrWhiteSpace(address)) return;

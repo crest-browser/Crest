@@ -102,6 +102,23 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void RestoringASharedPinLoadsItsAddressInTheViewingSpace() {
+        const string address = "https://shared-pin.example/";
+        var (work, client, profile, pin, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var session = SessionOf(
+            SpaceOf(work, profile, "Work", tabs: [TabOf(pin, url: address, placement: "pinned")]),
+            Joined(SpaceOf(client, Guid.NewGuid(), "Client"), work, profile, at: 100));
+        var (app, _, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, client));
+        app.Send(new ShowTab(window, client, pin));
+
+        app.Send(new RestoreTabPage(page, workspace, client, pin, window));
+
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+    }
+
+    [Fact]
     public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
         var session = SavedSession().Document["session"]!;
         var spaceState = session["spaces"]![0]!;
