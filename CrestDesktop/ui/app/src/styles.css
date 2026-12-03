@@ -4521,6 +4521,7 @@ embed.page-frame {
    person selects or presses there is Crest blue, the brand's accent, lifted
    on the dark scheme; the accent as text is a shade further from the ground. */
 .browser-window.reads-light,
+.quick-window.reads-light,
 .space-content-page.reads-light {
     --pal-accent: rgb(var(--crest-accent-dark));
     --pal-accent-text: rgb(var(--crest-accent-text-dark));
@@ -4533,6 +4534,7 @@ embed.page-frame {
 }
 
 .browser-window.reads-dark,
+.quick-window.reads-dark,
 .space-content-page.reads-dark {
     --pal-accent: rgb(var(--crest-accent-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));
