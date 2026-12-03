@@ -1,7 +1,8 @@
-// Verify that an installed Crest keeps its maximized window and restore bounds across a relaunch.
+// Verify window placement and private browsing in installed Crest.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, unlink } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -21,6 +22,13 @@ const executable = process.argv[2] ?? join(process.env.LOCALAPPDATA, "Crest", "A
 let browser;
 let socket;
 
+async function debugTargets() {
+  const port = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
+  if (!port) return [];
+  return fetch(`http://127.0.0.1:${Number(port.split("\n")[0])}/json/list`,
+    { signal: AbortSignal.timeout(2000) }).then(response => response.json()).catch(() => []);
+}
+
 async function openWindow(allowsSetup) {
   await unlink(join(profile, "DevToolsActivePort")).catch(error => {
     if (error.code !== "ENOENT") throw error;
@@ -34,15 +42,11 @@ async function openWindow(allowsSetup) {
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
     if (failure || browser.exitCode !== null) throw failure ?? new Error(`Crest exited with ${browser.exitCode}`);
-    const port = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
-    if (port) {
-      const list = await fetch(`http://127.0.0.1:${Number(port.split("\n")[0])}/json/list`,
-        { signal: AbortSignal.timeout(2000) }).then(response => response.json()).catch(() => []);
-      const target = list.find(page => page.url.split("/")[2] === "crest-desktop" && page.url.startsWith("chrome://"));
-      if (target) {
-        socket = new WebSocket(target.webSocketDebuggerUrl);
-        break;
-      }
+    const list = await debugTargets();
+    const target = list.find(page => page.url.split("/")[2] === "crest-desktop" && page.url.startsWith("chrome://"));
+    if (target) {
+      socket = new WebSocket(target.webSocketDebuggerUrl);
+      break;
     }
     await delay(250);
   }
@@ -210,6 +214,33 @@ async function quit(evaluate) {
   socket = undefined;
 }
 
+async function verifyPrivateNavigation(evaluate) {
+  const title = "Installed Crest private browsing";
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
+    response.end(`<!doctype html><title>${title}</title><h1>${title}</h1>`);
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const url = `http://127.0.0.1:${server.address().port}/private`;
+    await shell(evaluate, "window", "private", url);
+    const deadline = Date.now() + 15_000;
+    do {
+      const pages = await debugTargets();
+      const privateWindow = pages.some(page => page.url.startsWith("chrome://crest-desktop/") &&
+        new URL(page.url).searchParams.get("kind") === "private");
+      if (privateWindow && pages.some(page => page.url === url && page.title === title)) return;
+      await delay(100);
+    } while (Date.now() < deadline);
+    throw new Error("The installed Private Window did not load its first page");
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
 try {
   let evaluate = await openWindow(true);
   const window = await waitForFrame(evaluate, false);
@@ -228,8 +259,10 @@ try {
   await shell(evaluate, "window", "maximize", "");
   assert.equal(await waitForFrame(evaluate, false), window);
   await waitForBounds(evaluate, measured => measured.every((value, index) => value === restored[index]));
+  await verifyPrivateNavigation(evaluate);
   await quit(evaluate);
   console.log(`Installed Crest restored window ${window}, maximized, with Restore Down bounds ${JSON.stringify(restored)}.`);
+  console.log("Installed Crest loaded the first page in a Private Window.");
 } finally {
   socket?.close();
   if (browser?.pid && browser.exitCode === null) {
