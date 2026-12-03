@@ -55,10 +55,7 @@ public sealed partial class CrestApp {
 
     private void CleanUpLoginVault(LoginVault vault, SessionState session, Guid spaceId) {
         var deletion = session.PendingDeletion(spaceId)!;
-        // A pending predecessor has to hand over before we drop this link in
-        // the chain, even when this Space is itself on its way out.
-        if (session.SpaceDeletions.Any(pending => pending.SuccessorId == spaceId)
-            || vault.FinishSpaceDeletion(spaceId, deletion.SuccessorId,
+        if (vault.FinishSpaceDeletion(spaceId, deletion.SuccessorId,
                 deletion.SuccessorId is { } successor && session.Space(successor) is not null) != LoginVaultStatus.Success)
             throw new Rejected(new SpaceDataNotErased(spaceId));
     }

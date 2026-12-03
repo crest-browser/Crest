@@ -1131,13 +1131,29 @@ void DesktopHost::Start(Browser* bootstrap) {
   pages.present_to(pages.context, &DesktopHost::Present, this);
 #if BUILDFLAG(IS_WIN)
   const auto* command = base::CommandLine::ForCurrentProcess();
-  const auto profile = command->GetSwitchValuePath(switches::kUserDataDir);
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  const auto effective_root = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
+  if (IsInstalledProduct() && !isolated) {
+    vault_root_ = effective_root;
+  } else {
+    // Windows policy can replace even an absolute --user-data-dir. Also
+    // reject Chromium's fallback, which can rewrite the switch itself.
+    const auto requested_root = command->GetSwitchValuePath(switches::kUserDataDir);
+    base::FilePath requested, effective;
+    if (requested_root.IsAbsolute() &&
+        chrome::GetInvalidSpecifiedUserDataDir().empty() &&
+        base::NormalizeFilePath(requested_root.StripTrailingSeparators(), &requested) &&
+        base::NormalizeFilePath(effective_root, &effective) &&
+        requested == effective) {
+      vault_root_ = effective;
+    }
+  }
   if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
       command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
       !command->HasSwitch("remote-allow-origins") &&
-      !command->HasSwitch("remote-debugging-pipe") && profile.IsAbsolute() &&
-      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1") {
-    login_test_root_ = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
+      !command->HasSwitch("remote-debugging-pipe") && isolated &&
+      !vault_root_.empty()) {
     login_source_ = core_->BridgeSource("credentials");
   }
 #endif
@@ -1913,12 +1929,18 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
+#if BUILDFLAG(IS_WIN)
+  if (vault_root_.empty()) {
+    LOG(ERROR) << "The requested Crest profile does not match the effective profile";
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+#endif
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
 #if BUILDFLAG(IS_WIN)
   // Space deletions resume before the first window needs credential access,
   // including on launches with the development vault disabled.
-  if (!core_->RegisterLoginVault(app_, base::PathService::CheckedGet(chrome::DIR_USER_DATA))) {
+  if (!core_->RegisterLoginVault(app_, vault_root_)) {
     LOG(ERROR) << "The native core could not register the host vault root";
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
@@ -2006,7 +2028,7 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
     // no credential bridge in any document.
     auto* frame = FrameInUse();
     const auto window = frame ? ParseGuid(frame->window()) : std::nullopt;
-    const uint64_t login = window ? core_->OpenLogin(app_, *window, login_test_root_) : 0;
+    const uint64_t login = window ? core_->OpenLogin(app_, *window, vault_root_) : 0;
     if (login) {
       login_windows_[frame->window()].handle = login;
     } else {
@@ -2527,7 +2549,7 @@ class DesktopHttpAuthentication final
       auto& window = host.login_windows_[window_];
       if (!window.handle) {
         if (const auto id = ParseGuid(window_)) {
-          window.handle = host.core_->OpenLogin(host.app_, *id, host.login_test_root_);
+          window.handle = host.core_->OpenLogin(host.app_, *id, host.vault_root_);
         }
       }
       login_ = window.handle;
@@ -2713,7 +2735,7 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   }
   auto& session = login_windows_[frame->window()];
   if (!session.handle) {
-    session.handle = core_->OpenLogin(app_, *window, login_test_root_);
+    session.handle = core_->OpenLogin(app_, *window, vault_root_);
   }
   if (!session.handle || login_pages_.contains(page.key())) {
     return;
@@ -3089,7 +3111,7 @@ uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   auto& login = login_windows_[window];
   if (!login.handle) {
     const auto id = ParseGuid(window);
-    if (id) login.handle = core_->OpenLogin(app_, *id, login_test_root_);
+    if (id) login.handle = core_->OpenLogin(app_, *id, vault_root_);
   }
   return login.handle;
 }

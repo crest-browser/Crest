@@ -552,7 +552,7 @@ class DesktopHost : public EngineBinding::Shell {
     std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
-  base::FilePath login_test_root_;
+  base::FilePath vault_root_;
   std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;

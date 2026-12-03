@@ -40,30 +40,47 @@ export class SpaceErasure {
      * that fails waits for the next launch.
      */
     public async finishAll(): Promise<void> {
-        const attempted = new Set<string>();
-        for (;;) {
-            const pending = this.pendingDeletions().find(
-                (entry) => !attempted.has(entry.spaceId) && !this.active.has(entry.spaceId),
-            );
-            if (!pending) return;
-            attempted.add(pending.spaceId);
-            await this.finish(pending).catch(() => undefined);
-        }
+        await this.finishPending();
     }
 
     /**
      * Sends `intent` (which records one or more pending deletions in the core),
-     * then erases data and finishes each recorded deletion in order. Throws why
-     * a step failed so the caller can tell the person.
+     * then resumes pending work. Reports failures for the confirmed deletion
+     * while older independent failures stay pending for another attempt.
      */
-    public async finishAfter(intent: Intent): Promise<void> {
-        await this.session.core.send(intent);
-        const attempted = new Set<string>();
+    public async finishAfter(intent: Intent, spaceId: string): Promise<void> {
+        const previous = this.pendingDeletions();
+        const previousIds = new Set(previous.map((entry) => entry.id));
+        const requested = new Set(previous.filter((entry) => entry.spaceId === spaceId).map((entry) => entry.id));
+        const changes = await this.session.core.send(intent);
+        for (const change of changes) {
+            if (!("spaceDeletions" in change) || change.workspaceId !== this.session.workspaceId) continue;
+            for (const entry of change.spaceDeletions) {
+                if (!previousIds.has(entry.id)) requested.add(entry.id);
+            }
+        }
+        const failures = await this.finishPending();
+        for (const entry of this.pendingDeletions()) {
+            if (!requested.has(entry.id)) continue;
+            if (failures.has(entry.id)) throw failures.get(entry.id);
+            throw new Error("An earlier Space deletion must finish first.");
+        }
+    }
+
+    private async finishPending(): Promise<ReadonlyMap<string, unknown>> {
+        const remaining = new Set(this.pendingDeletions().map((entry) => entry.id));
+        const failures = new Map<string, unknown>();
         for (;;) {
-            const pending = this.pendingDeletions().find((entry) => !attempted.has(entry.spaceId));
-            if (!pending) return;
-            attempted.add(pending.spaceId);
-            await this.finish(pending);
+            const deletions = this.pendingDeletions();
+            const successors = new Set(deletions.map((entry) => entry.successorId));
+            const ready = deletions.find((entry) => remaining.has(entry.id) && !successors.has(entry.spaceId));
+            if (!ready) return failures;
+            remaining.delete(ready.id);
+            try {
+                await this.finish(ready);
+            } catch (error: unknown) {
+                failures.set(ready.id, error);
+            }
         }
     }
 

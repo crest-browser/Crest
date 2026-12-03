@@ -3,6 +3,12 @@ using System.Security.Cryptography;
 namespace CrestCore.Application;
 
 internal sealed partial class LoginVault {
+    #region Static Variables
+
+    private const int HandoverBatchSize = 64;
+
+    #endregion
+
     #region Actions - Space deletion
 
     /// The caller has accepted the Space deletion and supplies its recorded successor.
@@ -21,15 +27,35 @@ internal sealed partial class LoginVault {
                 return LoginVaultStatus.Success;
             }
 
-            var revisions = new List<LoginVaultRevision>();
-            var status = VisitRows(database, [owner], row => { revisions.Add(row.Version); return true; }, default);
-            if (status != LoginVaultStatus.Success || revisions.Count == 0) return status;
+            var first = database.ReadLoginBatch(owner, long.MinValue, HandoverBatchSize);
+            if (first.Count == 0) return LoginVaultStatus.Success;
             if (!successorExists || !protection.IsAvailable || !AesGcm.IsSupported) return LoginVaultStatus.Unavailable;
-            if (!ValidSelection(revisions) || revisions.Any(revision => revision.Owner != owner)) return LoginVaultStatus.BadRecord;
 
             return Open(database, create: false, ifMissing: LoginVaultStatus.StaleRevision,
-                (stored, cipher) => Move(stored, cipher, revisions, destination));
+                (stored, cipher) => HandOver(stored, cipher, owner, destination, first));
         });
+    }
+
+    /// Succession conserves the number of records in the vault. It can exceed
+    /// the destination's admission limit, including in an already-pending chain.
+    /// A refused row rolls back the whole handover across all batches.
+    private static LoginVaultStatus HandOver(SqliteConnection database, LoginVaultCipher cipher, Guid owner,
+        Guid destination, List<(long Position, LoginVaultRow Row)> batch) {
+        while (batch.Count > 0) {
+            foreach (var (_, row) in batch) {
+                var version = row.Version;
+                if (!ValidRevision(version) || version.Owner != owner || version.Revision == long.MaxValue)
+                    return LoginVaultStatus.BadRecord;
+                var next = version with { Owner = destination, Revision = version.Revision + 1 };
+                var status = cipher.OpenLogin(row, (descriptor, password) => {
+                    database.ReplaceLogin(next, cipher.SealLogin(next, descriptor, password));
+                    return LoginVaultStatus.Success;
+                });
+                if (status != LoginVaultStatus.Success) return status;
+            }
+            batch = database.ReadLoginBatch(owner, batch[^1].Position, HandoverBatchSize);
+        }
+        return LoginVaultStatus.Success;
     }
 
     #endregion

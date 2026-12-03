@@ -12,6 +12,7 @@ internal sealed partial class LoginVault {
 
     internal const string FileName = "login-vault.sqlite";
     internal const int MaximumWrappedKeyBytes = 16 * 1024;
+    // An admission limit. A successor can inherit records above this limit.
     internal const int MaximumRecordsPerSpace = 4_096;
     internal const int FileVersion = 1;
     private const int UserDpapi = 1;
@@ -92,12 +93,11 @@ internal sealed partial class LoginVault {
     private static LoginVaultStatus VisitRows(SqliteConnection database, IReadOnlyList<Guid> owners,
         Func<LoginVaultRow, bool> visit, CancellationToken cancellation) {
         foreach (var owner in owners) {
-            int count = 0;
             bool finished = database.VisitLoginRows(owner, row => {
                 cancellation.ThrowIfCancellationRequested();
-                return ++count <= MaximumRecordsPerSpace && visit(row);
+                return visit(row);
             });
-            if (!finished) return count > MaximumRecordsPerSpace ? LoginVaultStatus.Unavailable : LoginVaultStatus.Success;
+            if (!finished) break;
         }
         return LoginVaultStatus.Success;
     }
@@ -302,7 +302,7 @@ internal sealed partial class LoginVault {
             using var database = SqliteConnection.Open(path, Sqlite.OpenReadWrite | (create ? Sqlite.OpenCreate : 0));
             database.Execute("PRAGMA trusted_schema = OFF; PRAGMA synchronous = FULL;");
             LoginVaultStatus status = LoginVaultStatus.Unavailable;
-            database.InTransaction(() => status = body(database));
+            database.InTransaction(() => (status = body(database)) == LoginVaultStatus.Success);
             return status;
         } catch (OperationCanceledException) when (cancellation.IsCancellationRequested) {
             return LoginVaultStatus.Cancelled;

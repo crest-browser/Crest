@@ -18,6 +18,9 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         workspace.RequireOwnedSpaces();
         var (space, pending) = workspace.Deleting(turn.Basis, SpaceId);
         if (pending is null || pending.Id != OperationId) throw new Rejected(new WrongDeletionOperation(space.Id));
+        // The predecessor must finish handing over before this link can leave the chain.
+        if (turn.Basis.SpaceDeletions.Any(deletion => deletion.SuccessorId == space.Id))
+            throw new Rejected(new SpaceDataNotErased(space.Id));
         SessionState.RequireRemovable(turn.Basis.Spaces.Count);
         var index = turn.Basis.Spaces.ToList().IndexOf(space);
         var remaining = turn.Basis.SpaceDeletions.Where(deletion => deletion != pending).Select(deletion => deletion.SpaceId).ToHashSet();

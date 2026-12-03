@@ -503,6 +503,7 @@ export class PromptSnapshotFixture
                 operationId: crypto.randomUUID(),
                 newPrimaryId: null,
             }),
+            spaceId,
         );
         await core.send(ShowSpace({ windowId, spaceId: originalSpaceId }));
     }

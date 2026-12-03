@@ -196,7 +196,7 @@ export class SpaceQuestions {
     private async applyDeletion(pending: PendingDeletion, intent: Intent): Promise<void> {
         if (!(await this.unlockAll(pending.unlockingSpaceIds))) return;
         try {
-            await this.erasure.finishAfter(intent);
+            await this.erasure.finishAfter(intent, pending.spaceId);
         } catch (error: unknown) {
             const reason =
                 error instanceof CoreRejection

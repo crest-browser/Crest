@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using CrestCore.Application;
 using CrestCore.Contracts;
 
@@ -98,6 +100,131 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(Guid.Empty, kept.ReadLoginRow(billing.Id)?.Version.Owner);
         Assert.Equal(Guid.Empty, kept.ReadLoginRow(card.Id)?.Version.Owner);
         Assert.Equal(header.Id, kept.ReadLoginVault()?.Id);
+    }
+
+    [Fact]
+    public void PendingSuccessionCrossesTheAdmissionLimitAndRetriesAfterTheSessionSaveFails() {
+        using var directory = new StorageDirectory();
+        using var profile = new LoginVaultProfile();
+        var configuration = new AppConfiguration(directory.Path, DevicePlatform.Windows);
+        var firstSuccessor = Guid.NewGuid();
+        var finalSuccessor = Guid.NewGuid();
+        var firstOperation = Guid.NewGuid();
+        var secondOperation = Guid.NewGuid();
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "First", null, 11, 12, null, 12);
+        var password = "invented-chain-password"u8.ToArray();
+        var vault = profile.Vault;
+        Guid sourceSpace;
+        LoginVaultRevision source;
+        List<LoginVaultRevision> full = [];
+        var final = Assert.IsType<LoginVaultRevision>(vault.Create(finalSuccessor, descriptor with { Username = "Final" }, password).Version);
+        var orphan = Assert.IsType<LoginVaultRevision>(vault.Create(Guid.NewGuid(), descriptor, password).Version);
+        using (var app = new CrestApp(configuration)) {
+            app.RegisterHostedLoginVault(profile.Root, profile.Protection);
+            app.Send(new AdoptLegacySession(new(null, null, [], null), Seed: null));
+            var (workspace, _) = TestWorkspaces.OpenStored(app);
+            var authority = app.Workspace(workspace);
+            sourceSpace = Assert.Single(authority.Current.Spaces).Id;
+            var window = Guid.NewGuid();
+            app.Send(new OpenWindow(window, workspace, false, null, sourceSpace, [], RestoresTabs: true));
+            app.Send(new CreateSpace(workspace, window, firstSuccessor));
+            app.Send(new CreateSpace(workspace, window, finalSuccessor));
+            app.Send(new JoinSpace(workspace, firstSuccessor, sourceSpace));
+            app.Send(new JoinSpace(workspace, finalSuccessor, sourceSpace));
+            source = Assert.IsType<LoginVaultRevision>(vault.Create(sourceSpace, descriptor, password).Version);
+            for (int index = 0; index < LoginVault.MaximumRecordsPerSpace; index++) {
+                var saved = descriptor with { Username = index.ToString(CultureInfo.InvariantCulture) };
+                full.Add(Assert.IsType<LoginVaultRevision>(vault.Create(firstSuccessor, saved, password).Version));
+            }
+            Assert.Equal(LoginVaultStatus.Unavailable, vault.Create(firstSuccessor, descriptor, password).Status);
+
+            app.Send(new BeginDeletingSpace(workspace, window, sourceSpace, firstOperation, firstSuccessor));
+            app.Send(new BeginDeletingSpace(workspace, window, firstSuccessor, secondOperation, finalSuccessor));
+            EraseProfiles(app, authority.Current.PendingDeletion(sourceSpace)!);
+            EraseProfiles(app, authority.Current.PendingDeletion(firstSuccessor)!);
+            Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() =>
+                app.Send(new FinishDeletingSpace(workspace, window, firstSuccessor, secondOperation))).Rejection);
+            Assert.Equal(final, Assert.Single(vault.Inventory([finalSuccessor]).Entries).Version);
+
+            // The database commit succeeds while the session checkpoint save fails.
+            RefuseWrites(directory.File, "core");
+            var before = authority.Revision;
+            Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() =>
+                app.Send(new FinishDeletingSpace(workspace, window, sourceSpace, firstOperation))).Rejection);
+            Assert.Equal(before, authority.Revision);
+            Assert.Equal(firstOperation, authority.Current.PendingDeletion(sourceSpace)?.Id);
+            Assert.Empty(vault.Inventory([sourceSpace]).Entries);
+            using (var persisted = profile.Connect())
+                Assert.Equal(source with { Owner = firstSuccessor, Revision = 2 }, persisted.ReadLoginRow(source.Id)?.Version);
+            AcceptWrites(directory.File);
+        }
+
+        using var restarted = new CrestApp(configuration);
+        vault = profile.Reopen();
+        restarted.RegisterHostedLoginVault(profile.Root, profile.Protection);
+        var (reopened, _) = TestWorkspaces.OpenStored(restarted);
+        var restored = restarted.Workspace(reopened);
+        Assert.Equal(firstOperation, restored.Current.PendingDeletion(sourceSpace)?.Id);
+        Assert.Equal(secondOperation, restored.Current.PendingDeletion(firstSuccessor)?.Id);
+        var reopenedWindow = Guid.NewGuid();
+        restarted.Send(new OpenWindow(reopenedWindow, reopened, false, null, finalSuccessor, [], RestoresTabs: true));
+        EraseProfiles(restarted, restored.Current.PendingDeletion(sourceSpace)!);
+        EraseProfiles(restarted, restored.Current.PendingDeletion(firstSuccessor)!);
+        restarted.Send(new FinishDeletingSpace(reopened, reopenedWindow, sourceSpace, firstOperation));
+
+        var second = new FinishDeletingSpace(reopened, reopenedWindow, firstSuccessor, secondOperation);
+        byte[] lastEnvelope;
+        // Refusal late in the second handover must roll back earlier batches.
+        using (var database = profile.Connect()) {
+            lastEnvelope = Assert.IsType<LoginVaultRow>(database.ReadLoginRow(full[^1].Id)).Envelope;
+            database.ReplaceLogin(full[^1], [1]);
+        }
+        Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => restarted.Send(second)).Rejection);
+        Assert.Equal(final, Assert.Single(vault.Inventory([finalSuccessor]).Entries).Version);
+        Assert.Equal(LoginVault.MaximumRecordsPerSpace + 1, vault.Inventory([firstSuccessor]).Entries.Count);
+        using (var database = profile.Connect()) database.ReplaceLogin(full[^1], lastEnvelope);
+        restarted.Send(second);
+
+        Assert.Empty(restored.Current.SpaceDeletions);
+        Assert.False(restarted.HasNativeLoginTestSession);
+        var transferredTwice = source with { Owner = finalSuccessor, Revision = 3 };
+        var inventory = vault.Inventory([finalSuccessor]);
+        Assert.Equal(LoginVaultStatus.Success, inventory.Status);
+        Assert.True(inventory.Entries.Select(entry => entry.Version).ToHashSet().SetEquals(
+            [final, transferredTwice, .. full.Select(row => row with { Owner = finalSuccessor, Revision = 2 })]));
+        Assert.Empty(vault.Inventory([sourceSpace, firstSuccessor]).Entries);
+        Assert.Equal(orphan, Assert.Single(vault.Inventory([orphan.Owner]).Entries).Version);
+
+        var manager = new LoginManagement(restarted, vault, reopenedWindow);
+        Assert.Equal(LoginVaultStatus.Success, manager.Read(finalSuccessor, transferredTwice, (found, bytes) => {
+            Assert.Equal(descriptor, found);
+            Assert.True(bytes.SequenceEqual(password));
+            return LoginVaultStatus.Success;
+        }));
+        Assert.Equal(LoginVaultStatus.Unavailable, vault.Create(finalSuccessor, descriptor, password).Status);
+        Assert.Equal(LoginVaultStatus.Success, vault.Move([transferredTwice], finalSuccessor));
+        var replacement = new CredentialImportCandidate(2, descriptor.Username, null, "invented-import-password", null, null,
+            CredentialImportEffect.Replaces);
+        var versions = inventory.Entries.Select(entry => entry.Version).ToArray();
+        Assert.Equal(LoginVaultStatus.Unavailable, vault.Import(finalSuccessor, versions,
+            [new(descriptor.Origin, null, replacement)], 13));
+        Assert.Equal(LoginVaultStatus.Success, vault.Import(finalSuccessor, versions,
+            [new(descriptor.Origin, source.Id, replacement)], 13));
+        Assert.Equal(LoginVaultStatus.Success, manager.Read(finalSuccessor, transferredTwice with { Revision = 4 }, (_, bytes) => {
+            Assert.True(bytes.SequenceEqual("invented-import-password"u8));
+            return LoginVaultStatus.Success;
+        }));
+
+        restarted.Send(new OpenTab(reopened, reopenedWindow, finalSuccessor, Guid.NewGuid(),
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+        var fileSpace = Assert.IsType<LoginFileSpace>(manager.FileSpace(finalSuccessor, importing: false));
+        var export = Assert.IsType<CredentialExportFile>(manager.Export(finalSuccessor, fileSpace.Profile, []));
+        Assert.Equal(LoginVault.MaximumRecordsPerSpace + 2, CredentialFile.Read(export.Contents).Credentials.Count);
+    }
+
+    private static void EraseProfiles(CrestApp app, SpaceDeletionState deletion) {
+        foreach (var profile in deletion.Erasing)
+            app.Send(new DeleteProfileData(Guid.NewGuid(), profile, Ephemeral: false));
     }
 
     #endregion
