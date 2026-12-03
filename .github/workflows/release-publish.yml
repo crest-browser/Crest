@@ -218,7 +218,11 @@ jobs:
             build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" --minimum "$build_number")"
           fi
           release_tag="${release_tag/\{build\}/$build_number}"
-          release_title="Crest ${channel^} ${marketing_version}"
+          case "$channel" in
+            stable) release_title="Crest Stable $marketing_version" ;;
+            nightly) release_title="Crest Nightly $marketing_version" ;;
+            development) release_title="Crest Development $marketing_version" ;;
+          esac
           if [[ "$channel" != stable ]]; then
             release_title+=" · ${release_date} · Build ${build_number}"
           fi
