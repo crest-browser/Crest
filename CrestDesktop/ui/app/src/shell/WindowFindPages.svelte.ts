@@ -77,7 +77,11 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     private hosted(pageId: string): PageState | undefined {
         const page = this.session.core.state.pages.get(pageId);
-        return page?.workspaceId === this.session.workspaceId && page.phase.holdsEnginePage ? page : undefined;
+        return page?.workspaceId === this.session.workspaceId &&
+            page.windowId === this.session.windowId &&
+            page.phase.holdsEnginePage
+            ? page
+            : undefined;
     }
 
     // #endregion
@@ -103,7 +107,7 @@ export class WindowFindPages extends EnginePresentationResponder {
         const find = this.pages.get(pageId);
         if (!find) return;
         // Other windows also hear the report, including the one that handed off a page.
-        if (this.hosted(pageId)?.windowId === this.session.windowId) find.dismiss();
+        if (this.hosted(pageId)) find.dismiss();
         else find.reset();
     }
 
@@ -114,7 +118,7 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     /** Delivers a completion to the page which issued the search. */
     public finished(report: FindFinished): void {
-        this.pages.get(report.pageId)?.finished(report);
+        if (this.hosted(report.pageId)) this.pages.get(report.pageId)?.finished(report);
     }
 
     private reconcile(): void {

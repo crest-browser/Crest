@@ -47,7 +47,8 @@ test("navigation clears only its page and retires searches waiting on the native
             return { status: FindBarStatus.found, count: { total: matches, ordinal: activeMatch } };
         },
     };
-    const window = new WindowFindPages({ core, workspaceId, windowId, shell: {} });
+    const session = { core, workspaceId, windowId, shell: {} };
+    const window = new WindowFindPages(session);
     window.present("navigating");
     window.present("another");
     const navigating = window.read("navigating");
@@ -82,9 +83,21 @@ test("navigation clears only its page and retires searches waiting on the native
     assert.deepEqual(navigating.reading.count, { total: 3, ordinal: 1 });
     assert.deepEqual(another.reading.count, { total: 2, ordinal: 1 });
 
-    core.state.pages.set("navigating", { ...page, windowId: "destination" });
+    const development = new WindowFindPages({ ...session, shell: null });
+    development.present("navigating");
+    core.state.pages.set("navigating", {
+        ...page,
+        windowId: "destination",
+        live: { ...live, url: "https://destination.example.test" },
+    });
     window.presented(PageNavigationStarted({ pageId: "navigating" }));
     assert.equal(navigating.presented, false);
+    assert.equal(requests.length, 4);
+
+    // The development engine supplies snapshots in place of native navigation reports.
+    development.reconcile();
+    development.present("navigating");
+    assert.equal(development.read("navigating"), undefined);
     assert.equal(requests.length, 4);
 
     const destination = new WindowFindPages({ core, workspaceId, windowId: "destination", shell: {} });
@@ -111,6 +124,7 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
             return true;
         },
         async query({ matches, activeMatch }) {
+            if (matches === 0) return { status: FindBarStatus.noMatch, count: null };
             return { status: FindBarStatus.found, count: { total: matches, ordinal: activeMatch } };
         },
     };
@@ -127,9 +141,17 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
     deadline.abort();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(requests, ["old", "", "fresh"]);
+    page.finished({ pageId: "page", matches: 0, activeMatch: 0 });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.reading.status, FindBarStatus.searching);
     page.finished({ pageId: "page", matches: 2, activeMatch: 1 });
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(page.reading.count, { total: 2, ordinal: 1 });
+
+    page.search("absent");
+    page.finished({ pageId: "page", matches: 0, activeMatch: 0 });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.reading.status, FindBarStatus.noMatch);
 
     const nextUrl = "https://next.example.test";
     page.observe({ url: "https://example.test", pendingUrl: nextUrl });

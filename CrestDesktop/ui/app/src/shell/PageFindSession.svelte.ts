@@ -35,6 +35,8 @@ export class PageFindSession {
     private deadline: ReturnType<typeof setTimeout> | null;
     private queued: Completion | null;
     private clearing: Promise<void> | null;
+    /** Clear requests whose zero-match presentation has not reached this window. */
+    private pendingClearReports = 0;
     private needsClear: boolean;
     private describing: boolean;
     private lastQuery: string;
@@ -136,7 +138,10 @@ export class PageFindSession {
         do {
             generation = this.generation;
             const signal = AbortSignal.timeout(PageFindSession.timeout);
-            if (await this.request("", false, signal)) this.needsClear = false;
+            this.pendingClearReports++;
+            const accepted = await this.request("", false, signal);
+            if (accepted) this.needsClear = false;
+            if (accepted === false) this.consumeClearReport();
             // A second dismissal during a failed clear still needs its turn.
             // A new query will replace the highlights, and a handed-off page belongs to its new window.
         } while (this.needsClear && this.query.length === 0 && this.generation !== generation);
@@ -144,8 +149,8 @@ export class PageFindSession {
     }
 
     private async requestSearch(generation: number, query: string, backwards: boolean): Promise<void> {
-        // The native clear reports zero matches before replying. Keep that
-        // completion out of a new search, and drop searches retired while waiting.
+        // Order the commands and drop searches retired while waiting. Native
+        // result presentations travel separately from command replies.
         if (this.clearing) await this.clearing;
         if (generation !== this.generation) return;
         this.needsClear = true;
@@ -154,7 +159,7 @@ export class PageFindSession {
             this.unavailable(generation);
     }
 
-    private async request(query: string, backwards: boolean, signal: AbortSignal): Promise<boolean> {
+    private async request(query: string, backwards: boolean, signal: AbortSignal): Promise<boolean | null> {
         try {
             return await this.core.request(
                 FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }),
@@ -162,7 +167,7 @@ export class PageFindSession {
             );
         } catch {
             // The shell can disconnect or miss a reply while the page navigates.
-            return false;
+            return null;
         }
     }
 
@@ -172,9 +177,21 @@ export class PageFindSession {
 
     /** Describes the final report for the current search, one question per page at a time. */
     public finished(report: FindFinished): void {
+        // Chromium sends one zero for each clear, in engine report order. Its
+        // reply can time out while that zero is still on the way to this window.
+        if (report.matches === 0 && this.consumeClearReport()) return;
         if (this.clearing || this.reading.status !== FindBarStatus.searching) return;
+        // A result with matches belongs to a search. Earlier clears whose
+        // reports were lost can no longer contribute a result on this stream.
+        this.pendingClearReports = 0;
         this.queued = { generation: this.generation, report };
         void this.describe();
+    }
+
+    private consumeClearReport(): boolean {
+        if (this.pendingClearReports === 0) return false;
+        this.pendingClearReports--;
+        return true;
     }
 
     private async describe(): Promise<void> {
@@ -221,6 +238,7 @@ export class PageFindSession {
     /** Drops local state when the page leaves this window. */
     public reset(): void {
         this.needsClear = false;
+        this.pendingClearReports = 0;
         this.closeBar();
     }
 
