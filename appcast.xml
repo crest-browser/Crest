@@ -6,44 +6,38 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.130</title>
-            <pubDate>Wed, 02 Dec 2026 07:15:36 +0000</pubDate>
+            <title>0.11.147</title>
+            <pubDate>Thu, 03 Dec 2026 11:26:04 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>nightly</sparkle:channel>
-            <sparkle:version>1819</sparkle:version>
-            <sparkle:shortVersionString>0.11.130</sparkle:shortVersionString>
+            <sparkle:version>1837</sparkle:version>
+            <sparkle:shortVersionString>0.11.147</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-Showing the 12 most recent highlights from 15 user-facing changes.
-
 ### Improved
 
-- Pages that take a moment to open show a subtle Space-tinted shimmer in tabs, Quick Window, and Peek.
+- Link routing rules can also send links opened from the command palette or clicked in Chromium to a Space.
+- Select a search provider in the command palette and press Return with an empty field to open its home page.
 
 ### Fixed
 
-- Tabs, selections, and folders start moving into place as soon as you drop them in the sidebar.
-- Keep your chosen icon in the Dock after Crest quits. If the Dock still shows the standard icon, choose Refresh Dock once under App icon in Appearance settings.
-- Swiping back from the first page of a tab opened by another tab closes it and returns you to the opener.
-- Picture in Picture shows the video when you reopen it or switch macOS desktops.
-- A video that floated automatically returns to its tab when you switch back to its Crest Space.
-- Picture in Picture opens automatically when you switch quickly away from a playing video.
-- Picture in Picture opens on the video without a black flash.
-- A page that keeps stopping after it reloads now shows its failure view with Try Again instead of reloading without end.
-- The Picture in Picture window follows the pointer as you drag it.
-- Picture in Picture is easier to resize from its edges and corners.
-- Picture in Picture controls stay stable as playback changes and the window resizes.
+- The Play/Pause key controls media in Crest, and other apps get the key when Crest has no active media.
+- The Next Track and Previous Track keys move one track at a time.
+- Locked Spaces keep tab, folder, and pinned tile details hidden when you hover.
+- Chromium is updated to 158.0.8127.108, with 229 upstream security fixes, 21 of them critical.
+- Fixed a crash on macOS 15 when Split View shows pinned extensions beside the address bar.
+- Fixed a crash when opening the command palette with a large amount of text on the clipboard.
 
 ---
 
 Nightly builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.130/) · [View all changes](https://github.com/crest-browser/Crest/compare/8201ed98714854ba04fb3131a3a54519cb80c873...c3646f120f375db974ccc00c3cc13f27a8cd72ad) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.130-2026-12-02-1819-r819.1/Installer-Crest-0.11.130-nightly-2026-12-02-c3646f1.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.147/) · [View all changes](https://github.com/crest-browser/Crest/compare/c3646f120f375db974ccc00c3cc13f27a8cd72ad...7af5519119781bf7712d506847b991c1873171c1) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.147-2026-12-03-1837-r837.1/Installer-Crest-0.11.147-nightly-2026-12-03-7af5519.dmg)
 
 [Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.130-2026-12-02-1819-r819.1/Installer-Crest-0.11.130-nightly-2026-12-02-c3646f1.dmg" length="424140783" type="application/octet-stream" sparkle:edSignature="ej8sXRru9BWQrP7ZQBGd9jhjHL+CyLxY5JxBT/rC5FO6lWrAqukqZTQkE0KbQVGPxbLTHfRZuAFJUw5tQ+TUAA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.147-2026-12-03-1837-r837.1/Installer-Crest-0.11.147-nightly-2026-12-03-7af5519.dmg" length="423919086" type="application/octet-stream" sparkle:edSignature="r9Rs00yFAyz91UQ7iHhjPr8Iqvl7iOj2oS/baQgG1I+ANpGR3lOcxeS+6PvIunWy5q6UkXDO2x1HmfSAiXw8AA=="/>
         </item>
         <item>
             <title>0.11.0</title>
@@ -242,6 +236,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: bVondr9KwUhtpMqU9UAXKK2BnIVelXNa3bOQlCjmYl+e0O2eyNZMspGAkV3DorwTLVuPoGBWJrc3oN0driJdBg==
-length: 22469
+edSignature: RtFZlYzznDM9ibILbm+1RVxUT+UibO29bcLZFA4kqI2LkLhHZES6YOTtPqK9cvuiDUoRbo3xmmIp5XE1eyk7BA==
+length: 22007
 -->
