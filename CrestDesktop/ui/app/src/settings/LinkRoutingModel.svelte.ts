@@ -15,7 +15,9 @@ import { SettingsIntent } from "./SettingsIntent";
 
 // #region Types
 
-type RouteUpdate = Partial<Pick<LinkRoute, "match" | "pattern" | "isEnabled" | "destinationSpaceId">>;
+type RouteUpdate = Partial<
+    Pick<LinkRoute, "match" | "pattern" | "isEnabled" | "destinationSpaceId" | "includesInternalLinks">
+>;
 type PatternKey = KeyboardEvent & { currentTarget: HTMLInputElement };
 
 // #endregion
@@ -78,6 +80,7 @@ export class LinkRoutingModel {
                 pattern: null,
                 isEnabled: null,
                 destinationSpaceId: null,
+                includesInternalLinks: null,
                 ...update,
             }),
         );

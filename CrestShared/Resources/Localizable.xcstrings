@@ -4902,6 +4902,9 @@
     "Crest couldn’t remove the passwords it can’t read." : {
 
     },
+    "Crest couldn’t route this link. Click the link again to retry." : {
+
+    },
     "Crest couldn’t save a strong password. Nothing was filled." : {
 
     },
@@ -7795,6 +7798,9 @@
 
     },
     "Include exactly one %s or {searchTerms} query placeholder." : {
+
+    },
+    "Include internal links" : {
 
     },
     "Included" : {
@@ -12121,9 +12127,6 @@
     "Route actions" : {
 
     },
-    "Routes apply to links from other apps. The first matching route wins." : {
-
-    },
     "Routing" : {
       "localizations" : {
         "ar" : {
@@ -14774,6 +14777,9 @@
 
     },
     "The file couldn’t be saved in its folder." : {
+
+    },
+    "The first matching route wins. Internal routing covers the palette and Chromium link clicks." : {
 
     },
     "The folder is empty." : {

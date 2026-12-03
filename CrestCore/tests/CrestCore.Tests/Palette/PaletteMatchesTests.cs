@@ -95,6 +95,31 @@ public sealed partial class BrowserContractsTests {
         }).Field);
     }
 
+    [Fact]
+    public void EnteringASearchProviderOffersItsHomeUntilTypingAQuery() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var tab = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "g")).Tab.WithoutCompletion);
+        Assert.Equal(BuiltInSearchProvider.Google, tab.Provider.BuiltIn);
+        var entered = Matching(origin, tab.Text) with { Narrowing = new PaletteProviderFilter(tab.Provider.Name) };
+
+        var home = device.Query(entered);
+        var move = Assert.IsType<PaletteCommitMove>(Assert.Single(Ranked(home)).Primary.Move);
+        Assert.Equal("https://www.google.com/", Assert.IsType<PaletteAddressTarget>(move.Commit.Target).Address);
+        Assert.Null(home.SuggestionAddress);
+        device.Send(move.Commit);
+        Assert.Equal("https://www.google.com/", device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
+
+        var typed = device.Query(entered with {
+            Origin = origin with { TabId = device.Tab(window, space) },
+            Text = "fresh coffee"
+        });
+        var search = Assert.IsType<PaletteCommitMove>(Ranked(typed)[0].Primary.Move);
+        Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
+    }
+
     /// Local aliases may rename and find entries, but cannot offer an unavailable command.
     [Fact]
     public void LocalizedPaletteAliasesUseTheOfferedCatalog() {

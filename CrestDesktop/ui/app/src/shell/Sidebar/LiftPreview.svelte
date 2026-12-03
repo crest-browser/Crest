@@ -30,6 +30,9 @@
     } = $props();
 
     const model = new LiftPreviewModel({
+        get drag() {
+            return drag;
+        },
         get lift() {
             return lift;
         },

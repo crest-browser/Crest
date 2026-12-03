@@ -1731,13 +1731,29 @@ button.settings-icon-button:hover {
 /* A part of the field that pops out as it shows another Space, the new
    Space's popping in in its place (BrowserAddressSwap): the address, the
    lock or glyph before it, and Site Controls after it. */
-.address-swap {
+.address-swap-slot {
     flex: none;
     display: grid;
     place-items: center;
 }
 
-.address-summary > .address-swap {
+.address-swap-slot:not(:has(> .address-swap)) {
+    display: none;
+}
+
+.address-swap {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+}
+
+.address-summary > .address-swap-slot {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+    min-width: 0;
+}
+
+.address-summary .address-swap {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -6025,7 +6041,7 @@ embed.page-frame {
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
 }
 
-.address-field.one-line .address-summary > .address-swap {
+.address-field.one-line .address-summary .address-swap {
     flex-direction: row;
     gap: 0;
 }

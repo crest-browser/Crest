@@ -74,6 +74,51 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void RestoringAnUnloadedTabLoadsItsAddressAndLeavesAnAdoptedPagesNavigationAlone() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (_, source) = LiveTab(app, engine, workspace, window, space);
+        var offerId = Guid.NewGuid();
+        app.Report(engine, new PageOffered(offerId, ProfileId(spaceState), source, window, SpaceId: null,
+            AddressResolution.AboutBlank, Foreground: true));
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        app.Report(engine, new PageCreated(adopted.PageId));
+        var before = binding.Commands.Count;
+
+        app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, adopted.TabId, window));
+        Assert.Equal(before, binding.Commands.Count);
+
+        const string address = "https://restored.example/";
+        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: true));
+        app.Send(new RestoreTabPage(page, workspace, space, tab, window));
+
+        Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+    }
+
+    [Fact]
+    public void RestoringASharedPinLoadsItsAddressInTheViewingSpace() {
+        const string address = "https://shared-pin.example/";
+        var (work, client, profile, pin, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var session = SessionOf(
+            SpaceOf(work, profile, "Work", tabs: [TabOf(pin, url: address, placement: "pinned")]),
+            Joined(SpaceOf(client, Guid.NewGuid(), "Client"), work, profile, at: 100));
+        var (app, _, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, client));
+        app.Send(new ShowTab(window, client, pin));
+
+        app.Send(new RestoreTabPage(page, workspace, client, pin, window));
+
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+    }
+
+    [Fact]
     public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
         var session = SavedSession().Document["session"]!;
         var spaceState = session["spaces"]![0]!;
