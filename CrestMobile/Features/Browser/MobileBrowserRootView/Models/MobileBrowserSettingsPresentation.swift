@@ -13,6 +13,9 @@ final class MobileBrowserSettingsPresentation {
     private var sheetTabID: UUID?
     var state = MobileBrowserSettingsState()
     private(set) var showsSheet = false
+    /// The settings link that came before the window had a layout to open
+    /// Settings in, which opens once it has.
+    private var pendingLink: SettingsLink?
 
     init(
         browser: BrowserStore, pages: MobileBrowserPageStore,
@@ -32,6 +35,10 @@ final class MobileBrowserSettingsPresentation {
         reconcile()
         style = layout.settingsStyle
         layout.settingsStyle.adapt(self)
+        if let pendingLink {
+            self.pendingLink = nil
+            open(pendingLink)
+        }
     }
 
     func open() {
@@ -42,8 +49,13 @@ final class MobileBrowserSettingsPresentation {
     /// Opens Settings on the page `link` names, scrolled to its section and
     /// row, in the sheet or the Settings tab this layout shows them in, or
     /// at Settings' default where the link names no page this platform and
-    /// its engines offer.
+    /// its engines offer. A link that comes before the window has a layout
+    /// waits for one.
     func open(_ link: SettingsLink) {
+        guard style != nil else {
+            pendingLink = link
+            return
+        }
         open()
         guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
         let opening = BrowserSettingsTarget.opening(link, in: browser.core.state)
