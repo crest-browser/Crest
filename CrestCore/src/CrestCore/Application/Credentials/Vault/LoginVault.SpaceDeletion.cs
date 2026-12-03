@@ -30,37 +30,31 @@ internal sealed partial class LoginVault {
         return id;
     }
 
-    /// The caller has accepted the Space deletion and supplies its recorded successor.
-    /// After a committed move or purge, a retry finds no rows under the old owner.
-    internal LoginVaultStatus FinishSpaceDeletion(Guid owner, Guid? successor, bool successorExists,
-        Guid? expectedVault = null, Action<Guid>? completed = null) {
-        if (owner == Guid.Empty || successor == owner || successor == Guid.Empty) return LoginVaultStatus.BadRecord;
-        var missing = expectedVault is null ? LoginVaultStatus.Success : LoginVaultStatus.Unavailable;
-        Guid? vaultId = null;
-        var status = AccessDatabase(create: false, ifMissing: missing, default, database => {
-            int version = database.ReadUserVersion();
-            if (version == 0 && database.IsEmptyVaultFile()) return missing;
-            if (version != FileVersion) return LoginVaultStatus.Unavailable;
-            vaultId = database.ReadLoginVaultId();
-            if (expectedVault is not null && expectedVault != vaultId) return LoginVaultStatus.Unavailable;
+    /// Finishes a verified sequence in predecessor order. The vault identity
+    /// check and every owner change share one immediate transaction. A retry
+    /// after commit finds no rows under the former owners.
+    internal LoginVaultStatus FinishSpaceDeletions(IReadOnlyList<VaultDeletionReceipt> deletions) =>
+        AccessDatabase(create: false, ifMissing: LoginVaultStatus.Unavailable, default, database => {
+            if (database.ReadUserVersion() != FileVersion || database.ReadLoginVaultId() != deletions[0].Vault)
+                return LoginVaultStatus.Unavailable;
 
             database.Execute("PRAGMA secure_delete = ON");
-            if (successor is not { } destination) {
+            if (deletions[^1].Successor is null) {
                 // An explicit erasure includes damaged or unreadable rows and needs no key.
-                database.RemoveVaultOwner(owner);
+                foreach (var deletion in deletions) database.RemoveVaultOwner(deletion.Space);
                 return LoginVaultStatus.Success;
             }
 
-            var first = database.ReadLoginBatch(owner, long.MinValue, HandoverBatchSize);
-            if (first.Count == 0) return LoginVaultStatus.Success;
-            if (!successorExists || !protection.IsAvailable || !AesGcm.IsSupported) return LoginVaultStatus.Unavailable;
-
-            return Open(database, create: false, ifMissing: LoginVaultStatus.StaleRevision,
-                (stored, cipher) => HandOver(stored, cipher, owner, destination, first));
+            foreach (var deletion in deletions) {
+                var first = database.ReadLoginBatch(deletion.Space, long.MinValue, HandoverBatchSize);
+                if (first.Count == 0) continue;
+                if (!protection.IsAvailable || !AesGcm.IsSupported) return LoginVaultStatus.Unavailable;
+                var status = Open(database, create: false, ifMissing: LoginVaultStatus.StaleRevision,
+                    (stored, cipher) => HandOver(stored, cipher, deletion.Space, deletion.Successor!.Value, first));
+                if (status != LoginVaultStatus.Success) return status;
+            }
+            return LoginVaultStatus.Success;
         });
-        if (status == LoginVaultStatus.Success && vaultId is { } id) completed?.Invoke(id);
-        return status;
-    }
 
     /// Succession conserves the number of records in the vault. It can exceed
     /// the destination's admission limit, including in an already-pending chain.

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-vault-deletion-database-identity",
+      "category": "fixed",
+      "message": "Deleting a Space leaves saved passwords in a replacement vault untouched and can resume when the original vault returns.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-vault-rollback-successive-space-deletions",
+      "category": "fixed",
+      "message": "After returning to a newer Windows build, saved passwords follow successive Space deletions to the Space that kept them.",
+      "platforms": ["windows"]
+    }
+  ]
+}

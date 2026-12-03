@@ -59,10 +59,13 @@ public sealed partial class CrestApp {
 
     private void CleanUpLoginVault(LoginVault vault, SessionState session, Guid spaceId) {
         var deletion = session.PendingDeletion(spaceId)!;
-        if (blockedVaultSuccessors.Contains(spaceId) || vault.FinishSpaceDeletion(spaceId, deletion.SuccessorId,
-                deletion.SuccessorId is { } successor && session.Space(successor) is not null,
-                completed: vaultId => storage?.CompletedVaultDeletion(deletion.Id, vaultId)) != LoginVaultStatus.Success)
-            throw new Rejected(new SpaceDataNotErased(spaceId));
+        try {
+            if (!blockedVaultSuccessors.Contains(spaceId)
+                && storage?.FinishVaultDeletion(vault, session, deletion) == LoginVaultStatus.Success) return;
+        } catch (StorageException) {
+            // An unreadable checkpoint cannot authorize a vault mutation.
+        }
+        throw new Rejected(new SpaceDataNotErased(spaceId));
     }
 
     /// An older binary can finish the session deletion while leaving the
@@ -70,26 +73,65 @@ public sealed partial class CrestApp {
     private void RecoverVaultDeletions(SessionStorage target, LoginVault vault) {
         var (persisted, receipts) = target.RegisterVaultRecovery(vault);
         if (persisted is null || storedSession?.Current is not { } session) return;
-        foreach (var operations in receipts.Where(receipt => receipt.SourceRemoved(persisted)).GroupBy(receipt => receipt.Space)) {
-            if (operations.Skip(1).Any()) {
-                foreach (var conflicting in operations)
-                    if (conflicting.CanReplay(persisted) && conflicting.CanReplay(session) && conflicting.Successor is { } possible)
-                        blockedVaultSuccessors.Add(possible);
-                continue;
+        var removed = receipts.Where(receipt => receipt.SourceRemoved(persisted) || receipt.SourceRemoved(session)).ToArray();
+        var bySource = removed.ToLookup(receipt => receipt.Space);
+        var bySuccessor = removed.ToLookup(receipt => receipt.Successor);
+        var visited = new HashSet<Guid>();
+        var liveProfiles = persisted.Spaces.Concat(session.Spaces).Select(space => space.OwnProfileId).ToHashSet();
+        foreach (var source in bySource) {
+            if (!visited.Add(source.Key)) continue;
+            var component = new List<VaultDeletionReceipt>();
+            var pending = new Stack<Guid>();
+            pending.Push(source.Key);
+            while (pending.TryPop(out var space)) {
+                foreach (var receipt in bySource[space]) {
+                    component.Add(receipt);
+                    if (receipt.Successor is { } successor && bySource.Contains(successor) && visited.Add(successor))
+                        pending.Push(successor);
+                }
+                foreach (var predecessor in bySuccessor[space])
+                    if (visited.Add(predecessor.Space)) pending.Push(predecessor.Space);
             }
-            var receipt = operations.First();
-            if (!receipt.CanReplay(persisted) || !receipt.CanReplay(session)) continue;
-            if (vault.FinishSpaceDeletion(receipt.Space, receipt.Successor, successorExists: true,
-                    expectedVault: receipt.Vault) != LoginVaultStatus.Success) {
-                if (receipt.Successor is { } successor) blockedVaultSuccessors.Add(successor);
-                continue;
+
+            var chain = RecordedVaultChain(component, persisted, session, liveProfiles);
+            if (chain is not null) {
+                try {
+                    if (target.ReplayVaultDeletions(vault, chain)) continue;
+                } catch (StorageException) {
+                    // If the vault committed, a retry will only retire the receipts.
+                }
             }
-            try {
-                target.RetireVaultDeletion(receipt);
-            } catch (StorageException) {
-                // The vault commit is durable. Retry retiring it next launch.
-            }
+            foreach (var successor in component.Select(receipt => receipt.Successor).OfType<Guid>())
+                blockedVaultSuccessors.Add(successor);
         }
+    }
+
+    /// A missing successor must itself have a unique receipt for the same
+    /// profile and vault. Every link must lead to the same verified outcome.
+    private static List<VaultDeletionReceipt>? RecordedVaultChain(List<VaultDeletionReceipt> component,
+        SessionState persisted, SessionState session, HashSet<Guid> liveProfiles) {
+        var bySource = new Dictionary<Guid, VaultDeletionReceipt>();
+        var profiles = new HashSet<Guid>();
+        foreach (var receipt in component) {
+            if (!receipt.SourceRemoved(persisted) || !receipt.SourceRemoved(session) || liveProfiles.Contains(receipt.Profile)
+                || !profiles.Add(receipt.Profile) || !bySource.TryAdd(receipt.Space, receipt)) return null;
+        }
+        var successors = component.Select(receipt => receipt.Successor).OfType<Guid>().ToHashSet();
+        var starts = component.Where(receipt => !successors.Contains(receipt.Space)).ToArray();
+        if (starts.Length != 1) return null;
+
+        var ordered = new List<VaultDeletionReceipt>(component.Count);
+        var current = starts[0];
+        while (ordered.Count < component.Count) {
+            ordered.Add(current);
+            if (current.Successor is not { } successor || !bySource.TryGetValue(successor, out var next)) {
+                return ordered.Count == component.Count && current.HasRecordedSuccessor(persisted)
+                    && current.HasRecordedSuccessor(session) ? ordered : null;
+            }
+            if (!current.LeadsTo(next)) return null;
+            current = next;
+        }
+        return null;
     }
 
     #endregion

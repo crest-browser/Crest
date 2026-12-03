@@ -12,9 +12,9 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void SpaceDeletionKeepsItsAuthorityUntilTheVaultHandsOverOrErasesItsLogins() {
-        using var directory = new StorageDirectory();
         using var profile = new LoginVaultProfile();
-        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Windows));
+        var storage = Path.Combine(profile.Root, "Crest");
+        using var app = new CrestApp(new AppConfiguration(storage, DevicePlatform.Windows));
         var vault = profile.Vault;
         app.RegisterHostedLoginVault(profile.Root, profile.Protection);
         Assert.False(app.HasNativeLoginTestSession);
@@ -83,15 +83,33 @@ public sealed partial class BrowserContractsTests {
         }));
         Assert.Equal(LoginVaultStatus.Success, vault.Read(existing, (_, bytes) => bytes.SequenceEqual("different"u8)
             ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord));
-        Assert.Equal(LoginVaultStatus.Success, vault.FinishSpaceDeletion(sourceSpace, successor, successorExists: true));
-
         var remove = Guid.NewGuid();
         app.Send(new BeginDeletingSpace(workspace, window, successor, remove));
-        foreach (var erased in authority.Current.PendingDeletion(successor)!.Erasing)
-            app.Send(new DeleteProfileData(Guid.NewGuid(), erased, Ephemeral: false));
+        EraseProfiles(app, authority.Current.PendingDeletion(successor)!);
+        var erase = new FinishDeletingSpace(workspace, window, successor, remove);
+        using var checkpoint = SqliteConnection.Open(Path.Combine(storage, SessionStorage.FileName), Sqlite.OpenReadWrite);
+        var part = VaultDeletionReceipt.PartFor(remove);
+        var proof = checkpoint.Read(part)!;
+        var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, proof));
+        var backup = profile.FilePath + ".original";
+        File.Move(profile.FilePath, backup);
+        Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => app.Send(erase)).Rejection);
+        var replacement = Assert.IsType<LoginVaultRevision>(vault.Create(successor, descriptor, password).Version);
+        Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => app.Send(erase)).Rejection);
+        Assert.Equal(remove, authority.Current.PendingDeletion(successor)?.Id);
+        Assert.Equal(proof, checkpoint.Read(part));
+        Assert.Equal(replacement, Assert.Single(vault.Inventory([successor]).Entries).Version);
+        File.Move(backup, profile.FilePath, overwrite: true);
+
+        checkpoint.Write(part, (receipt with { Profile = Guid.NewGuid() }).Encode());
+        Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => app.Send(erase)).Rejection);
+        Assert.Equal(remove, authority.Current.PendingDeletion(successor)?.Id);
+        Assert.Equal(2, vault.Inventory([successor]).Entries.Count);
+        checkpoint.Write(part, proof);
         using (var database = profile.Connect())
             database.Execute("UPDATE vault_key SET wrapped_key = randomblob(length(wrapped_key))");
-        app.Send(new FinishDeletingSpace(workspace, window, successor, remove));
+        app.Send(erase);
+        Assert.Null(checkpoint.Read(part));
 
         using var kept = profile.Connect();
         Assert.Null(kept.ReadLoginRow(source.Id));
@@ -104,9 +122,10 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void PendingSuccessionCrossesTheAdmissionLimitAndRetriesAfterTheSessionSaveFails() {
-        using var directory = new StorageDirectory();
         using var profile = new LoginVaultProfile();
-        var configuration = new AppConfiguration(directory.Path, DevicePlatform.Windows);
+        var storage = Path.Combine(profile.Root, "Crest");
+        var configuration = new AppConfiguration(storage, DevicePlatform.Windows);
+        var sessionFile = Path.Combine(storage, SessionStorage.FileName);
         var firstSuccessor = Guid.NewGuid();
         var finalSuccessor = Guid.NewGuid();
         var firstOperation = Guid.NewGuid();
@@ -152,7 +171,7 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(final, Assert.Single(vault.Inventory([finalSuccessor]).Entries).Version);
 
             // The database commit succeeds while the session checkpoint save fails.
-            RefuseWrites(directory.File, "core");
+            RefuseWrites(sessionFile, "core");
             var before = authority.Revision;
             Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() =>
                 app.Send(new FinishDeletingSpace(workspace, window, sourceSpace, firstOperation))).Rejection);
@@ -161,7 +180,7 @@ public sealed partial class BrowserContractsTests {
             Assert.Empty(vault.Inventory([sourceSpace]).Entries);
             using (var persisted = profile.Connect())
                 Assert.Equal(source with { Owner = firstSuccessor, Revision = 2 }, persisted.ReadLoginRow(source.Id)?.Version);
-            AcceptWrites(directory.File);
+            AcceptWrites(sessionFile);
         }
 
         using var restarted = new CrestApp(configuration);
@@ -228,19 +247,26 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVault.MaximumRecordsPerSpace + 2, CredentialFile.Read(export.Contents).Credentials.Count);
     }
 
-    [Fact]
-    public void ReturningToAVaultBuildReplaysOnlyItsPersistedDeletions() {
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, true)]
+    public void ReturningToAVaultBuildReplaysOnlyItsVerifiedDeletionChains(bool terminalErasure, bool legacyReceipts, bool changedProfile) {
         using var directory = new StorageDirectory();
         using var profile = new LoginVaultProfile();
         var configuration = new AppConfiguration(Path.Combine(directory.Path, "Crest"), DevicePlatform.Windows);
         var vault = new LoginVault(directory.Path, profile.Protection);
         var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
         var successor = Guid.NewGuid();
+        var final = Guid.NewGuid();
         var purged = Guid.NewGuid();
         var handoverId = Guid.NewGuid();
+        var continuationId = Guid.NewGuid();
         var erasureId = Guid.NewGuid();
         var orphan = Assert.IsType<LoginVaultRevision>(vault.Create(Guid.NewGuid(), descriptor, "orphan"u8.ToArray()).Version);
         LoginVaultRevision original;
+        LoginVaultRevision second;
         using (var app = new CrestApp(configuration)) {
             app.RegisterHostedLoginVault(directory.Path, profile.Protection);
             app.Send(new AdoptLegacySession(new(null, null, [], null), Seed: null));
@@ -249,11 +275,15 @@ public sealed partial class BrowserContractsTests {
             var window = Guid.NewGuid();
             app.Send(new OpenWindow(window, workspace, false, null, source, [], RestoresTabs: true));
             app.Send(new CreateSpace(workspace, window, successor));
+            app.Send(new CreateSpace(workspace, window, final));
             app.Send(new CreateSpace(workspace, window, purged));
             app.Send(new JoinSpace(workspace, successor, source));
+            if (!terminalErasure) app.Send(new JoinSpace(workspace, final, source));
             original = Assert.IsType<LoginVaultRevision>(vault.Create(source, descriptor, "handover"u8.ToArray()).Version);
+            second = Assert.IsType<LoginVaultRevision>(vault.Create(successor, descriptor, "continuation"u8.ToArray()).Version);
             Assert.NotNull(vault.Create(purged, descriptor, "purged"u8.ToArray()).Version);
             app.Send(new BeginDeletingSpace(workspace, window, source, handoverId, successor));
+            app.Send(new BeginDeletingSpace(workspace, window, successor, continuationId, terminalErasure ? null : final));
             app.Send(new BeginDeletingSpace(workspace, window, purged, erasureId));
         }
 
@@ -270,14 +300,48 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(original, Assert.Single(vault.Inventory([original.Owner]).Entries).Version);
         Assert.Single(vault.Inventory([purged]).Entries);
 
-        for (int launch = 0; launch < 2; launch++) {
+        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, SessionStorage.FileName), Sqlite.OpenReadWrite);
+        var firstPart = VaultDeletionReceipt.PartFor(handoverId);
+        var secondPart = VaultDeletionReceipt.PartFor(continuationId);
+        var erasurePart = VaultDeletionReceipt.PartFor(erasureId);
+        if (legacyReceipts) {
+            foreach (var part in new[] { firstPart, secondPart }) {
+                var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.Read(part)!));
+                checkpoint.Write(part, (receipt with { BrowsingProfile = null, SuccessorOwnProfile = null }).Encode());
+            }
+        }
+        if (changedProfile) {
+            var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(firstPart, checkpoint.Read(firstPart)!));
+            checkpoint.Write(firstPart, (receipt with { SuccessorOwnProfile = Guid.NewGuid() }).Encode());
+        }
+        checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON checkpoint WHEN OLD.part = '{secondPart}' "
+            + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        for (int launch = 0; launch < 3; launch++) {
             using var returned = new CrestApp(configuration);
             returned.RegisterHostedLoginVault(directory.Path, profile.Protection);
             Assert.False(returned.HasNativeLoginTestSession);
-            Assert.Empty(vault.Inventory([original.Owner, purged]).Entries);
-            var transferred = original with { Owner = successor, Revision = original.Revision + 1 };
-            Assert.Equal(transferred, Assert.Single(vault.Inventory([successor]).Entries).Version);
+            Assert.Empty(vault.Inventory([purged]).Entries);
+            Assert.Null(checkpoint.Read(erasurePart));
+            if (changedProfile) {
+                Assert.Equal(original, Assert.Single(vault.Inventory([original.Owner]).Entries).Version);
+                Assert.Equal(second, Assert.Single(vault.Inventory([successor]).Entries).Version);
+                Assert.Empty(vault.Inventory([final]).Entries);
+            } else {
+                Assert.Empty(vault.Inventory([original.Owner, successor]).Entries);
+                if (terminalErasure) Assert.Empty(vault.Inventory([final]).Entries);
+                else {
+                    Assert.Equal(2, vault.Inventory([final]).Entries.Count);
+                    Assert.Equal(LoginVaultStatus.Success, vault.Read(original with { Owner = final, Revision = 3 }, (_, bytes) =>
+                        bytes.SequenceEqual("handover"u8) ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord));
+                    Assert.Equal(LoginVaultStatus.Success, vault.Read(second with { Owner = final, Revision = 2 }, (_, bytes) =>
+                        bytes.SequenceEqual("continuation"u8) ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord));
+                }
+            }
             Assert.Equal(orphan, Assert.Single(vault.Inventory([orphan.Owner]).Entries).Version);
+            Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(firstPart) is not null);
+            Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(secondPart) is not null);
+            if (launch == 0) checkpoint.Execute("DROP TRIGGER refuse_retirement");
         }
     }
 
@@ -296,6 +360,8 @@ public sealed partial class BrowserContractsTests {
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, false, null, source, [], RestoresTabs: true));
         using var checkpoint = SqliteConnection.Open(Path.Combine(storage, SessionStorage.FileName), Sqlite.OpenReadOnly);
+        var vault = new LoginVault(directory.Path, profile.Protection);
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
 
         foreach (bool emptyFile in new[] { false, true }) {
             if (emptyFile) File.WriteAllBytes(vaultPath, []);
@@ -304,18 +370,22 @@ public sealed partial class BrowserContractsTests {
             app.Send(new CreateSpace(workspace, window, target));
             app.Send(new BeginDeletingSpace(workspace, window, target, operation));
             Assert.Equal(operation, authority.Current.PendingDeletion(target)?.Id);
-            Assert.Null(checkpoint.Read(VaultDeletionReceipt.PartFor(operation)));
+            var emptyPart = VaultDeletionReceipt.PartFor(operation);
+            Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(emptyPart, checkpoint.Read(emptyPart)!)?.Vault);
             Assert.Equal(emptyFile, File.Exists(vaultPath));
+            var unrelated = emptyFile ? vault.Create(source, descriptor, "initialized-later"u8.ToArray()).Version : null;
             EraseProfiles(app, authority.Current.PendingDeletion(target)!);
             app.Send(new FinishDeletingSpace(workspace, window, target, operation));
+            Assert.Null(checkpoint.Read(emptyPart));
+            if (emptyFile) {
+                Assert.NotNull(unrelated);
+                Assert.Equal(unrelated, Assert.Single(vault.Inventory([source]).Entries).Version);
+            }
         }
 
         var successor = Guid.NewGuid();
         app.Send(new CreateSpace(workspace, window, successor));
         app.Send(new JoinSpace(workspace, successor, source));
-        var vault = new LoginVault(directory.Path, profile.Protection);
-        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
-        Assert.NotNull(vault.Create(source, descriptor, "synthetic-password"u8.ToArray()).Version);
         var beginning = new BeginDeletingSpace(workspace, window, source, Guid.NewGuid(), successor);
         var before = authority.Revision;
         using (var busy = SqliteConnection.Open(vaultPath, Sqlite.OpenReadWrite)) {
@@ -333,6 +403,37 @@ public sealed partial class BrowserContractsTests {
         var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.Read(part)!));
         Assert.Equal(source, receipt.Space);
         Assert.Equal(successor, receipt.Successor);
+    }
+
+    [Fact]
+    public void AReceiptlessLegacyDeletionCannotClaimAnInitializedVault() {
+        using var profile = new LoginVaultProfile();
+        var configuration = new AppConfiguration(Path.Combine(profile.Root, "Crest"), DevicePlatform.Windows);
+        var target = Guid.NewGuid();
+        var operation = Guid.NewGuid();
+        using (var older = new CrestApp(configuration)) {
+            older.Send(new AdoptLegacySession(new(null, null, [], null), Seed: null));
+            var (workspace, _) = TestWorkspaces.OpenStored(older);
+            older.Send(new CreateSpace(workspace, Guid.Empty, target));
+            older.Send(new BeginDeletingSpace(workspace, Guid.Empty, target, operation));
+        }
+
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
+        var row = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(target, descriptor, "synthetic"u8.ToArray()).Version);
+        using var returned = new CrestApp(configuration);
+        returned.RegisterHostedLoginVault(profile.Root, profile.Protection);
+        var (reopened, _) = TestWorkspaces.OpenStored(returned);
+        var authority = returned.Workspace(reopened);
+        EraseProfiles(returned, authority.Current.PendingDeletion(target)!);
+        var finish = new FinishDeletingSpace(reopened, Guid.Empty, target, operation);
+        Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => returned.Send(finish)).Rejection);
+        Assert.Equal(operation, authority.Current.PendingDeletion(target)?.Id);
+        Assert.Equal(row, Assert.Single(profile.Vault.Inventory([target]).Entries).Version);
+
+        File.Move(profile.FilePath, profile.FilePath + ".saved");
+        returned.Send(finish);
+        Assert.Null(authority.Current.PendingDeletion(target));
+        Assert.False(File.Exists(profile.FilePath));
     }
 
     private static void EraseProfiles(CrestApp app, SpaceDeletionState deletion) {
