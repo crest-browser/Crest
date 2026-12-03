@@ -1018,6 +1018,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ReplyStatus.from(reply.status).verifyOk(reply, command);
     }
 
+    /** Begins keeping the native frame after the ordinary browser window has opened. */
+    public async browserReady(): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.browserReady.name, "");
+    }
+
     /** Makes this launch's first window the saved window `window`. */
     public adoptWindow(window: string): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.adopt.name, window);

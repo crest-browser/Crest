@@ -2080,6 +2080,8 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
       frame->Adopt(saved);
+    } else if (frame && action == "browserReady") {
+      frame->RestoreBrowserPlacement();
     } else if (action == "focus") {
       // With no explicit target, bring this live interface's own frame forward.
       DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
