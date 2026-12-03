@@ -313,6 +313,10 @@ final class BrowserAgentSignInTests: XCTestCase {
             ("wait_for", reference.merging(["url": .string("/next?")]) { $1 }),
             ("wait_for", reference.merging(["text": .string("Your password is")]) { $1 }),
             ("search_history", [:]),
+            // A tab passed to a tool that takes none leaves its answer as it
+            // was, about every tab.
+            ("list_tabs", ["tab": .string(UUID().uuidString)]),
+            ("search_history", ["tab": .string(UUID().uuidString)]),
         ] as [(String, [String: AgentJSON])] {
             answers.append(try await fixture.message(tool, arguments))
         }

@@ -237,11 +237,14 @@ extension BrowserMacAgents {
         BrowserAgentFill(filling: application.pages.runtimeStore.runtimes.values.map(\.page))
     }
 
-    /// What Crest filled for agents into a page `call`'s answer could
-    /// describe: one of its tab's Space group, or any page for a call that
-    /// names no tab.
-    func agentFill(answering call: BrowserAgentCall) -> BrowserAgentFill? {
-        guard let tabID = call.arguments["tab"]?.string.flatMap(UUID.init(uuidString:)) else { return agentFill() }
+    /// What Crest filled for agents into a page the answer of `tool` to
+    /// `call` could describe: one of its tab's Space group, or any page for
+    /// a tool that takes no tab or a call that names none. A `tab` passed to
+    /// a tool that takes none says nothing of what its answer describes.
+    func agentFill(answering call: BrowserAgentCall, of tool: AgentToolDefinition) -> BrowserAgentFill? {
+        guard tool.arguments.contains(where: { $0.name == "tab" }),
+            let tabID = call.arguments["tab"]?.string.flatMap(UUID.init(uuidString:))
+        else { return agentFill() }
         return agentFill(inGroupOfTab: tabID)
     }
 
