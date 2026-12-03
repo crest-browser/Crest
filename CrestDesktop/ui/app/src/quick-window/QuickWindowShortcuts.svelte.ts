@@ -36,7 +36,7 @@ export class QuickWindowShortcuts {
     private bind(): void {
         const bindings = this.window.session.state.shortcuts?.bindings ?? [];
         untrack(() => {
-            const table = bindings.flatMap((binding) => WindowShortcuts.bound(binding));
+            const table = WindowShortcuts.commandBindings(bindings);
             const text = JSON.stringify(table);
             if (text === this.sent) return;
             this.sent = text;
