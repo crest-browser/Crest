@@ -12,7 +12,8 @@ public sealed record ClearedTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId,
 
     internal override RemovedTabs Answer(CrestApp app) {
         var authority = app.Device.Workspace(WorkspaceId);
-        var space = authority.Current.KnownSpace(SpaceId);
+        var session = authority.Current;
+        var space = session.Viewed(session.KnownSpace(SpaceId));
         var shown = authority.IssuingWindow(WindowId)?.Tab(space.Id);
         return new(ClearCurrentTabs.Cleared(BrowserTabCollection.Restore(space).TabStates, shown, KeepsShownTab, KeptTabId));
     }
