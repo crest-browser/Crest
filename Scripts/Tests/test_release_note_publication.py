@@ -82,12 +82,12 @@ class ReleaseNotePublicationTests(unittest.TestCase):
         self.assertEqual(advanced.channels["stable"], "stable-boundary")
 
     def test_state_rejects_a_cursor_that_is_not_in_the_catalog(self) -> None:
-        with self.assertRaisesRegex(ValueError, "missing-entry"):
-            self.publication.parse_publication_state(
-                self.state_contents(development="missing-entry"),
-                "state",
-                self.catalog(),
-            )
+        for channel in (None, "development"):
+            with self.subTest(channel=channel), self.assertRaisesRegex(ValueError, "missing-entry"):
+                self.publication.parse_publication_state(
+                    self.state_contents(development="missing-entry"), "state", self.catalog(),
+                    active_channel=channel,
+                )
 
     def test_windows_history_uses_published_installers_and_filters_notes(self) -> None:
         exporter = load_script_module("export_release_history", "export-release-history.py")

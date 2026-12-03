@@ -479,16 +479,31 @@ class ReleasePreflightTests(unittest.TestCase):
                             for tag in ("v0.5.26", "v0.5.24")]]
         stable_releases[0][0]["assets"] = [{"name": "Installer-Crest-0.5.26.dmg"}]
         releases_response = json.dumps({"repos/crest-browser/Crest/releases?per_page=100": stable_releases})
+        nightly_note = self.repository / "Documentation/ReleaseNotes/0.5/0.5.27.json"
+        nightly_note.write_text(json.dumps({"entries": [
+            {"id": "nightly-change", "category": "fixed", "message": "Restore closed pages"},
+        ]}))
+        self.git("add", str(nightly_note.relative_to(self.repository)))
+        self.git("commit", "-m", "Add a release note after the Stable tag")
+        nightly_commit = self.git("rev-parse", "HEAD")
         result, nightly = self.preflight(GITHUB_RUN_NUMBER="62", TEST_GITHUB_RESPONSES=releases_response)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(nightly["build_number"], "1082")
-        self.publish_appcast("nightly", self.current_commit, nightly["release_tag"], build=1082, version="0.5.26")
+        self.publish_appcast("nightly", nightly_commit, nightly["release_tag"], build=1082, version="0.5.27")
+        self.git("checkout", "updates")
+        cursor_path = self.repository / "release-note-publication.json"
+        cursors = json.loads(cursor_path.read_text())
+        cursors["channels"]["nightly"] = "nightly-change"
+        cursor_path.write_text(json.dumps(cursors))
+        self.git("commit", "-am", "Advance the Nightly release notes")
+        self.git("checkout", "--detach", "v0.5.26")
         result, retry = self.preflight(
             **stable, TEST_GITHUB_RESPONSES=releases_response,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((original["build_number"], retry["build_number"]), ("1081", "1081"))
         self.assertEqual(retry["previous_commit"], self.previous_commit)
+        self.assertEqual(retry["release_note_marker"], "release-history")
 
         asset_base = retry["asset_base"]
         public = self.root / "public"
@@ -631,6 +646,7 @@ class ReleasePreflightTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.git("fetch", "origin", "updates")
+        self.assertEqual(json.loads(self.git("show", "FETCH_HEAD:release-note-publication.json")), cursors)
         for feed in ("appcast.xml", "appcast-webkit.xml"):
             appcast = self.git("show", f"FETCH_HEAD:{feed}")
             self.assertIn("<sparkle:version>1081</sparkle:version>", appcast)
