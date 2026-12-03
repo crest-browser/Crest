@@ -8,6 +8,7 @@ import { SpringAnimation } from "../animation/SpringAnimation";
 import { CardIdentities } from "./CardIdentities";
 import { CardSnapHold } from "./CardSnapHold";
 import { ColumnEntry } from "./ColumnEntry";
+import { ColumnPlacement } from "./ColumnPlacement.svelte";
 import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPanels.svelte";
 import { PointerHold } from "./PointerHold";
 import { RowMotion } from "./RowMotion";
@@ -66,6 +67,7 @@ export class PageColumnsModel {
     /** The divider drag draft coordinating live column resizing. */
     public readonly draft: SplitDividerDraft;
     public readonly reorder: SplitCardDrag;
+    public readonly placement = new ColumnPlacement();
 
     /** The mounted `.page-columns` container element. */
     public row = $state<HTMLDivElement | undefined>(undefined);
@@ -273,6 +275,7 @@ export class PageColumnsModel {
 
     private settleAfterDraw(): void {
         void this.measured;
+        if (!this.placement.place(this.entries)) return;
         untrack(() => {
             if (this.snapsLayout) {
                 this.motion.snap();

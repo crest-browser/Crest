@@ -82,6 +82,8 @@
     <div
         class={["page-column", focused && "focused", model.reorder.carries(slot.index) && "split-card-carried"]}
         data-tab-id={slot.tabId}
+        data-column-entry={slot.key}
+        {@attach (element) => model.placement.attach(element)}
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         style:translate={model.reorder.translation(slot.index)}
@@ -103,6 +105,8 @@
     <!-- The drag that summoned it owns every event, so the column takes none. -->
     <div
         class="page-column page-placeholder"
+        data-column-entry={slot.key}
+        {@attach (element) => model.placement.attach(element)}
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         aria-label={model.addToSplitViewLabel}
@@ -118,6 +122,8 @@
 
 {#snippet gap(slot: ColumnGapSlot)}
     <SplitDivider
+        entryKey={slot.key}
+        placement={model.placement}
         index={slot.divider ?? 0}
         interactive={interactive && !model.held && slot.divider !== null}
         shows={slot.divider !== null}
@@ -140,18 +146,23 @@
     tabindex={reorder && model.several ? -1 : undefined}
     onpointerdowncapture={(event) => model.reorder.begin(event, event.currentTarget)}
 >
-    <!-- Each slot and gap is the row's own child, so what comes and goes with it plays as it does. -->
-    {#each model.entries as entry (entry.key)}
-        {#if entry.member}
-            {@render member(entry.member)}
-        {/if}
-        {#if entry.placeholder}
-            {@render dropColumn(entry.placeholder)}
-        {/if}
-        {#if entry.gap}
-            {@render gap(entry.gap)}
-        {/if}
-    {/each}
+    <!-- Each entry's block stays in its own mount point. Its attachment places
+         the element in the row, where an atomic move can keep the guest live. -->
+    <div hidden bind:this={model.placement.anchor}>
+        {#each model.entries as entry (entry.key)}
+            <div>
+                {#if entry.member}
+                    {@render member(entry.member)}
+                {/if}
+                {#if entry.placeholder}
+                    {@render dropColumn(entry.placeholder)}
+                {/if}
+                {#if entry.gap}
+                    {@render gap(entry.gap)}
+                {/if}
+            </div>
+        {/each}
+    </div>
     {#if interactive && extensionPanels && extensionPanels.panel && model.panelWidth > 0}
         {#key extensionPanels.panel.contentId}
             <ExtensionSidePanel
