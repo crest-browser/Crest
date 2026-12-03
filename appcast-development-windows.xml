@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.11.153</title>
-      <pubDate>Thu, 03 Dec 2026 17:45:46 GMT</pubDate>
-      <sparkle:version>1843</sparkle:version>
-      <sparkle:shortVersionString>0.11.153</sparkle:shortVersionString>
+      <title>0.11.154</title>
+      <pubDate>Thu, 03 Dec 2026 18:04:21 GMT</pubDate>
+      <sparkle:version>1844</sparkle:version>
+      <sparkle:shortVersionString>0.11.154</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.11.153-2026-12-03-1843-r843.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.11.153-2026-12-03-1843-r843.1/Installer-Crest-0.11.153-development-2026-12-03-47e3669-windows-x64.exe" length="159035929" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="lMCoXMxoiFy5J3ligyw5MGjkNNWYqRMh0sHMXu5m0Jl3mU+1YN6tbELiN3kMY75e8fSmF6hJ3dDEhpsjKSkLDw==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.11.154-2026-12-03-1844-r844.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.11.154-2026-12-03-1844-r844.1/Installer-Crest-0.11.154-development-2026-12-03-55a67d2-windows-x64.exe" length="159008303" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="UFwlxM1Fjdyn6qxu61ow/hV0VADv2vh4Efze637dhS8aPp7nPWnom6JgxBRDRDitoljADV1Aqaek+FQIptTwCw==" />
     </item>
   </channel>
 </rss>
