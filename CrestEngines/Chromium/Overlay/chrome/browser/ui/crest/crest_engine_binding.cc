@@ -69,6 +69,7 @@ constexpr uint32_t kLinkCommand = 1;
 constexpr uint32_t kLinkOption = 2;
 constexpr uint32_t kLinkShift = 4;
 constexpr uint32_t kLinkMiddleButton = 8;
+constexpr uint32_t kLinkScriptWindow = 16;
 constexpr uint32_t kLinkModifiers = kLinkCommand | kLinkOption | kLinkShift | kLinkMiddleButton;
 
 // How a person followed a link: a trusted top-level click, with the keys and
@@ -791,15 +792,17 @@ void EngineBinding::Offer(content::WebContents* contents,
 
 bool EngineBinding::FollowModifiedLink(content::WebContents* contents, content::OpenURLParams& params) {
   EnginePage* page = PageFor(contents);
-  if (!page || params.crest_link_modifiers > kLinkModifiers ||
+  if (!page || params.crest_link_modifiers > (kLinkModifiers | kLinkScriptWindow) ||
       !(params.crest_link_modifiers & kLinkModifiers) || !params.is_renderer_initiated || !params.user_gesture ||
       params.triggering_event_info != blink::mojom::TriggeringEventInfo::kFromTrustedEvent ||
       params.started_from_context_menu || params.post_data || !params.url.SchemeIsHTTPOrHTTPS() ||
       params.url.spec().size() > kLinkBytes) {
     return false;
   }
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = page->id(), .url = PresentedURL(params.url), .gesture = Clicked(params.crest_link_modifiers)});
+  const auto answer = Ask(engine::LinkActivation{.page_id = page->id(),
+                                                 .url = PresentedURL(params.url),
+                                                 .gesture = Clicked(params.crest_link_modifiers),
+                                                 .verified_link_click = !(params.crest_link_modifiers & kLinkScriptWindow)});
   if (!answer) {
     return false;
   }
@@ -867,8 +870,10 @@ bool EngineBinding::InterceptsLink(content::NavigationHandle& navigation) {
     return false;
   }
   const std::string url = PlatformURL(navigation.GetURL());
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = page->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
+  const auto answer = Ask(engine::LinkActivation{.page_id = page->id(),
+                                                 .url = url,
+                                                 .gesture = {.user_activated = true, .top_level = true},
+                                                 .verified_link_click = true});
   if (!answer) {
     return false;
   }
@@ -955,8 +960,10 @@ bool EngineBinding::InterceptsWindowLink(content::NavigationHandle& navigation) 
     return false;
   }
   const std::string url = PlatformURL(navigation.GetURL());
-  const auto answer = Ask(engine::LinkActivation{
-      .page_id = source->id(), .url = url, .gesture = {.user_activated = true, .top_level = true}});
+  const auto answer = Ask(engine::LinkActivation{.page_id = source->id(),
+                                                 .url = url,
+                                                 .gesture = {.user_activated = true, .top_level = true},
+                                                 .verified_link_click = navigation.WasInitiatedByLinkClick()});
   if (!answer) {
     return false;
   }

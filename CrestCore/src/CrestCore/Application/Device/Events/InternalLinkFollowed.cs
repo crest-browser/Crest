@@ -10,7 +10,7 @@ public sealed record InternalLinkFollowed(Guid PageId, string Url, bool Foregrou
 
     /// Opens only the Space chosen for this click. A changed placement asks the person to retry.
     internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        if (app.Pages.Hosted(PageId) is not { } page || !ReferenceEquals(page.Engine, engine)) return;
+        if (engine.Kind != EngineKind.Chromium || app.Pages.Hosted(PageId) is not { } page || !ReferenceEquals(page.Engine, engine)) return;
         if (SourceIsCurrent && page.WindowId == Placement.WindowId && page.SpaceId == Placement.SourceSpaceId
             && app.Device.InternalLinkDestination(page, Url) == Placement.DestinationSpaceId) {
             try {

@@ -3,7 +3,7 @@
     {
       "id": "internal-link-routing",
       "category": "improved",
-      "message": "Link routing rules can also send links clicked in Crest or opened from the command palette to a Space."
+      "message": "Link routing rules can also send links opened from the command palette or clicked in Chromium to a Space."
     },
     {
       "id": "search-provider-home-shortcut",

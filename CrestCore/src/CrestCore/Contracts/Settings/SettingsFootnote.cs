@@ -36,7 +36,7 @@ public sealed class SettingsFootnote {
         text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek.", platforms: [DevicePlatform.Windows]);
 
     public static readonly SettingsFootnote LinkRoutes = new(name: "linkRoutes",
-        text: "Routes match external links by default. The first matching route wins.",
+        text: "The first matching route wins. Internal routing covers the palette and Chromium link clicks.",
         platforms: DevicePlatform.All);
 
     public static readonly SettingsFootnote RedditIsPublic = new(name: "redditIsPublic",

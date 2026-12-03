@@ -1321,7 +1321,7 @@
  #include "third_party/blink/renderer/core/navigation_api/navigation_api.h"
  #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
  #include "third_party/blink/renderer/core/page/chrome_client.h"
-@@ -2566,6 +2569,39 @@
+@@ -2566,6 +2569,40 @@
      has_user_gesture = true;
    }
    frame_request.GetResourceRequest().SetHasUserGesture(has_user_gesture);
@@ -1353,7 +1353,8 @@
 +        frame_request.SetNavigationPolicy(policy);
 +        frame_request.SetTriggeringEventInfo(
 +            mojom::blink::TriggeringEventInfo::kFromTrustedEvent);
-+        frame_request.SetCrestLinkModifiers(crest_link_modifiers);
++        // Distinguish this script-opened window from a trusted link click.
++        frame_request.SetCrestLinkModifiers(crest_link_modifiers | 16);
 +      }
 +    }
 +  }
@@ -1443,6 +1444,18 @@
    params->triggering_event_info = info->triggering_event_info;
    params->blob_url_token = CloneBlobURLToken(info->blob_url_token);
    params->should_replace_current_entry =
+@@ -6461,8 +6472,10 @@
+        info->navigation_type == blink::kWebNavigationTypeFormResubmittedReload);
+ 
+   bool was_initiated_by_link_click =
+-      info->navigation_type == blink::kWebNavigationTypeLinkClicked;
++      info->navigation_type == blink::kWebNavigationTypeLinkClicked &&
++      (!base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") ||
++       info->triggering_event_info == blink::mojom::TriggeringEventInfo::kFromTrustedEvent);
+ 
+   GURL searchable_form_url;
+   std::string searchable_form_encoding;
+   if (!info->form.IsNull()) {
 --- a/content/public/browser/page_navigator.h
 +++ b/content/public/browser/page_navigator.h
 @@ -14,6 +14,7 @@

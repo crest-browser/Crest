@@ -8476,6 +8476,7 @@ struct LinkActivation: EngineQuestion, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let gesture: LinkGesture
+    let verifiedLinkClick: Bool
 }
 
 struct LinkGesture: Equatable, Sendable {
@@ -36306,7 +36307,7 @@ struct SettingsFootnote: Hashable, Sendable {
     static let linkRoutes = SettingsFootnote(
         tag: 7,
         name: "linkRoutes",
-        text: LocalizedStringResource("Routes match external links by default. The first matching route wins.")
+        text: LocalizedStringResource("The first matching route wins. Internal routing covers the palette and Chromium link clicks.")
     )
     static let redditIsPublic = SettingsFootnote(
         tag: 8,

@@ -110,7 +110,7 @@ public sealed partial class BrowserContractsTests {
         var alternate = SavedSession().Document["session"]!["spaces"]![0]!.DeepClone();
         session["spaces"]!.AsArray().Add(alternate);
         var alternateSpace = SpaceId(alternate);
-        var (app, engine, _, workspace, window) = PageHost(session);
+        var (app, engine, _, workspace, window) = PageHost(session, engineKind: EngineKind.Chromium);
         using var disposal = app;
         app.Send(new ShowTab(window, source, tab));
         var page = Guid.NewGuid();
@@ -124,7 +124,7 @@ public sealed partial class BrowserContractsTests {
         app.Send(new EditLinkRoute(external, null, null, "route.example", null));
         app.Send(new AddLinkRoute(internalRoute, destination));
         app.Send(new EditLinkRoute(internalRoute, null, null, "route.example", null));
-        var click = new LinkActivation(page, url, new LinkGesture(true, true, ShortcutModifiers.None, false));
+        var click = new LinkActivation(page, url, new LinkGesture(true, true, ShortcutModifiers.None, false), VerifiedLinkClick: true);
         Assert.False(app.Ask(engine, click).Decision.RoutesToSpace);
         Assert.Equal(source, app.Query(new RouteExternalLink([window], url)).SpaceId);
 
@@ -133,6 +133,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LinkNavigationDecision.RouteToSpace, answer.Decision);
         var placement = Assert.IsType<InternalLinkRoute>(answer.Route);
         Assert.Equal(new InternalLinkRoute(window, source, destination), placement);
+        Assert.False(app.Ask(engine, click with { VerifiedLinkClick = false }).Decision.RoutesToSpace);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { TopLevel = false } }).Decision.RoutesToSpace);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { UserActivated = false } }).Decision.RoutesToSpace);
 
@@ -161,6 +162,40 @@ public sealed partial class BrowserContractsTests {
         app.Send(new ShowTab(window, source, tab));
         app.Send(new SetSpaceAccess(workspace, destination, SpaceAccessPolicy.DeviceOwnerAuthentication));
         Assert.False(app.Ask(engine, click).Decision.RoutesToSpace);
+    }
+
+    [Fact]
+    public void WebKitNavigationCannotAuthorizeASpaceRouteButAPalettePickCan() {
+        var session = TwoSpaceSession();
+        var (source, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var destination = SpaceId(session["spaces"]![1]!);
+        var (app, engine, _, workspace, window) = PageHost(session);
+        using var disposal = app;
+        app.Send(new ShowTab(window, source, tab));
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, source, tab, window));
+        app.Report(engine, new PageCreated(page));
+
+        const string url = "https://route.example/article";
+        var route = Guid.NewGuid();
+        app.Send(new AddLinkRoute(route, destination));
+        app.Send(new EditLinkRoute(route, null, null, "route.example", null));
+        app.Send(new EditLinkRoute(route, null, null, null, null, IncludesInternalLinks: true));
+        var answer = app.Ask(engine, new LinkActivation(page, url, new LinkGesture(true, true, ShortcutModifiers.None, false),
+            VerifiedLinkClick: true));
+        Assert.False(answer.Decision.RoutesToSpace);
+        Assert.Null(answer.Route);
+
+        app.Report(engine, new InternalLinkFollowed(page, url, Foreground: true,
+            new InternalLinkRoute(window, source, destination), SourceIsCurrent: true));
+        Assert.Equal(source, app.Device.Showing(window, null)?.SpaceId);
+        Assert.DoesNotContain(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == url);
+
+        var origin = new PaletteOrigin(window, source, tab, page, PaletteSurface.Location);
+        var pick = Assert.IsType<PaletteCommitMove>(Ranked(app.Query(Matching(origin, url)))[0].Primary.Move);
+        app.Send(pick.Commit);
+        Assert.Equal(destination, app.Device.Showing(window, null)?.SpaceId);
+        Assert.Contains(app.Workspace(workspace).Current.ViewedSpace(destination)!.Tabs, opened => opened.Url == url);
     }
 
     [Fact]

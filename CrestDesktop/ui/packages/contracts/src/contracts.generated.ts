@@ -6,9 +6,9 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x37, 0x20, 0x5b, 0xda, 0xbc, 0x9e, 0x80, 0xe1, 0xd7, 0x8a, 0xa1, 0x1f, 0x92, 0x05, 0x44, 0x7b, 0xae, 0x7b, 0x1d, 0x25, 0xd7, 0xaa, 0x4c, 0xe4, 0xb7, 0x61, 0x32, 0xb7, 0xba, 0xff, 0x17, 0xec);
+export const fingerprint = Uint8Array.of(0x1d, 0x9c, 0x24, 0x3b, 0x11, 0x36, 0x52, 0x21, 0x03, 0x81, 0xa0, 0x61, 0xfa, 0x62, 0xa6, 0x99, 0xd5, 0x7b, 0xf0, 0x64, 0x6e, 0xdb, 0x45, 0xd7, 0x25, 0xc4, 0xcf, 0x90, 0xa2, 0x87, 0xb6, 0x2a);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
-export const engineFingerprint = Uint8Array.of(0x64, 0xfd, 0xa6, 0x45, 0x46, 0xbb, 0x92, 0xe8, 0xbb, 0xe8, 0x49, 0x5b, 0x31, 0xe8, 0x33, 0xd8, 0xa4, 0x8d, 0x61, 0x0f, 0x83, 0xe7, 0xb9, 0x74, 0x16, 0x1f, 0xe1, 0x76, 0xa0, 0x93, 0x7e, 0x53);
+export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
 // Enums
 
@@ -7827,7 +7827,7 @@ const SettingsFootnote_TranslationLanguagesInTranslateApp: SettingsFootnote = Ob
 const SettingsFootnote_PeekClicksAndDrags: SettingsFootnote = Object.freeze({ tag: 4, name: "peekClicksAndDrags", text: "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." });
 const SettingsFootnote_PeekClicks: SettingsFootnote = Object.freeze({ tag: 5, name: "peekClicks", text: "Command-click opens a new tab, or Option-click when Command opens Peek." });
 const SettingsFootnote_PeekClicksWithCtrl: SettingsFootnote = Object.freeze({ tag: 6, name: "peekClicksWithCtrl", text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek." });
-const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "Routes match external links by default. The first matching route wins." });
+const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "The first matching route wins. Internal routing covers the palette and Chromium link clicks." });
 const SettingsFootnote_RedditIsPublic: SettingsFootnote = Object.freeze({ tag: 8, name: "redditIsPublic", text: "Reddit is public. Leave out private details." });
 const SettingsFootnote_DataPortabilityExclusions: SettingsFootnote = Object.freeze({ tag: 9, name: "dataPortabilityExclusions", text: "Exports never include passwords, cookies, website data or extensions." });
 const SettingsFootnote_DefaultSearchPerDevice: SettingsFootnote = Object.freeze({ tag: 10, name: "defaultSearchPerDevice", text: "Each device keeps its own default search. Search suggestions send what you type to the search engine." });
@@ -18239,6 +18239,7 @@ export interface LinkActivation {
     readonly pageId: string;
     readonly url: string;
     readonly gesture: LinkGesture;
+    readonly verifiedLinkClick: boolean;
 }
 export function LinkActivation(fields: Omit<LinkActivation, "$kind">): LinkActivation {
     return { $kind: "LinkActivation", ...fields };
@@ -45387,12 +45388,14 @@ export function readLinkActivation(reader: WireReader): LinkActivation {
     const pageId = reader.readGuid();
     const url = reader.readString();
     const gesture = readLinkGesture(reader);
-    return { $kind: "LinkActivation", pageId, url, gesture };
+    const verifiedLinkClick = reader.readBool();
+    return { $kind: "LinkActivation", pageId, url, gesture, verifiedLinkClick };
 }
 export function writeLinkActivation(writer: WireWriter, value: LinkActivation): void {
     writer.writeGuid(value.pageId);
     writer.writeString(value.url);
     writeLinkGesture(writer, value.gesture);
+    writer.writeBool(value.verifiedLinkClick);
 }
 
 export function readLinkGesture(reader: WireReader): LinkGesture {

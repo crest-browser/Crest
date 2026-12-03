@@ -12127,9 +12127,6 @@
     "Route actions" : {
 
     },
-    "Routes match external links by default. The first matching route wins." : {
-
-    },
     "Routing" : {
       "localizations" : {
         "ar" : {
@@ -14780,6 +14777,9 @@
 
     },
     "The file couldn’t be saved in its folder." : {
+
+    },
+    "The first matching route wins. Internal routing covers the palette and Chromium link clicks." : {
 
     },
     "The folder is empty." : {

@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0x64, 0xfd, 0xa6, 0x45, 0x46, 0xbb, 0x92, 0xe8, 0xbb, 0xe8, 0x49, 0x5b, 0x31, 0xe8, 0x33, 0xd8, 0xa4, 0x8d, 0x61, 0x0f, 0x83, 0xe7, 0xb9, 0x74, 0x16, 0x1f, 0xe1, 0x76, 0xa0, 0x93, 0x7e, 0x53};
+    0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -2282,6 +2282,7 @@ struct LinkActivation {
   Guid page_id = {};
   std::string url;
   LinkGesture gesture;
+  bool verified_link_click = false;
 
   friend bool operator==(const LinkActivation&, const LinkActivation&) = default;
 };
@@ -2289,11 +2290,13 @@ inline void Write(WireWriter& writer, const LinkActivation& value) {
   Write(writer, value.page_id);
   Write(writer, value.url);
   Write(writer, value.gesture);
+  Write(writer, value.verified_link_click);
 }
 inline bool Read(WireReader& reader, LinkActivation& value) {
   return Read(reader, value.page_id)
       && Read(reader, value.url)
-      && Read(reader, value.gesture);
+      && Read(reader, value.gesture)
+      && Read(reader, value.verified_link_click);
 }
 
 struct LinkHovered {

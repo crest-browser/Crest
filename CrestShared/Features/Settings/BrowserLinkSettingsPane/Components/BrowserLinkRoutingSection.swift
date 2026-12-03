@@ -38,7 +38,8 @@ struct BrowserLinkRoutingSection: View {
         } header: {
             Text("Routing")
         } footer: {
-            CrestFormFootnote("Routes match external links by default. The first matching route wins.")
+            CrestFormFootnote(
+                "The first matching route wins. Internal routing covers the palette and Chromium link clicks.")
         }
     }
 }
