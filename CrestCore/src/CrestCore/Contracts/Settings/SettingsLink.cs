@@ -41,7 +41,8 @@ public sealed record SettingsLink(SettingsDestination? Destination, SettingsSect
     /// scheme or host, user info, a port, a query, an empty path segment or
     /// more than two. The scheme and host match in any case; the names match
     /// exactly. An unknown page gives a null `Destination`, and with it the
-    /// section and item are dropped. An unknown section or item becomes null.
+    /// section and item are dropped. An unknown section or item drops both,
+    /// so the link opens its page at the top rather than somewhere near.
     public static SettingsLink? Read(string? address) {
         if (string.IsNullOrEmpty(address) || !Uri.TryCreate(address, UriKind.Absolute, out var uri)) return null;
         if (!string.Equals(uri.Scheme, AddressResolution.CrestScheme, StringComparison.OrdinalIgnoreCase)
@@ -56,7 +57,8 @@ public sealed record SettingsLink(SettingsDestination? Destination, SettingsSect
         var section = segments.Length > 1 ? SettingsSection.Named(Uri.UnescapeDataString(segments[1])) : null;
         string fragment = uri.Fragment.StartsWith('#') ? uri.Fragment[1..] : uri.Fragment;
         var item = fragment.Length > 0 ? SettingsItem.Named(Uri.UnescapeDataString(fragment)) : null;
-        return new(destination, section, item);
+        bool namesUnknown = (segments.Length > 1 && section is null) || (fragment.Length > 0 && item is null);
+        return namesUnknown ? new(destination, null, null) : new(destination, section, item);
     }
 
     #endregion

@@ -46,8 +46,12 @@ public sealed class SettingsLinkTests {
     public void UnknownSectionOrItemOpensThePageAtItsTop() {
         Assert.Equal(new SettingsLink(SettingsDestination.LookAndFeel, null, null),
             SettingsLink.Read("crest://preferences/lookAndFeel/nowhere#nothing"));
-        Assert.Equal(new SettingsLink(SettingsDestination.LookAndFeel, SettingsSection.AddressField, null),
+        Assert.Equal(new SettingsLink(SettingsDestination.LookAndFeel, null, null),
             SettingsLink.Read("crest://preferences/lookAndFeel/addressField#nothing"));
+        Assert.Equal(new SettingsLink(SettingsDestination.LookAndFeel, null, null),
+            SettingsLink.Read("crest://preferences/lookAndFeel/nowhere#cleansCopiedLinks"));
+        Assert.Equal(new SettingsLink(SettingsDestination.LookAndFeel, SettingsSection.AddressField, null),
+            SettingsLink.Read("crest://preferences/lookAndFeel/addressField"));
     }
 
     [Fact]
