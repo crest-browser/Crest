@@ -440,9 +440,11 @@ class ReleasePreflightTests(unittest.TestCase):
         scripts = self.repository / "Scripts"
         scripts.unlink()
         scripts.mkdir()
-        for name in ("crest_version.py", "release_appcasts.py"):
+        for name in ("crest_version.py", "release_appcasts.py", "recover-macos-installer.py", "release_attestation.py"):
             shutil.copyfile(REPOSITORY_ROOT / "Scripts" / name, scripts / name)
-        self.git("add", "Scripts")
+        export_options = "Config/DeveloperIDExportOptions.plist"
+        shutil.copyfile(REPOSITORY_ROOT / export_options, self.repository / export_options)
+        self.git("add", "Scripts", export_options)
         self.git("commit", "-m", "Release workflow policy")
         workflow_sha = self.git("rev-parse", "HEAD")
         tag = "experimental-0.5.26-preview-2026-09-03-1081-r81.1"
