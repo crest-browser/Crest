@@ -3,15 +3,15 @@ import Foundation
 // MARK: - Types
 
 /// A clear of a Space's open tabs that the core made from a window and
-/// remembers as `id`: the Space it cleared, and whether the tab the window
-/// showed there stayed.
+/// remembers as `id`: the Space it cleared and which tab it kept, if any.
 struct BrowserTabsClearing: Equatable {
     let id: UUID
     let space: BrowserSpaceRuntimeAssignment
     let keepsShownTab: Bool
+    let keptTabID: UUID?
 
     /// The command the clear ran, whose title names it in Undo and Redo.
-    var command: ShortcutCommand { keepsShownTab ? .clearOtherTabs : .clearAllTabs }
+    var command: ShortcutCommand { keepsShownTab || keptTabID != nil ? .clearOtherTabs : .clearAllTabs }
 }
 
 /// The window's own Undo for clearing a Space's open tabs, which takes a

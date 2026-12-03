@@ -330,6 +330,15 @@ struct BrowserTabOrganizationMenuContent: View {
             }
         }
 
+        Button(ShortcutCommand.clearOtherTabs) {
+            performIfCurrent {
+                _ = browser.clearCurrentTabs(matching: sourceAssignment, keeping: tab.id)
+            }
+        }
+        .disabled(
+            !context.isCurrent(sourceAssignment)
+                || !browser.canClearOtherTabs(keeping: tab.id, matching: sourceAssignment))
+
         Button(
             !tab.placement.isDurable ? "Close Tab" : "Delete Tab",
             systemImage: !tab.placement.isDurable ? "xmark" : "trash",

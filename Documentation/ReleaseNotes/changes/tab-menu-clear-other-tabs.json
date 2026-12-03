@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tab-menu-clear-other-tabs",
+      "category": "new",
+      "platforms": ["mac", "ios"],
+      "message": "Choose Clear Other Tabs from a tab’s menu to keep that tab and archive the other open tabs in its Space. Thanks to Muh Ghazali Akbar (@muhghazaliakbar)."
+    }
+  ]
+}

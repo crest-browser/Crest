@@ -173,17 +173,22 @@ extension BrowserStore {
         return closeTab(id, in: assignment.spaceID)
     }
 
-    /// Archives the Space's open tabs, but for the tab this window shows there
-    /// when `keepingShownTab`, and offers this window's Undo for the clear.
+    func canClearOtherTabs(keeping tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard spaceModel(matching: assignment) != nil else { return false }
+        let clearing = tabsToClear(in: assignment.spaceID, keepingShownTab: false, keeping: tabID)
+        return (try? core.query(clearing).tabIDs.isEmpty) == false
+    }
+
+    /// Archives the Space's open tabs, optionally keeping a specific tab or
+    /// the one this window shows, and offers Undo.
     @discardableResult
     func clearCurrentTabs(
         matching assignment: BrowserSpaceRuntimeAssignment,
-        keepingShownTab: Bool
+        keepingShownTab: Bool = false,
+        keeping tabID: UUID? = nil
     ) -> Bool {
         guard spaceModel(matching: assignment) != nil else { return false }
-        let clearing = ClearedTabs(
-            workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-            keepsShownTab: keepingShownTab)
+        let clearing = tabsToClear(in: assignment.spaceID, keepingShownTab: keepingShownTab, keeping: tabID)
         guard let ids = try? core.query(clearing).tabIDs, !ids.isEmpty else { return false }
         let tabs = ids.map {
             BrowserTabRuntimeAssignment(tabID: $0, spaceID: assignment.spaceID, profileID: assignment.profileID)
@@ -193,12 +198,19 @@ extension BrowserStore {
             // asked itself, so the Space stays as it is.
             guard let self, self.spaceModel(matching: assignment) != nil,
                 Set((try? self.core.query(clearing).tabIDs) ?? []) == Set(ids),
-                let clearID = self.clearSessionTabs(in: assignment.spaceID, keepingShownTab: keepingShownTab)
+                let clearID = self.clearSessionTabs(clearing)
             else { return false }
             self.clearUndo?.offerUndo(
-                of: BrowserTabsClearing(id: clearID, space: assignment, keepsShownTab: keepingShownTab))
+                of: BrowserTabsClearing(
+                    id: clearID, space: assignment, keepsShownTab: keepingShownTab, keptTabID: tabID))
             return true
         }
+    }
+
+    private func tabsToClear(in spaceID: UUID, keepingShownTab: Bool, keeping tabID: UUID?) -> ClearedTabs {
+        ClearedTabs(
+            workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID,
+            keepsShownTab: keepingShownTab, keptTabID: tabID)
     }
 
     /// Clears the open tabs of the Space this window shows, unless it is

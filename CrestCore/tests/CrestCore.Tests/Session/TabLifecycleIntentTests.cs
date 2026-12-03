@@ -418,6 +418,31 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ClearingFromATabKeepsThatTabEvenWhenAnotherTabIsShown() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+        var otherSpaces = device.Authority.Current.Spaces.Where(space => space.Id != fixture.Space).ToArray();
+        var clear = Guid.NewGuid();
+
+        device.Send(new ClearCurrentTabs(device.Workspace, window, fixture.Space, clear, KeptTabId: fixture.Left));
+
+        var space = device.Authority.Current.KnownSpace(fixture.Space);
+        Assert.Equal([fixture.Pinned, fixture.Saved, fixture.Left], space.Tabs.Select(tab => tab.Id));
+        Assert.Equal([fixture.Open, fixture.Right, fixture.Last, fixture.Filed],
+            space.ArchivedTabs.Where(entry => entry.Reason == ArchiveReason.Closed).Select(entry => entry.Tab.Id));
+        Assert.Equal(fixture.Left, device.Tab(window, fixture.Space));
+        Assert.Equal(otherSpaces, device.Authority.Current.Spaces.Where(space => space.Id != fixture.Space));
+        var stale = Assert.Throws<Rejected>(() => device.Send(
+            new ClearCurrentTabs(device.Workspace, window, fixture.Space, Guid.NewGuid(), KeptTabId: fixture.Right)));
+        Assert.Equal(fixture.Right, Assert.IsType<UnknownTab>(stale.Rejection).TabId);
+        Assert.Equal(space, device.Authority.Current.KnownSpace(fixture.Space));
+
+        device.Send(new RestoreClearedTabs(device.Workspace, window, fixture.Space, clear));
+        Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));
+    }
+
+    [Fact]
     public void TakingBackAClearReopensItsTabsWhereTheyStoodInTheirFolderAndSplit() {
         var fixture = new BatchSpace();
         using var device = new TestDevice(fixture.Session);
