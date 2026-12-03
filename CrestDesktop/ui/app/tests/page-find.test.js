@@ -107,6 +107,8 @@ test("navigation clears only its page and retires searches waiting on the native
 });
 
 test("a missed clear reply releases the latest search and an unconfirmed clear can be retried", async (context) => {
+    const { ShellChannel, ShellRequest } = await server.ssrLoadModule("@crest/core-client");
+    const disconnected = new ShellChannel({});
     const deadline = new AbortController();
     const requests = [];
     let clears = 0;
@@ -120,7 +122,7 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
                 clearSignal = signal;
                 await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
             }
-            if (clears === 2) throw new Error("Shell disconnected");
+            if (clears === 2) return disconnected.callOne(ShellRequest.request, "", signal);
             return true;
         },
         async query({ matches, activeMatch }) {
@@ -160,4 +162,12 @@ test("a missed clear reply releases the latest search and an unconfirmed clear c
     assert.equal(clears, 3);
     page.dismiss();
     assert.equal(clears, 3);
+
+    // The retry reached Chromium and reports its clear. The disconnected send never did.
+    page.finished({ pageId: "page", matches: 0, activeMatch: 0 });
+    page.present();
+    page.search("still absent");
+    page.finished({ pageId: "page", matches: 0, activeMatch: 0 });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(page.reading.status, FindBarStatus.noMatch);
 });

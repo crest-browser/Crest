@@ -21,6 +21,7 @@ export * from "./ShellPageMenuRole";
 export * from "./ShellPageMenuRowKind";
 export * from "./ShellPasswordAction";
 export * from "./ShellRequest";
+export * from "./ShellRequestNotSent";
 export * from "./ShellTransport";
 export * from "./ShellUpdateFailure";
 export * from "./ShellUpdateOutcome";

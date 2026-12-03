@@ -6,7 +6,7 @@ import {
     FindInPage,
     type PageLiveState,
 } from "@crest/contracts";
-import { CoreRejection, type CrestCore } from "@crest/core-client";
+import { CoreRejection, type CrestCore, ShellRequestNotSent } from "@crest/core-client";
 
 // #region Types
 
@@ -165,9 +165,9 @@ export class PageFindSession {
                 FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }),
                 signal,
             );
-        } catch {
-            // The shell can disconnect or miss a reply while the page navigates.
-            return null;
+        } catch (error) {
+            // Only a request handed to the browser can still produce a late result.
+            return error instanceof ShellRequestNotSent ? false : null;
         }
     }
 

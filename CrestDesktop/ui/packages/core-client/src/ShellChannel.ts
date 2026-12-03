@@ -13,6 +13,7 @@ import type {
 } from "./ShellModels";
 import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
+import { ShellRequestNotSent } from "./ShellRequestNotSent";
 
 // #region Types
 
@@ -175,7 +176,7 @@ export class ShellChannel {
         const chrome = this.host.chrome;
         const send = chrome?.send;
         if (!chrome || typeof send !== "function") {
-            return Promise.reject(new Error(`Crest's Chromium shell bridge is unavailable for ${request.name}.`));
+            return Promise.reject(new ShellRequestNotSent(request));
         }
         return new Promise<CoreReply>((resolve, reject) => {
             signal?.throwIfAborted();
@@ -193,7 +194,7 @@ export class ShellChannel {
             } catch (error) {
                 this.pending.delete(id);
                 signal?.removeEventListener("abort", abort);
-                reject(error);
+                reject(new ShellRequestNotSent(request, error));
             }
         });
     }
