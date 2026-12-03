@@ -26,19 +26,36 @@ struct BrowserSettingsTarget: Hashable, Sendable {
 
     let section: SettingsSection?
     let item: SettingsItem?
+    /// The page the link named, where another page draws it, as Appearance
+    /// draws More Customization; nil for the page shown.
+    let page: SettingsDestination?
+
+    // MARK: - Initializers
+
+    init(section: SettingsSection?, item: SettingsItem?, page: SettingsDestination? = nil) {
+        self.section = section
+        self.item = item
+        self.page = page
+    }
 
     // MARK: - Static Actions
 
     /// The page `link` opens, More Customization's being Appearance, which
-    /// draws it, and the section or row it scrolls to; nil where `state`
-    /// doesn't offer the page.
+    /// draws it, and the section or row it scrolls to, which for More
+    /// Customization alone is its header; nil where `state` doesn't offer
+    /// the page.
     @MainActor
     static func opening(
         _ link: SettingsLink, in state: CoreState
     ) -> (destination: SettingsDestination, target: BrowserSettingsTarget?)? {
-        let destination = link.destination == .moreCustomization ? .lookAndFeel : link.destination
+        let isMore = link.destination == .moreCustomization
+        let destination = isMore ? .lookAndFeel : link.destination
         guard let destination, destination.isProvided(in: state) else { return nil }
-        return (destination, BrowserSettingsTarget(section: link.section, item: link.item))
+        let section = link.section ?? (isMore ? .moreCustomization : nil)
+        return (
+            destination,
+            BrowserSettingsTarget(section: section, item: link.item, page: isMore ? link.destination : nil)
+        )
     }
 }
 
@@ -48,7 +65,9 @@ struct BrowserSettingsTargetScroll: ViewModifier {
     // MARK: - Variables
 
     let section: SettingsSection
-    let rows: [SettingsItem]
+    /// The rows this drawing gives an anchor, or nil where it draws its rows
+    /// itself, without one, and a link to any of them scrolls to the section.
+    let rows: [SettingsItem]?
     /// Whether this drawing of the section answers `target`, where a page
     /// draws one section more than once.
     let claims: (BrowserSettingsTarget) -> Bool
@@ -72,7 +91,7 @@ struct BrowserSettingsTargetScroll: ViewModifier {
                     await Task.yield()
                     guard !Task.isCancelled, requested.target == target else { return }
                     // A row the section doesn't hold opens the page at its top.
-                    guard let item = target.item else {
+                    guard let item = target.item, let rows else {
                         proxy.scrollTo(anchor, anchor: .top)
                         return requested.clear()
                     }
@@ -251,7 +270,7 @@ extension View {
     /// `isHidden` marks the one among the page's hidden sections.
     func browserSettingsTargetScroll(
         _ section: SettingsSection,
-        rows: [SettingsItem],
+        rows: [SettingsItem]?,
         claims: ((BrowserSettingsTarget) -> Bool)? = nil,
         isHidden: Bool = false
     ) -> some View {

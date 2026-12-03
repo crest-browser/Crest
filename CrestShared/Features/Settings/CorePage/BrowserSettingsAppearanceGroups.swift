@@ -12,6 +12,7 @@ struct BrowserSettingsAppearanceGroups: View {
 
     @State private var primary: BrowserSettingsPagePresenter
     @State private var more: BrowserSettingsPagePresenter
+    private let requested = BrowserSettingsRequestedTarget()
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserTabPreviewHosting) private var previewHosting
 
@@ -58,11 +59,17 @@ struct BrowserSettingsAppearanceGroups: View {
     private var groups: some View {
         ForEach(primarySections, id: \.section) { section in
             if section.section == .moreCustomization {
+                // A link to the header, or to More Customization itself,
+                // scrolls to it and opens what it discloses.
                 BrowserMoreCustomizationHeader(isExpanded: $showsMore)
+                    .browserSettingsTargetScroll(.moreCustomization, rows: [])
+                    .onChange(of: requested.target, initial: true) { _, target in
+                        if target?.section == .moreCustomization { showsMore = true }
+                    }
             } else {
                 primaryGroup(section)
                     .browserSettingsTargetScroll(
-                        section.section, rows: section.rows.map(\.item),
+                        section.section, rows: drawsCoreRows(section.section) ? section.rows.map(\.item) : nil,
                         claims: { $0.section == section.section && owner(of: $0) === primary }
                     )
             }
@@ -116,11 +123,21 @@ struct BrowserSettingsAppearanceGroups: View {
         }
     }
 
+    /// Whether `primaryGroup` draws `section`'s rows from the core, each with
+    /// the anchor and Copy Link a link's row needs, rather than its own; a
+    /// link reaches the rows a section draws itself only as far as their
+    /// section.
+    private func drawsCoreRows(_ section: SettingsSection) -> Bool {
+        ![.addressBar, .spaceIcons, .appIcon].contains(section)
+    }
+
     /// Which of the two pages answers `target`, since several sections
     /// appear on both: the one whose section holds the target's row, else
-    /// the first that draws the section.
+    /// the page the link named, else the first that draws the section.
     private func owner(of target: BrowserSettingsTarget) -> BrowserSettingsPagePresenter? {
-        let pages = [(primary, primarySections), (more, more.content?.sections ?? [])]
+        let primaryPage = (primary, primarySections)
+        let morePage = (more, more.content?.sections ?? [])
+        let pages = target.page == .moreCustomization ? [morePage, primaryPage] : [primaryPage, morePage]
         let holders = pages.compactMap { presenter, sections in
             sections.first { $0.section == target.section }.map { (presenter, $0) }
         }
