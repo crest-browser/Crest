@@ -1150,6 +1150,12 @@ button {
     isolation: isolate;
 }
 
+/* Site Controls can extend past the card and over its resize grip. */
+.sidebar-slot.floating:has(.site-control-panel) {
+    z-index: 6;
+    overflow: visible;
+}
+
 .sidebar-card-dressing,
 .sidebar-card-border {
     position: absolute;
