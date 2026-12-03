@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "palette-oversized-clipboard",
+    "development": "windows-development-vault-http-authentication",
     "nightly": "windows-protected-web-inspector"
   }
 }
