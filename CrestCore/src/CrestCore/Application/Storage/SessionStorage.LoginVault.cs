@@ -40,13 +40,16 @@ internal sealed partial class SessionStorage {
     /// only after vault maintenance succeeds.
     private void WriteVaultDeletionReceipts(SessionState session, List<(string Part, byte[] Data)> puts, List<string> removals) {
         if (hostedVault is not { } vault) return;
-        foreach (var deletion in session.SpaceDeletions) {
-            if (writtenSession?.PendingDeletion(deletion.SpaceId)?.Id == deletion.Id) continue;
-            var successorProfile = deletion.SuccessorId is { } successor ? session.Space(successor)?.ProfileId : null;
-            if (deletion.SuccessorId.HasValue != successorProfile.HasValue || vault.DeletionVaultId() is not { } vaultId) continue;
-            var receipt = new VaultDeletionReceipt(deletion.Id, vaultId, deletion.SpaceId, deletion.ProfileId,
-                deletion.SuccessorId, successorProfile);
-            AddIfChanged(puts, new StoragePart(receipt.Part), receipt.Encode());
+        var begun = session.SpaceDeletions.Where(deletion => writtenSession?.PendingDeletion(deletion.SpaceId)?.Id != deletion.Id).ToArray();
+        if (begun.Length > 0 && vault.DeletionVaultId() is { } identity) {
+            foreach (var deletion in begun) {
+                var successorProfile = deletion.SuccessorId is { } successor ? session.Space(successor)?.ProfileId : null;
+                if (deletion.SuccessorId.HasValue != successorProfile.HasValue)
+                    throw new StorageException(StorageFailure.Damaged, "The credential vault's successor profile could not be verified.");
+                var receipt = new VaultDeletionReceipt(deletion.Id, identity, deletion.SpaceId, deletion.ProfileId,
+                    deletion.SuccessorId, successorProfile);
+                AddIfChanged(puts, new StoragePart(receipt.Part), receipt.Encode());
+            }
         }
 
         if (writtenSession is null || completedVaultDeletions.IsEmpty) return;

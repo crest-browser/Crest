@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 
+using CrestCore.Contracts;
+
 namespace CrestCore.Application;
 
 internal sealed partial class LoginVault {
@@ -11,14 +13,21 @@ internal sealed partial class LoginVault {
 
     #region Actions - Space deletion
 
+    /// An absent or empty vault owes no receipt. An existing vault whose
+    /// identity cannot be read must keep the deletion from being accepted.
     internal Guid? DeletionVaultId() {
         Guid? id = null;
-        var status = AccessDatabase(create: false, ifMissing: LoginVaultStatus.Unavailable, default, database => {
-            if (database.ReadUserVersion() != FileVersion) return LoginVaultStatus.Unavailable;
+        var status = AccessDatabase(create: false, ifMissing: LoginVaultStatus.Success, default, database => {
+            int version = database.ReadUserVersion();
+            if (version == 0 && database.IsEmptyVaultFile()) return LoginVaultStatus.Success;
+            if (version != FileVersion) return LoginVaultStatus.Unavailable;
             id = database.ReadLoginVaultId();
-            return LoginVaultStatus.Success;
+            return id is { } vault && vault != Guid.Empty ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord;
         });
-        return status == LoginVaultStatus.Success && id != Guid.Empty ? id : null;
+        if (status != LoginVaultStatus.Success)
+            throw new StorageException(status == LoginVaultStatus.BadRecord ? StorageFailure.Damaged : StorageFailure.Unavailable,
+                "The credential vault's identity could not be verified.");
+        return id;
     }
 
     /// The caller has accepted the Space deletion and supplies its recorded successor.
