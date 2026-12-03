@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f);
+export const fingerprint = Uint8Array.of(0x1e, 0x72, 0x81, 0x0c, 0xb7, 0xe6, 0xbb, 0x69, 0x94, 0x1f, 0xa8, 0x51, 0xf2, 0x35, 0x6a, 0x38, 0xe6, 0x95, 0x8b, 0x30, 0x00, 0xa3, 0xc2, 0x7b, 0x75, 0xb2, 0x0a, 0xbd, 0xbe, 0x41, 0x7b, 0xd5);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -18764,6 +18764,8 @@ export interface MoveSplitMember {
     readonly spaceId: string;
     readonly tabId: string;
     readonly index: number;
+    readonly expectedGroupId: string | null;
+    readonly expectedMembers: readonly string[] | null;
 }
 export function MoveSplitMember(fields: Omit<MoveSplitMember, "$kind">): MoveSplitMember {
     return { $kind: "MoveSplitMember", ...fields };
@@ -26619,6 +26621,15 @@ export function WindowBroughtForward(fields: Omit<WindowBroughtForward, "$kind">
     return { $kind: "WindowBroughtForward", ...fields };
 }
 
+export interface WindowCatchUp {
+    readonly $kind: "WindowCatchUp";
+    readonly workspaceId: string;
+    readonly windowId: string;
+}
+export function WindowCatchUp(fields: Omit<WindowCatchUp, "$kind">): WindowCatchUp {
+    return { $kind: "WindowCatchUp", ...fields };
+}
+
 export interface WindowChanged {
     readonly $kind: "WindowChanged";
     readonly window: WindowState;
@@ -28484,6 +28495,7 @@ export type Query =
     | WearHouseCrest
     | WebsiteDataMenu
     | WebsiteDataRemoval
+    | WindowCatchUp
     | WindowCloseQuits
     | WindowPromptQueue
     | WindowToReopen
@@ -28700,6 +28712,7 @@ export interface QueryAnswers {
     WearHouseCrest: NormalizedBranding;
     WebsiteDataMenu: MenuAnswer;
     WebsiteDataRemoval: SettingsConfirmedCommit;
+    WindowCatchUp: CaughtUp;
     WindowCloseQuits: boolean;
     WindowPromptQueue: WindowPromptAnswer;
     WindowToReopen: ReopenedWindow;
@@ -28920,6 +28933,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     WearHouseCrest: noQueryRefreshChanges,
     WebsiteDataMenu: null,
     WebsiteDataRemoval: Object.freeze({ SpaceSettingsChanged: true, SpacesChanged: true, WorkspaceChanged: true }),
+    WindowCatchUp: null,
     WindowCloseQuits: null,
     WindowPromptQueue: Object.freeze({ AuthenticationAsked: true, ClosePageAsked: true, CloseReady: true, DownloadApprovalAsked: true, DownloadDestinationAsked: true, DownloadPreferencesChanged: true, ExtensionInstallChanged: true, InstalledExtensionsChanged: true, PageChanged: true, PermissionAsked: true, PromptSettled: true, ScriptDialogAsked: true, SpaceLockChanged: true, SpaceSettingsChanged: true, SpacesChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
     WindowToReopen: null,
@@ -32276,11 +32290,12 @@ export function readQuery(reader: WireReader): Query {
         case 206: return readWearHouseCrest(reader);
         case 207: return readWebsiteDataMenu(reader);
         case 208: return readWebsiteDataRemoval(reader);
-        case 209: return readWindowCloseQuits(reader);
-        case 210: return readWindowPromptQueue(reader);
-        case 211: return readWindowToReopen(reader);
-        case 212: return readWorkspaceAllowsProtectedExport(reader);
-        case 213: return readWriteCodeSetup(reader);
+        case 209: return readWindowCatchUp(reader);
+        case 210: return readWindowCloseQuits(reader);
+        case 211: return readWindowPromptQueue(reader);
+        case 212: return readWindowToReopen(reader);
+        case 213: return readWorkspaceAllowsProtectedExport(reader);
+        case 214: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -32496,11 +32511,12 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "WearHouseCrest": writer.writeTag(206); writeWearHouseCrest(writer, value); break;
         case "WebsiteDataMenu": writer.writeTag(207); writeWebsiteDataMenu(writer, value); break;
         case "WebsiteDataRemoval": writer.writeTag(208); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(209); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(210); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(211); writeWindowToReopen(writer, value); break;
-        case "WorkspaceAllowsProtectedExport": writer.writeTag(212); writeWorkspaceAllowsProtectedExport(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(213); writeWriteCodeSetup(writer, value); break;
+        case "WindowCatchUp": writer.writeTag(209); writeWindowCatchUp(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(210); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(211); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(212); writeWindowToReopen(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(213); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(214); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32717,6 +32733,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "WearHouseCrest": return (readNormalizedBranding(reader)) as unknown as AnswerOfQuery<Q>;
         case "WebsiteDataMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WebsiteDataRemoval": return (readSettingsConfirmedCommit(reader)) as unknown as AnswerOfQuery<Q>;
+        case "WindowCatchUp": return (readCaughtUp(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowCloseQuits": return (reader.readBool()) as unknown as AnswerOfQuery<Q>;
         case "WindowPromptQueue": return (readWindowPromptAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowToReopen": return (readReopenedWindow(reader)) as unknown as AnswerOfQuery<Q>;
@@ -33698,6 +33715,9 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "WebsiteDataRemoval": {
             throw new Error("WebsiteDataRemoval answer is receive-only and cannot be written.");
+        }
+        case "WindowCatchUp": {
+            throw new Error("WindowCatchUp answer is receive-only and cannot be written.");
         }
         case "WindowCloseQuits": {
             const answer = value as QueryAnswers["WindowCloseQuits"];
@@ -46162,13 +46182,30 @@ export function readMoveSplitMember(reader: WireReader): MoveSplitMember {
     const spaceId = reader.readGuid();
     const tabId = reader.readGuid();
     const index = reader.readInt32();
-    return { $kind: "MoveSplitMember", workspaceId, spaceId, tabId, index };
+    const expectedGroupId = (reader.readPresence() ? reader.readGuid() : null);
+    const expectedMembers = (reader.readPresence() ? reader.readList(() => reader.readGuid()) : null);
+    return { $kind: "MoveSplitMember", workspaceId, spaceId, tabId, index, expectedGroupId, expectedMembers };
 }
 export function writeMoveSplitMember(writer: WireWriter, value: MoveSplitMember): void {
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.tabId);
     writer.writeInt32(value.index);
+    if (value.expectedGroupId !== null && value.expectedGroupId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.expectedGroupId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.expectedMembers !== null && value.expectedMembers !== undefined) {
+        writer.writePresence(true);
+        writer.writeCount(value.expectedMembers.length);
+        for (const expectedMembersValueItem of value.expectedMembers) {
+            writer.writeGuid(expectedMembersValueItem);
+        }
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readMoveTab(reader: WireReader): MoveTab {
@@ -58048,6 +58085,16 @@ export function readWindowBroughtForward(reader: WireReader): WindowBroughtForwa
     return { $kind: "WindowBroughtForward", windowId };
 }
 export function writeWindowBroughtForward(writer: WireWriter, value: WindowBroughtForward): void {
+    writer.writeGuid(value.windowId);
+}
+
+export function readWindowCatchUp(reader: WireReader): WindowCatchUp {
+    const workspaceId = reader.readGuid();
+    const windowId = reader.readGuid();
+    return { $kind: "WindowCatchUp", workspaceId, windowId };
+}
+export function writeWindowCatchUp(writer: WireWriter, value: WindowCatchUp): void {
+    writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.windowId);
 }
 

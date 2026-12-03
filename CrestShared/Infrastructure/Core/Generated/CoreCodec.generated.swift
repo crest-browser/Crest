@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f
+        0x1e, 0x72, 0x81, 0x0c, 0xb7, 0xe6, 0xbb, 0x69, 0x94, 0x1f, 0xa8, 0x51, 0xf2, 0x35, 0x6a, 0x38, 0xe6, 0x95, 0x8b, 0x30, 0x00, 0xa3, 0xc2, 0x7b, 0x75, 0xb2, 0x0a, 0xbd, 0xbe, 0x41, 0x7b, 0xd5
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -598,11 +598,12 @@ enum CoreCodec {
         case 206: return try WearHouseCrest(from: &reader)
         case 207: return try WebsiteDataMenu(from: &reader)
         case 208: return try WebsiteDataRemoval(from: &reader)
-        case 209: return try WindowCloseQuits(from: &reader)
-        case 210: return try WindowPromptQueue(from: &reader)
-        case 211: return try WindowToReopen(from: &reader)
-        case 212: return try WorkspaceAllowsProtectedExport(from: &reader)
-        case 213: return try WriteCodeSetup(from: &reader)
+        case 209: return try WindowCatchUp(from: &reader)
+        case 210: return try WindowCloseQuits(from: &reader)
+        case 211: return try WindowPromptQueue(from: &reader)
+        case 212: return try WindowToReopen(from: &reader)
+        case 213: return try WorkspaceAllowsProtectedExport(from: &reader)
+        case 214: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -21184,7 +21185,27 @@ extension MoveSplitMember {
         let spaceID = try reader.readUUID()
         let tabID = try reader.readUUID()
         let index = try reader.readInt()
-        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, index: index)
+        let expectedGroupID: UUID?
+        if try reader.readPresence() {
+            let expectedGroupIDValue = try reader.readUUID()
+            expectedGroupID = expectedGroupIDValue
+        } else {
+            expectedGroupID = nil
+        }
+        let expectedMembers: [UUID]?
+        if try reader.readPresence() {
+            let expectedMembersValueCount = try reader.readCount()
+            var expectedMembersValue: [UUID] = []
+            expectedMembersValue.reserveCapacity(expectedMembersValueCount)
+            for _ in 0..<expectedMembersValueCount {
+                let expectedMembersValueElement = try reader.readUUID()
+                expectedMembersValue.append(expectedMembersValueElement)
+            }
+            expectedMembers = expectedMembersValue
+        } else {
+            expectedMembers = nil
+        }
+        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, index: index, expectedGroupID: expectedGroupID, expectedMembers: expectedMembers)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -21192,6 +21213,21 @@ extension MoveSplitMember {
         writer.writeUUID(spaceID)
         writer.writeUUID(tabID)
         writer.writeInt(index)
+        if let present0 = expectedGroupID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = expectedMembers {
+            writer.writePresence(true)
+            writer.writeCount(present0.count)
+            for element1 in present0 {
+                writer.writeUUID(element1)
+            }
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeIntent(into writer: inout WireWriter) {
@@ -41391,6 +41427,29 @@ extension WindowBroughtForward {
     }
 }
 
+extension WindowCatchUp {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let windowID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, windowID: windowID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(windowID)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(209)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> CaughtUp {
+        let answer = try CaughtUp(from: &reader)
+        return answer
+    }
+}
+
 extension WindowChanged {
     init(from reader: inout WireReader) throws(WireError) {
         let window = try WindowState(from: &reader)
@@ -41413,7 +41472,7 @@ extension WindowCloseQuits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(209)
+        writer.writeTag(210)
         encode(into: &writer)
     }
 
@@ -41513,7 +41572,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(210)
+        writer.writeTag(211)
         encode(into: &writer)
     }
 
@@ -41622,7 +41681,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(211)
+        writer.writeTag(212)
         encode(into: &writer)
     }
 
@@ -41643,7 +41702,7 @@ extension WorkspaceAllowsProtectedExport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(212)
+        writer.writeTag(213)
         encode(into: &writer)
     }
 
@@ -41738,7 +41797,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(213)
+        writer.writeTag(214)
         encode(into: &writer)
     }
 

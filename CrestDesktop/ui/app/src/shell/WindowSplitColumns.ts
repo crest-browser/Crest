@@ -1,4 +1,4 @@
-import { MoveSplitMember, ResizeSplitColumns } from "@crest/contracts";
+import { MoveSplitMember, ResizeSplitColumns, WindowCatchUp } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -54,9 +54,31 @@ export class WindowSplitColumns {
         // Release the drag even if the window misses the core's reply.
         const signal = AbortSignal.timeout(5000);
         try {
-            await core.send(MoveSplitMember({ workspaceId, spaceId, tabId, index }), signal);
+            await core.send(
+                MoveSplitMember({
+                    workspaceId,
+                    spaceId,
+                    tabId,
+                    index,
+                    expectedGroupId: cards.groupId,
+                    expectedMembers: cards.tabIds,
+                }),
+                signal,
+            );
         } catch (error) {
             if (!signal.aborted && !(error instanceof CoreRejection)) throw error;
+            void this.catchUp();
+        }
+    }
+
+    private async catchUp(): Promise<void> {
+        const { core, windowId, workspaceId } = this.session;
+        const signal = AbortSignal.timeout(5000);
+        try {
+            const { changes } = await core.query(WindowCatchUp({ windowId, workspaceId }), signal);
+            if (core.state.windows.get(windowId)?.workspaceId === workspaceId) core.state.apply(changes);
+        } catch (error) {
+            if (!signal.aborted && !(error instanceof CoreRejection)) globalThis.reportError(error);
         }
     }
 

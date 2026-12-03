@@ -8848,6 +8848,8 @@ struct MoveSplitMember: Intent, SessionIntent, Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let index: Int
+    let expectedGroupID: UUID?
+    let expectedMembers: [UUID]?
 }
 
 struct MoveTab: Intent, SessionIntent, Equatable, Sendable {
@@ -14431,6 +14433,13 @@ struct WellFillEdit: Equatable, Sendable {
 }
 
 struct WindowBroughtForward: CoreChange, Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct WindowCatchUp: Query, Equatable, Sendable {
+    typealias Answer = CaughtUp
+
+    let workspaceID: UUID
     let windowID: UUID
 }
 

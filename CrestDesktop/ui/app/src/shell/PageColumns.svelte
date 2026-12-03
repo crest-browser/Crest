@@ -212,10 +212,4 @@
     .split-card-dragging > :global(.split-card-carried) {
         z-index: 3;
     }
-
-    @media (prefers-reduced-motion: no-preference) {
-        .split-card-dragging > :global(.page-column[data-tab-id]:not(.split-card-carried)) {
-            transition: translate var(--crest-collection-motion);
-        }
-    }
 </style>

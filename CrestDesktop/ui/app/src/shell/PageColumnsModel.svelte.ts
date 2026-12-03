@@ -56,7 +56,7 @@ export class PageColumnsModel {
     private readonly translations = new Map<HTMLElement, SpringAnimation>();
     private drawnMembers: readonly string[];
     private drawnPlaceholder: number | null;
-    private carried = false;
+    private drawnGap: number | null = null;
     private settlesCarry = false;
     private snapsLayout = false;
     private measured = $state(0);
@@ -237,7 +237,7 @@ export class PageColumnsModel {
             this.draft.committingPointer ||
             this.source.extensionPanels?.width.active === true;
         const pointerHeld = this.held;
-        const carrying = this.reorder.active;
+        const gap = this.reorder.gapIndex;
         const snapping = CardSnapHold.shared.isSnapping;
         const { settles } = this.identity;
         const snaps = dragging || pointerHeld || snapping;
@@ -248,15 +248,15 @@ export class PageColumnsModel {
             const membersChanged =
                 this.drawnMembers !== members && !SplitColumnLayout.sameMembers(this.drawnMembers, members);
             const placeholderChanged = this.drawnPlaceholder !== aimed;
-            const landed = this.carried && !carrying;
-            this.carried = carrying;
-            this.settlesCarry = landed;
+            const gapMoved = this.drawnGap !== null && this.drawnGap !== gap;
+            this.settlesCarry = gapMoved && gap === null;
+            this.drawnGap = gap;
             this.drawnMembers = members;
             this.drawnPlaceholder = aimed;
-            this.transition = landed
+            this.transition = gapMoved
                 ? tokens.collection
                 : this.chooseTransition(dragging, membersChanged, settles, placeholderChanged, pointerHeld || snapping);
-            this.snapsLayout = snaps && !membersChanged && !placeholderChanged && !landed;
+            this.snapsLayout = snaps && !membersChanged && !placeholderChanged && !gapMoved;
             if (!this.snapsLayout) {
                 this.motion.measure(this.row);
                 this.centers.clear();
@@ -293,7 +293,7 @@ export class PageColumnsModel {
             const velocity = prior?.sample()?.velocity;
             prior?.cancel();
             this.translations.delete(column);
-            if (!column.isConnected || column.inert) continue;
+            if (!column.isConnected || column.inert || column.classList.contains("split-card-carried")) continue;
             const after = column.getBoundingClientRect();
             const dx = before.left + before.width / 2 - (after.left + after.width / 2);
             const dy = this.settlesCarry ? before.top - after.top : 0;

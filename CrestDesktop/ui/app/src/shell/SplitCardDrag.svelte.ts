@@ -57,6 +57,11 @@ export class SplitCardDrag {
         return this.press !== null;
     }
 
+    /** The slot the neighbours are making room for during this drag. */
+    public get gapIndex(): number | null {
+        return this.active ? this.index : null;
+    }
+
     // #endregion
 
     // #region Constructors
