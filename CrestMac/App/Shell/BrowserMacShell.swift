@@ -275,7 +275,7 @@ final class BrowserMacShell {
     /// or, when that is nil or names a Quick Window, in the browser window the
     /// person used. It never opens a window: with none open, nothing opens.
     /// A link without a page, or with one this Mac doesn't offer, opens
-    /// Settings where it was.
+    /// Settings on General.
     private func openSettingsLink(_ link: SettingsLink, in windowID: UUID?) {
         guard let running, !running.quit.isQuitting else { return }
         let application = running.application

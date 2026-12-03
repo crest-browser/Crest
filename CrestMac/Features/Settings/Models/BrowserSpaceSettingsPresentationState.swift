@@ -44,10 +44,10 @@ final class BrowserSpaceSettingsPresentationState {
     }
 
     /// Presents the page `link` names, scrolled to its section or row. A link
-    /// without a page, or with one `state` doesn't offer, presents nothing,
-    /// so Settings opens where it was.
+    /// without a page, or with one `state` doesn't offer, presents Settings'
+    /// default page, General, at its top.
     func present(_ link: SettingsLink, offeredIn state: CoreState, assignment: BrowserSpaceRuntimeAssignment) {
-        guard let opening = BrowserSettingsTarget.opening(link, in: state) else { return }
+        let opening = BrowserSettingsTarget.opening(link, in: state) ?? (.general, .top)
         present(opening.destination, target: opening.target, assignment: assignment)
     }
 

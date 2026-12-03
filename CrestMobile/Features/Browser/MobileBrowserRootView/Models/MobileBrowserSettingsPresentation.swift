@@ -45,11 +45,11 @@ final class MobileBrowserSettingsPresentation {
     /// its engines offer.
     func open(_ link: SettingsLink) {
         open()
-        guard let opening = BrowserSettingsTarget.opening(link, in: browser.core.state),
-            showsSheet || browser.shownTab?.nativeTabContent == .settings
-        else { return }
-        state.path = [opening.destination]
-        state.target = opening.target
+        guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
+        let opening = BrowserSettingsTarget.opening(link, in: browser.core.state)
+        let fresh = MobileBrowserSettingsState()
+        state.path = opening.map { [$0.destination] } ?? fresh.path
+        state.target = opening?.target ?? fresh.target
     }
 
     @discardableResult

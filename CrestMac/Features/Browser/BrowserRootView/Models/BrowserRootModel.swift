@@ -657,7 +657,7 @@ extension BrowserRootModel {
 
     /// Opens Settings at the page, section and row `link` names, which
     /// `settings` presents; a link without a page, or with one this window
-    /// doesn't offer, opens Settings where it was.
+    /// doesn't offer, opens Settings on General.
     func openPaletteSettings(_ link: SettingsLink, in settings: BrowserSpaceSettingsPresentationState?) -> Bool {
         guard let space = browser.shownSpace else { return false }
         settings?.present(link, offeredIn: browser.core.state, assignment: BrowserSpaceRuntimeAssignment(space: space))
