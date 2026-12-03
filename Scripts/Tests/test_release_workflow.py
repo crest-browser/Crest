@@ -332,13 +332,13 @@ class ReleasePreflightTests(unittest.TestCase):
         self.assertEqual(stable.returncode, 0, stable.stderr)
         self.assertEqual(outputs["release_tag"], "v0.5.26")
 
-    def test_interrupted_publications_cannot_reuse_another_runs_release_tag(self) -> None:
+    def test_interrupted_publications_cannot_reuse_another_runs_sparkle_build(self) -> None:
         self.publish_appcast("nightly", self.previous_commit, "nightly-build", build=1070)
         tags = set()
-        for run in ("61", "62"):
+        for run, build in (("61", "1071"), ("62", "1072")):
             result, outputs = self.preflight(GITHUB_RUN_NUMBER=run)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(outputs["build_number"], "1071")
+            self.assertEqual(outputs["build_number"], build)
             tags.add(outputs["release_tag"])
         self.assertEqual(len(tags), 2)
 
@@ -436,19 +436,56 @@ class ReleasePreflightTests(unittest.TestCase):
                 )
                 self.assertEqual(result.strip(), expected)
 
+    def test_experimental_failed_job_skips_a_newer_webkit_feed_and_repairs_a_matching_peer(self):
+        scripts = self.repository / "Scripts"
+        scripts.unlink()
+        scripts.mkdir()
+        for name in ("crest_version.py", "release_appcasts.py"):
+            shutil.copyfile(REPOSITORY_ROOT / "Scripts" / name, scripts / name)
+        self.git("add", "Scripts")
+        self.git("commit", "-m", "Release workflow policy")
+        workflow_sha = self.git("rev-parse", "HEAD")
+        tag = "experimental-0.5.26-preview-2026-09-03-1081-r81.1"
+        asset_base = f"Crest-0.5.26-experimental-2026-09-03-{self.current_commit[:7]}"
+        self.publish_appcast("experimental", self.current_commit, tag, build=1081, version="0.5.26")
+        gate = workflow_script("Check both Experimental feeds before building", EXPERIMENTAL_WORKFLOW)
+        environment = dict(GITHUB_WORKFLOW_SHA=workflow_sha, SOURCE_SHA=self.current_commit,
+                           RELEASE_BUILD_NUMBER="1081", RELEASE_MARKETING_VERSION="0.5.26",
+                           RELEASE_TAG=tag, RELEASE_ASSET_BASE=asset_base)
+        result, outputs = self.run_script(gate, **environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs, {"publish": "true", "repair": "true"})
+
+        self.git("checkout", "updates")
+        primary = self.repository / "appcast-experimental.xml"
+        webkit = self.repository / "appcast-experimental-webkit.xml"
+        webkit.write_text(primary.read_text().replace("1081", "1082"))
+        self.git("add", webkit.name)
+        self.git("commit", "-m", "Publish a newer Experimental build for WebKit")
+        self.git("checkout", "main")
+        result, outputs = self.run_script(gate, **environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs, {})
+
     def test_stable_retry_uses_the_public_installers_build_after_another_channel_advances(self):
         stable = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": "v0.5.26"}
         self.git("tag", "-a", "v0.5.26", "-m", "Stable")
+        self.publish_appcast("development", self.previous_commit, "development-old", build=1080)
         result, original = self.preflight(**stable)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.publish_appcast("development", self.current_commit, "development-new", build=1080, version="0.5.26")
         stable_releases = [[{"tag_name": tag, "draft": False, "prerelease": False}
                             for tag in ("v0.5.26", "v0.5.24")]]
+        stable_releases[0][0]["assets"] = [{"name": "Installer-Crest-0.5.26.dmg"}]
+        releases_response = json.dumps({"repos/crest-browser/Crest/releases?per_page=100": stable_releases})
+        result, nightly = self.preflight(GITHUB_RUN_NUMBER="62", TEST_GITHUB_RESPONSES=releases_response)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(nightly["build_number"], "1082")
+        self.publish_appcast("nightly", self.current_commit, nightly["release_tag"], build=1082, version="0.5.26")
         result, retry = self.preflight(
-            **stable, TEST_GITHUB_RESPONSES=json.dumps({"repos/crest-browser/Crest/releases?per_page=100": stable_releases}),
+            **stable, TEST_GITHUB_RESPONSES=releases_response,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((original["build_number"], retry["build_number"]), ("1061", "1081"))
+        self.assertEqual((original["build_number"], retry["build_number"]), ("1081", "1081"))
         self.assertEqual(retry["previous_commit"], self.previous_commit)
 
         asset_base = retry["asset_base"]
@@ -526,12 +563,14 @@ class ReleasePreflightTests(unittest.TestCase):
                 installer, = source.glob("*.dmg")
                 assert installer.read_bytes() == (pathlib.Path(os.environ["TEST_PUBLIC"]) / installer.name).read_bytes()
                 prefix = args[args.index("--download-url-prefix") + 1]
-                pathlib.Path(args[args.index("-o") + 1]).write_text(
-                    '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
-                    f'<channel><item><sparkle:version>{build}</sparkle:version>'
+                output = pathlib.Path(args[args.index("-o") + 1])
+                existing = (output.read_text() if output.exists() else
+                            '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
+                            '<channel></channel></rss>')
+                output.write_text(existing.replace('</channel>',
+                    f'<item><sparkle:version>{build}</sparkle:version>'
                     f'<sparkle:shortVersionString>0.5.26</sparkle:shortVersionString>'
-                    f'<enclosure url="{prefix}{installer.name}"/></item></channel></rss>'
-                )
+                    f'<enclosure url="{prefix}{installer.name}"/></item></channel>'))
                 """,
         }
         bins = self.root / "bin"
@@ -576,7 +615,7 @@ class ReleasePreflightTests(unittest.TestCase):
         plist.write_bytes(plistlib.dumps(info))
         result, outputs = self.run_script(recover, **environment)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(outputs, {"recovered": "true", "build_number": "1061", "publish": "true"})
+        self.assertEqual(outputs, {"recovered": "true", "build_number": "1081", "publish": "true"})
 
         (self.root / "crest-release/release-notes.md").write_text("Stable notes")
         feed_step = WORKFLOW.read_text().split("- name: Publish signed Sparkle appcast", 1)[1].split("run: |", 1)[0]
@@ -592,8 +631,10 @@ class ReleasePreflightTests(unittest.TestCase):
         self.git("fetch", "origin", "updates")
         for feed in ("appcast.xml", "appcast-webkit.xml"):
             appcast = self.git("show", f"FETCH_HEAD:{feed}")
-            self.assertIn("<sparkle:version>1061</sparkle:version>", appcast)
+            self.assertIn("<sparkle:version>1081</sparkle:version>", appcast)
             self.assertIn(f"/v0.5.26/{installer.name}", appcast)
+            if feed == "appcast.xml":
+                self.assertIn(f"/{nightly['release_tag']}/", appcast)
         self.assertEqual(installer.read_bytes(), b"immutable public installer")
         result, outputs = self.run_script(recover, **environment, TEST_RELEASE_MISSING="true")
         self.assertEqual(result.returncode, 0, result.stderr)

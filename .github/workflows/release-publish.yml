@@ -78,12 +78,6 @@ jobs:
           source_sha="$(git rev-parse HEAD)"
           short_sha="$(git rev-parse --short=7 "$source_sha")"
           retry_github git fetch origin updates
-          # Reruns and delayed runs must also outrank completed publications.
-          build_number="$(
-            python3 Scripts/next-release-build-number.py \
-              --git-ref FETCH_HEAD \
-              --minimum "$build_number"
-          )"
 
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             channel=stable
@@ -118,16 +112,10 @@ jobs:
               exit 1
             fi
             release_tag="$expected_tag"
-            release_title="Crest Stable ${marketing_version}"
             asset_base="Crest-${marketing_version}"
-          elif [[ "$channel" == "nightly" ]]; then
-            release_tag="nightly-${marketing_version}-${release_date}-${build_number}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            release_title="Crest Nightly ${marketing_version} · ${release_date} · Build ${build_number}"
-            asset_base="Crest-${marketing_version}-nightly-${release_date}-${short_sha}"
           else
-            release_tag="development-${marketing_version}-${release_date}-${build_number}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            release_title="Crest Development ${marketing_version} · ${release_date} · Build ${build_number}"
-            asset_base="Crest-${marketing_version}-development-${release_date}-${short_sha}"
+            release_tag="${channel}-${marketing_version}-${release_date}-{build}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+            asset_base="Crest-${marketing_version}-${channel}-${release_date}-${short_sha}"
           fi
 
           # Both decisions use one snapshot of the signed feeds. A release
@@ -190,7 +178,9 @@ jobs:
 
           release_note_marker=""
           if [[ "$mac" == "true" ]]; then
-            require_newer mac "$mac_feed"
+            # Stable recovery may need to record a legacy public installer's
+            # build even when the feeds have since moved beyond that release.
+            if [[ "$channel" != stable ]]; then require_newer mac "$mac_feed"; fi
             release_note_state_filename="release-note-publication.json"
             read_feed "$release_note_state_filename"
             release_note_marker="$(python3 Scripts/release_note_publication.py marker \
@@ -218,7 +208,20 @@ jobs:
           fi
 
           should_publish=false
-          if [[ "$mac" == "true" || "$windows" == "true" ]]; then should_publish=true; fi
+          if [[ "$mac" == "true" || "$windows" == "true" ]]; then
+            should_publish=true
+            releases_file="$RUNNER_TEMP/crest-public-releases.json"
+            retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
+            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" \
+              --minimum "$build_number" --reserve-for "$release_tag" --releases "$releases_file")"
+          else
+            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" --minimum "$build_number")"
+          fi
+          release_tag="${release_tag/\{build\}/$build_number}"
+          release_title="Crest ${channel^} ${marketing_version}"
+          if [[ "$channel" != stable ]]; then
+            release_title+=" · ${release_date} · Build ${build_number}"
+          fi
           printf '%s publication for %s: Mac=%s, Windows=%s\n' \
             "$channel" "$short_sha" "$mac" "$windows" >> "$GITHUB_STEP_SUMMARY"
 
@@ -288,10 +291,14 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin updates
-          if [[ "$RELEASE_CHANNEL" == stable ]]; then
-            tag="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
-              --channel stable --published-tag)"
-            if [[ "$tag" == "$RELEASE_TAG" ]]; then
+          expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
+          pending_feeds() {
+            python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+              --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" --build "$1"
+          }
+          if [[ "$RELEASE_BUILD_NUMBER" != 0 ]]; then
+            pending="$(pending_feeds "$RELEASE_BUILD_NUMBER")"
+            if [[ -z "$pending" ]]; then
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -301,16 +308,28 @@ jobs:
             --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
             --output "$RUNNER_TEMP/crest-release/publish")"
           if [[ -n "$recovered" ]]; then
-            # Rolling tags already encode the build. Stable tags name only the version.
-            if [[ "$RELEASE_CHANNEL" != stable ]]; then test "$recovered" = "$RELEASE_BUILD_NUMBER"; fi
+            if [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+              releases_file="$RUNNER_TEMP/crest-public-releases.json"
+              gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
+              python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum 1 \
+                --reserve-for "$RELEASE_TAG" --releases "$releases_file" --adopt "$recovered" >/dev/null
+              git fetch origin updates
+            else
+              test "$recovered" = "$RELEASE_BUILD_NUMBER"
+            fi
             echo "recovered=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+            echo "Could not recover the original Stable installer for $RELEASE_TAG." >&2
+            exit 1
           fi
           build_number="${recovered:-$RELEASE_BUILD_NUMBER}"
-          current="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
-            --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
-            --source-sha "$SOURCE_SHA" --build-number "$build_number")"
+          pending="$(pending_feeds "$build_number")"
+          if [[ -z "$recovered" && -n "$pending" && "$pending" != *$'\n'* ]]; then
+            echo "The original installer is required to repair $pending." >&2
+            exit 1
+          fi
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          echo "publish=$current" >> "$GITHUB_OUTPUT"
+          if [[ -n "$pending" ]]; then echo publish=true; else echo publish=false; fi >> "$GITHUB_OUTPUT"
 
       - name: Ensure build tools are available
         if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
@@ -660,7 +679,9 @@ jobs:
             appcast_filename=appcast.xml
             webkit_appcast_filename=appcast-webkit.xml
           fi
-          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
+          if [[ "$RELEASE_CHANNEL" == "stable" || "$RELEASE_CHANNEL" == "nightly" ]]; then
+            # Stable and Nightly share these feeds. Sparkle's retention limit
+            # applies to every channel in the file, including other channels.
             maximum_versions=0
           else
             maximum_versions=1
@@ -674,18 +695,25 @@ jobs:
             | shasum -a 256 -c -
           tar -xf "$sparkle_root/Sparkle-${sparkle_version}.tar.xz" -C "$sparkle_root"
 
-          retry_github git fetch origin updates
+          expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}"
+          check_feeds() {
+            GIT_DIR="$updates_checkout/.git" python3 Scripts/release_appcasts.py --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
+              --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" \
+              --url "$expected_url" --build "$RELEASE_BUILD_NUMBER" "$@"
+          }
           # Each composition reads its own signed feed. A WebKit-only copy of
           # Crest reads the -webkit feed, which offers the same Crest installer
           # so that copy updates into the dual-engine app.
           generate_feed() {
-            local appcast="$1" installer="$2" source="$3"
-            mkdir -p "$source"
-            if git cat-file -e "FETCH_HEAD:${appcast}" 2>/dev/null; then
-              git show "FETCH_HEAD:${appcast}" > "$source/${appcast}"
+            local appcast="$1" source="$2"
+            mkdir -p "$source" || return 1
+            if [[ -f "$updates_checkout/$appcast" ]]; then
+              cp "$updates_checkout/$appcast" "$source/$appcast" || return 1
+            else
+              rm -f "$source/$appcast" || return 1
             fi
-            cp "$release_root/publish/$installer" "$source/$installer"
-            cp "$release_root/release-notes.md" "$source/${installer%.dmg}.md"
+            cp "$release_root/publish/$installer_name" "$source/$installer_name" || return 1
+            cp "$release_root/release-notes.md" "$source/${installer_name%.dmg}.md" || return 1
             local -a appcast_arguments=(
               --ed-key-file -
               --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/"
@@ -699,15 +727,10 @@ jobs:
               appcast_arguments+=(--channel "$RELEASE_CHANNEL")
             fi
             print -r -- "$SPARKLE_EDDSA_PRIVATE_KEY" \
-              | "$sparkle_root/bin/generate_appcast" "${appcast_arguments[@]}" "$source"
-            local expected="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer}"
-            if ! grep -Fq "url=\"${expected}\"" "$source/${appcast}"; then
-              print -u2 "The generated ${appcast} does not point to its release asset."
-              exit 1
-            fi
+              | "$sparkle_root/bin/generate_appcast" "${appcast_arguments[@]}" "$source" || return 1
+            check_feeds --generated "$source/$appcast" || return 1
+            cp "$source/$appcast" "$updates_checkout/$appcast"
           }
-          generate_feed "$appcast_filename" "$installer_name" "$feed_source"
-          generate_feed "$webkit_appcast_filename" "$installer_name" "$feed_source-webkit"
 
           git -C "$updates_checkout" init --initial-branch=updates
           git -C "$updates_checkout" remote add origin \
@@ -721,17 +744,17 @@ jobs:
             "41898282+github-actions[bot]@users.noreply.github.com"
           publish() {
             retry_github git -C "$updates_checkout" fetch --depth=1 origin updates || return 1
-            git -C "$updates_checkout" checkout -B updates FETCH_HEAD || return 1
-            local feed current
-            for feed in "$appcast_filename" "$webkit_appcast_filename"; do
-              if [[ ! -f "$updates_checkout/$feed" ]]; then continue; fi
-              current="$(python3 Scripts/resolve-published-release.py --appcast "$updates_checkout/$feed" \
-                --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
-                --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")" || return 1
-              if [[ "$current" != true ]]; then return 0; fi
+            git -C "$updates_checkout" checkout --force -B updates FETCH_HEAD || return 1
+            local revision missing feed source
+            revision="$(git -C "$updates_checkout" rev-parse HEAD)" || return 1
+            # The publication clone owns the snapshot read by every check.
+            missing="$(check_feeds)" || return 1
+            if [[ -z "$missing" ]]; then return 0; fi
+            for feed in "${(@f)missing}"; do
+              source="$feed_source"
+              if [[ "$feed" == "$webkit_appcast_filename" ]]; then source="$feed_source-webkit"; fi
+              generate_feed "$feed" "$source" || return 1
             done
-            cp "$feed_source/$appcast_filename" "$updates_checkout/$appcast_filename" || return 1
-            cp "$feed_source-webkit/$webkit_appcast_filename" "$updates_checkout/$webkit_appcast_filename" || return 1
             printf '%s\n' \
               '# Crest software updates' \
               '' \
