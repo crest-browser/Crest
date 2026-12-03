@@ -79,9 +79,15 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     /// Binds a command move to the memory the host sends after executing it.
     internal PaletteCommandMove Command(PaletteRow row, RememberPalettePick? remember) => new(row.Command!, remember);
 
-    /// Opens the settings link the text spelled, else the page the catalog supplied.
-    internal PaletteSettingsMove Settings(PaletteRow row, RememberPalettePick? remember) =>
-        new(SettingsLink.Read(row.Address) ?? new(SettingsDestination.Named(row.SettingsPage), Section: null, Item: null), remember);
+    /// Opens the page the catalog supplied through the palette's presenter;
+    /// the settings link the text spelled is committed instead, so the core
+    /// hands it to the main window showing the palette's Space, from a
+    /// palette with no Settings of its own, such as a Quick Window's, alike.
+    /// A link typed out in full is not learned.
+    internal PaletteMove Settings(PaletteRow row, RememberPalettePick? remember) =>
+        row.Address is { } address
+            ? new PaletteCommitMove(Commit(new PaletteAddressTarget(address, HttpFallback: null), remember: null))
+            : new PaletteSettingsMove(new(SettingsDestination.Named(row.SettingsPage), Section: null, Item: null), remember);
 
     /// Offers the platform's Space transition with the commit it will send.
     internal PaletteSpaceMove Space(PaletteRow row, RememberPalettePick? remember) {
