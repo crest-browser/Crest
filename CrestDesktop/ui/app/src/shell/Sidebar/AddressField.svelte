@@ -7,6 +7,7 @@
     import ChromeButton from "../ChromeButton.svelte";
     import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
+    import { AddressFieldCopy } from "./AddressFieldCopy.svelte";
     import AddressSwap from "./AddressSwap.svelte";
     import type { AddressSiteSummary } from "./PageAddressModel.svelte";
 
@@ -63,13 +64,8 @@
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
     const readerState = $derived(reader?.state);
-    // The Mac keeps Copy URL visible at this width and reveals it in narrow fields on hover.
-    const copyUrlMinimumWidth = 200;
-    const touchPointer = "touch";
-    let width = $state(0);
-    let hovering = $state(false);
-    let focusWithin = $state(false);
-    const showsCopyUrl = $derived(!!copyUrl && (width >= copyUrlMinimumWidth || hovering || focusWithin));
+    const copy = new AddressFieldCopy();
+    const showsCopyUrl = $derived(!!copyUrl && copy.revealed);
 </script>
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
@@ -78,12 +74,11 @@
     class={`address-field${oneLine ? " one-line" : ""}`}
     data-address-space={space}
     style:--field-accent={accent}
-    bind:clientWidth={width}
-    onpointerenter={(event) => (hovering = event.pointerType !== touchPointer)}
-    onpointerleave={() => (hovering = false)}
-    onfocusin={() => (focusWithin = true)}
-    onfocusout={(event) =>
-        (focusWithin = event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))}
+    bind:clientWidth={copy.width}
+    onpointerenter={(event) => copy.pointerEntered(event)}
+    onpointerleave={() => copy.pointerLeft()}
+    onfocusin={() => copy.focusEntered()}
+    onfocusout={(event) => copy.focusLeft(event)}
 >
     <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>

@@ -119,7 +119,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
         return this.session.appearance.current.address.display;
     }
 
-    /** The loaded document's URL, including on an unfocused split card. */
+    /** The address this field shows, including a pending or failed navigation. */
     private get copyableUrl(): string | null {
         const page = this.source.page;
         if (
@@ -129,7 +129,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
         ) {
             return null;
         }
-        return page.live.url;
+        return this.address || null;
     }
 
     public get offersCopyUrl(): boolean {
