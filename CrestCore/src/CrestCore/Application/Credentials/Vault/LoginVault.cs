@@ -35,6 +35,13 @@ internal sealed partial class LoginVault {
 
     #endregion
 
+    #region Actions - Root
+
+    internal bool UsesRoot(string profileRoot) => Path.IsPathFullyQualified(profileRoot)
+        && string.Equals(path, Path.Combine(Path.GetFullPath(profileRoot), FileName), StringComparison.Ordinal);
+
+    #endregion
+
     #region Actions - Inventory
 
     internal LoginVaultInventory Inventory(IReadOnlyList<Guid> owners, CancellationToken cancellation = default) {
@@ -188,23 +195,27 @@ internal sealed partial class LoginVault {
 
     internal LoginVaultStatus Move(IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
         if (destination == Guid.Empty || !ValidSelection(revisions)) return LoginVaultStatus.BadRecord;
-        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default, (database, cipher) => {
-            var updates = new List<(LoginVaultRevision Version, byte[] Envelope)>();
-            foreach (var expected in revisions) {
-                if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
-                if (expected.Owner == destination) continue;
-                if (expected.Revision == long.MaxValue) return LoginVaultStatus.BadRecord;
-                var next = expected with { Owner = destination, Revision = expected.Revision + 1 };
-                var status = cipher.OpenLogin(row, (descriptor, password) => {
-                    updates.Add((next, cipher.SealLogin(next, descriptor, password)));
-                    return LoginVaultStatus.Success;
-                });
-                if (status != LoginVaultStatus.Success) return status;
-            }
-            if (!database.CanAddLogin(destination, updates.Count)) return LoginVaultStatus.Unavailable;
-            foreach (var (version, envelope) in updates) database.ReplaceLogin(version, envelope);
-            return LoginVaultStatus.Success;
-        });
+        return Access(write: true, create: false, ifMissing: LoginVaultStatus.StaleRevision, default,
+            (database, cipher) => Move(database, cipher, revisions, destination));
+    }
+
+    private static LoginVaultStatus Move(SqliteConnection database, LoginVaultCipher cipher,
+        IReadOnlyList<LoginVaultRevision> revisions, Guid destination) {
+        var updates = new List<(LoginVaultRevision Version, byte[] Envelope)>();
+        foreach (var expected in revisions) {
+            if (database.ReadLoginRow(expected.Id) is not { } row || row.Version != expected) return LoginVaultStatus.StaleRevision;
+            if (expected.Owner == destination) continue;
+            if (expected.Revision == long.MaxValue) return LoginVaultStatus.BadRecord;
+            var next = expected with { Owner = destination, Revision = expected.Revision + 1 };
+            var status = cipher.OpenLogin(row, (descriptor, password) => {
+                updates.Add((next, cipher.SealLogin(next, descriptor, password)));
+                return LoginVaultStatus.Success;
+            });
+            if (status != LoginVaultStatus.Success) return status;
+        }
+        if (!database.CanAddLogin(destination, updates.Count)) return LoginVaultStatus.Unavailable;
+        foreach (var (version, envelope) in updates) database.ReplaceLogin(version, envelope);
+        return LoginVaultStatus.Success;
     }
 
     internal LoginVaultStatus Remove(IReadOnlyList<LoginVaultRevision> revisions) {
@@ -272,6 +283,17 @@ internal sealed partial class LoginVault {
         Func<SqliteConnection, LoginVaultCipher, LoginVaultStatus> body) {
         if (cancellation.IsCancellationRequested) return LoginVaultStatus.Cancelled;
         if (!protection.IsAvailable || !AesGcm.IsSupported) return LoginVaultStatus.Unavailable;
+        return AccessDatabase(create, ifMissing, cancellation, database => {
+            cancellation.ThrowIfCancellationRequested();
+            var status = Open(database, create, ifMissing, body);
+            // On a cancelled write SQLite rolls back both schema and rows.
+            if (write) cancellation.ThrowIfCancellationRequested();
+            return status;
+        });
+    }
+
+    private LoginVaultStatus AccessDatabase(bool create, LoginVaultStatus ifMissing, CancellationToken cancellation,
+        Func<SqliteConnection, LoginVaultStatus> body) {
         try {
             var attributes = Attributes();
             if (attributes is null && !create) return ifMissing;
@@ -280,12 +302,7 @@ internal sealed partial class LoginVault {
             using var database = SqliteConnection.Open(path, Sqlite.OpenReadWrite | (create ? Sqlite.OpenCreate : 0));
             database.Execute("PRAGMA trusted_schema = OFF; PRAGMA synchronous = FULL;");
             LoginVaultStatus status = LoginVaultStatus.Unavailable;
-            database.InTransaction(() => {
-                cancellation.ThrowIfCancellationRequested();
-                status = Open(database, create, ifMissing, body);
-                // On a cancelled write SQLite rolls back both schema and rows.
-                if (write) cancellation.ThrowIfCancellationRequested();
-            });
+            database.InTransaction(() => status = body(database));
             return status;
         } catch (OperationCanceledException) when (cancellation.IsCancellationRequested) {
             return LoginVaultStatus.Cancelled;

@@ -105,6 +105,9 @@ internal sealed partial class SqliteConnection {
     internal void RemoveLogin(Guid id) =>
         Insert("DELETE FROM vault_record WHERE id = ?", statement => Bind(statement, 1, Spelling(id)));
 
+    internal void RemoveVaultOwner(Guid owner) =>
+        Insert("DELETE FROM vault_record WHERE owner = ?", statement => Bind(statement, 1, Spelling(owner)));
+
     private void BindVaultRow(nint statement, LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Bind(statement, 1, Spelling(version.Owner));
         Checked(Sqlite.sqlite3_bind_int64(statement, 2, version.Revision));

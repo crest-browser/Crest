@@ -66,6 +66,7 @@
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/install_static/install_modes.h"
@@ -1136,7 +1137,7 @@ void DesktopHost::Start(Browser* bootstrap) {
       !command->HasSwitch("remote-allow-origins") &&
       !command->HasSwitch("remote-debugging-pipe") && profile.IsAbsolute() &&
       base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1") {
-    login_test_root_ = profile;
+    login_test_root_ = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
     login_source_ = core_->BridgeSource("credentials");
   }
 #endif
@@ -1914,6 +1915,15 @@ CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std
   if (app_) return {CREST_OK, {}};
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
+#if BUILDFLAG(IS_WIN)
+  // Space deletions resume before the first window needs credential access,
+  // including on launches with the development vault disabled.
+  if (!core_->RegisterLoginVault(app_, base::PathService::CheckedGet(chrome::DIR_USER_DATA))) {
+    LOG(ERROR) << "The native core could not register the host vault root";
+    core_->Destroy(std::exchange(app_, 0));
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+#endif
   if (!core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled())) {
     LOG(ERROR) << "The native core could not enable host filter downloads";
     core_->Destroy(std::exchange(app_, 0));

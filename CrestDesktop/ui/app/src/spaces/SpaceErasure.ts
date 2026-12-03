@@ -14,8 +14,8 @@ import { TabIconStore } from "../TabIconStore";
  * Finishes Space deletions the core has recorded in `SessionState.SpaceDeletions`,
  * matching the Mac's `BrowserStore.deleteSpace` and `resumePendingSpaceDeletions`:
  * releases pages, forgets tab icons, asks every engine to erase each profile in
- * `deletion.erasing`, and sends `FinishDeletingSpace`. Windows keeps no passwords
- * of its own, so none are copied or erased.
+ * `deletion.erasing`, and sends `FinishDeletingSpace`. The core handles the
+ * native vault before it removes the pending deletion.
  */
 export class SpaceErasure {
     // #region Variables

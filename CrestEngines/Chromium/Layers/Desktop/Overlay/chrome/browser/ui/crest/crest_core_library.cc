@@ -135,6 +135,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
   core->enable_filter_downloads_ = reinterpret_cast<decltype(core->enable_filter_downloads_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_enable_filter_downloads_v1"));
+  core->register_login_vault_ = reinterpret_cast<decltype(core->register_login_vault_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_register_login_vault_v1"));
   core->due_filter_downloads_ = reinterpret_cast<decltype(core->due_filter_downloads_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_due_filter_downloads_v1"));
   core->finish_filter_download_ = reinterpret_cast<decltype(core->finish_filter_download_)>(
@@ -203,6 +205,12 @@ CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {
 bool CoreLibrary::EnableFilterDownloads(uint64_t app, bool protects_scriptlets) {
   return enable_filter_downloads_ && due_filter_downloads_ && finish_filter_download_ &&
          enable_filter_downloads_(app, protects_scriptlets) == CREST_OK;
+}
+
+bool CoreLibrary::RegisterLoginVault(uint64_t app, const base::FilePath& profile) {
+  const std::string path = profile.AsUTF8Unsafe();
+  return register_login_vault_ &&
+         register_login_vault_(app, reinterpret_cast<const uint8_t*>(path.data()), path.size()) == CREST_OK;
 }
 
 CoreReply CoreLibrary::DueFilterDownloads(uint64_t app) {
