@@ -3,7 +3,7 @@
     {
       "id": "settings-links",
       "category": "new",
-      "message": "Type or paste a crest://preferences/ link in the address field to open that Settings page, scrolled to its section with the setting pointed out. Copy any setting's link from its menu to share it."
+      "message": "Type or paste a crest://preferences/ link in the address field to open that Settings page. Links to settings with a Copy Link item in their menu scroll to the setting and point it out; other pages open at the top."
     }
   ]
 }
