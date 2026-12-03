@@ -14,7 +14,7 @@
      * once a page is live, pops the same way: `shows` says whether it has
      * anything to show.
      */
-    let { swap, shows, children }: { swap: string | null; shows: boolean; children?: Snippet } = $props();
+    let { swap, shows, children }: { swap: string | null; shows: boolean; children?: Snippet<[string]> } = $props();
 
     // Under Reduce Motion the parts change at once.
     const instant = { duration: 0 } as const;
@@ -34,7 +34,7 @@
                 timing: Timed.reducesMotion() ? instant : tokens.addressSwapOut,
             }}
         >
-            {@render children?.()}
+            {@render children?.(key)}
         </span>
     {/each}
 </span>

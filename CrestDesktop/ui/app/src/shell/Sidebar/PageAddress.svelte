@@ -63,6 +63,7 @@
     reader={model.reader}
     savePassword={model.savePassword?.label ?? null}
     reofferPassword={() => model.reofferPassword()}
+    copyUrl={model.offersCopyUrl ? () => void model.copyUrl().catch(() => undefined) : undefined}
     secure={model.secure}
     resident={!!page}
     loading={model.loading}

@@ -4,6 +4,7 @@
 
     import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import ChromeButton from "../ChromeButton.svelte";
     import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
     import AddressSwap from "./AddressSwap.svelte";
@@ -29,6 +30,7 @@
         reader = null,
         savePassword = null,
         reofferPassword,
+        copyUrl,
         secure,
         resident,
         loading,
@@ -48,6 +50,7 @@
         reader?: ReaderModeControl | null;
         savePassword?: string | null;
         reofferPassword?: () => void;
+        copyUrl?: () => void;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
         resident: boolean;
@@ -60,10 +63,28 @@
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
     const readerState = $derived(reader?.state);
+    // The Mac keeps Copy URL visible at this width and reveals it in narrow fields on hover.
+    const copyUrlMinimumWidth = 200;
+    const touchPointer = "touch";
+    let width = $state(0);
+    let hovering = $state(false);
+    let focusWithin = $state(false);
+    const showsCopyUrl = $derived(!!copyUrl && (width >= copyUrlMinimumWidth || hovering || focusWithin));
 </script>
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
-<div class={`address-field${oneLine ? " one-line" : ""}`} data-address-space={space} style:--field-accent={accent}>
+<div
+    role="group"
+    class={`address-field${oneLine ? " one-line" : ""}`}
+    data-address-space={space}
+    style:--field-accent={accent}
+    bind:clientWidth={width}
+    onpointerenter={(event) => (hovering = event.pointerType !== touchPointer)}
+    onpointerleave={() => (hovering = false)}
+    onfocusin={() => (focusWithin = true)}
+    onfocusout={(event) =>
+        (focusWithin = event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))}
+>
     <span class="address-progress" style:--load-fill={progress} class:filling={progress > 0} aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
         {#if site?.connection}
@@ -122,6 +143,17 @@
                 <SymbolIcon name="key.fill" size={glyphs.menu.size} />
             </button>
         {/if}
+    </AddressSwap>
+    <AddressSwap {swap} shows={showsCopyUrl}>
+        {#snippet children(owner)}
+            <!-- An outgoing control keeps its slot during the fade and cannot copy the incoming Space. -->
+            <ChromeButton
+                symbol="link"
+                label="Copy URL"
+                className="address-copy-url"
+                onClick={() => owner === swap && showsCopyUrl && copyUrl?.()}
+            />
+        {/snippet}
     </AddressSwap>
     <AddressSwap {swap} shows={!!site}>
         {#if site}

@@ -456,15 +456,19 @@ button {
     filter: blur(6px);
 }
 
+.page-columns:has(> .page-column > .split-address-toolbar) {
+    --split-address-toolbar-height: 48px;
+}
+
 .page-column:has(> .split-address-toolbar) {
-    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-rows: var(--split-address-toolbar-height) minmax(0, 1fr);
     container-type: inline-size;
 }
 
 .split-address-toolbar {
     position: relative;
     inset: auto;
-    height: 48px;
+    height: var(--split-address-toolbar-height);
     min-width: 0;
 }
 
@@ -1814,8 +1818,13 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-.address-security {
+.address-security,
+.chrome-button.address-copy-url {
     color: var(--fg-secondary);
+}
+
+.chrome-button.address-copy-url {
+    -webkit-app-region: no-drag;
 }
 
 .site-control-trigger.open::after {
@@ -3926,7 +3935,8 @@ button.settings-icon-button:hover {
 /* The Mac insets its notice from the anchored page area. */
 .notices {
     position: absolute;
-    top: var(--crest-layout-feedback-inset);
+    /* Keep the capsule below a split's address bars, where it cannot cover their controls. */
+    top: calc(var(--split-address-toolbar-height, 0px) + var(--crest-layout-feedback-inset));
     inset-inline: var(--crest-layout-feedback-inset);
     display: grid;
     justify-items: end;
