@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f);
+export const fingerprint = Uint8Array.of(0x38, 0x33, 0x9e, 0x9d, 0x31, 0xa0, 0xea, 0x30, 0x99, 0xa6, 0xa4, 0x65, 0xba, 0x93, 0x42, 0xdd, 0xdb, 0xd2, 0x02, 0xf9, 0x00, 0x22, 0xee, 0xd0, 0xd1, 0xe9, 0xbe, 0x1f, 0x1d, 0x18, 0x54, 0x4a);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -21419,6 +21419,11 @@ export function PutAwayTabs(fields: Omit<PutAwayTabs, "$kind">): PutAwayTabs {
     return { $kind: "PutAwayTabs", ...fields };
 }
 
+export interface QueuedSpaceDeletion {
+    readonly deletion: SpaceDeletionState;
+    readonly ready: boolean;
+}
+
 export interface QuitWithDownloadsAsked {
     readonly $kind: "QuitWithDownloadsAsked";
     readonly promptId: string;
@@ -24808,6 +24813,25 @@ export function SpaceDataNotErased(fields: Omit<SpaceDataNotErased, "$kind">): S
     return { $kind: "SpaceDataNotErased", ...fields };
 }
 
+export interface SpaceDeletionBegan {
+    readonly $kind: "SpaceDeletionBegan";
+    readonly workspaceId: string;
+    readonly windowId: string;
+    readonly spaceId: string;
+    readonly operationIds: readonly string[];
+}
+export function SpaceDeletionBegan(fields: Omit<SpaceDeletionBegan, "$kind">): SpaceDeletionBegan {
+    return { $kind: "SpaceDeletionBegan", ...fields };
+}
+
+export interface SpaceDeletionQueue {
+    readonly $kind: "SpaceDeletionQueue";
+    readonly workspaceId: string;
+}
+export function SpaceDeletionQueue(fields: Omit<SpaceDeletionQueue, "$kind">): SpaceDeletionQueue {
+    return { $kind: "SpaceDeletionQueue", ...fields };
+}
+
 export interface SpaceDeletionState {
     readonly id: string;
     readonly spaceId: string;
@@ -27199,6 +27223,7 @@ export type Change =
     | SiteControlTopActionsChanged
     | SitePermissionsChanged
     | SiteZoomChanged
+    | SpaceDeletionBegan
     | SpaceLockChanged
     | SpaceSettingsChanged
     | SpacesChanged
@@ -27285,6 +27310,7 @@ export interface ChangePerformer<TContext = void> {
     siteControlTopActionsChanged(value: SiteControlTopActionsChanged, context: TContext): void;
     sitePermissionsChanged(value: SitePermissionsChanged, context: TContext): void;
     siteZoomChanged(value: SiteZoomChanged, context: TContext): void;
+    spaceDeletionBegan(value: SpaceDeletionBegan, context: TContext): void;
     spaceLockChanged(value: SpaceLockChanged, context: TContext): void;
     spaceSettingsChanged(value: SpaceSettingsChanged, context: TContext): void;
     spacesChanged(value: SpacesChanged, context: TContext): void;
@@ -27372,6 +27398,7 @@ export function performChange<TContext = void>(value: Change, performer: ChangeP
         case "SiteControlTopActionsChanged": return performer.siteControlTopActionsChanged(value, context);
         case "SitePermissionsChanged": return performer.sitePermissionsChanged(value, context);
         case "SiteZoomChanged": return performer.siteZoomChanged(value, context);
+        case "SpaceDeletionBegan": return performer.spaceDeletionBegan(value, context);
         case "SpaceLockChanged": return performer.spaceLockChanged(value, context);
         case "SpaceSettingsChanged": return performer.spaceSettingsChanged(value, context);
         case "SpacesChanged": return performer.spacesChanged(value, context);
@@ -27461,6 +27488,7 @@ export interface ChangeResponder<TContext = void, TResult = void> {
     siteControlTopActionsChanged?(value: SiteControlTopActionsChanged, context: TContext): TResult | undefined;
     sitePermissionsChanged?(value: SitePermissionsChanged, context: TContext): TResult | undefined;
     siteZoomChanged?(value: SiteZoomChanged, context: TContext): TResult | undefined;
+    spaceDeletionBegan?(value: SpaceDeletionBegan, context: TContext): TResult | undefined;
     spaceLockChanged?(value: SpaceLockChanged, context: TContext): TResult | undefined;
     spaceSettingsChanged?(value: SpaceSettingsChanged, context: TContext): TResult | undefined;
     spacesChanged?(value: SpacesChanged, context: TContext): TResult | undefined;
@@ -27549,6 +27577,7 @@ export abstract class ChangeResponder<TContext = void, TResult = void> {
             case "SiteControlTopActionsChanged": return this.siteControlTopActionsChanged?.(value, context);
             case "SitePermissionsChanged": return this.sitePermissionsChanged?.(value, context);
             case "SiteZoomChanged": return this.siteZoomChanged?.(value, context);
+            case "SpaceDeletionBegan": return this.spaceDeletionBegan?.(value, context);
             case "SpaceLockChanged": return this.spaceLockChanged?.(value, context);
             case "SpaceSettingsChanged": return this.spaceSettingsChanged?.(value, context);
             case "SpacesChanged": return this.spacesChanged?.(value, context);
@@ -28456,6 +28485,7 @@ export type Query =
     | SiteDecision
     | SitePermissionMenu
     | SitePermissionRecordMenu
+    | SpaceDeletionQueue
     | SpaceGroupCrestMenu
     | SpaceHeaderMenu
     | SpacePageMenu
@@ -28672,6 +28702,7 @@ export interface QueryAnswers {
     SiteDecision: SitePermissionAnswer;
     SitePermissionMenu: MenuAnswer;
     SitePermissionRecordMenu: MenuAnswer;
+    SpaceDeletionQueue: readonly QueuedSpaceDeletion[];
     SpaceGroupCrestMenu: MenuAnswer;
     SpaceHeaderMenu: MenuAnswer;
     SpacePageMenu: MenuAnswer;
@@ -28892,6 +28923,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SiteDecision: null,
     SitePermissionMenu: null,
     SitePermissionRecordMenu: null,
+    SpaceDeletionQueue: null,
     SpaceGroupCrestMenu: null,
     SpaceHeaderMenu: null,
     SpacePageMenu: null,
@@ -31620,31 +31652,32 @@ export function readChange(reader: WireReader): Change {
         case 55: return readSiteControlTopActionsChanged(reader);
         case 56: return readSitePermissionsChanged(reader);
         case 57: return readSiteZoomChanged(reader);
-        case 58: return readSpaceLockChanged(reader);
-        case 59: return readSpaceSettingsChanged(reader);
-        case 60: return readSpacesChanged(reader);
-        case 61: return readSplitGroupsChanged(reader);
-        case 62: return readStorageFailed(reader);
-        case 63: return readSyncJournalChanged(reader);
-        case 64: return readSyncRecordsSkipped(reader);
-        case 65: return readSyncStagingFailed(reader);
-        case 66: return readTabCopied(reader);
-        case 67: return readTabFaviconAssigned(reader);
-        case 68: return readTabPagePutAway(reader);
-        case 69: return readTabSavedImageChanged(reader);
-        case 70: return readTabsChanged(reader);
-        case 71: return readTabsImported(reader);
-        case 72: return readTabsOpened(reader);
-        case 73: return readTransientPageClosed(reader);
-        case 74: return readTransientPagePromoted(reader);
-        case 75: return readWebsiteDataRead(reader);
-        case 76: return readWindowBroughtForward(reader);
-        case 77: return readWindowChanged(reader);
-        case 78: return readWindowClosed(reader);
-        case 79: return readWindowRecordsAdopted(reader);
-        case 80: return readWorkspaceChanged(reader);
-        case 81: return readWorkspaceClosed(reader);
-        case 82: return readWorkspaceOpened(reader);
+        case 58: return readSpaceDeletionBegan(reader);
+        case 59: return readSpaceLockChanged(reader);
+        case 60: return readSpaceSettingsChanged(reader);
+        case 61: return readSpacesChanged(reader);
+        case 62: return readSplitGroupsChanged(reader);
+        case 63: return readStorageFailed(reader);
+        case 64: return readSyncJournalChanged(reader);
+        case 65: return readSyncRecordsSkipped(reader);
+        case 66: return readSyncStagingFailed(reader);
+        case 67: return readTabCopied(reader);
+        case 68: return readTabFaviconAssigned(reader);
+        case 69: return readTabPagePutAway(reader);
+        case 70: return readTabSavedImageChanged(reader);
+        case 71: return readTabsChanged(reader);
+        case 72: return readTabsImported(reader);
+        case 73: return readTabsOpened(reader);
+        case 74: return readTransientPageClosed(reader);
+        case 75: return readTransientPagePromoted(reader);
+        case 76: return readWebsiteDataRead(reader);
+        case 77: return readWindowBroughtForward(reader);
+        case 78: return readWindowChanged(reader);
+        case 79: return readWindowClosed(reader);
+        case 80: return readWindowRecordsAdopted(reader);
+        case 81: return readWorkspaceChanged(reader);
+        case 82: return readWorkspaceClosed(reader);
+        case 83: return readWorkspaceOpened(reader);
         default: throw new Error(`Unknown Change tag ${tag}.`);
     }
 }
@@ -32248,39 +32281,40 @@ export function readQuery(reader: WireReader): Query {
         case 178: return readSiteDecision(reader);
         case 179: return readSitePermissionMenu(reader);
         case 180: return readSitePermissionRecordMenu(reader);
-        case 181: return readSpaceGroupCrestMenu(reader);
-        case 182: return readSpaceHeaderMenu(reader);
-        case 183: return readSpacePageMenu(reader);
-        case 184: return readSpacePickerCrestMenu(reader);
-        case 185: return readSpaceSearch(reader);
-        case 186: return readSpaceSettingsMenu(reader);
-        case 187: return readSplitGroupContextMenu(reader);
-        case 188: return readSplitJoinCandidate(reader);
-        case 189: return readSpreadOneTimeCode(reader);
-        case 190: return readStandaloneQuickWindowSpace(reader);
-        case 191: return readStoreListingExtension(reader);
-        case 192: return readStrongPassword(reader);
-        case 193: return readSwipeNeighbors(reader);
-        case 194: return readSystemPasswordOffer(reader);
-        case 195: return readSystemPasswordWriteThrough(reader);
-        case 196: return readTabContextMenu(reader);
-        case 197: return readTaskbarCommands(reader);
-        case 198: return readTaskbarDownloads(reader);
-        case 199: return readTranslationChoice(reader);
-        case 200: return readUnavailableFeatureNotice(reader);
-        case 201: return readUpdateChannels(reader);
-        case 202: return readUpdateIsNewer(reader);
-        case 203: return readUtilityFilterMenu(reader);
-        case 204: return readUtilityList(reader);
-        case 205: return readUtilitySurfaceMenu(reader);
-        case 206: return readWearHouseCrest(reader);
-        case 207: return readWebsiteDataMenu(reader);
-        case 208: return readWebsiteDataRemoval(reader);
-        case 209: return readWindowCloseQuits(reader);
-        case 210: return readWindowPromptQueue(reader);
-        case 211: return readWindowToReopen(reader);
-        case 212: return readWorkspaceAllowsProtectedExport(reader);
-        case 213: return readWriteCodeSetup(reader);
+        case 181: return readSpaceDeletionQueue(reader);
+        case 182: return readSpaceGroupCrestMenu(reader);
+        case 183: return readSpaceHeaderMenu(reader);
+        case 184: return readSpacePageMenu(reader);
+        case 185: return readSpacePickerCrestMenu(reader);
+        case 186: return readSpaceSearch(reader);
+        case 187: return readSpaceSettingsMenu(reader);
+        case 188: return readSplitGroupContextMenu(reader);
+        case 189: return readSplitJoinCandidate(reader);
+        case 190: return readSpreadOneTimeCode(reader);
+        case 191: return readStandaloneQuickWindowSpace(reader);
+        case 192: return readStoreListingExtension(reader);
+        case 193: return readStrongPassword(reader);
+        case 194: return readSwipeNeighbors(reader);
+        case 195: return readSystemPasswordOffer(reader);
+        case 196: return readSystemPasswordWriteThrough(reader);
+        case 197: return readTabContextMenu(reader);
+        case 198: return readTaskbarCommands(reader);
+        case 199: return readTaskbarDownloads(reader);
+        case 200: return readTranslationChoice(reader);
+        case 201: return readUnavailableFeatureNotice(reader);
+        case 202: return readUpdateChannels(reader);
+        case 203: return readUpdateIsNewer(reader);
+        case 204: return readUtilityFilterMenu(reader);
+        case 205: return readUtilityList(reader);
+        case 206: return readUtilitySurfaceMenu(reader);
+        case 207: return readWearHouseCrest(reader);
+        case 208: return readWebsiteDataMenu(reader);
+        case 209: return readWebsiteDataRemoval(reader);
+        case 210: return readWindowCloseQuits(reader);
+        case 211: return readWindowPromptQueue(reader);
+        case 212: return readWindowToReopen(reader);
+        case 213: return readWorkspaceAllowsProtectedExport(reader);
+        case 214: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -32468,39 +32502,40 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SiteDecision": writer.writeTag(178); writeSiteDecision(writer, value); break;
         case "SitePermissionMenu": writer.writeTag(179); writeSitePermissionMenu(writer, value); break;
         case "SitePermissionRecordMenu": writer.writeTag(180); writeSitePermissionRecordMenu(writer, value); break;
-        case "SpaceGroupCrestMenu": writer.writeTag(181); writeSpaceGroupCrestMenu(writer, value); break;
-        case "SpaceHeaderMenu": writer.writeTag(182); writeSpaceHeaderMenu(writer, value); break;
-        case "SpacePageMenu": writer.writeTag(183); writeSpacePageMenu(writer, value); break;
-        case "SpacePickerCrestMenu": writer.writeTag(184); writeSpacePickerCrestMenu(writer, value); break;
-        case "SpaceSearch": writer.writeTag(185); writeSpaceSearch(writer, value); break;
-        case "SpaceSettingsMenu": writer.writeTag(186); writeSpaceSettingsMenu(writer, value); break;
-        case "SplitGroupContextMenu": writer.writeTag(187); writeSplitGroupContextMenu(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(188); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(189); writeSpreadOneTimeCode(writer, value); break;
-        case "StandaloneQuickWindowSpace": writer.writeTag(190); writeStandaloneQuickWindowSpace(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(191); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(192); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(193); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(194); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(195); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(196); writeTabContextMenu(writer, value); break;
-        case "TaskbarCommands": writer.writeTag(197); writeTaskbarCommands(writer, value); break;
-        case "TaskbarDownloads": writer.writeTag(198); writeTaskbarDownloads(writer, value); break;
-        case "TranslationChoice": writer.writeTag(199); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(200); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(201); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(202); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(203); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(204); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(205); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(206); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(207); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(208); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(209); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(210); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(211); writeWindowToReopen(writer, value); break;
-        case "WorkspaceAllowsProtectedExport": writer.writeTag(212); writeWorkspaceAllowsProtectedExport(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(213); writeWriteCodeSetup(writer, value); break;
+        case "SpaceDeletionQueue": writer.writeTag(181); writeSpaceDeletionQueue(writer, value); break;
+        case "SpaceGroupCrestMenu": writer.writeTag(182); writeSpaceGroupCrestMenu(writer, value); break;
+        case "SpaceHeaderMenu": writer.writeTag(183); writeSpaceHeaderMenu(writer, value); break;
+        case "SpacePageMenu": writer.writeTag(184); writeSpacePageMenu(writer, value); break;
+        case "SpacePickerCrestMenu": writer.writeTag(185); writeSpacePickerCrestMenu(writer, value); break;
+        case "SpaceSearch": writer.writeTag(186); writeSpaceSearch(writer, value); break;
+        case "SpaceSettingsMenu": writer.writeTag(187); writeSpaceSettingsMenu(writer, value); break;
+        case "SplitGroupContextMenu": writer.writeTag(188); writeSplitGroupContextMenu(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(189); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(190); writeSpreadOneTimeCode(writer, value); break;
+        case "StandaloneQuickWindowSpace": writer.writeTag(191); writeStandaloneQuickWindowSpace(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(192); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(193); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(194); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(195); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(196); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(197); writeTabContextMenu(writer, value); break;
+        case "TaskbarCommands": writer.writeTag(198); writeTaskbarCommands(writer, value); break;
+        case "TaskbarDownloads": writer.writeTag(199); writeTaskbarDownloads(writer, value); break;
+        case "TranslationChoice": writer.writeTag(200); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(201); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(202); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(203); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(204); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(205); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(206); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(207); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(208); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(209); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(210); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(211); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(212); writeWindowToReopen(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(213); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(214); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32689,6 +32724,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SiteDecision": return (readSitePermissionAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SitePermissionMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SitePermissionRecordMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "SpaceDeletionQueue": return (reader.readList(() => readQueuedSpaceDeletion(reader))) as unknown as AnswerOfQuery<Q>;
         case "SpaceGroupCrestMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SpaceHeaderMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SpacePageMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
@@ -33579,6 +33615,14 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "SitePermissionRecordMenu": {
             throw new Error("SitePermissionRecordMenu answer is receive-only and cannot be written.");
+        }
+        case "SpaceDeletionQueue": {
+            const answer = value as QueryAnswers["SpaceDeletionQueue"];
+            writer.writeCount(answer.length);
+            for (const answerItem of answer) {
+                writeQueuedSpaceDeletion(writer, answerItem);
+            }
+            break;
         }
         case "SpaceGroupCrestMenu": {
             throw new Error("SpaceGroupCrestMenu answer is receive-only and cannot be written.");
@@ -50005,6 +50049,16 @@ export function writePutAwayTabs(writer: WireWriter, value: PutAwayTabs): void {
     }
 }
 
+export function readQueuedSpaceDeletion(reader: WireReader): QueuedSpaceDeletion {
+    const deletion = readSpaceDeletionState(reader);
+    const ready = reader.readBool();
+    return { deletion, ready };
+}
+export function writeQueuedSpaceDeletion(writer: WireWriter, value: QueuedSpaceDeletion): void {
+    writeSpaceDeletionState(writer, value.deletion);
+    writer.writeBool(value.ready);
+}
+
 export function readQuitWithDownloadsAsked(reader: WireReader): QuitWithDownloadsAsked {
     const promptId = reader.readGuid();
     const requestId = reader.readGuid();
@@ -55130,6 +55184,31 @@ export function readSpaceDataNotErased(reader: WireReader): SpaceDataNotErased {
 }
 export function writeSpaceDataNotErased(writer: WireWriter, value: SpaceDataNotErased): void {
     writer.writeGuid(value.spaceId);
+}
+
+export function readSpaceDeletionBegan(reader: WireReader): SpaceDeletionBegan {
+    const workspaceId = reader.readGuid();
+    const windowId = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const operationIds = reader.readList(() => reader.readGuid());
+    return { $kind: "SpaceDeletionBegan", workspaceId, windowId, spaceId, operationIds };
+}
+export function writeSpaceDeletionBegan(writer: WireWriter, value: SpaceDeletionBegan): void {
+    writer.writeGuid(value.workspaceId);
+    writer.writeGuid(value.windowId);
+    writer.writeGuid(value.spaceId);
+    writer.writeCount(value.operationIds.length);
+    for (const operationIdsItem of value.operationIds) {
+        writer.writeGuid(operationIdsItem);
+    }
+}
+
+export function readSpaceDeletionQueue(reader: WireReader): SpaceDeletionQueue {
+    const workspaceId = reader.readGuid();
+    return { $kind: "SpaceDeletionQueue", workspaceId };
+}
+export function writeSpaceDeletionQueue(writer: WireWriter, value: SpaceDeletionQueue): void {
+    writer.writeGuid(value.workspaceId);
 }
 
 export function readSpaceDeletionState(reader: WireReader): SpaceDeletionState {

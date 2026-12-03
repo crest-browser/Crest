@@ -533,6 +533,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public sessionAdopted(): void {}
     /** The Windows interface does not offer Site Control top actions yet. */
     public siteControlTopActionsChanged(): void {}
+    public spaceDeletionBegan(): void {}
     public storageFailed(): void {}
     public syncJournalChanged(): void {}
     public syncRecordsSkipped(): void {}

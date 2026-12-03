@@ -139,7 +139,12 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(LoginVaultStatus.Unavailable, vault.Create(firstSuccessor, descriptor, password).Status);
 
             app.Send(new BeginDeletingSpace(workspace, window, sourceSpace, firstOperation, firstSuccessor));
-            app.Send(new BeginDeletingSpace(workspace, window, firstSuccessor, secondOperation, finalSuccessor));
+            var began = Assert.Single(app.Send(new BeginDeletingSpace(workspace, window, firstSuccessor, secondOperation, finalSuccessor))
+                .OfType<SpaceDeletionBegan>());
+            Assert.Equal((window, firstSuccessor, secondOperation), (began.WindowId, began.SpaceId, Assert.Single(began.OperationIds)));
+            var queued = app.Query(new SpaceDeletionQueue(workspace));
+            Assert.Equal([firstOperation], queued.Where(entry => entry.Ready).Select(entry => entry.Deletion.Id));
+            Assert.Equal([secondOperation], queued.Where(entry => !entry.Ready).Select(entry => entry.Deletion.Id));
             EraseProfiles(app, authority.Current.PendingDeletion(sourceSpace)!);
             EraseProfiles(app, authority.Current.PendingDeletion(firstSuccessor)!);
             Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() =>
@@ -171,6 +176,7 @@ public sealed partial class BrowserContractsTests {
         EraseProfiles(restarted, restored.Current.PendingDeletion(sourceSpace)!);
         EraseProfiles(restarted, restored.Current.PendingDeletion(firstSuccessor)!);
         restarted.Send(new FinishDeletingSpace(reopened, reopenedWindow, sourceSpace, firstOperation));
+        Assert.Equal(secondOperation, Assert.Single(restarted.Query(new SpaceDeletionQueue(reopened)), entry => entry.Ready).Deletion.Id);
 
         var second = new FinishDeletingSpace(reopened, reopenedWindow, firstSuccessor, secondOperation);
         byte[] lastEnvelope;

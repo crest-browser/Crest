@@ -152,7 +152,7 @@ export class SpaceQuestions {
 
     /** Resumes Space deletions a previous launch began. */
     public resumeDeletions(): void {
-        void this.erasure.finishAll();
+        void this.erasure.finishAll().catch((error: unknown) => globalThis.reportError(error));
     }
 
     // #endregion
@@ -204,9 +204,7 @@ export class SpaceQuestions {
                     : error instanceof Error
                       ? error.message
                       : null;
-            WindowNotices.shared.postFailure(
-                `${reason ?? "Crest couldn’t delete the Space."} The Space was kept so you can try again.`,
-            );
+            WindowNotices.shared.postFailure(reason ?? "Crest couldn’t delete the Space.");
         }
     }
 

@@ -41,4 +41,18 @@ public sealed record BeginDeletingSpaceGroup(Guid WorkspaceId, Guid WindowId, Gu
     }
 
     #endregion
+
+    #region Actions - Routing
+
+    internal override void Commit(CrestApp app, ChangeFeed changes) {
+        var workspace = app.Device.Workspace(WorkspaceId);
+        var previous = workspace.Current.SpaceDeletions;
+        base.Commit(app, changes);
+        // Both snapshots belong to this intent's locked turn. Other windows
+        // may already have pending work in the same workspace.
+        var added = workspace.Current.SpaceDeletions.ExceptBy(previous.Select(entry => entry.Id), entry => entry.Id);
+        changes.Publish(new SpaceDeletionBegan(WorkspaceId, WindowId, SpaceId, [.. added.Select(entry => entry.Id)]));
+    }
+
+    #endregion
 }

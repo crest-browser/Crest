@@ -731,6 +731,7 @@ enum Change: Sendable {
     case siteControlTopActionsChanged(SiteControlTopActionsChanged)
     case sitePermissionsChanged(SitePermissionsChanged)
     case siteZoomChanged(SiteZoomChanged)
+    case spaceDeletionBegan(SpaceDeletionBegan)
     case spaceLockChanged(SpaceLockChanged)
     case spaceSettingsChanged(SpaceSettingsChanged)
     case spacesChanged(SpacesChanged)
@@ -1045,6 +1046,11 @@ enum Change: Sendable {
     /// The `SiteZoomChanged` this change carries, or nil for another member.
     var siteZoomChanged: SiteZoomChanged? {
         if case .siteZoomChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SpaceDeletionBegan` this change carries, or nil for another member.
+    var spaceDeletionBegan: SpaceDeletionBegan? {
+        if case .spaceDeletionBegan(let value) = self { value } else { nil }
     }
 
     /// The `SpaceLockChanged` this change carries, or nil for another member.
@@ -3481,6 +3487,7 @@ extension Change {
         case .siteControlTopActionsChanged(let change): change.apply(to: state)
         case .sitePermissionsChanged(let change): change.apply(to: state)
         case .siteZoomChanged(let change): change.apply(to: state)
+        case .spaceDeletionBegan(let change): change.apply(to: state)
         case .spaceLockChanged(let change): change.apply(to: state)
         case .spaceSettingsChanged(let change): change.apply(to: state)
         case .spacesChanged(let change): change.apply(to: state)
@@ -3571,6 +3578,7 @@ extension Change {
         case .siteControlTopActionsChanged(let change): change.apply(to: core, in: &batch)
         case .sitePermissionsChanged(let change): change.apply(to: core, in: &batch)
         case .siteZoomChanged(let change): change.apply(to: core, in: &batch)
+        case .spaceDeletionBegan(let change): change.apply(to: core, in: &batch)
         case .spaceLockChanged(let change): change.apply(to: core, in: &batch)
         case .spaceSettingsChanged(let change): change.apply(to: core, in: &batch)
         case .spacesChanged(let change): change.apply(to: core, in: &batch)
@@ -3661,6 +3669,7 @@ extension Change {
         case .siteControlTopActionsChanged(let change): change.note(in: &receipts)
         case .sitePermissionsChanged(let change): change.note(in: &receipts)
         case .siteZoomChanged(let change): change.note(in: &receipts)
+        case .spaceDeletionBegan(let change): change.note(in: &receipts)
         case .spaceLockChanged(let change): change.note(in: &receipts)
         case .spaceSettingsChanged(let change): change.note(in: &receipts)
         case .spacesChanged(let change): change.note(in: &receipts)
@@ -10708,6 +10717,11 @@ struct PutAwayTabs: Intent, SessionIntent, Equatable, Sendable {
     let tabIDs: [UUID]
 }
 
+struct QueuedSpaceDeletion: Equatable, Sendable {
+    let deletion: SpaceDeletionState
+    let ready: Bool
+}
+
 struct QuitWithDownloadsAsked: CoreChange, Equatable, Sendable {
     let promptID: UUID
     let requestID: UUID
@@ -13069,6 +13083,19 @@ struct SpaceCustomization: Equatable, Sendable {
 
 struct SpaceDataNotErased: Equatable, Sendable {
     let spaceID: UUID
+}
+
+struct SpaceDeletionBegan: CoreChange, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let operationIDs: [UUID]
+}
+
+struct SpaceDeletionQueue: Query, Equatable, Sendable {
+    typealias Answer = [QueuedSpaceDeletion]
+
+    let workspaceID: UUID
 }
 
 struct SpaceDeletionState: Equatable, Sendable, Identifiable {
