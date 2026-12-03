@@ -150,6 +150,8 @@ export class SettingsPageLinks {
      * `CrestSettingRow` offers it.
      */
     public openMenu(event: MouseEvent, section: SettingsSection, row: SettingsRow): void {
+        // A field in the row keeps its own Cut, Copy and Paste.
+        if (SettingsPageLinks.isEditable(event.target)) return;
         const question = this.destination
             ? SettingsRowMenu({ destination: this.destination, section, item: row.item })
             : null;
@@ -170,6 +172,12 @@ export class SettingsPageLinks {
         const lines = this.menus.linesOf(answer?.rows ?? []);
         if (reset) lines.push(new SettingsResetLine(this.page, reset));
         await this.menus.layer.present(point, lines);
+    }
+
+    /** Whether `target` is, or sits in, a field the person types in. */
+    private static isEditable(target: EventTarget | null): boolean {
+        if (!(target instanceof Element)) return false;
+        return target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") !== null;
     }
 
     /** No answer for a question the core refused; any other failure goes on. */
