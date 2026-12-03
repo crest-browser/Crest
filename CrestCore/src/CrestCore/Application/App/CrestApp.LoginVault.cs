@@ -18,15 +18,7 @@ public sealed partial class CrestApp {
     /// Registers local vault maintenance without opening the vault or enabling access.
     internal void RegisterHostedLoginVault(string profileRoot, ILoginVaultProtection? protection = null) {
         lock (Gate) {
-            if (hostedLoginVault is null) {
-                var vault = new LoginVault(profileRoot, protection ?? (OperatingSystem.IsWindows()
-                    ? new WindowsLoginVaultProtection() : new UnavailableLoginVaultProtection()));
-                hostedLoginVault = vault;
-                if (storage is { } target && vault.UsesStorageDirectory(target.Directory))
-                    RecoverVaultDeletions(target, vault);
-            } else if (!hostedLoginVault.UsesRoot(profileRoot)) {
-                throw new ArgumentException("The host has already registered a different vault root.");
-            }
+            BindHostedLoginVault(profileRoot, protection, requiresStorage: true);
         }
     }
 
@@ -37,14 +29,33 @@ public sealed partial class CrestApp {
         OpenHostedLogins(
         Guid windowId, string profileRoot) {
         lock (Gate) {
-            RegisterHostedLoginVault(profileRoot);
-            var vault = hostedLoginVault!;
+            var vault = BindHostedLoginVault(profileRoot, protection: null, requiresStorage: false);
             access.RequireNativeVerification();
             HasNativeLoginTestSession = true;
             var management = new LoginManagement(this, vault, windowId);
             return (new(this, vault, windowId), management, new(this, vault, windowId, management),
                 new(this, vault, windowId, management), new(this, vault, windowId));
         }
+    }
+
+    private LoginVault BindHostedLoginVault(string profileRoot, ILoginVaultProtection? protection, bool requiresStorage) {
+        if (requiresStorage && storage is null)
+            throw new ArgumentException("Vault maintenance requires a stored session.");
+        if (hostedLoginVault is { } registered) {
+            if (!registered.UsesRoot(profileRoot))
+                throw new ArgumentException("The host has already registered a different vault root.");
+            return registered;
+        }
+
+        var vault = new LoginVault(profileRoot, protection ?? (OperatingSystem.IsWindows()
+            ? new WindowsLoginVaultProtection() : new UnavailableLoginVaultProtection()));
+        if (storage is { } target) {
+            if (!vault.UsesStorageDirectory(target.Directory))
+                throw new ArgumentException("The host vault and session storage must use the same profile root.");
+            RecoverVaultDeletions(target, vault);
+        }
+        hostedLoginVault = vault;
+        return vault;
     }
 
     #endregion
@@ -106,8 +117,8 @@ public sealed partial class CrestApp {
         }
     }
 
-    /// A missing successor must itself have a unique receipt for the same
-    /// profile and vault. Every link must lead to the same verified outcome.
+    /// A missing successor must itself have a unique receipt for its recorded
+    /// profile. All operations that touch the vault must agree on its identity.
     private static List<VaultDeletionReceipt>? RecordedVaultChain(List<VaultDeletionReceipt> component,
         SessionState persisted, SessionState session, HashSet<Guid> liveProfiles) {
         var bySource = new Dictionary<Guid, VaultDeletionReceipt>();

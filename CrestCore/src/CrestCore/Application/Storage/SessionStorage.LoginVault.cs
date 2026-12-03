@@ -43,7 +43,7 @@ internal sealed partial class SessionStorage {
                 }
                 if (VaultDeletionReceipt.Decode(part, bytes) is not { } receipt || !receipt.MatchesPending(persisted, deletion)
                     || !receipt.MatchesPending(session, deletion)) return false;
-                status = receipt.Vault == Guid.Empty ? LoginVaultStatus.Success : vault.FinishSpaceDeletions([receipt]);
+                status = vault.FinishSpaceDeletions([receipt]);
                 if (status != LoginVaultStatus.Success) return false;
                 completed = receipt;
                 return true;
@@ -62,7 +62,7 @@ internal sealed partial class SessionStorage {
                     if (ReadUnchangedReceipt(receipt.Part) is not { } bytes || VaultDeletionReceipt.Decode(receipt.Part, bytes) != receipt)
                         throw new StorageException(StorageFailure.Damaged, "The credential vault's deletion receipt changed.");
                 }
-                if (receipts[0].Vault != Guid.Empty && vault.FinishSpaceDeletions(receipts) != LoginVaultStatus.Success) return false;
+                if (vault.FinishSpaceDeletions(receipts) != LoginVaultStatus.Success) return false;
                 foreach (var receipt in receipts) connection.Remove(receipt.Part);
                 replayed = true;
                 return true;

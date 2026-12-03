@@ -16,6 +16,7 @@ internal sealed record VaultDeletionReceipt(Guid Operation, Guid Vault, Guid Spa
     #region Variables
 
     internal string Part => PartFor(Operation);
+    internal bool HadVault => Vault != Guid.Empty;
 
     #endregion
 
@@ -37,7 +38,7 @@ internal sealed record VaultDeletionReceipt(Guid Operation, Guid Vault, Guid Spa
     // recorded it only at the destination, so another handover can still
     // corroborate it. An earlier erasure has only the Space's own profile.
     internal bool LeadsTo(VaultDeletionReceipt next) =>
-        Successor == next.Space && Vault == next.Vault
+        Successor == next.Space && (!HadVault || Vault == next.Vault)
         && (SuccessorOwnProfile is null || SuccessorOwnProfile == next.Profile)
         && SuccessorProfile == (next.BrowsingProfile ?? next.SuccessorProfile ?? next.Profile);
 

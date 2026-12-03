@@ -1149,12 +1149,12 @@ void DesktopHost::Start(Browser* bootstrap) {
   const auto* command = base::CommandLine::ForCurrentProcess();
   const bool isolated =
       base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
-  vault_root_ = WindowsProfileRoot();
+  profile_root_ = WindowsProfileRoot();
   if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
       command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
       !command->HasSwitch("remote-allow-origins") &&
       !command->HasSwitch("remote-debugging-pipe") && isolated &&
-      !vault_root_.empty()) {
+      !profile_root_.empty()) {
     login_source_ = core_->BridgeSource("credentials");
   }
 #endif
@@ -1931,20 +1931,20 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
 #if BUILDFLAG(IS_WIN)
-  if (vault_root_.empty()) {
+  if (profile_root_.empty()) {
     LOG(ERROR) << "The requested Crest profile does not match the effective profile";
     return {CREST_INTERNAL_ERROR, {}};
   }
   const bool needs_vault_registration = core_->HasLoginVaultRegistration() ||
       IsInstalledProduct() || LoginDevelopmentEnabled() ||
-      !HasNoLoginVault(vault_root_);
+      !HasNoLoginVault(profile_root_);
 #endif
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
 #if BUILDFLAG(IS_WIN)
   // Space deletions resume before the first window needs credential access,
   // including on launches with the development vault disabled.
-  if (needs_vault_registration && !core_->RegisterLoginVault(app_, vault_root_)) {
+  if (needs_vault_registration && !core_->RegisterLoginVault(app_, profile_root_)) {
     LOG(ERROR) << "The native core could not register the host vault root";
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
@@ -2050,7 +2050,7 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
     // no credential bridge in any document.
     auto* frame = FrameInUse();
     const auto window = frame ? ParseGuid(frame->window()) : std::nullopt;
-    const uint64_t login = window ? core_->OpenLogin(app_, *window, vault_root_) : 0;
+    const uint64_t login = window ? core_->OpenLogin(app_, *window, profile_root_) : 0;
     if (login) {
       login_windows_[frame->window()].handle = login;
     } else {
@@ -2571,7 +2571,7 @@ class DesktopHttpAuthentication final
       auto& window = host.login_windows_[window_];
       if (!window.handle) {
         if (const auto id = ParseGuid(window_)) {
-          window.handle = host.core_->OpenLogin(host.app_, *id, host.vault_root_);
+          window.handle = host.core_->OpenLogin(host.app_, *id, host.profile_root_);
         }
       }
       login_ = window.handle;
@@ -2757,7 +2757,7 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   }
   auto& session = login_windows_[frame->window()];
   if (!session.handle) {
-    session.handle = core_->OpenLogin(app_, *window, vault_root_);
+    session.handle = core_->OpenLogin(app_, *window, profile_root_);
   }
   if (!session.handle || login_pages_.contains(page.key())) {
     return;
@@ -3133,7 +3133,7 @@ uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   auto& login = login_windows_[window];
   if (!login.handle) {
     const auto id = ParseGuid(window);
-    if (id) login.handle = core_->OpenLogin(app_, *id, vault_root_);
+    if (id) login.handle = core_->OpenLogin(app_, *id, profile_root_);
   }
   return login.handle;
 }
@@ -3937,7 +3937,7 @@ base::FilePath WindowsProfileRoot() {
   base::FilePath requested_root, effective_root;
   if (!base::NormalizeFilePath(base::MakeAbsoluteFilePath(requested).StripTrailingSeparators(),
                                &requested_root) ||
-      !base::NormalizeFilePath(effective, &effective_root) ||
+      !base::NormalizeFilePath(effective.StripTrailingSeparators(), &effective_root) ||
       requested_root != effective_root) {
     return {};
   }

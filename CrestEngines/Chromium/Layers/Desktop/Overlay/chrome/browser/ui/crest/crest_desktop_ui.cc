@@ -1721,7 +1721,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "hello") {
     base::DictValue hello;
     hello.Set("window", Window());
+#if BUILDFLAG(IS_WIN)
+    // BrowserBoot opens session storage under the same root as vault maintenance.
+    hello.Set("userData", host.profile_root().AsUTF8Unsafe());
+#else
     hello.Set("userData", base::PathService::CheckedGet(chrome::DIR_USER_DATA).AsUTF8Unsafe());
+#endif
     // A precision touchpad's phases arrive as crestWheel, so the interface
     // follows its swipes by them rather than by the page's wheel events.
     hello.Set("wheelPhases", true);

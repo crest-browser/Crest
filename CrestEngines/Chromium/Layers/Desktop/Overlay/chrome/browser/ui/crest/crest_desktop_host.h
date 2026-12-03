@@ -338,6 +338,7 @@ class DesktopHost : public EngineBinding::Shell {
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);
   bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
+  const base::FilePath& profile_root() const { return profile_root_; }
   // Whether the visible document has had a vault secret sent to its renderer.
   bool HasFilledLogin(content::WebContents& contents) const;
   // Opening DevTools exposes the whole document to its own frontend. A
@@ -554,7 +555,7 @@ class DesktopHost : public EngineBinding::Shell {
     std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
-  base::FilePath vault_root_;
+  base::FilePath profile_root_;
   std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;

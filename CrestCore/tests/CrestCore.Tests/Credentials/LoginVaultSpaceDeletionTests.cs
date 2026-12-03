@@ -11,6 +11,21 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Hosted vault deletion
 
     [Fact]
+    public void VaultMaintenanceRejectsAnUnattachedRootAndCanRetryWithTheSessionOwner() {
+        using var profile = new LoginVaultProfile();
+        using var other = new StorageDirectory();
+        using var memory = new CrestApp();
+        using var app = new CrestApp(new AppConfiguration(Path.Combine(profile.Root, "Crest"), DevicePlatform.Windows));
+        Assert.Throws<ArgumentException>(() => memory.RegisterHostedLoginVault(profile.Root, profile.Protection));
+        Assert.Throws<ArgumentException>(() => app.RegisterHostedLoginVault(other.Path, profile.Protection));
+        app.RegisterHostedLoginVault(profile.Root, profile.Protection);
+        app.RegisterHostedLoginVault(profile.Root, profile.Protection);
+        Assert.Throws<ArgumentException>(() => app.RegisterHostedLoginVault(other.Path, profile.Protection));
+        Assert.False(app.HasNativeLoginTestSession);
+        Assert.False(File.Exists(profile.FilePath));
+    }
+
+    [Fact]
     public void SpaceDeletionKeepsItsAuthorityUntilTheVaultHandsOverOrErasesItsLogins() {
         using var profile = new LoginVaultProfile();
         var storage = Path.Combine(profile.Root, "Crest");
@@ -342,6 +357,73 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(firstPart) is not null);
             Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(secondPart) is not null);
             if (launch == 0) checkpoint.Execute("DROP TRIGGER refuse_retirement");
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuccessionAcrossFirstVaultUseSkipsOnlyTheNoDataOperation(bool rollback) {
+        using var profile = new LoginVaultProfile();
+        var configuration = new AppConfiguration(Path.Combine(profile.Root, "Crest"), DevicePlatform.Windows);
+        var successor = Guid.NewGuid();
+        var final = Guid.NewGuid();
+        var firstOperation = Guid.NewGuid();
+        var secondOperation = Guid.NewGuid();
+        var firstPart = VaultDeletionReceipt.PartFor(firstOperation);
+        var secondPart = VaultDeletionReceipt.PartFor(secondOperation);
+        var vault = profile.Vault;
+        var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
+        LoginVaultRevision skipped;
+        LoginVaultRevision moved;
+        using (var app = new CrestApp(configuration)) {
+            app.RegisterHostedLoginVault(profile.Root, profile.Protection);
+            app.Send(new AdoptLegacySession(new(null, null, [], null), Seed: null));
+            var (workspace, _) = TestWorkspaces.OpenStored(app);
+            var source = Assert.Single(app.Workspace(workspace).Current.Spaces).Id;
+            foreach (var member in new[] { successor, final }) {
+                app.Send(new CreateSpace(workspace, Guid.Empty, member));
+                app.Send(new JoinSpace(workspace, member, source));
+            }
+            app.Send(new BeginDeletingSpace(workspace, Guid.Empty, source, firstOperation, successor));
+            Assert.False(File.Exists(profile.FilePath));
+            moved = Assert.IsType<LoginVaultRevision>(vault.Create(successor, descriptor, "move-once"u8.ToArray()).Version);
+            // A later row cannot belong to an operation that found no vault.
+            skipped = Assert.IsType<LoginVaultRevision>(vault.Create(source, descriptor, "skip"u8.ToArray()).Version);
+            app.Send(new BeginDeletingSpace(workspace, Guid.Empty, successor, secondOperation, final));
+        }
+
+        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, SessionStorage.FileName), Sqlite.OpenReadWrite);
+        Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(firstPart, checkpoint.Read(firstPart)!)?.Vault);
+        Assert.Equal(vault.DeletionVaultId(), VaultDeletionReceipt.Decode(secondPart, checkpoint.Read(secondPart)!)?.Vault);
+        using (var finishing = new CrestApp(configuration)) {
+            if (!rollback) finishing.RegisterHostedLoginVault(profile.Root, profile.Protection);
+            var (workspace, _) = TestWorkspaces.OpenStored(finishing);
+            var authority = finishing.Workspace(workspace);
+            foreach (var deletion in authority.Current.SpaceDeletions) {
+                EraseProfiles(finishing, deletion);
+                finishing.Send(new FinishDeletingSpace(workspace, Guid.Empty, deletion.SpaceId, deletion.Id));
+            }
+            Assert.Empty(authority.Current.SpaceDeletions);
+        }
+
+        if (rollback) {
+            Assert.Equal(moved, Assert.Single(vault.Inventory([successor]).Entries).Version);
+            checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON checkpoint WHEN OLD.part = '{secondPart}' "
+                + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        }
+        for (int launch = 0; launch < 3; launch++) {
+            using var returned = new CrestApp(configuration);
+            returned.RegisterHostedLoginVault(profile.Root, profile.Protection);
+            Assert.False(returned.HasNativeLoginTestSession);
+            Assert.Empty(vault.Inventory([successor]).Entries);
+            Assert.Equal(skipped, Assert.Single(vault.Inventory([skipped.Owner]).Entries).Version);
+            Assert.Equal(moved with { Owner = final, Revision = 2 }, Assert.Single(vault.Inventory([final]).Entries).Version);
+            Assert.Equal(LoginVaultStatus.Success, vault.Read(moved with { Owner = final, Revision = 2 }, (_, bytes) =>
+                bytes.SequenceEqual("move-once"u8) ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord));
+            Assert.Equal(rollback && launch == 0, checkpoint.Read(firstPart) is not null);
+            Assert.Equal(rollback && launch == 0, checkpoint.Read(secondPart) is not null);
+            if (rollback && launch == 0) checkpoint.Execute("DROP TRIGGER refuse_retirement");
         }
     }
 

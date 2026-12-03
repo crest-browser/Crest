@@ -33,9 +33,13 @@ internal sealed partial class LoginVault {
     /// Finishes a verified sequence in predecessor order. The vault identity
     /// check and every owner change share one immediate transaction. A retry
     /// after commit finds no rows under the former owners.
-    internal LoginVaultStatus FinishSpaceDeletions(IReadOnlyList<VaultDeletionReceipt> deletions) =>
-        AccessDatabase(create: false, ifMissing: LoginVaultStatus.Unavailable, default, database => {
-            if (database.ReadUserVersion() != FileVersion || database.ReadLoginVaultId() != deletions[0].Vault)
+    internal LoginVaultStatus FinishSpaceDeletions(IReadOnlyList<VaultDeletionReceipt> receipts) {
+        // A receipt captured before the vault existed only waives its own operation.
+        var deletions = receipts.Where(receipt => receipt.HadVault).ToArray();
+        if (deletions.Length == 0) return LoginVaultStatus.Success;
+        return AccessDatabase(create: false, ifMissing: LoginVaultStatus.Unavailable, default, database => {
+            if (database.ReadUserVersion() != FileVersion || database.ReadLoginVaultId() is not { } vaultId
+                || deletions.Any(deletion => deletion.Vault != vaultId))
                 return LoginVaultStatus.Unavailable;
 
             database.Execute("PRAGMA secure_delete = ON");
@@ -55,6 +59,7 @@ internal sealed partial class LoginVault {
             }
             return LoginVaultStatus.Success;
         });
+    }
 
     /// Succession conserves the number of records in the vault. It can exceed
     /// the destination's admission limit, including in an already-pending chain.
