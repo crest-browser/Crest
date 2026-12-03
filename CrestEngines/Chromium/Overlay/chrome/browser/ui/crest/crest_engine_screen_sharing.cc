@@ -239,12 +239,15 @@ class TabSharingCaptureRegistry {
   // capture confirmed, keeping its audio and what its surface control did.
   // Chromium reports the change it starts, or the refusal it finds, as it
   // reports one the person asks for. A request the rules here refuse changes
-  // nothing, so there is no pending state to take back.
+  // nothing, so there is no pending state to take back, but it reports the
+  // capture as it is: the core ends a request on the capture's next report.
   bool RequestSourceChange(const engine::Guid& session_id,
                            content::WebContents* destination) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
     if (!destination || !destination->GetPrimaryMainFrame() ||
         !destination->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+      // No capture is matched here, so the binding reports the capturer page
+      // the command names, which is all that is known to report.
       return false;
     }
     for (auto& entry : captures_) {
@@ -252,12 +255,15 @@ class TabSharingCaptureRegistry {
       if (capture.id != session_id) {
         continue;
       }
+      // A request the engine cannot carry out still reports, because the core
+      // waits for a report, not for this method's answer.
       if (!IsCurrent(capture) || capture.pending ||
           capture.source_callback.is_null() ||
           capture.source.get() == destination ||
           capture.capturer.get() == destination ||
           destination->GetBrowserContext() !=
               capture.capturer->GetBrowserContext()) {
+        Decline(capture);
         return false;
       }
       // A policy that forbids sharing this tab applies again here, where the
@@ -270,6 +276,7 @@ class TabSharingCaptureRegistry {
             !capture_policy::GetIncludableWebContentsFilter(
                  capture.requesting_origin_url, level)
                  .Run(destination)) {
+          Decline(capture);
           return false;
         }
       }
@@ -290,6 +297,8 @@ class TabSharingCaptureRegistry {
       SyncParticipation();
       return true;
     }
+    // No capture holds `session_id`, so the binding reports the capturer page
+    // the command names, which is all that is known to report.
     return false;
   }
 
@@ -413,6 +422,13 @@ class TabSharingCaptureRegistry {
     participating_.clear();
   }
 
+  // Reports what `page_id` captures now, unchanged, so a source change the
+  // engine declines or never saw still ends in the core.
+  void Report(const engine::Guid& page_id) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    Publish(page_id);
+  }
+
  private:
   // Tells every page that took part, or takes part now, what its part is: it
   // captures a tab, another page shares it as one, or neither. The pages
@@ -474,6 +490,16 @@ class TabSharingCaptureRegistry {
                capture.capturer_document_id &&
            content::WebContents::FromRenderFrameHost(requester) ==
                capture.capturer.get();
+  }
+
+  // A request this registry declines changes nothing in the capture, but it
+  // still reports the capturer's snapshot, since the core waits for a report.
+  // The page is copied first: the report erases a capture that is no longer
+  // current, the one this refusal may be about.
+  void Decline(const Capture& capture) {
+    const engine::Guid page_id = capture.capturer_page_id;
+    Publish(page_id);
+    SyncParticipation();
   }
 
   void Publish(const engine::Guid& page_id) {
@@ -890,6 +916,11 @@ TabSharingIndicator::TabSharingIndicator(content::WebContents* capturer,
 }
 
 TabSharingIndicator::~TabSharingIndicator() {
+  // Chromium replaces the indicator for a capture whose source changes, so
+  // this one leaving does not end the capture: Detach takes back the source
+  // callback and reports, while the registry keeps the entry for the
+  // capture's own end event. A missing end event must not drop the state of a
+  // capture that is still running.
   if (!request_label_.empty() && attachment_generation_ != 0) {
     CaptureRegistry().Detach(request_label_, attachment_generation_);
   }
@@ -1062,6 +1093,10 @@ void ClearTabSharingCaptures() {
 bool RequestTabSharingSourceChange(const engine::Guid& session_id,
                                    content::WebContents* destination) {
   return CaptureRegistry().RequestSourceChange(session_id, destination);
+}
+
+void ReportTabSharingCaptures(const engine::Guid& page_id) {
+  CaptureRegistry().Report(page_id);
 }
 
 // Screen Recording access, for capture that still needs it: a whole display or

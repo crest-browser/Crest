@@ -128,10 +128,16 @@ void ClearTabSharingCaptures();
 // instead, as the core decided. False, changing nothing, when that capture
 // cannot change its source now: it is gone or another change waits, it has no
 // source callback to ask, the capture policy forbids sharing that tab, or the
-// destination is the capture or the tab it already shares. The change itself
-// reaches the core as the capture reports it, never from here.
+// destination is the capture or the tab it already shares. A refusal reports
+// the capture as it is, so the core ends the request it recorded; the change
+// itself reaches the core as the capture reports it, never from here.
 bool RequestTabSharingSourceChange(const engine::Guid& session_id,
                                    content::WebContents* destination);
+
+// Reports what the page `page_id` captures now, as the capture registry sees
+// it. A source change the engine declines or never saw still reaches the core
+// this way, since the core ends a request on the capturer's next report.
+void ReportTabSharingCaptures(const engine::Guid& page_id);
 
 // A tab one of Crest's pages shares, while the capture lasts. The shared tab
 // and the page that captures it each carry a bar that says so and stops the
