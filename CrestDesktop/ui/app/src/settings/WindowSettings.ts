@@ -1,7 +1,7 @@
 import {
     NativeView,
     OpenTab,
-    type SettingsDestination as SettingsPageDestination,
+    SettingsDestination as SettingsPageDestination,
     type SettingsLink,
     SettingsSpaceTab,
     ShowTab,
@@ -107,8 +107,8 @@ export class WindowSettings {
     /**
      * Shows what a settings link (`crest://preferences/…`) names, as the
      * Mac's `OpenSettingsLink` does: its page, scrolled to its section and
-     * pointing out its row, or Settings as Ctrl+, opens it where the link
-     * names no page this device offers.
+     * pointing out its row, or at its top where it names neither; or
+     * Settings' default page where the link names no page this device offers.
      */
     public openLink(link: SettingsLink): void {
         const catalogs = this.session.readyCatalogs;
@@ -120,10 +120,10 @@ export class WindowSettings {
             return;
         }
         if (!link.destination || !catalogs.settings.offers(link.destination)) {
-            this.open();
+            this.openPage(SettingsPageDestination.general, { section: null, item: null });
             return;
         }
-        this.openPage(link.destination, link.section ? { section: link.section, item: link.item } : null);
+        this.openPage(link.destination, { section: link.section, item: link.item });
     }
 
     /** Whether `link` opens a page this device offers rather than Settings as it opens; assumed so until the catalogs are in. */

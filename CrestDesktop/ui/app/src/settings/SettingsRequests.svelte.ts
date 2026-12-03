@@ -9,10 +9,12 @@ export type SettingsDestination =
 
 /**
  * A section of a page, and optionally one row in it, that the page scrolls to
- * and points out when it next shows them, as the Mac's `BrowserSettingsTarget`.
+ * and points out when it next shows them, as the Mac's `BrowserSettingsTarget`;
+ * without a section, the page's top, which a settings link that names none
+ * opens at rather than where the page was left.
  */
 export interface SettingsTarget {
-    readonly section: SettingsSection;
+    readonly section: SettingsSection | null;
     readonly item: SettingsItem | null;
 }
 

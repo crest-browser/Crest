@@ -73,15 +73,27 @@ export class SettingsPageLinks {
 
     // #region Actions - Target
 
-    /** Scrolls `section`'s place to the top when the target names it and no row of it. */
+    /**
+     * Scrolls `section`'s place to the top when the target names it and no
+     * row; or, as the page's first section, the page to its top where the
+     * target names no section, a section the page doesn't draw, or a row its
+     * section doesn't hold, rather than leaving the page where it was.
+     */
     public section(section: SettingsPageSection): Attachment<HTMLElement> {
         return (element) => {
             const target = this.navigation.target;
-            if (!target || target.section !== section.section) return;
-            if (target.item && section.rows.some((row) => row.item === target.item)) return;
+            if (!target) return;
+            const sections = this.page.content?.sections ?? [];
+            const named = sections.find((candidate) => candidate.section === target.section);
+            const holdsRow = !target.item || (named?.rows.some((row) => row.item === target.item) ?? false);
+            const reachesSection = named === section && holdsRow;
+            const reachesTop = (!named || !holdsRow) && section === sections[0];
+            if (named === section && target.item && holdsRow) return;
+            if (!reachesSection && !reachesTop) return;
             requestAnimationFrame(() => {
                 if (this.navigation.target !== target) return;
-                element.firstElementChild?.scrollIntoView({ block: "start" });
+                if (reachesSection) element.firstElementChild?.scrollIntoView({ block: "start" });
+                else element.closest(".settings-scroll")?.scrollTo({ top: 0 });
                 this.navigation.reachedTarget();
             });
         };
