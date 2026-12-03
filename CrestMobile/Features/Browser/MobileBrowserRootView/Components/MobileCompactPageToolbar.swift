@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MobileCompactPageToolbar: View {
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pageActions: MobileSelectedPageActionPort?
     let downloadsAccess: MobileDownloadsMenuAccess?
@@ -32,6 +34,14 @@ struct MobileCompactPageToolbar: View {
     /// side toolbar, which leaves the address on its own over the page.
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// VoiceOver's way to the tab before or after, where the bar may swipe.
+    private var tabStep: ((AdjacentDirection) -> Void)? {
+        guard canSwipeTabs else { return nil }
+        return stepTab
+    }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         HStack(spacing: MobileBrowserChromeLayout.compactToolbarSpacing) {
@@ -82,6 +92,12 @@ struct MobileCompactPageToolbar: View {
                         action: showTabViewer
                     )
                     .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
+                    .background {
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: MobileBrowserDetailView.TabsButtonFrame.self, value: proxy.frame(in: .global))
+                        }
+                    }
                 }
             }
         }
@@ -107,14 +123,10 @@ struct MobileCompactPageToolbar: View {
                 land: showSwipedTab))
     }
 
+    // MARK: - Actions - Page
+
     private func reloadOrStop() {
         pageActions?.reloadOrStop()
-    }
-
-    /// VoiceOver's way to the tab before or after, where the bar may swipe.
-    private var tabStep: ((AdjacentDirection) -> Void)? {
-        guard canSwipeTabs else { return nil }
-        return stepTab
     }
 
     /// Moves one tab `direction` as a swipe would, for VoiceOver and a split's

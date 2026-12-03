@@ -1,81 +1,24 @@
 import SwiftUI
 
 struct MobileBrowserTransientUnlockedContent: View {
+    // MARK: - Variables
+
     let model: MobileBrowserTransientOverlayModel
     let presentationPhase: BrowserPeekPresentationPhase
-
-    init(model: MobileBrowserTransientOverlayModel, presentationPhase: BrowserPeekPresentationPhase) {
-        self.model = model
-        self.presentationPhase = presentationPhase
-        _retainedMotionState = State(initialValue: model.motionState)
-    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.mobileBackgroundTabLandingFrame) private var backgroundTabLandingFrame
     @State private var isCardVisible = false
     @State private var isCardExpanded = false
     /// Whether the card is collapsing back into its link as it closes.
     @State private var isCollapsing = false
     @State private var retainedMotionState: BrowserPeekMotionState?
     @State private var windowPlacement: MobileBrowserTransientWindowPlacement?
-
-    var body: some View {
-        BrowserTransientSurface(
-            state: presentationState,
-            pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
-            selectedSpaceID: model.request.spaceID,
-            vocabulary: model.request.overlayVocabulary,
-            actions: actions
-        ) {
-            webContent
-        } linkMenuAnchor: { presentation in
-            MobilePeekLinkMenuAnchor(presentation: presentation)
-        }
-        .background {
-            MobileBrowserTransientWindowPlacement.Reader { windowPlacement = $0 }
-                .ignoresSafeArea()
-        }
-        .task(id: presentationPhase) {
-            await updatePresentation()
-        }
-        .onChange(of: model.motionState) { _, state in
-            if let state { retainedMotionState = state }
-        }
-        .task(id: model.archiveTimer) {
-            await model.autoArchiveAfterInactivity()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            model.setActive(phase == .active)
-        }
-        .onChange(of: model.isSelected) {
-            model.setActive(scenePhase == .active)
-        }
-        .onKeyPress(.escape) {
-            guard model.isSelected else { return .ignored }
-            dismiss()
-            return .handled
-        }
-        .allowsHitTesting(presentationPhase == .committed && !isCollapsing)
-        .accessibilityHidden(presentationPhase == .staged)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.request.accessibilityLabel)
-        .accessibilityValue(accessibilityValue)
-        .accessibilityIdentifier(model.request.accessibilityIdentifier)
-    }
-
-    /// This shell's own web view, handed to the shared card. The page is a
-    /// mobile type, so it never crosses into the shared surface.
-    @ViewBuilder
-    private var webContent: some View {
-        if let page = model.page {
-            MobileBrowserWebView(page: page)
-                .id(page.tabID)
-        }
-    }
+    @State private var surfaceFrame: CGRect = .zero
 
     private var presentationState: BrowserTransientPresentationState {
         BrowserTransientPresentationState(
@@ -116,7 +59,7 @@ struct MobileBrowserTransientUnlockedContent: View {
 
     private var pageStatus: BrowserTransientPageStatus {
         BrowserTransientPageStatus(
-            hasPage: model.page != nil,
+            hasPage: model.page != nil || model.departingSnapshot != nil,
             wasReleasedForMemoryPressure:
                 model.pageLease?.wasReleasedForMemoryPressure == true,
             initialLoadingCoverLabel: showsInitialLoadingSurface
@@ -133,9 +76,10 @@ struct MobileBrowserTransientUnlockedContent: View {
         BrowserTransientCardActions(
             dismiss: dismiss,
             promote: promote,
-            promoteInBackground: promoteInBackground,
+            // A Quick Window, which has no link menu either, has no hold.
+            promoteInBackground: model.request.isQuickWindow ? nil : { promoteInBackground($0) },
             restore: model.restorePage,
-            linkMenu: model.linkMenu
+            linkMenu: model.linkMenu(openInBackground: { promoteInBackground(model.request.spaceAssignment) })
         )
     }
 
@@ -144,6 +88,89 @@ struct MobileBrowserTransientUnlockedContent: View {
             ? "Preview open"
             : "Preview preparing"
     }
+
+    // MARK: - Initializers
+
+    init(model: MobileBrowserTransientOverlayModel, presentationPhase: BrowserPeekPresentationPhase) {
+        self.model = model
+        self.presentationPhase = presentationPhase
+        _retainedMotionState = State(initialValue: model.motionState)
+    }
+
+    // MARK: - Actions - Drawing
+
+    var body: some View {
+        BrowserTransientSurface(
+            state: presentationState,
+            pageStatus: pageStatus,
+            spaces: model.availableSpaceModels.map(\.identity),
+            selectedSpaceID: model.request.spaceID,
+            vocabulary: model.request.overlayVocabulary,
+            actions: actions
+        ) {
+            webContent
+        } linkMenuAnchor: { presentation in
+            MobilePeekLinkMenuAnchor(presentation: presentation)
+        }
+        .background {
+            MobileBrowserTransientWindowPlacement.Reader { windowPlacement = $0 }
+                .ignoresSafeArea()
+        }
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            surfaceFrame = frame
+        }
+        .task(id: presentationPhase) {
+            await updatePresentation()
+        }
+        .onChange(of: model.motionState) { _, state in
+            if let state { retainedMotionState = state }
+        }
+        // The tab already holds the page while its card closes into it, so
+        // the card goes once it has faded rather than after the spring's settle.
+        .task(id: model.motionState?.releasedAt) {
+            guard model.isClosingIntoBackgroundTab else { return }
+            try? await Task.sleep(for: .seconds(BrowserPeekPace.chosen.returnFadeDuration))
+            guard !Task.isCancelled else { return }
+            model.finishClosingIntoBackgroundTab()
+        }
+        .task(id: model.archiveTimer) {
+            await model.autoArchiveAfterInactivity()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            model.setActive(phase == .active)
+        }
+        .onChange(of: model.isSelected) {
+            model.setActive(scenePhase == .active)
+        }
+        .onKeyPress(.escape) {
+            guard model.isSelected else { return .ignored }
+            dismiss()
+            return .handled
+        }
+        .allowsHitTesting(presentationPhase == .committed && !isCollapsing && !model.wasPromoted)
+        .accessibilityHidden(presentationPhase == .staged || model.wasPromoted)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.request.accessibilityLabel)
+        .accessibilityValue(accessibilityValue)
+        .accessibilityIdentifier(model.request.accessibilityIdentifier)
+    }
+
+    /// This shell's own web view, handed to the shared card. The page is a
+    /// mobile type, so it never crosses into the shared surface.
+    @ViewBuilder
+    private var webContent: some View {
+        if let departingSnapshot = model.departingSnapshot {
+            Image(uiImage: departingSnapshot)
+                .resizable()
+        } else if let page = model.page {
+            MobileBrowserWebView(page: page)
+                .id(page.tabID)
+        }
+    }
+
+    // MARK: - Actions - Presentation
 
     /// A held link's Peek waits unseen behind the press, then grows out of
     /// the link once the press holds. A Peek tapped open follows the shared
@@ -177,14 +204,34 @@ struct MobileBrowserTransientUnlockedContent: View {
         }
     }
 
+    // MARK: - Actions - Keeping the Page
+
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
         _ = model.promote(to: assignment)
     }
 
-    /// Holding Open In keeps a Peek in the background; a Quick Window, which
-    /// has no link menu either, has no hold.
-    private var promoteInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? {
-        guard !model.request.isQuickWindow else { return nil }
-        return { [model] assignment in _ = model.promoteInBackground(to: assignment) }
+    /// Keeps the page in a background tab, its card closing into where that
+    /// tab shows on screen.
+    private func promoteInBackground(_ assignment: BrowserSpaceRuntimeAssignment) {
+        let surfaceFrame = surfaceFrame
+        guard surfaceFrame.width > 0, surfaceFrame.height > 0, !reduceMotion, let backgroundTabLandingFrame else {
+            _ = model.promoteInBackground(to: assignment)
+            return
+        }
+        model.closeIntoBackgroundTab(assignment) { tabID in
+            backgroundTabLandingFrame(tabID, assignment).map { landingFrame in
+                CGPoint(
+                    x: (landingFrame.midX - surfaceFrame.minX) / surfaceFrame.width,
+                    y: (landingFrame.midY - surfaceFrame.minY) / surfaceFrame.height)
+            }
+        }
     }
+}
+
+extension EnvironmentValues {
+    /// Where a tab kept in the background shows on screen, in global
+    /// coordinates, which its card closes towards: its sidebar row, or the
+    /// Tabs button that stands for every tab; nil where neither does. The
+    /// overlay is clipped to the page area, so the card is gone by its edge.
+    @Entry var mobileBackgroundTabLandingFrame: (@MainActor (UUID, BrowserSpaceRuntimeAssignment) -> CGRect?)? = nil
 }

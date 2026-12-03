@@ -1,6 +1,19 @@
 import SwiftUI
 
 struct MobileBrowserDetailView: View {
+    // MARK: - Types
+
+    /// Where the compact toolbar's Tabs button lies, in global coordinates.
+    struct TabsButtonFrame: PreferenceKey {
+        static let defaultValue: CGRect? = nil
+
+        static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+            value = value ?? nextValue()
+        }
+    }
+
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let spaceAccess: BrowserSpaceAccessController
@@ -35,7 +48,6 @@ struct MobileBrowserDetailView: View {
     var paletteMode: Binding<BrowserCommandPaletteMode?>?
     /// Opens the palette, as Open Location does.
     var openLocation: (() -> Void)?
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
@@ -50,9 +62,137 @@ struct MobileBrowserDetailView: View {
     @State private var tabSwipe = MobileTabSwipe()
     /// Whether the software keyboard is on screen.
     @State private var keyboardIsShown = false
+    @State private var tabsButtonFrame: CGRect?
     /// The namespace in which the command palette grows out of the compact
     /// address bar.
     @Namespace private var compactPaletteNamespace
+
+    private var compactDownloadsAccess: MobileDownloadsMenuAccess? {
+        guard isCompact, let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return nil }
+        let items = pages.downloadCenter.items(for: space.profileID)
+        return MobileDownloadsMenuAccess(
+            newItemCount: pages.downloadCenter
+                .unacknowledgedItems(for: space.profileID).count,
+            activeProgress: items.notificationProgress,
+            open: presentCompactDownloads
+        )
+    }
+
+    /// What this shell can do, as far as the find bar and the credential
+    /// prompts are concerned: they are aimed at with a finger, whichever
+    /// placement they are drawn in.
+    private var capabilities: BrowserInteractionCapabilities {
+        BrowserInteractionCapabilities(supportsTouch: true)
+    }
+
+    /// The one viewport both paths render with.
+    ///
+    /// The selected tab on its own and every card of its group are handed this
+    /// same value, which is what makes a grouped tab render exactly like the
+    /// plain tab it is.
+    private var pageViewport: MobileBrowserPageViewport {
+        let safeAreaInsets = MobileBrowserPageViewport.systemSafeAreaInsets(
+            resolvedSafeAreaInsets,
+            layoutDirection: layoutDirection
+        )
+        return MobileBrowserPageViewport(
+            obscuresSystemSafeAreas: obscuresSystemSafeAreas,
+            systemSafeAreaInsets: safeAreaInsets,
+            bottomChromeHeight: isCompact && showsCompactToolbar
+                ? compactBottomChromeHeight
+                : 0
+        )
+    }
+
+    /// The cards beside the shown one in its split, on a phone, where a split
+    /// shows one card at a time and the address bar's swipe slides the next
+    /// one in. None in a locked Space, whose pages are put away.
+    private var splitNeighborIDs: [UUID] {
+        guard isCompact, let space = browser.shownSpace, !spaceAccess.isLocked(space),
+            let shown = browser.shownTab?.id
+        else { return [] }
+        let members = browser.cards(in: space).map(\.id)
+        guard let index = members.firstIndex(of: shown) else { return [] }
+        return [index - 1, index + 1].filter(members.indices.contains).map { members[$0] }
+    }
+
+    /// The tab the address bar's swipe moves from, on a phone with the bar
+    /// on show; nil where there is no swipe to make ready for.
+    private var swipeShownTab: UUID? {
+        guard isCompact, showsCompactToolbar, !selectedSpaceIsLocked else { return nil }
+        return browser.shownTab?.id
+    }
+
+    /// The look of the Space this window shows, or nil for none.
+    private var shownBranding: SpaceBranding? {
+        browser.shownSpace.map(\.settings.look)
+    }
+
+    /// The appearance the start page's header reads its text tone from.
+    ///
+    /// Touch draws that header over the Space's branding, so the text follows
+    /// the branding rather than the system appearance. Without a Space there is
+    /// no brand to follow and the header inherits the environment's appearance.
+    private var startPageHeaderColorScheme: ColorScheme? {
+        guard let branding = shownBranding else { return nil }
+        return branding.colorScheme(over: colorScheme)
+    }
+
+    private var compactBottomChromeHeight: CGFloat {
+        if keyboardHidesToolbar {
+            return 0
+        }
+        return compactToolbarIsHidden
+            ? MobileBrowserPageViewport.compactDomainChipHeight
+            : MobileBrowserPageViewport.compactToolbarHeight
+    }
+
+    /// Whether the page's bar is out of the way of the keyboard. Typing into
+    /// the page, such as filling in a form, needs the room more than the bar
+    /// does; the bar stays while its own field, the palette or the find bar
+    /// has the keyboard, and on the Start Page, whose field is the bar.
+    private var keyboardHidesToolbar: Bool {
+        guard isCompact, keyboardIsShown, !isAddressEditing, !isCompactPaletteShown else { return false }
+        guard let page = pages.activePage, !page.isFindPresented, !page.elementPicker.isActive else { return false }
+        return browser.shownTab.map { $0.surface != .startPage } ?? false
+    }
+
+    private var selectedSpaceIsLocked: Bool {
+        browser.shownSpace.map(spaceAccess.isLocked) ?? false
+    }
+
+    /// Which of the compact address bar and the palette holds their shared
+    /// identity: the palette's surface grows out of the bar's and shrinks back
+    /// into it.
+    /// Whether the palette rising from the compact bar shows: one was asked
+    /// for, over a tab it can act on, as its layer requires.
+    private var isCompactPaletteShown: Bool {
+        guard paletteMode?.wrappedValue != nil, let source = browser.shownTabAssignment else { return false }
+        return isPaletteSourceAvailable(source)
+    }
+
+    private var compactPaletteHandoff: BrowserCommandPaletteHandoff {
+        .resolve(
+            isPaletteShown: isCompactPaletteShown,
+            isFieldOnScreen: isCompact && showsCompactToolbar && !compactToolbarIsHidden,
+            animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
+        )
+    }
+
+    private var emptySelectionPaletteActions: BrowserEmptySelectionPaletteActions? {
+        guard let space = browser.shownSpace, browser.shownTab == nil else { return nil }
+        return BrowserEmptySelectionPaletteActions(
+            source: BrowserSpaceRuntimeAssignment(space: space),
+            browser: browser,
+            accessController: spaceAccess,
+            didSelectTab: {
+                pages.select()
+                address = browser.shownTab?.url ?? ""
+            }
+        )
+    }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         let pageActions = MobileSelectedPageActionPort(
@@ -86,6 +226,9 @@ struct MobileBrowserDetailView: View {
                     browser: browser, pages: pages, coordinator: transientBrowsing,
                     spaceAccess: spaceAccess, didPromote: didPromoteTransientPage
                 )
+                // The Tabs button stands for every tab, so a card kept in the
+                // background closes towards it, gone by the toolbar's edge.
+                .environment(\.mobileBackgroundTabLandingFrame) { _, _ in tabsButtonFrame }
                 .clipped()
                 .padding(.bottom, viewport.bottomChromeHeight)
             }
@@ -133,6 +276,7 @@ struct MobileBrowserDetailView: View {
                 }
             }
         }
+        .onPreferenceChange(TabsButtonFrame.self) { tabsButtonFrame = $0 }
         .overlayPreferenceValue(MobileCompactCommandPaletteLayer.FieldAnchor.self) { anchor in
             if isCompact, let paletteMode {
                 GeometryReader { proxy in
@@ -364,29 +508,6 @@ struct MobileBrowserDetailView: View {
             .accessibilityHidden(true)
     }
 
-    private var compactDownloadsAccess: MobileDownloadsMenuAccess? {
-        guard isCompact, let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return nil }
-        let items = pages.downloadCenter.items(for: space.profileID)
-        return MobileDownloadsMenuAccess(
-            newItemCount: pages.downloadCenter
-                .unacknowledgedItems(for: space.profileID).count,
-            activeProgress: items.notificationProgress,
-            open: presentCompactDownloads
-        )
-    }
-
-    private func presentCompactDownloads() {
-        guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        _ = pages.downloadCenter.acknowledgeItems(for: space.profileID)
-        downloadsAssignment = assignment
-    }
-
-    /// The four questions the find bar asks, bound to the page it is over.
-    private func findPort(for page: MobileBrowserPage) -> BrowserFindPort {
-        BrowserFindPort(page: page)
-    }
-
     /// The credential prompt the page is presenting.
     private func credentialChrome(for page: MobileBrowserPage) -> some View {
         BrowserCredentialChrome(
@@ -404,6 +525,85 @@ struct MobileBrowserDetailView: View {
         .task(id: page.corePage.id) {
             page.installCredentialStrip(browser: browser)
         }
+    }
+
+    /// The compact page's controls where they move to the side toolbar:
+    /// history at the top, the way back to the tabs at the bottom, and the
+    /// address left over the page.
+    @ToolbarContentBuilder
+    private func compactToolbarItems(
+        pageActions: MobileSelectedPageActionPort?
+    ) -> some ToolbarContent {
+        let port = BrowserSidebarNavigationPort(pageActions: pageActions, showHistory: showHistory)
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            MobileHistoryToolbarControl(direction: .back, port: port)
+            MobileHistoryToolbarControl(direction: .forward, port: port)
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button("Tabs", systemImage: "square.on.square", action: showTabViewer)
+                .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
+        }
+    }
+
+    /// What a neighbour with no page in memory shows as the swipe slides it in.
+    @ViewBuilder
+    private func swipePlaceholder(of tabID: UUID, viewport: MobileBrowserPageViewport) -> some View {
+        if let space = browser.shownSpace, let tab = space.shownTab(tabID) {
+            MobileTabSwipePlaceholder(
+                tab: tab,
+                space: space,
+                favicons: browser.core.state.favicons,
+                bottomChromeHeight: viewport.bottomChromeHeight
+            )
+        }
+    }
+
+    private var unloadedPageSurface: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+    }
+
+    /// The compact page's address bar, with the page's controls around it.
+    private func compactPageToolbar(pageActions: MobileSelectedPageActionPort?) -> some View {
+        MobileCompactPageToolbar(
+            browser: browser,
+            pageActions: pageActions,
+            downloadsAccess: compactDownloadsAccess,
+            address: $address,
+            isAddressEditing: $isAddressEditing,
+            submitAddress: submitAddress,
+            beginNewTab: beginNewTab,
+            showTabViewer: showTabViewer,
+            showHistory: showHistory,
+            hideToolbar: hideCompactToolbar,
+            tabSwipe: tabSwipe,
+            canSwipeTabs: swipeShownTab != nil,
+            swipeNeighbors: { browser.swipeNeighbors },
+            showSwipedTab: showSwipedTab,
+            compactTransitionEnded: compactTransitionEnded,
+            openPalette: paletteMode == nil ? nil : openLocation,
+            isPaletteShown: isCompactPaletteShown,
+            commandSurfaceNamespace: compactPaletteNamespace,
+            commandPaletteHandoff: compactPaletteHandoff
+        )
+        .safeAreaPadding(.bottom, 0)
+    }
+
+    // MARK: - Actions - Downloads
+
+    private func presentCompactDownloads() {
+        guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        _ = pages.downloadCenter.acknowledgeItems(for: space.profileID)
+        downloadsAssignment = assignment
+    }
+
+    // MARK: - Actions - Find and Credentials
+
+    /// The four questions the find bar asks, bound to the page it is over.
+    private func findPort(for page: MobileBrowserPage) -> BrowserFindPort {
+        BrowserFindPort(page: page)
     }
 
     /// The fill request the band at the top shows: on a phone, which offers
@@ -443,68 +643,7 @@ struct MobileBrowserDetailView: View {
         )
     }
 
-    /// The compact page's controls where they move to the side toolbar:
-    /// history at the top, the way back to the tabs at the bottom, and the
-    /// address left over the page.
-    @ToolbarContentBuilder
-    private func compactToolbarItems(
-        pageActions: MobileSelectedPageActionPort?
-    ) -> some ToolbarContent {
-        let port = BrowserSidebarNavigationPort(pageActions: pageActions, showHistory: showHistory)
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            MobileHistoryToolbarControl(direction: .back, port: port)
-            MobileHistoryToolbarControl(direction: .forward, port: port)
-        }
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button("Tabs", systemImage: "square.on.square", action: showTabViewer)
-                .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
-        }
-    }
-
-    /// What this shell can do, as far as the find bar and the credential
-    /// prompts are concerned: they are aimed at with a finger, whichever
-    /// placement they are drawn in.
-    private var capabilities: BrowserInteractionCapabilities {
-        BrowserInteractionCapabilities(supportsTouch: true)
-    }
-
-    /// The one viewport both paths render with.
-    ///
-    /// The selected tab on its own and every card of its group are handed this
-    /// same value, which is what makes a grouped tab render exactly like the
-    /// plain tab it is.
-    private var pageViewport: MobileBrowserPageViewport {
-        let safeAreaInsets = MobileBrowserPageViewport.systemSafeAreaInsets(
-            resolvedSafeAreaInsets,
-            layoutDirection: layoutDirection
-        )
-        return MobileBrowserPageViewport(
-            obscuresSystemSafeAreas: obscuresSystemSafeAreas,
-            systemSafeAreaInsets: safeAreaInsets,
-            bottomChromeHeight: isCompact && showsCompactToolbar
-                ? compactBottomChromeHeight
-                : 0
-        )
-    }
-
-    /// The cards beside the shown one in its split, on a phone, where a split
-    /// shows one card at a time and the address bar's swipe slides the next
-    /// one in. None in a locked Space, whose pages are put away.
-    private var splitNeighborIDs: [UUID] {
-        guard isCompact, let space = browser.shownSpace, !spaceAccess.isLocked(space),
-            let shown = browser.shownTab?.id
-        else { return [] }
-        let members = browser.cards(in: space).map(\.id)
-        guard let index = members.firstIndex(of: shown) else { return [] }
-        return [index - 1, index + 1].filter(members.indices.contains).map { members[$0] }
-    }
-
-    /// The tab the address bar's swipe moves from, on a phone with the bar
-    /// on show; nil where there is no swipe to make ready for.
-    private var swipeShownTab: UUID? {
-        guard isCompact, showsCompactToolbar, !selectedSpaceIsLocked else { return nil }
-        return browser.shownTab?.id
-    }
+    // MARK: - Actions - Tab Swipe
 
     /// The page a neighbour of the shown tab keeps in memory, drawn, for the
     /// address bar's swipe to slide in.
@@ -521,89 +660,6 @@ struct MobileBrowserDetailView: View {
         } ?? false
     }
 
-    /// What a neighbour with no page in memory shows as the swipe slides it in.
-    @ViewBuilder
-    private func swipePlaceholder(of tabID: UUID, viewport: MobileBrowserPageViewport) -> some View {
-        if let space = browser.shownSpace, let tab = space.shownTab(tabID) {
-            MobileTabSwipePlaceholder(
-                tab: tab,
-                space: space,
-                favicons: browser.core.state.favicons,
-                bottomChromeHeight: viewport.bottomChromeHeight
-            )
-        }
-    }
-
-    /// The look of the Space this window shows, or nil for none.
-    private var shownBranding: SpaceBranding? {
-        browser.shownSpace.map(\.settings.look)
-    }
-
-    /// The appearance the start page's header reads its text tone from.
-    ///
-    /// Touch draws that header over the Space's branding, so the text follows
-    /// the branding rather than the system appearance. Without a Space there is
-    /// no brand to follow and the header inherits the environment's appearance.
-    private var startPageHeaderColorScheme: ColorScheme? {
-        guard let branding = shownBranding else { return nil }
-        return branding.colorScheme(over: colorScheme)
-    }
-
-    private var unloadedPageSurface: some View {
-        Color.clear
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityHidden(true)
-    }
-
-    /// The compact page's address bar, with the page's controls around it.
-    private func compactPageToolbar(pageActions: MobileSelectedPageActionPort?) -> some View {
-        MobileCompactPageToolbar(
-            browser: browser,
-            pageActions: pageActions,
-            downloadsAccess: compactDownloadsAccess,
-            address: $address,
-            isAddressEditing: $isAddressEditing,
-            submitAddress: submitAddress,
-            beginNewTab: beginNewTab,
-            showTabViewer: showTabViewer,
-            showHistory: showHistory,
-            hideToolbar: hideCompactToolbar,
-            tabSwipe: tabSwipe,
-            canSwipeTabs: swipeShownTab != nil,
-            swipeNeighbors: { browser.swipeNeighbors },
-            showSwipedTab: showSwipedTab,
-            compactTransitionEnded: compactTransitionEnded,
-            openPalette: paletteMode == nil ? nil : openLocation,
-            isPaletteShown: isCompactPaletteShown,
-            commandSurfaceNamespace: compactPaletteNamespace,
-            commandPaletteHandoff: compactPaletteHandoff
-        )
-        .safeAreaPadding(.bottom, 0)
-    }
-
-    private var compactBottomChromeHeight: CGFloat {
-        if keyboardHidesToolbar {
-            return 0
-        }
-        return compactToolbarIsHidden
-            ? MobileBrowserPageViewport.compactDomainChipHeight
-            : MobileBrowserPageViewport.compactToolbarHeight
-    }
-
-    /// Whether the page's bar is out of the way of the keyboard. Typing into
-    /// the page, such as filling in a form, needs the room more than the bar
-    /// does; the bar stays while its own field, the palette or the find bar
-    /// has the keyboard, and on the Start Page, whose field is the bar.
-    private var keyboardHidesToolbar: Bool {
-        guard isCompact, keyboardIsShown, !isAddressEditing, !isCompactPaletteShown else { return false }
-        guard let page = pages.activePage, !page.isFindPresented, !page.elementPicker.isActive else { return false }
-        return browser.shownTab.map { $0.surface != .startPage } ?? false
-    }
-
-    private var selectedSpaceIsLocked: Bool {
-        browser.shownSpace.map(spaceAccess.isLocked) ?? false
-    }
-
     private func restoreSelectedTab() {
         // The floating detail remains mounted behind the sidebar's lock view.
         // Relocking deactivates its page; that must never trigger auto-restore.
@@ -611,36 +667,7 @@ struct MobileBrowserDetailView: View {
         pages.select()
     }
 
-    /// Which of the compact address bar and the palette holds their shared
-    /// identity: the palette's surface grows out of the bar's and shrinks back
-    /// into it.
-    /// Whether the palette rising from the compact bar shows: one was asked
-    /// for, over a tab it can act on, as its layer requires.
-    private var isCompactPaletteShown: Bool {
-        guard paletteMode?.wrappedValue != nil, let source = browser.shownTabAssignment else { return false }
-        return isPaletteSourceAvailable(source)
-    }
-
-    private var compactPaletteHandoff: BrowserCommandPaletteHandoff {
-        .resolve(
-            isPaletteShown: isCompactPaletteShown,
-            isFieldOnScreen: isCompact && showsCompactToolbar && !compactToolbarIsHidden,
-            animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
-        )
-    }
-
-    private var emptySelectionPaletteActions: BrowserEmptySelectionPaletteActions? {
-        guard let space = browser.shownSpace, browser.shownTab == nil else { return nil }
-        return BrowserEmptySelectionPaletteActions(
-            source: BrowserSpaceRuntimeAssignment(space: space),
-            browser: browser,
-            accessController: spaceAccess,
-            didSelectTab: {
-                pages.select()
-                address = browser.shownTab?.url ?? ""
-            }
-        )
-    }
+    // MARK: - Actions - Start Page and Palette
 
     private func openStartPageURL(
         _ source: BrowserTabRuntimeAssignment,
