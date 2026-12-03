@@ -7,13 +7,9 @@ using Xunit;
 namespace CrestCore.Tests;
 
 public sealed partial class BrowserContractsTests {
-    /// The only origin whose capture may share another tab, and a capture of
-    /// it by default.
-    private static readonly SiteOrigin Meet = new("https", "meet.google.com", 443);
-
     private static TabSharingSessionFact Capture(Guid id, Guid capturer, Guid? source, bool canSwitch = true,
         TabSharingAttempt? pending = null, SiteOrigin? origin = null) => new(id, capturer, source, canSwitch, pending,
-        origin ?? Meet, "request-document");
+        origin ?? Pages.MeetOrigin, "request-document");
 
     private static Guid AnotherLivePage(CrestApp app, Engine engine, Guid workspace, Guid space, Guid window) {
         var page = Guid.NewGuid();

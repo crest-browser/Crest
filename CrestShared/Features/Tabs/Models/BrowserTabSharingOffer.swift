@@ -55,9 +55,6 @@ struct BrowserTabSharingOffer: Equatable, Sendable {
 
     // MARK: - Actions - Reading
 
-    /// Whether the Space offers a switch at all.
-    var offersSwitch: Bool { sessionID != nil && !destinationPages.isEmpty }
-
     /// The page the tab holds, when the capture may share that tab instead.
     func page(for tabID: UUID) -> UUID? { destinationPages[tabID] }
 }

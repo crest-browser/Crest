@@ -82,7 +82,7 @@ internal sealed partial class Page {
 
     /// Whether the person may ask this capture to share another tab now: one
     /// request waits for the engine's report at a time.
-    internal bool RequestsTabShareSwitch(Guid sessionId) => requestedTabSharingSwitches.Add(sessionId);
+    internal bool BeginTabShareSwitch(Guid sessionId) => requestedTabSharingSwitches.Add(sessionId);
 
     /// Whether a switch this page's capture asked for waits for the engine's
     /// report, which offers no second one until it arrives.

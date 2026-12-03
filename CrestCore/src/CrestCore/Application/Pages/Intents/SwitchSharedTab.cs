@@ -9,8 +9,9 @@ namespace CrestCore.Contracts;
 /// gets wrong, and `WindowId` is the window the person acted in. Refused when
 /// the capture is not one this device hosts at the origin Meet validates, when
 /// its view is out of date or a change already waits for the engine, when the
-/// Space is locked, or when the destination is not another live page of the
-/// capturer's Space that a tab holds.
+/// Space is locked, when the window is not open over the capturer's workspace,
+/// or when the destination is not another live page of the capturer's Space
+/// that a tab holds.
 public sealed record SwitchSharedTab(Guid CapturingPageId, Guid SessionId, long Revision, Guid DestinationPageId, Guid WindowId)
     : PageIntent {
     #region Actions - Pages

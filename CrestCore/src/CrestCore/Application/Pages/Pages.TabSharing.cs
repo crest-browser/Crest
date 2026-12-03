@@ -159,7 +159,8 @@ internal sealed partial class Pages {
         if (!session.CanSwitchSource) throw new Rejected(new TabSharingSourceFixed(capturingPageId, sessionId));
         if (session.RequestingOrigin != MeetOrigin) throw new Rejected(new TabSharingNotByMeet(capturingPageId));
         device.RefuseLockedProfile(capturer.ProfileId);
-        device.Opened(windowId);
+        if (device.Opened(windowId).WorkspaceId != capturer.WorkspaceId)
+            throw new Rejected(new WindowNotOpen(windowId));
         var destination = Hosted(destinationPageId);
         if (destination is null || destination.Phase != PagePhase.Live
             || !ReferenceEquals(destination.Engine, capturer.Engine))
@@ -171,7 +172,7 @@ internal sealed partial class Pages {
             throw new Rejected(new TabSharingDestinationIsShared(destinationPageId));
         if (MeetCaptures(capturer.WorkspaceId, capturer.SpaceId, capturer.ProfileId).Count() != 1)
             throw new Rejected(new AmbiguousTabSharingSessions(capturer.SpaceId));
-        if (!capturer.RequestsTabShareSwitch(sessionId))
+        if (!capturer.BeginTabShareSwitch(sessionId))
             throw new Rejected(new TabSharingChangePending(capturingPageId, sessionId));
         turn.Issue(capturer.Engine, new SwitchSharedTabSource(capturer.Id, session.Id, destinationPageId));
     }
