@@ -72,8 +72,13 @@ struct BrowserSettingsCorePage: View {
                 && (!hidesSpaceBrowsingLinks || ![.spaceAutofill, .spaceDownloads].contains(section.section))
         }
         return ForEach(sections, id: \.section) { section in
+            // A whole-section surface draws its own rows, which a link can
+            // reach only as far as their section.
             sectionView(section)
-                .browserSettingsTargetScroll(section.section, rows: section.rows.map(\.item))
+                .browserSettingsTargetScroll(
+                    section.section,
+                    rows: BrowserSettingsSurfaceViews.wholeSection(section.section) == nil
+                        ? section.rows.map(\.item) : nil)
         }
     }
 
