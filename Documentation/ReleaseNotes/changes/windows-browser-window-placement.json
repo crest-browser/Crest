@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "Browser windows reopen at their previous size and position, and maximized windows stay maximized after restarting Crest or installing an update.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-maximized-window-shutdown",
+      "category": "fixed",
+      "message": "Fixed a crash that could occur when closing a maximized browser window.",
+      "platforms": ["windows"]
     }
   ]
 }
