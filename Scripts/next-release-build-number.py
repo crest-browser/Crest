@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ElementTree
 SPARKLE_VERSION = "{http://www.andymatuschak.org/xml-namespaces/sparkle}version"
 APPCAST_FILENAMES = (
     "appcast.xml", "appcast-webkit.xml",
-    "appcast-development.xml", "appcast-development-webkit.xml",
+    "appcast-development.xml", "appcast-development-webkit.xml", "appcast-development-windows.xml",
     "appcast-experimental.xml", "appcast-experimental-webkit.xml",
 )
 

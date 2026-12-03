@@ -15,8 +15,8 @@ on:
       - "Scripts/release_note_catalog.py"
       - "Scripts/release_note_publication.py"
       - "Scripts/windows_update_feed.py"
-  # Each published Mac release adds a release page. A run can fail after its
-  # Mac release is out (in its Windows job, say), so every finished run
+  # A published Mac or Windows release can add a release page. A run can
+  # fail after one platform publishes, so every finished run
   # refreshes the site; a run that published nothing leaves it as it was.
   workflow_run:
     workflows: ["Publish macOS release"]

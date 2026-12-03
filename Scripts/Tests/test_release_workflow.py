@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -17,6 +19,7 @@ import unittest
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRIGGERS = REPOSITORY_ROOT / ".github/workflows/release.yml"
 WORKFLOW = REPOSITORY_ROOT / ".github/workflows/release-publish.yml"
+WINDOWS_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/windows-release.yml"
 
 
 def workflow_script(step_name: str, workflow: pathlib.Path = WORKFLOW) -> str:
@@ -121,15 +124,19 @@ class ReleasePreflightTests(unittest.TestCase):
 
     def publish_appcast(
         self, channel: str, commit: str, tag: str, build: int = 1060, version: str | None = None,
+        platform: str = "mac",
     ) -> None:
         self.git("checkout", "updates")
         filename = "appcast-development.xml" if channel == "development" else "appcast.xml"
+        if platform == "windows":
+            filename = "appcast-development-windows.xml"
         short_version = f"<sparkle:shortVersionString>{version}</sparkle:shortVersionString>" if version else ""
         # Stable items carry no channel, and their installers name no commit.
         item_channel = "" if channel == "stable" else f"<sparkle:channel>{channel}</sparkle:channel>"
         installer = (
             f"Installer-Crest-{version}.dmg" if channel == "stable"
-            else f"Installer-Crest-0.5.25-{channel}-2026-09-03-{commit[:7]}.dmg"
+            else f"Installer-Crest-{version or '0.5.25'}-{channel}-2026-09-03-{commit[:7]}"
+                 + ("-windows-x64.exe" if platform == "windows" else ".dmg")
         )
         (self.repository / filename).write_text(
             '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
@@ -145,6 +152,15 @@ class ReleasePreflightTests(unittest.TestCase):
 
     def preflight(self, **environment: str) -> tuple[subprocess.CompletedProcess[str], dict[str, str]]:
         return self.run_script(workflow_script("Resolve release identity and previous publication"), **environment)
+
+    def commit_paths(self, *paths: str) -> str:
+        for filename in paths:
+            path = self.repository / filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("Changed product source\n")
+        self.git("add", *paths)
+        self.git("commit", "-m", "Merge changes")
+        return self.git("rev-parse", "HEAD")
 
     def run_script(self, script: str, **environment: str) -> tuple[subprocess.CompletedProcess[str], dict[str, str]]:
         output_path = self.root / "output"
@@ -304,6 +320,7 @@ class ReleasePreflightTests(unittest.TestCase):
 
         # A Stable installer names no commit, but its tag names its version,
         # which belongs to one commit, so the same Stable release keeps it too.
+        self.git("tag", "v0.5.26")
         self.publish_appcast("stable", self.current_commit, "v0.5.26", version="0.5.26")
         stable, outputs = self.preflight(GITHUB_EVENT_NAME="push", GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v0.5.26")
         self.assertEqual(stable.returncode, 0, stable.stderr)
@@ -318,6 +335,115 @@ class ReleasePreflightTests(unittest.TestCase):
             self.assertEqual(outputs["build_number"], "1071")
             tags.add(outputs["release_tag"])
         self.assertEqual(len(tags), 2)
+
+    def test_rolling_releases_follow_their_own_feeds_after_skipped_and_cancelled_runs(self):
+        self.publish_appcast("development", self.current_commit, "mac-current", build=1070, version="0.5.26")
+        self.publish_appcast("development", self.current_commit, "windows-current",
+                             build=1072, version="0.5.26", platform="windows")
+
+        def publish(expected):
+            result, outputs = self.preflight(GITHUB_EVENT_NAME="push", WINDOWS_ENABLED="true")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((outputs["mac"], outputs["windows"]), expected)
+            return outputs
+
+        windows = self.commit_paths("CrestEngines/Chromium/Layers/Desktop/Patches/series")
+        outputs = publish(("false", "true"))
+        self.assertEqual(outputs["build_number"], "1073")
+        self.assertEqual(outputs["windows_previous_commit"], self.current_commit)
+
+        # Cancel before the Windows feed push. A later Mac change still carries
+        # the queued Windows changes, even after the Mac job finishes.
+        mac = self.commit_paths("CrestMac/Browser.swift")
+        publish(("true", "true"))
+        self.publish_appcast("development", mac, "mac-new", build=1073, version="0.5.28")
+        outputs = publish(("false", "true"))
+        self.assertEqual(outputs["windows_previous_commit"], self.current_commit)
+        self.publish_appcast("development", mac, "windows-development-new", build=1074,
+                             version="0.5.28", platform="windows")
+        publish(("false", "false"))
+
+        # A delayed older run cannot replace either platform with its ancestor.
+        self.git("checkout", windows)
+        publish(("false", "false"))
+        self.git("checkout", "main")
+        self.commit_paths("CrestMac/Other.swift")
+        publish(("true", "false"))
+
+    def test_manual_promotion_and_windows_opt_in(self):
+        self.publish_appcast("development", self.current_commit, "mac-current", version="0.5.26")
+        self.publish_appcast("development", self.current_commit, "windows-current",
+                             version="0.5.26", platform="windows")
+        for enabled, windows in (("true", "true"), ("false", "false")):
+            result, outputs = self.preflight(GITHUB_EVENT_NAME="workflow_dispatch",
+                                             REQUESTED_CHANNEL="development", WINDOWS_ENABLED=enabled)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((outputs["mac"], outputs["windows"]), ("true", windows))
+
+    def test_a_retried_job_cannot_advance_a_feed_that_already_shipped_its_build(self):
+        for platform in ("mac", "windows"):
+            self.publish_appcast("development", self.current_commit, "published",
+                                 build=1070, version="0.5.26", platform=platform)
+            for build, expected in ((1069, "false"), (1070, "false"), (1071, "true")):
+                result = subprocess.check_output(
+                    [sys.executable, "Scripts/resolve-published-release.py", "--updates-ref", "updates",
+                     "--channel", "development", "--platform", platform, "--require-newer", "0.5.26",
+                     "--source-sha", self.current_commit, "--build-number", str(build)],
+                    cwd=self.repository, text=True,
+                )
+                self.assertEqual(result.strip(), expected)
+
+    def test_windows_prerelease_stages_setup_and_keeps_public_assets_on_retry(self):
+        tag = "windows-development-0.5.26-r61.1"
+        bins = self.root / "bin"
+        (bins / "python").symlink_to(sys.executable)
+        cygpath = bins / "cygpath"
+        cygpath.write_text('#!/bin/sh\nprintf "%s\\n" "$2"\n')
+        cygpath.chmod(0o755)
+        (bins / "gh").write_text(textwrap.dedent("""\
+            #!/usr/bin/env python3
+            import json, os, pathlib, sys
+            args = sys.argv[1:]
+            logged = pathlib.Path(os.environ["TEST_GITHUB_LOG"])
+            before = logged.read_text() if logged.exists() else ""
+            logged.write_text(before + json.dumps(args) + "\\n")
+            if args[1] == "view":
+                if os.environ["STATE"] == "missing" and "create" not in before:
+                    sys.exit(1)
+                draft = "false" if os.environ["STATE"] == "public" else "true"
+                print(draft, "true", os.environ["SOURCE_SHA"], sep="\\t")
+            elif args[1] == "download":
+                # The public files are preloaded by the fixture.
+                pass
+            elif args[1] not in ("create", "upload"):
+                sys.exit("Unexpected GitHub command")
+            """))
+        self.git("tag", tag)
+        out = self.root / "crest-windows/out"
+        out.mkdir(parents=True)
+        asset_base = "Crest-test"
+        installer = out / f"Installer-{asset_base}-windows-x64.exe"
+        installer.write_bytes(b"fixture installer")
+        checksum = out / f"Checksum-{asset_base}-windows-x64.exe.sha256"
+        checksum.write_text(f"{hashlib.sha256(installer.read_bytes()).hexdigest()}  {installer.name}\n")
+        stage = workflow_script("Stage Setup and checksum on the Windows prerelease", WINDOWS_WORKFLOW)
+        for state, expected in (("missing", ["view", "create", "view", "upload"]),
+                                ("draft", ["view", "upload"]), ("public", ["view", "download"])):
+            with self.subTest(state=state):
+                result, outputs = self.run_script(
+                    stage, STATE=state, SOURCE_SHA=self.current_commit, PREVIOUS_COMMIT=self.previous_commit,
+                    RELEASE_TAG=tag, RELEASE_ASSET_BASE=asset_base, RELEASE_VERSION="0.5.26",
+                    RELEASE_BUILD_NUMBER="1060", GITHUB_SERVER_URL="https://github.com",
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                commands = [json.loads(line) for line in self.github_log.read_text().splitlines()]
+                self.assertEqual([args[1] for args in commands], expected)
+                self.assertEqual(outputs["draft"], "false" if state == "public" else "true")
+                if state == "missing":
+                    self.assertIn(self.current_commit, commands[1])
+                    self.assertIn("--prerelease", commands[1])
+                    self.assertIn("--latest=false", commands[1])
+                    self.assertIn(f"/releases/download/{tag}/{installer.name}", (out / "notes.md").read_text())
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-name: Sign and publish macOS release
+name: Publish platform releases
 
 # Publish macOS release calls this inside the crest-macos-release queue once
 # its event may publish: a Stable tag, the Nightly schedule, a manual dispatch,
@@ -34,7 +34,9 @@ jobs:
       release_title: ${{ steps.release.outputs.release_title }}
       should_publish: ${{ steps.release.outputs.should_publish }}
       source_sha: ${{ steps.release.outputs.source_sha }}
-      windows_changed: ${{ steps.release.outputs.windows_changed }}
+      mac: ${{ steps.release.outputs.mac }}
+      windows: ${{ steps.release.outputs.windows }}
+      windows_previous_commit: ${{ steps.release.outputs.windows_previous_commit }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -46,6 +48,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_CHANNEL: ${{ inputs.channel }}
+          WINDOWS_ENABLED: ${{ vars.CREST_WINDOWS_RELEASES }}
         run: |
           set -euo pipefail
 
@@ -82,20 +85,6 @@ jobs:
               --minimum "$build_number"
           )"
 
-          # Windows publishes a commit only when what Windows ships changed
-          # since the build its feed offers; a manual run always publishes.
-          windows_feed="$RUNNER_TEMP/crest-published-appcast-development-windows.xml"
-          if git cat-file -e "FETCH_HEAD:appcast-development-windows.xml" 2>/dev/null; then
-            git show "FETCH_HEAD:appcast-development-windows.xml" > "$windows_feed"
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            windows_changed=true
-          else
-            windows_changed="$(python3 Scripts/ci-changed-areas.py --windows-release "$windows_feed")"
-            windows_changed="${windows_changed#windows=}"
-          fi
-          printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
-
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             channel=stable
           elif [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
@@ -121,24 +110,6 @@ jobs:
             marketing_version="$(python3 Scripts/crest_version.py)"
           fi
 
-          # Crest refuses an update that isn't newer than the one it runs, so
-          # the version must be above everything the channel offers, unless
-          # this commit is the one it already publishes.
-          if [[ "$channel" == "development" ]]; then
-            channel_appcast=appcast-development.xml
-          else
-            channel_appcast=appcast.xml
-          fi
-          if git cat-file -e "FETCH_HEAD:${channel_appcast}" 2>/dev/null; then
-            git show "FETCH_HEAD:${channel_appcast}" > "$RUNNER_TEMP/crest-published-${channel_appcast}"
-            python3 Scripts/resolve-published-release.py \
-              --appcast "$RUNNER_TEMP/crest-published-${channel_appcast}" \
-              --channel "$channel" \
-              --require-newer "$marketing_version" \
-              --source-sha "$source_sha" \
-              >> "$GITHUB_STEP_SUMMARY"
-          fi
-
           if [[ "$channel" == "stable" ]]; then
             expected_tag="v${marketing_version}"
             if [[ "$GITHUB_REF_TYPE" != "tag" || "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
@@ -159,67 +130,94 @@ jobs:
             asset_base="Crest-${marketing_version}-development-${release_date}-${short_sha}"
           fi
 
-          previous_commit=""
-          previous_tag=""
-          release_note_state_filename="release-note-publication.json"
-          previous_release_note_state="$RUNNER_TEMP/${release_note_state_filename}"
-          release_note_state_arguments=(
-            marker
-            --channel "$channel"
-          )
-          if git cat-file -e "FETCH_HEAD:${release_note_state_filename}" 2>/dev/null; then
-            git show "FETCH_HEAD:${release_note_state_filename}" \
-              > "$previous_release_note_state"
-            release_note_state_arguments+=(--state "$previous_release_note_state")
-          fi
-          release_note_marker="$(
-            python3 Scripts/release_note_publication.py \
-              "${release_note_state_arguments[@]}"
-          )"
-
-          if [[ "$channel" == "stable" ]]; then
-            releases="$(
-              retry_github gh api --paginate --slurp \
-                "repos/${GITHUB_REPOSITORY}/releases?per_page=100"
-            )"
-            previous_tag="$(
-              jq -r '[.[][] | select(.draft == false and .prerelease == false)][0].tag_name // empty' \
-                <<< "$releases"
-            )"
-          else
-            if [[ "$channel" == "development" ]]; then
-              appcast_filename="appcast-development.xml"
-            else
-              appcast_filename="appcast.xml"
+          # Both decisions use one snapshot of the signed feeds. A release
+          # cancelled before its feed push leaves its changes pending, and a
+          # Mac-only publication cannot clear pending Windows changes.
+          updates_ref="$(git rev-parse FETCH_HEAD)"
+          read_feed() {
+            local filename="$1"
+            if git cat-file -e "${updates_ref}:${filename}" 2>/dev/null; then
+              git show "${updates_ref}:${filename}" > "$RUNNER_TEMP/$filename"
             fi
-            previous_appcast="$RUNNER_TEMP/crest-previous-${appcast_filename}"
-            if git cat-file -e "FETCH_HEAD:${appcast_filename}" 2>/dev/null; then
-              git show "FETCH_HEAD:${appcast_filename}" > "$previous_appcast"
-              published_commit_prefix="$(
-                python3 Scripts/resolve-published-release.py \
-                  --appcast "$previous_appcast" \
-                  --channel "$channel"
-              )"
-              if [[ -n "$published_commit_prefix" ]]; then
-                previous_commit="$(
-                  git rev-parse "${published_commit_prefix}^{commit}"
-                )"
+          }
+          mac_feed=appcast.xml
+          if [[ "$channel" == "development" ]]; then
+            mac_feed=appcast-development.xml
+          fi
+          windows_feed=appcast-development-windows.xml
+          read_feed "$mac_feed"
+          read_feed "$windows_feed"
+
+          published_commit() {
+            local platform="$1" feed="$2" prefix
+            if [[ -f "$RUNNER_TEMP/$feed" ]]; then
+              prefix="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+                --channel "$channel" --platform "$platform")" || return 1
+              if [[ -n "$prefix" ]]; then
+                git rev-parse --verify "${prefix}^{commit}" 2>/dev/null || true
+              fi
+            fi
+          }
+          affected() {
+            local previous="$1" impact="$2" areas
+            if [[ "$channel" == "stable" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" || -z "$previous" ]]; then
+              echo true
+            elif git merge-base --is-ancestor "$source_sha" "$previous"; then
+              # A rerun or a delayed run must not replace a shipped descendant.
+              echo false
+            else
+              areas="$(python3 Scripts/ci-changed-areas.py --release --base "$previous")" || return 1
+              if grep -qx "${impact}=true" <<< "$areas"; then echo true; else echo false; fi
+            fi
+          }
+          require_newer() {
+            local platform="$1" feed="$2"
+            if [[ -f "$RUNNER_TEMP/$feed" ]]; then
+              python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+                --channel "$channel" --platform "$platform" --require-newer "$marketing_version" \
+                --source-sha "$source_sha" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          previous_commit="$(published_commit mac "$mac_feed")"
+          mac="$(affected "$previous_commit" mac)"
+          windows=false
+          windows_previous_commit=""
+          if [[ "$channel" == "development" && "${WINDOWS_ENABLED:-}" == "true" ]]; then
+            windows_previous_commit="$(published_commit windows "$windows_feed")"
+            windows="$(affected "$windows_previous_commit" desktop)"
+          fi
+
+          release_note_marker=""
+          if [[ "$mac" == "true" ]]; then
+            require_newer mac "$mac_feed"
+            release_note_state_filename="release-note-publication.json"
+            read_feed "$release_note_state_filename"
+            release_note_marker="$(python3 Scripts/release_note_publication.py marker \
+              --channel "$channel" --state "$RUNNER_TEMP/$release_note_state_filename")"
+            if [[ "$channel" == "stable" ]]; then
+              if [[ -f "$RUNNER_TEMP/$mac_feed" ]]; then
+                previous_tag="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$mac_feed" \
+                  --channel stable --published-tag)"
+              else
+                releases="$(retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
+                previous_tag="$(jq -r '[.[][] | select(.draft == false and .prerelease == false)][0].tag_name // empty' \
+                  <<< "$releases")"
+              fi
+              if [[ -n "$previous_tag" ]]; then
+                retry_github git fetch origin "refs/tags/${previous_tag}:refs/tags/${previous_tag}"
+                previous_commit="$(git rev-parse "${previous_tag}^{commit}")"
               fi
             fi
           fi
-
-          if [[ -z "$previous_commit" && -n "$previous_tag" ]]; then
-            retry_github git fetch --force origin \
-              "refs/tags/${previous_tag}:refs/tags/${previous_tag}"
-            previous_commit="$(git rev-parse "${previous_tag}^{commit}")"
+          if [[ "$windows" == "true" ]]; then
+            require_newer windows "$windows_feed"
           fi
 
-          should_publish=true
-          if [[ "$channel" == "nightly" && "$previous_commit" == "$source_sha" ]]; then
-            should_publish=false
-            printf 'Nightly %s already publishes %s; skipping an unchanged build.\n' \
-              "$release_tag" "$short_sha" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          should_publish=false
+          if [[ "$mac" == "true" || "$windows" == "true" ]]; then should_publish=true; fi
+          printf '%s publication for %s: Mac=%s, Windows=%s\n' \
+            "$channel" "$short_sha" "$mac" "$windows" >> "$GITHUB_STEP_SUMMARY"
 
           {
             printf 'asset_base=%s\n' "$asset_base"
@@ -232,7 +230,9 @@ jobs:
             printf 'release_title=%s\n' "$release_title"
             printf 'should_publish=%s\n' "$should_publish"
             printf 'source_sha=%s\n' "$source_sha"
-            printf 'windows_changed=%s\n' "$windows_changed"
+            printf 'mac=%s\n' "$mac"
+            printf 'windows=%s\n' "$windows"
+            printf 'windows_previous_commit=%s\n' "$windows_previous_commit"
           } >> "$GITHUB_OUTPUT"
 
   validate:
@@ -245,12 +245,12 @@ jobs:
       pull-requests: read
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
-      skip_apple_builds: true
+      validate_desktop: ${{ needs.preflight.outputs.windows == 'true' }}
 
   engine:
     name: Prepare Chromium engine
-    needs: preflight
-    if: needs.preflight.outputs.should_publish == 'true'
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.mac == 'true'
     uses: ./.github/workflows/chromium-engine.yml
     permissions:
       contents: write
@@ -258,27 +258,55 @@ jobs:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
 
   release:
-    name: Sign, notarize, and publish
+    name: Sign, notarize, and publish for Mac
     needs: [preflight, validate, engine]
-    if: needs.preflight.outputs.should_publish == 'true'
+    if: needs.preflight.outputs.mac == 'true'
     runs-on: xcode-27
     timeout-minutes: 180
     environment: production
+    env:
+      SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+      RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}
+      RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+      RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
 
+      - name: Check the Mac feed before building
+        id: feed
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          git fetch origin updates
+          current="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
+            --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
+            --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")"
+          if [[ "$RELEASE_CHANNEL" == stable ]]; then
+            tag="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
+              --channel stable --published-tag)"
+            if [[ "$tag" == "$RELEASE_TAG" ]]; then current=false; fi
+          fi
+          echo "publish=$current" >> "$GITHUB_OUTPUT"
+
+
       - name: Ensure build tools are available
+        if: steps.feed.outputs.publish == 'true'
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           command -v rg >/dev/null || brew install ripgrep
           Scripts/control-plane/install-dotnet.sh
 
       - name: Prepare release source
+        if: steps.feed.outputs.publish == 'true'
         run: Scripts/bootstrap.sh
 
       - name: Build, sign, and notarize
+        if: steps.feed.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -517,11 +545,13 @@ jobs:
           )
 
       - name: Attest release disk image
+        if: steps.feed.outputs.publish == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/crest-release/publish/Installer-${{ needs.preflight.outputs.asset_base }}.dmg
 
       - name: Create GitHub Release
+        if: steps.feed.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -600,6 +630,12 @@ jobs:
               --asset "$installer_asset" \
               --asset "$checksum_asset" \
               --asset "$symbols_asset"
+          elif gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            recovery="$RUNNER_TEMP/crest-release/recovery"
+            gh release download "$RELEASE_TAG" --dir "$recovery" \
+              --pattern "$installer_name" --pattern "$checksum_name" --pattern "$symbols_name"
+            (cd "$recovery" && shasum -a 256 -c "$checksum_name")
+            cp "$recovery/$installer_name" "$publish_path/$installer_name"
           else
             release_arguments=(
               "$RELEASE_TAG"
@@ -615,6 +651,7 @@ jobs:
           fi
 
       - name: Publish signed Sparkle appcast
+        if: steps.feed.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -716,28 +753,40 @@ jobs:
           git -C "$updates_checkout" config \
             "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
           unset authorization_header
-          retry_github git -C "$updates_checkout" fetch --depth=1 origin updates
-          git -C "$updates_checkout" checkout -B updates FETCH_HEAD
-          cp \
-            "$feed_source/${appcast_filename}" \
-            "$updates_checkout/${appcast_filename}"
-          cp "$feed_source-webkit/${webkit_appcast_filename}" "$updates_checkout/${webkit_appcast_filename}"
-          printf '%s\n' \
-            '# Crest software updates' \
-            '' \
-            'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
-            > "$updates_checkout/README.md"
-          python3 Scripts/release_note_publication.py advance \
-            --state "$updates_checkout/$release_note_state_filename" \
-            --channel "$RELEASE_CHANNEL" \
-            --output "$updates_checkout/$release_note_state_filename"
-          git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename"
           git -C "$updates_checkout" config user.name "github-actions[bot]"
           git -C "$updates_checkout" config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$updates_checkout" commit \
-            -m "chore(updates): publish ${RELEASE_TAG}"
-          retry_github git -C "$updates_checkout" push origin HEAD:updates
+          publish() {
+            retry_github git -C "$updates_checkout" fetch --depth=1 origin updates || return 1
+            git -C "$updates_checkout" checkout -B updates FETCH_HEAD || return 1
+            if [[ -f "$updates_checkout/$appcast_filename" ]]; then
+              local current
+              current="$(python3 Scripts/resolve-published-release.py --appcast "$updates_checkout/$appcast_filename" \
+                --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
+                --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")" || return 1
+              if [[ "$current" != true ]]; then return 0; fi
+            fi
+            cp "$feed_source/$appcast_filename" "$updates_checkout/$appcast_filename" || return 1
+            cp "$feed_source-webkit/$webkit_appcast_filename" "$updates_checkout/$webkit_appcast_filename" || return 1
+            printf '%s\n' \
+              '# Crest software updates' \
+              '' \
+              'The production release workflow writes the signed Mac and Windows appcasts on this branch. Their installers are published in GitHub Releases.' \
+              > "$updates_checkout/README.md" || return 1
+            python3 Scripts/release_note_publication.py advance \
+              --state "$updates_checkout/$release_note_state_filename" \
+              --channel "$RELEASE_CHANNEL" \
+              --output "$updates_checkout/$release_note_state_filename" || return 1
+            git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename" || return 1
+            git -C "$updates_checkout" commit -m "chore(updates): publish ${RELEASE_TAG}" || return 1
+            git -C "$updates_checkout" push origin HEAD:updates
+          }
+          # A concurrent Windows or Experimental publication can move updates.
+          for attempt in 1 2 3; do
+            if publish; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Remove generated release data
         if: always()
@@ -751,20 +800,16 @@ jobs:
             "$RUNNER_TEMP/Sparkle-2.9.6" \
             -depth -delete 2>/dev/null || true
 
-  # Crest for Windows joins the same release once the Mac app published it,
-  # with its own feed beside the Mac's on the updates branch. It waits for
-  # the repository variable until Windows builds ship.
   windows:
     name: Publish for Windows
-    needs: [preflight, release]
-    if: >-
-      needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.channel == 'development'
-      && needs.preflight.outputs.windows_changed == 'true' && vars.CREST_WINDOWS_RELEASES == 'true'
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.windows == 'true'
     uses: ./.github/workflows/windows-release.yml
     secrets: inherit
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       build_number: ${{ needs.preflight.outputs.build_number }}
       marketing_version: ${{ needs.preflight.outputs.marketing_version }}
-      release_tag: ${{ needs.preflight.outputs.release_tag }}
+      release_tag: windows-${{ needs.preflight.outputs.release_tag }}
       asset_base: ${{ needs.preflight.outputs.asset_base }}
+      previous_commit: ${{ needs.preflight.outputs.windows_previous_commit }}

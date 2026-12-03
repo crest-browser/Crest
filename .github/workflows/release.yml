@@ -109,8 +109,8 @@ jobs:
           fi
 
           # Runs join the queue as their lookups finish, not in merge order. A
-          # pull request merged into main after this one has its own run, which
-          # publishes both, so this run stands aside instead of replacing it.
+          # pull request merged into main after this one has its own run. Its
+          # source includes both changes, so this run stands aside.
           pull_request=""
           newer=""
           if [[ -n "$merge" ]]; then
@@ -126,7 +126,7 @@ jobs:
           fi
 
           if [[ -n "$newer" ]]; then
-            message="#${newer} merged into main after #${pull_request}, so its run publishes both."
+            message="#${newer} merged into main after #${pull_request}, so its run evaluates both changes."
             pull_request=""
           elif [[ -n "$pull_request" ]]; then
             message="Development publishes ${GITHUB_SHA:0:7}, the merge commit of #${pull_request}."

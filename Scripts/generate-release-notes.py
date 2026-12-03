@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the GitHub and Sparkle notes of a Mac release from Crest's version notes.
+"""Generate GitHub and Sparkle release notes from Crest's version notes.
 
 A release's version is the one `crest_version.py` computes for its commit,
 unless the workflow passes the version it built. A Stable release whose
 version has a curated write-up publishes that write-up. Every other release
-lists the public entries that reach the Mac after its channel's cursor or,
+lists the public entries that reach the platform after its channel's cursor or,
 without a cursor, the entries the previous release's commit did not have. Each
 release links to its page on the product site.
 """
@@ -26,7 +26,6 @@ from release_note_catalog import (
 )
 
 
-PLATFORM = "mac"
 SITE_URL = "https://crestbrowser.com"
 
 CHANNEL_DESCRIPTIONS = {
@@ -86,8 +85,8 @@ def is_ancestor(
     return False
 
 
-def changes_after(entries: dict[str, ReleaseNoteEntry], previous_entry: str) -> list[ReleaseNoteEntry]:
-    """The public Mac entries after the channel's cursor, in release order."""
+def changes_after(entries: dict[str, ReleaseNoteEntry], previous_entry: str, platform: str) -> list[ReleaseNoteEntry]:
+    """The platform's public entries after the channel's cursor, in release order."""
     if previous_entry not in entries:
         raise CatalogValidationError(
             f"release-note cursor '{previous_entry}' is not in the current catalog"
@@ -97,7 +96,7 @@ def changes_after(entries: dict[str, ReleaseNoteEntry], previous_entry: str) -> 
     return [
         entries[identifier]
         for identifier in later
-        if entries[identifier].is_public and entries[identifier].reaches(PLATFORM)
+        if entries[identifier].is_public and entries[identifier].reaches(platform)
     ]
 
 
@@ -105,8 +104,9 @@ def changes_since(
     repository_root: pathlib.Path,
     entries: dict[str, ReleaseNoteEntry],
     previous_ref: str,
+    platform: str,
 ) -> list[ReleaseNoteEntry]:
-    """The public Mac entries that the previous release's commit did not have."""
+    """The platform's public entries that the previous release's commit did not have."""
     previous_catalog = read_catalog_at(repository_root, previous_ref)
     if previous_catalog is not None:
         published = set(previous_catalog.entries)
@@ -115,7 +115,7 @@ def changes_since(
     return [
         entry
         for identifier, entry in entries.items()
-        if identifier not in published and entry.is_public and entry.reaches(PLATFORM)
+        if identifier not in published and entry.is_public and entry.reaches(platform)
     ]
 
 
@@ -155,6 +155,7 @@ def release_notes(
     previous_entry: str | None,
     asset_name: str,
     version: str | None = None,
+    platform: str = "mac",
 ) -> str:
     current_commit = git(repository_root, "rev-parse", f"{current_ref}^{{commit}}")
     catalog = read_catalog_at(repository_root, current_commit)
@@ -171,20 +172,26 @@ def release_notes(
     if write_up is not None:
         if write_up.summary:
             lines.extend([write_up.summary, ""])
-        for section, items in write_up.sections_for(PLATFORM):
+        for section, items in write_up.sections_for(platform):
             lines.extend([f"### {SECTION_HEADINGS[section]}", ""])
             lines.extend(f"- {item}" for item in items)
             lines.append("")
     elif previous_entry is not None:
-        lines.extend(highlight_lines(changes_after(catalog.entries, previous_entry)))
+        lines.extend(highlight_lines(changes_after(catalog.entries, previous_entry, platform)))
     elif previous_ref is not None:
-        lines.extend(highlight_lines(changes_since(repository_root, catalog.entries, previous_ref)))
+        lines.extend(highlight_lines(changes_since(repository_root, catalog.entries, previous_ref, platform)))
+    elif platform == "windows":
+        # The first Windows publication has no previous Windows catalog.
+        lines.extend(highlight_lines([
+            entry for entry in catalog.entries.values() if entry.is_public and entry.reaches(platform)
+        ]))
     else:
         raise CatalogValidationError("pass the channel's cursor or the previous release's commit")
 
     repository_url = f"{server_url.rstrip('/')}/{repository}"
     channel_query = (
         "prerelease:false" if channel == "stable"
+        else 'prerelease:true "for Windows"' if platform == "windows"
         else f'prerelease:true "{channel.title()} builds"'
     )
     channel_url = f"{repository_url}/releases?{urllib.parse.urlencode({'q': channel_query})}"
@@ -193,7 +200,7 @@ def release_notes(
         f"{urllib.parse.quote(release_tag, safe='.-_')}/"
         f"{urllib.parse.quote(asset_name, safe='.-_')}"
     )
-    page_url = f"{SITE_URL}/releases/{PLATFORM}/{channel}/{release_version}/"
+    page_url = f"{SITE_URL}/releases/{platform}/{channel}/{release_version}/"
     has_linear_history = previous_ref is not None and is_ancestor(
         repository_root,
         git(repository_root, "rev-parse", f"{previous_ref}^{{commit}}"),
@@ -210,7 +217,8 @@ def release_notes(
         [
             "---",
             "",
-            CHANNEL_DESCRIPTIONS[channel],
+            ("This Windows prerelease may be less reliable than stable releases."
+             if platform == "windows" else CHANNEL_DESCRIPTIONS[channel]),
             "",
             f"[Release notes]({page_url}) · [{details_label}]({details_url}) · [Download the installer]({download_url})",
             "",
@@ -227,6 +235,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--repository", required=True)
     parser.add_argument("--server-url", default="https://github.com")
     parser.add_argument("--channel", choices=CHANNEL_DESCRIPTIONS, required=True)
+    parser.add_argument("--platform", choices=("mac", "windows"), default="mac")
     parser.add_argument("--release-tag")
     parser.add_argument("--current-ref", required=True)
     parser.add_argument("--previous-ref")
@@ -250,6 +259,7 @@ def main() -> None:
             previous_entry=arguments.previous_entry,
             asset_name=arguments.asset_name,
             version=arguments.version,
+            platform=arguments.platform,
         ),
         end="",
     )

@@ -111,6 +111,7 @@ class ReleaseNotePublicationTests(unittest.TestCase):
             git("add", ".")
             git("commit", "-m", "Add release notes")
             git("tag", "development-0.1.3-2024-01-03-3")
+            git("tag", "windows-development-0.1.2-2024-01-02-2-r1.1")
             self.assertEqual([], exporter.release_history(repository)["platforms"]["windows"]["channels"]["development"])
 
             git("switch", "-c", "updates")

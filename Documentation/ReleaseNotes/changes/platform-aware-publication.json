@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "platform-aware-publication",
+      "category": "internal",
+      "message": "Select CI builds and rolling releases by the platforms affected."
+    }
+  ]
+}
