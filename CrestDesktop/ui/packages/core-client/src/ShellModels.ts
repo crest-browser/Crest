@@ -259,6 +259,7 @@ export interface ShellSavedLogin {
     readonly concerns: readonly string[];
     readonly additionalSites: readonly string[];
     readonly hasNotes: boolean;
+    readonly hasCode: boolean;
 }
 
 export interface ShellPasswordSpace {
@@ -273,6 +274,7 @@ export interface ShellPasswordList {
     readonly group: readonly ShellPasswordSpace[];
     readonly records: readonly ShellSavedLogin[];
     readonly unreadable: number;
+    readonly ownedCount?: number;
     readonly available: boolean;
 }
 
@@ -288,7 +290,51 @@ export interface ShellPasswordSelection {
     readonly destination?: string;
 }
 
+/** A candidate from a password file, identified by its row. The host retains the password and details. */
+export interface ShellPasswordImportCandidate {
+    readonly choice: string;
+    readonly row: number;
+    readonly name: string | null;
+    readonly changesPassword: boolean;
+}
+
+export interface ShellPasswordImportAccount {
+    readonly website: string;
+    readonly username: string;
+    readonly candidates: readonly ShellPasswordImportCandidate[];
+    readonly hasSavedPassword: boolean;
+    readonly requiresChoice: boolean;
+    readonly suggestedRow: number | null;
+    readonly repeatedRows: number;
+}
+
+export interface ShellPasswordImportIssue {
+    readonly row: number;
+    readonly message: string;
+}
+
+export interface ShellPasswordImportPreview {
+    readonly id: string | null;
+    readonly destination: string;
+    readonly format: string;
+    readonly accounts: readonly ShellPasswordImportAccount[];
+    readonly validRows: number;
+    readonly warnings: readonly ShellPasswordImportIssue[];
+    readonly rejections: readonly ShellPasswordImportIssue[];
+    readonly error: string | null;
+}
+
+export interface ShellPasswordImportResult {
+    readonly imported: number;
+    readonly skipped: number;
+    readonly rejected: number;
+    readonly error: string | null;
+}
+
 export interface ShellLoginOffer {
+    readonly isAddress?: boolean;
+    readonly isCard?: boolean;
+    readonly footnote?: string | null;
     readonly title: string;
     readonly origin: string;
     readonly field: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
@@ -334,6 +380,7 @@ export interface ShellCallbacks {
     crestSidePanelsChanged?: () => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
+    crestPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
     crestLinkPull?: (report: ShellLinkPull) => void;
     crestHistorySwipe?: (pageId: string, progress: number, complete: boolean) => void;
     crestLoginOffer?: (page: string, zoom: number, offer: string) => void;

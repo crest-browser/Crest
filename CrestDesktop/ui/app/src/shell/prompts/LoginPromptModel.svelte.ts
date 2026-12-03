@@ -26,6 +26,12 @@ export class LoginPromptModel {
 
     public readonly offer = $derived.by(() => this.source.current.offer);
     public readonly anchored = $derived(this.offer.field !== null);
+    public readonly symbol = $derived(this.symbolForOffer());
+    public readonly showsCardSettings = $derived(this.anchored && this.offer.isCard === true);
+    public readonly cardSettingsTitle = "Payment Cards…";
+    public readonly showsPasswordSettings = $derived.by(
+        () => this.anchored && !this.offer.isAddress && !this.offer.isCard && this.prompts.offersSettings,
+    );
     public readonly position = $derived(this.place());
     public readonly entrance = $derived<PresenceOptions>({
         pose: this.anchored
@@ -111,6 +117,11 @@ export class LoginPromptModel {
     // #endregion
 
     // #region Actions - Choice
+
+    private symbolForOffer(): string {
+        if (this.offer.isCard) return "creditcard";
+        return this.offer.isAddress ? "house.fill" : "key";
+    }
 
     public choose(handle: string): void {
         this.prompts.choose(handle);

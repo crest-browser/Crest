@@ -19,6 +19,8 @@ final class BrowserCommandPaletteModel {
     /// How far apart, in points, the palette and a row may place one pointer
     /// position, as each converts it into window coordinates.
     private static let samePointerTolerance: CGFloat = 0.5
+    /// Matches the core's Paste and Go address limit, measured before encoding the query.
+    private static let maximumPasteboardAddressLength = 2_048
 
     // MARK: - Variables
 
@@ -231,7 +233,14 @@ final class BrowserCommandPaletteModel {
         dismissAction = dismiss
         self.destination = destination
         openedWith = initialQuery
-        pasteboard = BrowserAppPreferenceStore.shared.preferences.palette.offers(.pasteAndGo) ? readPasteboard() : nil
+        if BrowserAppPreferenceStore.shared.preferences.palette.offers(.pasteAndGo),
+            let text = readPasteboard(),
+            text.utf16.prefix(Self.maximumPasteboardAddressLength + 1).count <= Self.maximumPasteboardAddressLength
+        {
+            pasteboard = text
+        } else {
+            pasteboard = nil
+        }
         prepareInitialAnswer()
     }
 

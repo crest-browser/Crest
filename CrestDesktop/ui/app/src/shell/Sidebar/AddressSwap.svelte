@@ -14,26 +14,27 @@
      * once a page is live, pops the same way: `shows` says whether it has
      * anything to show.
      */
-    let { swap, shows, children }: { swap: string | null; shows: boolean; children?: Snippet } = $props();
+    let { swap, shows, children }: { swap: string | null; shows: boolean; children?: Snippet<[string]> } = $props();
 
     // Under Reduce Motion the parts change at once.
     const instant = { duration: 0 } as const;
 </script>
 
-<!-- The part going leaves the layout to the one coming, in its place. -->
-{#each shows ? [swap ?? "prompt"] : [] as key (key)}
-    <span
-        class="address-swap"
-        in:Presence.transition={{
-            pose: { scale: 0.8, opacity: 0 },
-            timing: Timed.reducesMotion() ? instant : tokens.addressSwapIn,
-        }}
-        out:Presence.transition={{
-            pose: { scale: 0.8, opacity: 0 },
-            timing: Timed.reducesMotion() ? instant : tokens.addressSwapOut,
-            pop: true,
-        }}
-    >
-        {@render children?.()}
-    </span>
-{/each}
+<!-- Keep the slot until its control fades so the address cannot take its click. -->
+<span class="address-swap-slot">
+    {#each shows ? [swap ?? "prompt"] : [] as key (key)}
+        <span
+            class="address-swap"
+            in:Presence.transition={{
+                pose: { scale: 0.8, opacity: 0 },
+                timing: Timed.reducesMotion() ? instant : tokens.addressSwapIn,
+            }}
+            out:Presence.transition={{
+                pose: { scale: 0.8, opacity: 0 },
+                timing: Timed.reducesMotion() ? instant : tokens.addressSwapOut,
+            }}
+        >
+            {@render children?.(key)}
+        </span>
+    {/each}
+</span>

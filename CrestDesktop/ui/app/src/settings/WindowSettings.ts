@@ -14,6 +14,15 @@ import type { WindowContents } from "../shell/WindowContents.svelte";
 import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";
 
+// #region Types
+
+interface SettingsOpening {
+    readonly tabId: string;
+    opensPaymentCards: boolean;
+}
+
+// #endregion
+
 /**
  * A window's Settings, as the Mac's Settings presentation: a tab of a Space,
  * one to a Space. Ctrl+, shows the shown Space's Settings tab, or opens one
@@ -43,7 +52,7 @@ export class WindowSettings {
      * a second request in the same turn, as New Space asks for its
      * appearance and its name together, shows that tab rather than another.
      */
-    private readonly opening = new Map<string, string>();
+    private readonly opening = new Map<string, SettingsOpening>();
 
     // #endregion
 
@@ -96,6 +105,13 @@ export class WindowSettings {
         if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords });
     }
 
+    /** Opens Autofill and its protected Payment Cards panel. */
+    public openPaymentCards(): void {
+        if (!this.session.shell?.supportsPaymentCards) return;
+        const space = this.contents.space;
+        if (space) this.show(space, { kind: "page", destination: SettingsPageDestination.passwords }, true);
+    }
+
     /** Leaves the page already here, or dismisses a tab opened just for the engine's manager. */
     public async replaceEngineAutofillPage(pageId: string, empty: boolean): Promise<void> {
         const page = this.session.core.state.pages.get(pageId);
@@ -135,26 +151,34 @@ export class WindowSettings {
     }
 
     /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
-    private show(space: SpaceState, selection: SettingsDestination | null): void {
+    private show(space: SpaceState, selection: SettingsDestination | null, opensPaymentCards = false): void {
         if (!this.session.readyCatalogs) {
             void this.session.catalogs.then(
-                () => this.show(space, selection),
+                () => this.show(space, selection, opensPaymentCards),
                 () => undefined,
             );
             return;
         }
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
         const opening = this.opening.get(space.id);
-        const tabId = existing?.id ?? opening ?? crypto.randomUUID();
+        const tabId = opening?.tabId ?? existing?.id ?? crypto.randomUUID();
         if (selection) SettingsRequests.shared.request(tabId, selection);
         const { windowId, workspaceId } = this.session;
-        if (existing) {
-            this.send(ShowTab({ windowId, spaceId: space.id, tabId }));
+        if (opening) {
+            opening.opensPaymentCards ||= opensPaymentCards;
             return;
         }
-        if (opening) return;
+        if (existing) {
+            this.observeOpening(
+                this.session.core.send(ShowTab({ windowId, spaceId: space.id, tabId })),
+                tabId,
+                () => opensPaymentCards,
+            );
+            return;
+        }
         const shownSpace = this.contents.space;
-        this.opening.set(space.id, tabId);
+        const pending = { tabId, opensPaymentCards };
+        this.opening.set(space.id, pending);
         const opened = this.session.core.send(
             OpenTab({
                 workspaceId,
@@ -169,11 +193,21 @@ export class WindowSettings {
                 savesInSavedFolder: false,
             }),
         );
-        void opened.catch(() => undefined).finally(() => this.opening.delete(space.id));
+        this.observeOpening(
+            opened.finally(() => this.opening.delete(space.id)),
+            tabId,
+            () => pending.opensPaymentCards,
+        );
     }
 
-    private send(intent: Parameters<Session["core"]["send"]>[0]): void {
-        void this.session.core.send(intent).catch(() => undefined);
+    private observeOpening(opened: Promise<unknown>, tabId: string, opensPaymentCards: () => boolean): void {
+        void opened
+            .then(() => {
+                if (opensPaymentCards() && this.contents.tabId === tabId) {
+                    return this.session.shell?.managePaymentCards();
+                }
+            })
+            .catch(() => undefined);
     }
 
     // #endregion

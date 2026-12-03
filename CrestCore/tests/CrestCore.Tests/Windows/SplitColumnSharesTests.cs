@@ -139,10 +139,22 @@ public sealed partial class BrowserContractsTests {
         AssertShares([0.2, 1.0 / 3, 7.0 / 15], Cards(w2Joined, f.Space).ColumnShares);
 
         // Reorder: move B to index 0; each tab carries its share with it in one turn.
-        var moved = device.Send(new MoveSplitMember(device.Workspace, f.Space, f.B, Index: 0));
+        var drop = new MoveSplitMember(device.Workspace, f.Space, f.B, Index: 0,
+            ExpectedGroupId: f.Split, ExpectedMembers: [f.A, f.C1, f.B]);
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() =>
+            device.Send(drop with { ExpectedGroupId = Guid.NewGuid() })).Rejection);
+        var moved = device.Send(drop);
         var w1Moved = Assert.Single(moved.OfType<WindowChanged>(), change => change.Window.Id == w1).Window;
         Assert.Equal([f.B, f.A, f.C1], Cards(w1Moved, f.Space).TabIds);
         AssertShares([2.0 / 15, 8.0 / 15, 1.0 / 3], Cards(w1Moved, f.Space).ColumnShares);
+        // The first drop committed but its reply was missed. A second drag
+        // based on the old order must not move B again.
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => device.Send(drop with { Index = 1 })).Rejection);
+        Assert.Equal([f.B, f.A, f.C1], Cards(device.Shown(w1), f.Space).TabIds);
+        var caughtUp = device.Query(new WindowCatchUp(device.Workspace, w1)).Changes;
+        Assert.Equal(w1Moved, Assert.Single(caughtUp.OfType<WindowChanged>()).Window);
+        Assert.Equal(device.Authority.Current, Assert.Single(caughtUp.OfType<WorkspaceOpened>()).Session);
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() => device.Query(new WindowCatchUp(Guid.NewGuid(), w1))).Rejection);
 
         // Leave: C1 leaves while w1 shows A; B and A keep their 1:4 ratio (0.2 / 0.8) in one turn.
         device.Send(new ShowTab(w1, f.Space, f.A));

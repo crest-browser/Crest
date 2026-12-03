@@ -6,9 +6,9 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf2, 0x0c, 0xb4, 0x0f, 0x13, 0x1b, 0x4f, 0xca, 0xa3, 0x16, 0x32, 0xd0, 0xd6, 0xf7, 0x80, 0xad, 0x59, 0xb0, 0x7e, 0xf7, 0xd7, 0x08, 0x1f, 0xc1, 0xd2, 0x3d, 0x32, 0xbc, 0x69, 0x63, 0x98, 0xc5);
+export const fingerprint = Uint8Array.of(0xdb, 0xbc, 0x42, 0x7c, 0x52, 0x59, 0x73, 0x80, 0x1c, 0xbd, 0x85, 0x06, 0x7d, 0x6e, 0x98, 0x35, 0x58, 0xf1, 0x4b, 0xb2, 0x2b, 0x24, 0x09, 0xcf, 0x50, 0xda, 0xd3, 0xaf, 0x37, 0xe3, 0x27, 0xa4);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
-export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
+export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
 // Enums
 
@@ -6252,21 +6252,26 @@ export interface LinkNavigationDecision {
     readonly protectsSavedSite: boolean;
     readonly opensTab: boolean;
     readonly selectsTab: boolean;
+    readonly routesToSpace: boolean;
     readonly stagesLink: boolean;
 }
 
-const LinkNavigationDecision_Navigate: LinkNavigationDecision = Object.freeze({ tag: 0, name: "navigate", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, stagesLink: false });
-const LinkNavigationDecision_PeekModifier: LinkNavigationDecision = Object.freeze({ tag: 1, name: "peekModifier", opensPeek: true, protectsSavedSite: false, opensTab: false, selectsTab: false, stagesLink: true });
-const LinkNavigationDecision_PeekSavedSite: LinkNavigationDecision = Object.freeze({ tag: 2, name: "peekSavedSite", opensPeek: true, protectsSavedSite: true, opensTab: false, selectsTab: false, stagesLink: true });
-const LinkNavigationDecision_BackgroundTab: LinkNavigationDecision = Object.freeze({ tag: 3, name: "backgroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: false, stagesLink: false });
-const LinkNavigationDecision_ForegroundTab: LinkNavigationDecision = Object.freeze({ tag: 4, name: "foregroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: true, stagesLink: false });
+const LinkNavigationDecision_Navigate: LinkNavigationDecision = Object.freeze({ tag: 0, name: "navigate", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_PeekModifier: LinkNavigationDecision = Object.freeze({ tag: 1, name: "peekModifier", opensPeek: true, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: true });
+const LinkNavigationDecision_PeekSavedSite: LinkNavigationDecision = Object.freeze({ tag: 2, name: "peekSavedSite", opensPeek: true, protectsSavedSite: true, opensTab: false, selectsTab: false, routesToSpace: false, stagesLink: true });
+const LinkNavigationDecision_BackgroundTab: LinkNavigationDecision = Object.freeze({ tag: 3, name: "backgroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: false, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_ForegroundTab: LinkNavigationDecision = Object.freeze({ tag: 4, name: "foregroundTab", opensPeek: false, protectsSavedSite: false, opensTab: true, selectsTab: true, routesToSpace: false, stagesLink: false });
+const LinkNavigationDecision_RouteToSpace: LinkNavigationDecision = Object.freeze({ tag: 5, name: "routeToSpace", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: true, routesToSpace: true, stagesLink: false });
+const LinkNavigationDecision_RouteToBackgroundSpace: LinkNavigationDecision = Object.freeze({ tag: 6, name: "routeToBackgroundSpace", opensPeek: false, protectsSavedSite: false, opensTab: false, selectsTab: false, routesToSpace: true, stagesLink: false });
 export const LinkNavigationDecision = Object.freeze({
     navigate: LinkNavigationDecision_Navigate,
     peekModifier: LinkNavigationDecision_PeekModifier,
     peekSavedSite: LinkNavigationDecision_PeekSavedSite,
     backgroundTab: LinkNavigationDecision_BackgroundTab,
     foregroundTab: LinkNavigationDecision_ForegroundTab,
-    all: [LinkNavigationDecision_Navigate, LinkNavigationDecision_PeekModifier, LinkNavigationDecision_PeekSavedSite, LinkNavigationDecision_BackgroundTab, LinkNavigationDecision_ForegroundTab] as readonly LinkNavigationDecision[],
+    routeToSpace: LinkNavigationDecision_RouteToSpace,
+    routeToBackgroundSpace: LinkNavigationDecision_RouteToBackgroundSpace,
+    all: [LinkNavigationDecision_Navigate, LinkNavigationDecision_PeekModifier, LinkNavigationDecision_PeekSavedSite, LinkNavigationDecision_BackgroundTab, LinkNavigationDecision_ForegroundTab, LinkNavigationDecision_RouteToSpace, LinkNavigationDecision_RouteToBackgroundSpace] as readonly LinkNavigationDecision[],
     named(name: string | null | undefined): LinkNavigationDecision | undefined {
         return LinkNavigationDecision.all.find(member => member.name === name);
     },
@@ -6313,6 +6318,7 @@ const LinkRouteLabel_MoveRouteDown: LinkRouteLabel = Object.freeze({ tag: 5, nam
 const LinkRouteLabel_DeleteRoute: LinkRouteLabel = Object.freeze({ tag: 6, name: "deleteRoute", text: "Delete route" });
 const LinkRouteLabel_NoRoutes: LinkRouteLabel = Object.freeze({ tag: 7, name: "noRoutes", text: "No routes yet." });
 const LinkRouteLabel_NewRoute: LinkRouteLabel = Object.freeze({ tag: 8, name: "newRoute", text: "New Route" });
+const LinkRouteLabel_IncludeInternalLinks: LinkRouteLabel = Object.freeze({ tag: 9, name: "includeInternalLinks", text: "Include internal links" });
 export const LinkRouteLabel = Object.freeze({
     enableRoute: LinkRouteLabel_EnableRoute,
     url: LinkRouteLabel_Url,
@@ -6323,7 +6329,8 @@ export const LinkRouteLabel = Object.freeze({
     deleteRoute: LinkRouteLabel_DeleteRoute,
     noRoutes: LinkRouteLabel_NoRoutes,
     newRoute: LinkRouteLabel_NewRoute,
-    all: [LinkRouteLabel_EnableRoute, LinkRouteLabel_Url, LinkRouteLabel_OpenInSpace, LinkRouteLabel_RouteActions, LinkRouteLabel_MoveRouteUp, LinkRouteLabel_MoveRouteDown, LinkRouteLabel_DeleteRoute, LinkRouteLabel_NoRoutes, LinkRouteLabel_NewRoute] as readonly LinkRouteLabel[],
+    includeInternalLinks: LinkRouteLabel_IncludeInternalLinks,
+    all: [LinkRouteLabel_EnableRoute, LinkRouteLabel_Url, LinkRouteLabel_OpenInSpace, LinkRouteLabel_RouteActions, LinkRouteLabel_MoveRouteUp, LinkRouteLabel_MoveRouteDown, LinkRouteLabel_DeleteRoute, LinkRouteLabel_NoRoutes, LinkRouteLabel_NewRoute, LinkRouteLabel_IncludeInternalLinks] as readonly LinkRouteLabel[],
     named(name: string | null | undefined): LinkRouteLabel | undefined {
         return LinkRouteLabel.all.find(member => member.name === name);
     },
@@ -7822,7 +7829,7 @@ const SettingsFootnote_TranslationLanguagesInTranslateApp: SettingsFootnote = Ob
 const SettingsFootnote_PeekClicksAndDrags: SettingsFootnote = Object.freeze({ tag: 4, name: "peekClicksAndDrags", text: "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." });
 const SettingsFootnote_PeekClicks: SettingsFootnote = Object.freeze({ tag: 5, name: "peekClicks", text: "Command-click opens a new tab, or Option-click when Command opens Peek." });
 const SettingsFootnote_PeekClicksWithCtrl: SettingsFootnote = Object.freeze({ tag: 6, name: "peekClicksWithCtrl", text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek." });
-const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "Routes apply to links from other apps. The first matching route wins." });
+const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "The first matching route wins. Internal routing covers the palette and Chromium link clicks." });
 const SettingsFootnote_RedditIsPublic: SettingsFootnote = Object.freeze({ tag: 8, name: "redditIsPublic", text: "Reddit is public. Leave out private details." });
 const SettingsFootnote_DataPortabilityExclusions: SettingsFootnote = Object.freeze({ tag: 9, name: "dataPortabilityExclusions", text: "Exports never include passwords, cookies, website data or extensions." });
 const SettingsFootnote_DefaultSearchPerDevice: SettingsFootnote = Object.freeze({ tag: 10, name: "defaultSearchPerDevice", text: "Each device keeps its own default search. Search suggestions send what you type to the search engine." });
@@ -15883,6 +15890,7 @@ export interface EditLinkRoute {
     readonly match: LinkRouteMatch | null;
     readonly pattern: string | null;
     readonly destinationSpaceId: string | null;
+    readonly includesInternalLinks: boolean | null;
 }
 export function EditLinkRoute(fields: Omit<EditLinkRoute, "$kind">): EditLinkRoute {
     return { $kind: "EditLinkRoute", ...fields };
@@ -17650,6 +17658,24 @@ export interface InteractionState {
     readonly state: Uint8Array | null;
 }
 
+export interface InternalLinkFollowed {
+    readonly $kind: "InternalLinkFollowed";
+    readonly pageId: string;
+    readonly url: string;
+    readonly foreground: boolean;
+    readonly placement: InternalLinkRoute;
+    readonly sourceIsCurrent: boolean;
+}
+export function InternalLinkFollowed(fields: Omit<InternalLinkFollowed, "$kind">): InternalLinkFollowed {
+    return { $kind: "InternalLinkFollowed", ...fields };
+}
+
+export interface InternalLinkRoute {
+    readonly windowId: string;
+    readonly sourceSpaceId: string;
+    readonly destinationSpaceId: string;
+}
+
 export interface InvalidAgent {
     readonly $kind: "InvalidAgent";
     readonly maximumName: number;
@@ -18227,6 +18253,7 @@ export interface LinkActivation {
     readonly pageId: string;
     readonly url: string;
     readonly gesture: LinkGesture;
+    readonly verifiedLinkClick: boolean;
 }
 export function LinkActivation(fields: Omit<LinkActivation, "$kind">): LinkActivation {
     return { $kind: "LinkActivation", ...fields };
@@ -18250,6 +18277,7 @@ export function LinkHovered(fields: Omit<LinkHovered, "$kind">): LinkHovered {
 
 export interface LinkNavigationAnswer {
     readonly decision: LinkNavigationDecision;
+    readonly route: InternalLinkRoute | null;
 }
 
 export interface LinkPatternTooLong {
@@ -18290,6 +18318,7 @@ export interface LinkRoute {
     readonly match: LinkRouteMatch;
     readonly pattern: string;
     readonly destinationSpaceId: string;
+    readonly includesInternalLinks: boolean;
 }
 
 export interface LinkRouteExists {
@@ -18299,6 +18328,17 @@ export interface LinkRouteExists {
 export function LinkRouteExists(fields: Omit<LinkRouteExists, "$kind">): LinkRouteExists {
     return { $kind: "LinkRouteExists", ...fields };
 }
+
+export interface LinkRouteUnavailable {
+    readonly $kind: "LinkRouteUnavailable";
+}
+export function LinkRouteUnavailable(): LinkRouteUnavailable {
+    return { $kind: "LinkRouteUnavailable" };
+}
+/** The English texts of a `LinkRouteUnavailable`; `%lld` stands for the field each names. */
+export const LinkRouteUnavailableTexts = Object.freeze({
+    message: Object.freeze({ text: "Crest couldn’t route this link. Click the link again to retry." }),
+});
 
 export interface LinkRoutesFull {
     readonly $kind: "LinkRoutesFull";
@@ -18778,6 +18818,8 @@ export interface MoveSplitMember {
     readonly spaceId: string;
     readonly tabId: string;
     readonly index: number;
+    readonly expectedGroupId: string | null;
+    readonly expectedMembers: readonly string[] | null;
 }
 export function MoveSplitMember(fields: Omit<MoveSplitMember, "$kind">): MoveSplitMember {
     return { $kind: "MoveSplitMember", ...fields };
@@ -26643,6 +26685,15 @@ export function WindowBroughtForward(fields: Omit<WindowBroughtForward, "$kind">
     return { $kind: "WindowBroughtForward", ...fields };
 }
 
+export interface WindowCatchUp {
+    readonly $kind: "WindowCatchUp";
+    readonly workspaceId: string;
+    readonly windowId: string;
+}
+export function WindowCatchUp(fields: Omit<WindowCatchUp, "$kind">): WindowCatchUp {
+    return { $kind: "WindowCatchUp", ...fields };
+}
+
 export interface WindowChanged {
     readonly $kind: "WindowChanged";
     readonly window: WindowState;
@@ -27706,6 +27757,7 @@ export type Rejection =
     | LegacyCloudStateUnreadable
     | LinkPatternTooLong
     | LinkRouteExists
+    | LinkRouteUnavailable
     | LinkRoutesFull
     | MediaSessionLimitReached
     | MismatchedCodeLength
@@ -27841,6 +27893,7 @@ export function messageOfRejection(value: Rejection): string | null {
         case "InvalidSearchShortcut": return "Enter a shortcut without spaces, slashes or colons.";
         case "InvalidSyncRecords": return "Crest couldn’t apply the latest changes from iCloud.";
         case "LegacyCloudStateUnreadable": return "Crest couldn’t read the iCloud sync state an earlier version saved.";
+        case "LinkRouteUnavailable": return "Crest couldn’t route this link. Click the link again to retry.";
         case "NoIncludedSpaces": return "Choose at least one Space to import.";
         case "NoManualSetup": return "Setup is no longer in progress. Start it again.";
         case "NoSetup": return "Setup is no longer open. Open it again.";
@@ -27990,6 +28043,7 @@ export interface RejectionResponder<TContext = void, TResult = void> {
     legacyCloudStateUnreadable?(value: LegacyCloudStateUnreadable, context: TContext): TResult | undefined;
     linkPatternTooLong?(value: LinkPatternTooLong, context: TContext): TResult | undefined;
     linkRouteExists?(value: LinkRouteExists, context: TContext): TResult | undefined;
+    linkRouteUnavailable?(value: LinkRouteUnavailable, context: TContext): TResult | undefined;
     linkRoutesFull?(value: LinkRoutesFull, context: TContext): TResult | undefined;
     mediaSessionLimitReached?(value: MediaSessionLimitReached, context: TContext): TResult | undefined;
     mismatchedCodeLength?(value: MismatchedCodeLength, context: TContext): TResult | undefined;
@@ -28197,6 +28251,7 @@ export abstract class RejectionResponder<TContext = void, TResult = void> {
             case "LegacyCloudStateUnreadable": return this.legacyCloudStateUnreadable?.(value, context);
             case "LinkPatternTooLong": return this.linkPatternTooLong?.(value, context);
             case "LinkRouteExists": return this.linkRouteExists?.(value, context);
+            case "LinkRouteUnavailable": return this.linkRouteUnavailable?.(value, context);
             case "LinkRoutesFull": return this.linkRoutesFull?.(value, context);
             case "MediaSessionLimitReached": return this.mediaSessionLimitReached?.(value, context);
             case "MismatchedCodeLength": return this.mismatchedCodeLength?.(value, context);
@@ -28513,6 +28568,7 @@ export type Query =
     | WearHouseCrest
     | WebsiteDataMenu
     | WebsiteDataRemoval
+    | WindowCatchUp
     | WindowCloseQuits
     | WindowPromptQueue
     | WindowToReopen
@@ -28729,6 +28785,7 @@ export interface QueryAnswers {
     WearHouseCrest: NormalizedBranding;
     WebsiteDataMenu: MenuAnswer;
     WebsiteDataRemoval: SettingsConfirmedCommit;
+    WindowCatchUp: CaughtUp;
     WindowCloseQuits: boolean;
     WindowPromptQueue: WindowPromptAnswer;
     WindowToReopen: ReopenedWindow;
@@ -28949,6 +29006,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     WearHouseCrest: noQueryRefreshChanges,
     WebsiteDataMenu: null,
     WebsiteDataRemoval: Object.freeze({ SpaceSettingsChanged: true, SpacesChanged: true, WorkspaceChanged: true }),
+    WindowCatchUp: null,
     WindowCloseQuits: null,
     WindowPromptQueue: Object.freeze({ AuthenticationAsked: true, ClosePageAsked: true, CloseReady: true, DownloadApprovalAsked: true, DownloadDestinationAsked: true, DownloadPreferencesChanged: true, ExtensionInstallChanged: true, InstalledExtensionsChanged: true, PageChanged: true, PermissionAsked: true, PromptSettled: true, ScriptDialogAsked: true, SpaceLockChanged: true, SpaceSettingsChanged: true, SpacesChanged: true, WindowChanged: true, WindowClosed: true, WorkspaceChanged: true }),
     WindowToReopen: null,
@@ -29156,6 +29214,7 @@ export type EngineEvent =
     | ExtensionInstallRequested
     | ExtensionInstalled
     | ExtensionsListed
+    | InternalLinkFollowed
     | NavigationCommitted
     | NavigationFailed
     | NavigationFinished
@@ -31785,107 +31844,108 @@ export function readRejection(reader: WireReader): Rejection {
         case 98: return readLegacyCloudStateUnreadable(reader);
         case 99: return readLinkPatternTooLong(reader);
         case 100: return readLinkRouteExists(reader);
-        case 101: return readLinkRoutesFull(reader);
-        case 102: return readMediaSessionLimitReached(reader);
-        case 103: return readMismatchedCodeLength(reader);
-        case 104: return readNoArchivedTabs(reader);
-        case 105: return readNoBrowsingDataCategory(reader);
-        case 106: return readNoCurrentTabs(reader);
-        case 107: return readNoIncludedSpaces(reader);
-        case 108: return readNoManualSetup(reader);
-        case 109: return readNoSavedAddress(reader);
-        case 110: return readNoSetup(reader);
-        case 111: return readNoSplitStep(reader);
-        case 112: return readNoStoredSession(reader);
-        case 113: return readNotAnArchive(reader);
-        case 114: return readNotPrivateWorkspace(reader);
-        case 115: return readPageNotLoadable(reader);
-        case 116: return readPageProfileMismatch(reader);
-        case 117: return readPaletteHistoryUnavailable(reader);
-        case 118: return readPaletteOpeningUnavailable(reader);
-        case 119: return readPaletteProviderUnavailable(reader);
-        case 120: return readPaletteSourceChanged(reader);
-        case 121: return readPersistentWorkspaceRequired(reader);
-        case 122: return readPinnedTabsDragAlone(reader);
-        case 123: return readPinnedTabsFull(reader);
-        case 124: return readPinnedTabsStayPut(reader);
-        case 125: return readPinsOneTabAtATime(reader);
-        case 126: return readPrimaryCannotJoin(reader);
-        case 127: return readPrimaryCannotSeparate(reader);
-        case 128: return readPrivateSpaceCannotLock(reader);
-        case 129: return readPrivateSpaceCannotShare(reader);
-        case 130: return readPrivateWorkspaceBoundary(reader);
-        case 131: return readProfileInUse(reader);
-        case 132: return readPromptAnswerMismatch(reader);
-        case 133: return readPromptAnswerNeedsWindow(reader);
-        case 134: return readPromptNotInWindow(reader);
-        case 135: return readProtectedSpaceExportUnavailable(reader);
-        case 136: return readRecoveryCheckpointUnusable(reader);
-        case 137: return readSaveFailed(reader);
-        case 138: return readSearchEngineLimitReached(reader);
-        case 139: return readSelectionChanged(reader);
-        case 140: return readSelectionHoldsFolders(reader);
-        case 141: return readSessionEncrypted(reader);
-        case 142: return readSessionHasNoTabs(reader);
-        case 143: return readSessionOverLimits(reader);
-        case 144: return readSessionTooLarge(reader);
-        case 145: return readSessionUnrecognized(reader);
-        case 146: return readSetupBusy(reader);
-        case 147: return readShortcutInUse(reader);
-        case 148: return readSitePermissionLimitReached(reader);
-        case 149: return readSpaceAlreadyExists(reader);
-        case 150: return readSpaceBeingDeleted(reader);
-        case 151: return readSpaceDataNotErased(reader);
-        case 152: return readSpaceDeletionUnderway(reader);
-        case 153: return readSpaceIsPrivate(reader);
-        case 154: return readSpaceLimitReached(reader);
-        case 155: return readSpaceLocked(reader);
-        case 156: return readSpaceProfileChanged(reader);
-        case 157: return readSplitBoundary(reader);
-        case 158: return readSplitLimitReached(reader);
-        case 159: return readSplitNeedsTwoTabs(reader);
-        case 160: return readStagedLinkElsewhere(reader);
-        case 161: return readStaleCredentialComparison(reader);
-        case 162: return readStaleUnlockRequest(reader);
-        case 163: return readStartPageNotCopied(reader);
-        case 164: return readStorageFromNewerApp(reader);
-        case 165: return readStorageRestoreInterrupted(reader);
-        case 166: return readStorageUnreadable(reader);
-        case 167: return readStoredSessionClosed(reader);
-        case 168: return readSyncStagingRefused(reader);
-        case 169: return readTabAlreadyExists(reader);
-        case 170: return readTabAlreadyHasPage(reader);
-        case 171: return readTabCannotBeTidied(reader);
-        case 172: return readTabLimitReached(reader);
-        case 173: return readTabWindowDropUnavailable(reader);
-        case 174: return readTidyTopicNeedsTwoTabs(reader);
-        case 175: return readTransientAlreadyCompleted(reader);
-        case 176: return readTranslationRuleLimitReached(reader);
-        case 177: return readUnknownAgentSession(reader);
-        case 178: return readUnknownArchivedTab(reader);
-        case 179: return readUnknownCloudMerge(reader);
-        case 180: return readUnknownExtension(reader);
-        case 181: return readUnknownFolder(reader);
-        case 182: return readUnknownLinkRoute(reader);
-        case 183: return readUnknownPage(reader);
-        case 184: return readUnknownPrompt(reader);
-        case 185: return readUnknownSearchEngine(reader);
-        case 186: return readUnknownSearchOption(reader);
-        case 187: return readUnknownSpace(reader);
-        case 188: return readUnknownSplitGroup(reader);
-        case 189: return readUnknownTab(reader);
-        case 190: return readUnknownWorkspace(reader);
-        case 191: return readUnpreparedImport(reader);
-        case 192: return readUnregisteredEngine(reader);
-        case 193: return readUnrelatedWorkspaces(reader);
-        case 194: return readUnsavedWorkspace(reader);
-        case 195: return readUnsuitableDefaultSearch(reader);
-        case 196: return readUnsupportedAddress(reader);
-        case 197: return readUnsupportedArchiveVersion(reader);
-        case 198: return readWebPagesOnly(reader);
-        case 199: return readWindowNotOpen(reader);
-        case 200: return readWorkspaceBusy(reader);
-        case 201: return readWrongDeletionOperation(reader);
+        case 101: return readLinkRouteUnavailable(reader);
+        case 102: return readLinkRoutesFull(reader);
+        case 103: return readMediaSessionLimitReached(reader);
+        case 104: return readMismatchedCodeLength(reader);
+        case 105: return readNoArchivedTabs(reader);
+        case 106: return readNoBrowsingDataCategory(reader);
+        case 107: return readNoCurrentTabs(reader);
+        case 108: return readNoIncludedSpaces(reader);
+        case 109: return readNoManualSetup(reader);
+        case 110: return readNoSavedAddress(reader);
+        case 111: return readNoSetup(reader);
+        case 112: return readNoSplitStep(reader);
+        case 113: return readNoStoredSession(reader);
+        case 114: return readNotAnArchive(reader);
+        case 115: return readNotPrivateWorkspace(reader);
+        case 116: return readPageNotLoadable(reader);
+        case 117: return readPageProfileMismatch(reader);
+        case 118: return readPaletteHistoryUnavailable(reader);
+        case 119: return readPaletteOpeningUnavailable(reader);
+        case 120: return readPaletteProviderUnavailable(reader);
+        case 121: return readPaletteSourceChanged(reader);
+        case 122: return readPersistentWorkspaceRequired(reader);
+        case 123: return readPinnedTabsDragAlone(reader);
+        case 124: return readPinnedTabsFull(reader);
+        case 125: return readPinnedTabsStayPut(reader);
+        case 126: return readPinsOneTabAtATime(reader);
+        case 127: return readPrimaryCannotJoin(reader);
+        case 128: return readPrimaryCannotSeparate(reader);
+        case 129: return readPrivateSpaceCannotLock(reader);
+        case 130: return readPrivateSpaceCannotShare(reader);
+        case 131: return readPrivateWorkspaceBoundary(reader);
+        case 132: return readProfileInUse(reader);
+        case 133: return readPromptAnswerMismatch(reader);
+        case 134: return readPromptAnswerNeedsWindow(reader);
+        case 135: return readPromptNotInWindow(reader);
+        case 136: return readProtectedSpaceExportUnavailable(reader);
+        case 137: return readRecoveryCheckpointUnusable(reader);
+        case 138: return readSaveFailed(reader);
+        case 139: return readSearchEngineLimitReached(reader);
+        case 140: return readSelectionChanged(reader);
+        case 141: return readSelectionHoldsFolders(reader);
+        case 142: return readSessionEncrypted(reader);
+        case 143: return readSessionHasNoTabs(reader);
+        case 144: return readSessionOverLimits(reader);
+        case 145: return readSessionTooLarge(reader);
+        case 146: return readSessionUnrecognized(reader);
+        case 147: return readSetupBusy(reader);
+        case 148: return readShortcutInUse(reader);
+        case 149: return readSitePermissionLimitReached(reader);
+        case 150: return readSpaceAlreadyExists(reader);
+        case 151: return readSpaceBeingDeleted(reader);
+        case 152: return readSpaceDataNotErased(reader);
+        case 153: return readSpaceDeletionUnderway(reader);
+        case 154: return readSpaceIsPrivate(reader);
+        case 155: return readSpaceLimitReached(reader);
+        case 156: return readSpaceLocked(reader);
+        case 157: return readSpaceProfileChanged(reader);
+        case 158: return readSplitBoundary(reader);
+        case 159: return readSplitLimitReached(reader);
+        case 160: return readSplitNeedsTwoTabs(reader);
+        case 161: return readStagedLinkElsewhere(reader);
+        case 162: return readStaleCredentialComparison(reader);
+        case 163: return readStaleUnlockRequest(reader);
+        case 164: return readStartPageNotCopied(reader);
+        case 165: return readStorageFromNewerApp(reader);
+        case 166: return readStorageRestoreInterrupted(reader);
+        case 167: return readStorageUnreadable(reader);
+        case 168: return readStoredSessionClosed(reader);
+        case 169: return readSyncStagingRefused(reader);
+        case 170: return readTabAlreadyExists(reader);
+        case 171: return readTabAlreadyHasPage(reader);
+        case 172: return readTabCannotBeTidied(reader);
+        case 173: return readTabLimitReached(reader);
+        case 174: return readTabWindowDropUnavailable(reader);
+        case 175: return readTidyTopicNeedsTwoTabs(reader);
+        case 176: return readTransientAlreadyCompleted(reader);
+        case 177: return readTranslationRuleLimitReached(reader);
+        case 178: return readUnknownAgentSession(reader);
+        case 179: return readUnknownArchivedTab(reader);
+        case 180: return readUnknownCloudMerge(reader);
+        case 181: return readUnknownExtension(reader);
+        case 182: return readUnknownFolder(reader);
+        case 183: return readUnknownLinkRoute(reader);
+        case 184: return readUnknownPage(reader);
+        case 185: return readUnknownPrompt(reader);
+        case 186: return readUnknownSearchEngine(reader);
+        case 187: return readUnknownSearchOption(reader);
+        case 188: return readUnknownSpace(reader);
+        case 189: return readUnknownSplitGroup(reader);
+        case 190: return readUnknownTab(reader);
+        case 191: return readUnknownWorkspace(reader);
+        case 192: return readUnpreparedImport(reader);
+        case 193: return readUnregisteredEngine(reader);
+        case 194: return readUnrelatedWorkspaces(reader);
+        case 195: return readUnsavedWorkspace(reader);
+        case 196: return readUnsuitableDefaultSearch(reader);
+        case 197: return readUnsupportedAddress(reader);
+        case 198: return readUnsupportedArchiveVersion(reader);
+        case 199: return readWebPagesOnly(reader);
+        case 200: return readWindowNotOpen(reader);
+        case 201: return readWorkspaceBusy(reader);
+        case 202: return readWrongDeletionOperation(reader);
         default: throw new Error(`Unknown Rejection tag ${tag}.`);
     }
 }
@@ -31993,107 +32053,108 @@ export function writeRejection(writer: WireWriter, value: Rejection): void {
         case "LegacyCloudStateUnreadable": writer.writeTag(98); writeLegacyCloudStateUnreadable(writer, value); break;
         case "LinkPatternTooLong": writer.writeTag(99); writeLinkPatternTooLong(writer, value); break;
         case "LinkRouteExists": writer.writeTag(100); writeLinkRouteExists(writer, value); break;
-        case "LinkRoutesFull": writer.writeTag(101); writeLinkRoutesFull(writer, value); break;
-        case "MediaSessionLimitReached": writer.writeTag(102); writeMediaSessionLimitReached(writer, value); break;
-        case "MismatchedCodeLength": writer.writeTag(103); writeMismatchedCodeLength(writer, value); break;
-        case "NoArchivedTabs": writer.writeTag(104); writeNoArchivedTabs(writer, value); break;
-        case "NoBrowsingDataCategory": writer.writeTag(105); writeNoBrowsingDataCategory(writer, value); break;
-        case "NoCurrentTabs": writer.writeTag(106); writeNoCurrentTabs(writer, value); break;
-        case "NoIncludedSpaces": writer.writeTag(107); writeNoIncludedSpaces(writer, value); break;
-        case "NoManualSetup": writer.writeTag(108); writeNoManualSetup(writer, value); break;
-        case "NoSavedAddress": writer.writeTag(109); writeNoSavedAddress(writer, value); break;
-        case "NoSetup": writer.writeTag(110); writeNoSetup(writer, value); break;
-        case "NoSplitStep": writer.writeTag(111); writeNoSplitStep(writer, value); break;
-        case "NoStoredSession": writer.writeTag(112); writeNoStoredSession(writer, value); break;
-        case "NotAnArchive": writer.writeTag(113); writeNotAnArchive(writer, value); break;
-        case "NotPrivateWorkspace": writer.writeTag(114); writeNotPrivateWorkspace(writer, value); break;
-        case "PageNotLoadable": writer.writeTag(115); writePageNotLoadable(writer, value); break;
-        case "PageProfileMismatch": writer.writeTag(116); writePageProfileMismatch(writer, value); break;
-        case "PaletteHistoryUnavailable": writer.writeTag(117); writePaletteHistoryUnavailable(writer, value); break;
-        case "PaletteOpeningUnavailable": writer.writeTag(118); writePaletteOpeningUnavailable(writer, value); break;
-        case "PaletteProviderUnavailable": writer.writeTag(119); writePaletteProviderUnavailable(writer, value); break;
-        case "PaletteSourceChanged": writer.writeTag(120); writePaletteSourceChanged(writer, value); break;
-        case "PersistentWorkspaceRequired": writer.writeTag(121); writePersistentWorkspaceRequired(writer, value); break;
-        case "PinnedTabsDragAlone": writer.writeTag(122); writePinnedTabsDragAlone(writer, value); break;
-        case "PinnedTabsFull": writer.writeTag(123); writePinnedTabsFull(writer, value); break;
-        case "PinnedTabsStayPut": writer.writeTag(124); writePinnedTabsStayPut(writer, value); break;
-        case "PinsOneTabAtATime": writer.writeTag(125); writePinsOneTabAtATime(writer, value); break;
-        case "PrimaryCannotJoin": writer.writeTag(126); writePrimaryCannotJoin(writer, value); break;
-        case "PrimaryCannotSeparate": writer.writeTag(127); writePrimaryCannotSeparate(writer, value); break;
-        case "PrivateSpaceCannotLock": writer.writeTag(128); writePrivateSpaceCannotLock(writer, value); break;
-        case "PrivateSpaceCannotShare": writer.writeTag(129); writePrivateSpaceCannotShare(writer, value); break;
-        case "PrivateWorkspaceBoundary": writer.writeTag(130); writePrivateWorkspaceBoundary(writer, value); break;
-        case "ProfileInUse": writer.writeTag(131); writeProfileInUse(writer, value); break;
-        case "PromptAnswerMismatch": writer.writeTag(132); writePromptAnswerMismatch(writer, value); break;
-        case "PromptAnswerNeedsWindow": writer.writeTag(133); writePromptAnswerNeedsWindow(writer, value); break;
-        case "PromptNotInWindow": writer.writeTag(134); writePromptNotInWindow(writer, value); break;
-        case "ProtectedSpaceExportUnavailable": writer.writeTag(135); writeProtectedSpaceExportUnavailable(writer, value); break;
-        case "RecoveryCheckpointUnusable": writer.writeTag(136); writeRecoveryCheckpointUnusable(writer, value); break;
-        case "SaveFailed": writer.writeTag(137); writeSaveFailed(writer, value); break;
-        case "SearchEngineLimitReached": writer.writeTag(138); writeSearchEngineLimitReached(writer, value); break;
-        case "SelectionChanged": writer.writeTag(139); writeSelectionChanged(writer, value); break;
-        case "SelectionHoldsFolders": writer.writeTag(140); writeSelectionHoldsFolders(writer, value); break;
-        case "SessionEncrypted": writer.writeTag(141); writeSessionEncrypted(writer, value); break;
-        case "SessionHasNoTabs": writer.writeTag(142); writeSessionHasNoTabs(writer, value); break;
-        case "SessionOverLimits": writer.writeTag(143); writeSessionOverLimits(writer, value); break;
-        case "SessionTooLarge": writer.writeTag(144); writeSessionTooLarge(writer, value); break;
-        case "SessionUnrecognized": writer.writeTag(145); writeSessionUnrecognized(writer, value); break;
-        case "SetupBusy": writer.writeTag(146); writeSetupBusy(writer, value); break;
-        case "ShortcutInUse": writer.writeTag(147); writeShortcutInUse(writer, value); break;
-        case "SitePermissionLimitReached": writer.writeTag(148); writeSitePermissionLimitReached(writer, value); break;
-        case "SpaceAlreadyExists": writer.writeTag(149); writeSpaceAlreadyExists(writer, value); break;
-        case "SpaceBeingDeleted": writer.writeTag(150); writeSpaceBeingDeleted(writer, value); break;
-        case "SpaceDataNotErased": writer.writeTag(151); writeSpaceDataNotErased(writer, value); break;
-        case "SpaceDeletionUnderway": writer.writeTag(152); writeSpaceDeletionUnderway(writer, value); break;
-        case "SpaceIsPrivate": writer.writeTag(153); writeSpaceIsPrivate(writer, value); break;
-        case "SpaceLimitReached": writer.writeTag(154); writeSpaceLimitReached(writer, value); break;
-        case "SpaceLocked": writer.writeTag(155); writeSpaceLocked(writer, value); break;
-        case "SpaceProfileChanged": writer.writeTag(156); writeSpaceProfileChanged(writer, value); break;
-        case "SplitBoundary": writer.writeTag(157); writeSplitBoundary(writer, value); break;
-        case "SplitLimitReached": writer.writeTag(158); writeSplitLimitReached(writer, value); break;
-        case "SplitNeedsTwoTabs": writer.writeTag(159); writeSplitNeedsTwoTabs(writer, value); break;
-        case "StagedLinkElsewhere": writer.writeTag(160); writeStagedLinkElsewhere(writer, value); break;
-        case "StaleCredentialComparison": writer.writeTag(161); writeStaleCredentialComparison(writer, value); break;
-        case "StaleUnlockRequest": writer.writeTag(162); writeStaleUnlockRequest(writer, value); break;
-        case "StartPageNotCopied": writer.writeTag(163); writeStartPageNotCopied(writer, value); break;
-        case "StorageFromNewerApp": writer.writeTag(164); writeStorageFromNewerApp(writer, value); break;
-        case "StorageRestoreInterrupted": writer.writeTag(165); writeStorageRestoreInterrupted(writer, value); break;
-        case "StorageUnreadable": writer.writeTag(166); writeStorageUnreadable(writer, value); break;
-        case "StoredSessionClosed": writer.writeTag(167); writeStoredSessionClosed(writer, value); break;
-        case "SyncStagingRefused": writer.writeTag(168); writeSyncStagingRefused(writer, value); break;
-        case "TabAlreadyExists": writer.writeTag(169); writeTabAlreadyExists(writer, value); break;
-        case "TabAlreadyHasPage": writer.writeTag(170); writeTabAlreadyHasPage(writer, value); break;
-        case "TabCannotBeTidied": writer.writeTag(171); writeTabCannotBeTidied(writer, value); break;
-        case "TabLimitReached": writer.writeTag(172); writeTabLimitReached(writer, value); break;
-        case "TabWindowDropUnavailable": writer.writeTag(173); writeTabWindowDropUnavailable(writer, value); break;
-        case "TidyTopicNeedsTwoTabs": writer.writeTag(174); writeTidyTopicNeedsTwoTabs(writer, value); break;
-        case "TransientAlreadyCompleted": writer.writeTag(175); writeTransientAlreadyCompleted(writer, value); break;
-        case "TranslationRuleLimitReached": writer.writeTag(176); writeTranslationRuleLimitReached(writer, value); break;
-        case "UnknownAgentSession": writer.writeTag(177); writeUnknownAgentSession(writer, value); break;
-        case "UnknownArchivedTab": writer.writeTag(178); writeUnknownArchivedTab(writer, value); break;
-        case "UnknownCloudMerge": writer.writeTag(179); writeUnknownCloudMerge(writer, value); break;
-        case "UnknownExtension": writer.writeTag(180); writeUnknownExtension(writer, value); break;
-        case "UnknownFolder": writer.writeTag(181); writeUnknownFolder(writer, value); break;
-        case "UnknownLinkRoute": writer.writeTag(182); writeUnknownLinkRoute(writer, value); break;
-        case "UnknownPage": writer.writeTag(183); writeUnknownPage(writer, value); break;
-        case "UnknownPrompt": writer.writeTag(184); writeUnknownPrompt(writer, value); break;
-        case "UnknownSearchEngine": writer.writeTag(185); writeUnknownSearchEngine(writer, value); break;
-        case "UnknownSearchOption": writer.writeTag(186); writeUnknownSearchOption(writer, value); break;
-        case "UnknownSpace": writer.writeTag(187); writeUnknownSpace(writer, value); break;
-        case "UnknownSplitGroup": writer.writeTag(188); writeUnknownSplitGroup(writer, value); break;
-        case "UnknownTab": writer.writeTag(189); writeUnknownTab(writer, value); break;
-        case "UnknownWorkspace": writer.writeTag(190); writeUnknownWorkspace(writer, value); break;
-        case "UnpreparedImport": writer.writeTag(191); writeUnpreparedImport(writer, value); break;
-        case "UnregisteredEngine": writer.writeTag(192); writeUnregisteredEngine(writer, value); break;
-        case "UnrelatedWorkspaces": writer.writeTag(193); writeUnrelatedWorkspaces(writer, value); break;
-        case "UnsavedWorkspace": writer.writeTag(194); writeUnsavedWorkspace(writer, value); break;
-        case "UnsuitableDefaultSearch": writer.writeTag(195); writeUnsuitableDefaultSearch(writer, value); break;
-        case "UnsupportedAddress": writer.writeTag(196); writeUnsupportedAddress(writer, value); break;
-        case "UnsupportedArchiveVersion": writer.writeTag(197); writeUnsupportedArchiveVersion(writer, value); break;
-        case "WebPagesOnly": writer.writeTag(198); writeWebPagesOnly(writer, value); break;
-        case "WindowNotOpen": writer.writeTag(199); writeWindowNotOpen(writer, value); break;
-        case "WorkspaceBusy": writer.writeTag(200); writeWorkspaceBusy(writer, value); break;
-        case "WrongDeletionOperation": writer.writeTag(201); writeWrongDeletionOperation(writer, value); break;
+        case "LinkRouteUnavailable": writer.writeTag(101); writeLinkRouteUnavailable(writer, value); break;
+        case "LinkRoutesFull": writer.writeTag(102); writeLinkRoutesFull(writer, value); break;
+        case "MediaSessionLimitReached": writer.writeTag(103); writeMediaSessionLimitReached(writer, value); break;
+        case "MismatchedCodeLength": writer.writeTag(104); writeMismatchedCodeLength(writer, value); break;
+        case "NoArchivedTabs": writer.writeTag(105); writeNoArchivedTabs(writer, value); break;
+        case "NoBrowsingDataCategory": writer.writeTag(106); writeNoBrowsingDataCategory(writer, value); break;
+        case "NoCurrentTabs": writer.writeTag(107); writeNoCurrentTabs(writer, value); break;
+        case "NoIncludedSpaces": writer.writeTag(108); writeNoIncludedSpaces(writer, value); break;
+        case "NoManualSetup": writer.writeTag(109); writeNoManualSetup(writer, value); break;
+        case "NoSavedAddress": writer.writeTag(110); writeNoSavedAddress(writer, value); break;
+        case "NoSetup": writer.writeTag(111); writeNoSetup(writer, value); break;
+        case "NoSplitStep": writer.writeTag(112); writeNoSplitStep(writer, value); break;
+        case "NoStoredSession": writer.writeTag(113); writeNoStoredSession(writer, value); break;
+        case "NotAnArchive": writer.writeTag(114); writeNotAnArchive(writer, value); break;
+        case "NotPrivateWorkspace": writer.writeTag(115); writeNotPrivateWorkspace(writer, value); break;
+        case "PageNotLoadable": writer.writeTag(116); writePageNotLoadable(writer, value); break;
+        case "PageProfileMismatch": writer.writeTag(117); writePageProfileMismatch(writer, value); break;
+        case "PaletteHistoryUnavailable": writer.writeTag(118); writePaletteHistoryUnavailable(writer, value); break;
+        case "PaletteOpeningUnavailable": writer.writeTag(119); writePaletteOpeningUnavailable(writer, value); break;
+        case "PaletteProviderUnavailable": writer.writeTag(120); writePaletteProviderUnavailable(writer, value); break;
+        case "PaletteSourceChanged": writer.writeTag(121); writePaletteSourceChanged(writer, value); break;
+        case "PersistentWorkspaceRequired": writer.writeTag(122); writePersistentWorkspaceRequired(writer, value); break;
+        case "PinnedTabsDragAlone": writer.writeTag(123); writePinnedTabsDragAlone(writer, value); break;
+        case "PinnedTabsFull": writer.writeTag(124); writePinnedTabsFull(writer, value); break;
+        case "PinnedTabsStayPut": writer.writeTag(125); writePinnedTabsStayPut(writer, value); break;
+        case "PinsOneTabAtATime": writer.writeTag(126); writePinsOneTabAtATime(writer, value); break;
+        case "PrimaryCannotJoin": writer.writeTag(127); writePrimaryCannotJoin(writer, value); break;
+        case "PrimaryCannotSeparate": writer.writeTag(128); writePrimaryCannotSeparate(writer, value); break;
+        case "PrivateSpaceCannotLock": writer.writeTag(129); writePrivateSpaceCannotLock(writer, value); break;
+        case "PrivateSpaceCannotShare": writer.writeTag(130); writePrivateSpaceCannotShare(writer, value); break;
+        case "PrivateWorkspaceBoundary": writer.writeTag(131); writePrivateWorkspaceBoundary(writer, value); break;
+        case "ProfileInUse": writer.writeTag(132); writeProfileInUse(writer, value); break;
+        case "PromptAnswerMismatch": writer.writeTag(133); writePromptAnswerMismatch(writer, value); break;
+        case "PromptAnswerNeedsWindow": writer.writeTag(134); writePromptAnswerNeedsWindow(writer, value); break;
+        case "PromptNotInWindow": writer.writeTag(135); writePromptNotInWindow(writer, value); break;
+        case "ProtectedSpaceExportUnavailable": writer.writeTag(136); writeProtectedSpaceExportUnavailable(writer, value); break;
+        case "RecoveryCheckpointUnusable": writer.writeTag(137); writeRecoveryCheckpointUnusable(writer, value); break;
+        case "SaveFailed": writer.writeTag(138); writeSaveFailed(writer, value); break;
+        case "SearchEngineLimitReached": writer.writeTag(139); writeSearchEngineLimitReached(writer, value); break;
+        case "SelectionChanged": writer.writeTag(140); writeSelectionChanged(writer, value); break;
+        case "SelectionHoldsFolders": writer.writeTag(141); writeSelectionHoldsFolders(writer, value); break;
+        case "SessionEncrypted": writer.writeTag(142); writeSessionEncrypted(writer, value); break;
+        case "SessionHasNoTabs": writer.writeTag(143); writeSessionHasNoTabs(writer, value); break;
+        case "SessionOverLimits": writer.writeTag(144); writeSessionOverLimits(writer, value); break;
+        case "SessionTooLarge": writer.writeTag(145); writeSessionTooLarge(writer, value); break;
+        case "SessionUnrecognized": writer.writeTag(146); writeSessionUnrecognized(writer, value); break;
+        case "SetupBusy": writer.writeTag(147); writeSetupBusy(writer, value); break;
+        case "ShortcutInUse": writer.writeTag(148); writeShortcutInUse(writer, value); break;
+        case "SitePermissionLimitReached": writer.writeTag(149); writeSitePermissionLimitReached(writer, value); break;
+        case "SpaceAlreadyExists": writer.writeTag(150); writeSpaceAlreadyExists(writer, value); break;
+        case "SpaceBeingDeleted": writer.writeTag(151); writeSpaceBeingDeleted(writer, value); break;
+        case "SpaceDataNotErased": writer.writeTag(152); writeSpaceDataNotErased(writer, value); break;
+        case "SpaceDeletionUnderway": writer.writeTag(153); writeSpaceDeletionUnderway(writer, value); break;
+        case "SpaceIsPrivate": writer.writeTag(154); writeSpaceIsPrivate(writer, value); break;
+        case "SpaceLimitReached": writer.writeTag(155); writeSpaceLimitReached(writer, value); break;
+        case "SpaceLocked": writer.writeTag(156); writeSpaceLocked(writer, value); break;
+        case "SpaceProfileChanged": writer.writeTag(157); writeSpaceProfileChanged(writer, value); break;
+        case "SplitBoundary": writer.writeTag(158); writeSplitBoundary(writer, value); break;
+        case "SplitLimitReached": writer.writeTag(159); writeSplitLimitReached(writer, value); break;
+        case "SplitNeedsTwoTabs": writer.writeTag(160); writeSplitNeedsTwoTabs(writer, value); break;
+        case "StagedLinkElsewhere": writer.writeTag(161); writeStagedLinkElsewhere(writer, value); break;
+        case "StaleCredentialComparison": writer.writeTag(162); writeStaleCredentialComparison(writer, value); break;
+        case "StaleUnlockRequest": writer.writeTag(163); writeStaleUnlockRequest(writer, value); break;
+        case "StartPageNotCopied": writer.writeTag(164); writeStartPageNotCopied(writer, value); break;
+        case "StorageFromNewerApp": writer.writeTag(165); writeStorageFromNewerApp(writer, value); break;
+        case "StorageRestoreInterrupted": writer.writeTag(166); writeStorageRestoreInterrupted(writer, value); break;
+        case "StorageUnreadable": writer.writeTag(167); writeStorageUnreadable(writer, value); break;
+        case "StoredSessionClosed": writer.writeTag(168); writeStoredSessionClosed(writer, value); break;
+        case "SyncStagingRefused": writer.writeTag(169); writeSyncStagingRefused(writer, value); break;
+        case "TabAlreadyExists": writer.writeTag(170); writeTabAlreadyExists(writer, value); break;
+        case "TabAlreadyHasPage": writer.writeTag(171); writeTabAlreadyHasPage(writer, value); break;
+        case "TabCannotBeTidied": writer.writeTag(172); writeTabCannotBeTidied(writer, value); break;
+        case "TabLimitReached": writer.writeTag(173); writeTabLimitReached(writer, value); break;
+        case "TabWindowDropUnavailable": writer.writeTag(174); writeTabWindowDropUnavailable(writer, value); break;
+        case "TidyTopicNeedsTwoTabs": writer.writeTag(175); writeTidyTopicNeedsTwoTabs(writer, value); break;
+        case "TransientAlreadyCompleted": writer.writeTag(176); writeTransientAlreadyCompleted(writer, value); break;
+        case "TranslationRuleLimitReached": writer.writeTag(177); writeTranslationRuleLimitReached(writer, value); break;
+        case "UnknownAgentSession": writer.writeTag(178); writeUnknownAgentSession(writer, value); break;
+        case "UnknownArchivedTab": writer.writeTag(179); writeUnknownArchivedTab(writer, value); break;
+        case "UnknownCloudMerge": writer.writeTag(180); writeUnknownCloudMerge(writer, value); break;
+        case "UnknownExtension": writer.writeTag(181); writeUnknownExtension(writer, value); break;
+        case "UnknownFolder": writer.writeTag(182); writeUnknownFolder(writer, value); break;
+        case "UnknownLinkRoute": writer.writeTag(183); writeUnknownLinkRoute(writer, value); break;
+        case "UnknownPage": writer.writeTag(184); writeUnknownPage(writer, value); break;
+        case "UnknownPrompt": writer.writeTag(185); writeUnknownPrompt(writer, value); break;
+        case "UnknownSearchEngine": writer.writeTag(186); writeUnknownSearchEngine(writer, value); break;
+        case "UnknownSearchOption": writer.writeTag(187); writeUnknownSearchOption(writer, value); break;
+        case "UnknownSpace": writer.writeTag(188); writeUnknownSpace(writer, value); break;
+        case "UnknownSplitGroup": writer.writeTag(189); writeUnknownSplitGroup(writer, value); break;
+        case "UnknownTab": writer.writeTag(190); writeUnknownTab(writer, value); break;
+        case "UnknownWorkspace": writer.writeTag(191); writeUnknownWorkspace(writer, value); break;
+        case "UnpreparedImport": writer.writeTag(192); writeUnpreparedImport(writer, value); break;
+        case "UnregisteredEngine": writer.writeTag(193); writeUnregisteredEngine(writer, value); break;
+        case "UnrelatedWorkspaces": writer.writeTag(194); writeUnrelatedWorkspaces(writer, value); break;
+        case "UnsavedWorkspace": writer.writeTag(195); writeUnsavedWorkspace(writer, value); break;
+        case "UnsuitableDefaultSearch": writer.writeTag(196); writeUnsuitableDefaultSearch(writer, value); break;
+        case "UnsupportedAddress": writer.writeTag(197); writeUnsupportedAddress(writer, value); break;
+        case "UnsupportedArchiveVersion": writer.writeTag(198); writeUnsupportedArchiveVersion(writer, value); break;
+        case "WebPagesOnly": writer.writeTag(199); writeWebPagesOnly(writer, value); break;
+        case "WindowNotOpen": writer.writeTag(200); writeWindowNotOpen(writer, value); break;
+        case "WorkspaceBusy": writer.writeTag(201); writeWorkspaceBusy(writer, value); break;
+        case "WrongDeletionOperation": writer.writeTag(202); writeWrongDeletionOperation(writer, value); break;
         default: throw new Error(`Not a contract Rejection: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32310,11 +32371,12 @@ export function readQuery(reader: WireReader): Query {
         case 206: return readWearHouseCrest(reader);
         case 207: return readWebsiteDataMenu(reader);
         case 208: return readWebsiteDataRemoval(reader);
-        case 209: return readWindowCloseQuits(reader);
-        case 210: return readWindowPromptQueue(reader);
-        case 211: return readWindowToReopen(reader);
-        case 212: return readWorkspaceAllowsProtectedExport(reader);
-        case 213: return readWriteCodeSetup(reader);
+        case 209: return readWindowCatchUp(reader);
+        case 210: return readWindowCloseQuits(reader);
+        case 211: return readWindowPromptQueue(reader);
+        case 212: return readWindowToReopen(reader);
+        case 213: return readWorkspaceAllowsProtectedExport(reader);
+        case 214: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -32530,11 +32592,12 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "WearHouseCrest": writer.writeTag(206); writeWearHouseCrest(writer, value); break;
         case "WebsiteDataMenu": writer.writeTag(207); writeWebsiteDataMenu(writer, value); break;
         case "WebsiteDataRemoval": writer.writeTag(208); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowCloseQuits": writer.writeTag(209); writeWindowCloseQuits(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(210); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(211); writeWindowToReopen(writer, value); break;
-        case "WorkspaceAllowsProtectedExport": writer.writeTag(212); writeWorkspaceAllowsProtectedExport(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(213); writeWriteCodeSetup(writer, value); break;
+        case "WindowCatchUp": writer.writeTag(209); writeWindowCatchUp(writer, value); break;
+        case "WindowCloseQuits": writer.writeTag(210); writeWindowCloseQuits(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(211); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(212); writeWindowToReopen(writer, value); break;
+        case "WorkspaceAllowsProtectedExport": writer.writeTag(213); writeWorkspaceAllowsProtectedExport(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(214); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -32751,6 +32814,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "WearHouseCrest": return (readNormalizedBranding(reader)) as unknown as AnswerOfQuery<Q>;
         case "WebsiteDataMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WebsiteDataRemoval": return (readSettingsConfirmedCommit(reader)) as unknown as AnswerOfQuery<Q>;
+        case "WindowCatchUp": return (readCaughtUp(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowCloseQuits": return (reader.readBool()) as unknown as AnswerOfQuery<Q>;
         case "WindowPromptQueue": return (readWindowPromptAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowToReopen": return (readReopenedWindow(reader)) as unknown as AnswerOfQuery<Q>;
@@ -33733,6 +33797,9 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "WebsiteDataRemoval": {
             throw new Error("WebsiteDataRemoval answer is receive-only and cannot be written.");
         }
+        case "WindowCatchUp": {
+            throw new Error("WindowCatchUp answer is receive-only and cannot be written.");
+        }
         case "WindowCloseQuits": {
             const answer = value as QueryAnswers["WindowCloseQuits"];
             writer.writeBool(answer);
@@ -33850,27 +33917,28 @@ export function readEngineEvent(reader: WireReader): EngineEvent {
         case 7: return readExtensionInstallRequested(reader);
         case 8: return readExtensionInstalled(reader);
         case 9: return readExtensionsListed(reader);
-        case 10: return readNavigationCommitted(reader);
-        case 11: return readNavigationFailed(reader);
-        case 12: return readNavigationFinished(reader);
-        case 13: return readNavigationStarted(reader);
-        case 14: return readPageCloseRequested(reader);
-        case 15: return readPageClosed(reader);
-        case 16: return readPageCrashed(reader);
-        case 17: return readPageCreated(reader);
-        case 18: return readPageCreationFailed(reader);
-        case 19: return readPageGroupChanged(reader);
-        case 20: return readPageHistoryReported(reader);
-        case 21: return readPageIconChanged(reader);
-        case 22: return readPageOffered(reader);
-        case 23: return readPageStateChanged(reader);
-        case 24: return readPermissionRequested(reader);
-        case 25: return readPictureInPictureReturned(reader);
-        case 26: return readPromptWithdrawn(reader);
-        case 27: return readProtectedMediaUnavailable(reader);
-        case 28: return readScriptDialogOpened(reader);
-        case 29: return readSiteDataRead(reader);
-        case 30: return readStagedLinkUnavailable(reader);
+        case 10: return readInternalLinkFollowed(reader);
+        case 11: return readNavigationCommitted(reader);
+        case 12: return readNavigationFailed(reader);
+        case 13: return readNavigationFinished(reader);
+        case 14: return readNavigationStarted(reader);
+        case 15: return readPageCloseRequested(reader);
+        case 16: return readPageClosed(reader);
+        case 17: return readPageCrashed(reader);
+        case 18: return readPageCreated(reader);
+        case 19: return readPageCreationFailed(reader);
+        case 20: return readPageGroupChanged(reader);
+        case 21: return readPageHistoryReported(reader);
+        case 22: return readPageIconChanged(reader);
+        case 23: return readPageOffered(reader);
+        case 24: return readPageStateChanged(reader);
+        case 25: return readPermissionRequested(reader);
+        case 26: return readPictureInPictureReturned(reader);
+        case 27: return readPromptWithdrawn(reader);
+        case 28: return readProtectedMediaUnavailable(reader);
+        case 29: return readScriptDialogOpened(reader);
+        case 30: return readSiteDataRead(reader);
+        case 31: return readStagedLinkUnavailable(reader);
         default: throw new Error(`Unknown EngineEvent tag ${tag}.`);
     }
 }
@@ -33887,27 +33955,28 @@ export function writeEngineEvent(writer: WireWriter, value: EngineEvent): void {
         case "ExtensionInstallRequested": writer.writeTag(7); writeExtensionInstallRequested(writer, value); break;
         case "ExtensionInstalled": writer.writeTag(8); writeExtensionInstalled(writer, value); break;
         case "ExtensionsListed": writer.writeTag(9); writeExtensionsListed(writer, value); break;
-        case "NavigationCommitted": writer.writeTag(10); writeNavigationCommitted(writer, value); break;
-        case "NavigationFailed": writer.writeTag(11); writeNavigationFailed(writer, value); break;
-        case "NavigationFinished": writer.writeTag(12); writeNavigationFinished(writer, value); break;
-        case "NavigationStarted": writer.writeTag(13); writeNavigationStarted(writer, value); break;
-        case "PageCloseRequested": writer.writeTag(14); writePageCloseRequested(writer, value); break;
-        case "PageClosed": writer.writeTag(15); writePageClosed(writer, value); break;
-        case "PageCrashed": writer.writeTag(16); writePageCrashed(writer, value); break;
-        case "PageCreated": writer.writeTag(17); writePageCreated(writer, value); break;
-        case "PageCreationFailed": writer.writeTag(18); writePageCreationFailed(writer, value); break;
-        case "PageGroupChanged": writer.writeTag(19); writePageGroupChanged(writer, value); break;
-        case "PageHistoryReported": writer.writeTag(20); writePageHistoryReported(writer, value); break;
-        case "PageIconChanged": writer.writeTag(21); writePageIconChanged(writer, value); break;
-        case "PageOffered": writer.writeTag(22); writePageOffered(writer, value); break;
-        case "PageStateChanged": writer.writeTag(23); writePageStateChanged(writer, value); break;
-        case "PermissionRequested": writer.writeTag(24); writePermissionRequested(writer, value); break;
-        case "PictureInPictureReturned": writer.writeTag(25); writePictureInPictureReturned(writer, value); break;
-        case "PromptWithdrawn": writer.writeTag(26); writePromptWithdrawn(writer, value); break;
-        case "ProtectedMediaUnavailable": writer.writeTag(27); writeProtectedMediaUnavailable(writer, value); break;
-        case "ScriptDialogOpened": writer.writeTag(28); writeScriptDialogOpened(writer, value); break;
-        case "SiteDataRead": writer.writeTag(29); writeSiteDataRead(writer, value); break;
-        case "StagedLinkUnavailable": writer.writeTag(30); writeStagedLinkUnavailable(writer, value); break;
+        case "InternalLinkFollowed": writer.writeTag(10); writeInternalLinkFollowed(writer, value); break;
+        case "NavigationCommitted": writer.writeTag(11); writeNavigationCommitted(writer, value); break;
+        case "NavigationFailed": writer.writeTag(12); writeNavigationFailed(writer, value); break;
+        case "NavigationFinished": writer.writeTag(13); writeNavigationFinished(writer, value); break;
+        case "NavigationStarted": writer.writeTag(14); writeNavigationStarted(writer, value); break;
+        case "PageCloseRequested": writer.writeTag(15); writePageCloseRequested(writer, value); break;
+        case "PageClosed": writer.writeTag(16); writePageClosed(writer, value); break;
+        case "PageCrashed": writer.writeTag(17); writePageCrashed(writer, value); break;
+        case "PageCreated": writer.writeTag(18); writePageCreated(writer, value); break;
+        case "PageCreationFailed": writer.writeTag(19); writePageCreationFailed(writer, value); break;
+        case "PageGroupChanged": writer.writeTag(20); writePageGroupChanged(writer, value); break;
+        case "PageHistoryReported": writer.writeTag(21); writePageHistoryReported(writer, value); break;
+        case "PageIconChanged": writer.writeTag(22); writePageIconChanged(writer, value); break;
+        case "PageOffered": writer.writeTag(23); writePageOffered(writer, value); break;
+        case "PageStateChanged": writer.writeTag(24); writePageStateChanged(writer, value); break;
+        case "PermissionRequested": writer.writeTag(25); writePermissionRequested(writer, value); break;
+        case "PictureInPictureReturned": writer.writeTag(26); writePictureInPictureReturned(writer, value); break;
+        case "PromptWithdrawn": writer.writeTag(27); writePromptWithdrawn(writer, value); break;
+        case "ProtectedMediaUnavailable": writer.writeTag(28); writeProtectedMediaUnavailable(writer, value); break;
+        case "ScriptDialogOpened": writer.writeTag(29); writeScriptDialogOpened(writer, value); break;
+        case "SiteDataRead": writer.writeTag(30); writeSiteDataRead(writer, value); break;
+        case "StagedLinkUnavailable": writer.writeTag(31); writeStagedLinkUnavailable(writer, value); break;
         default: throw new Error(`Not a contract EngineEvent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -41731,7 +41800,8 @@ export function readEditLinkRoute(reader: WireReader): EditLinkRoute {
     const match = (reader.readPresence() ? readLinkRouteMatch(reader) : null);
     const pattern = (reader.readPresence() ? reader.readString() : null);
     const destinationSpaceId = (reader.readPresence() ? reader.readGuid() : null);
-    return { $kind: "EditLinkRoute", routeId, isEnabled, match, pattern, destinationSpaceId };
+    const includesInternalLinks = (reader.readPresence() ? reader.readBool() : null);
+    return { $kind: "EditLinkRoute", routeId, isEnabled, match, pattern, destinationSpaceId, includesInternalLinks };
 }
 export function writeEditLinkRoute(writer: WireWriter, value: EditLinkRoute): void {
     writer.writeGuid(value.routeId);
@@ -41756,6 +41826,12 @@ export function writeEditLinkRoute(writer: WireWriter, value: EditLinkRoute): vo
     if (value.destinationSpaceId !== null && value.destinationSpaceId !== undefined) {
         writer.writePresence(true);
         writer.writeGuid(value.destinationSpaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.includesInternalLinks !== null && value.includesInternalLinks !== undefined) {
+        writer.writePresence(true);
+        writer.writeBool(value.includesInternalLinks);
     } else {
         writer.writePresence(false);
     }
@@ -44619,6 +44695,34 @@ export function writeInteractionState(writer: WireWriter, value: InteractionStat
     }
 }
 
+export function readInternalLinkFollowed(reader: WireReader): InternalLinkFollowed {
+    const pageId = reader.readGuid();
+    const url = reader.readString();
+    const foreground = reader.readBool();
+    const placement = readInternalLinkRoute(reader);
+    const sourceIsCurrent = reader.readBool();
+    return { $kind: "InternalLinkFollowed", pageId, url, foreground, placement, sourceIsCurrent };
+}
+export function writeInternalLinkFollowed(writer: WireWriter, value: InternalLinkFollowed): void {
+    writer.writeGuid(value.pageId);
+    writer.writeString(value.url);
+    writer.writeBool(value.foreground);
+    writeInternalLinkRoute(writer, value.placement);
+    writer.writeBool(value.sourceIsCurrent);
+}
+
+export function readInternalLinkRoute(reader: WireReader): InternalLinkRoute {
+    const windowId = reader.readGuid();
+    const sourceSpaceId = reader.readGuid();
+    const destinationSpaceId = reader.readGuid();
+    return { windowId, sourceSpaceId, destinationSpaceId };
+}
+export function writeInternalLinkRoute(writer: WireWriter, value: InternalLinkRoute): void {
+    writer.writeGuid(value.windowId);
+    writer.writeGuid(value.sourceSpaceId);
+    writer.writeGuid(value.destinationSpaceId);
+}
+
 export function readInvalidAgent(reader: WireReader): InvalidAgent {
     const maximumName = reader.readInt32();
     return { $kind: "InvalidAgent", maximumName };
@@ -45352,12 +45456,14 @@ export function readLinkActivation(reader: WireReader): LinkActivation {
     const pageId = reader.readGuid();
     const url = reader.readString();
     const gesture = readLinkGesture(reader);
-    return { $kind: "LinkActivation", pageId, url, gesture };
+    const verifiedLinkClick = reader.readBool();
+    return { $kind: "LinkActivation", pageId, url, gesture, verifiedLinkClick };
 }
 export function writeLinkActivation(writer: WireWriter, value: LinkActivation): void {
     writer.writeGuid(value.pageId);
     writer.writeString(value.url);
     writeLinkGesture(writer, value.gesture);
+    writer.writeBool(value.verifiedLinkClick);
 }
 
 export function readLinkGesture(reader: WireReader): LinkGesture {
@@ -45391,10 +45497,17 @@ export function writeLinkHovered(writer: WireWriter, value: LinkHovered): void {
 
 export function readLinkNavigationAnswer(reader: WireReader): LinkNavigationAnswer {
     const decision = readLinkNavigationDecision(reader);
-    return { decision };
+    const route = (reader.readPresence() ? readInternalLinkRoute(reader) : null);
+    return { decision, route };
 }
 export function writeLinkNavigationAnswer(writer: WireWriter, value: LinkNavigationAnswer): void {
     writeLinkNavigationDecision(writer, value.decision);
+    if (value.route !== null && value.route !== undefined) {
+        writer.writePresence(true);
+        writeInternalLinkRoute(writer, value.route);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readLinkPatternTooLong(reader: WireReader): LinkPatternTooLong {
@@ -45462,7 +45575,8 @@ export function readLinkRoute(reader: WireReader): LinkRoute {
     const match = readLinkRouteMatch(reader);
     const pattern = reader.readString();
     const destinationSpaceId = reader.readGuid();
-    return { id, isEnabled, match, pattern, destinationSpaceId };
+    const includesInternalLinks = reader.readBool();
+    return { id, isEnabled, match, pattern, destinationSpaceId, includesInternalLinks };
 }
 export function writeLinkRoute(writer: WireWriter, value: LinkRoute): void {
     writer.writeGuid(value.id);
@@ -45470,6 +45584,7 @@ export function writeLinkRoute(writer: WireWriter, value: LinkRoute): void {
     writeLinkRouteMatch(writer, value.match);
     writer.writeString(value.pattern);
     writer.writeGuid(value.destinationSpaceId);
+    writer.writeBool(value.includesInternalLinks);
 }
 
 export function readLinkRouteExists(reader: WireReader): LinkRouteExists {
@@ -45478,6 +45593,12 @@ export function readLinkRouteExists(reader: WireReader): LinkRouteExists {
 }
 export function writeLinkRouteExists(writer: WireWriter, value: LinkRouteExists): void {
     writer.writeGuid(value.routeId);
+}
+
+export function readLinkRouteUnavailable(reader: WireReader): LinkRouteUnavailable {
+    return { $kind: "LinkRouteUnavailable" };
+}
+export function writeLinkRouteUnavailable(writer: WireWriter, _value: LinkRouteUnavailable): void {
 }
 
 export function readLinkRoutesFull(reader: WireReader): LinkRoutesFull {
@@ -46210,13 +46331,30 @@ export function readMoveSplitMember(reader: WireReader): MoveSplitMember {
     const spaceId = reader.readGuid();
     const tabId = reader.readGuid();
     const index = reader.readInt32();
-    return { $kind: "MoveSplitMember", workspaceId, spaceId, tabId, index };
+    const expectedGroupId = (reader.readPresence() ? reader.readGuid() : null);
+    const expectedMembers = (reader.readPresence() ? reader.readList(() => reader.readGuid()) : null);
+    return { $kind: "MoveSplitMember", workspaceId, spaceId, tabId, index, expectedGroupId, expectedMembers };
 }
 export function writeMoveSplitMember(writer: WireWriter, value: MoveSplitMember): void {
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.tabId);
     writer.writeInt32(value.index);
+    if (value.expectedGroupId !== null && value.expectedGroupId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.expectedGroupId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.expectedMembers !== null && value.expectedMembers !== undefined) {
+        writer.writePresence(true);
+        writer.writeCount(value.expectedMembers.length);
+        for (const expectedMembersValueItem of value.expectedMembers) {
+            writer.writeGuid(expectedMembersValueItem);
+        }
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readMoveTab(reader: WireReader): MoveTab {
@@ -58108,6 +58246,16 @@ export function readWindowBroughtForward(reader: WireReader): WindowBroughtForwa
     return { $kind: "WindowBroughtForward", windowId };
 }
 export function writeWindowBroughtForward(writer: WireWriter, value: WindowBroughtForward): void {
+    writer.writeGuid(value.windowId);
+}
+
+export function readWindowCatchUp(reader: WireReader): WindowCatchUp {
+    const workspaceId = reader.readGuid();
+    const windowId = reader.readGuid();
+    return { $kind: "WindowCatchUp", workspaceId, windowId };
+}
+export function writeWindowCatchUp(writer: WireWriter, value: WindowCatchUp): void {
+    writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.windowId);
 }
 

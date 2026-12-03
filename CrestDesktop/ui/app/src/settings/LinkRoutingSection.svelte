@@ -42,6 +42,11 @@
         choices={routing.destinations}
         onChange={(destinationSpaceId) => routing.edit(route.id, { destinationSpaceId })}
     />
+    <Toggle
+        title={LinkRouteLabel.includeInternalLinks.text}
+        checked={route.includesInternalLinks}
+        onChange={(includesInternalLinks) => routing.edit(route.id, { includesInternalLinks })}
+    />
     <Row title={LinkRouteLabel.routeActions.text}>
         <button
             class="settings-icon-button"

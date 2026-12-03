@@ -13,6 +13,7 @@ import type {
 } from "./ShellModels";
 import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
+import { ShellRequestNotSent } from "./ShellRequestNotSent";
 
 // #region Types
 
@@ -28,6 +29,7 @@ export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
     deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void;
     deliverPageZoom(pageId: string, factor: number): void;
+    deliverPageZoomStep(pageId: string, zoomIn: boolean): void;
     deliverSidePanelsChanged(): void;
     deliverLinkPull(report: ShellLinkPull): void;
     deliverHistorySwipe(report: ShellHistorySwipe): void;
@@ -111,6 +113,7 @@ export class ShellChannel {
             receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
         this.host.crestSidePanelsChanged = () => receiver.deliverSidePanelsChanged();
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
+        this.host.crestPageZoomStep = (pageId, zoomIn) => receiver.deliverPageZoomStep(pageId.toLowerCase(), zoomIn);
         this.host.crestLinkPull = (report) =>
             receiver.deliverLinkPull({ ...report, pageId: report.pageId.toLowerCase() });
         this.host.crestHistorySwipe = (pageId, progress, complete) =>
@@ -175,7 +178,7 @@ export class ShellChannel {
         const chrome = this.host.chrome;
         const send = chrome?.send;
         if (!chrome || typeof send !== "function") {
-            return Promise.reject(new Error(`Crest's Chromium shell bridge is unavailable for ${request.name}.`));
+            return Promise.reject(new ShellRequestNotSent(request));
         }
         return new Promise<CoreReply>((resolve, reject) => {
             signal?.throwIfAborted();
@@ -193,7 +196,7 @@ export class ShellChannel {
             } catch (error) {
                 this.pending.delete(id);
                 signal?.removeEventListener("abort", abort);
-                reject(error);
+                reject(new ShellRequestNotSent(request, error));
             }
         });
     }

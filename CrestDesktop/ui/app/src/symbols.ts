@@ -257,6 +257,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "rectangle.split.2x1": Columns2,
     briefcase: Briefcase,
     house: House,
+    "house.fill": House,
     sparkles: Sparkles,
     "star.fill": Star,
     safari: Compass,

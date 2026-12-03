@@ -132,6 +132,7 @@
     {passive}
     focused={card.focused}
     transition={card.transition}
+    fixedViewport={card.fixedViewport}
     startPage={model.isMirrored
         ? mirrored
         : model.showsNative

@@ -12,6 +12,7 @@ import { Portal } from "../Portal";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+import { PointerHold } from "./PointerHold";
 import { PreviewState } from "./PreviewState.svelte";
 import type { SidebarMotion } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarFlight, type SidebarPose } from "./SidebarFlight";
@@ -146,12 +147,17 @@ export class SidebarSlotModel {
         return this.props.presentation.isFloating;
     }
 
+    private get gestureHoldsSidebar(): boolean {
+        return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
+    }
+
     /** Whether moving off the float into a guest page can put the card away. */
     public get tracksRetreat(): boolean {
         return (
             this.isFloating &&
             !this.morphing &&
             this.spaceHold === undefined &&
+            !this.gestureHoldsSidebar &&
             !PreviewState.shared.shown &&
             !this.props.menuLayer.isOpen
         );
@@ -193,7 +199,8 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!PreviewState.shared.shown && !this.props.menuLayer.isOpen) untrack(() => this.retreat());
+            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+                untrack(() => this.retreat());
         });
 
         $effect(() => {
@@ -203,6 +210,9 @@ export class SidebarSlotModel {
                     this.pointer = { x: event.clientX, y: event.clientY };
                     this.outside = false;
                     this.retreat();
+                };
+                const released = (event: PointerEvent): void => {
+                    if (event.isPrimary && event.button === 0 && PointerHold.shared.isHeld) moved(event);
                 };
                 const leftWindow = (event: MouseEvent): void => {
                     const through = this.leftThroughLeadingEdge(
@@ -226,6 +236,7 @@ export class SidebarSlotModel {
                         queueMicrotask(() => this.retreat());
                 };
                 document.addEventListener("mousemove", moved, true);
+                document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
                 const lostFocus = (): void => {
@@ -238,6 +249,7 @@ export class SidebarSlotModel {
                 return () => {
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
+                    document.removeEventListener("pointerup", released, true);
                     document.removeEventListener("focusout", leftSlotFocus, true);
                     root.removeEventListener("mouseleave", leftWindow);
                     stopFrame?.();
@@ -289,6 +301,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
+            this.gestureHoldsSidebar ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||
@@ -304,7 +317,9 @@ export class SidebarSlotModel {
         const { x, y } = this.pointer;
         const { top, bottom } = this.slot.getBoundingClientRect();
         const distance = this.props.appearance.current.sidebarOnRight ? innerWidth - x : x;
-        return distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom;
+        if (distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom) return true;
+        const panel = document.elementFromPoint(x, y)?.closest(".site-control-panel:not([inert])") ?? null;
+        return this.slot.contains(panel);
     }
 
     private keepsCard(): boolean {

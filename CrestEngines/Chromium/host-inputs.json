@@ -137,15 +137,15 @@
   },
   "third_party/blink/renderer/core/frame/local_dom_window.cc": {
     "before": "b32ec09d8b41da2330c052aeeea602d04d1cf17c7f81b9a63e0593d1fecb1cee",
-    "after": "e6813fd30b0a71e4edbd91467a2a2733bf54b52ddd03603ae856d578e1f2a0ad"
+    "after": "434cfc6c49d738cb653f5b78384b012eb856a11c79f6a10989080c6de5f7d974"
   },
   "third_party/blink/renderer/core/loader/empty_clients.cc": {
     "before": "3b30b66e0f060d1d5a380cae0c74d939abf2879d0c57033d0f2acfbcd694584f",
     "after": "2f7d43e3b2b905ca08583a2b77e17a994a234a9dbbf39794c878e7cb4d081257"
   },
   "third_party/blink/renderer/core/loader/frame_loader.cc": {
-    "before": "a4d897f68d26dd8ce1cd659602ce8dd0bb5d94d5537910e4de2b1b71ef44fb6b",
-    "after": "2d6d4551ea1a6e0bf53057dc1af561842037924279a71c2d49822e3046d45974"
+    "before": "24556c2f602b1c380522f16be25da58db6dad486f00504a2fa80cfa425fa4948",
+    "after": "09ae136fb161109156fd8d242c48e1712b35227a19e70a2067c816a038d4bdbf"
   },
   "third_party/blink/renderer/core/loader/empty_clients.h": {
     "before": "8df3d183e189775a2e89c1ee701baf404fc43ac6fcffe6e8cf0973f481545a86",
@@ -157,7 +157,7 @@
   },
   "content/renderer/render_frame_impl.cc": {
     "before": "776e592b151fadc5e9191d7fa671507700a95b4076c5230287b6368a558167c7",
-    "after": "ee8ca7c7d2298e07d4e03abc699c1e7e77dd089147125a9cd6c78f210202ddb2"
+    "after": "eca27452dda615a2ad75221a8e8898fdb49f53f944652a87b7d00962aecca58f"
   },
   "content/public/browser/page_navigator.h": {
     "before": "072e4f26554a3f4021ef8149820fb11222a890c3586c5fd489995e911bb1fb6a",
@@ -168,8 +168,8 @@
     "after": "dd4287ead28b491969ef8a4727d38dccb05bd3a4aa9ca056e5aa0f5b8aeac03e"
   },
   "content/browser/renderer_host/render_frame_host_impl.cc": {
-    "before": "584c39ef534e1d8d6f7d6a5df91794dbbd71d427a7c518f044d98bf1634e44aa",
-    "after": "8a40a44e8e82f467823bc79de6052d2ba124eb4a405f6e24fb6c97dd72de0cf7"
+    "before": "ee330073971badcdabd7ca3527064cfeb439031c928befe1f280f5761662d8ff",
+    "after": "cff5bc662dd67402bff903f53c85c184ac8036c5f2f7099fb2bfee42ff40fb7f"
   },
   "content/public/browser/web_contents_delegate.h": {
     "before": "d5d774c46d848caed9434d6447a7e56c9c1fdfe0741f096193c2328e1e3859f4",
@@ -264,8 +264,8 @@
     "after": "a394f233da4e7d18b4695928b55523b49b002755cd916a07895c8edc90f26d8b"
   },
   "content/browser/renderer_host/render_frame_host_impl.h": {
-    "before": "8a4aa6ebf3918fd786bf9afe0aa044401d26a04716bd2deb5ad444852ff6b3e4",
-    "after": "9d2e9ef303da97b005fcefc7fb97370fa69fa2ce4d0a376f9a9f4b4d35c54601"
+    "before": "cd4a6f75630cfa353e843c4d64bc4f8ce0c49fee4dfcabb09f0601f14d8a693b",
+    "after": "e2b13f749e93a1e93eb6fd25b2fdb291cfc789b59cf2eba7a325f23bec8dde0d"
   },
   "content/browser/renderer_host/render_frame_host_delegate.h": {
     "before": "cfdc1f16939c2b60802603ab0914c1302cfcfe33775f81d47e5045a5f624a35e",
@@ -300,8 +300,8 @@
     "after": "2c22127f5b4fb63cd707d34465514b624cfc8569454030c8e780094b0f29c2d6"
   },
   "content/browser/notifications/notification_event_dispatcher_impl.cc": {
-    "before": "89e4a22300dcbf708674ec71595f6b7039f20984730ba00e81431b3f34625697",
-    "after": "9159b2cc0e12bb0bdf85565958f5d85bbf5cd88cd89348fd70cd3e9150878fbe"
+    "before": "108631469ab0050aaa63dcdd25a51139e2329f8b806121f9f0fde3b94dae0f31",
+    "after": "1b280a1c92b9c01eb46f03f0ac39e9471b3794073d7f5b8b27f72d8fb61f439a"
   },
   "chrome/browser/resource_coordinator/tab_lifecycle_unit.cc": {
     "before": "1f8e897703624324d0b31538d2f22954e7d9215d642c2f643db1fa8bcee30eb2",
@@ -348,8 +348,8 @@
     "after": "58551b9023b4b7554cea2f0ab395cf869905b8d26808dec36ca65453685a2557"
   },
   "content/browser/webid/request_handler.cc": {
-    "before": "3177b01bdb40e2c8f46de73f6809d94355a9f52ca4a1c1d0d3f0a31ba2df56dd",
-    "after": "86e591c0a2380f4b4a098b585d335bfaa459625803f2a4551fc5cf58d1fe59cc"
+    "before": "0aff9bbd05c9a963cb5a0f976b08b7583d05b3323c1f0802ec02049bea4f2eca",
+    "after": "025bf375a7562440eb4086b6a37adeb9c97f26428fe754011adc7a645d244b56"
   },
   "chrome/browser/mac/code_sign_clone_manager.mm": {
     "before": "8804a902d8fb7bada733411500857b3dd835a3be5b55850a13ff060398f31d39",
@@ -422,6 +422,42 @@
   "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc": {
     "before": "1901fac89378723459239b047613f7969922da26235f085ca6152c069d664ab9",
     "after": "79a2e090f6469d64f21983b173f8a8e0f759934313cbbc3e9eba86efe64cde19"
+  },
+  "chrome/browser/webid/federated_identity_api_permission_context.cc": {
+    "before": "66f01f7beb77e116332208a03e3ff9cc64da443f4dc5d73412a1934bbcd8fe28",
+    "after": "7ae16ab281cc46fb3cfd071e24c9b28bdedb6839c8f60d3cf844ae88440a12c4"
+  },
+  "content/browser/media/session/media_session_controllers_manager.h": {
+    "before": "4b028ac0f7d356c75516f091fe172d32f465336aff766f378cd4a91902a23122",
+    "after": "86bbbc1df6887dea2f5e4c0746ede4a1a73980a679d96c11a361da6890604148"
+  },
+  "content/browser/media/session/media_session_controllers_manager.cc": {
+    "before": "986a1be3f5f21b618582f3020b36102e0cb05978bf7f63733194cf0888f9020a",
+    "after": "4cdc7f99afb8ac2bf71a3968bc8c6b7a86e231d46be6a42bb2e33b5059780bd7"
+  },
+  "content/browser/media/session/media_session_controller.h": {
+    "before": "fcdd51d1cbe8e0def0cd637b8353b04e0337513a923e6913d14ef5da6de52182",
+    "after": "07ab03a8ee0ac8208d0efb4fd23fdfe079e264c9d613e2191652cad112575a75"
+  },
+  "content/browser/media/media_web_contents_observer.h": {
+    "before": "f183d143c155e0393324fc2e616b88fb3aec96da52e834c159292749ab12dc6a",
+    "after": "cd71cfbd7e8c04669ab8d95dd9992e3a6794a6093a438502e9cd9ecffbc06ee7"
+  },
+  "third_party/blink/renderer/core/html/media/html_video_element.cc": {
+    "before": "6c383bc91e1a529f2ffdd71241720635fd15dda6ade8178b3441e7a0c1d721f9",
+    "after": "a38b0a7ab738487dc473fd918988f68ea31aabfc9d2e768661a2573fdce17e8b"
+  },
+  "third_party/blink/public/platform/web_media_player.h": {
+    "before": "a6f606e31a36cd94098662d7005123cbee70252eb97d9332283ed55d9535745a",
+    "after": "a6140e14cd4672141c18c8ad20d8a0674b3a7d11893de9bf826aa6fe16d67d72"
+  },
+  "third_party/blink/renderer/platform/media/web_media_player_impl.h": {
+    "before": "5464e32081908fb2214c8a6520a9d99d02576810b7cfa71ea67608e8d0086029",
+    "after": "08e054297184438366e5a01fc3fe7ce9ac0a6e7d13ac773b15b292e0a75101fc"
+  },
+  "third_party/blink/renderer/platform/media/web_media_player_impl.cc": {
+    "before": "349c76e6efefce6d6e3ee83c80fa4ef36631432a4f309c84161633467f37169a",
+    "after": "5171c1e615cdd165a3ae2b153d142ef2b589025cc3f1bfa0a6d02d8e08ec545e"
   },
   "services/network/BUILD.gn": {
     "before": "1e38a27be4dc0ddd09617493b68d2a6d31f8073a5e73e014739d60eed56561e9",
@@ -550,42 +586,6 @@
   "content/browser/renderer_host/browser_compositor_view_mac.mm": {
     "before": "1579b8073ab9c8682f11edd12227324048bbf7c5ae6b3d6b924cb285d0eca665",
     "after": "710968c986105f73a0a01c95331c8049d007e1c9cffda35a21667118c3ecbdfd"
-  },
-  "chrome/browser/webid/federated_identity_api_permission_context.cc": {
-    "before": "66f01f7beb77e116332208a03e3ff9cc64da443f4dc5d73412a1934bbcd8fe28",
-    "after": "7ae16ab281cc46fb3cfd071e24c9b28bdedb6839c8f60d3cf844ae88440a12c4"
-  },
-  "content/browser/media/session/media_session_controllers_manager.h": {
-    "before": "4b028ac0f7d356c75516f091fe172d32f465336aff766f378cd4a91902a23122",
-    "after": "86bbbc1df6887dea2f5e4c0746ede4a1a73980a679d96c11a361da6890604148"
-  },
-  "content/browser/media/session/media_session_controllers_manager.cc": {
-    "before": "986a1be3f5f21b618582f3020b36102e0cb05978bf7f63733194cf0888f9020a",
-    "after": "4cdc7f99afb8ac2bf71a3968bc8c6b7a86e231d46be6a42bb2e33b5059780bd7"
-  },
-  "content/browser/media/session/media_session_controller.h": {
-    "before": "fcdd51d1cbe8e0def0cd637b8353b04e0337513a923e6913d14ef5da6de52182",
-    "after": "07ab03a8ee0ac8208d0efb4fd23fdfe079e264c9d613e2191652cad112575a75"
-  },
-  "content/browser/media/media_web_contents_observer.h": {
-    "before": "f183d143c155e0393324fc2e616b88fb3aec96da52e834c159292749ab12dc6a",
-    "after": "cd71cfbd7e8c04669ab8d95dd9992e3a6794a6093a438502e9cd9ecffbc06ee7"
-  },
-  "third_party/blink/renderer/core/html/media/html_video_element.cc": {
-    "before": "6c383bc91e1a529f2ffdd71241720635fd15dda6ade8178b3441e7a0c1d721f9",
-    "after": "a38b0a7ab738487dc473fd918988f68ea31aabfc9d2e768661a2573fdce17e8b"
-  },
-  "third_party/blink/public/platform/web_media_player.h": {
-    "before": "a6f606e31a36cd94098662d7005123cbee70252eb97d9332283ed55d9535745a",
-    "after": "a6140e14cd4672141c18c8ad20d8a0674b3a7d11893de9bf826aa6fe16d67d72"
-  },
-  "third_party/blink/renderer/platform/media/web_media_player_impl.h": {
-    "before": "5464e32081908fb2214c8a6520a9d99d02576810b7cfa71ea67608e8d0086029",
-    "after": "08e054297184438366e5a01fc3fe7ce9ac0a6e7d13ac773b15b292e0a75101fc"
-  },
-  "third_party/blink/renderer/platform/media/web_media_player_impl.cc": {
-    "before": "349c76e6efefce6d6e3ee83c80fa4ef36631432a4f309c84161633467f37169a",
-    "after": "5171c1e615cdd165a3ae2b153d142ef2b589025cc3f1bfa0a6d02d8e08ec545e"
   },
   "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.mm": {
     "before": "db5dbf942b762ef7e6fcf19fd82c38a69a066c9a12fe8e5a40c2f21687cb7f63",

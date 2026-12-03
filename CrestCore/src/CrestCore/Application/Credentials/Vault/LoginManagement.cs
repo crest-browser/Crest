@@ -9,10 +9,10 @@ namespace CrestCore.Application;
 #region Types
 
 internal sealed record ManagedLogin(Guid Id, Guid Owner, string Revision, string Website, string Username,
-    string? Name, IReadOnlyList<string> Concerns, IReadOnlyList<string> AdditionalSites, bool HasNotes);
+    string? Name, IReadOnlyList<string> Concerns, IReadOnlyList<string> AdditionalSites, bool HasNotes, bool HasCode);
 
 [HoldsSecrets]
-internal sealed record LoginEditorDetails(string Notes, string Websites) {
+internal sealed record LoginEditorDetails(string Notes, string Websites, string? CodeChange = null) {
     #region Actions - Presentation
 
     public override string ToString() => nameof(LoginEditorDetails);
@@ -25,13 +25,13 @@ internal sealed record LoginManagementSpace(Guid Id, string Name, bool IsLocked)
 internal sealed record LoginManagementFilter(string Search, string Sort, string Concern);
 
 internal sealed record LoginManagementList(Guid? Space, IReadOnlyList<LoginManagementSpace> Spaces,
-    IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available);
+    IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available, int OwnedCount = 0);
 
 #endregion
 
 /// The native password manager reads the same Space groups and local records as
 /// filling. Only labels, revisions and findings leave this class for display.
-internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windowId) {
+internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Guid windowId) {
     #region Actions - Listing
 
     internal LoginManagementList List(Guid requestedSpace, LoginManagementFilter filter) {
@@ -80,7 +80,7 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
                 .ThenBy(row => row.Item.Descriptor.Username, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(row => row.Item.Revision.Id)
                 .Select(row => row.Item.Summary(row.Concerns)).ToArray();
-            return new(spaceId, spaces, group, records, unreadable, true);
+            return new(spaceId, spaces, group, records, unreadable, true, inventory.Count(item => item.Revision.Owner == spaceId));
         }
     }
 
@@ -101,6 +101,11 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
         var additionalSites = details is null ? null : Sites(origin, details.Websites);
         if (details is not null && (additionalSites is null || details.Notes.Length > LoginVaultDescriptor.MaximumNotesLength))
             return LoginVaultStatus.BadRecord;
+        string? codeLink = null;
+        if (details?.CodeChange is { Length: > 0 } text) {
+            codeLink = ReadSetup(text).Setup?.Link().Link;
+            if (codeLink is null) return LoginVaultStatus.BadRecord;
+        }
         lock (app.Gate) {
             var workspace = Workspace();
             if (Scope(workspace, space) is not { } owners) return LoginVaultStatus.StaleRevision;
@@ -108,18 +113,42 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
                 return LoginVaultStatus.NoOffer;
             double now = app.Clock.Now.ToUnixTimeMilliseconds() / 1000d;
             if (revision is null)
-                return vault.Create(owners[0], new(origin, username.Trim(), null, now, now, null, now, additionalSites, details?.Notes),
+                return vault.Create(owners[0], new(origin, username.Trim(), null, now, now, null, now, additionalSites, details?.Notes, codeLink),
                     password, owners, default).Status;
             if (!owners.Contains(revision.Owner)) return LoginVaultStatus.StaleRevision;
             return vault.Edit(revision, owners, (descriptor, previous) => descriptor with {
-                Origin = origin,
-                Username = username.Trim(),
-                AdditionalSites = additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray(),
+                Origin = descriptor.HttpAuthentication is null ? origin : descriptor.Origin,
+                Username = descriptor.HttpAuthentication is null ? username.Trim() : username,
+                AdditionalSites = descriptor.HttpAuthentication is null
+                    ? additionalSites ?? descriptor.Sites.Where(site => site != origin).ToArray() : null,
                 Notes = details?.Notes ?? descriptor.Notes,
+                OneTimeCodeLink = descriptor.SupportsOneTimeCodes
+                    ? details?.CodeChange is null ? descriptor.OneTimeCodeLink : codeLink : null,
                 UpdatedAt = now,
                 PasswordChangedAt = previous.SequenceEqual(password.Span) ? descriptor.PasswordChangedAt ?? descriptor.UpdatedAt : now,
             }, password);
         }
+    }
+
+    /// Reads a setup preview or the selected account's current code only for a native recipient.
+    internal LoginVaultStatus ReadCode(Guid space, LoginVaultRevision revision, string? preview,
+        Func<OneTimeCodeReading?, string, int, LoginVaultStatus> sink) =>
+        Read(space, revision, (descriptor, _) => {
+            var text = preview ?? descriptor.OneTimeCodeLink;
+            if (!descriptor.SupportsOneTimeCodes || text is null) return LoginVaultStatus.NoOffer;
+            var parsed = ReadSetup(text);
+            if (parsed.Setup is not { } setup)
+                return sink(null, (parsed.Refusal ?? CodeSetupRefusal.NotASetup).Message, 0);
+            string title = string.Join(" · ", new[] { setup.Issuer, setup.Account }.Where(name => name.Length > 0));
+            double now = app.Clock.Now.ToUnixTimeMilliseconds() / 1000d;
+            var reading = setup.ReadingAt(now);
+            return sink(reading, title.Length == 0 ? "One-time code" : title, (int)Math.Ceiling(reading.ValidUntil - now));
+        });
+
+    private static ParsedCodeSetup ReadSetup(string text) {
+        var parsed = OneTimeCodeSetup.Read(text);
+        return parsed.Setup?.Link().Link.Length > OneTimeCodeSetup.MaximumTextLength
+            ? new(null, CodeSetupRefusal.NotASetup) : parsed;
     }
 
     internal LoginVaultStatus Remove(Guid space, IReadOnlyList<LoginVaultRevision> revisions) {
@@ -237,7 +266,7 @@ internal sealed class LoginManagement(CrestApp app, LoginVault vault, Guid windo
         internal ManagedLogin Summary(IReadOnlyList<string> concerns) => new(Revision.Id, Revision.Owner,
             Revision.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), Descriptor.Origin.Spelling,
             Descriptor.Username, Descriptor.DisplayName, concerns, Descriptor.Sites.Select(site => site.Spelling).ToArray(),
-            !string.IsNullOrEmpty(Descriptor.Notes));
+            !string.IsNullOrEmpty(Descriptor.Notes), Descriptor.OneTimeCodeLink is not null);
 
         #endregion
     }

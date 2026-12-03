@@ -11,6 +11,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/callback_list.h"
 #include "base/no_destructor.h"
@@ -54,6 +55,7 @@ enum class InputEventSource;
 namespace crest {
 
 class DesktopBridge;
+class DesktopHttpAuthentication;
 class DesktopLoginPage;
 class DesktopFrame;
 
@@ -143,6 +145,8 @@ enum class KeyStage {
 // places, clips and animates them, so the shell hosts no views of its own
 // beside a page. Everything runs on Chromium's UI thread.
 class DesktopHost : public EngineBinding::Shell {
+  friend class DesktopHttpAuthentication;
+
  public:
   static DesktopHost& Get();
 
@@ -313,9 +317,15 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetExternalApplication(DesktopBridge* sender);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
+  bool LoginFilesEnabled() const;
+  CoreLibrary* LoginFileAccess(DesktopBridge* sender, uint64_t* session, bool require_active);
   void ReplaceEngineAutofillPage(content::WebContents* contents);
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
+  bool CardsEnabled() const;
+  CoreReply ManageCards(DesktopBridge* sender);
+  bool AddressesEnabled() const;
+  CoreReply ManageAddresses(DesktopBridge* sender);
   uint64_t LoginManagementSession(const std::string& window);
   std::optional<std::string> LoginUnlockName(const std::string& window,
                                             const std::string& space,
@@ -425,13 +435,17 @@ class DesktopHost : public EngineBinding::Shell {
   void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
   void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
   void ClearLogin(const std::string& window, DesktopBridge* sender, LoginLifecycle change);
-  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender) const;
+  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender, bool require_active = true) const;
   bool EvaluateLogin(EnginePage& page,
                      const engine::ContentFrame& frame,
                      std::string source,
                      std::optional<engine::Guid> save_choice = std::nullopt,
                      std::optional<LoginFillRevision> fill_revision = std::nullopt);
-  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
+  void ExpireLoginOffer(const engine::Guid& page);
+  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice, bool card_verified = false);
+  CoreReply VerifyCardFill(DesktopBridge* sender, const engine::Guid& choice);
+  void CardVerificationFinished(const std::string& window, uint64_t revision, bool verified);
+  void DeliverVerifiedCard(const std::string& window, DesktopBridge* sender);
   void SettleLogin(const engine::ContentScriptEvaluated& result);
   void HoldLoginKeys(const engine::Guid& page,
                      const engine::ContentFrame& frame,
@@ -518,6 +532,13 @@ class DesktopHost : public EngineBinding::Shell {
     base::TimeTicks choice_input;
     std::string held_form;
     bool has_offer = false;
+    bool address_offer = false;
+    bool card_offer = false;
+    std::optional<engine::Guid> card_save;
+    std::optional<engine::Guid> card_fill_choice;
+    bool card_verified = false;
+    base::ScopedClosureRunner cancel_card_verification;
+    std::optional<engine::Guid> address_save;
     bool validating_save = false;
     base::OneShotTimer expiry;
   };

@@ -1276,6 +1276,7 @@ enum Rejection: Equatable, Error, Sendable {
     case legacyCloudStateUnreadable(LegacyCloudStateUnreadable)
     case linkPatternTooLong(LinkPatternTooLong)
     case linkRouteExists(LinkRouteExists)
+    case linkRouteUnavailable(LinkRouteUnavailable)
     case linkRoutesFull(LinkRoutesFull)
     case mediaSessionLimitReached(MediaSessionLimitReached)
     case mismatchedCodeLength(MismatchedCodeLength)
@@ -1883,6 +1884,11 @@ enum Rejection: Equatable, Error, Sendable {
         if case .linkRouteExists(let value) = self { value } else { nil }
     }
 
+    /// The `LinkRouteUnavailable` this rejection carries, or nil for another member.
+    var linkRouteUnavailable: LinkRouteUnavailable? {
+        if case .linkRouteUnavailable(let value) = self { value } else { nil }
+    }
+
     /// The `LinkRoutesFull` this rejection carries, or nil for another member.
     var linkRoutesFull: LinkRoutesFull? {
         if case .linkRoutesFull(let value) = self { value } else { nil }
@@ -2421,6 +2427,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .invalidSearchShortcut(let value): value.message
         case .invalidSyncRecords(let value): value.message
         case .legacyCloudStateUnreadable(let value): value.message
+        case .linkRouteUnavailable(let value): value.message
         case .noIncludedSpaces(let value): value.message
         case .noManualSetup(let value): value.message
         case .noSetup(let value): value.message
@@ -6755,6 +6762,7 @@ struct EditLinkRoute: Intent, LinkIntent, Equatable, Sendable {
     let match: LinkRouteMatch?
     let pattern: String?
     let destinationSpaceID: UUID?
+    let includesInternalLinks: Bool?
 }
 
 struct EditSpaceCrest: Equatable, Sendable {
@@ -8099,6 +8107,20 @@ struct InteractionState: Equatable, Sendable {
     let state: Data?
 }
 
+struct InternalLinkFollowed: EngineEvent, Equatable, Sendable {
+    let pageID: UUID
+    let url: String
+    let foreground: Bool
+    let placement: InternalLinkRoute
+    let sourceIsCurrent: Bool
+}
+
+struct InternalLinkRoute: Equatable, Sendable {
+    var windowID: UUID
+    var sourceSpaceID: UUID
+    var destinationSpaceID: UUID
+}
+
 struct InvalidAgent: Equatable, Sendable {
     let maximumName: Int
 
@@ -8468,6 +8490,7 @@ struct LinkActivation: EngineQuestion, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let gesture: LinkGesture
+    let verifiedLinkClick: Bool
 }
 
 struct LinkGesture: Equatable, Sendable {
@@ -8484,6 +8507,7 @@ struct LinkHovered: Equatable, Sendable {
 
 struct LinkNavigationAnswer: Equatable, Sendable {
     let decision: LinkNavigationDecision
+    let route: InternalLinkRoute?
 }
 
 struct LinkPatternTooLong: Equatable, Sendable {
@@ -8516,10 +8540,17 @@ struct LinkRoute: Equatable, Sendable, Identifiable {
     let match: LinkRouteMatch
     let pattern: String
     let destinationSpaceID: UUID
+    let includesInternalLinks: Bool
 }
 
 struct LinkRouteExists: Equatable, Sendable {
     let routeID: UUID
+}
+
+struct LinkRouteUnavailable: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Crest couldn’t route this link. Click the link again to retry.")
+    }
 }
 
 struct LinkRoutesFull: Equatable, Sendable {
@@ -8862,6 +8893,8 @@ struct MoveSplitMember: Intent, SessionIntent, Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let index: Int
+    let expectedGroupID: UUID?
+    let expectedMembers: [UUID]?
 }
 
 struct MoveTab: Intent, SessionIntent, Equatable, Sendable {
@@ -14451,6 +14484,13 @@ struct WellFillEdit: Equatable, Sendable {
 }
 
 struct WindowBroughtForward: CoreChange, Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct WindowCatchUp: Query, Equatable, Sendable {
+    typealias Answer = CaughtUp
+
+    let workspaceID: UUID
     let windowID: UUID
 }
 
@@ -29621,6 +29661,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
     var protectsSavedSite: Bool { facts.protectsSavedSite }
     var opensTab: Bool { facts.opensTab }
     var selectsTab: Bool { facts.selectsTab }
+    var routesToSpace: Bool { facts.routesToSpace }
     var stagesLink: Bool { facts.stagesLink }
     private let facts: Facts
 
@@ -29631,6 +29672,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: Bool,
         opensTab: Bool,
         selectsTab: Bool,
+        routesToSpace: Bool,
         stagesLink: Bool
     ) {
         self.tag = tag
@@ -29640,6 +29682,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
             protectsSavedSite: protectsSavedSite,
             opensTab: opensTab,
             selectsTab: selectsTab,
+            routesToSpace: routesToSpace,
             stagesLink: stagesLink
         )
     }
@@ -29651,6 +29694,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: false,
         opensTab: false,
         selectsTab: false,
+        routesToSpace: false,
         stagesLink: false
     )
     static let peekModifier = LinkNavigationDecision(
@@ -29660,6 +29704,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: false,
         opensTab: false,
         selectsTab: false,
+        routesToSpace: false,
         stagesLink: true
     )
     static let peekSavedSite = LinkNavigationDecision(
@@ -29669,6 +29714,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: true,
         opensTab: false,
         selectsTab: false,
+        routesToSpace: false,
         stagesLink: true
     )
     static let backgroundTab = LinkNavigationDecision(
@@ -29678,6 +29724,7 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: false,
         opensTab: true,
         selectsTab: false,
+        routesToSpace: false,
         stagesLink: false
     )
     static let foregroundTab = LinkNavigationDecision(
@@ -29687,10 +29734,39 @@ struct LinkNavigationDecision: Hashable, Sendable {
         protectsSavedSite: false,
         opensTab: true,
         selectsTab: true,
+        routesToSpace: false,
+        stagesLink: false
+    )
+    static let routeToSpace = LinkNavigationDecision(
+        tag: 5,
+        name: "routeToSpace",
+        opensPeek: false,
+        protectsSavedSite: false,
+        opensTab: false,
+        selectsTab: true,
+        routesToSpace: true,
+        stagesLink: false
+    )
+    static let routeToBackgroundSpace = LinkNavigationDecision(
+        tag: 6,
+        name: "routeToBackgroundSpace",
+        opensPeek: false,
+        protectsSavedSite: false,
+        opensTab: false,
+        selectsTab: false,
+        routesToSpace: true,
         stagesLink: false
     )
 
-    static let all: [LinkNavigationDecision] = [navigate, peekModifier, peekSavedSite, backgroundTab, foregroundTab]
+    static let all: [LinkNavigationDecision] = [
+        navigate,
+        peekModifier,
+        peekSavedSite,
+        backgroundTab,
+        foregroundTab,
+        routeToSpace,
+        routeToBackgroundSpace
+    ]
 
     static func named(_ name: String?) -> LinkNavigationDecision? {
         all.first { $0.name == name }
@@ -29710,14 +29786,24 @@ struct LinkNavigationDecision: Hashable, Sendable {
         let protectsSavedSite: Bool
         let opensTab: Bool
         let selectsTab: Bool
+        let routesToSpace: Bool
         let stagesLink: Bool
 
-        init(name: String, opensPeek: Bool, protectsSavedSite: Bool, opensTab: Bool, selectsTab: Bool, stagesLink: Bool) {
+        init(
+            name: String,
+            opensPeek: Bool,
+            protectsSavedSite: Bool,
+            opensTab: Bool,
+            selectsTab: Bool,
+            routesToSpace: Bool,
+            stagesLink: Bool
+        ) {
             self.name = name
             self.opensPeek = opensPeek
             self.protectsSavedSite = protectsSavedSite
             self.opensTab = opensTab
             self.selectsTab = selectsTab
+            self.routesToSpace = routesToSpace
             self.stagesLink = stagesLink
         }
     }
@@ -29860,6 +29946,11 @@ struct LinkRouteLabel: Hashable, Sendable {
     static let deleteRoute = LinkRouteLabel(tag: 6, name: "deleteRoute", text: LocalizedStringResource("Delete route"))
     static let noRoutes = LinkRouteLabel(tag: 7, name: "noRoutes", text: LocalizedStringResource("No routes yet."))
     static let newRoute = LinkRouteLabel(tag: 8, name: "newRoute", text: LocalizedStringResource("New Route"))
+    static let includeInternalLinks = LinkRouteLabel(
+        tag: 9,
+        name: "includeInternalLinks",
+        text: LocalizedStringResource("Include internal links")
+    )
 
     static let all: [LinkRouteLabel] = [
         enableRoute,
@@ -29870,7 +29961,8 @@ struct LinkRouteLabel: Hashable, Sendable {
         moveRouteDown,
         deleteRoute,
         noRoutes,
-        newRoute
+        newRoute,
+        includeInternalLinks
     ]
 
     static func named(_ name: String?) -> LinkRouteLabel? {
@@ -36251,7 +36343,7 @@ struct SettingsFootnote: Hashable, Sendable {
     static let linkRoutes = SettingsFootnote(
         tag: 7,
         name: "linkRoutes",
-        text: LocalizedStringResource("Routes apply to links from other apps. The first matching route wins.")
+        text: LocalizedStringResource("The first matching route wins. Internal routing covers the palette and Chromium link clicks.")
     )
     static let redditIsPublic = SettingsFootnote(
         tag: 8,

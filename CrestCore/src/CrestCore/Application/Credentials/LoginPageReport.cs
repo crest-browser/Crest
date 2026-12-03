@@ -58,7 +58,7 @@ internal sealed class LoginPageReport(JsonElement message, ReadOnlyMemory<byte> 
                     String(value, "id") ?? "", String(value, "label") ?? "", String(value, "placeholder") ?? "",
                     Boolean(value, "visible") == true, Boolean(value, "hasValue") == true, Boolean(value, "entered") == true,
                     Integer(value, "minLength"), Integer(value, "maxLength"), String(value, "passwordRules"),
-                    String(value, "inputMode") ?? "", []));
+                    String(value, "inputMode") ?? "", Options(value)));
             }
         }
         var origin = new CredentialOrigin(frame.Protocol, frame.Host, frame.Port);
@@ -76,6 +76,36 @@ internal sealed class LoginPageReport(JsonElement message, ReadOnlyMemory<byte> 
         } finally {
             CryptographicOperations.ZeroMemory(buffer);
         }
+    }
+
+    internal AddressRecord? CaptureAddress(CredentialFormFacts facts, StandaloneContext context) =>
+        CaptureAutofill(facts, context, AutofillSectionKind.Address).Address;
+
+    internal CardRecord? CaptureCard(CredentialFormFacts facts, StandaloneContext context) =>
+        CaptureAutofill(facts, context, AutofillSectionKind.Card).Card;
+
+    private AutofillProposal CaptureAutofill(CredentialFormFacts facts, StandaloneContext context, AutofillSectionKind kind) {
+        var values = new List<AutofillValue>();
+        var buffer = new byte[MaximumBytes];
+        try {
+            foreach (int index in AutofillSection.Read(facts.Fields).Where(section => section.Kind == kind)
+                         .SelectMany(section => section.Fields).Where(field => field.Role != AutofillFieldRole.SecurityCode)
+                         .Select(field => field.Field).Distinct()) {
+                int count = CopyValue(index, buffer);
+                if (count is > 0 and <= AddressRecord.MaximumTextLength * 4)
+                    values.Add(new(index, System.Text.Encoding.UTF8.GetString(buffer, 0, count)));
+            }
+            return new AutofillCapture(facts.Fields, values).AnswerWithoutApp(context);
+        } finally {
+            CryptographicOperations.ZeroMemory(buffer);
+        }
+    }
+
+    private static IReadOnlyList<FormOption> Options(JsonElement field) {
+        if (!field.TryGetProperty("options", out var options) || options.ValueKind != JsonValueKind.Array) return [];
+        return [.. options.EnumerateArray().Take(FormField.MaximumOptions)
+            .Where(option => option.ValueKind == JsonValueKind.Object)
+            .Select(option => new FormOption(String(option, "value") ?? "", String(option, "text") ?? ""))];
     }
 
     private int CopyValue(int field, Span<byte> destination) {

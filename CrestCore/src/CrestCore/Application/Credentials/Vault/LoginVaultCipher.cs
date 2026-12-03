@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Unicode;
 
+using CrestCore.Contracts;
+
 namespace CrestCore.Application;
 
 /// The version-one vault envelope. Only authenticated payloads reach the login reader.
@@ -74,6 +76,66 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
 
     internal static bool ValidPassword(ReadOnlySpan<byte> password) =>
         password.Length is > 0 and <= MaximumPasswordBytes && Utf8.IsValid(password);
+
+    #endregion
+
+    #region Actions - Addresses
+
+    internal byte[] SealAddress(LoginVaultRevision version, AddressRecord address) {
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(address, AddressVaultJson.Default.AddressRecord);
+        try {
+            return Seal(payload, version, LoginVaultRecordKind.Address, Schema);
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    internal AddressRecord? OpenAddress(LoginVaultRow row) {
+        if (row.Kind != LoginVaultRecordKind.Address || row.Schema != Schema || row.Version.Id == Guid.Empty
+            || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
+            || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
+            return null;
+        byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
+        try {
+            if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
+            var address = JsonSerializer.Deserialize(payload, AddressVaultJson.Default.AddressRecord);
+            return address?.Id == row.Version.Id ? address.Validated() : null;
+        } catch (Exception error) when (error is JsonException or Rejected) {
+            return null;
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    #endregion
+
+    #region Actions - Cards
+
+    internal byte[] SealCard(LoginVaultRevision version, CardRecord card) {
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(card, CardVaultJson.Default.CardRecord);
+        try {
+            return Seal(payload, version, LoginVaultRecordKind.Card, Schema);
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
+
+    internal CardRecord? OpenCard(LoginVaultRow row) {
+        if (row.Kind != LoginVaultRecordKind.Card || row.Schema != Schema || row.Version.Id == Guid.Empty
+            || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
+            || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
+            return null;
+        byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
+        try {
+            if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
+            var card = JsonSerializer.Deserialize(payload, CardVaultJson.Default.CardRecord);
+            return card?.Id == row.Version.Id && card.SecurityCode is null ? card.Validated() : null;
+        } catch (Exception error) when (error is JsonException or Rejected) {
+            return null;
+        } finally {
+            CryptographicOperations.ZeroMemory(payload);
+        }
+    }
 
     #endregion
 

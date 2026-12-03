@@ -7,6 +7,11 @@ namespace CrestCore.Application;
 /// state. Engine facts may narrow this scope but never choose a vault owner.
 internal sealed record LoginPageScope(Guid WorkspaceId, Guid SpaceId, Guid ProfileId, Guid TabId, string SpaceLabel,
     CredentialOrigin Origin, IReadOnlyList<Guid> Owners) {
+    #region Static Variables
+
+    private static readonly IReadOnlySet<SpaceAccessAssignment> NoNativeSpaceGrants = new HashSet<SpaceAccessAssignment>();
+
+    #endregion
     #region Actions - Access
 
     internal static LoginPageScope? Current(CrestApp app, LoginPageContext context, CredentialUse use) {
@@ -20,6 +25,21 @@ internal sealed record LoginPageScope(Guid WorkspaceId, Guid SpaceId, Guid Profi
         if (origin.Scheme != WebScheme.Https.Name || !origin.IsValid || new SiteOrigin(origin.Scheme, origin.Host, origin.Port) != committed)
             return null;
 
+        return ForPage(app, page, tabId, origin, use, context.NativeSpaceGrants);
+    }
+
+    /// The native HTTP challenge supplies the authenticated transport origin.
+    /// A challenge can commit an error document before the person answers it.
+    internal static LoginPageScope? ForHttpAuthentication(CrestApp app, Guid window, Guid pageId, CredentialOrigin origin,
+        CredentialUse use) =>
+        origin is { IsSecure: true, IsValid: true }
+        && SiteControlTarget.VisibleHostedPage(app, window, pageId) is { TabId: { } tab } page
+        && app.Device.OnScreen(window) is { } shown && shown.TabIds.Contains(tab)
+            ? ForPage(app, page, tab, origin, use, NoNativeSpaceGrants)
+            : null;
+
+    private static LoginPageScope? ForPage(CrestApp app, Page page, Guid tabId, CredentialOrigin origin, CredentialUse use,
+        IReadOnlySet<SpaceAccessAssignment> grants) {
         var workspace = app.Workspace(page.WorkspaceId);
         if (!workspace.Kind.KeepsFile || workspace.IsPrivateBrowsing) return null;
         var session = workspace.Current;
@@ -28,7 +48,7 @@ internal sealed record LoginPageScope(Guid WorkspaceId, Guid SpaceId, Guid Profi
         if (access.Refusal is not null) return null;
         foreach (var owner in access.Vaults) {
             if (session.ViewedSpace(owner) is not { } member || workspace.IsDeleting(owner) || workspace.IsLocked(member)
-                || member.Settings.RequiresAuthentication && !context.NativeSpaceGrants.Contains(new(owner, member.OwnProfileId)))
+                || member.Settings.RequiresAuthentication && !grants.Contains(new(owner, member.OwnProfileId)))
                 return null;
         }
         return new(page.WorkspaceId, space.Id, space.ProfileId, tabId, session.KnownSpace(access.Vaults[0]).Settings.Name, origin, access.Vaults);
