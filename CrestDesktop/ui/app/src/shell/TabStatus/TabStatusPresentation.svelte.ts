@@ -32,7 +32,7 @@ export class TabStatusPresentation {
     /** The tab's page as its marks read it, or null for a tab without one. */
     private readonly source = $derived.by(() => {
         const { session, pageId } = this.input;
-        return pageId ? new TabStatusSource(session.core, pageId) : null;
+        return pageId ? new TabStatusSource(session, pageId) : null;
     });
 
     /** The marks the tab wears now, in the order statuses list them. */
@@ -87,7 +87,7 @@ export class TabStatusPresentation {
 
     /** The state of a pinned tile whose name belongs to the grid item. */
     public static pinnedDescription(session: Session, pageId: string | null, loaded: boolean): string {
-        const marks = pageId ? TabStatus.marks(new TabStatusSource(session.core, pageId)) : [];
+        const marks = pageId ? TabStatus.marks(new TabStatusSource(session, pageId)) : [];
         return TabStatusPresentation.describe(marks, loaded, true);
     }
 

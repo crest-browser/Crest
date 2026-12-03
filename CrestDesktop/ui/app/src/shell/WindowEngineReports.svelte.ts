@@ -23,7 +23,6 @@ import { PageExports } from "./PageExports";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import { PageMediaSessions } from "./TabStatus/PageMediaSessions.svelte";
-import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowLinkHover } from "./WindowLinkHover.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -130,7 +129,6 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
             session.core.state.pages.get(presentation.pageId)?.workspaceId === session.workspaceId
         )
             PageMediaSessions.shared.respond(presentation, session.core);
-        PageTabSharing.shared.respond(presentation);
         ExtensionStore.shared.presented(session, presentation);
         void BlockedPopups.shared.respond(presentation, session);
     }

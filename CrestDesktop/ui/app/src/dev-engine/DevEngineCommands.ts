@@ -44,6 +44,7 @@ import {
     SiteDataRead,
     StagedLinkUnavailable,
     type StageNavigation,
+    type SwitchSharedTabSource,
 } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
@@ -133,6 +134,13 @@ export class DevEngineCommands implements EngineCommandPerformer<RegisteredEngin
 
     /** Frames keep no tab groups; the binding reports nothing of what it changes. */
     public groupPages(_command: GroupPages, _engine: RegisteredEngine): void {}
+
+    // #endregion
+
+    // #region Actions - Tab Sharing
+
+    /** No frame shares a tab, so there is no share to point at another page. */
+    public switchSharedTabSource(_command: SwitchSharedTabSource, _engine: RegisteredEngine): void {}
 
     // #endregion
 

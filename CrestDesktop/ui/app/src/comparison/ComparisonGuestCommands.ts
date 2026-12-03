@@ -100,6 +100,7 @@ export class ComparisonGuestCommands implements EngineCommandPerformer<Registere
     public settlePermission(): void {}
     public settleScriptDialog(): void {}
     public stageNavigation(): void {}
+    public switchSharedTabSource(): void {}
 
     // #endregion
 }
