@@ -23,6 +23,6 @@ struct BrowserSettingsPane<Content: View>: View {
         BrowserPlatformSettingsPaneContainer(destination: destination) {
             content
         }
-        .browserSettingsTargetPage(hidden: hidden)
+        .browserSettingsTargetPage(destination, hidden: hidden)
     }
 }

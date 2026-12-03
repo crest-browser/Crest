@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// A section of a Settings page, and optionally one row in it, that the page
-/// scrolls to and points out when it next shows them.
+/// scrolls to and points out when it next shows them; without a section, the
+/// page's top, which a settings link that names none opens at rather than
+/// where the page was left.
 struct BrowserSettingsTarget: Hashable, Sendable {
     // MARK: - Types
 
@@ -17,9 +19,12 @@ struct BrowserSettingsTarget: Hashable, Sendable {
     /// How long the target row stays pointed out after the page scrolls to it.
     static let highlightHold: Duration = .seconds(1.5)
 
+    /// The page's top.
+    static let top = BrowserSettingsTarget(section: nil, item: nil)
+
     // MARK: - Variables
 
-    let section: SettingsSection
+    let section: SettingsSection?
     let item: SettingsItem?
 
     // MARK: - Static Actions
@@ -33,7 +38,7 @@ struct BrowserSettingsTarget: Hashable, Sendable {
     ) -> (destination: SettingsDestination, target: BrowserSettingsTarget?)? {
         let destination = link.destination == .moreCustomization ? .lookAndFeel : link.destination
         guard let destination, destination.isProvided(in: state) else { return nil }
-        return (destination, link.section.map { BrowserSettingsTarget(section: $0, item: link.item) })
+        return (destination, BrowserSettingsTarget(section: link.section, item: link.item))
     }
 }
 
@@ -66,13 +71,14 @@ struct BrowserSettingsTargetScroll: ViewModifier {
                     guard let target = requested.target, claims(target) else { return }
                     await Task.yield()
                     guard !Task.isCancelled, requested.target == target else { return }
-                    let item = target.item.flatMap { rows.contains($0) ? $0 : nil }
-                    if let item {
-                        proxy.scrollTo(item, anchor: .center)
-                        withAnimation(appearing) { highlightedItem = item }
-                    } else {
+                    // A row the section doesn't hold opens the page at its top.
+                    guard let item = target.item else {
                         proxy.scrollTo(anchor, anchor: .top)
+                        return requested.clear()
                     }
+                    guard rows.contains(item) else { return requested.fallBackToTop() }
+                    proxy.scrollTo(item, anchor: .center)
+                    withAnimation(appearing) { highlightedItem = item }
                     requested.clear()
                 }
                 .task(id: highlightedItem) {
@@ -115,13 +121,23 @@ struct BrowserSettingsRequestedTarget: DynamicProperty {
 
     /// Lets the target go, so no page scrolls to it again.
     @MainActor func clear() {
+        replace(with: nil)
+    }
+
+    /// Asks the page for its top in place of the target, which names a
+    /// section or row the page doesn't draw.
+    @MainActor func fallBackToTop() {
+        replace(with: .top)
+    }
+
+    @MainActor private func replace(with target: BrowserSettingsTarget?) {
         #if os(macOS)
             if let tabState {
-                tabState.requestedTarget = nil
+                tabState.requestedTarget = target
                 return
             }
         #endif
-        environmentTarget?.wrappedValue = nil
+        environmentTarget?.wrappedValue = target
     }
 }
 
@@ -148,20 +164,30 @@ struct BrowserSettingsTargetPage: ViewModifier {
 
     // MARK: - Variables
 
+    let destination: BrowserSettingsDestination
     let hidden: Hidden?
 
     /// The target the page scrolled to that no section has claimed yet.
     @State private var unclaimed: BrowserSettingsTarget?
+    /// Counts the times the page went back to its top, which draws its form
+    /// anew there.
+    @State private var topRevision = 0
     private let requested = BrowserSettingsRequestedTarget()
+    #if os(macOS)
+        @Environment(\.browserSettingsTabState) private var tabState
+        @Environment(\.browserSettingsScrollKey) private var scrollKey
+    #endif
 
     // MARK: - Actions - Drawing
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
+                .id(topRevision)
                 .environment(\.browserSettingsScrollProxy, proxy)
                 .task(id: pending) {
                     guard let target = requested.target else { return }
+                    guard let section = target.section else { return showTop() }
                     let isHidden = hidden?.holds(target) ?? false
                     // Showing the hidden sections changes `pending`, which
                     // runs this again once they're drawn.
@@ -171,23 +197,34 @@ struct BrowserSettingsTargetPage: ViewModifier {
                     // hasn't drawn, and never undoes a section's scroll.
                     try? await Task.sleep(for: Self.claimWait)
                     guard !Task.isCancelled, requested.target == target else { return }
-                    let anchor = BrowserSettingsTarget.Anchor(section: target.section, isHidden: isHidden)
+                    let anchor = BrowserSettingsTarget.Anchor(section: section, isHidden: isHidden)
                     proxy.scrollTo(anchor, anchor: .top)
                     // A section this brought on screen claims the target as
                     // it draws; one the page doesn't draw never does, so the
-                    // page lets it go rather than leave it for another page,
-                    // and lets it go too if the page goes first.
+                    // page goes to its top instead, and lets the target go
+                    // if the page goes first, rather than leave it for
+                    // another page.
                     unclaimed = target
                     try? await Task.sleep(for: BrowserSettingsTarget.highlightHold)
                     guard !Task.isCancelled, requested.target == target else { return }
                     unclaimed = nil
-                    requested.clear()
+                    showTop()
                 }
                 .onDisappear {
                     if let unclaimed, requested.target == unclaimed { requested.clear() }
                     unclaimed = nil
                 }
         }
+    }
+
+    /// Draws the form anew at its top, forgetting where the Mac's tab left
+    /// it, and lets the target go.
+    private func showTop() {
+        #if os(macOS)
+            tabState?.scroll(forKey: scrollKey ?? destination.name).offset = 0
+        #endif
+        topRevision &+= 1
+        requested.clear()
     }
 
     /// How long the page waits for a section already drawn to claim a target.
@@ -199,11 +236,13 @@ struct BrowserSettingsTargetPage: ViewModifier {
 }
 
 extension View {
-    /// Lets the Settings page this form draws scroll to a target, wherever
-    /// in the form its section sits, showing its `hidden` sections first
-    /// when the target is among them.
-    func browserSettingsTargetPage(hidden: BrowserSettingsTargetPage.Hidden? = nil) -> some View {
-        modifier(BrowserSettingsTargetPage(hidden: hidden))
+    /// Lets the Settings page `destination` this form draws scroll to a
+    /// target, wherever in the form its section sits, showing its `hidden`
+    /// sections first when the target is among them.
+    func browserSettingsTargetPage(
+        _ destination: BrowserSettingsDestination, hidden: BrowserSettingsTargetPage.Hidden? = nil
+    ) -> some View {
+        modifier(BrowserSettingsTargetPage(destination: destination, hidden: hidden))
     }
 
     /// Lets a target that names `section` scroll this drawing of it into view

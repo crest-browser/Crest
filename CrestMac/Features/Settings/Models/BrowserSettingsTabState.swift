@@ -3,7 +3,11 @@ import SwiftUI
 
 @Observable @MainActor
 final class BrowserSettingsTabState {
-    var navigation = BrowserSettingsNavigationState()
+    /// A target belongs to the page it was asked of, so showing another page
+    /// lets it go rather than leave it for the next page that scrolls to one.
+    var navigation = BrowserSettingsNavigationState() {
+        didSet { if navigation.selection != oldValue.selection { requestedTarget = nil } }
+    }
     var featureFilter = BrowserWebKitFeatureFlagFilter()
     /// The page shown for a Space, kept as the selection moves between Spaces.
     var spaceTab = BrowserSpaceSettingsTab.appearance
