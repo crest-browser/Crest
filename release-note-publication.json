@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "floating-sidebar-site-controls",
+    "development": "desktop-keyboard-zoom-plus",
     "nightly": "windows-protected-web-inspector"
   }
 }
