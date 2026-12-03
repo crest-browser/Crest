@@ -1,13 +1,20 @@
 import Foundation
 import Observation
+import UIKit
 
 @Observable
 @MainActor
 final class MobileBrowserTransientOverlayModel {
+    // MARK: - Variables
+
     let request: any MobileBrowserTransientRequest
     private(set) var pageLease: MobileBrowserTransientPageLease?
     private(set) var releasedPageSnapshot: BrowserTransientPageSnapshot?
     private(set) var wasPromoted = false
+
+    /// What the card shows while it closes into its background tab, the live
+    /// page having already moved there.
+    private(set) var departingSnapshot: UIImage?
 
     /// The core page the released snapshot names, unloaded with its state
     /// kept so the core still knows what it showed until the snapshot goes.
@@ -22,27 +29,6 @@ final class MobileBrowserTransientOverlayModel {
     /// Finds the icon the tab a Peek opened from shows for it, or nil for a
     /// Quick Window, which has no such tab.
     @ObservationIgnored private(set) lazy var iconFollower = request.makeIconFollower(for: self)
-
-    init(
-        request: any MobileBrowserTransientRequest,
-        browser: BrowserStore,
-        pages: MobileBrowserPageStore,
-        coordinator: BrowserTransientBrowsingCoordinator,
-        spaceAccess: BrowserSpaceAccessController,
-        preferences: BrowserTransientBrowsingPreferences,
-        didPromote: @escaping () -> Void = {}
-    ) {
-        self.request = request
-        self.browser = browser
-        self.pages = pages
-        self.coordinator = coordinator
-        self.spaceAccess = spaceAccess
-        self.preferences = preferences
-        self.didPromote = didPromote
-        activityClock = BrowserTransientActivityClock()
-        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
-    }
 
     /// The Space the overlay browses, as the read model holds it.
     var spaceModel: SpaceModel? {
@@ -70,6 +56,47 @@ final class MobileBrowserTransientOverlayModel {
     var archiveTimer: BrowserTransientArchiveTimer {
         BrowserTransientArchiveTimer(activity: activityClock.revision, lifetime: preferences.archiveLifetime)
     }
+
+    var isClosingIntoBackgroundTab: Bool {
+        wasPromoted && motionState?.returnsToSource == true
+    }
+
+    var isCurrentRequest: Bool {
+        request.isPresented(by: coordinator)
+    }
+
+    private var sourceDisposition: BrowserTransientLeaseDisposition {
+        disposition(ofSpaceMatching: request.spaceAssignment)
+    }
+
+    private var currentSnapshot: BrowserTransientPageSnapshot? {
+        pageLease.map(snapshot) ?? releasedPageSnapshot
+    }
+
+    // MARK: - Initializers
+
+    init(
+        request: any MobileBrowserTransientRequest,
+        browser: BrowserStore,
+        pages: MobileBrowserPageStore,
+        coordinator: BrowserTransientBrowsingCoordinator,
+        spaceAccess: BrowserSpaceAccessController,
+        preferences: BrowserTransientBrowsingPreferences,
+        didPromote: @escaping () -> Void = {}
+    ) {
+        self.request = request
+        self.browser = browser
+        self.pages = pages
+        self.coordinator = coordinator
+        self.spaceAccess = spaceAccess
+        self.preferences = preferences
+        self.didPromote = didPromote
+        activityClock = BrowserTransientActivityClock()
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
+    }
+
+    // MARK: - Actions - Page
 
     @discardableResult
     func preparePage(isActive: Bool) -> Bool {
@@ -139,10 +166,13 @@ final class MobileBrowserTransientOverlayModel {
         pageLease.restore()
     }
 
+    // MARK: - Actions - Keeping the Page
+
     /// Keeps the page as a tab of `destinationAssignment`'s Space and shows it.
     @discardableResult
     func promote(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard keepPage(in: destinationAssignment, shows: true) else { return false }
+        guard keepPage(in: destinationAssignment, shows: true) != nil else { return false }
+        dismissCoordinatorRequest()
         didPromote()
         return true
     }
@@ -151,12 +181,45 @@ final class MobileBrowserTransientOverlayModel {
     /// one on screen, so the person stays on the page they opened it from.
     @discardableResult
     func promoteInBackground(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard keepPage(in: destinationAssignment, shows: false) else { return false }
+        guard keepPage(in: destinationAssignment, shows: false) != nil else { return false }
+        dismissCoordinatorRequest()
         BrowserNoticeCenter.shared.post(.openedInBackgroundTab)
         return true
     }
 
-    private func keepPage(in destinationAssignment: BrowserSpaceRuntimeAssignment, shows: Bool) -> Bool {
+    /// Keeps the page at the tap, so the tap is never lost, then closes the
+    /// card into where `normalizedLandingCenter` places the new tab on
+    /// screen, or lets it go where nothing does.
+    func closeIntoBackgroundTab(
+        _ destinationAssignment: BrowserSpaceRuntimeAssignment,
+        normalizedLandingCenter: @escaping @MainActor (UUID) -> CGPoint?
+    ) {
+        guard let page else { return }
+        // Drawn before the page moves, while the card still shows it.
+        let snapshot = page.captureViewport()
+        guard let promoted = keepPage(in: destinationAssignment, shows: false) else { return }
+        BrowserNoticeCenter.shared.post(.openedInBackgroundTab)
+        guard let tabID = promoted.tabID else {
+            dismissCoordinatorRequest()
+            return
+        }
+        departingSnapshot = snapshot
+        Task { [weak self] in
+            guard let self else { return }
+            await request.close(intoLanding: { normalizedLandingCenter(tabID) }, on: self)
+        }
+    }
+
+    /// Removes a card that has closed into its background tab, whose tab
+    /// already holds the page.
+    func finishClosingIntoBackgroundTab() {
+        guard isClosingIntoBackgroundTab else { return }
+        dismissCoordinatorRequest()
+    }
+
+    private func keepPage(
+        in destinationAssignment: BrowserSpaceRuntimeAssignment, shows: Bool
+    ) -> BrowserTransientPagePromotion.PromotedPage? {
         activityClock.recordActivity(restartsTimerImmediately: true)
         guard isCurrentRequest,
             !wasPromoted,
@@ -174,7 +237,7 @@ final class MobileBrowserTransientOverlayModel {
                     pages.adoptTransientPage(pageLease, as: tabID, in: destination)
                 }
             )
-        else { return false }
+        else { return nil }
 
         request.rememberKeeping(page, in: destinationAssignment, preferences: preferences)
         wasPromoted = true
@@ -182,9 +245,10 @@ final class MobileBrowserTransientOverlayModel {
             pageLease.release()
             pages.select()
         }
-        dismissCoordinatorRequest()
-        return true
+        return promoted
     }
+
+    // MARK: - Actions - Presentation
 
     func selectLockedSpace(_ assignment: BrowserSpaceRuntimeAssignment) {
         guard isCurrentRequest else { return }
@@ -268,13 +332,7 @@ final class MobileBrowserTransientOverlayModel {
         )
     }
 
-    var isCurrentRequest: Bool {
-        request.isPresented(by: coordinator)
-    }
-
-    private var sourceDisposition: BrowserTransientLeaseDisposition {
-        disposition(ofSpaceMatching: request.spaceAssignment)
-    }
+    // MARK: - Actions - Lease
 
     /// Whether the page may be kept in the Space `assignment` names, and the
     /// Space of the read model its page opens in.
@@ -311,10 +369,6 @@ final class MobileBrowserTransientOverlayModel {
         releasedPageSnapshot = nil
         unloadedPage?.release(keepingState: false)
         unloadedPage = nil
-    }
-
-    private var currentSnapshot: BrowserTransientPageSnapshot? {
-        pageLease.map(snapshot) ?? releasedPageSnapshot
     }
 
     private func snapshot(
