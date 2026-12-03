@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-page-and-palette",
+      "category": "fixed",
+      "message": "Quick Window pages have a soft shadow, and the command palette opens beneath the address field.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

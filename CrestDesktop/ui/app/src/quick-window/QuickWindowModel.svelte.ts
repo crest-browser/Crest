@@ -2,7 +2,6 @@ import { untrack } from "svelte";
 
 import {
     type AddressLines,
-    AppearanceNumber,
     AssignOfferedWindow,
     type CommandContext,
     CompleteOfferedWindow,
@@ -188,12 +187,6 @@ export class QuickWindowModel {
 
     public get borderless(): boolean {
         return this.session.appearance.current.isBorderless;
-    }
-
-    /** The page seam grows with the chosen frame thickness. */
-    public get pageSeam(): string {
-        const width = this.session.appearance.current.windowBorderWidth;
-        return `calc(var(--page-seam) * ${width / AppearanceNumber.windowBorderWidth.standard})`;
     }
 
     public get address(): string {
@@ -464,7 +457,10 @@ export class QuickWindowModel {
 
     /** Gives the keyboard back to the Quick Window's embedded page. */
     public focusPage(): void {
-        this.pageHost?.querySelector<HTMLEmbedElement>(".page-frame")?.focus();
+        const target =
+            this.pageHost?.querySelector<HTMLEmbedElement>(".page-frame") ??
+            this.pageHost?.parentElement?.querySelector<HTMLButtonElement>(".quick-address .address-summary");
+        target?.focus({ preventScroll: true });
     }
 
     /** Asks the window to close, as its button and Alt+F4 do. */
