@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import plistlib
 import re
@@ -11,8 +12,22 @@ import shutil
 import subprocess
 import tempfile
 
+from release_attestation import verify_installer
+
 
 def installer_build(installer: pathlib.Path, version: str, channel: str) -> str:
+    export_options = pathlib.Path(__file__).resolve().parents[1] / "Config/DeveloperIDExportOptions.plist"
+    with export_options.open("rb") as stream:
+        team = plistlib.load(stream)["teamID"]
+    if not re.fullmatch(r"[A-Z0-9]{10}", team):
+        raise ValueError("Invalid Developer ID team in export options")
+    developer_id = ('=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists '
+                    'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists '
+                    f'and certificate leaf[subject.OU] = "{team}"')
+    subprocess.run(["codesign", "--verify", "--strict", "-R", developer_id, str(installer)], check=True)
+    subprocess.run(["xcrun", "stapler", "validate", str(installer)], stdout=subprocess.DEVNULL, check=True)
+    subprocess.run(["spctl", "--assess", "--type", "open", "--context", "context:primary-signature",
+                    str(installer)], check=True)
     with tempfile.TemporaryDirectory() as mountpoint:
         subprocess.run(
             ["hdiutil", "attach", str(installer), "-readonly", "-nobrowse", "-mountpoint", mountpoint],
@@ -21,6 +36,10 @@ def installer_build(installer: pathlib.Path, version: str, channel: str) -> str:
         try:
             app = pathlib.Path(mountpoint) / "Crest.app"
             subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+            subprocess.run(["codesign", "--verify", "-R", developer_id + ' and identifier "com.pauldavis.crest"',
+                            str(app)], check=True)
+            subprocess.run(["xcrun", "stapler", "validate", str(app)], stdout=subprocess.DEVNULL, check=True)
+            subprocess.run(["spctl", "--assess", "--type", "execute", str(app)], check=True)
             with (app / "Contents/Info.plist").open("rb") as stream:
                 info = plistlib.load(stream)
             for key, expected in (
@@ -84,6 +103,12 @@ def recover_installer(args: argparse.Namespace) -> str | None:
         with downloaded_installer.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         verify_checksum(pathlib.Path(download) / checksum, installer, digest)
+        # Experimental dispatch can check out a different source branch. Its
+        # certificate identifies the dispatch revision and the original run.
+        experimental = args.channel == "experimental"
+        verify_installer(downloaded_installer, args.repository, os.environ["GITHUB_SHA"] if experimental else args.source_sha,
+                         "experimental-release.yml" if experimental else "release-publish.yml",
+                         stable_tag=args.tag if args.channel == "stable" else None)
         # Final Experimental builds are offered on Experimental and switch the app to Development.
         app_channel = "development" if args.channel == "experimental" else args.channel
         build = installer_build(downloaded_installer, args.version, app_channel)

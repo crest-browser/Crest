@@ -466,7 +466,7 @@ class ReleasePreflightTests(unittest.TestCase):
         plist.write_bytes(plistlib.dumps(info))
         stubs = {
             "gh": """#!/usr/bin/env python3
-                import json, os, pathlib, shutil, sys
+                import hashlib, json, os, pathlib, shutil, sys
                 args = sys.argv[1:]
                 if args[:2] == ["release", "view"]:
                     if os.environ.get("TEST_RELEASE_MISSING"):
@@ -479,6 +479,13 @@ class ReleasePreflightTests(unittest.TestCase):
                     else:
                         for pattern in (args[i + 1] for i, arg in enumerate(args) if arg == "--pattern"):
                             shutil.copyfile(pathlib.Path(os.environ["TEST_PUBLIC"]) / pattern, destination / pattern)
+                elif args[:2] == ["attestation", "verify"]:
+                    assert args[args.index("--repo")+1] == "crest-browser/Crest"
+                    assert args[args.index("--signer-workflow")+1] == "crest-browser/Crest/.github/workflows/release-publish.yml"
+                    assert args[args.index("--source-digest")+1] == os.environ["SOURCE_SHA"]
+                    assert args[args.index("--source-ref")+1] == "refs/tags/v0.5.26"
+                    if hashlib.sha256(pathlib.Path(args[2]).read_bytes()).hexdigest() != os.environ["TEST_ATTESTED_DIGEST"]:
+                        sys.exit("No matching build attestation")
                 else:
                     sys.exit("Unexpected attempt to modify a release")
                 """,
@@ -490,7 +497,19 @@ class ReleasePreflightTests(unittest.TestCase):
                     cp "$TEST_PLIST" "$6/Crest.app/Contents/Info.plist"
                 fi
                 """,
-            "codesign": "#!/bin/sh\ntest \"$1\" = --verify\n",
+            "codesign": """#!/bin/bash
+                set -eu
+                [[ "$1" == --verify ]]
+                if [[ "$2" == --deep ]]; then exit 0; fi
+                [[ "$*" == *'anchor apple generic'* && "$*" == *'1.2.840.113635.100.6.1.13'* ]]
+                [[ "$*" == *'certificate leaf[subject.OU] = "3U2R97HLXF"'* ]]
+                if [[ "${!#}" == *.app ]]; then
+                  [[ "$*" == *'identifier "com.pauldavis.crest"'* ]]
+                fi
+                [[ -z "${TEST_REFUSE_SIGNATURE:-}" ]]
+                """,
+            "xcrun": "#!/bin/sh\ntest \"$1 $2\" = 'stapler validate' && test -z \"${TEST_REFUSE_TICKET:-}\"\n",
+            "spctl": "#!/bin/sh\ntest \"$1\" = --assess && test -z \"${TEST_REFUSE_ASSESSMENT:-}\"\n",
             "shasum": """#!/bin/bash
                 test "$*" = '-a 256 -c -' && cat >/dev/null
                 """,
@@ -533,11 +552,19 @@ class ReleasePreflightTests(unittest.TestCase):
             RELEASE_ASSET_BASE=asset_base, RELEASE_BUILD_NUMBER=retry["build_number"],
             RELEASE_CHANNEL="stable", RELEASE_MARKETING_VERSION="0.5.26", RELEASE_TAG=retry["release_tag"],
             SOURCE_SHA=self.current_commit, TEST_PUBLIC=str(public), TEST_PLIST=str(plist),
+            TEST_ATTESTED_DIGEST=hashlib.sha256(installer.read_bytes()).hexdigest(),
         )
         recover = workflow_script("Resolve the Mac installer and check its feed")
         result, outputs = self.run_script(recover, **environment, TEST_RELEASE_MISSING="true")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(outputs, {"build_number": "1081", "publish": "true"})
+        for refusal in ({"TEST_ATTESTED_DIGEST": "0" * 64}, {"TEST_REFUSE_SIGNATURE": "1"},
+                        {"TEST_REFUSE_TICKET": "1"}, {"TEST_REFUSE_ASSESSMENT": "1"}):
+            with self.subTest(refusal=refusal):
+                invalid, outputs = self.run_script(recover, **(environment | refusal))
+                self.assertNotEqual(invalid.returncode, 0)
+                self.assertEqual(outputs, {})
+                self.assertFalse((self.root / "crest-release/publish" / installer.name).exists())
         for key, wrong in (("CFBundleVersion", "1081.1"), ("CFBundleShortVersionString", "0.5.27"),
                            ("CFBundleIdentifier", "other.app"), ("CrestDefaultUpdateChannel", "development")):
             with self.subTest(key=key):
@@ -594,6 +621,10 @@ class ReleasePreflightTests(unittest.TestCase):
             elif args[1] == "download":
                 # The public files are preloaded by the fixture.
                 pass
+            elif args[:2] == ["attestation", "verify"]:
+                assert args[args.index("--signer-workflow")+1] == "crest-browser/Crest/.github/workflows/windows-release.yml"
+                assert args[args.index("--source-digest")+1] == os.environ["SOURCE_SHA"]
+                print("https://github.com/crest-browser/Crest/actions/runs/61/attempts/1")
             elif args[1] not in ("create", "upload"):
                 sys.exit("Unexpected GitHub command")
             """))
@@ -607,12 +638,12 @@ class ReleasePreflightTests(unittest.TestCase):
         checksum.write_text(f"{hashlib.sha256(installer.read_bytes()).hexdigest()}  {installer.name}\n")
         stage = workflow_script("Stage Setup and checksum on the Windows prerelease", WINDOWS_WORKFLOW)
         for state, expected in (("missing", ["view", "create", "view", "upload"]),
-                                ("draft", ["view", "upload"]), ("public", ["view", "download"])):
+                                ("draft", ["view", "upload"]), ("public", ["view", "download", "verify"])):
             with self.subTest(state=state):
                 result, outputs = self.run_script(
                     stage, STATE=state, SOURCE_SHA=self.current_commit, PREVIOUS_COMMIT=self.previous_commit,
                     RELEASE_TAG=tag, RELEASE_ASSET_BASE=asset_base, RELEASE_VERSION="0.5.26",
-                    RELEASE_BUILD_NUMBER="1060", GITHUB_SERVER_URL="https://github.com",
+                    RELEASE_BUILD_NUMBER="1060", GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="61",
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 commands = [json.loads(line) for line in self.github_log.read_text().splitlines()]
@@ -623,6 +654,14 @@ class ReleasePreflightTests(unittest.TestCase):
                     self.assertIn("--prerelease", commands[1])
                     self.assertIn("--latest=false", commands[1])
                     self.assertIn(f"/releases/download/{tag}/{installer.name}", (out / "notes.md").read_text())
+
+        refused, outputs = self.run_script(
+            stage, STATE="public", RELEASE_ASSET_BASE=asset_base, RELEASE_TAG=tag,
+            SOURCE_SHA=self.current_commit, GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="62",
+        )
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("not attested by this release run", refused.stderr)
+        self.assertEqual(outputs, {})
 
 
 if __name__ == "__main__":

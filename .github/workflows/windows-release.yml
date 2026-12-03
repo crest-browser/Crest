@@ -112,11 +112,15 @@ jobs:
             test "$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$SOURCE_SHA"
             gh release download "$RELEASE_TAG" --clobber --dir "$out" --pattern "$installer" --pattern "$checksum"
           fi
-          (cd "$out" && sha256sum -c "$checksum")
+          (cd "$out" && sha256sum "$installer" | cmp - "$checksum")
+          if [[ "$draft" != true ]]; then
+            python Scripts/release_attestation.py "$out/$installer" --repository "$GITHUB_REPOSITORY" \
+              --source-digest "$SOURCE_SHA" --workflow windows-release.yml
+          fi
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
 
       - name: Attest Setup
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.release.outputs.draft == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/crest-windows/out/Installer-${{ inputs.asset_base }}-windows-x64.exe
