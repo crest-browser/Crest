@@ -41,6 +41,39 @@ class ChangedAreasTests(unittest.TestCase):
         self.assertEqual(areas.affected_platforms(paths), set())
         self.assertEqual(areas.affected_platforms(paths, release=True), set())
 
+    def test_only_resources_that_desktop_imports_select_desktop(self):
+        shared = "CrestShared/Resources/"
+        icon_previews = "AppIconPreviews.xcassets/"
+        all_platforms = {"mac", "ios", "desktop"}
+        apple = {"mac", "ios"}
+        cases = (
+            ("CrestMac/Features/TransientBrowsing/Models/PeekSample.html", {"mac", "desktop"}),
+            ("CrestMac/Features/TransientBrowsing/Models/BrowserPeekRequest+Sample.swift", {"mac"}),
+            (shared + "Fonts/AlloVariable.ttf", all_platforms),
+            (shared + "Fonts/AlloVariable-OFL.txt", all_platforms),
+            (shared + "Fonts/README.txt", apple),
+            (shared + icon_previews + "CrestDockLight.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestDockDark.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestPreview.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestDockLight.imageset/icon@2x.png", apple),
+            (shared + icon_previews + "CrestDragonPreview.imageset/icon.png", apple),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/charge.svg", all_platforms),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/Contents.json", apple),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/other.svg", apple),
+            (shared + "SearchProviderLogos.xcassets/Test.imageset/logo@2x.png", all_platforms),
+            (shared + "SearchProviderLogos.xcassets/Test.imageset/logo.png", apple),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/logo.svg", all_platforms),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/logo.png", apple),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/Nested/logo.svg", apple),
+            (shared + "HeraldicArtworkCredits.txt", all_platforms),
+            (shared + "HeraldicArtworkCredits.txt.bak", apple),
+            ("THIRD_PARTY_NOTICES.md", {"desktop"}),
+        )
+        for path, expected in cases:
+            with self.subTest(path=path):
+                self.assertEqual(areas.affected_platforms([path]), expected)
+                self.assertEqual(areas.affected_platforms([path], release=True), expected)
+
     def test_ci_validates_packaging_workflows_and_test_sources_without_shipping_them(self):
         cases = (
             (".github/workflows/windows-release.yml", {"desktop"}),

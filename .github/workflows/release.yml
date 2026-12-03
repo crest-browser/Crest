@@ -140,16 +140,15 @@ jobs:
   publish:
     name: Publish
     needs: merge
-    # Only a run that publishes joins the queue, so a direct push to main,
-    # including a commit made in GitHub's web editor, can never replace a
-    # publication waiting there.
+    # Only release events join the queue. Keep all channels in the same
+    # group so preflight allocates build numbers after the last publication.
     if: >-
       !cancelled() &&
       (needs.merge.result == 'skipped' ||
       (needs.merge.result == 'success' && needs.merge.outputs.pull_request != ''))
     concurrency:
       group: crest-macos-release
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
       id-token: write

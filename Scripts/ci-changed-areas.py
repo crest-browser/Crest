@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import PurePosixPath
 import os
 import subprocess
 import sys
@@ -15,6 +16,23 @@ MAC = frozenset(("mac",))
 IOS = frozenset(("ios",))
 DESKTOP = frozenset(("desktop",))
 CHROMIUM = MAC | DESKTOP
+
+# Keep these in sync with the imports in CrestDesktop/ui/app and the font
+# license Vite emits. Asset-catalog metadata is only used by the Apple builds.
+DESKTOP_RESOURCE_INPUTS = {
+    "Fonts/AlloVariable.ttf",
+    "Fonts/AlloVariable-OFL.txt",
+    "AppIconPreviews.xcassets/CrestDockDark.imageset/icon.png",
+    "AppIconPreviews.xcassets/CrestDockLight.imageset/icon.png",
+    "AppIconPreviews.xcassets/CrestPreview.imageset/icon.png",
+    "HeraldicArtworkCredits.txt",
+}
+DESKTOP_RESOURCE_GLOBS = {
+    "CrestHeraldry.xcassets": "charge.svg",
+    "SearchProviderLogos.xcassets": "*@2x.png",
+    "GettingStartedLogos.xcassets": "*.svg",
+}
+PEEK_SAMPLE = "CrestMac/Features/TransientBrowsing/Models/PeekSample.html"
 
 # These files ride along with app changes. The builds regenerate the Xcode
 # project, compute their version and take release copy from the catalog.
@@ -62,12 +80,36 @@ TESTS = (
 )
 
 
+def desktop_resource(path: str) -> bool:
+    prefix = "CrestShared/Resources/"
+    if not path.startswith(prefix):
+        return False
+    resource = path.removeprefix(prefix)
+    if resource in DESKTOP_RESOURCE_INPUTS:
+        return True
+    parts = PurePosixPath(resource).parts
+    return (
+        len(parts) == 3
+        and parts[0] in DESKTOP_RESOURCE_GLOBS
+        and PurePosixPath(parts[-1]).match(DESKTOP_RESOURCE_GLOBS[parts[0]])
+    )
+
+
 def affected_platforms(paths: list[str] | None, *, release: bool = False) -> frozenset[str]:
     if paths is None:
         return PLATFORMS
 
     affected = set()
     for path in paths:
+        if path == PEEK_SAMPLE:
+            affected.update(CHROMIUM)
+            continue
+        if desktop_resource(path):
+            affected.update(PLATFORMS)
+            continue
+        if path == "THIRD_PARTY_NOTICES.md":  # Installed by Scripts/package-windows.py.
+            affected.update(DESKTOP)
+            continue
         if path.startswith(METADATA) or path.startswith(("Documentation/", "HelpCenter/", ".agents/", ".claude/")):
             continue
         if path.endswith(".md") and not path.startswith(("CrestEngines/Chromium/Overlay/",

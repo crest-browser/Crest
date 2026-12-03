@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import pathlib
+import plistlib
 import re
 import shutil
 import subprocess
@@ -20,6 +21,7 @@ REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRIGGERS = REPOSITORY_ROOT / ".github/workflows/release.yml"
 WORKFLOW = REPOSITORY_ROOT / ".github/workflows/release-publish.yml"
 WINDOWS_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/windows-release.yml"
+EXPERIMENTAL_WORKFLOW = REPOSITORY_ROOT / ".github/workflows/experimental-release.yml"
 
 
 def workflow_script(step_name: str, workflow: pathlib.Path = WORKFLOW) -> str:
@@ -128,6 +130,8 @@ class ReleasePreflightTests(unittest.TestCase):
     ) -> None:
         self.git("checkout", "updates")
         filename = "appcast-development.xml" if channel == "development" else "appcast.xml"
+        if channel == "experimental":
+            filename = "appcast-experimental.xml"
         if platform == "windows":
             filename = "appcast-development-windows.xml"
         short_version = f"<sparkle:shortVersionString>{version}</sparkle:shortVersionString>" if version else ""
@@ -162,12 +166,14 @@ class ReleasePreflightTests(unittest.TestCase):
         self.git("commit", "-m", "Merge changes")
         return self.git("rev-parse", "HEAD")
 
-    def run_script(self, script: str, **environment: str) -> tuple[subprocess.CompletedProcess[str], dict[str, str]]:
+    def run_script(
+        self, script: str, *, shell: str = "bash", **environment: str,
+    ) -> tuple[subprocess.CompletedProcess[str], dict[str, str]]:
         output_path = self.root / "output"
         output_path.unlink(missing_ok=True)
         self.github_log.unlink(missing_ok=True)
         result = subprocess.run(
-            ["bash", "-c", script],
+            [shell, "-c", script],
             cwd=self.repository, env=self.environment | environment,
             capture_output=True, text=True, timeout=20,
         )
@@ -380,6 +386,43 @@ class ReleasePreflightTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((outputs["mac"], outputs["windows"]), ("true", windows))
 
+    def test_nightly_cannot_displace_waiting_windows_development(self):
+        def concurrency(workflow: pathlib.Path) -> dict[str, str]:
+            block = re.search(r"(?m)^( *)concurrency:\n((?:\1  [^\n]+\n)+)", workflow.read_text())
+            return dict(line.strip().split(": ", 1) for line in block.group(2).splitlines())
+
+        production = concurrency(TRIGGERS)
+        experimental = concurrency(EXPERIMENTAL_WORKFLOW)
+        self.assertEqual(production["group"], experimental["group"])
+        self.publish_appcast("development", self.current_commit, "mac-current", build=1070, version="0.5.26")
+        self.publish_appcast("development", self.current_commit, "windows-current", build=1071,
+                             version="0.5.26", platform="windows")
+        self.publish_appcast("nightly", self.current_commit, "nightly-current", build=1072, version="0.5.26")
+        windows_commit = self.commit_paths("CrestDesktop/ui/app/src/Session.ts")
+
+        # An Experimental release is already running. Model GitHub's pending
+        # queue as the merge and schedule arrive, with no later merges.
+        waiting = []
+        for event in ("push", "schedule"):
+            self.assertNotEqual(production.get("cancel-in-progress"), "true")
+            if production.get("queue", "single") == "single":
+                waiting.clear()
+            waiting.append(event)
+        self.assertEqual(waiting, ["push", "schedule"])
+        self.assertEqual(experimental.get("queue"), "max")
+
+        # Its completed publication raises the next build's floor.
+        self.publish_appcast("experimental", self.current_commit, "experimental-completed", build=1080)
+        for event, expected in zip(waiting, (("false", "true"), ("false", "false")), strict=True):
+            result, outputs = self.preflight(GITHUB_EVENT_NAME=event, WINDOWS_ENABLED="true")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((outputs["mac"], outputs["windows"]), expected)
+            if event == "push":
+                self.assertEqual(outputs["source_sha"], windows_commit)
+                self.assertEqual(outputs["build_number"], "1081")
+                self.publish_appcast("development", windows_commit, outputs["release_tag"],
+                                     build=1081, version="0.5.27", platform="windows")
+
     def test_a_retried_job_cannot_advance_a_feed_that_already_shipped_its_build(self):
         for platform in ("mac", "windows"):
             self.publish_appcast("development", self.current_commit, "published",
@@ -392,6 +435,143 @@ class ReleasePreflightTests(unittest.TestCase):
                     cwd=self.repository, text=True,
                 )
                 self.assertEqual(result.strip(), expected)
+
+    def test_stable_retry_uses_the_public_installers_build_after_another_channel_advances(self):
+        stable = {"GITHUB_EVENT_NAME": "push", "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": "v0.5.26"}
+        self.git("tag", "-a", "v0.5.26", "-m", "Stable")
+        result, original = self.preflight(**stable)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.publish_appcast("development", self.current_commit, "development-new", build=1080, version="0.5.26")
+        stable_releases = [[{"tag_name": tag, "draft": False, "prerelease": False}
+                            for tag in ("v0.5.26", "v0.5.24")]]
+        result, retry = self.preflight(
+            **stable, TEST_GITHUB_RESPONSES=json.dumps({"repos/crest-browser/Crest/releases?per_page=100": stable_releases}),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((original["build_number"], retry["build_number"]), ("1061", "1081"))
+        self.assertEqual(retry["previous_commit"], self.previous_commit)
+
+        asset_base = retry["asset_base"]
+        public = self.root / "public"
+        public.mkdir()
+        installer = public / f"Installer-{asset_base}.dmg"
+        installer.write_bytes(b"immutable public installer")
+        (public / f"Checksum-{asset_base}.dmg.sha256").write_text(
+            f"{hashlib.sha256(installer.read_bytes()).hexdigest()}  {installer.name}\n"
+        )
+        # The fake hdiutil exposes a bundled plist, as a read-only mount would.
+        plist = self.root / "Info.plist"
+        info = {"CFBundleIdentifier": "com.pauldavis.crest", "CFBundleShortVersionString": "0.5.26",
+                "CrestDefaultUpdateChannel": "stable", "CFBundleVersion": original["build_number"]}
+        plist.write_bytes(plistlib.dumps(info))
+        stubs = {
+            "gh": """#!/usr/bin/env python3
+                import os, pathlib, shutil, sys
+                args = sys.argv[1:]
+                if args[0] == "api":
+                    if os.environ.get("TEST_RELEASE_MISSING"):
+                        print("HTTP/2.0 404 Not Found")
+                        sys.exit(1)
+                    print("HTTP/2.0 200 OK\\n\\nfalse\\tfalse")
+                elif args[:2] == ["release", "download"]:
+                    destination = pathlib.Path(args[args.index("--dir") + 1])
+                    if args[2] == "2.9.6":
+                        (destination / "Sparkle-2.9.6.tar.xz").touch()
+                    else:
+                        for pattern in (args[i + 1] for i, arg in enumerate(args) if arg == "--pattern"):
+                            shutil.copyfile(pathlib.Path(os.environ["TEST_PUBLIC"]) / pattern, destination / pattern)
+                else:
+                    sys.exit("Unexpected attempt to modify a release")
+                """,
+            "hdiutil": """#!/bin/bash
+                set -eu
+                if [[ "$1" == attach ]]; then
+                    [[ "$3" == -readonly && "$5" == -mountpoint ]]
+                    mkdir -p "$6/Crest.app/Contents"
+                    cp "$TEST_PLIST" "$6/Crest.app/Contents/Info.plist"
+                fi
+                """,
+            "codesign": "#!/bin/sh\ntest \"$1\" = --verify\n",
+            "shasum": """#!/bin/bash
+                test "$*" = '-a 256 -c -' && cat >/dev/null
+                """,
+            "tar": """#!/bin/bash
+                mkdir -p "$4/bin"
+                cp "$TEST_GENERATOR" "$4/bin/generate_appcast"
+                """,
+            "generate_appcast": """#!/usr/bin/env python3
+                import os, pathlib, sys
+                args = sys.argv[1:]
+                build = args[args.index("--versions") + 1]
+                assert build == os.environ["TEST_ORIGINAL_BUILD"]
+                source = pathlib.Path(args[-1])
+                installer, = source.glob("*.dmg")
+                assert installer.read_bytes() == (pathlib.Path(os.environ["TEST_PUBLIC"]) / installer.name).read_bytes()
+                prefix = args[args.index("--download-url-prefix") + 1]
+                pathlib.Path(args[args.index("-o") + 1]).write_text(
+                    '<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
+                    f'<channel><item><sparkle:version>{build}</sparkle:version>'
+                    f'<sparkle:shortVersionString>0.5.26</sparkle:shortVersionString>'
+                    f'<enclosure url="{prefix}{installer.name}"/></item></channel></rss>'
+                )
+                """,
+        }
+        bins = self.root / "bin"
+        for name, script in stubs.items():
+            executable = bins / name
+            lines = script.splitlines(keepends=True)
+            executable.write_text(lines[0] + textwrap.dedent("".join(lines[1:])))
+            executable.chmod(0o755)
+
+        # Point the workflow's push at a detached local repository fixture.
+        server = self.root / "server"
+        remote = server / "crest-browser/Crest.git"
+        remote.parent.mkdir(parents=True)
+        self.git("clone", "--bare", str(self.repository), str(remote))
+        self.git("remote", "set-url", "origin", str(remote))
+        self.git("config", f"http.{server}/.extraheader", "fixture authorization")
+        environment = dict(
+            RELEASE_ASSET_BASE=asset_base, RELEASE_BUILD_NUMBER=retry["build_number"],
+            RELEASE_CHANNEL="stable", RELEASE_MARKETING_VERSION="0.5.26", RELEASE_TAG=retry["release_tag"],
+            SOURCE_SHA=self.current_commit, TEST_PUBLIC=str(public), TEST_PLIST=str(plist),
+        )
+        recover = workflow_script("Resolve the Mac installer and check its feed")
+        result, outputs = self.run_script(recover, **environment, TEST_RELEASE_MISSING="true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs, {"build_number": "1081", "publish": "true"})
+        for key, wrong in (("CFBundleVersion", "1081.1"), ("CFBundleShortVersionString", "0.5.27"),
+                           ("CFBundleIdentifier", "other.app"), ("CrestDefaultUpdateChannel", "development")):
+            with self.subTest(key=key):
+                plist.write_bytes(plistlib.dumps(info | {key: wrong}))
+                invalid, outputs = self.run_script(recover, **environment)
+                self.assertNotEqual(invalid.returncode, 0)
+                self.assertIn(key, invalid.stderr)
+                self.assertEqual(outputs, {})
+        plist.write_bytes(plistlib.dumps(info))
+        result, outputs = self.run_script(recover, **environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs, {"recovered": "true", "build_number": "1061", "publish": "true"})
+
+        (self.root / "crest-release/release-notes.md").write_text("Stable notes")
+        feed_step = WORKFLOW.read_text().split("- name: Publish signed Sparkle appcast", 1)[1].split("run: |", 1)[0]
+        build_output, = re.findall(r"RELEASE_BUILD_NUMBER: \$\{\{ steps.installer.outputs.(\w+) \}\}", feed_step)
+        result, _ = self.run_script(
+            workflow_script("Publish signed Sparkle appcast"), shell="zsh",
+            **(environment | {"RELEASE_BUILD_NUMBER": outputs[build_output]}),
+            GITHUB_SERVER_URL=str(server), TEST_ORIGINAL_BUILD=original["build_number"],
+            TEST_GENERATOR=str(bins / "generate_appcast"),
+            SPARKLE_EDDSA_PRIVATE_KEY="fixture",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.git("fetch", "origin", "updates")
+        for feed in ("appcast.xml", "appcast-webkit.xml"):
+            appcast = self.git("show", f"FETCH_HEAD:{feed}")
+            self.assertIn("<sparkle:version>1061</sparkle:version>", appcast)
+            self.assertIn(f"/v0.5.26/{installer.name}", appcast)
+        self.assertEqual(installer.read_bytes(), b"immutable public installer")
+        result, outputs = self.run_script(recover, **environment, TEST_RELEASE_MISSING="true")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs, {"publish": "false"})
 
     def test_windows_prerelease_stages_setup_and_keeps_public_assets_on_retry(self):
         tag = "windows-development-0.5.26-r61.1"

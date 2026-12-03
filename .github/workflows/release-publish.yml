@@ -196,12 +196,15 @@ jobs:
             release_note_marker="$(python3 Scripts/release_note_publication.py marker \
               --channel "$channel" --state "$RUNNER_TEMP/$release_note_state_filename")"
             if [[ "$channel" == "stable" ]]; then
+              previous_tag=""
               if [[ -f "$RUNNER_TEMP/$mac_feed" ]]; then
                 previous_tag="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$mac_feed" \
                   --channel stable --published-tag)"
-              else
+              fi
+              if [[ -z "$previous_tag" ]]; then
                 releases="$(retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
-                previous_tag="$(jq -r '[.[][] | select(.draft == false and .prerelease == false)][0].tag_name // empty' \
+                previous_tag="$(jq -r --arg tag "$release_tag" \
+                  '[.[][] | select(.draft == false and .prerelease == false and .tag_name != $tag)][0].tag_name // empty' \
                   <<< "$releases")"
               fi
               if [[ -n "$previous_tag" ]]; then
@@ -275,38 +278,53 @@ jobs:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
 
-      - name: Check the Mac feed before building
-        id: feed
+      - name: Resolve the Mac installer and check its feed
+        id: installer
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
         run: |
           set -euo pipefail
           git fetch origin updates
-          current="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
-            --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
-            --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")"
           if [[ "$RELEASE_CHANNEL" == stable ]]; then
             tag="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
               --channel stable --published-tag)"
-            if [[ "$tag" == "$RELEASE_TAG" ]]; then current=false; fi
+            if [[ "$tag" == "$RELEASE_TAG" ]]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
+          recovered="$(python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
+            --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
+            --output "$RUNNER_TEMP/crest-release/publish")"
+          if [[ -n "$recovered" ]]; then
+            # Rolling tags already encode the build. Stable tags name only the version.
+            if [[ "$RELEASE_CHANNEL" != stable ]]; then test "$recovered" = "$RELEASE_BUILD_NUMBER"; fi
+            echo "recovered=true" >> "$GITHUB_OUTPUT"
+          fi
+          build_number="${recovered:-$RELEASE_BUILD_NUMBER}"
+          current="$(python3 Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
+            --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
+            --source-sha "$SOURCE_SHA" --build-number "$build_number")"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
           echo "publish=$current" >> "$GITHUB_OUTPUT"
 
-
       - name: Ensure build tools are available
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           command -v rg >/dev/null || brew install ripgrep
           Scripts/control-plane/install-dotnet.sh
 
       - name: Prepare release source
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         run: Scripts/bootstrap.sh
 
       - name: Build, sign, and notarize
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -545,16 +563,17 @@ jobs:
           )
 
       - name: Attest release disk image
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/crest-release/publish/Installer-${{ needs.preflight.outputs.asset_base }}.dmg
 
       - name: Create GitHub Release
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVERED: ${{ steps.installer.outputs.recovered }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
           RELEASE_NOTE_MARKER: ${{ needs.preflight.outputs.release_note_marker }}
@@ -565,35 +584,6 @@ jobs:
           SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
         run: |
           set -euo pipefail
-
-          ensure_prerelease() {
-            local attempt delay
-            delay=2
-            for attempt in 1 2 3 4 5 6; do
-              if gh release view \
-                  "$RELEASE_TAG" \
-                  --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                return 0
-              fi
-              if gh release create \
-                  "$RELEASE_TAG" \
-                  --repo "$GITHUB_REPOSITORY" \
-                  --target "$SOURCE_SHA" \
-                  --title "$RELEASE_TITLE" \
-                  --notes-file "$release_notes" \
-                  --prerelease \
-                  --latest=false; then
-                return 0
-              fi
-              if [[ "$attempt" == 6 ]]; then
-                return 1
-              fi
-              print -u2 \
-                "Unable to confirm the release; retrying in ${delay} seconds."
-              sleep "$delay"
-              delay=$((delay * 2))
-            done
-          }
 
           publish_path="$RUNNER_TEMP/crest-release/publish"
           release_notes="$RUNNER_TEMP/crest-release/release-notes.md"
@@ -618,45 +608,25 @@ jobs:
             "${release_note_arguments[@]}" \
             > "$release_notes"
 
-          installer_asset="$publish_path/$installer_name"
-          checksum_asset="$publish_path/$checksum_name"
-          symbols_asset="$publish_path/$symbols_name"
+          if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          if [[ "$RELEASE_CHANNEL" != "stable" ]]; then
-            ensure_prerelease
-            python3 Scripts/reconcile-release-assets.py \
-              --repository "$GITHUB_REPOSITORY" \
-              --release-tag "$RELEASE_TAG" \
-              --asset "$installer_asset" \
-              --asset "$checksum_asset" \
-              --asset "$symbols_asset"
-          elif gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            recovery="$RUNNER_TEMP/crest-release/recovery"
-            gh release download "$RELEASE_TAG" --dir "$recovery" \
-              --pattern "$installer_name" --pattern "$checksum_name" --pattern "$symbols_name"
-            (cd "$recovery" && shasum -a 256 -c "$checksum_name")
-            cp "$recovery/$installer_name" "$publish_path/$installer_name"
+          if [[ "$RELEASE_CHANNEL" == stable ]]; then
+            release_options=(--verify-tag --latest)
           else
-            release_arguments=(
-              "$RELEASE_TAG"
-              "$installer_asset"
-              "$checksum_asset"
-              "$symbols_asset"
-              --title "$RELEASE_TITLE"
-              --notes-file "$release_notes"
-              --verify-tag
-              --latest
-            )
-            gh release create "${release_arguments[@]}"
+            release_options=(--target "$SOURCE_SHA" --prerelease --latest=false)
           fi
+          # With assets supplied, gh stages them on a draft before publishing it.
+          gh release create "$RELEASE_TAG" "$publish_path/$installer_name" \
+            "$publish_path/$checksum_name" "$publish_path/$symbols_name" \
+            --title "$RELEASE_TITLE" --notes-file "$release_notes" "${release_options[@]}"
 
       - name: Publish signed Sparkle appcast
-        if: steps.feed.outputs.publish == 'true'
+        if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
-          RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+          RELEASE_BUILD_NUMBER: ${{ steps.installer.outputs.build_number }}
           RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
@@ -738,7 +708,7 @@ jobs:
             print -r -- "$SPARKLE_EDDSA_PRIVATE_KEY" \
               | "$sparkle_root/bin/generate_appcast" "${appcast_arguments[@]}" "$source"
             local expected="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer}"
-            if ! rg --fixed-strings "url=\"${expected}\"" "$source/${appcast}"; then
+            if ! grep -Fq "url=\"${expected}\"" "$source/${appcast}"; then
               print -u2 "The generated ${appcast} does not point to its release asset."
               exit 1
             fi
@@ -759,13 +729,14 @@ jobs:
           publish() {
             retry_github git -C "$updates_checkout" fetch --depth=1 origin updates || return 1
             git -C "$updates_checkout" checkout -B updates FETCH_HEAD || return 1
-            if [[ -f "$updates_checkout/$appcast_filename" ]]; then
-              local current
-              current="$(python3 Scripts/resolve-published-release.py --appcast "$updates_checkout/$appcast_filename" \
+            local feed current
+            for feed in "$appcast_filename" "$webkit_appcast_filename"; do
+              if [[ ! -f "$updates_checkout/$feed" ]]; then continue; fi
+              current="$(python3 Scripts/resolve-published-release.py --appcast "$updates_checkout/$feed" \
                 --channel "$RELEASE_CHANNEL" --require-newer "$RELEASE_MARKETING_VERSION" \
                 --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")" || return 1
               if [[ "$current" != true ]]; then return 0; fi
-            fi
+            done
             cp "$feed_source/$appcast_filename" "$updates_checkout/$appcast_filename" || return 1
             cp "$feed_source-webkit/$webkit_appcast_filename" "$updates_checkout/$webkit_appcast_filename" || return 1
             printf '%s\n' \
