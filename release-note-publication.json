@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "desktop-address-copy-url",
+    "development": "floating-sidebar-site-controls",
     "nightly": "windows-protected-web-inspector"
   }
 }
