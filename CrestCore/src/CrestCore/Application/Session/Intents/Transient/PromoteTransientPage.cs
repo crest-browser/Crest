@@ -5,20 +5,22 @@ namespace CrestCore.Contracts;
 
 /// Keeps a Quick Window's or Peek's page, `PageId`, as a new tab of a Space
 /// in `Placement`'s section, after the tab the window that asked shows there.
-/// The core gives the tab its identity and the address the page shows, and
-/// that window shows it and its Space. The tab takes the page itself when the
-/// page's engine can move it between windows and the page already lives in
-/// that Space; the core says which in `TransientPagePromoted`. Refused when
-/// the page was already kept or archived, when its own Space no longer keeps
-/// its profile, and when either Space is locked or being deleted.
-public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid PageId, Guid SpaceId, TabPlacement Placement)
-    : SessionIntent(WorkspaceId) {
+/// The core gives the tab its identity and the address the page shows. When
+/// `Shows`, that window shows it and its Space; otherwise the tab opens behind
+/// the one that window shows, as a background link does. The tab takes the
+/// page itself when the page's engine can move it between windows and the
+/// page already lives in that Space; the core says which in
+/// `TransientPagePromoted`. Refused when the page was already kept or
+/// archived, when its own Space no longer keeps its profile, and when either
+/// Space is locked or being deleted.
+public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid PageId, Guid SpaceId, TabPlacement Placement,
+    bool Shows) : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
     /// Keeps the page as a new tab at the address it shows, after the one the
-    /// issuing window shows in the Space, which that window then shows. The
-    /// tab takes the live page when the page lives in that Space and its
-    /// engine can move it between windows.
+    /// issuing window shows in the Space, which that window then shows when
+    /// the intent asks. The tab takes the live page when the page lives in
+    /// that Space and its engine can move it between windows.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         workspace.RequirePendingTransient(PageId);
         var page = workspace.Known(PageId, turn.Pages);
@@ -30,7 +32,8 @@ public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid 
         var tab = BrowserTab.Restore(workspace.NewTab(turn.Ids.Next(), new TabContent(page.Address, View: null, page.Title),
             Placement, turn.Now));
         edited.InsertTab(tab, followUp.Window?.Tab(destination.Id) is { } shown ? edited.InsertionIndexAfter(shown) : null);
-        followUp.ShowTab(destination.Id, tab.Id).ShowSpace(destination.Id);
+        if (Shows) followUp.ShowTab(destination.Id, tab.Id).ShowSpace(destination.Id);
+        else followUp.OpenBehind(destination.Id, tab.Id);
         var adopts = page.MovesBetweenWindows && page.SpaceId == destination.Id && page.ProfileId == destination.ProfileId;
         return new(turn.Basis.Replacing(edited.Capture(destination)), SyncStaging.Creation, followUp,
             new SessionTabEvents([], null, new SessionTransientPromotion(page.Id, tab.Id, adopts))

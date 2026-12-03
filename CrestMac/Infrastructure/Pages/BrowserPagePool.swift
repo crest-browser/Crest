@@ -716,7 +716,9 @@ final class BrowserPagePool:
         else { return false }
         retainResidentPage(page, for: tabID)
         residencyRevision &+= 1
-        activate(tabID)
+        // The core already decided whether this window shows the tab or keeps
+        // it behind the one on screen.
+        if browser.shownTab?.id == tabID { activate(tabID) }
         if let tab = space.shownTab(tabID) {
             page.updateNavigationContext(tab: BrowserPageTab(tab, images: browser.core.state.favicons))
         }

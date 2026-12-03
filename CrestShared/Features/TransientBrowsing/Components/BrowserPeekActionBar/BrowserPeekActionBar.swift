@@ -23,6 +23,9 @@ struct BrowserPeekActionBar: View {
     let closeHelp: LocalizedStringKey
     let dismiss: () -> Void
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
+    /// What holding Open In does; no hold without one.
+    var openInSpaceInBackground: ((BrowserSpaceRuntimeAssignment) -> Void)? = nil
+    var heldKeysOpenInBackground: (() -> Bool)? = nil
     /// Opens the card's link menu; no "…" without one.
     var showLinkMenu: (() -> Void)? = nil
 
@@ -40,7 +43,9 @@ struct BrowserPeekActionBar: View {
                 BrowserPeekDestinationControl(
                     spaces: spaces,
                     selectedSpaceID: selectedSpaceID,
-                    openInSpace: openInSpace
+                    openInSpace: openInSpace,
+                    openInSpaceInBackground: openInSpaceInBackground,
+                    heldKeysOpenInBackground: heldKeysOpenInBackground
                 )
 
                 if let showLinkMenu {

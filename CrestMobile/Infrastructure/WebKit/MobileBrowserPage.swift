@@ -668,6 +668,15 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
 
     // MARK: - Actions - Content & display
 
+    /// What the page's view shows right now, drawn at once.
+    // Draws the frame already on screen: waiting for another one held the
+    // main thread for 40–80 ms, a visible hitch as the card started closing.
+    func captureViewport() -> UIImage {
+        UIGraphicsImageRenderer(bounds: webView.bounds).image { _ in
+            webView.drawHierarchy(in: webView.bounds, afterScreenUpdates: false)
+        }
+    }
+
     func reloadOrStop() {
         performReload(.standard)
     }

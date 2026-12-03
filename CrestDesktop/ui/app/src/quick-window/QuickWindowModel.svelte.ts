@@ -505,7 +505,14 @@ export class QuickWindowModel {
             const windowId = await this.browserForPromotion();
             if (!windowId || this.closing) return;
             await core.send(
-                PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
+                PromoteTransientPage({
+                    workspaceId,
+                    windowId,
+                    pageId,
+                    spaceId,
+                    placement: TabPlacement.current,
+                    shows: true,
+                }),
             );
             const outcome = core.state.promotedTransientPages.get(pageId);
             if (!outcome) return;

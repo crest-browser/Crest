@@ -17,6 +17,7 @@ preferences (`LinkBehavior.FocusesNewTabs`); preferences without it use `false`.
 | Unmodified `target=_blank`, form target, or `window.open` without popup features | Selected tab beside the opener | Selected tab beside the opener |
 | `window.open` asking for a popup window, on the Mac | Quick Window over the opener's window | Quick Window over the opener's window |
 | Any new window from a Quick Window or Peek | Loads in that Quick Window or Peek | Loads in that Quick Window or Peek |
+| Peek's Open In clicked with the new-tab modifier or the middle button, on the Mac | Background tab | Selected tab |
 | Explicit window, download, Peek, Quick Window, or Space destination action | Existing action semantics | Existing action semantics |
 
 The Command/Option preference for Peek still determines which modifier means

@@ -2,6 +2,8 @@ import SwiftUI
 import UIKit
 
 struct MobileBrowserRootContent: View, BrowserChromeAnimating {
+    // MARK: - Variables
+
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
     let model: MobileBrowserRootModel
@@ -40,6 +42,19 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     /// person chose it.
     private var allowsFloatingSidebar: Bool { BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar }
 
+    private var hiddenSidebarEdgeFrame: CGRect? {
+        guard availableRootSize.width > 0 else { return nil }
+        let sidebarEdge = BrowserChromeAppearance.sidebarEdge(
+            onRight: BrowserDeviceAppearanceStore.shared.sidebarOnRight, in: layoutDirection)
+        let isOnLeft = (sidebarEdge == .leading) == (layoutDirection == .leftToRight)
+        let rowCenterX = storedRegularSidebarWidth / 2
+        return CGRect(
+            x: isOnLeft ? -rowCenterX : availableRootSize.width + rowCenterX, y: availableRootSize.height / 2,
+            width: 0, height: 0)
+    }
+
+    // MARK: - Initializers
+
     init(
         model: MobileBrowserRootModel,
         dataDeleter: any BrowserSpaceDataDeleting,
@@ -62,6 +77,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             initialValue: Double(model.sidebarWidth)
         )
     }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         // One reading of the window's commands serves the scene's menu and
@@ -326,7 +343,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     .overlay {
                         MobileTransientBrowsingOverlay(
                             browser: browser, pages: pages, coordinator: transientBrowsing,
-                            spaceAccess: spaceAccess, didPromote: model.activateSelectedTab)
+                            spaceAccess: spaceAccess, didPromote: model.activateSelectedTab
+                        )
+                        .environment(\.mobileBackgroundTabLandingFrame, backgroundTabLandingFrame)
                     }
                     .clipped()
                     .environment(
@@ -455,5 +474,19 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         ) { _ in
             keyboardEndFrame = .null
         }
+    }
+
+    // MARK: - Actions - Background Tab Landing
+
+    /// The tab's row in the sidebar on screen; with the sidebar hidden, off
+    /// the window's edge where that row would be, so the card leaves the same
+    /// way.
+    private func backgroundTabLandingFrame(
+        ofTab tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment
+    ) -> CGRect? {
+        guard navigation.regularSidebarIsPresented else { return hiddenSidebarEdgeFrame }
+        guard let space = browser.shownSpace, assignment == BrowserSpaceRuntimeAssignment(space: space)
+        else { return nil }
+        return sidebarInteraction.sidebarReorderState.frame(ofRow: .tab(tabID), in: assignment)
     }
 }

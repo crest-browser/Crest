@@ -10650,6 +10650,7 @@ struct PromoteTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let pageID: UUID
     let spaceID: UUID
     let placement: TabPlacement
+    let shows: Bool
 }
 
 struct PromptAction: Sendable {
