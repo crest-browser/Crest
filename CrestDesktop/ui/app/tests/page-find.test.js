@@ -86,6 +86,11 @@ test("navigation clears only its page and retires searches waiting on the native
     window.presented(PageNavigationStarted({ pageId: "navigating" }));
     assert.equal(navigating.presented, false);
     assert.equal(requests.length, 4);
+
+    const destination = new WindowFindPages({ core, workspaceId, windowId: "destination", shell: {} });
+    destination.present("navigating");
+    destination.read("navigating").dismiss();
+    assert.deepEqual(requests.slice(4), [["navigating", ""]]);
 });
 
 test("a missed clear reply releases the latest search and an unconfirmed clear can be retried", async (context) => {

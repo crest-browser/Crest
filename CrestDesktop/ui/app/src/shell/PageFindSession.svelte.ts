@@ -107,6 +107,8 @@ export class PageFindSession {
 
     /** Clears the highlight and invalidates results from before the close. */
     public dismiss(): void {
+        // A page moved here can still show a search from its previous window.
+        this.needsClear ||= this.presented;
         this.closeBar();
         if (this.needsClear) this.clear();
     }
