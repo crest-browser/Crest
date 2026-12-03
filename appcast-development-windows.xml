@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.11.140</title>
-      <pubDate>Thu, 03 Dec 2026 04:46:06 GMT</pubDate>
-      <sparkle:version>1829</sparkle:version>
-      <sparkle:shortVersionString>0.11.140</sparkle:shortVersionString>
+      <title>0.11.143</title>
+      <pubDate>Thu, 03 Dec 2026 07:15:34 GMT</pubDate>
+      <sparkle:version>1832</sparkle:version>
+      <sparkle:shortVersionString>0.11.143</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/development-0.11.140-2026-12-03-1829-r829.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.140-2026-12-03-1829-r829.1/Installer-Crest-0.11.140-development-2026-12-03-8c6945b-windows-x64.exe" length="159004398" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="htjU5mrIVdYoImXLZbjHB42gmmTIko58xeqrNKhVT8a9Ig0UG+yYm4XEVU4Z2nhk9vLlGMJo8Mo+GuAAgaTiBA==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/development-0.11.143-2026-12-03-1832-r832.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.143-2026-12-03-1832-r832.1/Installer-Crest-0.11.143-development-2026-12-03-71d90f6-windows-x64.exe" length="158997478" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="eY20WQrPFYmy6Im2Bx+arDJGp99orajOo93lfJ8nAJiYVUAlLWn89RpZHvvPH7JOj8sk749WTX2wU+xDc/DsCA==" />
     </item>
   </channel>
 </rss>
