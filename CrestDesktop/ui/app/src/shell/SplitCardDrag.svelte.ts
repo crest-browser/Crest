@@ -133,6 +133,7 @@ export class SplitCardDrag {
             (card) => !card.inert && cards.tabIds.includes(card.dataset.tabId ?? ""),
         );
         if (origin < 0 || mounted.length !== cards.tabIds.length || mounted[origin] !== column) return;
+        if (!this.split.prepareMove()) return;
 
         const direction = row.matches(":dir(rtl)") ? -1 : 1;
         const frames = mounted.map((card) => card.getBoundingClientRect());
