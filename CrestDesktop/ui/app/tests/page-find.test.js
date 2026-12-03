@@ -5,6 +5,7 @@ import { createServer } from "vite";
 
 let server;
 let WindowFindPages;
+let PageFindSession;
 let FindBarStatus;
 let PageNavigationStarted;
 let PageNavigationCommitted;
@@ -15,6 +16,7 @@ before(async () => {
         server: { middlewareMode: true, watch: null, ws: false },
     });
     ({ WindowFindPages } = await server.ssrLoadModule("/src/shell/WindowFindPages.svelte.ts"));
+    ({ PageFindSession } = await server.ssrLoadModule("/src/shell/PageFindSession.svelte.ts"));
     ({ FindBarStatus, PageNavigationStarted, PageNavigationCommitted } =
         await server.ssrLoadModule("@crest/contracts"));
 });
@@ -84,4 +86,49 @@ test("navigation clears only its page and retires searches waiting on the native
     window.presented(PageNavigationStarted({ pageId: "navigating" }));
     assert.equal(navigating.presented, false);
     assert.equal(requests.length, 4);
+});
+
+test("a missed clear reply releases the latest search and an unconfirmed clear can be retried", async (context) => {
+    const deadline = new AbortController();
+    const requests = [];
+    let clears = 0;
+    let clearSignal;
+    const core = {
+        async request({ query }, signal) {
+            requests.push(query);
+            if (query) return true;
+            clears++;
+            if (clears === 1) {
+                clearSignal = signal;
+                await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+            }
+            if (clears === 2) throw new Error("Shell disconnected");
+            return true;
+        },
+        async query({ matches, activeMatch }) {
+            return { status: FindBarStatus.found, count: { total: matches, ordinal: activeMatch } };
+        },
+    };
+    const page = new PageFindSession(core, "page", { url: "https://example.test", pendingUrl: null });
+    page.search("old");
+    const timeout = context.mock.method(AbortSignal, "timeout", () => deadline.signal);
+    page.dismiss();
+    timeout.mock.restore();
+    assert.equal(clearSignal, deadline.signal);
+    page.search("retired");
+    page.search("fresh");
+    assert.deepEqual(requests, ["old", ""]);
+    deadline.abort();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(requests, ["old", "", "fresh"]);
+    page.finished({ pageId: "page", matches: 2, activeMatch: 1 });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(page.reading.count, { total: 2, ordinal: 1 });
+
+    page.dismiss();
+    await new Promise((resolve) => setImmediate(resolve));
+    page.dismiss();
+    await new Promise((resolve) => setImmediate(resolve));
+    page.dismiss();
+    assert.equal(clears, 3);
 });

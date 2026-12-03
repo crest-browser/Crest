@@ -6,7 +6,7 @@ import {
     FindInPage,
     type PageLiveState,
 } from "@crest/contracts";
-import { CoreFailure, CoreRejection, type CrestCore } from "@crest/core-client";
+import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 // #region Types
 
@@ -34,7 +34,8 @@ export class PageFindSession {
     private generation: number;
     private deadline: ReturnType<typeof setTimeout> | null;
     private queued: Completion | null;
-    private clearing: Promise<boolean> | null;
+    private clearing: Promise<void> | null;
+    private needsClear: boolean;
     private describing: boolean;
     private lastQuery: string;
 
@@ -72,6 +73,7 @@ export class PageFindSession {
         this.deadline = null;
         this.queued = null;
         this.clearing = null;
+        this.needsClear = false;
         this.describing = false;
         this.lastQuery = $state("");
         this.presented = $state(false);
@@ -105,9 +107,8 @@ export class PageFindSession {
 
     /** Clears the highlight and invalidates results from before the close. */
     public dismiss(): void {
-        const hadQuery = this.query.length > 0;
-        this.reset();
-        if (hadQuery) this.clear();
+        this.closeBar();
+        if (this.needsClear) this.clear();
     }
 
     /** Starts typing or stepping locally, and asks the engine to search. */
@@ -121,13 +122,14 @@ export class PageFindSession {
             this.clear();
             return;
         }
-        this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
         void this.requestSearch(generation, query, backwards);
     }
 
     private clear(): void {
         if (this.clearing) return;
-        this.clearing = this.request("", false).finally(() => {
+        const signal = AbortSignal.timeout(PageFindSession.timeout);
+        this.clearing = this.request("", false, signal).then((cleared) => {
+            if (cleared) this.needsClear = false;
             this.clearing = null;
         });
     }
@@ -137,14 +139,20 @@ export class PageFindSession {
         // completion out of a new search, and drop searches retired while waiting.
         if (this.clearing) await this.clearing;
         if (generation !== this.generation) return;
-        if (!(await this.request(query, backwards))) this.unavailable(generation);
+        this.needsClear = true;
+        this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
+        if (!(await this.request(query, backwards, AbortSignal.timeout(PageFindSession.timeout))))
+            this.unavailable(generation);
     }
 
-    private async request(query: string, backwards: boolean): Promise<boolean> {
+    private async request(query: string, backwards: boolean, signal: AbortSignal): Promise<boolean> {
         try {
-            return await this.core.request(FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }));
-        } catch (error) {
-            if (!(error instanceof CoreFailure || error instanceof CoreRejection)) throw error;
+            return await this.core.request(
+                FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }),
+                signal,
+            );
+        } catch {
+            // The shell can disconnect or miss a reply while the page navigates.
             return false;
         }
     }
@@ -203,6 +211,11 @@ export class PageFindSession {
 
     /** Drops local state when the page leaves this window. */
     public reset(): void {
+        this.needsClear = false;
+        this.closeBar();
+    }
+
+    private closeBar(): void {
         this.invalidate();
         this.presented = false;
         this.query = "";
