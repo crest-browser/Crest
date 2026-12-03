@@ -10,7 +10,9 @@ public sealed record PageLiveState(string? Url, string? PendingUrl, string Title
     bool CanGoForward, PageSecurity Security, PageFailure? Failure, PageMediaActivity Media, TabSharingPageFacts TabSharing) {
     #region Static Variables
 
-    /// A page its engine has shown nothing in yet.
+    /// A page its engine has shown nothing in yet. Internal because the generator
+    /// cannot spell a static that holds `TabSharingPageFacts`, so Swift keeps its
+    /// own `blank` in `PageLiveState+Blank.swift`.
     internal static PageLiveState Blank { get; } = new(Url: null, PendingUrl: null, Title: "", IsLoading: false, CanGoBack: false,
         CanGoForward: false, PageSecurity.None, Failure: null, PageMediaActivity.None, TabSharing: TabSharingPageFacts.None);
 

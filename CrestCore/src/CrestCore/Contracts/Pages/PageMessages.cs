@@ -149,7 +149,7 @@ public sealed record TabSharingNotByMeet(Guid PageId) : Rejection;
 public sealed record TabSharingChangePending(Guid PageId, Guid SessionId) : Rejection;
 
 /// The page is not a page this request can share: the engine no longer hosts
-/// it as a live page, or no window shows it.
+/// it as a live page, or no tab holds it.
 public sealed record TabSharingDestinationUnavailable(Guid DestinationPageId) : Rejection;
 
 /// The destination is the capture itself, or the tab it already shares.

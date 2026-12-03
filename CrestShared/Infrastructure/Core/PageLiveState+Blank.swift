@@ -1,5 +1,7 @@
 import Foundation
 
+// The core's `PageLiveState.Blank` is internal because the contract generator
+// cannot spell a static that holds `TabSharingPageFacts`, so Swift keeps this one.
 extension PageLiveState {
     // MARK: - Static Variables
 
