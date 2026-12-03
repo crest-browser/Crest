@@ -60,6 +60,9 @@ final class MobileBrowserSettingsPresentation {
         guard showsSheet || browser.shownTab?.nativeTabContent == .settings else { return }
         let opening = BrowserSettingsTarget.opening(link, in: browser.core.state)
         let fresh = MobileBrowserSettingsState()
+        // The regular layout shows `selection`, which an empty path leaves
+        // alone, so a link to Settings' default resets it first.
+        if opening == nil { state.selection = fresh.selection }
         state.path = opening.map { [$0.destination] } ?? fresh.path
         state.target = opening?.target ?? fresh.target
     }
