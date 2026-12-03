@@ -81,6 +81,11 @@ export class WindowCommandContext {
         return this.contextFor(pageId, pageId);
     }
 
+    /** Zooms the page under the pointer, including an unfocused split card. */
+    public stepPageZoom(pageId: string, zoomIn: boolean): void {
+        this.zoom.step(pageId, zoomIn, () => this.forPage(pageId));
+    }
+
     private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
         return {
             windowId: this.session.windowId,

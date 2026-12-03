@@ -324,7 +324,11 @@
                 >
                     {#each view.pinnedTabs as tab (tab.id)}
                         {#if view.gapAt(TabPlacement.pinned, null, tab.id)}
-                            <div class="pin-gap" aria-hidden="true"></div>
+                            <div
+                                class="pin-gap"
+                                aria-hidden="true"
+                                {@attach (element) => model.input.drag.measurePinGap(element)}
+                            ></div>
                         {/if}
                         {@const pageId = pagesByTab.get(tab.id) ?? null}
                         {@const loaded = view.isTabLoaded(tab.id)}
@@ -355,7 +359,11 @@
                         </div>
                     {/each}
                     {#if view.gapAt(TabPlacement.pinned, null, null)}
-                        <div class="pin-gap" aria-hidden="true"></div>
+                        <div
+                            class="pin-gap"
+                            aria-hidden="true"
+                            {@attach (element) => model.input.drag.measurePinGap(element)}
+                        ></div>
                     {/if}
                 </PinnedGrid>
             {/if}

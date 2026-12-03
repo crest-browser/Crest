@@ -22,6 +22,8 @@ import type {
     ShellLinkPull,
     ShellLoginOffer,
     ShellPasswordFilter,
+    ShellPasswordImportPreview,
+    ShellPasswordImportResult,
     ShellPasswordList,
     ShellPasswordSelection,
     ShellSavedFile,
@@ -56,6 +58,9 @@ interface HelloPayload {
     readonly defersBrowser?: boolean;
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;
+    readonly passwordFiles?: boolean;
+    readonly addresses?: boolean;
+    readonly paymentCards?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -117,10 +122,28 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** Redacted login prompts for this window. */
     private passwordManagementAvailable = false;
+    private passwordFilesAvailable = false;
+    private addressesAvailable = false;
+    private paymentCardsAvailable = false;
+
+    /** Whether the host can open the protected Payment Cards page in this window. */
+    public get supportsPaymentCards(): boolean {
+        return this.paymentCardsAvailable;
+    }
+
+    /** Whether the host can open the protected Addresses editor in this window. */
+    public get supportsAddresses(): boolean {
+        return this.addressesAvailable;
+    }
 
     /** Whether this isolated native host can open password management. */
     public get supportsPasswordManagement(): boolean {
         return this.passwordManagementAvailable;
+    }
+
+    /** Whether the native host owns verified password-file actions. */
+    public get supportsPasswordFiles(): boolean {
+        return this.passwordFilesAvailable;
     }
 
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
@@ -142,6 +165,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onHistorySwipe?: (report: ShellHistorySwipe) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
+    public onPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
     public onSidePanelsChanged?: () => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
@@ -254,6 +278,9 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
         this.passwordManagementAvailable = payload.passwordManagement === true;
+        this.passwordFilesAvailable = payload.passwordFiles === true;
+        this.addressesAvailable = payload.addresses === true;
+        this.paymentCardsAvailable = payload.paymentCards === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -296,8 +323,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Sends an encoded query to the browser-process core. */
-    public query(query: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query));
+    public query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query), signal);
     }
 
     /** The shell drains the core itself on every wake and sends the batch. */
@@ -382,9 +409,72 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return true;
     }
 
+    /** Lets the native picker and verification flow produce a redacted review for this Space. */
+    public async importPasswords(space: string, signal: AbortSignal): Promise<ShellPasswordImportPreview | null> {
+        const reply = await this.channel.callOne(ShellRequest.importPasswords, space, signal);
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.importPasswords.name);
+        return this.channel.decodeJson<ShellPasswordImportPreview>(reply.bytes);
+    }
+
+    /** Exports selected revisions or the entire selected Space through the native host. */
+    public async exportPasswords(selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.exportPasswords, [
+            selection.space,
+            JSON.stringify(selection),
+        ]);
+        if (reply.status === CoreStatus.empty) return false;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.exportPasswords.name);
+        return true;
+    }
+
+    /** Shows the account's passwords in the protected native panel. */
+    public async comparePasswordImport(review: string, account: number, signal: AbortSignal): Promise<void> {
+        const reply = await this.channel.callMany(
+            ShellRequest.comparePasswordImport,
+            [review, String(account)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.comparePasswordImport.name);
+    }
+
+    /** Applies the reviewed file's selected rows after native verification. */
+    public async commitPasswordImport(
+        review: string,
+        rows: readonly number[],
+        signal: AbortSignal,
+    ): Promise<ShellPasswordImportResult | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.commitPasswordImport,
+            [review, JSON.stringify(rows)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.commitPasswordImport.name);
+        return this.channel.decodeJson<ShellPasswordImportResult>(reply.bytes);
+    }
+
+    /** Drops the native review and any pending file operation for this document. */
+    public async cancelPasswordImport(): Promise<void> {
+        await this.channel.call(ShellRequest.cancelPasswordImport);
+    }
+
     /** Chooses a redacted offer by handle, or dismisses it. */
     public async answerLogin(choice: string | null): Promise<boolean> {
         const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Payment Cards page. The shell handles all card entry and verification. */
+    public async managePaymentCards(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.managePaymentCards);
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Addresses page without exchanging any address fields. */
+    public async manageAddresses(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.manageAddresses);
         return ReplyStatus.from(reply.status).isOk;
     }
 
@@ -1100,6 +1190,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     public deliverPageZoom(pageId: string, factor: number): void {
         this.onPageZoom?.(pageId, factor);
+    }
+
+    public deliverPageZoomStep(pageId: string, zoomIn: boolean): void {
+        this.onPageZoomStep?.(pageId, zoomIn);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */

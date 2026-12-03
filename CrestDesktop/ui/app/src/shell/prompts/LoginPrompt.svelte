@@ -32,10 +32,11 @@
     {@attach model.mount()}
 >
     <header>
-        <SymbolIcon name="key" />
+        <SymbolIcon name={model.symbol} />
         <strong>{model.offer.title}</strong>
     </header>
     <small>{model.offer.origin}</small>
+    {#if model.offer.footnote}<small>{model.offer.footnote}</small>{/if}
     <div class="choices">
         {#each model.offer.choices as choice (choice.handle)}
             <button
@@ -48,9 +49,14 @@
                 {#if choice.detail}<small>{choice.detail}</small>{/if}
             </button>
         {/each}
-        {#if model.anchored && props.prompts.offersSettings}
+        {#if model.showsPasswordSettings}
             <button type="button" class="sheet-button" onclick={() => props.prompts.openSettings()}>
                 <SymbolIcon name="key" />Passwords…
+            </button>
+        {/if}
+        {#if model.showsCardSettings}
+            <button type="button" class="sheet-button" onclick={() => props.prompts.openPaymentCards()}>
+                <SymbolIcon name={model.symbol} />{model.cardSettingsTitle}
             </button>
         {/if}
         {#if model.offer.notNow}

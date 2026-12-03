@@ -113,7 +113,8 @@ public sealed partial class BrowserContractsTests {
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
+                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
+                SettingsItem.CleansCopiedLinks
             ]),
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),

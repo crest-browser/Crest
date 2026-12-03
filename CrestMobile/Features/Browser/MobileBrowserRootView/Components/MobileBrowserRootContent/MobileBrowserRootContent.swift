@@ -370,7 +370,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     browser: browser,
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
-                    pageID: pages.activePage?.corePage.id,
                     didCommit: model.paletteDidCommit,
                     commands: mobileBrowserCommandContext.paletteRegistry,
                     isSourceAvailable: model.isPaletteSourceAvailable,

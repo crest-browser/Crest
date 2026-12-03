@@ -237,6 +237,17 @@
                         accent={candidate.settings.paint.primary}
                         interactive={live}
                         extensionPanels={model.extensionPanels}
+                        reorder={{
+                            spaceId: candidate.id,
+                            enabled:
+                                !layout.fullscreen.active &&
+                                !palette.isOpen &&
+                                !recentTabs.held &&
+                                !windowSidebar.dialog &&
+                                !windowMenus.showsMenu &&
+                                !windowQuestions.current &&
+                                !windowPeek.peek,
+                        }}
                         onFocus={(tabId, byPointer) => focus.focusCard(tabId, byPointer)}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}

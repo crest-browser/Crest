@@ -175,11 +175,6 @@ export class BrowserWindowModel implements CardHost {
         return this.projection.opening;
     }
 
-    /** Pages whose cards have asked for their first navigation. */
-    public get loading(): CardHost["loading"] {
-        return this.projection.loading;
-    }
-
     /** Whether a newly entered Space is opening its Start Page. */
     public get entering(): CardHost["entering"] {
         return this.projection.enteringSpace;

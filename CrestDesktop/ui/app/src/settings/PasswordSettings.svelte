@@ -3,6 +3,7 @@
 
     import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import PasswordFileSheets from "./PasswordFileSheets.svelte";
     import { PasswordSettingsModel } from "./PasswordSettingsModel.svelte";
 
     let { session, space }: { session: Session; space: string } = $props();
@@ -137,6 +138,16 @@
                     >
                         Copy Password
                     </button>
+                    {#if model.canShowCode}
+                        <button
+                            type="button"
+                            class="sheet-button"
+                            disabled={model.busy}
+                            onclick={() => model.perform(model.actions.showCode)}
+                        >
+                            Show Code
+                        </button>
+                    {/if}
                     {#if model.canShowNotes}
                         <button
                             type="button"
@@ -155,6 +166,16 @@
                     >
                         Delete
                     </button>
+                    {#if model.files.supported}
+                        <button
+                            type="button"
+                            class="sheet-button"
+                            disabled={!model.canExportSelection || model.busy}
+                            onclick={() => model.files.warnBeforeExport(true)}
+                        >
+                            Export…
+                        </button>
+                    {/if}
                     <select
                         aria-label="Move to Space"
                         value=""
@@ -193,6 +214,25 @@
             >
                 <SymbolIcon name="plus" size={12} />Add Password
             </button>
+            {#if model.files.supported}
+                <button
+                    type="button"
+                    class="sheet-button"
+                    disabled={!model.isEnabled || model.busy}
+                    onclick={() => void model.files.import()}
+                >
+                    <SymbolIcon name="square.and.arrow.down" size={12} />Import Passwords…
+                </button>
+                <button
+                    type="button"
+                    class="sheet-button"
+                    disabled={!model.ownedCount || model.busy}
+                    onclick={() => model.files.warnBeforeExport(false)}
+                >
+                    <SymbolIcon name="square.and.arrow.up" size={12} />Export Passwords…
+                </button>
+                <PasswordFileSheets files={model.files} />
+            {/if}
         {/if}
     </section>
 </div>

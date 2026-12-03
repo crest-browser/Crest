@@ -60,15 +60,16 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     /// Opens through the origin's default navigation path.
     internal void OpenHere(PaletteAddressTarget target, PaletteCommitContext context) {
+        if (OpenRouted(target, context, foreground: true)) return;
         if (Origin.Surface.StartsNewTab || Origin.TabId is not { } tabId) {
-            OpenNewTab(target, context);
+            OpenNewTabInSource(target, context);
             return;
         }
         var app = context.App;
         var workspaceId = context.Workspace.WorkspaceId;
-        if (Origin.PageId is { } pageId && Origin.Surface.FollowsWindow) {
+        if (Origin.Surface.FollowsWindow && app.Pages.PalettePage(Origin, workspaceId) is { } page) {
             var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
-            Navigate.Load(app.Pages, turn, pageId, (provider, internalPages) =>
+            Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
                 AddressResolution.Held(target.Address, internalPages)
                 ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
             app.PublishEngines(context.Changes.Publish);
@@ -82,6 +83,10 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     /// Uses the session's foreground path, which can reuse a Start Page.
     internal void OpenNewTab(PaletteAddressTarget target, PaletteCommitContext context) {
+        if (!OpenRouted(target, context, foreground: true)) OpenNewTabInSource(target, context);
+    }
+
+    private void OpenNewTabInSource(PaletteAddressTarget target, PaletteCommitContext context) {
         var app = context.App;
         var workspaceId = context.Workspace.WorkspaceId;
         var shown = app.Device.Opened(Origin.WindowId).Tab(Origin.SpaceId);
@@ -94,12 +99,23 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     /// Opens the address behind the currently shown tab.
     internal void OpenBackground(PaletteAddressTarget target, PaletteCommitContext context) {
+        if (OpenRouted(target, context, foreground: false)) return;
         var app = context.App;
         var tab = app.Ids.Next();
         new OpenTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tab,
             new TabContent(target.Address, View: null, Title: null), TabPlacement.Current, AfterTabId: Origin.TabId,
             Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true).Commit(app, context.Changes);
         ArmFallback(target, context, tab);
+    }
+
+    /// Sends a matching address to another Space while honoring the palette's foreground or background choice.
+    private bool OpenRouted(PaletteAddressTarget target, PaletteCommitContext context, bool foreground) {
+        var app = context.App;
+        if (app.Device.InternalLinkDestination(context.Workspace, context.Space.Id, target.Address) is not { } space) return false;
+        var tab = app.Ids.Next();
+        Device.OpenRoutedLink(app, context.Changes, context.Workspace.WorkspaceId, Origin.WindowId, space, tab, target.Address, foreground);
+        ArmFallback(target, context, tab, space);
+        return true;
     }
 
     /// Opens the address beside the origin tab.
@@ -113,9 +129,10 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     }
 
     /// Carries a validated fallback to the tab's first matching load.
-    private void ArmFallback(PaletteAddressTarget target, PaletteCommitContext context, Guid tabId) {
+    private void ArmFallback(PaletteAddressTarget target, PaletteCommitContext context, Guid tabId, Guid? spaceId = null) {
         if (Fallback(target) is { } fallback)
-            context.App.Pages.ExpectPaletteLoad(context.Workspace.WorkspaceId, Origin, tabId, fallback);
+            context.App.Pages.ExpectPaletteLoad(context.Workspace.WorkspaceId, Origin with { SpaceId = spaceId ?? Origin.SpaceId }, tabId,
+                fallback);
     }
 
     /// The fallback applies only to the exact scheme and address produced by the typed text.

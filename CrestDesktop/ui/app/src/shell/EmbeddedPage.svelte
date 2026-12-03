@@ -49,6 +49,7 @@
             class:page-frame-fullscreen={model.isFullscreen}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
+            data-allow-pinch-zoom=""
             data-fixed-viewport={fixedViewport ? "" : undefined}
             tabindex={-1}
             style:opacity={model.revealed ? 1 : 0}

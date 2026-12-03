@@ -70,15 +70,18 @@ for the enforced contracts and current exact exemptions.
 **Build Crest** runs on pull requests and pushes to `main`, and can also be
 dispatched manually. It checks source, core tests and analyzers, architecture,
 scripts, Swift formatting, native contracts, macOS and iOS builds, the desktop
-interface and the core on Windows, and the Help Center. Each change builds
-only the apps its files can affect. The macOS and iOS builds run once per change: a draft pull request
-waits until it is marked ready for review, and the push to `main` that merges
-a pull request runs only the checks, since the branch was already built. A
-direct push to `main` builds everything. Release publication calls the same
-workflow's checks for the exact source SHA and waits for them to pass, then
-builds the Mac product while signing it. Run the relevant local validation
-before opening a pull request; builds do not replace native app acceptance
-checks.
+interface and the core on Windows, and the Help Center. Pull requests and
+direct pushes build the apps their changed files can affect. The Apple builds
+wait for a pull request to be ready for review and skip the push that merges
+it. Shared checks run on every change. **Build and validation checks** reports
+the combined result of the selected jobs.
+
+Automatic Development and Nightly releases compare the source with the last
+build each platform shipped on that channel. Windows Development is opt-in
+and publishes Setup under a `windows-development-*` tag with its own notes
+and signed feed. Stable tags and manual dispatches select channels explicitly.
+Release publication validates the exact source SHA before packaging the
+selected products.
 
 Run `Scripts/audit-licenses.py` whenever a package, website dependency, copied
 source file, font, or other third-party asset changes. New runtime dependencies

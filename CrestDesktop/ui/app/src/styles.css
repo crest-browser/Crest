@@ -456,15 +456,19 @@ button {
     filter: blur(6px);
 }
 
+.page-columns:has(> .page-column > .split-address-toolbar) {
+    --split-address-toolbar-height: 48px;
+}
+
 .page-column:has(> .split-address-toolbar) {
-    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-rows: var(--split-address-toolbar-height) minmax(0, 1fr);
     container-type: inline-size;
 }
 
 .split-address-toolbar {
     position: relative;
     inset: auto;
-    height: 48px;
+    height: var(--split-address-toolbar-height);
     min-width: 0;
 }
 
@@ -1146,6 +1150,12 @@ button {
     isolation: isolate;
 }
 
+/* Site Controls can extend past the card and over its resize grip. */
+.sidebar-slot.floating:has(.site-control-panel) {
+    z-index: 6;
+    overflow: visible;
+}
+
 .sidebar-card-dressing,
 .sidebar-card-border {
     position: absolute;
@@ -1731,13 +1741,29 @@ button.settings-icon-button:hover {
 /* A part of the field that pops out as it shows another Space, the new
    Space's popping in in its place (BrowserAddressSwap): the address, the
    lock or glyph before it, and Site Controls after it. */
-.address-swap {
+.address-swap-slot {
     flex: none;
     display: grid;
     place-items: center;
 }
 
-.address-summary > .address-swap {
+.address-swap-slot:not(:has(> .address-swap)) {
+    display: none;
+}
+
+.address-swap {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+}
+
+.address-summary > .address-swap-slot {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 100%;
+    min-width: 0;
+}
+
+.address-summary .address-swap {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1798,8 +1824,13 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-.address-security {
+.address-security,
+.chrome-button.address-copy-url {
     color: var(--fg-secondary);
+}
+
+.chrome-button.address-copy-url {
+    -webkit-app-region: no-drag;
 }
 
 .site-control-trigger.open::after {
@@ -3348,12 +3379,25 @@ button.settings-icon-button:hover {
 
 .sheet-message {
     margin: 0;
-    max-height: 40vh;
-    overflow: auto;
     font: var(--crest-type-body);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--alert-secondary);
+}
+
+/* Keep the paragraphs of a choice sheet in one scroll area. */
+.sheet-messages {
+    display: grid;
+    align-content: start;
+    gap: var(--crest-space-small);
+}
+
+.sheet-message:not(:where(.sheet-messages > *)),
+.sheet-messages {
+    max-height: 40vh;
+    overflow: auto;
+    /* Fractional display scaling can round text overflow past the last line box. */
+    padding-block-end: 1px;
 }
 
 .sheet-field {
@@ -3910,7 +3954,8 @@ button.settings-icon-button:hover {
 /* The Mac insets its notice from the anchored page area. */
 .notices {
     position: absolute;
-    top: var(--crest-layout-feedback-inset);
+    /* Keep the capsule below a split's address bars, where it cannot cover their controls. */
+    top: calc(var(--split-address-toolbar-height, 0px) + var(--crest-layout-feedback-inset));
     inset-inline: var(--crest-layout-feedback-inset);
     display: grid;
     justify-items: end;
@@ -6025,7 +6070,7 @@ embed.page-frame {
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
 }
 
-.address-field.one-line .address-summary > .address-swap {
+.address-field.one-line .address-summary .address-swap {
     flex-direction: row;
     gap: 0;
 }

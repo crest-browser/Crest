@@ -394,7 +394,7 @@ public sealed class DevicePlatform {
             drawsTabColorTreatments: true,
             drawsTabStatusStyles: true,
             stylesAddressField: true,
-            offersCopyUrlButton: false,
+            offersCopyUrlButton: true,
             stylesFoldersAndGroups: true,
             changesAppIcon: false),
         sidebar: new SidebarRules(

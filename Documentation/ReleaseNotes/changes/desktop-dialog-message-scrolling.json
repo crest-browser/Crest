@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-dialog-message-scrolling",
+      "category": "fixed",
+      "message": "Download approvals and similar dialogs show one scrollbar when the message needs scrolling.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

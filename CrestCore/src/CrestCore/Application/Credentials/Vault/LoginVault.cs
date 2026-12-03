@@ -7,7 +7,7 @@ namespace CrestCore.Application;
 /// A profile-local SQLite file. Each operation unwraps the key for one
 /// transaction. An immediate transaction serializes revision checks across
 /// connections and processes.
-internal sealed class LoginVault {
+internal sealed partial class LoginVault {
     #region Static Variables
 
     internal const string FileName = "login-vault.sqlite";
@@ -123,8 +123,11 @@ internal sealed class LoginVault {
     }
 
     internal static bool Matches(LoginVaultEntry entry, LoginVaultDescriptor candidate) =>
-        entry.Descriptor is { } saved && (saved.Fills(candidate.Origin) || candidate.Sites.Any(saved.Fills))
-        && MatchesAccount(candidate.Username, saved.Account(entry.Version.Id));
+        entry.Descriptor is { } saved && (candidate.HttpAuthentication is { } authentication
+            ? saved.MatchesProtectionSpace(candidate.Origin, authentication)
+                && string.Equals(candidate.Username, saved.Username, StringComparison.Ordinal)
+            : (saved.Fills(candidate.Origin) || candidate.Sites.Any(saved.Fills))
+                && MatchesAccount(candidate.Username, saved.Account(entry.Version.Id)));
 
     private static bool MatchesAccount(string username, CredentialRecord record) =>
         username.Length > 0 && CredentialRecord.Matching(username, [record]) is not null;
@@ -165,13 +168,14 @@ internal sealed class LoginVault {
                 var edited = edit(descriptor, previous);
                 if (!edited.IsValid) return LoginVaultStatus.BadRecord;
                 CredentialOrigin[] sites = [edited.Origin, .. edited.Sites];
-                if (MatchesAccount(edited.Username, descriptor.Account(expected.Id)))
+                if (edited.HttpAuthentication is null && MatchesAccount(edited.Username, descriptor.Account(expected.Id)))
                     sites = [.. sites.Where(site => !descriptor.Fills(site))];
-                if (edited.Username.Length > 0 && sites.Length > 0) {
+                if ((edited.HttpAuthentication is not null || edited.Username.Length > 0) && sites.Length > 0) {
                     bool match = false;
                     var status = Visit(database, cipher, owners, entry => !(match = entry.Version.Id != expected.Id
-                        && entry.Descriptor is { } saved && sites.Any(saved.Fills)
-                        && MatchesAccount(edited.Username, saved.Account(entry.Version.Id))), default);
+                        && entry.Descriptor is { } saved && (edited.HttpAuthentication is not null
+                            ? Matches(entry, edited)
+                            : sites.Any(saved.Fills) && MatchesAccount(edited.Username, saved.Account(entry.Version.Id)))), default);
                     if (status != LoginVaultStatus.Success) return status;
                     if (match) return LoginVaultStatus.StaleRevision;
                 }

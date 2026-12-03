@@ -34,11 +34,21 @@ struct LoginFillRevision {
 using LoginFillSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
     int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
+    const uint8_t*, int64_t, int32_t);
+
+using LoginFillWithRevisionSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
+    int32_t, const uint8_t*, size_t, const int32_t*, size_t, const uint8_t*,
     const uint8_t*, int64_t);
 
 using GeneratedPasswordSink = crest_status_t(CREST_CALL*)(void*, const uint8_t*, size_t);
+using AddressFillSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t);
 
 using LoginRecordSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
+    const uint8_t*, size_t, const uint8_t*, size_t, int32_t);
+using LegacyLoginRecordSink = crest_status_t(CREST_CALL*)(
     void*, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t,
     const uint8_t*, size_t, const uint8_t*, size_t);
 
@@ -74,6 +84,14 @@ class CoreLibrary {
   uint64_t OpenLogin(uint64_t app,
                      const engine::Guid& window,
                      const base::FilePath& profile);
+  using HttpAuthSink = crest_status_t(CREST_CALL*)(
+      void*, const uint8_t*, size_t, const uint8_t*, size_t);
+  bool HasHttpAuthentication() const;
+  std::optional<std::string> BeginHttpAuthentication(uint64_t login, const engine::Bytes& challenge,
+                                                     void* target, HttpAuthSink receive);
+  void SubmitHttpAuthentication(uint64_t login, const engine::Guid& page,
+                                std::string_view username, std::string_view password);
+  void FinishHttpAuthentication(uint64_t login, const engine::Guid& page, bool succeeded);
   CoreReply ReportLogin(uint64_t login,
                         const engine::Bytes& context,
                         std::string_view body);
@@ -81,7 +99,23 @@ class CoreLibrary {
                             const engine::Bytes& context,
                             const engine::Guid& choice,
                             void* sink_context,
-                            LoginFillSink sink);
+                            LoginFillSink sink,
+                            AddressFillSink address_sink,
+                            bool card_verified);
+  bool HasCards() const;
+  crest_status_t ListCards(uint64_t login, std::string_view search,
+                           void* target, GeneratedPasswordSink receive);
+  crest_status_t ReadCard(uint64_t login, const engine::Guid& id, int64_t revision,
+                          void* target, GeneratedPasswordSink receive);
+  crest_status_t CardDetails(uint64_t login, std::string_view number,
+                             void* target, GeneratedPasswordSink receive);
+  crest_status_t SaveCard(uint64_t login, int64_t revision, std::string_view record);
+  crest_status_t DeleteCard(uint64_t login, const engine::Guid& id, int64_t revision);
+  bool HasAddresses() const;
+  crest_status_t ListAddresses(uint64_t login, std::string_view search,
+                               void* target, GeneratedPasswordSink receive);
+  crest_status_t SaveAddress(uint64_t login, int64_t revision, std::string_view record);
+  crest_status_t DeleteAddress(uint64_t login, const engine::Guid& id, int64_t revision);
   void ConfirmLoginFill(uint64_t login,
                         const engine::Bytes& context,
                         const LoginFillRevision& version);
@@ -93,11 +127,30 @@ class CoreLibrary {
   CoreReply ListLogins(uint64_t login, const engine::Guid& space, std::string_view filter);
   crest_status_t GeneratePassword(uint64_t login, void* target, GeneratedPasswordSink sink);
   crest_status_t ReadLogin(uint64_t login, std::string_view selection, void* target, LoginRecordSink sink);
+  using LoginCodeSink = crest_status_t(CREST_CALL*)(
+      void*, const uint8_t*, size_t, const uint8_t*, size_t, int32_t);
+  bool HasLoginCodes() const;
+  crest_status_t ReadLoginCode(uint64_t login, std::string_view selection,
+                               std::optional<std::string_view> preview,
+                               void* target, LoginCodeSink sink);
   crest_status_t SaveLogin(uint64_t login, std::string_view selection,
                            std::string_view site, std::string_view username, std::string_view password,
-                           std::string_view notes, std::string_view additional_sites);
+                           std::string_view notes, std::string_view additional_sites,
+                           std::optional<std::string_view> code);
   crest_status_t RemoveLogins(uint64_t login, std::string_view selection);
   crest_status_t MoveLogins(uint64_t login, std::string_view selection);
+  bool HasLoginFiles() const;
+  CoreReply LoginFileSpace(uint64_t login, const engine::Guid& space, bool importing);
+  crest_status_t ExportLogins(uint64_t login, const engine::Guid& space, const engine::Guid& profile,
+                             std::string_view selection, void* target, GeneratedPasswordSink sink);
+  CoreReply PreviewLoginImport(uint64_t login, const engine::Guid& space,
+                              const engine::Guid& profile, std::string_view contents);
+  using ImportPasswordSink = crest_status_t(CREST_CALL*)(
+      void*, int32_t, int32_t, const uint8_t*, size_t);
+  crest_status_t CompareLoginImport(uint64_t login, const engine::Guid& review,
+                                   int account_row, void* target, ImportPasswordSink sink);
+  CoreReply CommitLoginImport(uint64_t login, const engine::Guid& review, std::string_view rows);
+  void CancelLoginImport(uint64_t login);
   CoreReply Drain(uint64_t app);
   crest_status_t EndTurn(uint64_t app);
   crest_status_t SetWake(uint64_t app, crest_wake_t wake, void* context);
@@ -143,12 +196,38 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* bridge_source_)(const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_open_)(
       uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
+  decltype(login_open_) login_open_with_cards_ = nullptr;
+  decltype(login_open_) login_open_with_http_auth_ = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_cards_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink,
+      AddressFillSink, int32_t) = nullptr;
+  crest_status_t(CREST_CALL* card_list_)(
+      uint64_t, const uint8_t*, size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* card_read_)(
+      uint64_t, const uint8_t*, int64_t, void*, GeneratedPasswordSink) = nullptr;
+  decltype(card_list_) card_details_ = nullptr;
+  crest_status_t(CREST_CALL* card_save_)(uint64_t, int64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* card_delete_)(uint64_t, const uint8_t*, int64_t) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_begin_)(
+      uint64_t, const uint8_t*, size_t, crest_buffer_t*, void*, HttpAuthSink) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_submit_)(
+      uint64_t, const uint8_t*, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* http_auth_finish_)(uint64_t, const uint8_t*, int32_t) = nullptr;
+  decltype(login_open_) login_open_with_addresses_ = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_addresses_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink, AddressFillSink) = nullptr;
+  crest_status_t(CREST_CALL* address_list_)(
+      uint64_t, const uint8_t*, size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* address_save_)(uint64_t, int64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* address_delete_)(uint64_t, const uint8_t*, int64_t) = nullptr;
   crest_status_t(CREST_CALL* login_report_)(uint64_t, const uint8_t*, size_t,
                                            const uint8_t*, size_t,
                                            crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_choose_)(uint64_t, const uint8_t*, size_t,
                                            const uint8_t*, void*,
                                            LoginFillSink) = nullptr;
+  crest_status_t(CREST_CALL* login_choose_with_revision_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillWithRevisionSink) = nullptr;
   crest_status_t(CREST_CALL* login_confirm_fill_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, const uint8_t*, int64_t) = nullptr;
   crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
@@ -159,12 +238,31 @@ class CoreLibrary {
       uint64_t, const uint8_t*, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t(CREST_CALL* login_generate_)(uint64_t, void*, GeneratedPasswordSink) = nullptr;
   crest_status_t(CREST_CALL* login_read_)(
+      uint64_t, const uint8_t*, size_t, void*, LegacyLoginRecordSink) = nullptr;
+  crest_status_t(CREST_CALL* login_read_with_capabilities_)(
       uint64_t, const uint8_t*, size_t, void*, LoginRecordSink) = nullptr;
   crest_status_t(CREST_CALL* login_save_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
       size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_save_code_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
+      size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*,
+      size_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_read_code_)(
+      uint64_t, const uint8_t*, size_t, const uint8_t*, size_t,
+      void*, LoginCodeSink) = nullptr;
   crest_status_t(CREST_CALL* login_remove_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_move_)(uint64_t, const uint8_t*, size_t) = nullptr;
+  crest_status_t(CREST_CALL* login_file_space_)(uint64_t, const uint8_t*, int, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_export_)(uint64_t, const uint8_t*, const uint8_t*, const uint8_t*,
+                                           size_t, void*, GeneratedPasswordSink) = nullptr;
+  crest_status_t(CREST_CALL* login_import_preview_)(uint64_t, const uint8_t*, const uint8_t*,
+                                                   const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_import_commit_)(uint64_t, const uint8_t*, const uint8_t*,
+                                                  size_t, crest_buffer_t*) = nullptr;
+  void(CREST_CALL* login_import_cancel_)(uint64_t) = nullptr;
+  crest_status_t(CREST_CALL* login_import_compare_)(
+      uint64_t, const uint8_t*, int32_t, void*, ImportPasswordSink) = nullptr;
 };
 
 }  // namespace crest

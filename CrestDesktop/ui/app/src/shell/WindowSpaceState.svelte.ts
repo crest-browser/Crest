@@ -126,9 +126,6 @@ export class WindowSpaceState {
     /** The Space whose Start Page is opening on entry. */
     public readonly enteringSpace: { current: string | null } = { current: null };
 
-    /** The pages whose cards are asking for their first navigation. */
-    public readonly loading = new Set<string>();
-
     /** Split widths and interaction for this window. */
     public readonly splitColumns: WindowSplitColumns;
 

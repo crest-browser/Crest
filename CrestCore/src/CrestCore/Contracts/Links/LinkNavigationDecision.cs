@@ -1,6 +1,6 @@
 namespace CrestCore.Contracts;
 
-/// Where a link activation goes: in place, into Peek, or into a new tab. A
+/// Where a link activation goes: in place, into Peek, into a new tab, or to a routed Space. A
 /// decision is spelled as its `Name`. Engines keep ownership of request
 /// security, downloads, form submissions and rendering. A decision travels
 /// as its index in `All`, so `All` is append-only.
@@ -13,9 +13,11 @@ public sealed class LinkNavigationDecision {
         stagesLink: true);
     public static readonly LinkNavigationDecision BackgroundTab = new(name: "backgroundTab", opensTab: true);
     public static readonly LinkNavigationDecision ForegroundTab = new(name: "foregroundTab", opensTab: true, selectsTab: true);
+    public static readonly LinkNavigationDecision RouteToSpace = new(name: "routeToSpace", selectsTab: true, routesToSpace: true);
+    public static readonly LinkNavigationDecision RouteToBackgroundSpace = new(name: "routeToBackgroundSpace", routesToSpace: true);
 
     public static IReadOnlyList<LinkNavigationDecision> All { get; } =
-        [Navigate, PeekModifier, PeekSavedSite, BackgroundTab, ForegroundTab];
+        [Navigate, PeekModifier, PeekSavedSite, BackgroundTab, ForegroundTab, RouteToSpace, RouteToBackgroundSpace];
 
     #endregion
 
@@ -36,6 +38,9 @@ public sealed class LinkNavigationDecision {
     /// The new tab is selected when it opens.
     public bool SelectsTab { get; }
 
+    /// The core opens the address in the Space selected by an internal link rule.
+    public bool RoutesToSpace { get; }
+
     /// The link's request is staged before it leaves the page, so the Peek it
     /// opens keeps its initiator's referrer, as a site's own redirect for its
     /// outbound links can require.
@@ -46,13 +51,14 @@ public sealed class LinkNavigationDecision {
     #region Constructors
 
     private LinkNavigationDecision(string name, bool opensPeek = false, bool protectsSavedSite = false, bool opensTab = false,
-        bool selectsTab = false, bool stagesLink = false) {
+        bool selectsTab = false, bool stagesLink = false, bool routesToSpace = false) {
         Name = name;
         OpensPeek = opensPeek;
         ProtectsSavedSite = protectsSavedSite;
         OpensTab = opensTab;
         SelectsTab = selectsTab;
         StagesLink = stagesLink;
+        RoutesToSpace = routesToSpace;
     }
 
     #endregion

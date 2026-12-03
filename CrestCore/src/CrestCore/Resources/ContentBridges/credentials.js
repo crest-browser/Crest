@@ -442,10 +442,41 @@
       return allowsVisibleLogin() && !hasVisiblePasswordField();
     },
 
+    // The host addresses the active document and the core selects one section
+    // from this reading. Recheck its controls before disclosing each value.
+    fillVisibleAddress(formID, readingID, focusedIndex, entries) {
+      if (!allowsVisibleLogin() || offeredForm !== formID || trackedField?.readingID !== readingID) return false;
+      const original = readings.get(readingID)?.fields;
+      const currentField = (index) => {
+        const input = inputAt(formID, readingID, index);
+        if (!input || !isReadable(input) || isPassword(input) || !isVisible(input)
+            || !input.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null;
+        const current = describe(input, index);
+        const previous = original?.[index];
+        if (!previous || !["type", "autocomplete", "name", "id", "label", "placeholder", "maxLength", "inputMode"]
+            .every((key) => current[key] === previous[key])) return null;
+        if (JSON.stringify(current.options) !== JSON.stringify(previous.options)) return null;
+        return input;
+      };
+      const focused = currentField(focusedIndex);
+      if (!focused || focused !== trackedField.input.deref() || focused.getRootNode().activeElement !== focused) return false;
+      const targets = entries.map(({ field, value }) => ({ field, value, input: currentField(field) }));
+      if (!targets.length || targets.some(({ input }) => !input)) return false;
+      for (const { field, input, value } of targets) {
+        if (currentField(focusedIndex) !== focused || focused.getRootNode().activeElement !== focused
+            || currentField(field) !== input) return false;
+        setInputValue(input, value);
+        enteredValues.delete(input);
+      }
+      heldForm = null;
+      offeredForm = null;
+      return true;
+    },
+
     // A desktop login offer names the exact reading of the visible sign-in
     // form. The native host addresses this document, and only the bridge can
     // still resolve these fields after the person chooses an account.
-    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password, generatedFields = []) {
+    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password, fieldIndices = [], fillsCode = false) {
       if (!allowsVisibleLogin() || offeredForm !== formID) return false;
       const visibleInput = (index) => {
         const input = inputAt(formID, readingID, index);
@@ -462,7 +493,29 @@
       };
       const focused = trackedField?.input.deref();
       if (!focused || !isVisible(focused) || trackedField.readingID !== readingID) return false;
-      if (generatedFields.length) {
+      if (fillsCode) {
+        if (focused.getRootNode().activeElement !== focused) return false;
+        const original = readings.get(readingID)?.fields;
+        const codeField = (index) => {
+          const input = visibleInput(index);
+          if (!input) return null;
+          const current = describe(input, index);
+          return ["type", "autocomplete", "name", "id", "label", "placeholder", "maxLength", "inputMode"]
+            .every((property) => current[property] === original?.[index]?.[property]) ? input : null;
+        };
+        const targets = fieldIndices.map(codeField);
+        if (targets.some((target) => !target) || !targets.includes(focused)) return false;
+        for (let position = 0; position < targets.length; position++) {
+          const target = targets[position];
+          if (codeField(fieldIndices[position]) !== target) return false;
+          setInputValue(target, targets.length === 1 ? password : password[position]);
+          enteredValues.delete(target);
+        }
+        heldForm = null;
+        offeredForm = null;
+        return true;
+      }
+      if (fieldIndices.length) {
         const original = readings.get(readingID)?.fields;
         const generatedField = (index) => {
           const input = visiblePassword(index);
@@ -471,11 +524,11 @@
           return ["type", "autocomplete", "name", "id", "label", "placeholder", "minLength", "maxLength", "passwordRules"]
             .every((property) => current[property] === original?.[index]?.[property]) ? input : null;
         };
-        const targets = generatedFields.map(generatedField);
+        const targets = fieldIndices.map(generatedField);
         if (targets.some((target) => !target) || !targets.includes(focused)) return false;
         for (let position = 0; position < targets.length; position++) {
           const target = targets[position];
-          if (generatedField(generatedFields[position]) !== target) return false;
+          if (generatedField(fieldIndices[position]) !== target) return false;
           setInputValue(target, password);
           enteredValues.set(target, password);
         }

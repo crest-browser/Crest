@@ -137,7 +137,7 @@
   },
   "third_party/blink/renderer/core/frame/local_dom_window.cc": {
     "before": "b32ec09d8b41da2330c052aeeea602d04d1cf17c7f81b9a63e0593d1fecb1cee",
-    "after": "e6813fd30b0a71e4edbd91467a2a2733bf54b52ddd03603ae856d578e1f2a0ad"
+    "after": "434cfc6c49d738cb653f5b78384b012eb856a11c79f6a10989080c6de5f7d974"
   },
   "third_party/blink/renderer/core/loader/empty_clients.cc": {
     "before": "3b30b66e0f060d1d5a380cae0c74d939abf2879d0c57033d0f2acfbcd694584f",
@@ -157,7 +157,7 @@
   },
   "content/renderer/render_frame_impl.cc": {
     "before": "776e592b151fadc5e9191d7fa671507700a95b4076c5230287b6368a558167c7",
-    "after": "ee8ca7c7d2298e07d4e03abc699c1e7e77dd089147125a9cd6c78f210202ddb2"
+    "after": "eca27452dda615a2ad75221a8e8898fdb49f53f944652a87b7d00962aecca58f"
   },
   "content/public/browser/page_navigator.h": {
     "before": "072e4f26554a3f4021ef8149820fb11222a890c3586c5fd489995e911bb1fb6a",

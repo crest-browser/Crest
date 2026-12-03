@@ -16,7 +16,7 @@ public static unsafe partial class Exports {
 
     private delegate int ReceiveHostedLogin(byte* form, nuint formLength, int reading, int userIndex, byte* user, nuint userLength,
         int passwordIndex, byte* password, nuint passwordLength, int* generated, nuint generatedCount, byte* id, byte* owner,
-        long revision);
+        long revision, int fillsCode);
 
     #endregion
 
@@ -31,7 +31,23 @@ public static unsafe partial class Exports {
 
     /// Opens the host's per-window session. The host supplies an isolated profile root.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v1", CallConvs = [typeof(CallConvCdecl)])]
-    public static int HostLoginOpen(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) {
+    public static int HostLoginOpen(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>
+        OpenHostedLogin(app, window, root, rootLength, handle, addresses: false, cards: false);
+
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v2", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginOpenWithAddresses(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>
+        OpenHostedLogin(app, window, root, rootLength, handle, addresses: true, cards: false);
+
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v3", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginOpenWithCards(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>
+        OpenHostedLogin(app, window, root, rootLength, handle, addresses: true, cards: true);
+
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v4", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginOpenWithHttpAuthentication(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>
+        OpenHostedLogin(app, window, root, rootLength, handle, addresses: true, cards: true);
+
+    private static int OpenHostedLogin(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle,
+        bool addresses, bool cards) {
         if (handle == null) return CoreStatus.InvalidArgument;
         *handle = 0;
         if (!OperatingSystem.IsWindows() || window == null || root == null || rootLength is 0 or > 4096)
@@ -42,7 +58,8 @@ public static unsafe partial class Exports {
             var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
             if (windowId == Guid.Empty || !Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
             var sessions = crest.OpenHostedLogins(windowId, path);
-            var windowSession = new HostedLoginWindow(windowId, sessions.Page, sessions.Management);
+            var windowSession = new HostedLoginWindow(windowId, sessions.Page, sessions.Management,
+                addresses ? sessions.Addresses : null, cards ? sessions.Cards : null, sessions.HttpAuthentication);
             ulong key = checked((ulong)Interlocked.Increment(ref nextHandle));
             if (!LoginWindows.TryAdd(key, (app, windowSession))) {
                 windowSession.Dispose();
@@ -96,7 +113,7 @@ public static unsafe partial class Exports {
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, int> sink) {
         if (sink == null) return CoreStatus.InvalidArgument;
         return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
-            passwordIndex, password, passwordLength, generated, generatedCount, _, _, _) => sink(sinkContext, form, formLength,
+            passwordIndex, password, passwordLength, generated, generatedCount, _, _, _, fillsCode) => fillsCode != 0 ? CoreStatus.Empty : sink(sinkContext, form, formLength,
                 reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount));
     }
 
@@ -106,12 +123,59 @@ public static unsafe partial class Exports {
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int> sink) {
         if (sink == null) return CoreStatus.InvalidArgument;
         return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
-            passwordIndex, password, passwordLength, generated, generatedCount, id, owner, revision) => sink(sinkContext, form,
+            passwordIndex, password, passwordLength, generated, generatedCount, id, owner, revision, fillsCode) => fillsCode != 0 ? CoreStatus.Empty : sink(sinkContext, form,
                 formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, generated, generatedCount,
                 id, owner, revision));
     }
 
-    private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink) {
+    /// Delivers one-time codes through the same native-only field sink as logins.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v4", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChooseWithCodes(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int, int> sink) {
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
+            passwordIndex, password, passwordLength, fields, fieldsCount, id, owner, revision, fillsCode) => sink(sinkContext, form,
+                formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, fields, fieldsCount,
+                id, owner, revision, fillsCode));
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v5", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChooseWithAddresses(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int, int> sink,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int> addressSink) =>
+        ChooseHostedAutofill(handle, context, length, choice, sinkContext, sink, addressSink, cardVerified: false);
+
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_login_choose_v6", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostLoginChooseWithCards(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int, int> sink,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int> autofillSink, int cardVerified) =>
+        ChooseHostedAutofill(handle, context, length, choice, sinkContext, sink, autofillSink, cardVerified == 1);
+
+    private static int ChooseHostedAutofill(ulong handle, byte* context, nuint length, byte* choice, nint sinkContext,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int, byte*, nuint, int*, nuint, byte*, byte*, long, int, int> sink,
+        delegate* unmanaged[Cdecl]<nint, byte*, nuint, int, int, byte*, nuint, int> addressSink, bool cardVerified) {
+        if (sink == null || addressSink == null) return CoreStatus.InvalidArgument;
+        return ChooseHostedLogin(handle, context, length, choice, (form, formLength, reading, userIndex, user, userLength,
+            passwordIndex, password, passwordLength, fields, count, id, owner, revision, fillsCode) => sink(sinkContext, form,
+                formLength, reading, userIndex, user, userLength, passwordIndex, password, passwordLength, fields, count,
+                id, owner, revision, fillsCode), DeliverAddress, cardVerified);
+
+        LoginVaultStatus DeliverAddress(LoginFormTarget target, int focused, IReadOnlyList<AutofillValue> values) {
+            byte[] form = Encoding.UTF8.GetBytes(target.FormId);
+            byte[] plan = JsonSerializer.SerializeToUtf8Bytes(values, HostedAddressJson.Default.IReadOnlyListAutofillValue);
+            try {
+                fixed (byte* formBytes = form, planBytes = plan) {
+                    return addressSink(sinkContext, formBytes, (nuint)form.Length, target.ReadingId, focused, planBytes,
+                        (nuint)plan.Length) == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
+                }
+            } finally {
+                CryptographicOperations.ZeroMemory(plan);
+            }
+        }
+    }
+
+    private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink,
+        AddressFillSink? addressSink = null, bool cardVerified = false) {
         if (choice == null) return CoreStatus.InvalidArgument;
         if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
         try {
@@ -121,7 +185,7 @@ public static unsafe partial class Exports {
                 byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
                 byte[] account = Encoding.UTF8.GetBytes(username);
                 try {
-                    var generated = fields.GeneratedFields?.ToArray() ?? [];
+                    var fieldIndices = (fields.CodeFields?.Fields ?? fields.GeneratedFields)?.ToArray() ?? [];
                     byte* id = stackalloc byte[16];
                     byte* owner = stackalloc byte[16];
                     if (revision is not null) {
@@ -129,16 +193,16 @@ public static unsafe partial class Exports {
                         revision.Owner.TryWriteBytes(new Span<byte>(owner, 16), bigEndian: true, out int _);
                     }
                     fixed (byte* form = formId, user = account, password = secret)
-                    fixed (int* newPasswords = generated) {
+                    fixed (int* indices = fieldIndices) {
                         int delivered = sink(form, (nuint)formId.Length, target.ReadingId, fields.Username ?? -1, user,
-                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, newPasswords, (nuint)generated.Length,
-                            revision is null ? null : id, revision is null ? null : owner, revision?.Revision ?? 0);
+                            (nuint)account.Length, fields.Password, password, (nuint)secret.Length, indices, (nuint)fieldIndices.Length,
+                            revision is null ? null : id, revision is null ? null : owner, revision?.Revision ?? 0, fields.CodeFields is not null ? 1 : 0);
                         return delivered == CoreStatus.Ok ? LoginVaultStatus.Success : LoginVaultStatus.StaleRevision;
                     }
                 } finally {
                     CryptographicOperations.ZeroMemory(account);
                 }
-            });
+            }, addressSink, cardVerified);
             return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
         } catch (WireFormatException) {
             return CoreStatus.InvalidMessage;

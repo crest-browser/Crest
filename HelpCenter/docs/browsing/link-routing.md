@@ -1,6 +1,6 @@
 ---
 title: Route links to the right Space
-description: Build URL rules that send external links to a chosen Crest Space.
+description: Build URL rules that send matching links to a chosen Crest Space.
 slug: /link-routing
 keywords: [link routing, URL rules, external links, Space]
 ---
@@ -16,6 +16,7 @@ Link Routing sends matching links opened from other apps to a specific Space bef
 3. Enter a URL pattern.
 4. Choose **Contains** or **Is Exactly**.
 5. Choose the destination Space.
+6. Turn on **Include internal links** to also route links opened from the command palette and links clicked in Chromium pages.
 
 Routes are evaluated from top to bottom. Reorder them when a narrow rule should win before a broad one.
 

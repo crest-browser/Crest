@@ -28,6 +28,7 @@
         passive = false,
         focused = true,
         transition,
+        fixedViewport = false,
         menus,
         commands,
         showsFailure = false,
@@ -45,6 +46,8 @@
         focused?: boolean;
         /** How the card moves into a new place: the row's choice, or the window chrome's. */
         transition?: Timing;
+        /** Sizes the guest from its layout box even while the card moves. */
+        fixedViewport?: boolean;
         menus?: CoreMenuPresenter;
         commands?: WindowCommandContext;
         showsFailure?: boolean;
@@ -109,9 +112,15 @@
     {/each}
 {/snippet}
 
-{#snippet embedded(fixedViewport?: boolean)}
+{#snippet embedded(previewViewport = false)}
     {#if pageId || !developerFailure}
-        <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} {fixedViewport} />
+        <EmbeddedPage
+            {session}
+            {pageId}
+            passive={passive || !focused}
+            asleep={!!model.still}
+            fixedViewport={fixedViewport || previewViewport}
+        />
     {/if}
 {/snippet}
 
