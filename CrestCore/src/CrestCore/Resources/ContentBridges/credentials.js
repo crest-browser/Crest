@@ -209,10 +209,15 @@
     return element;
   };
 
+  // The name of an HTML element, of this document or of a frame's, whose
+  // elements aren't instances of this document's own classes; null for
+  // any other node.
+  const htmlNameOf = (node) => node?.namespaceURI === "http://www.w3.org/1999/xhtml" ? node.localName : null;
+
   // The document a frame element shows, when it is of this document's own
   // site, which this world can read; null for any other.
   const sameSiteDocumentOf = (frame) => {
-    if (!(frame instanceof HTMLIFrameElement || frame instanceof HTMLFrameElement)) return null;
+    if (!["iframe", "frame"].includes(htmlNameOf(frame))) return null;
     try { return frame.contentDocument; } catch (_) { return null; }
   };
 
@@ -704,9 +709,11 @@
             if (node.shadowRoot) roots.push(node.shadowRoot);
             const inner = sameSiteDocumentOf(node);
             if (inner && !documents.includes(inner)) documents.push(inner);
-            if (node instanceof HTMLSelectElement) {
+            const name = htmlNameOf(node);
+            if (name === "select") {
               if (Array.from(node.options).some((option) => holdsAny(option.text, values))) return true;
-            } else if (isControl(node) && node.type !== "hidden" && holdsAny(node.value, values)) {
+            } else if ((name === "input" || name === "textarea") && node.type !== "hidden"
+              && holdsAny(node.value, values)) {
               return true;
             }
           }
