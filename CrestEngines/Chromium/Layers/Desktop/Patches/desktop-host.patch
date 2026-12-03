@@ -36,6 +36,13 @@
 # intersection: the report would be a bad message outside any message
 # dispatch, which ends the browser. Chromium itself lets such a page go
 # without an embedder.
+#
+# A desktop capture reports its lifecycle to the shared tab-capture registry,
+# as the Mac's does, so a tab a page shares reaches the core's tab sharing
+# from the desktop shell too: the surface it confirmed, a source change
+# starting or being rejected, and the capture ending. A tab capture shows
+# Crest's own bars instead of Chromium's notification, which needs the Views
+# browser frame Crest has no use for.
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
@@ -275,7 +282,13 @@
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "chrome/browser/ui/crest/crest_request_filter.h"
  #endif
-@@ -1340,3 +1343,26 @@
+@@ -1336,8 +1339,31 @@
+               "#SandboxExternalProtocolBlocked");
+         }
+       }
++    }
++  }
++
 +#if BUILDFLAG(IS_WIN)
 +  if (crest::IsEnabled()) {
 +    // A page must supply activation in addition to passing the sandbox
@@ -292,16 +305,15 @@
 +            url.GetScheme(), initiating_origin ? &*initiating_origin : nullptr,
 +            profile) == ExternalProtocolHandler::BLOCK) {
 +      return;
-+    }
+     }
 +    crest::DesktopHost::Get().RequestExternalApplication(
 +        web_contents, url, initiating_origin, std::move(initiator_document));
 +    return;
-+  }
+   }
 +#endif
-+
+ 
    bool is_allowlisted = false;
    PolicyBlocklistService* service =
-       ChromePolicyBlocklistServiceFactory::GetForProfile(
 @@ -3135,7 +3161,7 @@
  
    std::string process_type =
@@ -329,6 +341,24 @@
    // A Crest page's requests pass its content filter first.
    crest::FilterRequests(frame, type, isolation_info, factory_builder);
  #endif
+@@ -9563,7 +9589,7 @@
+     const std::string& label,
+     content::ContentBrowserClient::MediaStreamCaptureLifecycleEvent event,
+     const std::optional<std::string>& requested_media_id) {
+-#if BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+   if (!crest::IsEnabled()) {
+     return;
+   }
+@@ -9588,7 +9614,7 @@
+   (void)label;
+   (void)event;
+   (void)requested_media_id;
+-#endif  // BUILDFLAG(IS_MAC)
++#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+ }
+ 
+ bool ChromeContentBrowserClient::ShouldEnableBtm(
 --- a/chrome/renderer/chrome_content_renderer_client.cc
 +++ b/chrome/renderer/chrome_content_renderer_client.cc
 @@ -997,8 +997,13 @@
@@ -805,23 +835,67 @@
  #if BUILDFLAG(IS_DESKTOP_ANDROID)
 --- a/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
 +++ b/chrome/browser/media/webrtc/desktop_capture_devices_util.cc
-@@ -46,6 +46,7 @@
- 
+@@ -47,6 +47,10 @@
  #if BUILDFLAG(IS_WIN)
  #include "chrome/browser/media/webrtc/desktop_capture_devices_util_win.h"
-+#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
  #endif  // BUILDFLAG(IS_WIN)
++
++#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
++#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
  
  #if BUILDFLAG(IS_MAC)
-@@ -373,7 +374,7 @@
+ #include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
+@@ -377,7 +381,7 @@
          web_contents, media_id, app_preferred_current_tab);
    }
  #else
 -#if BUILDFLAG(IS_MAC)
-+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
    // Crest shows a shared tab in its own bars, in the shared tab and in the
    // page that captures it.
    if (display_notification && crest::IsEnabled() &&
+@@ -389,7 +393,7 @@
+         url::Origin::Create(security_origin));
+     display_notification = false;
+   }
+-#endif  // BUILDFLAG(IS_MAC)
++#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+   // If required, register to display the notification for stream capture.
+   if (display_notification) {
+     if (media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
+--- a/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
++++ b/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
+@@ -56,9 +56,9 @@
+ #include "chrome/browser/chromeos/policy/dlp/dlp_content_manager.h"
+ #endif
+ 
+-#if BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+ #include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
+-#endif  // BUILDFLAG(IS_MAC)
++#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+ 
+ #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+ #include "chrome/browser/enterprise/data_protection/data_protection_features.h"
+@@ -352,7 +352,7 @@
+                                  screen_capture_ids);
+     }
+ 
+-#if BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+     if (crest::IsEnabled()) {
+       const bool is_tab_capture =
+           screen_capture_ids.size() == 1 &&
+@@ -360,7 +360,7 @@
+               content::DesktopMediaID::TYPE_WEB_CONTENTS;
+       crest::TabSharingCaptureSurfaceStarted(label, is_tab_capture);
+     }
+-#endif  // BUILDFLAG(IS_MAC)
++#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+ 
+     return window_id;
+   }
 --- a/components/performance_manager/freezing/freezer.cc
 +++ b/components/performance_manager/freezing/freezer.cc
 @@ -12,7 +12,7 @@

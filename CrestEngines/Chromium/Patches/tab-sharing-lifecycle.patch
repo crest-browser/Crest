@@ -5,9 +5,10 @@
 # tell that a live session belongs to the document that created it, and can
 # refuse a source change for a page that no longer owns one. It adds
 # `OnCaptureStarted` to `MediaStreamUI` and `OnMediaStreamCaptureLifecycleEvent`
-# to `ContentBrowserClient`. Today `ChromeContentBrowserClient` forwards these
-# events on the Mac only (`BUILDFLAG(IS_MAC)`), while the capture registry
-# lives in the shared overlay.
+# to `ContentBrowserClient`. `ChromeContentBrowserClient` forwards these events
+# on the Mac (`BUILDFLAG(IS_MAC)`); the desktop shell's `desktop-host.patch`
+# widens that forward, and the capture's own surface report, to Windows and
+# Linux, while the capture registry lives in the shared overlay.
 
 --- a/content/public/browser/content_browser_client.h
 +++ b/content/public/browser/content_browser_client.h
