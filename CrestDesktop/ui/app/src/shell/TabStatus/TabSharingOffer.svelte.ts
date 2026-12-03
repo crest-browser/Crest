@@ -63,16 +63,15 @@ export class TabSharingOffer {
         const options = this.options();
         if (!pageId || !options?.capturingPageId || !options.sessionId || !options.destinations.includes(pageId))
             return;
-        void this.session.core
-            .sendQuietly(
-                SwitchSharedTab({
-                    capturingPageId: options.capturingPageId,
-                    sessionId: options.sessionId,
-                    revision: options.revision,
-                    destinationPageId: pageId,
-                    windowId: this.session.windowId,
-                }),
-            );
+        void this.session.core.sendQuietly(
+            SwitchSharedTab({
+                capturingPageId: options.capturingPageId,
+                sessionId: options.sessionId,
+                revision: options.revision,
+                destinationPageId: pageId,
+                windowId: this.session.windowId,
+            }),
+        );
     }
 
     // #endregion
