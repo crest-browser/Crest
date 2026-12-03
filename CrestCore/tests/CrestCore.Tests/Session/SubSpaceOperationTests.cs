@@ -130,6 +130,27 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([.. pins, first], Pinned(primary));
     }
 
+    [Fact]
+    public void ClearingFromASharedPinArchivesOnlyTheSubSpacesOpenTabs() {
+        var (primary, subSpace, profile) = (Fixed(3_250), Fixed(3_251), Fixed(3_252));
+        var (pin, primaryTab, subSpaceTab) = (Fixed(3_253), Fixed(3_254), Fixed(3_255));
+        using var device = new TestDevice(SessionOf(
+            SpaceOf(primary, profile, "Work", tabs: [TabOf(pin, placement: "pinned"), TabOf(primaryTab)]),
+            Joined(SpaceOf(subSpace, Fixed(3_256), "Client", tabs: [TabOf(subSpaceTab)]), primary, profile, at: 100)));
+        var window = device.Open(subSpace, (subSpace, subSpaceTab));
+        var owner = device.Authority.Current.KnownSpace(primary);
+
+        var targets = device.Query(new ClearedTabs(device.Workspace, window, subSpace, KeptTabId: pin));
+        Assert.Equal([subSpaceTab], targets.TabIds);
+        device.Send(new ClearCurrentTabs(device.Workspace, window, subSpace, Guid.NewGuid(), KeptTabId: pin));
+
+        Assert.Equal(pin, device.Tab(window, subSpace));
+        var cleared = device.Authority.Current.KnownSpace(subSpace);
+        Assert.Empty(cleared.Tabs);
+        Assert.Contains(cleared.ArchivedTabs, entry => entry.Tab.Id == subSpaceTab && entry.Reason == ArchiveReason.Closed);
+        Assert.Equal(owner, device.Authority.Current.KnownSpace(primary));
+    }
+
     /// Deleting the primary of a locked group takes the group unlocked, while
     /// a locked Sub-Space may go as before. The Sub-Space chosen to lead takes
     /// the session, the primary's pins ahead of its own up to what a Space

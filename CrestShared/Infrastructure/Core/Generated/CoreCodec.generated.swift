@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x2e, 0xef, 0xc1, 0xcc, 0xa8, 0x54, 0x35, 0x5c, 0xef, 0xa3, 0x08, 0xbf, 0x31, 0xfd, 0x93, 0x29, 0x9c, 0xee, 0x82, 0xe6, 0x27, 0x4b, 0x75, 0xf9, 0x3b, 0xbc, 0x2b, 0x54, 0x98, 0x1f, 0x0d, 0x49
+        0xce, 0xed, 0x95, 0x80, 0x0f, 0xe2, 0xf6, 0xa1, 0xda, 0x66, 0x1e, 0x7e, 0x76, 0x8b, 0x81, 0xc8, 0x1f, 0xcf, 0x09, 0x5d, 0x8a, 0x3d, 0x6b, 0x5f, 0x78, 0x5d, 0x90, 0xd0, 0x86, 0x9f, 0x75, 0x14
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -7955,7 +7955,14 @@ extension ClearCurrentTabs {
         let spaceID = try reader.readUUID()
         let clearID = try reader.readUUID()
         let keepsShownTab = try reader.readBool()
-        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, clearID: clearID, keepsShownTab: keepsShownTab)
+        let keptTabID: UUID?
+        if try reader.readPresence() {
+            let keptTabIDValue = try reader.readUUID()
+            keptTabID = keptTabIDValue
+        } else {
+            keptTabID = nil
+        }
+        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, clearID: clearID, keepsShownTab: keepsShownTab, keptTabID: keptTabID)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -7964,6 +7971,12 @@ extension ClearCurrentTabs {
         writer.writeUUID(spaceID)
         writer.writeUUID(clearID)
         writer.writeBool(keepsShownTab)
+        if let present0 = keptTabID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeIntent(into writer: inout WireWriter) {
@@ -8115,7 +8128,14 @@ extension ClearedTabs {
         let windowID = try reader.readUUID()
         let spaceID = try reader.readUUID()
         let keepsShownTab = try reader.readBool()
-        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, keepsShownTab: keepsShownTab)
+        let keptTabID: UUID?
+        if try reader.readPresence() {
+            let keptTabIDValue = try reader.readUUID()
+            keptTabID = keptTabIDValue
+        } else {
+            keptTabID = nil
+        }
+        self.init(workspaceID: workspaceID, windowID: windowID, spaceID: spaceID, keepsShownTab: keepsShownTab, keptTabID: keptTabID)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -8123,6 +8143,12 @@ extension ClearedTabs {
         writer.writeUUID(windowID)
         writer.writeUUID(spaceID)
         writer.writeBool(keepsShownTab)
+        if let present0 = keptTabID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 
     func encodeQuery(into writer: inout WireWriter) {

@@ -84,7 +84,10 @@ extension BrowserRootModel: BrowserTabsClearUndoing {
     /// Clears `clearing`'s Space again, as Redo does, which offers its own
     /// Undo.
     private func clearAgain(_ clearing: BrowserTabsClearing) {
-        guard browser.clearCurrentTabs(matching: clearing.space, keepingShownTab: clearing.keepsShownTab) else {
+        guard
+            browser.clearCurrentTabs(
+                matching: clearing.space, keepingShownTab: clearing.keepsShownTab, keeping: clearing.keptTabID)
+        else {
             return
         }
         pages.reconcile()

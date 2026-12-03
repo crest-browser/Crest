@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x2e, 0xef, 0xc1, 0xcc, 0xa8, 0x54, 0x35, 0x5c, 0xef, 0xa3, 0x08, 0xbf, 0x31, 0xfd, 0x93, 0x29, 0x9c, 0xee, 0x82, 0xe6, 0x27, 0x4b, 0x75, 0xf9, 0x3b, 0xbc, 0x2b, 0x54, 0x98, 0x1f, 0x0d, 0x49);
+export const fingerprint = Uint8Array.of(0xce, 0xed, 0x95, 0x80, 0x0f, 0xe2, 0xf6, 0xa1, 0xda, 0x66, 0x1e, 0x7e, 0x76, 0x8b, 0x81, 0xc8, 0x1f, 0xcf, 0x09, 0x5d, 0x8a, 0x3d, 0x6b, 0x5f, 0x78, 0x5d, 0x90, 0xd0, 0x86, 0x9f, 0x75, 0x14);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
@@ -13765,6 +13765,7 @@ export interface ClearCurrentTabs {
     readonly spaceId: string;
     readonly clearId: string;
     readonly keepsShownTab: boolean;
+    readonly keptTabId: string | null;
 }
 export function ClearCurrentTabs(fields: Omit<ClearCurrentTabs, "$kind">): ClearCurrentTabs {
     return { $kind: "ClearCurrentTabs", ...fields };
@@ -13834,6 +13835,7 @@ export interface ClearedTabs {
     readonly windowId: string;
     readonly spaceId: string;
     readonly keepsShownTab: boolean;
+    readonly keptTabId: string | null;
 }
 export function ClearedTabs(fields: Omit<ClearedTabs, "$kind">): ClearedTabs {
     return { $kind: "ClearedTabs", ...fields };
@@ -38396,7 +38398,8 @@ export function readClearCurrentTabs(reader: WireReader): ClearCurrentTabs {
     const spaceId = reader.readGuid();
     const clearId = reader.readGuid();
     const keepsShownTab = reader.readBool();
-    return { $kind: "ClearCurrentTabs", workspaceId, windowId, spaceId, clearId, keepsShownTab };
+    const keptTabId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "ClearCurrentTabs", workspaceId, windowId, spaceId, clearId, keepsShownTab, keptTabId };
 }
 export function writeClearCurrentTabs(writer: WireWriter, value: ClearCurrentTabs): void {
     writer.writeGuid(value.workspaceId);
@@ -38404,6 +38407,12 @@ export function writeClearCurrentTabs(writer: WireWriter, value: ClearCurrentTab
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.clearId);
     writer.writeBool(value.keepsShownTab);
+    if (value.keptTabId !== null && value.keptTabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.keptTabId);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readClearHistory(reader: WireReader): ClearHistory {
@@ -38492,13 +38501,20 @@ export function readClearedTabs(reader: WireReader): ClearedTabs {
     const windowId = reader.readGuid();
     const spaceId = reader.readGuid();
     const keepsShownTab = reader.readBool();
-    return { $kind: "ClearedTabs", workspaceId, windowId, spaceId, keepsShownTab };
+    const keptTabId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "ClearedTabs", workspaceId, windowId, spaceId, keepsShownTab, keptTabId };
 }
 export function writeClearedTabs(writer: WireWriter, value: ClearedTabs): void {
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.windowId);
     writer.writeGuid(value.spaceId);
     writer.writeBool(value.keepsShownTab);
+    if (value.keptTabId !== null && value.keptTabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.keptTabId);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readClearedTabsGone(reader: WireReader): ClearedTabsGone {

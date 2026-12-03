@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x2e, 0xef, 0xc1, 0xcc, 0xa8, 0x54, 0x35, 0x5c, 0xef, 0xa3, 0x08, 0xbf, 0x31, 0xfd, 0x93, 0x29, 0x9c, 0xee, 0x82, 0xe6, 0x27, 0x4b, 0x75, 0xf9, 0x3b, 0xbc, 0x2b, 0x54, 0x98, 0x1f, 0x0d, 0x49
+        0xce, 0xed, 0x95, 0x80, 0x0f, 0xe2, 0xf6, 0xa1, 0xda, 0x66, 0x1e, 0x7e, 0x76, 0x8b, 0x81, 0xc8, 0x1f, 0xcf, 0x09, 0x5d, 0x8a, 0x3d, 0x6b, 0x5f, 0x78, 0x5d, 0x90, 0xd0, 0x86, 0x9f, 0x75, 0x14
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -11415,7 +11415,8 @@ public static class ContractCodec {
             reader.ReadGuid(),
             reader.ReadGuid(),
             reader.ReadGuid(),
-            reader.ReadBool());
+            reader.ReadBool(),
+            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
     }
 
     public static void WriteClearCurrentTabs(WireWriter writer, ClearCurrentTabs value) {
@@ -11426,6 +11427,12 @@ public static class ContractCodec {
         writer.WriteGuid(value.SpaceId);
         writer.WriteGuid(value.ClearId);
         writer.WriteBool(value.KeepsShownTab);
+        if (value.KeptTabId is { } presentKeptTabId) {
+            writer.WritePresence(true);
+            writer.WriteGuid(presentKeptTabId);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static ClearHistory ReadClearHistory(WireReader reader) {
@@ -11539,7 +11546,8 @@ public static class ContractCodec {
             reader.ReadGuid(),
             reader.ReadGuid(),
             reader.ReadGuid(),
-            reader.ReadBool());
+            reader.ReadBool(),
+            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
     }
 
     public static void WriteClearedTabs(WireWriter writer, ClearedTabs value) {
@@ -11549,6 +11557,12 @@ public static class ContractCodec {
         writer.WriteGuid(value.WindowId);
         writer.WriteGuid(value.SpaceId);
         writer.WriteBool(value.KeepsShownTab);
+        if (value.KeptTabId is { } presentKeptTabId) {
+            writer.WritePresence(true);
+            writer.WriteGuid(presentKeptTabId);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static ClearedTabsGone ReadClearedTabsGone(WireReader reader) {

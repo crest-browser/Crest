@@ -5082,6 +5082,7 @@ struct ClearCurrentTabs: Intent, SessionIntent, Equatable, Sendable {
     let spaceID: UUID
     let clearID: UUID
     let keepsShownTab: Bool
+    let keptTabID: UUID?
 }
 
 struct ClearHistory: Intent, SessionIntent, Equatable, Sendable {
@@ -5125,6 +5126,7 @@ struct ClearedTabs: Query, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let keepsShownTab: Bool
+    let keptTabID: UUID?
 }
 
 struct ClearedTabsGone: Equatable, Sendable {

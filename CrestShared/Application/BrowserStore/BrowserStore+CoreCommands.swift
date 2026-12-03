@@ -142,15 +142,14 @@ extension BrowserStore {
             from: self) != nil
     }
 
-    /// Archives the open tabs of `spaceID`, but for the tab this window shows
-    /// there when `keepingShownTab`, and answers the clear the core remembers,
-    /// which `restoreClearedTabs` takes back; nil when a rule refused it.
-    func clearSessionTabs(in spaceID: UUID, keepingShownTab: Bool) -> UUID? {
+    /// Archives the tabs the core found for `clearing` and returns the clear
+    /// ID that Undo uses, or nil when a rule refused it.
+    func clearSessionTabs(_ clearing: ClearedTabs) -> UUID? {
         let clearID = UUID()
-        let clearing = ClearCurrentTabs(
-            workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, clearID: clearID,
-            keepsShownTab: keepingShownTab)
-        return family.perform(clearing, from: self) == nil ? nil : clearID
+        let intent = ClearCurrentTabs(
+            workspaceID: clearing.workspaceID, windowID: clearing.windowID, spaceID: clearing.spaceID,
+            clearID: clearID, keepsShownTab: clearing.keepsShownTab, keptTabID: clearing.keptTabID)
+        return family.perform(intent, from: self) == nil ? nil : clearID
     }
 
     /// Takes back `clearing`: the core opens the tabs it archived again where

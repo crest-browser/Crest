@@ -43,6 +43,8 @@ On iPhone and iPad, use the selection actions in a tab or folder’s context men
 
 ## Clear open tabs
 
+On Mac, iPhone, and iPad, choose **Clear Other Tabs** from a single tab’s context menu to keep that tab and archive the other open tabs in its Space, including other open tabs in its Split View. Pinned and saved tabs stay.
+
 Use **Clear** on the sidebar divider to archive your open tabs except the one you’re on and, when it’s in a Split View, the tabs beside it. Pinned and saved tabs stay. On Mac, hold Option to turn it into **Clear All**, which archives every open tab, the one you’re on included. Both are also in the Tabs menu, the command palette and the Space’s ••• menu as **Clear Other Tabs** and **Clear All Tabs**; on iPhone and iPad, Clear All Tabs is in that ••• menu. Cleared tabs remain recoverable in Archive, subject to the Space’s retention settings.
 
 ## Keep Loaded and unload

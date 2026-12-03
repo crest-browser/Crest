@@ -366,6 +366,7 @@ export class WindowSidebar {
                 spaceId,
                 clearId,
                 keepsShownTab: !all,
+                keptTabId: null,
             }),
         );
     }
