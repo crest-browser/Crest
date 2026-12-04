@@ -165,6 +165,7 @@
                 {shell}
                 edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
+                {utilities}
             >
                 <Sidebar
                     {session}

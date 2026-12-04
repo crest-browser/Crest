@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "floating-sidebar-library",
+      "category": "fixed",
+      "message": "The floating sidebar stays open while you switch between Downloads, History, and Archive.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
