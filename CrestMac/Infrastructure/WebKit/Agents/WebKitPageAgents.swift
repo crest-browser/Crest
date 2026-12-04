@@ -209,7 +209,7 @@ final class WebKitPageAgents {
     private static func message(of error: any Error) -> String {
         let info = (error as NSError).userInfo
         let message = info["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
-        return String(message.prefix(maximumText))
+        return BrowserAgentFill.cut(message, at: maximumText)
     }
 
     // MARK: - Static Variables - Scripts
@@ -316,7 +316,7 @@ final class WebKitPageAgents {
           const text = (values) => values.map((value) => {
             if (typeof value === "string") return value;
             try { return JSON.stringify(value); } catch { return String(value); }
-          }).join(" ").slice(0, 4096);
+          }).join(" ").slice(0, 4097);
           for (const [method, level] of [["debug", "debug"], ["log", "log"], ["info", "info"], ["warn", "warning"], ["error", "error"]]) {
             const original = console[method];
             console[method] = function (...values) {
