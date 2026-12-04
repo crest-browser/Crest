@@ -29,6 +29,23 @@ public static unsafe partial class Exports {
 
     #region Actions - Credential host exports
 
+    /// Binds the browser process's local vault root without enabling credential access.
+    [UnmanagedCallersOnly(EntryPoint = "crest_host_register_login_vault_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int HostRegisterLoginVault(ulong app, byte* root, nuint rootLength) {
+        if (!OperatingSystem.IsWindows() || root == null || rootLength is 0 or > 4096) return CoreStatus.InvalidArgument;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        try {
+            var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
+            if (!Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
+            crest.RegisterHostedLoginVault(path);
+            return CoreStatus.Ok;
+        } catch (ArgumentException) {
+            return CoreStatus.InvalidArgument;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
     /// Opens the host's per-window session. The host supplies an isolated profile root.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_open_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginOpen(ulong app, byte* window, byte* root, nuint rootLength, ulong* handle) =>

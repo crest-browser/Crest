@@ -49,7 +49,8 @@ public sealed partial class BrowserContractsTests {
         var published = new List<Change>();
         var binding = new RecordingEngine();
         var platform = opensNativeVault ? DevicePlatform.Windows : DevicePlatform.Desktop;
-        using (var app = new CrestApp(new AppConfiguration(directory.Path, platform))) {
+        var storage = opensNativeVault ? Path.Combine(directory.Path, "Crest") : directory.Path;
+        using (var app = new CrestApp(new AppConfiguration(storage, platform))) {
             published.AddRange(app.Send(Adoption(fixture.Document["session"]!.AsObject())));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
             published.AddRange(opened);

@@ -48,11 +48,16 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`; any failure rolls back.
-    public void InTransaction(Action body) {
+    public void InTransaction(Action body) => InTransaction(() => {
+        body();
+        return true;
+    });
+
+    /// Rolls back when the body refuses to commit, including after partial writes.
+    internal void InTransaction(Func<bool> commit) {
         Execute("BEGIN IMMEDIATE");
         try {
-            body();
-            Execute("COMMIT");
+            Execute(commit() ? "COMMIT" : "ROLLBACK");
         } catch {
             try { Execute("ROLLBACK"); } catch (StorageException) { }
             throw;

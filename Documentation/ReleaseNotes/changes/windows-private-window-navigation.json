@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-private-window-navigation",
+      "category": "fixed",
+      "message": "Private Windows can open websites and show search results again.",
+      "platforms": ["windows"]
+    }
+  ]
+}

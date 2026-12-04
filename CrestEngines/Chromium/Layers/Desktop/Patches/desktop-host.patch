@@ -383,15 +383,31 @@
    if (delegate->ShouldDropCurrentRequestIfCannotShowQuietly() &&
 --- a/chrome/browser/profiles/profile.cc
 +++ b/chrome/browser/profiles/profile.cc
-@@ -121,7 +121,7 @@
+@@ -50,3 +50,7 @@
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "ash/constants/ash_features.h"
+ #include "ash/constants/ash_pref_names.h"
+@@ -121,11 +125,11 @@
      : profile_id_(profile_id) {}
  
  bool Profile::OTRProfileID::AllowsBrowserWindows() const {
 -#if BUILDFLAG(IS_MAC)
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-   // Crest private workspaces retain independent OTR contexts under the source
-   // Space's profile instead of sharing Chromium's primary incognito context.
-   if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") &&
+-  // Crest private workspaces retain independent OTR contexts under the source
+-  // Space's profile instead of sharing Chromium's primary incognito context.
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") &&
+-      base::StartsWith(profile_id_, "Crest::Private::", base::CompareCase::SENSITIVE)) {
++  // Crest gives each private workspace its own off-the-record profile.
++  if (crest::IsEnabled() &&
++      base::StartsWith(profile_id_, "Crest::Private::",
++                       base::CompareCase::SENSITIVE)) {
+     return true;
+   }
+ #endif
 --- a/chrome/browser/ui/unload_controller.cc
 +++ b/chrome/browser/ui/unload_controller.cc
 @@ -4,7 +4,7 @@

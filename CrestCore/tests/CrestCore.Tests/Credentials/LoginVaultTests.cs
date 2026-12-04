@@ -167,6 +167,34 @@ public sealed class LoginVaultTests {
         Assert.Equal(original, Assert.IsType<LoginVaultRow>(kept.ReadLoginRow(original.Id)).Version);
     }
 
+    [Fact]
+    public void AnInterruptedHandoverRollsBackAllRowsAndCanBeRetried() {
+        using var profile = new LoginVaultProfile();
+        var from = Guid.NewGuid();
+        var to = Guid.NewGuid();
+        var first = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(from, Descriptor, "first"u8.ToArray()).Version);
+        var second = Assert.IsType<LoginVaultRevision>(profile.Vault.Create(from, Descriptor, "second"u8.ToArray()).Version);
+        var profileId = Guid.NewGuid();
+        var receipt = new VaultDeletionReceipt(Guid.NewGuid(), profile.Vault.DeletionVaultId()!.Value, from, profileId, to, profileId);
+        using (var database = profile.Connect()) {
+            database.Execute("""
+                CREATE TRIGGER interrupt_handover BEFORE UPDATE ON vault_record
+                WHEN EXISTS (SELECT 1 FROM vault_record WHERE owner = NEW.owner)
+                BEGIN SELECT RAISE(ABORT, 'test write interruption'); END;
+                """);
+        }
+        Assert.NotEqual(LoginVaultStatus.Success, profile.Vault.FinishSpaceDeletions([receipt]));
+        Assert.Empty(profile.Vault.Inventory([to]).Entries);
+        Assert.Equal(new HashSet<LoginVaultRevision> { first, second },
+            profile.Vault.Inventory([from]).Entries.Select(entry => entry.Version).ToHashSet());
+        using (var database = profile.Connect()) database.Execute("DROP TRIGGER interrupt_handover");
+        var reopened = profile.Reopen();
+        Assert.Equal(LoginVaultStatus.Success, reopened.FinishSpaceDeletions([receipt]));
+        Assert.Empty(reopened.Inventory([from]).Entries);
+        Assert.Equal(new HashSet<LoginVaultRevision> { first with { Owner = to, Revision = 2 }, second with { Owner = to, Revision = 2 } },
+            reopened.Inventory([to]).Entries.Select(entry => entry.Version).ToHashSet());
+    }
+
     #endregion
 
     #region Actions - Revisions

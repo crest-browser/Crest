@@ -152,7 +152,7 @@ export class SpaceQuestions {
 
     /** Resumes Space deletions a previous launch began. */
     public resumeDeletions(): void {
-        void this.erasure.finishAll();
+        void this.erasure.finishAll().catch((error: unknown) => globalThis.reportError(error));
     }
 
     // #endregion
@@ -196,7 +196,7 @@ export class SpaceQuestions {
     private async applyDeletion(pending: PendingDeletion, intent: Intent): Promise<void> {
         if (!(await this.unlockAll(pending.unlockingSpaceIds))) return;
         try {
-            await this.erasure.finishAfter(intent);
+            await this.erasure.finishAfter(intent, pending.spaceId);
         } catch (error: unknown) {
             const reason =
                 error instanceof CoreRejection
@@ -204,9 +204,7 @@ export class SpaceQuestions {
                     : error instanceof Error
                       ? error.message
                       : null;
-            WindowNotices.shared.postFailure(
-                `${reason ?? "Crest couldn’t delete the Space."} The Space was kept so you can try again.`,
-            );
+            WindowNotices.shared.postFailure(reason ?? "Crest couldn’t delete the Space.");
         }
     }
 

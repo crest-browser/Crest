@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "meet-pip-stays-open-after-peek",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Closing a Peek no longer closes a call's floating window, such as Google Meet's, in Chromium Spaces. Thanks to Shaheer Sarfaraz (@DaKheera47)."
+    }
+  ]
+}

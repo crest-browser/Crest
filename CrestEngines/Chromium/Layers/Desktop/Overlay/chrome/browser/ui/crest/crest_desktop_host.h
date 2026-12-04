@@ -275,6 +275,8 @@ class DesktopHost : public EngineBinding::Shell {
   // first interface asks for makes the app every window shares; a later one
   // joins it. What an intent changed reaches every other interface too.
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
+  // Conservatively keeps a frame's geometry if the core cannot answer.
+  bool RetainsBrowserPlacement(const std::string& window) const;
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
   CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
                         const std::string& destination);
@@ -336,6 +338,7 @@ class DesktopHost : public EngineBinding::Shell {
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);
   bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
+  const base::FilePath& profile_root() const { return profile_root_; }
   // Whether the visible document has had a vault secret sent to its renderer.
   bool HasFilledLogin(content::WebContents& contents) const;
   // Opening DevTools exposes the whole document to its own frontend. A
@@ -552,7 +555,7 @@ class DesktopHost : public EngineBinding::Shell {
     std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
-  base::FilePath login_test_root_;
+  base::FilePath profile_root_;
   std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;

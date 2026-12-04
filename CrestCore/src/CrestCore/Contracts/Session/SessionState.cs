@@ -51,6 +51,10 @@ public sealed record SessionState(
     internal SpaceDeletionState? PendingDeletion(Guid spaceId) =>
         SpaceDeletions.FirstOrDefault(deletion => deletion.SpaceId == spaceId);
 
+    /// Spaces whose predecessors must finish handing over their records before they can be erased.
+    internal HashSet<Guid> PendingHandoverDestinations() =>
+        SpaceDeletions.Select(deletion => deletion.SuccessorId).OfType<Guid>().ToHashSet();
+
     /// The deletion of `space` under `operationId`: it erases the Space's own
     /// profile and the one it browses with, but none that a Space staying
     /// after it and the Spaces `alsoLeaving` names browses with.

@@ -67,9 +67,9 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         }
         var app = context.App;
         var workspaceId = context.Workspace.WorkspaceId;
-        if (Origin.PageId is { } pageId && Origin.Surface.FollowsWindow) {
+        if (Origin.Surface.FollowsWindow && app.Pages.PalettePage(Origin, workspaceId) is { } page) {
             var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
-            Navigate.Load(app.Pages, turn, pageId, (provider, internalPages) =>
+            Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
                 AddressResolution.Held(target.Address, internalPages)
                 ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
             app.PublishEngines(context.Changes.Publish);

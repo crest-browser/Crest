@@ -134,6 +134,26 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void GroupDeletionReportsOnlyTheOperationsItsWindowStarted() {
+        var (primary, child, other, keep) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var profile = Guid.NewGuid();
+        var session = SessionOf(SpaceOf(primary, profile, "Primary"), Joined(SpaceOf(child, Guid.NewGuid(), "Child"), primary, profile, at: 100),
+            SpaceOf(other, Guid.NewGuid(), "Other"), SpaceOf(keep, Guid.NewGuid(), "Keep"));
+        var (app, _, _, workspace, firstWindow) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var secondWindow = Guid.NewGuid();
+        app.Send(new OpenWindow(secondWindow, workspace, false, null, keep, [], RestoresTabs: true));
+        app.Send(new BeginDeletingSpace(workspace, firstWindow, other, Guid.NewGuid()));
+        var group = new BeginDeletingSpaceGroup(workspace, secondWindow, primary);
+        var began = Assert.Single(app.Send(group).OfType<SpaceDeletionBegan>());
+        Assert.Equal((workspace, secondWindow, primary), (began.WorkspaceId, began.WindowId, began.SpaceId));
+        var queue = app.Query(new SpaceDeletionQueue(workspace));
+        Assert.Equal(3, queue.Count);
+        Assert.Equal([child, primary], queue.Where(entry => began.OperationIds.Contains(entry.Deletion.Id)).Select(entry => entry.Deletion.SpaceId));
+        Assert.Empty(Assert.Single(app.Send(group).OfType<SpaceDeletionBegan>()).OperationIds);
+    }
+
+    [Fact]
     public void ASpaceDeletionFinishesOnlyOnceItsProfileIsErasedAndARelaunchErasesItAgain() {
         using var directory = new StorageDirectory();
         var document = SavedSession().Document["session"]!.AsObject();

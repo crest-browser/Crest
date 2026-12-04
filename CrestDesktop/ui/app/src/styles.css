@@ -3379,12 +3379,25 @@ button.settings-icon-button:hover {
 
 .sheet-message {
     margin: 0;
-    max-height: 40vh;
-    overflow: auto;
     font: var(--crest-type-body);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--alert-secondary);
+}
+
+/* Keep the paragraphs of a choice sheet in one scroll area. */
+.sheet-messages {
+    display: grid;
+    align-content: start;
+    gap: var(--crest-space-small);
+}
+
+.sheet-message:not(:where(.sheet-messages > *)),
+.sheet-messages {
+    max-height: 40vh;
+    overflow: auto;
+    /* Fractional display scaling can round text overflow past the last line box. */
+    padding-block-end: 1px;
 }
 
 .sheet-field {
@@ -4508,6 +4521,7 @@ embed.page-frame {
    person selects or presses there is Crest blue, the brand's accent, lifted
    on the dark scheme; the accent as text is a shade further from the ground. */
 .browser-window.reads-light,
+.quick-window.reads-light,
 .space-content-page.reads-light {
     --pal-accent: rgb(var(--crest-accent-dark));
     --pal-accent-text: rgb(var(--crest-accent-text-dark));
@@ -4520,6 +4534,7 @@ embed.page-frame {
 }
 
 .browser-window.reads-dark,
+.quick-window.reads-dark,
 .space-content-page.reads-dark {
     --pal-accent: rgb(var(--crest-accent-light));
     --pal-accent-text: rgb(var(--crest-accent-text-light));

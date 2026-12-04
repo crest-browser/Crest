@@ -157,7 +157,7 @@ export class WindowPalette implements PaletteHost {
                 windowId: this.session.windowId,
                 spaceId: space.id,
                 tabId: this.contents.tabId,
-                pageId: this.contents.page?.id ?? null,
+                pageId: null,
                 surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
             },
             text,
@@ -214,7 +214,7 @@ export class WindowPalette implements PaletteHost {
 
     // #region Actions - Host
 
-    /** Puts the palette away; a palette reopened before the next frame keeps its query focused. */
+    /** Returns to the invoking control when the palette closes over the same page. */
     public dismiss(): void {
         const model = this.model;
         if (!model) return;
@@ -224,7 +224,11 @@ export class WindowPalette implements PaletteHost {
         this.returnFocus = null;
         requestAnimationFrame(() => {
             if (this.model) return;
-            const restorable = previous?.isConnected && previous !== document.body && !previous.closest("[inert]");
+            const restorable =
+                this.showsOrigin(model.origin) &&
+                previous?.isConnected &&
+                previous !== document.body &&
+                !previous.closest("[inert]");
             if (restorable) previous.focus({ preventScroll: true });
             if (!restorable || document.activeElement !== previous) ShownPage.focus();
         });

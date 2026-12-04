@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-vault-space-deletion",
+      "category": "fixed",
+      "message": "On Windows, saved passwords, notes, and one-time codes follow a primary Space’s successor and are erased when their Space is deleted without a successor.",
+      "platforms": ["windows"]
+    }
+  ]
+}

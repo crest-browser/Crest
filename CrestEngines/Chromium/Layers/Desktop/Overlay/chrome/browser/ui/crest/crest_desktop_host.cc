@@ -66,6 +66,7 @@
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/install_static/install_modes.h"
@@ -137,6 +138,7 @@
 
 #include "chrome/browser/ui/crest/crest_desktop_http_authentication.h"
 #include "chrome/browser/ui/crest/crest_engine_prompts.h"
+#include "chrome/browser/ui/crest/crest_profile_root.h"
 #include "chrome/browser/win/jumplist_updater.h"
 #include "chrome/install_static/install_util.h"
 #include "net/base/auth.h"
@@ -177,6 +179,20 @@ constexpr char kCosmeticHandler[] = "crestCosmetics";
 constexpr char kFirstPaintHandler[] = "crestFirstPaint";
 constexpr char kLoginHandler[] = "crestCredentials";
 constexpr char kLoginSwitch[] = "crest-develop-login-vault";
+#if BUILDFLAG(IS_WIN)
+// An older development core can boot a clean profile with the vault off.
+// An inaccessible path or any SQLite sidecar still needs a maintenance core.
+bool HasNoLoginVault(const base::FilePath& root) {
+  for (const auto* name : {L"login-vault.sqlite", L"login-vault.sqlite-journal",
+                           L"login-vault.sqlite-wal", L"login-vault.sqlite-shm"}) {
+    if (::GetFileAttributesW(root.Append(name).value().c_str()) != INVALID_FILE_ATTRIBUTES ||
+        ::GetLastError() != ERROR_FILE_NOT_FOUND) {
+      return false;
+    }
+  }
+  return true;
+}
+#endif
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
 constexpr auto kCardVerificationLifetime = base::Seconds(60);
@@ -1131,13 +1147,14 @@ void DesktopHost::Start(Browser* bootstrap) {
   pages.present_to(pages.context, &DesktopHost::Present, this);
 #if BUILDFLAG(IS_WIN)
   const auto* command = base::CommandLine::ForCurrentProcess();
-  const auto profile = command->GetSwitchValuePath(switches::kUserDataDir);
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  profile_root_ = WindowsProfileRoot();
   if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
       command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
       !command->HasSwitch("remote-allow-origins") &&
-      !command->HasSwitch("remote-debugging-pipe") && profile.IsAbsolute() &&
-      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1") {
-    login_test_root_ = profile;
+      !command->HasSwitch("remote-debugging-pipe") && isolated &&
+      !profile_root_.empty()) {
     login_source_ = core_->BridgeSource("credentials");
   }
 #endif
@@ -1913,16 +1930,52 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
+#if BUILDFLAG(IS_WIN)
+  if (profile_root_.empty()) {
+    LOG(ERROR) << "The requested Crest profile does not match the effective profile";
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+  const bool needs_vault_registration = core_->HasLoginVaultRegistration() ||
+      IsInstalledProduct() || LoginDevelopmentEnabled() ||
+      !HasNoLoginVault(profile_root_);
+#endif
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
+#if BUILDFLAG(IS_WIN)
+  // Space deletions resume before the first window needs credential access,
+  // including on launches with the development vault disabled.
+  if (needs_vault_registration && !core_->RegisterLoginVault(app_, profile_root_)) {
+    LOG(ERROR) << "The native core could not register the host vault root";
+    core_->Destroy(std::exchange(app_, 0));
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+#endif
   if (!core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled())) {
     LOG(ERROR) << "The native core could not enable host filter downloads";
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
   }
+#if BUILDFLAG(IS_WIN)
+  // Only the newly loaded device store gives us the entire launch inventory.
+  // A stack of native frames can be missing windows still waiting to reopen.
+  if (const auto windows = core_->SavedWindowsForLaunch(app_)) {
+    std::vector<std::string> ids;
+    ids.reserve(windows->size());
+    for (const auto& window : *windows) ids.push_back(GuidText(window));
+    DesktopFrame::PruneBrowserPlacements(interface_profile_.get(), ids);
+  }
+#endif
   filter_updater_ = std::make_unique<FilterUpdater>(*this);
   core_->SetWake(app_, &DesktopHost::Wake, this);
   return reply;
+}
+
+bool DesktopHost::RetainsBrowserPlacement(const std::string& window) const {
+  if (!app_) return true;
+  const auto windows = core_->SavedWindowsForLaunch(app_);
+  return !windows || std::ranges::any_of(*windows, [&window](const auto& id) {
+    return GuidText(id) == window;
+  });
 }
 
 CoreReply DesktopHost::Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent) {
@@ -1997,7 +2050,7 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
     // no credential bridge in any document.
     auto* frame = FrameInUse();
     const auto window = frame ? ParseGuid(frame->window()) : std::nullopt;
-    const uint64_t login = window ? core_->OpenLogin(app_, *window, login_test_root_) : 0;
+    const uint64_t login = window ? core_->OpenLogin(app_, *window, profile_root_) : 0;
     if (login) {
       login_windows_[frame->window()].handle = login;
     } else {
@@ -2518,7 +2571,7 @@ class DesktopHttpAuthentication final
       auto& window = host.login_windows_[window_];
       if (!window.handle) {
         if (const auto id = ParseGuid(window_)) {
-          window.handle = host.core_->OpenLogin(host.app_, *id, host.login_test_root_);
+          window.handle = host.core_->OpenLogin(host.app_, *id, host.profile_root_);
         }
       }
       login_ = window.handle;
@@ -2704,7 +2757,7 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   }
   auto& session = login_windows_[frame->window()];
   if (!session.handle) {
-    session.handle = core_->OpenLogin(app_, *window, login_test_root_);
+    session.handle = core_->OpenLogin(app_, *window, profile_root_);
   }
   if (!session.handle || login_pages_.contains(page.key())) {
     return;
@@ -3080,7 +3133,7 @@ uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   auto& login = login_windows_[window];
   if (!login.handle) {
     const auto id = ParseGuid(window);
-    if (id) login.handle = core_->OpenLogin(app_, *id, login_test_root_);
+    if (id) login.handle = core_->OpenLogin(app_, *id, profile_root_);
   }
   return login.handle;
 }
@@ -3865,6 +3918,32 @@ bool IsInstalledProduct() {
   }();
   return installed;
 }
+
+#if BUILDFLAG(IS_WIN)
+base::FilePath WindowsProfileRoot() {
+  if (!chrome::GetInvalidSpecifiedUserDataDir().empty()) return {};
+  const auto& command = *base::CommandLine::ForCurrentProcess();
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  const auto effective = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
+  if (!command.HasSwitch(switches::kUserDataDir))
+    return IsInstalledProduct() && !isolated ? effective : base::FilePath();
+
+  const auto requested = command.GetSwitchValuePath(switches::kUserDataDir);
+  if (requested.empty() || (isolated && !requested.IsAbsolute())) return {};
+  // Relative development paths were supported before vault maintenance.
+  // Canonical paths distinguish an explicit request from a policy override,
+  // including when the command-line directory is a junction.
+  base::FilePath requested_root, effective_root;
+  if (!base::NormalizeFilePath(base::MakeAbsoluteFilePath(requested).StripTrailingSeparators(),
+                               &requested_root) ||
+      !base::NormalizeFilePath(effective.StripTrailingSeparators(), &effective_root) ||
+      requested_root != effective_root) {
+    return {};
+  }
+  return effective_root;
+}
+#endif
 
 bool IsEnabled() {
   static const bool enabled = IsInstalledProduct() || base::CommandLine::ForCurrentProcess()->HasSwitch(kHostSwitch);

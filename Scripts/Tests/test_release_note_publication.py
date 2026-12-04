@@ -82,12 +82,12 @@ class ReleaseNotePublicationTests(unittest.TestCase):
         self.assertEqual(advanced.channels["stable"], "stable-boundary")
 
     def test_state_rejects_a_cursor_that_is_not_in_the_catalog(self) -> None:
-        with self.assertRaisesRegex(ValueError, "missing-entry"):
-            self.publication.parse_publication_state(
-                self.state_contents(development="missing-entry"),
-                "state",
-                self.catalog(),
-            )
+        for channel in (None, "development"):
+            with self.subTest(channel=channel), self.assertRaisesRegex(ValueError, "missing-entry"):
+                self.publication.parse_publication_state(
+                    self.state_contents(development="missing-entry"), "state", self.catalog(),
+                    active_channel=channel,
+                )
 
     def test_windows_history_uses_published_installers_and_filters_notes(self) -> None:
         exporter = load_script_module("export_release_history", "export-release-history.py")
@@ -111,6 +111,7 @@ class ReleaseNotePublicationTests(unittest.TestCase):
             git("add", ".")
             git("commit", "-m", "Add release notes")
             git("tag", "development-0.1.3-2024-01-03-3")
+            git("tag", "windows-development-0.1.2-2024-01-02-2-r1.1")
             self.assertEqual([], exporter.release_history(repository)["platforms"]["windows"]["channels"]["development"])
 
             git("switch", "-c", "updates")
