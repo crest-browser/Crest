@@ -467,10 +467,8 @@ extension BrowserMacAgents {
             let log = page.enginePage.console(after: since.since ?? 0)
             let messages = log.messages.map {
                 ConsoleListing(
-                    sequence: $0.sequence, level: String(describing: $0.level),
-                    // An engine cuts a message at 4096 bytes before Crest
-                    // sees it, which can leave the start of a password.
-                    text: BrowserAgentFill.markingCut($0.text, at: 4096), source: $0.source, line: $0.line)
+                    sequence: $0.sequence, level: String(describing: $0.level), text: $0.text, source: $0.source,
+                    line: $0.line)
             }
             return .data(["messages": messages])
         }
