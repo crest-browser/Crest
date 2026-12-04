@@ -427,8 +427,8 @@ final class BrowserCredentialTests: XCTestCase {
     /// primary hands them to the Sub-Space that takes the group over, each
     /// with its notes and code, even when the deletion stops after it began
     /// and resumes later, and when an earlier build copied a login without
-    /// them before it stopped. Resuming never replaces notes changed on a
-    /// copy since.
+    /// them before it stopped. Resuming never gives back notes and a code
+    /// cleared from a copy since.
     func testAGroupKeepsItsPasswordsInItsPrimaryAndHandsThemToItsSuccessor() async throws {
         let vaults: [any CredentialVault] = [
             InMemoryCredentialVault(),
@@ -469,9 +469,8 @@ final class BrowserCredentialTests: XCTestCase {
             } catch {}
             let copiedExtras = try await vault.extras(id: saved.id, in: subSpace.id)
             XCTAssertEqual(copiedExtras, extras, kind)
-            let changed = BrowserCredentialExtras(notes: "Moved to the drawer.", codeLink: extras.codeLink)
             let copy = try await vault.credential(id: saved.id, in: subSpace.id)
-            try await vault.saveExtras(changed, for: try XCTUnwrap(copy).descriptor, in: subSpace.id)
+            try await vault.saveExtras(.empty, for: try XCTUnwrap(copy).descriptor, in: subSpace.id)
             await store.resumePendingSpaceDeletions(dataDeleter: interrupted)
 
             let handedOver = try await vault.inventory(in: subSpace.id)
@@ -480,7 +479,7 @@ final class BrowserCredentialTests: XCTestCase {
             let earlierExtras = try await vault.extras(id: earlier.id, in: subSpace.id)
             XCTAssertEqual(earlierExtras, extras, kind)
             let savedExtras = try await vault.extras(id: saved.id, in: subSpace.id)
-            XCTAssertEqual(savedExtras, changed, kind)
+            XCTAssertNil(savedExtras, kind)
             let left = try await vault.inventory(in: primary.id)
             XCTAssertTrue(left.descriptors.isEmpty, kind)
             let leftExtras = try await vault.extras(id: saved.id, in: primary.id)

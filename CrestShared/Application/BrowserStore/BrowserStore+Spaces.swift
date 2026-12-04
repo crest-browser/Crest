@@ -49,7 +49,7 @@ extension BrowserStore {
         }
 
         if let successorID = deletion.successorID {
-            try await credentialVault.copyAll(from: id, to: successorID)
+            try await credentialVault.moveAll(from: id, to: successorID)
         }
         try await dataDeleter.deleteData(for: deletion)
         try await credentialVault.deleteAll(in: id)
