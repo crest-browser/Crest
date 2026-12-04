@@ -91,14 +91,12 @@ extension BrowserMacAgents {
                     BrowserAgentSignIn(
                         agentName: agentName, site: request.origin.host, spaceName: spaceName, logins: logins),
                     for: ObjectIdentifier(call.link),
-                    unless: { call.link.declinedSignIns[page.spaceID]?.contains(request.origin) == true })
+                    unless: { call.link.declinedSignIns[page.spaceID]?.contains(request.origin) == true },
+                    declining: { call.link.declinedSignIns[page.spaceID, default: []].insert(request.origin) })
             } catch {
                 throw .signInUnavailable
             }
-            guard let chosen = answer else {
-                call.link.declinedSignIns[page.spaceID, default: []].insert(request.origin)
-                throw .signInDeclined
-            }
+            guard let chosen = answer else { throw .signInDeclined }
             // The person may stop allowing it, lock the Space or use the form
             // themselves while asked.
             try self.allowsSignIn(inTab: signIn.tab)
