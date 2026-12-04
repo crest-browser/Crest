@@ -185,7 +185,7 @@ jobs:
 
   # Pull requests and pushes to main build only the apps their files can
   # affect. Manual CI builds every app. Publication validates the desktop
-  # only when Windows ships, and builds the Mac product in its signing job.
+  # only when Windows ships, and builds the Mac product in its own job.
   changes:
     name: Changed areas
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -214,8 +214,8 @@ jobs:
       # A draft pull request waits until it is ready for review. A push to main
       # from a merged pull request was built on its branch, and the release
       # builds the merge commit again. The release's own validation skips them
-      # because its signing job builds the Mac product. A direct push to main
-      # has no other check, so it builds.
+      # because the release builds the Mac product in its own job. A direct
+      # push to main has no other check, so it builds.
       - name: Decide whether this run builds the Apple apps
         id: apple
         env:
