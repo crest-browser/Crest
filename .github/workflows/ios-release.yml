@@ -67,6 +67,7 @@ jobs:
         id: identity
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           CALLED_SOURCE: ${{ inputs.source_sha }}
           CALLED_BUILD: ${{ inputs.build_number }}
           CALLED_VERSION: ${{ inputs.marketing_version }}
@@ -91,14 +92,6 @@ jobs:
             marketing_version="$(python3 Scripts/crest_version.py)"
             upload="$REQUESTED_UPLOAD"
           fi
-          # A manual run, or a Stable run that recovered an old Mac installer,
-          # numbers its build above every Mac, Windows and TestFlight build.
-          if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
-            minimum=1000
-            if [[ -f "$record" ]]; then minimum=$(( $(jq -r '.build' "$record") + 1 )); fi
-            build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
-          fi
-
           # TestFlight already holds this commit, so send that build on.
           build=true
           if [[ "$upload" == true && -f "$record" ]] \
@@ -106,6 +99,23 @@ jobs:
               && [[ "$(jq -r '.version' "$record")" == "$marketing_version" ]]; then
             build=false
             build_number="$(jq -r '.build' "$record")"
+          fi
+
+          # A manual run, or a Stable run that recovered an old Mac installer,
+          # numbers its build above every Mac, Windows and TestFlight build.
+          # An upload reserves its number for this commit on the updates
+          # branch, so no later run can give other code the same build.
+          if [[ "$build" == true && ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
+            minimum=1000
+            if [[ -f "$record" ]]; then minimum=$(( $(jq -r '.build' "$record") + 1 )); fi
+            if [[ "$upload" == true ]]; then
+              releases="$RUNNER_TEMP/crest-public-releases.json"
+              gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases"
+              build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum" \
+                --reserve-for "testflight-${source_sha}-{build}" --releases "$releases")"
+            else
+              build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
+            fi
           fi
 
           printf 'iOS %s (%s) from %s: build=%s, upload=%s, external=%s\n' "$marketing_version" "$build_number" \
