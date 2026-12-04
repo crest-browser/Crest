@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Follow an iPhone and iPad build through TestFlight.
+
+    testflight.py state --version V --build B
+        prints the build's processing state in App Store Connect, or
+        `missing` while App Store Connect doesn't list it
+    testflight.py distribute --version V --build B [--group NAME ...]
+        waits until App Store Connect has processed the build, adds it to each
+        named group, and submits it for Beta App Review when a group is external
+    testflight.py record FILE --commit SHA --version V --build B
+        writes the TestFlight record the release preflight reads, unless FILE
+        already records a newer build; prints `changed` or `unchanged`
+
+`state` and `distribute` use the App Store Connect API with the key in
+TESTFLIGHT_API_KEY_ID, TESTFLIGHT_API_ISSUER_ID and TESTFLIGHT_API_KEY_PATH,
+the downloaded .p8 file. The key needs the App Manager role. Internal groups
+that distribute automatically receive every upload without this script.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+from dataclasses import dataclass
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Optional
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from crest_version import Version, VersionError  # noqa: E402
+
+
+API = "https://api.appstoreconnect.apple.com"
+BUNDLE_IDENTIFIER = "com.pauldavis.crest"
+# Apple accepts tokens for at most 20 minutes.
+TOKEN_LIFETIME = 15 * 60
+POLL_INTERVAL = 30
+RECORD_SCHEMA = 1
+
+
+class TestFlightError(RuntimeError):
+    """App Store Connect refused a request, or a build can't reach TestFlight."""
+
+
+# MARK: - Types
+
+
+@dataclass(frozen=True)
+class Build:
+    """A build App Store Connect lists for the app."""
+
+    identifier: str
+    processing_state: str
+
+
+@dataclass(frozen=True)
+class BetaGroup:
+    """A TestFlight group of the app."""
+
+    identifier: str
+    name: str
+    internal: bool
+
+
+@dataclass(frozen=True)
+class Record:
+    """The newest build the release workflows uploaded to TestFlight."""
+
+    commit: str
+    version: Version
+    build: int
+
+    @classmethod
+    def read(cls, path: pathlib.Path) -> Optional["Record"]:
+        if not path.exists():
+            return None
+        data = json.loads(path.read_text())
+        return cls(data["commit"], Version.parse(data["version"]), int(data["build"]))
+
+    def supersedes(self, other: Optional["Record"]) -> bool:
+        return other is None or (self.version, self.build) > (other.version, other.build)
+
+    def write(self, path: pathlib.Path) -> None:
+        data = {"schemaVersion": RECORD_SCHEMA, "commit": self.commit, "version": str(self.version), "build": self.build}
+        path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+# MARK: - App Store Connect
+
+
+class AppStoreConnect:
+    """Signs requests to the App Store Connect API with a team API key."""
+
+    def __init__(self, key_identifier: str, issuer: str, key_path: pathlib.Path) -> None:
+        self.key_identifier = key_identifier
+        self.issuer = issuer
+        self.key_path = key_path
+        self._token: Optional[str] = None
+        self._token_expiry = 0.0
+
+    @classmethod
+    def from_environment(cls) -> "AppStoreConnect":
+        names = ("TESTFLIGHT_API_KEY_ID", "TESTFLIGHT_API_ISSUER_ID", "TESTFLIGHT_API_KEY_PATH")
+        missing = [name for name in names if not os.environ.get(name)]
+        if missing:
+            raise TestFlightError(f"Set {', '.join(missing)} to reach App Store Connect")
+        key_identifier, issuer, key_path = (os.environ[name] for name in names)
+        return cls(key_identifier, issuer, pathlib.Path(key_path))
+
+    def token(self) -> str:
+        now = time.time()
+        if self._token is None or now > self._token_expiry - 60:
+            header = {"alg": "ES256", "kid": self.key_identifier, "typ": "JWT"}
+            claims = {"iss": self.issuer, "iat": int(now), "exp": int(now) + TOKEN_LIFETIME, "aud": "appstoreconnect-v1"}
+            message = f"{encode_segment(header)}.{encode_segment(claims)}".encode()
+            signature = sign_es256(message, self.key_path)
+            self._token = f"{message.decode()}.{base64url(signature)}"
+            self._token_expiry = now + TOKEN_LIFETIME
+        return self._token
+
+    def request(self, method: str, path: str, query: Optional[dict] = None, body: Optional[dict] = None) -> dict:
+        url = API + path + (f"?{urllib.parse.urlencode(query)}" if query else "")
+        data = json.dumps(body).encode() if body is not None else None
+        for attempt in range(1, 6):
+            request = urllib.request.Request(url, data=data, method=method)
+            request.add_header("Authorization", f"Bearer {self.token()}")
+            if data is not None:
+                request.add_header("Content-Type", "application/json")
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    payload = response.read()
+                    return json.loads(payload) if payload else {}
+            except urllib.error.HTTPError as error:
+                if (error.code == 429 or error.code >= 500) and attempt < 5:
+                    time.sleep(attempt * 5)
+                    continue
+                raise TestFlightError(f"{method} {path} failed: {error.code} {describe(error)}") from error
+            except urllib.error.URLError as error:
+                if attempt < 5:
+                    time.sleep(attempt * 5)
+                    continue
+                raise TestFlightError(f"{method} {path} failed: {error.reason}") from error
+        raise AssertionError("unreachable")
+
+    # MARK: - Reading
+
+    def app(self) -> str:
+        apps = self.request("GET", "/v1/apps", {"filter[bundleId]": BUNDLE_IDENTIFIER})["data"]
+        matches = [app["id"] for app in apps if app["attributes"]["bundleId"] == BUNDLE_IDENTIFIER]
+        if len(matches) != 1:
+            raise TestFlightError(f"App Store Connect has no single app for {BUNDLE_IDENTIFIER}")
+        return matches[0]
+
+    def build(self, app: str, version: Version, build: int, group: Optional[str] = None) -> Optional[Build]:
+        query = {
+            "filter[app]": app,
+            "filter[version]": str(build),
+            "filter[preReleaseVersion.version]": str(version),
+            "fields[builds]": "processingState",
+            "limit": "2",
+        }
+        if group is not None:
+            query["filter[betaGroups]"] = group
+        builds = self.request("GET", "/v1/builds", query)["data"]
+        if len(builds) > 1:
+            raise TestFlightError(f"App Store Connect lists more than one build {version} ({build})")
+        return Build(builds[0]["id"], builds[0]["attributes"]["processingState"]) if builds else None
+
+    def groups(self, app: str) -> list[BetaGroup]:
+        query = {"fields[betaGroups]": "name,isInternalGroup", "limit": "200"}
+        groups = self.request("GET", f"/v1/apps/{app}/betaGroups", query)["data"]
+        return [
+            BetaGroup(group["id"], group["attributes"]["name"], bool(group["attributes"]["isInternalGroup"]))
+            for group in groups
+        ]
+
+    def external_state(self, build: Build) -> str:
+        detail = self.request("GET", f"/v1/builds/{build.identifier}/buildBetaDetail")["data"]
+        return detail["attributes"]["externalBuildState"]
+
+    # MARK: - Distribution
+
+    def wait_until_processed(self, app: str, version: Version, build: int, timeout: float) -> Build:
+        deadline = time.monotonic() + timeout
+        while True:
+            found = self.build(app, version, build)
+            if found is not None and found.processing_state == "VALID":
+                return found
+            if found is not None and found.processing_state in ("FAILED", "INVALID"):
+                raise TestFlightError(f"App Store Connect could not process {version} ({build}): {found.processing_state}")
+            if time.monotonic() > deadline:
+                state = found.processing_state if found else "not listed"
+                raise TestFlightError(f"{version} ({build}) is still {state} in App Store Connect")
+            time.sleep(POLL_INTERVAL)
+
+    def add(self, build: Build, group: BetaGroup, app: str, version: Version, number: int) -> None:
+        if self.build(app, version, number, group=group.identifier) is not None:
+            print(f"{version} ({number}) is already in {group.name}.")
+            return
+        body = {"data": [{"type": "builds", "id": build.identifier}]}
+        self.request("POST", f"/v1/betaGroups/{group.identifier}/relationships/builds", body=body)
+        print(f"Added {version} ({number}) to {group.name}.")
+
+    def submit_for_review(self, build: Build, version: Version, number: int, timeout: float) -> None:
+        # The external state follows processing by a moment.
+        deadline = time.monotonic() + timeout
+        state = self.external_state(build)
+        while state == "PROCESSING" and time.monotonic() < deadline:
+            time.sleep(POLL_INTERVAL)
+            state = self.external_state(build)
+        if state == "READY_FOR_BETA_SUBMISSION":
+            body = {
+                "data": {
+                    "type": "betaAppReviewSubmissions",
+                    "relationships": {"build": {"data": {"type": "builds", "id": build.identifier}}},
+                }
+            }
+            self.request("POST", "/v1/betaAppReviewSubmissions", body=body)
+            print(f"Submitted {version} ({number}) for Beta App Review.")
+        elif state in ("WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW", "BETA_APPROVED", "IN_BETA_TESTING"):
+            print(f"{version} ({number}) is already {state.lower().replace('_', ' ')}.")
+        else:
+            raise TestFlightError(f"{version} ({number}) can't be submitted for Beta App Review: {state}")
+
+
+# MARK: - Tokens
+
+
+def base64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def encode_segment(value: dict) -> str:
+    return base64url(json.dumps(value, separators=(",", ":")).encode())
+
+
+def sign_es256(message: bytes, key_path: pathlib.Path) -> bytes:
+    """Sign with openssl, which answers DER, and convert to the JOSE form r || s."""
+    result = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-sign", str(key_path)],
+        input=message, capture_output=True, check=False,
+    )
+    if result.returncode != 0:
+        raise TestFlightError("openssl could not sign with the App Store Connect key")
+    der = result.stdout
+    if len(der) < 8 or der[0] != 0x30 or der[1] != len(der) - 2:
+        raise TestFlightError("openssl answered an unexpected signature")
+    parts = []
+    index = 2
+    for _ in range(2):
+        if der[index] != 0x02:
+            raise TestFlightError("openssl answered an unexpected signature")
+        length = der[index + 1]
+        parts.append(der[index + 2:index + 2 + length].lstrip(b"\0").rjust(32, b"\0"))
+        index += 2 + length
+    return b"".join(parts)
+
+
+def describe(error: urllib.error.HTTPError) -> str:
+    try:
+        errors = json.loads(error.read()).get("errors", [])
+    except (ValueError, OSError):
+        return error.reason
+    return "; ".join(item.get("detail") or item.get("title", "") for item in errors) or error.reason
+
+
+# MARK: - Commands
+
+
+def state(arguments: argparse.Namespace) -> None:
+    api = AppStoreConnect.from_environment()
+    found = api.build(api.app(), arguments.version, arguments.build)
+    print(found.processing_state if found else "missing")
+
+
+def distribute(arguments: argparse.Namespace) -> None:
+    api = AppStoreConnect.from_environment()
+    app = api.app()
+    timeout = arguments.timeout_minutes * 60
+    build = api.wait_until_processed(app, arguments.version, arguments.build, timeout)
+    print(f"App Store Connect processed {arguments.version} ({arguments.build}).")
+    groups = {group.name: group for group in api.groups(app)}
+    missing = [name for name in arguments.group if name not in groups]
+    if missing:
+        raise TestFlightError(f"The app has no TestFlight group named {', '.join(missing)}")
+    chosen = [groups[name] for name in arguments.group]
+    for group in chosen:
+        api.add(build, group, app, arguments.version, arguments.build)
+    if any(not group.internal for group in chosen):
+        api.submit_for_review(build, arguments.version, arguments.build, timeout)
+
+
+def record(arguments: argparse.Namespace) -> None:
+    candidate = Record(arguments.commit, arguments.version, arguments.build)
+    if candidate.supersedes(Record.read(arguments.file)):
+        candidate.write(arguments.file)
+        print("changed")
+    else:
+        print("unchanged")
+
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    def build_arguments(command: argparse.ArgumentParser) -> None:
+        command.add_argument("--version", required=True, type=Version.parse)
+        command.add_argument("--build", required=True, type=int)
+
+    state_command = commands.add_parser("state")
+    build_arguments(state_command)
+    state_command.set_defaults(run=state)
+
+    distribute_command = commands.add_parser("distribute")
+    build_arguments(distribute_command)
+    distribute_command.add_argument("--group", action="append", default=[])
+    distribute_command.add_argument("--timeout-minutes", type=float, default=60)
+    distribute_command.set_defaults(run=distribute)
+
+    record_command = commands.add_parser("record")
+    record_command.add_argument("file", type=pathlib.Path)
+    record_command.add_argument("--commit", required=True)
+    build_arguments(record_command)
+    record_command.set_defaults(run=record)
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = parse_arguments()
+    try:
+        arguments.run(arguments)
+    except (TestFlightError, VersionError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

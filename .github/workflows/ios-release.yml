@@ -1,0 +1,464 @@
+name: Publish iOS build
+
+# Publish platform releases calls this for a Nightly or Stable publication
+# whose iPhone and iPad app changed since the last TestFlight upload; the
+# build shares the Mac's version and build number. A manual run builds the
+# commit it starts on. Only the App Store export runs, so the ad hoc export
+# that Apple's Default Web Browser grant doesn't cover never runs.
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      build_number:
+        required: true
+        type: string
+      marketing_version:
+        required: true
+        type: string
+      external:
+        description: Send the build to the external testers too
+        required: true
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to TestFlight (otherwise keep the package as a workflow artifact for 3 days)
+        required: true
+        default: true
+        type: boolean
+      external:
+        description: Send the build to Early Testers too
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  # Internal groups that distribute automatically, such as Crest Internal,
+  # receive every upload by themselves.
+  EXTERNAL_GROUP: Early Testers
+  # The updates branch records the newest TestFlight build, which the release
+  # preflight compares the next Nightly with.
+  TESTFLIGHT_RECORD: testflight.json
+
+jobs:
+  identity:
+    name: Resolve the iOS build
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 10
+    outputs:
+      source_sha: ${{ steps.identity.outputs.source_sha }}
+      marketing_version: ${{ steps.identity.outputs.marketing_version }}
+      build_number: ${{ steps.identity.outputs.build_number }}
+      build: ${{ steps.identity.outputs.build }}
+      upload: ${{ steps.identity.outputs.upload }}
+      external: ${{ steps.identity.outputs.external }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Resolve the version, build number, and upload
+        id: identity
+        shell: bash
+        env:
+          CALLED_SOURCE: ${{ inputs.source_sha }}
+          CALLED_BUILD: ${{ inputs.build_number }}
+          CALLED_VERSION: ${{ inputs.marketing_version }}
+          REQUESTED_UPLOAD: ${{ inputs.upload }}
+          REQUESTED_EXTERNAL: ${{ inputs.external }}
+        run: |
+          set -euo pipefail
+          source_sha="$(git rev-parse HEAD)"
+          git fetch origin updates
+          record="$RUNNER_TEMP/$TESTFLIGHT_RECORD"
+          if git cat-file -e "FETCH_HEAD:$TESTFLIGHT_RECORD" 2>/dev/null; then
+            git show "FETCH_HEAD:$TESTFLIGHT_RECORD" > "$record"
+          fi
+
+          build_number=""
+          if [[ -n "$CALLED_SOURCE" ]]; then
+            test "$source_sha" = "$CALLED_SOURCE"
+            marketing_version="$CALLED_VERSION"
+            build_number="$CALLED_BUILD"
+            upload=true
+          else
+            marketing_version="$(python3 Scripts/crest_version.py)"
+            upload="$REQUESTED_UPLOAD"
+          fi
+          # A manual run, or a Stable run that recovered an old Mac installer,
+          # numbers its build above every Mac, Windows and TestFlight build.
+          if [[ ! "$build_number" =~ ^[1-9][0-9]*$ ]]; then
+            minimum=1000
+            if [[ -f "$record" ]]; then minimum=$(( $(jq -r '.build' "$record") + 1 )); fi
+            build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
+          fi
+
+          # TestFlight already holds this commit, so send that build on.
+          build=true
+          if [[ "$upload" == true && -f "$record" ]] \
+              && [[ "$(jq -r '.commit' "$record")" == "$source_sha" ]] \
+              && [[ "$(jq -r '.version' "$record")" == "$marketing_version" ]]; then
+            build=false
+            build_number="$(jq -r '.build' "$record")"
+          fi
+
+          printf 'iOS %s (%s) from %s: build=%s, upload=%s, external=%s\n' "$marketing_version" "$build_number" \
+            "${source_sha:0:7}" "$build" "$upload" "$REQUESTED_EXTERNAL" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf 'source_sha=%s\n' "$source_sha"
+            printf 'marketing_version=%s\n' "$marketing_version"
+            printf 'build_number=%s\n' "$build_number"
+            printf 'build=%s\n' "$build"
+            printf 'upload=%s\n' "$upload"
+            printf 'external=%s\n' "$REQUESTED_EXTERNAL"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build for iPhone and iPad
+    needs: identity
+    if: needs.identity.outputs.build == 'true'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 75
+    environment: app-store
+    env:
+      RELEASE_BUILD_NUMBER: ${{ needs.identity.outputs.build_number }}
+      RELEASE_MARKETING_VERSION: ${{ needs.identity.outputs.marketing_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.identity.outputs.source_sha }}
+
+      # App Store Connect refuses a build from a beta Xcode for review. The
+      # CREST_IOS_XCODE variable can name an Xcode.app other than the default.
+      - name: Select a release Xcode
+        shell: bash
+        env:
+          PINNED_XCODE: ${{ vars.CREST_IOS_XCODE }}
+        run: |
+          set -euo pipefail
+          echo "IOS_ROOT=$RUNNER_TEMP/crest-ios" >> "$GITHUB_ENV"
+          if [[ -n "${PINNED_XCODE:-}" ]]; then
+            export DEVELOPER_DIR="$PINNED_XCODE/Contents/Developer"
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          developer_directory="$(cd "${DEVELOPER_DIR:-$(xcode-select -p)}" && pwd -P)"
+          if [[ "$developer_directory" == *[Bb]eta* ]]; then
+            echo "The selected Xcode at $developer_directory is a beta." >&2
+            exit 1
+          fi
+          required="$(sed -n 's/^  xcodeVersion: "\([0-9][0-9.]*\)"$/\1/p' project.yml)"
+          version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
+          build="$(xcodebuild -version | awk 'NR == 2 { print $3 }')"
+          if (( ${version%%.*} < ${required%%.*} )); then
+            echo "Crest needs Xcode ${required%%.*} or newer; the runner selected $version." >&2
+            exit 1
+          fi
+          echo "Building with Xcode $version ($build) at $developer_directory" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: ./.github/actions/prepare-apple-build
+
+      - name: Archive and export for App Store Connect
+        shell: zsh {0}
+        env:
+          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          IOS_APP_STORE_PROFILE_BASE64: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+          IOS_SHARE_APP_STORE_PROFILE_BASE64: ${{ secrets.IOS_SHARE_APP_STORE_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD \
+              IOS_APP_STORE_PROFILE_BASE64 IOS_SHARE_APP_STORE_PROFILE_BASE64; do
+            if [[ -z "${(P)name}" ]]; then
+              print -u2 "Set the $name secret for the repository or the app-store environment."
+              exit 1
+            fi
+          done
+
+          # Crest signs as the team project.yml builds with.
+          team_id="$(sed -n 's/^    DEVELOPMENT_TEAM: //p' project.yml)"
+          if [[ -z "$team_id" ]]; then
+            print -u2 "project.yml names no DEVELOPMENT_TEAM."
+            exit 1
+          fi
+
+          archive_path="$IOS_ROOT/Crest.xcarchive"
+          export_path="$IOS_ROOT/export"
+          signing_path="$IOS_ROOT/signing"
+          keychain_path="$RUNNER_TEMP/crest-ios-signing.keychain-db"
+          p12_path="$signing_path/apple-distribution.p12"
+          installed_profile_directory="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          installed_profiles=()
+          keychain_password="$(openssl rand -hex 24)"
+          original_keychain="$(security default-keychain -d user | tr -d '"')"
+
+          cleanup_signing() {
+            security default-keychain -d user -s "$original_keychain" >/dev/null 2>&1 || true
+            security delete-keychain "$keychain_path" >/dev/null 2>&1 || true
+            rm -rf "$signing_path" "${installed_profiles[@]}" 2>/dev/null || true
+          }
+          trap cleanup_signing EXIT INT TERM HUP
+
+          now="$(date -u +%s)"
+          check_expiry() {
+            local label="$1" expiry="$2"
+            if (( expiry <= now )); then
+              print -u2 "$label expired. Renew it and replace its secret."
+              return 1
+            elif (( expiry - now < 30 * 86400 )); then
+              print "::warning::$label expires on $(date -u -r "$expiry" +%Y-%m-%d). Renew it and replace its secret."
+            fi
+          }
+
+          # Each profile must be the App Store profile for its bundle, and the
+          # app's must carry the Default Web Browser entitlement Apple granted.
+          install_profile() {
+            local encoded="$1" expected="$2" bundle="$3"
+            local profile="$signing_path/$bundle.mobileprovision" plist="$signing_path/$bundle.plist"
+            print -r -- "$encoded" | base64 -D > "$profile"
+            security cms -D -i "$profile" > "$plist"
+            if [[ "$(plutil -extract Name raw "$plist")" != "$expected" ]]; then
+              print -u2 "The profile for $bundle is not named $expected."
+              return 1
+            fi
+            test "$(plutil -extract Entitlements.application-identifier raw "$plist")" = "$team_id.$bundle"
+            if [[ "$(plutil -extract Entitlements.beta-reports-active raw "$plist" 2>/dev/null)" != true ]] \
+                || /usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$plist" >/dev/null 2>&1; then
+              print -u2 "$expected is not an App Store profile."
+              return 1
+            fi
+            check_expiry "The $expected profile" \
+              "$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$(plutil -extract ExpirationDate raw "$plist")" +%s)"
+            local installed="$installed_profile_directory/$(plutil -extract UUID raw "$plist").mobileprovision"
+            cp "$profile" "$installed"
+            installed_profiles+=("$installed")
+          }
+
+          mkdir -p "$signing_path" "$installed_profile_directory"
+          chmod 700 "$signing_path"
+          install_profile "$IOS_APP_STORE_PROFILE_BASE64" "Crest App Store" com.pauldavis.crest
+          if [[ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.web-browser' \
+              "$signing_path/com.pauldavis.crest.plist" 2>/dev/null)" != true ]]; then
+            print -u2 "Crest App Store lacks the Default Web Browser entitlement. Regenerate it with Default Web Browser chosen under additional entitlements."
+            exit 1
+          fi
+          install_profile "$IOS_SHARE_APP_STORE_PROFILE_BASE64" "Crest Share App Store" com.pauldavis.crest.share
+
+          print -r -- "$IOS_DISTRIBUTION_P12_BASE64" | base64 -D > "$p12_path"
+          chmod 600 "$p12_path"
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          security import "$p12_path" \
+            -k "$keychain_path" \
+            -P "$IOS_DISTRIBUTION_P12_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$keychain_password" \
+            "$keychain_path" >/dev/null
+          security list-keychains -d user -s "$keychain_path" "$original_keychain"
+          security default-keychain -d user -s "$keychain_path"
+          identities="$(security find-identity -v -p codesigning "$keychain_path")"
+          if [[ "$identities" != *"Apple Distribution: "*"($team_id)"* ]]; then
+            print -u2 "IOS_DISTRIBUTION_P12_BASE64 holds no Apple Distribution identity for team $team_id."
+            exit 1
+          fi
+          certificate_end="$(security find-certificate -c "Apple Distribution" -p "$keychain_path" \
+            | openssl x509 -noout -enddate | cut -d= -f2)"
+          check_expiry "The Apple Distribution certificate" \
+            "$(date -j -u -f '%b %d %T %Y %Z' "$certificate_end" +%s)"
+
+          xcodebuild archive \
+            -project Crest.xcodeproj \
+            -scheme CrestMobile \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            -derivedDataPath "$RUNNER_TEMP/crest-ios-derived-data" \
+            -xcconfig Config/AppStoreSigning.xcconfig \
+            MARKETING_VERSION="$RELEASE_MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER" \
+            DEVELOPMENT_TEAM="$team_id"
+
+          xcodebuild -exportArchive \
+            -archivePath "$archive_path" \
+            -exportPath "$export_path" \
+            -exportOptionsPlist Config/AppStoreExportOptions.plist
+
+          package="$export_path/Crest.ipa"
+          test -f "$package"
+          unzip -q "$package" -d "$IOS_ROOT/package"
+          app_path="$IOS_ROOT/package/Payload/Crest.app"
+          extension_path="$app_path/PlugIns/CrestShareExtension.appex"
+          codesign --verify --deep --strict --verbose=2 "$app_path"
+          for bundle in "$app_path" "$extension_path"; do
+            test "$(plutil -extract CFBundleShortVersionString raw "$bundle/Info.plist")" = "$RELEASE_MARKETING_VERSION"
+            test "$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")" = "$RELEASE_BUILD_NUMBER"
+          done
+          test "$(plutil -extract CFBundleIdentifier raw "$app_path/Info.plist")" = "com.pauldavis.crest"
+          test "$(plutil -extract CFBundleIdentifier raw "$extension_path/Info.plist")" = "com.pauldavis.crest.share"
+
+          entitlements="$IOS_ROOT/entitlements.plist"
+          codesign -d --entitlements :- "$app_path" > "$entitlements" 2>/dev/null
+          entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$entitlements"; }
+          test "$(entitlement application-identifier)" = "$team_id.com.pauldavis.crest"
+          test "$(entitlement com.apple.developer.web-browser)" = true
+          test "$(entitlement aps-environment)" = production
+          test "$(entitlement com.apple.developer.icloud-container-environment)" = Production
+          test "$(entitlement com.apple.developer.icloud-container-identifiers:0)" = "iCloud.com.pauldavis.crest"
+          test "$(entitlement keychain-access-groups:0)" = "$team_id.com.pauldavis.crest"
+          test "$(entitlement beta-reports-active)" = true
+          test "$(entitlement get-task-allow)" = false
+
+          print "Built Crest $RELEASE_MARKETING_VERSION ($RELEASE_BUILD_NUMBER) for App Store Connect." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to TestFlight
+        if: needs.identity.outputs.upload == 'true'
+        shell: bash
+        env:
+          TESTFLIGHT_API_KEY_ID: ${{ secrets.TESTFLIGHT_API_KEY_ID }}
+          TESTFLIGHT_API_ISSUER_ID: ${{ secrets.TESTFLIGHT_API_ISSUER_ID }}
+          TESTFLIGHT_API_PRIVATE_KEY_BASE64: ${{ secrets.TESTFLIGHT_API_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          for name in TESTFLIGHT_API_KEY_ID TESTFLIGHT_API_ISSUER_ID TESTFLIGHT_API_PRIVATE_KEY_BASE64; do
+            if [[ -z "${!name}" ]]; then
+              echo "Set the $name secret for the repository or the app-store environment." >&2
+              exit 1
+            fi
+          done
+          key_directory="$(mktemp -d)"
+          trap 'rm -rf "$key_directory"' EXIT
+          export TESTFLIGHT_API_KEY_PATH="$key_directory/AuthKey_${TESTFLIGHT_API_KEY_ID}.p8"
+          (umask 077 && printf '%s' "$TESTFLIGHT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$TESTFLIGHT_API_KEY_PATH")
+
+          # A rerun after a finished upload finds the build already there.
+          state="$(python3 Scripts/testflight.py state \
+            --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER")"
+          if [[ "$state" != missing ]]; then
+            echo "App Store Connect already has $RELEASE_MARKETING_VERSION ($RELEASE_BUILD_NUMBER): $state." \
+              >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          xcrun altool \
+            --upload-package "$IOS_ROOT/export/Crest.ipa" \
+            --api-key "$TESTFLIGHT_API_KEY_ID" \
+            --api-issuer "$TESTFLIGHT_API_ISSUER_ID" \
+            --p8-file-path "$TESTFLIGHT_API_KEY_PATH"
+          echo "Uploaded $RELEASE_MARKETING_VERSION ($RELEASE_BUILD_NUMBER) to App Store Connect." >> "$GITHUB_STEP_SUMMARY"
+
+      # A run that doesn't upload keeps the package briefly, for a check or a
+      # manual upload. The repository is public, so any signed-in GitHub user
+      # can download it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.identity.outputs.upload != 'true'
+        with:
+          name: Crest-${{ needs.identity.outputs.marketing_version }}-${{ needs.identity.outputs.build_number }}-iOS
+          path: ${{ runner.temp }}/crest-ios/export/Crest.ipa
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Remove generated build data
+        if: always()
+        shell: bash
+        run: rm -rf "$IOS_ROOT" "$RUNNER_TEMP/crest-ios-derived-data"
+
+  testflight:
+    name: Send to TestFlight testers
+    needs: [identity, build]
+    if: >-
+      !cancelled() && needs.identity.result == 'success' && needs.identity.outputs.upload == 'true' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 90
+    environment: app-store
+    # One run at a time advances the record.
+    concurrency:
+      group: crest-ios-testflight
+      queue: max
+    env:
+      SOURCE_SHA: ${{ needs.identity.outputs.source_sha }}
+      RELEASE_BUILD_NUMBER: ${{ needs.identity.outputs.build_number }}
+      RELEASE_MARKETING_VERSION: ${{ needs.identity.outputs.marketing_version }}
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: ${{ needs.identity.outputs.source_sha }}
+          fetch-depth: 0
+
+      - name: Wait for processing and send to testers
+        shell: bash
+        env:
+          EXTERNAL: ${{ needs.identity.outputs.external }}
+          TESTFLIGHT_API_KEY_ID: ${{ secrets.TESTFLIGHT_API_KEY_ID }}
+          TESTFLIGHT_API_ISSUER_ID: ${{ secrets.TESTFLIGHT_API_ISSUER_ID }}
+          TESTFLIGHT_API_PRIVATE_KEY_BASE64: ${{ secrets.TESTFLIGHT_API_PRIVATE_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          key_directory="$(mktemp -d)"
+          trap 'rm -rf "$key_directory"' EXIT
+          export TESTFLIGHT_API_KEY_PATH="$key_directory/AuthKey_${TESTFLIGHT_API_KEY_ID}.p8"
+          (umask 077 && printf '%s' "$TESTFLIGHT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$TESTFLIGHT_API_KEY_PATH")
+          groups=()
+          if [[ "$EXTERNAL" == true ]]; then groups+=(--group "$EXTERNAL_GROUP"); fi
+          python3 Scripts/testflight.py distribute \
+            --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER" "${groups[@]}"
+
+      - name: Record the TestFlight build
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only main's builds set what the next Nightly compares with.
+          git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "${SOURCE_SHA:0:7} is not on main, so the TestFlight record stays as it is." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          retry_github() {
+            local attempt delay=2
+            for attempt in 1 2 3 4 5 6; do
+              if "$@"; then return 0; fi
+              [[ "$attempt" == 6 ]] && return 1
+              echo "GitHub request failed; retrying in ${delay} seconds." >&2
+              sleep "$delay"
+              delay=$((delay * 2))
+            done
+          }
+          updates="$RUNNER_TEMP/crest-ios-updates"
+          git init --initial-branch=updates "$updates"
+          git -C "$updates" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
+          git -C "$updates" config "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
+          unset authorization_header
+          git -C "$updates" config user.name "github-actions[bot]"
+          git -C "$updates" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          publish() {
+            retry_github git -C "$updates" fetch --depth=1 origin updates || return 1
+            git -C "$updates" checkout -B updates FETCH_HEAD || return 1
+            changed="$(python3 Scripts/testflight.py record "$updates/$TESTFLIGHT_RECORD" --commit "$SOURCE_SHA" \
+              --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER")" || return 1
+            if [[ "$changed" != changed ]]; then return 0; fi
+            git -C "$updates" add "$TESTFLIGHT_RECORD" || return 1
+            git -C "$updates" commit -m "chore(updates): record TestFlight build ${RELEASE_MARKETING_VERSION} (${RELEASE_BUILD_NUMBER})" \
+              || return 1
+            git -C "$updates" push origin HEAD:updates
+          }
+          # Another publication may have moved the branch meanwhile.
+          for attempt in 1 2 3; do
+            if publish; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
+
+      - name: Remove generated release data
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/crest-ios-updates"

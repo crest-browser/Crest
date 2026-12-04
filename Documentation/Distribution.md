@@ -116,8 +116,9 @@ read. Those twins now offer the same Crest installer, so a WebKit-only copy
 updates into the dual-engine app on its next check.
 
 The `updates` branch is workflow-owned. It contains the appcasts, a short
-README, and `release-note-publication.json`, whose independent stable, nightly,
-and development cursors record the last successfully published catalog entry.
+README, `release-note-publication.json`, whose independent stable, nightly,
+and development cursors record the last successfully published catalog entry,
+and `testflight.json`, which records the newest iPhone and iPad TestFlight build.
 Every build gets its own GitHub Release and retains its assets. Nightly and
 development tags include the version, UTC date, build number, workflow run, and
 attempt, such as `nightly-0.5.25-2026-09-03-1061-r61.1`. Each run and rerun gets
@@ -235,6 +236,54 @@ failed or cancelled check does not install the old offer. Sparkle continues to
 own signature verification, channel filtering, version selection, and installation.
 Already downloaded, extracting, or prepared updates retain Sparkle's existing
 installation lifecycle.
+
+## iPhone and iPad builds
+
+Nightly and Stable publications also build the iPhone and iPad app when it
+changed since the last TestFlight upload, in **Publish iOS build**
+(`ios-release.yml`) on a Blacksmith macOS runner. The build takes its commit's
+version and the build number the Mac shares, so every upload's build number is
+new. Development builds don't go to TestFlight: every commit is a new version,
+and external testers get a new version only after Beta App Review.
+
+The build job archives CrestMobile with the Apple Distribution identity and the
+App Store profiles `Config/AppStoreSigning.xcconfig` names, exports it only for
+App Store Connect with `Config/AppStoreExportOptions.plist`, checks the
+package's identity, version, and entitlements, and uploads it with `altool`.
+Exporting only for App Store Connect matters: Apple grants the Default Web
+Browser entitlement to development and App Store profiles, not ad hoc ones. A
+second job, `Scripts/testflight.py`, waits for App Store Connect to process the
+build, sends it to testers, and records it in `testflight.json` on the
+`updates` branch, which the next Nightly compares with. Crest Internal
+distributes automatically and receives every upload. Stable builds also go to
+Early Testers and are submitted for Beta App Review.
+
+To build a commit by hand, dispatch **Publish iOS build** on it. Its inputs
+choose whether to upload to TestFlight, otherwise the package stays a workflow
+artifact for three days, and whether to send the build to Early Testers too. A
+run for a commit TestFlight already has sends that build on instead of
+building again.
+
+The preflight selects iOS only while the `CREST_IOS_RELEASES` repository
+variable is `true`. The `CREST_IOS_XCODE` variable can name the Xcode.app to
+build with; otherwise the runner's default Xcode builds, and a beta is refused.
+
+The iOS jobs run in the `app-store` environment, which admits `main` and
+`v*.*.*` tags, and consume the seven secrets below. They may be configured at
+repository scope or in that environment.
+
+| Secret | Purpose |
+| --- | --- |
+| `IOS_DISTRIBUTION_P12_BASE64` | Apple Distribution certificate and private key exported as an encrypted PKCS #12 archive, then base64 encoded |
+| `IOS_DISTRIBUTION_P12_PASSWORD` | Password used for that PKCS #12 archive |
+| `IOS_APP_STORE_PROFILE_BASE64` | `Crest App Store` profile for `com.pauldavis.crest`, generated with the Default Web Browser entitlement |
+| `IOS_SHARE_APP_STORE_PROFILE_BASE64` | `Crest Share App Store` profile for `com.pauldavis.crest.share` |
+| `TESTFLIGHT_API_KEY_ID` | Identifier of an App Store Connect team API key with the App Manager role |
+| `TESTFLIGHT_API_ISSUER_ID` | App Store Connect API issuer of that key |
+| `TESTFLIGHT_API_PRIVATE_KEY_BASE64` | That key's downloaded `.p8` private key, base64 encoded |
+
+The certificate and both profiles expire after a year, and the build warns 30
+days ahead. Renew them together and replace their four secrets.
 
 ## GitHub production environment
 

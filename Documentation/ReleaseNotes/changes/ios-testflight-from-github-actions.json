@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-testflight-from-github-actions",
+      "category": "internal",
+      "message": "Nightly and Stable releases build the iPhone and iPad app on GitHub Actions when it changed, upload it to TestFlight, and send Stable builds to the external testers.",
+      "platforms": ["ios"]
+    }
+  ]
+}

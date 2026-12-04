@@ -37,6 +37,7 @@ jobs:
       mac: ${{ steps.release.outputs.mac }}
       windows: ${{ steps.release.outputs.windows }}
       windows_previous_commit: ${{ steps.release.outputs.windows_previous_commit }}
+      ios: ${{ steps.release.outputs.ios }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -49,6 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_CHANNEL: ${{ inputs.channel }}
           WINDOWS_ENABLED: ${{ vars.CREST_WINDOWS_RELEASES }}
+          IOS_ENABLED: ${{ vars.CREST_IOS_RELEASES }}
         run: |
           set -euo pipefail
 
@@ -207,8 +209,24 @@ jobs:
             require_newer windows "$windows_feed"
           fi
 
+          # Nightly and Stable send iPhone and iPad builds to TestFlight when
+          # the app changed since the build the updates branch records. Every
+          # commit is a new version, which external testers get only after
+          # Beta App Review, so Development builds stay off TestFlight.
+          ios=false
+          if [[ "$channel" != "development" && "${IOS_ENABLED:-}" == "true" ]]; then
+            testflight_record=testflight.json
+            read_feed "$testflight_record"
+            ios_previous_commit=""
+            if [[ -f "$RUNNER_TEMP/$testflight_record" ]]; then
+              ios_previous_commit="$(jq -r '.commit // empty' "$RUNNER_TEMP/$testflight_record")"
+              ios_previous_commit="$(git rev-parse --verify --quiet "${ios_previous_commit}^{commit}" || true)"
+            fi
+            ios="$(affected "$ios_previous_commit" ios)"
+          fi
+
           should_publish=false
-          if [[ "$mac" == "true" || "$windows" == "true" ]]; then
+          if [[ "$mac" == "true" || "$windows" == "true" || "$ios" == "true" ]]; then
             should_publish=true
             releases_file="$RUNNER_TEMP/crest-public-releases.json"
             retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
@@ -226,8 +244,8 @@ jobs:
           if [[ "$channel" != stable ]]; then
             release_title+=" · ${release_date} · Build ${build_number}"
           fi
-          printf '%s publication for %s: Mac=%s, Windows=%s\n' \
-            "$channel" "$short_sha" "$mac" "$windows" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s publication for %s: Mac=%s, Windows=%s, iOS=%s\n' \
+            "$channel" "$short_sha" "$mac" "$windows" "$ios" >> "$GITHUB_STEP_SUMMARY"
 
           {
             printf 'asset_base=%s\n' "$asset_base"
@@ -243,6 +261,7 @@ jobs:
             printf 'mac=%s\n' "$mac"
             printf 'windows=%s\n' "$windows"
             printf 'windows_previous_commit=%s\n' "$windows_previous_commit"
+            printf 'ios=%s\n' "$ios"
           } >> "$GITHUB_OUTPUT"
 
   validate:
@@ -804,3 +823,18 @@ jobs:
       release_tag: windows-${{ needs.preflight.outputs.release_tag }}
       asset_base: ${{ needs.preflight.outputs.asset_base }}
       previous_commit: ${{ needs.preflight.outputs.windows_previous_commit }}
+
+  ios:
+    name: Publish for iPhone and iPad
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.ios == 'true'
+    uses: ./.github/workflows/ios-release.yml
+    secrets: inherit
+    permissions:
+      contents: write
+    with:
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+      build_number: ${{ needs.preflight.outputs.build_number }}
+      marketing_version: ${{ needs.preflight.outputs.marketing_version }}
+      # Stable builds also go to the external testers.
+      external: ${{ needs.preflight.outputs.channel == 'stable' }}

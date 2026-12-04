@@ -386,6 +386,35 @@ class ReleasePreflightTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((outputs["mac"], outputs["windows"]), ("true", windows))
 
+    def test_nightly_sends_ios_to_testflight_only_after_it_changed(self):
+        self.publish_appcast("nightly", self.current_commit, "nightly-current", build=1070, version="0.5.26")
+
+        def record(commit: str) -> None:
+            self.git("checkout", "updates")
+            (self.repository / "testflight.json").write_text(
+                json.dumps({"schemaVersion": 1, "commit": commit, "version": "0.5.26", "build": 1070}) + "\n"
+            )
+            self.git("add", "testflight.json")
+            self.git("commit", "-m", "Record TestFlight build")
+            self.git("checkout", "main")
+
+        def publish(expected, **environment):
+            result, outputs = self.preflight(**({"IOS_ENABLED": "true"} | environment))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((outputs["mac"], outputs["ios"], outputs["should_publish"]), expected)
+
+        # Nothing on TestFlight yet; then the recorded commit needs no new build.
+        publish(("false", "true", "true"))
+        publish(("false", "false", "false"), IOS_ENABLED="")
+        record(self.current_commit)
+        publish(("false", "false", "false"))
+        self.commit_paths("CrestMac/Browser.swift")
+        publish(("true", "false", "true"))
+        self.commit_paths("CrestMobile/App/Browser.swift")
+        publish(("true", "true", "true"))
+        # Development builds never go to TestFlight.
+        publish(("true", "false", "true"), GITHUB_EVENT_NAME="push")
+
     def test_nightly_cannot_displace_waiting_windows_development(self):
         def concurrency(workflow: pathlib.Path) -> dict[str, str]:
             block = re.search(r"(?m)^( *)concurrency:\n((?:\1  [^\n]+\n)+)", workflow.read_text())
