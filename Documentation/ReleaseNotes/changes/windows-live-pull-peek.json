@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "Peek on Windows shows the destination as it loads while you’re still dragging the link.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "desktop-reduced-motion-peek-close",
+      "category": "fixed",
+      "message": "Closing Peek with reduced motion enabled now stops the preview page from running in the background.",
+      "platforms": ["windows", "linux"]
     }
   ]
 }
