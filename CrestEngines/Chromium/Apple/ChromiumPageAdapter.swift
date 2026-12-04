@@ -94,6 +94,15 @@
 
         /// Chromium's page view takes focus through its own responder chain.
         func install(_ focusRestoration: BrowserWebFocusRestorationController) {}
+        /// The engine's tab strip would otherwise activate a hidden tab as the
+        /// Peek's page leaves it, closing a call that floats from that tab. A
+        /// Peek whose own page is on a call is left as it is: stepping away
+        /// from it first would float that call as the Peek closes.
+        func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool {
+            guard let peek = peek as? ChromiumPageAdapter, !peek.enginePage.mediaActivity.contains(.capturing)
+            else { return false }
+            return native.restorePresentation(replacing: peek.native)
+        }
         /// The engine presents a person's input as `PageInteracted`.
         func monitorUserActivity(for page: BrowserPage) {}
         /// Chromium styles visited links from its own history.
