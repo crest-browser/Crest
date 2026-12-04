@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-live-pull-peek",
+      "category": "fixed",
+      "message": "Peek on Windows shows the destination as it loads while you’re still dragging the link.",
+      "platforms": ["windows"]
+    }
+  ]
+}
