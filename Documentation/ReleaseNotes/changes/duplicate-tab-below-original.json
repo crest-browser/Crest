@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "duplicate-tab-below-original",
+      "category": "improved",
+      "message": "Duplicating an open tab now puts the copy right below the original, in the same folder or group, instead of at the top or bottom of your open tabs. Duplicating several selected tabs puts the copies below the last selected open tab. Thanks to Chris Friedline (@cfriedline)."
+    }
+  ]
+}

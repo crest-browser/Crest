@@ -17,13 +17,23 @@ public sealed partial class BrowserTabCollection {
     });
 
     public BrowserTab DuplicateTab(Guid sourceId, IIdSource ids, DateTimeOffset now,
-        TabPlacement? placement = null, int? requestedIndex = null) {
+        TabPlacement? placement = null, int? requestedIndex = null, Guid? folder = null) {
         var source = Tab(sourceId);
         if (tabs.Count >= MaximumTabs) throw new Rejected(new TabLimitReached(MaximumTabs));
         var copy = CopyTab(source, ids.Next(), now);
-        copy.Place(placement ?? TabPlacement.Current, null, now);
+        copy.Place(placement ?? TabPlacement.Current, folder, now);
         InsertTab(copy, requestedIndex, duplicate: true);
         return copy;
+    }
+
+    /// Copies a tab among the open tabs: just below an open tab, or below its
+    /// whole split, in the folder or group it sits in, and a pinned or saved
+    /// tab's copy at `newTabIndex`, where the open tabs take a new tab.
+    public BrowserTab DuplicateBeside(Guid sourceId, IIdSource ids, DateTimeOffset now, int? newTabIndex) {
+        var source = Tab(sourceId);
+        return source.Placement.IsDurable
+            ? DuplicateTab(sourceId, ids, now, TabPlacement.Current, newTabIndex)
+            : DuplicateTab(sourceId, ids, now, TabPlacement.Current, InsertionIndexAfter(sourceId), source.FolderId);
     }
 
     // Saved and pinned tabs remain durable shortcuts. Joining them creates

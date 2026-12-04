@@ -30,14 +30,18 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Copying
 
-    /// Copies the selected tabs to the end of the open tabs, in order, and
-    /// answers each source with its copy. The copies of a split's members form
-    /// a split of their own that keeps the source split's name, icon and tint.
+    /// Copies the selected tabs, in order, to just below the last selected
+    /// open tab, in its folder or group, or to the end of the open tabs when
+    /// none is open, and answers each source with its copy. The copies of a
+    /// split's members form a split of their own that keeps the source split's
+    /// name, icon and tint.
     public IReadOnlyList<(Guid Source, Guid Copy)> DuplicateSelected(ResolvedSelection selection, IIdSource ids, DateTimeOffset now) {
         RequireSelectedTabs(selection);
+        var anchor = selection.Members.LastOrDefault(tab => !tab.Placement.IsDurable);
+        int next = anchor is null ? tabs.Count : InsertionIndexAfter(anchor.Id)!.Value;
         List<(Guid Source, Guid Copy)> copies = [];
         foreach (var tab in selection.Members)
-            copies.Add((tab.Id, DuplicateTab(tab.Id, ids, now, requestedIndex: tabs.Count).Id));
+            copies.Add((tab.Id, DuplicateTab(tab.Id, ids, now, requestedIndex: next++, folder: anchor?.FolderId).Id));
         foreach (var group in SelectedGroups(selection)) {
             Guid[] copied = [.. selection.Members.Where(tab => tab.SplitGroupId == group)
                 .Select(tab => copies.Single(pair => pair.Source == tab.Id).Copy)];
