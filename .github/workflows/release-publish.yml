@@ -330,11 +330,13 @@ jobs:
   # signing secrets and publishes nothing; the release job signs its products
   # only once validation has passed. When preflight finds the release needs no
   # new build, this job finishes without building and the release goes ahead.
+  # On Blacksmith's larger Mac the build takes under a third of the time;
+  # signing stays on GitHub's runner.
   build:
     name: Build for Mac
     needs: preflight
     if: needs.preflight.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 120
     permissions:
       contents: read
