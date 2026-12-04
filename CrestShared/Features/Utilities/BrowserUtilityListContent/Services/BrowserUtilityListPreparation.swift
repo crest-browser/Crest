@@ -2,6 +2,8 @@ import Foundation
 
 enum BrowserUtilityListPreparation {
     static let searchDebounce = Duration.milliseconds(60)
+    /// The most items a list sorts on the main thread as it appears.
+    static let immediateItemLimit = 1_500
 
     nonisolated static func nextRefreshDate(
         for request: BrowserUtilityListRequest,

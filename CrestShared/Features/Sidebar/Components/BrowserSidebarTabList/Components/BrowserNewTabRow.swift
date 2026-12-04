@@ -12,5 +12,7 @@ struct BrowserNewTabRow: View {
             capabilities: capabilities, action: action, tabScale: tabScale,
             hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all
         )
+        .disabled(!capabilities.opensNewTabs)
+        .opacity(capabilities.opensNewTabs ? 1 : CrestOpacity.disabledControl)
     }
 }

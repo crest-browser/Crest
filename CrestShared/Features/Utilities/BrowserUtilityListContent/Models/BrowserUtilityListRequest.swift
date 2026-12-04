@@ -76,9 +76,9 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         self.init(
             surface: surface,
             assignment: BrowserSpaceRuntimeAssignment(space: space),
-            archivedTabs: isUnlocked && surface == .archive ? space.archive.entries : [],
-            history: isUnlocked && surface == .history ? space.groupHistory : [],
-            downloads: isUnlocked && surface == .downloads ? downloads : [],
+            archivedTabs: isUnlocked && surface.reads(.archive) ? space.archive.entries : [],
+            history: isUnlocked && surface.reads(.history) ? space.groupHistory : [],
+            downloads: isUnlocked && surface.reads(.downloads) ? downloads : [],
             searchText: searchText,
             filter: filter
         )
@@ -98,10 +98,18 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
                 == rhs.downloadPreparationIdentities
     }
 
+    /// Whether rows prepared for `other` may stand in for this request's
+    /// while its own are prepared: both list the same Space, so another of
+    /// its lists can show for a moment, but never another Space's rows.
     func hasSamePresentationOwnership(
         as other: BrowserUtilityListRequest
     ) -> Bool {
-        surface == other.surface && assignment == other.assignment
+        assignment == other.assignment
+    }
+
+    /// How many items the request lists before search and filters.
+    var itemCount: Int {
+        archivedTabs.count + history.count + downloads.count
     }
 
     private static func normalizedDownloads(

@@ -135,7 +135,7 @@ final class BrowserStore {
         localSyncErrorDescription = nil
         lastWindow = WindowState(
             id: opening.id, workspaceID: UUID(), shownSpaceID: UUID(), shownTabs: [], splitColumnShares: [], cards: [],
-            unavailableCommands: [])
+            unavailableCommands: [], showsSpaceManager: false)
         lastSelectionScope = BrowserSelectionScope(spaceID: lastWindow.shownSpace, space: nil)
         let workspace = family.register(self)
         do {
@@ -263,6 +263,13 @@ final class BrowserStore {
     /// showed before in that Space, or shows nothing there.
     func dismissShownTab(_ id: UUID, in spaceID: UUID) {
         sendWindowIntent(DismissShownTab(windowID: windowID, spaceID: spaceID, tabID: id))
+    }
+
+    /// Lays every Space this window can show out over its pages, as the Space
+    /// manager does, or takes them away. The window keeps the Space and the
+    /// tab it shows either way.
+    func presentSpaceManager(_ shows: Bool) {
+        sendWindowIntent(PresentSpaceManager(windowID: windowID, shows: shows), advancesRevision: false)
     }
 
     /// The column shares this window keeps for a split group it resized.

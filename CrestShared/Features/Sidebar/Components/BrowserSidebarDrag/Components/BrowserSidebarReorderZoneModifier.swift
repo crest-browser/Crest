@@ -29,6 +29,7 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
     @Environment(\.browserSidebarScrollContentSpace) private var scrollContentSpace
     @Environment(\.browserSidebarDropViewportID) private var sidebarViewportID
     @Environment(\.sidebarSpaceIsSelected) private var isSelected
+    @Environment(\.sidebarSpacePresentation) private var presentation
 
     func body(content: Content) -> some View {
         let isActive =
@@ -40,6 +41,7 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
         let minimumHeight = minimumHeight
         let visibleRegion = visibleRegion
         let supportsTouch = capabilities.supportsTouch
+        let space = presentation?.assignment
         let contentSpace = visibleRegion == nil ? scrollContentSpace : nil
         return
             content
@@ -60,7 +62,8 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
                     target: target,
                     frame: frame,
                     minimumHeight: minimumHeight,
-                    supportsTouch: supportsTouch)
+                    supportsTouch: supportsTouch,
+                    space: space)
             } action: { zone in
                 guard let zone else {
                     state.removeZone(for: identity)

@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// A Space's Library in place of its tabs: the row that picks what it lists,
+/// and the list itself, in rows or tiles. Its search stands where the address
+/// field does, above the Space's pages, so it stays put while they move;
+/// with the address bar on top of the page it heads the list instead.
+///
+/// A Space beside the shown one draws its Library too, so a swipe between
+/// Spaces carries their lists as it carries their tabs.
 struct SpaceSidebarUtilityContent: View {
     let surface: BrowserUtilitySurface
     let space: SpaceModel
@@ -11,26 +18,45 @@ struct SpaceSidebarUtilityContent: View {
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: () -> Void
     let clearHistory: () -> Void
+    /// Shows another of the Library's views in its place.
+    let chooseSurface: (BrowserUtilitySurface) -> Void
+    /// Opens one of the Library's pages.
+    let openPage: (BrowserLibraryPage) -> Void
+    /// Whether the search heads the list, where the address bar stands on
+    /// top of the page rather than in the sidebar.
+    var showsSearch = false
     var searchFocusRequest = 0
     var consumeSearchFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
-    @Environment(\.sidebarSpaceIsSelected) private var isSelected
+    @AppStorage(BrowserUtilityListLayout.storageKey) private var layout = BrowserUtilityListLayout.list
 
     var body: some View {
-        if isSelected != false {
-            BrowserUtilitySearchToolbar(
-                surface: surface,
-                searchText: $searchText,
-                filter: $filter,
-                morphNamespace: commandSurfaceNamespace,
-                morph: .utilitySearch(spaceID: space.id),
-                clearHistory: clearHistory,
-                focusRequest: searchFocusRequest,
-                consumeFocusRequest: consumeSearchFocusRequest
-            )
-            .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-            .padding(.bottom, CrestSpacing.extraSmall)
-            .transition(.opacity.combined(with: .move(edge: .trailing)))
+        VStack(spacing: 0) {
+            if showsSearch {
+                BrowserUtilitySearchToolbar(
+                    surface: surface,
+                    searchText: $searchText,
+                    filter: $filter,
+                    morphNamespace: commandSurfaceNamespace,
+                    morph: .utilitySearch(spaceID: space.id),
+                    clearHistory: clearHistory,
+                    space: space.identity,
+                    layout: $layout,
+                    focusRequest: searchFocusRequest,
+                    consumeFocusRequest: consumeSearchFocusRequest
+                )
+                .modifier(SurfaceToneAppearance())
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+            }
+
+            SpaceSidebarLibraryPageTiles(open: openPage)
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(.top, CrestSpacing.small)
+
+            SpaceSidebarLibraryViewPicker(surface: surface, choose: chooseSurface)
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(.top, CrestSpacing.small)
+                .padding(.bottom, CrestSpacing.extraExtraSmall)
 
             BrowserUtilityListContent(
                 surface: surface,
@@ -40,13 +66,10 @@ struct SpaceSidebarUtilityContent: View {
                 filter: filter,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
-                favicons: favicons
+                favicons: favicons,
+                layout: layout
             )
-            .transition(.opacity)
-        } else {
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

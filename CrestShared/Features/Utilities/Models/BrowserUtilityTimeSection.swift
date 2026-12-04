@@ -15,16 +15,33 @@ struct BrowserUtilityTimeSection: Hashable, Identifiable, Sendable {
 
     private let period: BrowserUtilityTimePeriod
 
+    /// The section's running head: the day's name for the past week, then
+    /// the week, then the month.
     var title: LocalizedStringResource {
         switch period {
         case .today:
             "Today"
-        case .daysAgo(let count):
-            "\(count) days ago"
+        case .daysAgo(1):
+            "Yesterday"
+        case .daysAgo:
+            "\(sortDate, format: .dateTime.weekday(.wide))"
+        case .weeksAgo(1):
+            "Last Week"
         case .weeksAgo(let count):
             "\(count) weeks ago"
         case .month(let date):
-            "\(date, format: .dateTime.month(.wide).year())"
+            "\(date, format: .dateTime.month(.wide))"
+        }
+    }
+
+    /// The date beside the running head, set in caps: the day, the day the
+    /// week began, or the month's year.
+    var caption: LocalizedStringResource {
+        switch period {
+        case .today, .daysAgo, .weeksAgo:
+            "\(sortDate, format: .dateTime.month(.abbreviated).day())"
+        case .month(let date):
+            "\(date, format: .dateTime.year())"
         }
     }
 

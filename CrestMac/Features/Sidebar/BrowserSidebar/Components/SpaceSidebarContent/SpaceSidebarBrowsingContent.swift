@@ -9,6 +9,7 @@ import SwiftUI
 struct SpaceSidebarBrowsingContent: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spaceSidebarBands) private var sidebarBands
+    @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -136,7 +137,7 @@ struct SpaceSidebarBrowsingContent: View {
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation)
+            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
@@ -144,17 +145,28 @@ struct SpaceSidebarBrowsingContent: View {
     }
 
     private var tabActions: BrowserSidebarTabActions {
-        BrowserSidebarTabActions(
+        var actions = BrowserSidebarTabActions(
             assignment: BrowserSpaceRuntimeAssignment(space: space),
             browser: browser, reorderState: sidebarInteraction.sidebarReorderState,
             pages: pages,
             spaceAccess: spaceAccess
         )
+        actions.actsAsShown = actsAsShown
+        return actions
     }
 
     /// Selection and presentation in the one order that works: the page a
     /// shell brings on screen is whichever one the session now points at.
     private func activate(_ tabID: UUID) {
+        // A page standing for a Space the window doesn't show brings that
+        // Space up with the tab.
+        if actsAsShown, browser.selectedSpaceID != space.id {
+            browser.selectSpace(space.id)
+            guard browser.selectedSpaceID == space.id else { return }
+            browser.selectTab(tabID)
+            pages.selectSpace(accessController: spaceAccess)
+            return
+        }
         browser.tabMultiSelection.click(
             tabID,
             units: BrowserSidebarSelection.itemUnits(in: browser))

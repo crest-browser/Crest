@@ -33,8 +33,11 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             && lhs.shortcuts === rhs.shortcuts && lhs.layoutDirection == rhs.layoutDirection
     }
 
+    /// Whether this Space's pages take input and focus: in the Space the
+    /// window shows, once the pager settles there, while no Space manager
+    /// covers them.
     private var isInteractive: Bool {
-        isSelectedSpace && contentPresentation == .interactive
+        isSelectedSpace && contentPresentation == .interactive && !model.browser.showsSpaceManager
     }
 
     /// How the window shows this Space's pages: as the person's, as the

@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
 /// Where a lift may drop. `Refusal` is the rule that refuses the lift itself,
 /// such as `SelectionChanged` or `PinnedTabsDragAlone`, which leaves every list
 /// empty. Otherwise `Lists` holds every list of the Space's sidebar, sections
-/// first and then each folder's inside; `SpaceIds` every other Space the window
+/// first and then each folder's inside, followed by the lists of each other
+/// Space the window presents beside it; `SpaceIds` every other Space the window
 /// may show; `Split` the cards the window shows, with the rule that refuses
 /// joining them, or null when it shows no tab; and `FolderAroundTabIds` the
 /// open tabs a new folder may be made around, in sidebar order. Whether a drop
@@ -15,9 +16,10 @@ public sealed record DropTargetList(Rejection? Refusal, IReadOnlyList<ListDropTa
     SplitDropTarget? Split, IReadOnlyList<Guid> FolderAroundTabIds);
 
 /// One list of a Space's sidebar a lift may drop into: the inside of
-/// `FolderId`, or the top level of `Section`. Whether a drop lands there is
-/// asked of the drop itself, as `CanSend` asks any intent.
-public sealed record ListDropTarget(TabPlacement Section, Guid? FolderId);
+/// `FolderId`, or the top level of `Section`, in the Space `SpaceId`. Whether
+/// a drop lands there is asked of the drop itself, as `CanSend` asks any
+/// intent.
+public sealed record ListDropTarget(TabPlacement Section, Guid? FolderId, Guid SpaceId);
 
 /// The cards a window shows, the split of `TabId`, the tab it shows, and the
 /// rule that refuses a lift joining them, or null when it may.

@@ -72,6 +72,19 @@ struct BrowserSpaceGroupChange: Identifiable {
             change: { browser throws(Rejection) in try browser.separate(space.id) })
     }
 
+    /// The same change, which runs `next` once it is applied: a Sub-Space
+    /// moved out of its group takes its new place once it is on its own.
+    func followed(by next: @escaping @MainActor (BrowserStore) -> Void) -> BrowserSpaceGroupChange {
+        let change = change
+        return BrowserSpaceGroupChange(
+            spaceID: spaceID, unlocking: unlocking, title: title, message: message, confirmation: confirmation,
+            formsGroup: formsGroup
+        ) { browser throws(Rejection) in
+            try change(browser)
+            next(browser)
+        }
+    }
+
     // MARK: - Actions - Applying
 
     /// Applies the change through `browser`'s core. Throws the rule the core

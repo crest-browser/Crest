@@ -5,8 +5,8 @@ import SwiftUI
 /// address chrome, with the Space switcher resting under it.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
-/// through the context. What this view owns is the arrangement, the switcher's
-/// accessories, and the page body only a windowed card pool can answer for.
+/// through the context. What this view owns is the arrangement and the page
+/// body only a windowed card pool can answer for.
 struct BrowserSidebarLoadedContent: View {
     let context: BrowserSidebarContext
     let pages: BrowserPagePool
@@ -52,6 +52,8 @@ struct BrowserSidebarLoadedContent: View {
                 submitAddress: submitAddress,
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff,
+                sidebarToggleAction: sidebarToggleAction,
+                toggleSidebar: toggleSidebar,
                 isDocked: isDocked
             )
             .onGeometryChange(for: CGFloat.self) {
@@ -133,10 +135,9 @@ struct BrowserSidebarLoadedContent: View {
                 browser: context.browser,
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
-                selectSpace: context.selectSpace,
-                accessories: switcherAccessories
+                selectSpace: chooseSpace
             )
-            .modifier(SpaceColorScheme(branding: context.browser.shownSpace?.settings.look))
+            .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
                 SpaceForegroundBlend(
                     spaces: context.availableSpaces, selectedSpaceID: context.browser.selectedSpaceID))
@@ -147,6 +148,13 @@ struct BrowserSidebarLoadedContent: View {
         .accessibilityLabel(
             "\(context.browser.shownSpace?.settings.name ?? "Browser") Space"
         )
+    }
+
+    /// A Space chosen in the switcher slides in before the window selects
+    /// it, so the slide doesn't wait for the window to lay the Space out.
+    private func chooseSpace(_ spaceID: UUID) {
+        guard !spacePagerPresentation.choose(spaceID) else { return }
+        context.selectSpace(spaceID)
     }
 
     private func activateMediaSession(
@@ -199,27 +207,6 @@ struct BrowserSidebarLoadedContent: View {
                 visibleInstances: instances
             )
         }
-    }
-
-    private var switcherAccessories: BrowserSpaceSwitcherAccessories {
-        let spaceID = context.browser.shownSpace?.id
-        return BrowserSpaceSwitcherAccessories(
-            sidebarToggle: BrowserSpaceSwitcherSidebarToggle(
-                action: sidebarToggleAction,
-                toggle: toggleSidebar
-            ),
-            commonLists: BrowserSpaceSwitcherCommonLists(
-                isExpanded: context.utilityPresentation.isSwitcherExpanded,
-                surface: context.utilityPresentation.triggerSurface(for: spaceID),
-                toggle: context.toggleUtilitySwitcher,
-                choose: { surface in
-                    guard let spaceID else { return }
-                    context.utilityPresentation.chooseTriggerSurface(surface, for: spaceID)
-                },
-                recordTriggerFrame:
-                    context.utilityPresentation.recordTriggerFrame
-            )
-        )
     }
 }
 

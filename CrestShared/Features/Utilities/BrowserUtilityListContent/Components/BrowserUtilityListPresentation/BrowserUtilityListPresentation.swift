@@ -9,6 +9,7 @@ struct BrowserUtilityListPresentation: View {
     let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
+    var layout: BrowserUtilityListLayout = .list
 
     var body: some View {
         if let presentationRequest {
@@ -18,6 +19,13 @@ struct BrowserUtilityListPresentation: View {
                     searchText: searchText,
                     filter: filter,
                     dismiss: dismissOnBlankSpace
+                )
+            } else if layout == .grid {
+                BrowserUtilityListSectionGrid(
+                    sections: visibleSections,
+                    assignment: presentationRequest.assignment,
+                    actions: actions,
+                    dismissOnBlankSpace: dismissOnBlankSpace
                 )
             } else {
                 BrowserUtilityListSectionList(
@@ -36,7 +44,9 @@ struct BrowserUtilityListPresentation: View {
         guard let presentationRequest else { return [] }
         return BrowserUtilityListReconciliation.sections(
             preparedSections: sections,
-            surface: surface,
+            // The rows may still be another of the Space's lists for a
+            // moment, prepared for that list's surface.
+            surface: presentationRequest.surface,
             assignment: presentationRequest.assignment,
             downloads: downloads,
             searchText: searchText,

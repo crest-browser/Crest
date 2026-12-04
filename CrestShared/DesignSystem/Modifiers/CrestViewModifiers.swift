@@ -81,10 +81,16 @@ extension View {
     /// Sets this text as a small caps label over a section or a group: rounded
     /// heavy, tracked out, in the label color.
     func crestCapsLabel() -> some View {
+        crestCapsLabel(CrestBrandTheme.label)
+    }
+
+    /// Sets this text as a small caps label in `style`, for a label over a
+    /// ground of the person's colors, where the label color may not read.
+    func crestCapsLabel(_ style: some ShapeStyle) -> some View {
         font(CrestTypography.capsLabel)
             .tracking(CrestTypographyMetrics.capsLabelTracking)
             .textCase(.uppercase)
-            .foregroundStyle(CrestBrandTheme.label)
+            .foregroundStyle(style)
     }
 }
 

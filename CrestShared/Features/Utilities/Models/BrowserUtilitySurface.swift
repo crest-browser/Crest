@@ -1,9 +1,10 @@
 import Foundation
 
-/// A utility list a Space shows: its archive, its history or its downloads.
-/// Each surface carries its presentation, the filters it offers and the items
-/// it lists. The selected surface is remembered by its name, so a name never
-/// changes. Surfaces are equal when their names are.
+/// A utility list a Space shows: its archive, its history, its downloads, or
+/// its Library, which lists all three on one timeline. Each surface carries
+/// its presentation, the filters it offers and the items it lists. The
+/// selected surface is remembered by its name, so a name never changes.
+/// Surfaces are equal when their names are.
 struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     // MARK: - Types
 
@@ -13,6 +14,7 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         case archive
         case history
         case downloads
+        case library
     }
 
     // MARK: - Variables
@@ -23,6 +25,7 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         title: "Archive",
         systemImage: "archivebox",
         searchPrompt: "Search Archive…",
+        spaceSearchPrompt: { space in "Search \(space) Archive" },
         emptyTitle: "No Archived Tabs",
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
         noResults: { query in "No archived tabs in this Space match “\(query)”." },
@@ -38,11 +41,12 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         title: "History",
         systemImage: "clock.arrow.circlepath",
         searchPrompt: "Search History…",
+        spaceSearchPrompt: { space in "Search \(space) History" },
         emptyTitle: "No History",
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
         noResults: { query in "No history entries in this Space match “\(query)”." },
         filterLabel: "Filter History",
-        filters: [.all] + BrowserUtilityListFilter.history,
+        filters: [.all] + BrowserUtilityListFilter.recent,
         items: { request in request.history.map(BrowserUtilityListItem.history) },
         clearsHistory: true
     )
@@ -52,6 +56,7 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         title: "Downloads",
         systemImage: "arrow.down.circle",
         searchPrompt: "Search Downloads…",
+        spaceSearchPrompt: { space in "Search \(space) Downloads" },
         emptyTitle: "No Downloads",
         emptyDescription: "Downloads from this Space appear here.",
         noResults: { query in "No downloads in this Space match “\(query)”." },
@@ -60,8 +65,37 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         items: { request in request.downloads.map(BrowserUtilityListItem.download) }
     )
 
-    /// The surfaces, in the order the switcher offers them.
+    /// Everything the Space keeps on one timeline: its archive, its history
+    /// and its downloads. A page closed into the archive is listed once, as
+    /// the archived tab that brings it back, rather than again as a visit.
+    static let library = BrowserUtilitySurface(
+        kind: .library,
+        name: "library",
+        title: "Library",
+        systemImage: "books.vertical",
+        searchPrompt: "Search Library…",
+        spaceSearchPrompt: { space in "Search \(space) Library" },
+        emptyTitle: "Nothing Here Yet",
+        emptyDescription: "Pages you visit, tabs you close and files you download in this Space appear here.",
+        noResults: { query in "Nothing in this Space matches “\(query)”." },
+        filterLabel: "Filter Library",
+        filters: [.all] + BrowserUtilityListFilter.recent,
+        items: { request in
+            let archived = BrowserUtilitySurface.archive.items(in: request)
+            let archivedAddresses = Set(request.archivedTabs.compactMap(\.tab.url))
+            let visits = request.history.filter { !archivedAddresses.contains($0.url) }
+            return archived + visits.map(BrowserUtilityListItem.history)
+                + BrowserUtilitySurface.downloads.items(in: request)
+        },
+        clearsHistory: true,
+        sources: [archive, history, downloads]
+    )
+
+    /// The lists the switcher offers on their own, in its order.
     static let all = [archive, history, downloads]
+
+    /// The Library and then its lists, in the order its picker offers them.
+    static let libraryViews = [library, history, archive, downloads]
 
     let kind: Kind
     let name: String
@@ -79,7 +113,11 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     let clearsHistory: Bool
 
     private let noResults: @Sendable (String) -> LocalizedStringResource
+    private let spaceSearchPrompt: @Sendable (String) -> LocalizedStringResource
     private let items: @Sendable (BrowserUtilityListRequest) -> [BrowserUtilityListItem]
+
+    /// The other surfaces whose items this one lists, besides any of its own.
+    private let sources: [BrowserUtilitySurface]
 
     var id: String { name }
 
@@ -91,19 +129,22 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         title: LocalizedStringResource,
         systemImage: String,
         searchPrompt: LocalizedStringResource,
+        spaceSearchPrompt: @escaping @Sendable (String) -> LocalizedStringResource,
         emptyTitle: LocalizedStringResource,
         emptyDescription: LocalizedStringResource,
         noResults: @escaping @Sendable (String) -> LocalizedStringResource,
         filterLabel: LocalizedStringResource,
         filters: [BrowserUtilityListFilter],
         items: @escaping @Sendable (BrowserUtilityListRequest) -> [BrowserUtilityListItem],
-        clearsHistory: Bool = false
+        clearsHistory: Bool = false,
+        sources: [BrowserUtilitySurface] = []
     ) {
         self.kind = kind
         self.name = name
         self.title = title
         self.systemImage = systemImage
         self.searchPrompt = searchPrompt
+        self.spaceSearchPrompt = spaceSearchPrompt
         self.emptyTitle = emptyTitle
         self.emptyDescription = emptyDescription
         self.noResults = noResults
@@ -111,18 +152,30 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
         self.filters = filters
         self.items = items
         self.clearsHistory = clearsHistory
+        self.sources = sources
     }
 
     // MARK: - Actions - Lookup
 
     static func named(_ name: String?) -> BrowserUtilitySurface? {
-        all.first { $0.name == name }
+        libraryViews.first { $0.name == name }
+    }
+
+    /// Whether this surface lists `list`'s items: its own, or a source's.
+    func reads(_ list: BrowserUtilitySurface) -> Bool {
+        self == list || sources.contains(list)
     }
 
     // MARK: - Actions - Presentation
 
     func noResultsDescription(matching query: String) -> LocalizedStringResource {
         noResults(query)
+    }
+
+    /// The prompt of a search that names the Space it searches, beside that
+    /// Space's crest.
+    func searchPrompt(in spaceName: String) -> LocalizedStringResource {
+        spaceSearchPrompt(spaceName)
     }
 
     /// The items the surface lists from `request`, before search and filters.

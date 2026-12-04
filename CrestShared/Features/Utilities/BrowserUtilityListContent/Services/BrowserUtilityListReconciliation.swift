@@ -9,7 +9,7 @@ enum BrowserUtilityListReconciliation {
         searchText: String,
         filter: BrowserUtilityListFilter
     ) -> [BrowserUtilityListSection] {
-        guard surface == .downloads else { return preparedSections }
+        guard surface.reads(.downloads) else { return preparedSections }
 
         let liveDownloads = downloads.reduce(
             into: [UUID: DownloadState]()
@@ -24,8 +24,10 @@ enum BrowserUtilityListReconciliation {
         return preparedSections.compactMap { section in
             let items: [BrowserUtilityListItem] = section.items.compactMap {
                 item -> BrowserUtilityListItem? in
-                guard case .download(let preparedDownload) = item,
-                    emittedDownloadIDs.insert(preparedDownload.id).inserted,
+                // A list that reads more than downloads keeps its other rows
+                // as they were prepared.
+                guard case .download(let preparedDownload) = item else { return item }
+                guard emittedDownloadIDs.insert(preparedDownload.id).inserted,
                     let currentDownload = liveDownloads[preparedDownload.id],
                     matchesSearch(currentDownload, query: query),
                     activeFilter.includes(.download(currentDownload), at: Date(), in: .autoupdatingCurrent)

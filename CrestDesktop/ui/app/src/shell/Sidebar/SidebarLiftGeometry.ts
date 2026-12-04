@@ -230,7 +230,7 @@ export class SidebarLiftGeometry {
             middle(folder) &&
             !carriesFolder(folderId)
         ) {
-            const destination = SidebarListGap({ section: folderSection, folderId, beforeRowId: null });
+            const destination = SidebarListGap({ section: folderSection, folderId, beforeRowId: null, spaceId: null });
             return new SidebarLiftAim(destination, null, folderId, null, null, null);
         }
 
@@ -277,7 +277,7 @@ export class SidebarLiftGeometry {
                 // The grid reads by lines: an earlier line, or this line left of the tile's middle.
                 return y < bounds.top || (y <= bounds.bottom && x < bounds.left + bounds.width / 2);
             }) ?? null;
-        const gap = SidebarListGap({ section, folderId: listFolderId, beforeRowId: before?.dataset.row ?? null });
+        const gap = SidebarListGap({ section, folderId: listFolderId, beforeRowId: before?.dataset.row ?? null, spaceId: null });
         return new SidebarLiftAim(gap, gap, null, null, null, null);
     }
 

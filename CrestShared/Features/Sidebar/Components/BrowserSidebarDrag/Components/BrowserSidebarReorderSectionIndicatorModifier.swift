@@ -18,19 +18,31 @@ struct BrowserSidebarReorderSectionIndicatorModifier: ViewModifier {
     let state: BrowserSidebarReorderState
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSpacePresentation) private var presentation
+
+    /// The Space whose page draws the run: the page's own, or the lift's in
+    /// a shell without retained pages.
+    private var space: BrowserSpaceRuntimeAssignment? {
+        presentation?.assignment ?? state.lift?.item.spaceAssignment
+    }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        state.layout.isActive || section.usesGridOrdering ? nil : state.emptySectionIndicator(for: section)
+        guard !state.layout.isActive, !section.usesGridOrdering, let space else { return nil }
+        return state.emptySectionIndicator(for: section, in: space)
+    }
+
+    private var emptySpace: CGFloat {
+        space.map { state.layout.emptySpace(for: section, in: $0) } ?? 0
     }
 
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
             content
-            BrowserSidebarReorderGap(height: state.layout.emptySpace(for: section))
+            BrowserSidebarReorderGap(height: emptySpace)
         }
         .animation(
             CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-            value: state.layout.emptySpace(for: section)
+            value: emptySpace
         )
         .overlay(alignment: alignment) {
             if let indicator {
@@ -59,9 +71,11 @@ struct BrowserSidebarReorderSectionReservationModifier: ViewModifier {
     let state: BrowserSidebarReorderState
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSpacePresentation) private var presentation
 
     private var height: CGFloat {
-        state.incomingLiftReservationHeight(for: section)
+        guard let space = presentation?.assignment ?? state.lift?.item.spaceAssignment else { return 0 }
+        return state.incomingLiftReservationHeight(for: section, in: space)
     }
 
     func body(content: Content) -> some View {

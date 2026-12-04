@@ -18,7 +18,7 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     PinLayout PinLayout, bool PinsFillRow, SpaceIconDisplay? SpaceIcons, SpaceIconSizing SpaceIconSizing, double SpaceIconScale,
     double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder, bool UsesSquarePictureInPictureCorners,
     bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover, TabAppearance Tabs, AddressAppearance Address,
-    FolderAppearance Folders, GroupAppearance Groups) {
+    FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -49,7 +49,8 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.FoldersShowBorders.Standard, AppearanceSwitch.FoldersIconOnly.Standard,
             AppearanceSwitch.FoldersTintTitle.Standard),
         new GroupAppearance(AppearanceSwitch.GroupsAlwaysVisible.Standard, AppearanceSwitch.GroupsShowTabCounts.Standard,
-            AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard));
+            AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard),
+        AppearanceNumber.SpaceManagerOpenLength.Standard);
 
     #endregion
 

@@ -127,6 +127,9 @@ final class BrowserSidebarReorderGeometry {
     /// uniformly by `scrollableContentDidMove(in:by:)`.
     @ObservationIgnored private var frozenScrollContentOrigins: [UUID: CGPoint]?
     @ObservationIgnored private(set) var sidebarViewports: [UUID: CGRect] = [:]
+    /// Where each page lays out its Space's sidebar, by page.
+    @ObservationIgnored private var columns:
+        [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
     @ObservationIgnored private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
     /// What the views of registered rows and zones measured while a lift held
     /// their registrations still, by view, until the lift ends.
@@ -660,14 +663,42 @@ final class BrowserSidebarReorderGeometry {
         }
     }
 
-    func restingZone(for section: BrowserSidebarReorderSection, inColumn frame: CGRect)
-        -> BrowserSidebarReorderZone?
-    {
+    func restingZone(
+        for section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment, inColumn frame: CGRect
+    ) -> BrowserSidebarReorderZone? {
         let target = BrowserSidebarReorderZone.Target.section(section)
         let matching = resolvedZones.map(\.zone).filter { zone in
-            zone.target == target && zone.frame.maxX > frame.minX && zone.frame.minX < frame.maxX
+            zone.target == target && (zone.space == nil || zone.space == space) && zone.frame.maxX > frame.minX
+                && zone.frame.minX < frame.maxX
         }
         return matching.min { $0.frame.height < $1.frame.height }
+    }
+
+    // MARK: - Columns
+
+    func register(
+        column frame: CGRect, of space: BrowserSpaceRuntimeAssignment, sidebarViewportID: UUID?, for id: UUID
+    ) {
+        columns[id] = (space, frame, sidebarViewportID)
+    }
+
+    func removeColumn(for id: UUID) { columns[id] = nil }
+
+    /// The Space whose column holds `point` where its viewport shows it, or
+    /// nil over none. A page kept beside its viewport, as a sidebar keeps its
+    /// neighbouring Spaces' pages, holds no point there, as its rows don't.
+    func column(at point: CGPoint) -> BrowserSpaceRuntimeAssignment? {
+        columns.values.first { column in
+            visibleGlobalFrame(
+                column.frame, scrollRegionID: nil, sidebarViewportID: column.sidebarViewportID,
+                isContentRelative: false
+            )?.contains(point) == true
+        }?.space
+    }
+
+    /// Where `space`'s column stands, or nil while no page lays it out.
+    func column(of space: BrowserSpaceRuntimeAssignment) -> CGRect? {
+        columns.values.first { $0.space == space }?.frame
     }
 
     private func contentOrigin(for scrollRegionID: UUID?, isContentRelative: Bool) -> CGPoint {

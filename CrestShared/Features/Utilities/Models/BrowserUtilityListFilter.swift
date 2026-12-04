@@ -2,8 +2,9 @@ import Foundation
 
 /// A filter of a utility list. The archive's filters are the core's archive
 /// filter groups, the downloads' ask what a download's phase says about
-/// itself, and history's ask how recently a page was visited. Filters are
-/// equal when their names are.
+/// itself, and the recent ones, which History and the Library offer, ask how
+/// recently an item was visited, closed or downloaded. Filters are equal when
+/// their names are.
 struct BrowserUtilityListFilter: Hashable, Identifiable, Sendable {
     // MARK: - Variables
 
@@ -26,17 +27,16 @@ struct BrowserUtilityListFilter: Hashable, Identifiable, Sendable {
         }
     }
 
-    static let historyToday = BrowserUtilityListFilter(
-        name: "history.today",
+    static let today = BrowserUtilityListFilter(
+        name: "recent.today",
         title: "Today",
         systemImage: "calendar"
     ) { item, now, calendar in
-        guard case .history(let entry) = item else { return false }
-        return calendar.isDate(entry.lastVisitedAt, inSameDayAs: now)
+        calendar.isDate(item.date, inSameDayAs: now)
     }
-    static let historyPastWeek = visited(within: 7, .day, name: "history.pastWeek", title: "Past Week")
-    static let historyPastMonth = visited(within: 1, .month, name: "history.pastMonth", title: "Past Month")
-    static let history = [historyToday, historyPastWeek, historyPastMonth]
+    static let pastWeek = recently(within: 7, .day, name: "recent.pastWeek", title: "Past Week")
+    static let pastMonth = recently(within: 1, .month, name: "recent.pastMonth", title: "Past Month")
+    static let recent = [today, pastWeek, pastMonth]
 
     static let downloadsInProgress = downloadPhase(
         name: "downloads.inProgress",
@@ -79,8 +79,8 @@ struct BrowserUtilityListFilter: Hashable, Identifiable, Sendable {
         self.passes = passes
     }
 
-    /// History visited within the last `count` units.
-    private static func visited(
+    /// Items visited, closed or downloaded within the last `count` units.
+    private static func recently(
         within count: Int,
         _ unit: Calendar.Component,
         name: String,
@@ -91,12 +91,10 @@ struct BrowserUtilityListFilter: Hashable, Identifiable, Sendable {
             title: title,
             systemImage: "calendar.badge.clock",
             expiry: { item, calendar in
-                guard case .history(let entry) = item else { return nil }
-                return calendar.date(byAdding: unit, value: count, to: entry.lastVisitedAt)
+                calendar.date(byAdding: unit, value: count, to: item.date)
             },
             passes: { item, now, calendar in
-                guard case .history(let entry) = item else { return false }
-                return entry.lastVisitedAt >= calendar.date(byAdding: unit, value: -count, to: now) ?? .distantPast
+                item.date >= calendar.date(byAdding: unit, value: -count, to: now) ?? .distantPast
             }
         )
     }

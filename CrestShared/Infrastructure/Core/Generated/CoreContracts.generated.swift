@@ -6237,6 +6237,7 @@ struct DeviceAppearance: Equatable, Sendable {
             tintsTitle: false
         ),
         groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
+        spaceManagerOpenLength: 1,
         isBorderless: false,
         shownSpaceIcons: SpaceIconDisplay.icons,
         tabContentScale: 1,
@@ -6276,6 +6277,7 @@ struct DeviceAppearance: Equatable, Sendable {
     let address: AddressAppearance
     let folders: FolderAppearance
     let groups: GroupAppearance
+    let spaceManagerOpenLength: Double
     let isBorderless: Bool
     let shownSpaceIcons: SpaceIconDisplay
     let tabContentScale: Double
@@ -6317,6 +6319,7 @@ struct DeviceAppearance: Equatable, Sendable {
         var address: AddressAppearance
         var folders: FolderAppearance
         var groups: GroupAppearance
+        var spaceManagerOpenLength: Double
     }
 
     /// The record's fields alone, as a platform sends it back.
@@ -6353,7 +6356,8 @@ struct DeviceAppearance: Equatable, Sendable {
             tabs: tabs,
             address: address,
             folders: folders,
-            groups: groups
+            groups: groups,
+            spaceManagerOpenLength: spaceManagerOpenLength
         )
     }
 }
@@ -6642,6 +6646,18 @@ struct DropIntoList: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let selection: TabSelection
+    let section: TabPlacement
+    let folderID: UUID?
+    let beforeTabID: UUID?
+    let beforeFolderID: UUID?
+}
+
+struct DropIntoSpaceList: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destinationSpaceID: UUID
     let section: TabPlacement
     let folderID: UUID?
     let beforeTabID: UUID?
@@ -7335,6 +7351,18 @@ struct FileTabs: Intent, SessionIntent, Equatable, Sendable {
     let beforeTabID: UUID?
     let beforeFolderID: UUID?
     let leavesSplits: Bool
+}
+
+struct FileTabsInSpace: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destinationSpaceID: UUID
+    let placement: TabPlacement
+    let folderID: UUID?
+    let beforeTabID: UUID?
+    let beforeFolderID: UUID?
 }
 
 struct FileUnreadable: Equatable, Sendable {
@@ -8561,6 +8589,7 @@ struct LinkToCopy: Query, Equatable, Sendable {
 struct ListDropTarget: Equatable, Sendable {
     let section: TabPlacement
     let folderID: UUID?
+    let spaceID: UUID
 }
 
 struct ListEngineExtensions: Equatable, Sendable {
@@ -10565,6 +10594,11 @@ struct PresentSetup: Equatable, Sendable {
     let entry: SetupEntry
 }
 
+struct PresentSpaceManager: Intent, WindowIntent, Equatable, Sendable {
+    let windowID: UUID
+    let shows: Bool
+}
+
 struct PressKeyInPage: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -12522,6 +12556,7 @@ struct SidebarListGap: Equatable, Sendable {
     let section: TabPlacement
     let folderID: UUID?
     let beforeRowID: UUID?
+    let spaceID: UUID?
 }
 
 struct SidebarOutline: Equatable, Sendable {
@@ -14548,6 +14583,7 @@ struct WindowState: Equatable, Sendable, Identifiable {
     let splitColumnShares: [SplitColumnShares]
     let cards: [ShownCards]
     let unavailableCommands: [ShortcutCommand]
+    let showsSpaceManager: Bool
 }
 
 struct WindowToReopen: Query, Equatable, Sendable {
@@ -15910,6 +15946,14 @@ struct AppearanceNumber: Hashable, Sendable {
         step: nil,
         standard: 0
     )
+    static let spaceManagerOpenLength = AppearanceNumber(
+        tag: 16,
+        name: "spaceManagerOpenLength",
+        minimum: 0,
+        maximum: 1,
+        step: 0.05,
+        standard: 1
+    )
 
     static let all: [AppearanceNumber] = [
         cornerRadius,
@@ -15927,7 +15971,8 @@ struct AppearanceNumber: Hashable, Sendable {
         pinGlow,
         hoverFill,
         addressFill,
-        addressBorder
+        addressBorder,
+        spaceManagerOpenLength
     ]
 
     static func named(_ name: String?) -> AppearanceNumber? {
@@ -25087,6 +25132,7 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsPageQrCode: Bool { facts.supportsPageQrCode }
     var supportsExtensionPopupCycling: Bool { facts.supportsExtensionPopupCycling }
     var supportsExtensionSidePanels: Bool { facts.supportsExtensionSidePanels }
+    var supportsSpaceManager: Bool { facts.supportsSpaceManager }
     var supportsShortcutCustomization: Bool { facts.supportsShortcutCustomization }
     var supportsCloudSync: Bool { facts.supportsCloudSync }
     var supportsAutofill: Bool { facts.supportsAutofill }
@@ -25132,6 +25178,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: Bool,
         supportsExtensionPopupCycling: Bool,
         supportsExtensionSidePanels: Bool,
+        supportsSpaceManager: Bool,
         supportsShortcutCustomization: Bool,
         supportsCloudSync: Bool,
         supportsAutofill: Bool,
@@ -25176,6 +25223,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPageQrCode: supportsPageQrCode,
             supportsExtensionPopupCycling: supportsExtensionPopupCycling,
             supportsExtensionSidePanels: supportsExtensionSidePanels,
+            supportsSpaceManager: supportsSpaceManager,
             supportsShortcutCustomization: supportsShortcutCustomization,
             supportsCloudSync: supportsCloudSync,
             supportsAutofill: supportsAutofill,
@@ -25222,6 +25270,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -25266,6 +25315,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: false,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -25310,6 +25360,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: false,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -25368,6 +25419,7 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsPageQrCode: Bool
         let supportsExtensionPopupCycling: Bool
         let supportsExtensionSidePanels: Bool
+        let supportsSpaceManager: Bool
         let supportsShortcutCustomization: Bool
         let supportsCloudSync: Bool
         let supportsAutofill: Bool
@@ -25411,6 +25463,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPageQrCode: Bool,
             supportsExtensionPopupCycling: Bool,
             supportsExtensionSidePanels: Bool,
+            supportsSpaceManager: Bool,
             supportsShortcutCustomization: Bool,
             supportsCloudSync: Bool,
             supportsAutofill: Bool,
@@ -25453,6 +25506,7 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsPageQrCode = supportsPageQrCode
             self.supportsExtensionPopupCycling = supportsExtensionPopupCycling
             self.supportsExtensionSidePanels = supportsExtensionSidePanels
+            self.supportsSpaceManager = supportsSpaceManager
             self.supportsShortcutCustomization = supportsShortcutCustomization
             self.supportsCloudSync = supportsCloudSync
             self.supportsAutofill = supportsAutofill
@@ -39879,6 +39933,7 @@ struct ShortcutCommand: Hashable, Sendable {
         case showPageQRCode
         case openPageInPrivateWindow
         case returnToSavedAddress
+        case showSpaces
     }
 
     let tag: Int
@@ -43027,6 +43082,47 @@ struct ShortcutCommand: Hashable, Sendable {
         spaceDirection: nil,
         runsWithoutWindow: false
     )
+    static let showSpaces = ShortcutCommand(
+        tag: 84,
+        kind: .showSpaces,
+        name: "showSpaces",
+        section: ShortcutSection.spaces,
+        title: LocalizedStringResource("Show Spaces"),
+        searchTerms: LocalizedStringResource("space manager arrange order move tabs folders between spaces board cards"),
+        menuTitle: nil,
+        symbol: "rectangle.split.3x1",
+        requiredCapability: nil,
+        selects: nil,
+        number: nil,
+        defaultShortcuts: [
+            ShortcutDefault(
+                platform: DevicePlatform.desktop,
+                keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            )
+        ],
+        paletteRest: nil,
+        offersInPalette: true,
+        isOptionAlternate: false,
+        isReservedFromPages: false,
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        spaceDirection: nil,
+        runsWithoutWindow: false
+    )
 
     static let all: [ShortcutCommand] = [
         newWindow,
@@ -43112,7 +43208,8 @@ struct ShortcutCommand: Hashable, Sendable {
         copyPageTitle,
         showPageQRCode,
         openPageInPrivateWindow,
-        returnToSavedAddress
+        returnToSavedAddress,
+        showSpaces
     ]
 
     static func named(_ name: String?) -> ShortcutCommand? {
@@ -43314,6 +43411,7 @@ struct ShortcutMenu: Hashable, Sendable {
         title: LocalizedStringResource("Spaces"),
         symbol: "rectangle.3.group",
         groups: [
+            [ShortcutCommand.showSpaces],
             [ShortcutCommand.previousSpace, ShortcutCommand.nextSpace],
             [
                 ShortcutCommand.selectSpace1,

@@ -316,6 +316,12 @@ final class BrowserDeviceAppearanceStore {
     var peekOpenDuration: Double {
         didSet { saveSoon() }
     }
+    /// How much of its full length the Space manager takes to spread over
+    /// the window and deal out its cards, and to gather them back, from 0,
+    /// which shows and hides it at once, to 1.
+    var spaceManagerOpenLength: Double {
+        didSet { saveSoon() }
+    }
     /// Whether a narrow window may float its sidebar over the page instead of
     /// keeping the full-screen tab viewer. Off unless the person allows it;
     /// only iPhone and iPad offer it.
@@ -505,6 +511,8 @@ final class BrowserDeviceAppearanceStore {
             } ?? shares.upperBound
         peekOpenDuration =
             defaults.object(forKey: Self.peekOpenDurationKey) as? Double ?? BrowserLookAndFeelDefaults.peekOpenDuration
+        // Never kept anywhere but the core, which brings in the person's choice.
+        spaceManagerOpenLength = AppearanceNumber.spaceManagerOpenLength.standard
         if defaults.object(forKey: Self.cornerRadiusKey) != nil {
             cornerRadius = defaults.double(forKey: Self.cornerRadiusKey)
         } else {
@@ -691,6 +699,7 @@ final class BrowserDeviceAppearanceStore {
         seed.spaceIconScale = spaceIconScale
         seed.peekSize = peekSize
         seed.peekOpenLength = peekOpenDuration
+        seed.spaceManagerOpenLength = spaceManagerOpenLength
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -762,6 +771,7 @@ final class BrowserDeviceAppearanceStore {
         update(\.spaceIconScale, appearance.spaceIconScale)
         update(\.peekSize, appearance.peekSize)
         update(\.peekOpenDuration, appearance.peekOpenLength)
+        update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -843,6 +853,7 @@ final class BrowserDeviceAppearanceStore {
         append(\.spaceIconScale) { SetAppearanceNumber(number: .spaceIconScale, value: $0) }
         append(\.peekSize) { SetAppearanceNumber(number: .peekSize, value: $0) }
         append(\.peekOpenLength) { SetAppearanceNumber(number: .peekOpenLength, value: $0) }
+        append(\.spaceManagerOpenLength) { SetAppearanceNumber(number: .spaceManagerOpenLength, value: $0) }
         append(\.tabs.selectedTabOpacity) { SetAppearanceNumber(number: .selectedTabOpacity, value: $0) }
         append(\.tabs.pinFill) { SetAppearanceNumber(number: .pinFill, value: $0) }
         append(\.tabs.pinGlow) { SetAppearanceNumber(number: .pinGlow, value: $0) }

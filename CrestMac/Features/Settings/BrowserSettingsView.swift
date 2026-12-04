@@ -42,11 +42,8 @@ struct BrowserSettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            BrowserSettingsSidebar(
-                tabState: tabState, browser: browser, spaceAccess: spaceAccess, dataDeleter: dataDeleter,
-                openSpace: openSpaceAction, addSpace: addSpace, addSubSpace: addSubSpace
-            )
-            .frame(width: 224)
+            BrowserSettingsSidebar(tabState: tabState, browser: browser, openSpace: openSpaceAction)
+                .frame(width: 224)
             Divider()
 
             // The page stays built while its Space is off screen, as a webpage
@@ -168,22 +165,9 @@ struct BrowserSettingsView: View {
         pages.select()
     }
 
-    /// Adds a Space and opens its Appearance page with its name ready to type.
-    private func addSpace() {
-        tabState.isArrangingSpaces = false
-        do throws(Rejection) {
-            try browser.addSpace()
-        } catch {
-            BrowserNoticeCenter.shared.post(.failure(error.explanation))
-            return
-        }
-        openAddedSpace()
-    }
-
     /// Adds a Sub-Space after `spaceID`, in its group, and opens it as a new
     /// Space opens.
     private func addSubSpace(after spaceID: UUID) {
-        tabState.isArrangingSpaces = false
         do throws(Rejection) {
             try browser.addSubSpace(after: spaceID)
         } catch {

@@ -22,6 +22,7 @@ struct BrowserSidebarSpacePage: View {
     private let downloadCenter: BrowserDownloadCenter
     private let dismissUtilityOnBlankSpace: () -> Void
     private let confirmClearHistory: (SpaceModel) -> Void
+    private let reorder: BrowserSidebarReorderState
 
     init(
         space: SpaceModel,
@@ -49,6 +50,7 @@ struct BrowserSidebarSpacePage: View {
         downloadCenter = context.pageAccess.downloadCenter
         dismissUtilityOnBlankSpace = context.dismissUtilityOnBlankSpace
         confirmClearHistory = context.confirmClearHistory
+        reorder = context.sidebarInteraction.sidebarReorderState
     }
 
     @ViewBuilder
@@ -66,6 +68,13 @@ struct BrowserSidebarSpacePage: View {
             !spaceAccess.isLocked(space)
         else { return false }
         return utilityPresentation.consumeSearchFocusRequest(request, for: surface)
+    }
+
+    /// Opens a Library page, its tab in the Space the window shows beside the
+    /// Library, which stays open, or the Space manager over the window.
+    private func openLibraryPage(_ page: BrowserLibraryPage) {
+        guard page.open(in: browser) else { return }
+        pages.select()
     }
 
     private func content(for space: SpaceModel) -> some View {
@@ -96,9 +105,12 @@ struct BrowserSidebarSpacePage: View {
             utilityActions: utilityActions,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
             clearHistory: { confirmClear(pageSpace) },
+            chooseUtilitySurface: utilityPresentation.present,
+            openLibraryPage: openLibraryPage,
             utilitySearchFocusRequest: utilityPresentation.searchFocusRequest,
             consumeUtilitySearchFocusRequest: consumeSearchFocusRequest
         )
+        .modifier(BrowserSidebarReorderColumnModifier(space: assignment, state: reorder))
         .environment(\.sidebarSpacePresentation, SidebarSpacePresentation(space: space, isUnlocked: !isLocked))
         .environment(\.sidebarSpaceIsSelected, isSelected)
         // Blur and redaction are drawing effects; rows still run their tasks.

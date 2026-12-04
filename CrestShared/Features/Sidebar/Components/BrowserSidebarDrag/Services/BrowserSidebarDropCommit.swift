@@ -60,7 +60,7 @@ struct BrowserSidebarDropCommit {
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
             reselect(after: drop, lifted: item, copies: copies)
         }
-        let destination = drop.destination ?? space
+        let destination = drop.receivingSpace ?? drop.destination ?? space
         return BrowserSidebarDropReceipt(
             assignment: BrowserSpaceRuntimeAssignment(space: destination),
             rows: landedRows(for: item, drop: drop, in: destination, copies: copies)

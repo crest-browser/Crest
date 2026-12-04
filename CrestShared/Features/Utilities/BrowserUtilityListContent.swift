@@ -11,6 +11,8 @@ struct BrowserUtilityListContent: View {
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
     var favicons: FaviconAssets? = nil
+    /// Whether the list draws rows or tiles.
+    var layout: BrowserUtilityListLayout = .list
     var preparationClock: BrowserUtilityListClock = .live
     var preparationCalendar: Calendar = .autoupdatingCurrent
 
@@ -27,10 +29,13 @@ struct BrowserUtilityListContent: View {
             sections: sections,
             downloads: isLocked ? [] : downloads,
             actions: actions,
-            dismissOnBlankSpace: dismissOnBlankSpace
+            dismissOnBlankSpace: dismissOnBlankSpace,
+            layout: layout
         )
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
+        .onAppear(perform: prepareSmallListAtOnce)
+        .onChange(of: request.surface) { prepareSmallListAtOnce() }
         .task(id: request) {
             await refreshSections(for: request)
         }
@@ -52,6 +57,17 @@ struct BrowserUtilityListContent: View {
             preparedRequest.hasSamePresentationOwnership(as: request)
         else { return nil }
         return preparedRequest
+    }
+
+    /// Prepares a list small enough to sort in the same frame before it
+    /// draws, so it arrives with its rows rather than empty. Longer lists
+    /// prepare off the main thread.
+    private func prepareSmallListAtOnce() {
+        let request = request
+        guard request.itemCount <= BrowserUtilityListPreparation.immediateItemLimit else { return }
+        sections = BrowserUtilityListPreparation.sections(
+            for: request, now: preparationClock.currentDate(), calendar: preparationCalendar)
+        preparedRequest = request
     }
 
     @MainActor

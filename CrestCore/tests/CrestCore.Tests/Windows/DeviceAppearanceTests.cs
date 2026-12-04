@@ -152,7 +152,8 @@ public sealed partial class BrowserContractsTests {
             PeekOpenLength = changed.PeekOpenLength,
             ShowsPictureInPictureBorder = changed.ShowsPictureInPictureBorder,
             UsesSquarePictureInPictureCorners = changed.UsesSquarePictureInPictureCorners,
-            AllowsFloatingSidebar = changed.AllowsFloatingSidebar
+            AllowsFloatingSidebar = changed.AllowsFloatingSidebar,
+            SpaceManagerOpenLength = changed.SpaceManagerOpenLength
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
 
