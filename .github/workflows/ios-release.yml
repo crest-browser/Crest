@@ -50,6 +50,12 @@ jobs:
     name: Resolve the iOS build
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 10
+    # A manual run may reserve a build number on the updates branch, so it
+    # waits in the queue every release that writes there shares. A called run
+    # is already inside that queue and reserves nothing here.
+    concurrency:
+      group: ${{ inputs.source_sha == '' && 'crest-macos-release' || format('crest-ios-identity-{0}', github.run_id) }}
+      queue: max
     outputs:
       source_sha: ${{ steps.identity.outputs.source_sha }}
       marketing_version: ${{ steps.identity.outputs.marketing_version }}
@@ -111,8 +117,18 @@ jobs:
             if [[ "$upload" == true ]]; then
               releases="$RUNNER_TEMP/crest-public-releases.json"
               gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases"
-              build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum" \
-                --reserve-for "testflight-${source_sha}-{build}" --releases "$releases")"
+              # The TestFlight record can still move the branch, so a refused
+              # push reads it again. The same commit gets back any number it
+              # already reserved.
+              for attempt in 1 2 3; do
+                if build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD \
+                    --minimum "$minimum" --reserve-for "testflight-${source_sha}-{build}" --releases "$releases")"; then
+                  break
+                fi
+                [[ "$attempt" == 3 ]] && exit 1
+                sleep $((attempt * 5))
+                git fetch origin updates
+              done
             else
               build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
             fi
