@@ -359,17 +359,6 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertTrue(both.contains("Now it is \(BrowserAgentFill.hiddenText)"), both)
         XCTAssertFalse(both.contains("-longer"), both)
 
-        // A field's value the outline cuts in the middle of the password
-        // shows none of it, only where the cut was.
-        let padding = String(repeating: "x", count: 195)
-        _ = try await page.webView.callAsyncJavaScript(
-            """
-            const field = document.body.appendChild(document.createElement("input"));
-            field.value = padding + longer;
-            """, arguments: ["padding": padding, "longer": longer], in: nil, contentWorld: .page)
-        let outline = try await fixture.message("take_snapshot", reference)
-        XCTAssertTrue(outline.contains(padding + BrowserAgentFill.cutMark), outline)
-
         // Neither a wait nor a search of history matches inside the
         // password, so no run of them can spell it out.
         let searched = try await fixture.message("search_history", ["query": .string("secret")])

@@ -11,7 +11,7 @@ struct WebKitAgentActivityKind: Decodable, Sendable {
         activity.console.append(
             PageConsoleMessage(
                 sequence: activity.consoleSequence, level: message.level?.engineLevel ?? .log,
-                text: BrowserAgentFill.cut(message.text ?? "", at: WebKitPageAgents.maximumText),
+                text: String((message.text ?? "").prefix(WebKitPageAgents.maximumText)),
                 source: message.source.map { String($0.prefix(WebKitPageAgents.maximumText)) },
                 line: message.line ?? 0, at: Date()))
         if activity.console.count > WebKitPageAgents.maximumKept {

@@ -15,8 +15,7 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     /// One saved login Crest filled, with what finds it in an answer: every
     /// spelling of its password, the start of one that ends a text cut
-    /// short or stands before a cut Crest marked, and every spelling of its
-    /// username as a part of an address.
+    /// short, and every spelling of its username as a part of an address.
     private struct Login: Hashable, Sendable {
         let username: String
         let password: String
@@ -25,7 +24,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         let site: CredentialOrigin?
         let passwordSpellings: NSRegularExpression?
         let passwordStart: NSRegularExpression?
-        let passwordCut: NSRegularExpression?
         let usernameSpellings: NSRegularExpression?
 
         init(username: String, password: String, site: CredentialOrigin?) {
@@ -35,12 +33,7 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             let password = BrowserAgentFill.spellings(of: password)
             let username = BrowserAgentFill.spellings(of: username)
             passwordSpellings = password.isEmpty ? nil : BrowserAgentFill.expression(password.joined())
-            let cut = "(?=" + NSRegularExpression.escapedPattern(for: BrowserAgentFill.cutMark) + ")"
-            passwordStart =
-                password.isEmpty
-                ? nil : BrowserAgentFill.expression(BrowserAgentFill.start(of: password, before: #"\z"#))
-            passwordCut =
-                password.isEmpty ? nil : BrowserAgentFill.expression(BrowserAgentFill.start(of: password, before: cut))
+            passwordStart = password.isEmpty ? nil : BrowserAgentFill.expression(BrowserAgentFill.start(of: password))
             usernameSpellings =
                 username.isEmpty
                 ? nil
@@ -62,10 +55,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     /// What an answer shows where it held something Crest filled.
     static let hiddenText = "(hidden by Crest)"
-    /// What ends a part of an answer Crest cut at a fixed length. A password
-    /// the cut ran through leaves only its start, which no spelling of the
-    /// whole finds; the mark says where to look for that start.
-    static let cutMark = "…(cut)"
     /// What may stand before and after a username where an address carries
     /// it as a form would send it, or as its user: a query's or fragment's
     /// name or value, or the user before a host. A path segment is left, as
@@ -150,8 +139,7 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
 
     /// `text` without what Crest filled, each spelling of it replaced by
     /// `hiddenText`. Text that was `cutShort` also loses a password's start
-    /// it ends with, which the cut left of a whole one, and any text loses
-    /// one that stands before a `cutMark`. Every login is
+    /// it ends with, which the cut left of a whole one. Every login is
     /// looked for in `text` as it came, so hiding one never leaves a piece
     /// of another that holds it; what overlaps is hidden as one.
     func redacting(_ text: String, cutShort: Bool = false) -> String {
@@ -161,7 +149,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             var sought: [(expression: NSRegularExpression?, hides: Bool)] = []
             if !login.password.isEmpty {
                 sought.append((login.passwordSpellings, true))
-                sought.append((login.passwordCut, false))
                 if cutShort { sought.append((login.passwordStart, false)) }
             }
             if !login.username.isEmpty { sought.append((login.usernameSpellings, true)) }
@@ -185,14 +172,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             redacted.replaceCharacters(in: part.range, with: part.hides ? Self.hiddenText : "")
         }
         return redacted as String
-    }
-
-    // MARK: - Actions - Cuts
-
-    /// `text` no longer than `limit` characters, ending in `cutMark` when
-    /// that cut it.
-    static func cut(_ text: String, at limit: Int) -> String {
-        text.count > limit ? String(text.prefix(limit)) + cutMark : text
     }
 
     // MARK: - Actions - Spellings
@@ -251,11 +230,11 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     }
 
     /// A pattern for a start of the value `spellings` spell, at least its
-    /// first character, that stands right before what `end` matches.
-    private static func start(of spellings: [String], before end: String) -> String {
+    /// first character, that ends the text.
+    private static func start(of spellings: [String]) -> String {
         guard let first = spellings.first else { return "$^" }
         let rest = spellings.dropFirst().reversed().reduce("") { inner, spelling in "(?:" + spelling + inner + ")?" }
-        return first + rest + end
+        return first + rest + #"\z"#
     }
 
     private static func expression(_ pattern: String) -> NSRegularExpression? {

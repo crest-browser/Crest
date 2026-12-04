@@ -57,10 +57,8 @@ struct BrowserAgentPageScript {
     /// the field as text, nor the value of a field Crest filled for an
     /// agent's sign-in, until the person edits it.
     static let snapshot = Self(
-        source: state + "const cutMark = \"\(BrowserAgentFill.cutMark)\";\n"
-            + #"""
+        source: state + #"""
             rememberPasswords(document);
-            const cut = (text, most) => text.length > most ? text.slice(0, most) + cutMark : text;
             const limit = 60000;
             const lines = [];
             let size = 0;
@@ -86,7 +84,7 @@ struct BrowserAgentPageScript {
               if (node.isContentEditable && node.parentElement?.isContentEditable !== true) return "textbox";
               return roles[node.tagName] ?? null;
             };
-            const clean = (text) => cut((text ?? "").replace(/\s+/g, " ").trim(), 200);
+            const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
             const nameOf = (node, role) => {
               const label = node.getAttribute("aria-label");
               if (label) return clean(label);
@@ -141,12 +139,12 @@ struct BrowserAgentPageScript {
               if (node.getAttribute("aria-expanded")) parts.push(`[expanded=${node.getAttribute("aria-expanded")}]`);
               if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
-              if (node.tagName === "A" && node.href) parts.push(`[href=${cut(node.href, 300)}]`);
+              if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
               const filled = filledByCrest(node);
               if (isPassword(node)) parts.push("[password]");
               if (filled) parts.push("[filled by Crest]");
               else if (!isPassword(node) && "value" in node && ["textbox", "searchbox", "combobox", "spinbutton", "slider"].includes(role) && node.value)
-                parts.push(`[value=${JSON.stringify(cut(String(node.value), 200))}]`);
+                parts.push(`[value=${JSON.stringify(String(node.value).slice(0, 200))}]`);
               return parts.join(" ");
             };
             const walk = (node, depth) => {
