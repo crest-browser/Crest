@@ -8,6 +8,9 @@ final class BrowserMacPictureInPictureActivity: NSObject {
     private let pagesForWindow: (NSWindow) -> BrowserPagePool?
     private let spaceAccess: BrowserSpaceAccessController
     private weak var focusedWindow: NSWindow?
+    /// The window Crest was showing when it stopped being the active app,
+    /// kept until another app takes over or Crest becomes active again.
+    private weak var departedWindow: NSWindow?
 
     // MARK: - Initializers
 
@@ -25,8 +28,12 @@ final class BrowserMacPictureInPictureActivity: NSObject {
             self, selector: #selector(appDidResignActive), name: NSApplication.didResignActiveNotification, object: nil)
         center.addObserver(
             self, selector: #selector(appDidBecomeActive), name: NSApplication.didBecomeActiveNotification, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
             self, selector: #selector(desktopDidChange), name: NSWorkspace.activeSpaceDidChangeNotification,
+            object: NSWorkspace.shared)
+        workspace.addObserver(
+            self, selector: #selector(otherAppDidActivate(_:)), name: NSWorkspace.didActivateApplicationNotification,
             object: NSWorkspace.shared)
     }
 
@@ -44,7 +51,27 @@ final class BrowserMacPictureInPictureActivity: NSObject {
     }
 
     @objc private func appWillResignActive() {
-        guard let window = NSApp.keyWindow ?? focusedWindow else { return }
+        departedWindow = NSApp.keyWindow ?? focusedWindow
+        // The app taking over can announce itself before Crest resigns.
+        if let frontmost = NSWorkspace.shared.frontmostApplication { switchApps(to: frontmost) }
+    }
+
+    @objc private func otherAppDidActivate(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        else { return }
+        switchApps(to: app)
+    }
+
+    /// Only an app with its own windows and menu bar counts as a switch.
+    /// Crest's window stays in view while a system agent takes the keyboard:
+    /// Universal Control does when the pointer works another Mac, and so do
+    /// Spotlight, Notification Center and menu bar extras.
+    private func switchApps(to app: NSRunningApplication) {
+        guard app.activationPolicy == .regular,
+            app.processIdentifier != NSRunningApplication.current.processIdentifier,
+            let window = departedWindow
+        else { return }
+        departedWindow = nil
         request(from: window, for: .appSwitch) { $0.isOnActiveSpace && !NSApp.isActive }
     }
 
@@ -62,6 +89,7 @@ final class BrowserMacPictureInPictureActivity: NSObject {
     }
 
     @objc private func appDidBecomeActive() {
+        departedWindow = nil
         BrowserPictureInPicturePresenter.refreshVideoSurface()
         if let window = NSApp.keyWindow ?? focusedWindow { returnToSource(in: window) }
     }
