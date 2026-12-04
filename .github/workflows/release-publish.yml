@@ -35,6 +35,7 @@ jobs:
       should_publish: ${{ steps.release.outputs.should_publish }}
       source_sha: ${{ steps.release.outputs.source_sha }}
       mac: ${{ steps.release.outputs.mac }}
+      mac_build: ${{ steps.mac_build.outputs.build }}
       windows: ${{ steps.release.outputs.windows }}
       windows_previous_commit: ${{ steps.release.outputs.windows_previous_commit }}
     steps:
@@ -245,6 +246,45 @@ jobs:
             printf 'windows_previous_commit=%s\n' "$windows_previous_commit"
           } >> "$GITHUB_OUTPUT"
 
+      # As the Mac release's installer step decides: it signs a new build only
+      # when a feed still lacks this release and the release is not yet public.
+      # A public release has its installer recovered, and a Stable recovery
+      # (build 0) recovers or stops, so neither waits for a build. When unsure,
+      # it builds.
+      - name: Decide whether the Mac release needs a new build
+        id: mac_build
+        if: steps.release.outputs.mac == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ASSET_BASE: ${{ steps.release.outputs.asset_base }}
+          RELEASE_BUILD_NUMBER: ${{ steps.release.outputs.build_number }}
+          RELEASE_CHANNEL: ${{ steps.release.outputs.channel }}
+          RELEASE_MARKETING_VERSION: ${{ steps.release.outputs.marketing_version }}
+          RELEASE_TAG: ${{ steps.release.outputs.release_tag }}
+          SOURCE_SHA: ${{ steps.release.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          build=true
+          if [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+            build=false
+          else
+            expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
+            pending=unknown
+            if git fetch origin updates; then
+              pending="$(python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+                --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" \
+                --build "$RELEASE_BUILD_NUMBER")" || pending=unknown
+            fi
+            draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft \
+              2>/dev/null)" || draft=""
+            if [[ -z "$pending" || "$draft" == false ]]; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          printf 'Mac release needs a new build: %s\n' "$build" >> "$GITHUB_STEP_SUMMARY"
+
   validate:
     name: Validate release source
     needs: preflight
@@ -269,7 +309,8 @@ jobs:
 
   # Compiles Crest's interface and core while validation runs. It holds no
   # signing secrets and publishes nothing; the release job signs its products
-  # only once validation has passed.
+  # only once validation has passed. When preflight finds the release needs no
+  # new build, this job finishes without building and the release goes ahead.
   build:
     name: Build for Mac
     needs: preflight
@@ -286,15 +327,18 @@ jobs:
       RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.preflight.outputs.mac_build == 'true'
         with:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - uses: ./.github/actions/prepare-apple-build
+        if: needs.preflight.outputs.mac_build == 'true'
 
       - name: Build Crest's interface and core
         id: build
+        if: needs.preflight.outputs.mac_build == 'true'
         shell: zsh {0}
         run: |
           set -euo pipefail
@@ -340,6 +384,7 @@ jobs:
           print "products_digest=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.preflight.outputs.mac_build == 'true'
         with:
           name: crest-mac-products
           path: ${{ runner.temp }}/crest-mac-products.tar
