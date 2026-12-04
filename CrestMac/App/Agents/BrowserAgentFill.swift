@@ -195,6 +195,13 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         text.count > limit ? String(text.prefix(limit)) + cutMark : text
     }
 
+    /// `text` an engine handed over already cut, ending in `cutMark` when it
+    /// is as long as the engine's cut at `limit` bytes leaves a text. An
+    /// engine cuts without a mark, and may cut inside a character.
+    static func markingCut(_ text: String, at limit: Int) -> String {
+        text.utf8.count > limit - 4 && !text.hasSuffix(cutMark) ? text + cutMark : text
+    }
+
     // MARK: - Actions - Spellings
 
     /// A pattern for each character of `value`, in order, that matches every
