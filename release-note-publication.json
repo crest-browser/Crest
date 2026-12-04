@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "space-handover-keeps-password-notes-and-codes",
+    "development": "meet-pip-stays-open-after-peek",
     "nightly": "desktop-keyboard-zoom-plus"
   }
 }

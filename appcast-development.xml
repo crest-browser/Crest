@@ -6,28 +6,29 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.157</title>
-            <pubDate>Fri, 04 Dec 2026 03:35:51 +0000</pubDate>
+            <title>0.11.159</title>
+            <pubDate>Fri, 04 Dec 2026 05:56:27 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1847</sparkle:version>
-            <sparkle:shortVersionString>0.11.157</sparkle:shortVersionString>
+            <sparkle:version>1849</sparkle:version>
+            <sparkle:shortVersionString>0.11.159</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
 ### Fixed
 
-- Deleting a Space that leads Sub-Spaces now keeps its passwords' notes and one-time codes in the Sub-Space that takes over the group, instead of erasing them. Thanks to Tony Sina (@tonysina).
+- A playing video no longer floats in Picture in Picture when you move the pointer to another Mac or iPad with Universal Control. With When switching apps on, it floats only when another app comes to the front.
+- Closing a Peek no longer closes a call's floating window, such as Google Meet's, in Chromium Spaces. Thanks to Shaheer Sarfaraz (@DaKheera47).
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.11.157/) · [View all changes](https://github.com/crest-browser/Crest/compare/3ffb00a24348816d12fe8d03c298bdaa29debfaa...293ccea9f4e8c4e1b966eeb176a435acc17202b2) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.157-2026-12-04-1847-r847.1/Installer-Crest-0.11.157-development-2026-12-04-293ccea.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.11.159/) · [View all changes](https://github.com/crest-browser/Crest/compare/293ccea9f4e8c4e1b966eeb176a435acc17202b2...9e6d778fa0c1a71912c7775cc5e26ad7565aacca) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.159-2026-12-04-1849-r849.1/Installer-Crest-0.11.159-development-2026-12-04-9e6d778.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.157-2026-12-04-1847-r847.1/Installer-Crest-0.11.157-development-2026-12-04-293ccea.dmg" length="423969270" type="application/octet-stream" sparkle:edSignature="uKf9h5Ss5HXfa7iZoWwTZz/06/AK76DbhiCN6E1ZmGAtvX61mFR77xBPF2x6s6TT7sq+qzIrVJlSb9tqyr6eDw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.159-2026-12-04-1849-r849.1/Installer-Crest-0.11.159-development-2026-12-04-9e6d778.dmg" length="423912439" type="application/octet-stream" sparkle:edSignature="nrMvbS5fbUqI/pztZL3dGwr+tcOePvFIn7o4+PlJawsgPDIQFKYAsXZqwsjxwy/XjRQYYRza+V9X2QmnoIZBDA=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +90,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: o+WVTWmT40WKcjSN9/n6oaYLme+1aWYTunIKBJsDaM9hPeTFGdOca7jzXBM9F2VJm4U/4Kh5aO5v57vOUZBiCQ==
-length: 6924
+edSignature: qtH84weYKo6eXiuUPDjvGZqXvbBwX77+haaGE+PGgcrTIaECOJfG+UtZyhobVcciLAmOZLdLX4zKQXtaqv+PDQ==
+length: 7087
 -->
