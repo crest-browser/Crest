@@ -261,16 +261,19 @@ extension BrowserMacAgents {
         }
         return try await serially(on: reading.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
             let page = try await self.settledPage(for: reading.tab, call)
-            let read = try await self.run(BrowserAgentPageScript.readText(limit: limit), on: page).decoded(
-                PageText.self)
-            // A cut at the agent's limit could leave the start of a password
-            // Crest filled, which no whole spelling of it matches.
-            let body =
-                read.truncated
-                ? self.agentFill(inGroupOfTab: reading.tab)?.redacting(read.text, cutShort: true) ?? read.text
-                : read.text
-            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n\(body)"
-            if read.truncated { text += "\n\n(The text was cut short at \(limit) characters.)" }
+            // A cut at the agent's limit could run through a password Crest
+            // filled and leave its start, which no whole spelling matches.
+            // So the page is read far enough past the limit to hold such a
+            // password whole, it is hidden, and only then is the text cut.
+            let fill = self.agentFill(inGroupOfTab: reading.tab)
+            let read = try await self.run(
+                BrowserAgentPageScript.readText(limit: limit + (fill?.longestSpelling ?? 0)), on: page
+            ).decoded(PageText.self)
+            let whole = fill?.redacting(read.text) ?? read.text
+            var text = "Page: \(read.title)\nAddress: \(read.url)\n\n\(whole.prefix(limit))"
+            if read.truncated || whole.count > limit {
+                text += "\n\n(The text was cut short at \(limit) characters.)"
+            }
             return .message(text)
         }
     }

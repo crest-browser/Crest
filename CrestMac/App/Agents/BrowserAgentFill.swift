@@ -14,8 +14,8 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
     // MARK: - Types
 
     /// One saved login Crest filled, with what finds it in an answer: every
-    /// spelling of its password, the start of one that ends a text cut
-    /// short, and every spelling of its username as a part of an address.
+    /// spelling of its password, and every spelling of its username as a
+    /// part of an address.
     private struct Login: Hashable, Sendable {
         let username: String
         let password: String
@@ -23,7 +23,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         /// are handed the password again, to say whether they hold it.
         let site: CredentialOrigin?
         let passwordSpellings: NSRegularExpression?
-        let passwordStart: NSRegularExpression?
         let usernameSpellings: NSRegularExpression?
 
         init(username: String, password: String, site: CredentialOrigin?) {
@@ -33,7 +32,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             let password = BrowserAgentFill.spellings(of: password)
             let username = BrowserAgentFill.spellings(of: username)
             passwordSpellings = password.isEmpty ? nil : BrowserAgentFill.expression(password.joined())
-            passwordStart = password.isEmpty ? nil : BrowserAgentFill.expression(BrowserAgentFill.start(of: password))
             usernameSpellings =
                 username.isEmpty
                 ? nil
@@ -137,40 +135,41 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
         BrowserAgentFailure(redacting(failure.message))
     }
 
+    /// The most characters a spelling of a password here can take: each
+    /// UTF-16 unit as a \\u escape, escaped for JSON once more. Text read
+    /// this much past where it will be cut holds whole any password the cut
+    /// would have run through.
+    var longestSpelling: Int { 36 * (logins.map(\.password.utf16.count).max() ?? 0) }
+
     /// `text` without what Crest filled, each spelling of it replaced by
-    /// `hiddenText`. Text that was `cutShort` also loses a password's start
-    /// it ends with, which the cut left of a whole one. Every login is
-    /// looked for in `text` as it came, so hiding one never leaves a piece
-    /// of another that holds it; what overlaps is hidden as one.
-    func redacting(_ text: String, cutShort: Bool = false) -> String {
+    /// `hiddenText`. Every login is looked for in `text` as it came, so
+    /// hiding one never leaves a piece of another that holds it; what
+    /// overlaps is hidden as one. Only a whole spelling goes: hiding a part
+    /// of one would tell an agent that its guess starts a password.
+    func redacting(_ text: String) -> String {
         let whole = NSRange(text.startIndex..., in: text)
-        var found: [(range: NSRange, hides: Bool)] = []
+        var found: [NSRange] = []
         for login in logins {
-            var sought: [(expression: NSRegularExpression?, hides: Bool)] = []
-            if !login.password.isEmpty {
-                sought.append((login.passwordSpellings, true))
-                if cutShort { sought.append((login.passwordStart, false)) }
-            }
-            if !login.username.isEmpty { sought.append((login.usernameSpellings, true)) }
-            for (expression, hides) in sought {
+            var sought: [NSRegularExpression?] = []
+            if !login.password.isEmpty { sought.append(login.passwordSpellings) }
+            if !login.username.isEmpty { sought.append(login.usernameSpellings) }
+            for expression in sought {
                 // An expression that didn't compile hides all of the text,
                 // which leaves nothing Crest filled behind.
                 guard let expression else { return Self.hiddenText }
-                found += expression.matches(in: text, range: whole).map { ($0.range, hides) }
+                found += expression.matches(in: text, range: whole).map(\.range)
             }
         }
-        var merged: [(range: NSRange, hides: Bool)] = []
-        for next in found.filter({ $0.range.length > 0 }).sorted(by: { $0.range.location < $1.range.location }) {
-            if let last = merged.last, next.range.location < NSMaxRange(last.range) {
-                merged[merged.count - 1] = (NSUnionRange(last.range, next.range), last.hides || next.hides)
+        var merged: [NSRange] = []
+        for next in found.filter({ $0.length > 0 }).sorted(by: { $0.location < $1.location }) {
+            if let last = merged.last, next.location < NSMaxRange(last) {
+                merged[merged.count - 1] = NSUnionRange(last, next)
             } else {
                 merged.append(next)
             }
         }
         let redacted = NSMutableString(string: text)
-        for part in merged.reversed() {
-            redacted.replaceCharacters(in: part.range, with: part.hides ? Self.hiddenText : "")
-        }
+        for part in merged.reversed() { redacted.replaceCharacters(in: part, with: Self.hiddenText) }
         return redacted as String
     }
 
@@ -227,14 +226,6 @@ struct BrowserAgentFill: Sendable, CustomStringConvertible, CustomDebugStringCon
             let digits = hex.count == 1 ? "0" + hex : hex
             return "%" + digits.map { $0.isLetter ? "[\($0)\($0.lowercased())]" : String($0) }.joined()
         }.joined()
-    }
-
-    /// A pattern for a start of the value `spellings` spell, at least its
-    /// first character, that ends the text.
-    private static func start(of spellings: [String]) -> String {
-        guard let first = spellings.first else { return "$^" }
-        let rest = spellings.dropFirst().reversed().reduce("") { inner, spelling in "(?:" + spelling + inner + ")?" }
-        return first + rest + #"\z"#
     }
 
     private static func expression(_ pattern: String) -> NSRegularExpression? {

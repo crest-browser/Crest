@@ -373,6 +373,15 @@ final class BrowserAgentSignInTests: XCTestCase {
                 arguments["url"] == nil
                     ? .timedOut : .refused("The tab's address didn't come to contain p=saved in time."))
         }
+
+        // A limit that falls inside the password leaves none of it: the
+        // text is hidden first and cut after.
+        let padding = String(repeating: "x", count: 996)
+        _ = try await page.webView.callAsyncJavaScript(
+            "document.body.textContent = padding + password;", arguments: ["padding": padding, "password": password],
+            in: nil, contentWorld: .page)
+        let cut = try await fixture.message("read_page_text", reference.merging(["max_chars": .number(1000)]) { $1 })
+        XCTAssertTrue(cut.contains(padding + BrowserAgentFill.hiddenText.prefix(4) + "\n"), cut)
     }
 
     /// The username Crest filled for an agent stays out of the outline, as a
