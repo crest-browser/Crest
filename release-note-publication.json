@@ -3,6 +3,6 @@
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
     "development": "meet-pip-stays-open-after-peek",
-    "nightly": "desktop-keyboard-zoom-plus"
+    "nightly": "meet-pip-stays-open-after-peek"
   }
 }
