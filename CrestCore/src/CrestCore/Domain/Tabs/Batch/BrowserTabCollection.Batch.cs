@@ -46,8 +46,10 @@ public sealed partial class BrowserTabCollection {
             Guid[] copied = [.. selection.Members.Where(tab => tab.SplitGroupId == group)
                 .Select(tab => copies.Single(pair => pair.Source == tab.Id).Copy)];
             if (copied.Length < SplitGroupState.MinimumMembers) continue;
+            // The copies already sit together in one folder, so they form
+            // their split where they are.
             var copiedGroup = ids.Next();
-            foreach (var tab in copied.Skip(1)) JoinSplitInPlace(tab, copied[0], null, copiedGroup, now);
+            foreach (var copy in copied) { var tab = Tab(copy); tab.SetSplit(copiedGroup); tab.MarkPosition(now); }
             CopySplitMetadata(group, copiedGroup, now);
         }
         return copies;

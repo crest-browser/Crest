@@ -223,4 +223,25 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(Held(copies[1]).SplitGroupId, Held(copies[2]).SplitGroupId);
         Assert.NotNull(Held(copies[1]).SplitGroupId);
     }
+
+    /// The copies of a split stay together, still a split, when a folder's
+    /// tabs follow the split and an open tab outside any folder follows them.
+    [Fact]
+    public void CopiesOfASplitStayTogetherWhenAFolderFollowsIt() {
+        var f = new BatchSpace();
+        using var device = new TestDevice(f.Session);
+        var core = device.Authority;
+        var window = device.Open(f.Space, (f.Space, f.Open));
+        device.Send(new MoveTab(device.Workspace, f.Space, f.Last, TabPlacement.Current, f.OpenFolder, null, LeavesSplit: false));
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with { NewTabPosition = NewTabPosition.Bottom }));
+        var outside = device.Send(new DuplicateTab(device.Workspace, window, f.Space, f.Pinned, Placement: null, Shows: false))
+            .OfType<TabCopied>().Single().CopyTabId;
+
+        Guid[] copies = [.. device.Send(new DuplicateTabs(device.Workspace, window, f.Space, Picking(f.Left, f.Right)))
+            .OfType<TabCopied>().Select(copy => copy.CopyTabId)];
+        Assert.Equal([f.Pinned, f.Saved, f.Open, f.Left, f.Right, .. copies, f.Filed, f.Last, outside], Tabs(core));
+        var tabs = core.Current.Spaces[0].Tabs;
+        Assert.NotNull(tabs.Single(tab => tab.Id == copies[0]).SplitGroupId);
+        Assert.Equal(tabs.Single(tab => tab.Id == copies[0]).SplitGroupId, tabs.Single(tab => tab.Id == copies[1]).SplitGroupId);
+    }
 }
