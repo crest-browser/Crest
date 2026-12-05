@@ -316,6 +316,28 @@ public sealed partial class BrowserContractsTests {
         Assert.Single(device.Authority.Current.ViewedSpace(space)!.Tabs);
     }
 
+    /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does.
+    [Fact]
+    public void StartPagePaletteLoadsInThePageKeptBehindItsStartPage() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, window, space, start, OutsideSplits: true));
+        var blank = device.ShowPage(window, space, start, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, start, null, PaletteSurface.Embedded);
+        var row = Ranked(device.Query(Matching(origin, "destination.example")))[0];
+        var move = Assert.IsType<PaletteCommitMove>(row.Primary.Move);
+
+        device.Send(move.Commit);
+
+        Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
+        Assert.Equal(start, device.Tab(window, space));
+    }
+
     /// History and its learned picks disappear together when the displayed row is forgotten.
     [Fact]
     public void PaletteForgetRemovesHistoryAndItsRememberedChoice() {

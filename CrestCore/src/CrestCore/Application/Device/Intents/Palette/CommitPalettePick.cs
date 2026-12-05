@@ -68,17 +68,28 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var app = context.App;
         var workspaceId = context.Workspace.WorkspaceId;
         if (Origin.Surface.FollowsWindow && app.Pages.PalettePage(Origin, workspaceId) is { } page) {
-            var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
-            Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
-                AddressResolution.Held(target.Address, internalPages)
-                ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
-            app.PublishEngines(context.Changes.Publish);
+            LoadInPage(page, target, context);
             return;
         }
-        if (app.Pages.PageShowing(workspaceId, Origin.WindowId, tabId) is not null)
-            throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
+        if (app.Pages.PageShowing(workspaceId, Origin.WindowId, tabId) is { } shown) {
+            // A window may keep a blank page behind a Start Page, as iOS does; its field loads there.
+            if (!Origin.Surface.RequiresStartPage || shown.WindowId != Origin.WindowId || shown.SpaceId != Origin.SpaceId)
+                throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
+            LoadInPage(shown, target, context);
+            return;
+        }
         new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { ReplacesUnhostedPage = true }.Commit(app, context.Changes);
         ArmFallback(target, context, tabId);
+    }
+
+    /// Loads the address in a page that already shows the origin's tab.
+    private void LoadInPage(Page page, PaletteAddressTarget target, PaletteCommitContext context) {
+        var app = context.App;
+        var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
+        Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
+            AddressResolution.Held(target.Address, internalPages)
+            ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
+        app.PublishEngines(context.Changes.Publish);
     }
 
     /// Uses the session's foreground path, which can reuse a Start Page.

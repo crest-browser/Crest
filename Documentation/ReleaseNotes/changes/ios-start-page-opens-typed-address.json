@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-start-page-opens-typed-address",
+      "category": "fixed",
+      "message": "The Start Page opens what you type again when you press Return or tap a result on iPhone and iPad.",
+      "platforms": ["ios"]
+    }
+  ]
+}
