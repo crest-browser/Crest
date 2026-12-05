@@ -17,13 +17,26 @@ struct BrowserAgentFailure: Error, Sendable {
     static let noPage = Self("The tab’s page could not be loaded.")
     static let timedOut = Self("The page took too long to answer.")
     static let scriptsOff = Self(
-        "The person hasn’t allowed agents to run scripts in pages. They can allow it in Crest’s Settings › Agents.")
+        "The person hasn’t allowed agents to run scripts in this tab’s Space. They can allow it in Crest’s Settings › Agents."
+    )
     static let pinnedOrSaved = Self("Agents may close only open tabs, never pinned or saved ones.")
     static let notEditable = Self("That element isn’t a text field, text area, editable element or menu.")
     static let notWebPage = Self(
         "The tab shows a browser or extension page, or a file, which agents can’t use. Open a web page instead.")
     static let tooLarge = Self(
         "The answer was too large to send. Ask for less, such as one element or the viewport, not the whole page.")
+    /// Every refusal of a sign-in before the person is asked, as one answer,
+    /// so the agent learns nothing from it: not what the person allows, what
+    /// the page or its form is, or whether a login is saved for the site.
+    static let signInUnavailable = Self("Crest can’t fill a saved login here. Ask the person to sign in.")
+    static let signInDeclined = Self("The person didn’t let Crest fill a saved password.")
+    static let signInChanged = Self(
+        "The sign-in form changed before Crest could fill it. Take a new snapshot and try again.")
+    static let filledPasswordShown = Self(
+        "A password Crest filled is on this page, so Crest won’t capture it. Submit the form, or ask the person.")
+    static let filledField = Self(
+        "Crest filled the focused field with a saved login, and agents can’t change what Crest filled. Submit the form, or ask the person to change it."
+    )
 
     // MARK: - Variables
 

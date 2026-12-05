@@ -1182,6 +1182,7 @@ enum Change: Sendable {
 /// The rule that refused an intent or a query.
 enum Rejection: Equatable, Error, Sendable {
     case agentNotApproved(AgentNotApproved)
+    case agentScriptsOrSignIn(AgentScriptsOrSignIn)
     case agentSessionsFull(AgentSessionsFull)
     case agentSpaceUnavailable(AgentSpaceUnavailable)
     case agentTabStopped(AgentTabStopped)
@@ -1387,6 +1388,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `AgentNotApproved` this rejection carries, or nil for another member.
     var agentNotApproved: AgentNotApproved? {
         if case .agentNotApproved(let value) = self { value } else { nil }
+    }
+
+    /// The `AgentScriptsOrSignIn` this rejection carries, or nil for another member.
+    var agentScriptsOrSignIn: AgentScriptsOrSignIn? {
+        if case .agentScriptsOrSignIn(let value) = self { value } else { nil }
     }
 
     /// The `AgentSessionsFull` this rejection carries, or nil for another member.
@@ -2397,6 +2403,7 @@ enum Rejection: Equatable, Error, Sendable {
     var message: LocalizedStringResource? {
         switch self {
         case .agentNotApproved(let value): value.message
+        case .agentScriptsOrSignIn(let value): value.message
         case .agentSessionsFull(let value): value.message
         case .agentSpaceUnavailable(let value): value.message
         case .agentTabStopped(let value): value.message
@@ -3910,8 +3917,9 @@ struct AgentPreferences: Equatable, Sendable {
     static let maximumName: Int = 64
 
     let isOn: Bool
-    let runsScripts: Bool
     let spaceIDs: [UUID]
+    let scriptSpaceIDs: [UUID]
+    let signInSpaceIDs: [UUID]
     let agents: [ApprovedAgent]
 }
 
@@ -3928,6 +3936,12 @@ struct AgentReach: Query, Equatable, Sendable {
 struct AgentReachList: Equatable, Sendable {
     let workspaceID: UUID?
     let spaces: [AgentSpace]
+}
+
+struct AgentScriptsOrSignIn: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Agents can’t both run scripts and sign in with saved passwords in the same Space.")
+    }
 }
 
 struct AgentSessionState: Equatable, Sendable {
@@ -11658,7 +11672,13 @@ struct SessionUnrecognized: Equatable, Sendable {
     }
 }
 
+struct SetAgentPasswordFill: Intent, AgentIntent, Equatable, Sendable {
+    let spaceID: UUID
+    let fillsPasswords: Bool
+}
+
 struct SetAgentScripts: Intent, AgentIntent, Equatable, Sendable {
+    let spaceID: UUID
     let runsScripts: Bool
 }
 
@@ -15486,6 +15506,12 @@ struct AgentActivityKind: Hashable, Sendable {
         title: LocalizedStringResource("Ran a script"),
         symbol: "curlybraces"
     )
+    static let filledPassword = AgentActivityKind(
+        tag: 7,
+        name: "filledPassword",
+        title: LocalizedStringResource("Filled a saved password"),
+        symbol: "key"
+    )
 
     static let all: [AgentActivityKind] = [
         openedTab,
@@ -15494,7 +15520,8 @@ struct AgentActivityKind: Hashable, Sendable {
         openedWindow,
         openedPrivateWindow,
         deletedHistory,
-        ranScript
+        ranScript,
+        filledPassword
     ]
 
     static func named(_ name: String?) -> AgentActivityKind? {

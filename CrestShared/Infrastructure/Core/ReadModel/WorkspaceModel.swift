@@ -85,6 +85,16 @@ final class WorkspaceModel: Identifiable {
         spaces.models.contains { $0.tabs.contains(tabID) }
     }
 
+    /// The Space that keeps what `space` records, as the core's
+    /// `SessionState.RecordsOwner` answers it: the primary of its group,
+    /// unless that is being deleted, or the Space itself.
+    func recordsOwnerID(of space: SpaceModel) -> UUID {
+        guard let primaryID = space.membership?.primaryID, spaces.model(primaryID) != nil,
+            !spaceDeletions.contains(where: { $0.spaceID == primaryID })
+        else { return space.id }
+        return primaryID
+    }
+
     // MARK: - Actions - Batches
 
     /// A change of the batch being applied changed the session.

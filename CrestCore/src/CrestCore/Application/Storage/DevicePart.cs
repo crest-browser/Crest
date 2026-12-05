@@ -114,11 +114,24 @@ internal sealed class DevicePart {
         (records, other) => Equals(records.SearchCatalog, other.SearchCatalog),
         (store, records, _) => store.WriteSearchCatalog(records.SearchCatalog));
 
+    /// The Spaces where agents run scripts and those where they sign in live
+    /// in tables of their own, which a build that predates them never reads.
+    /// Such a build keeps one choice of scripts for every page in
+    /// `runs_scripts`, which this one always writes as 0, off, and reads as
+    /// that choice in every Space agents reach. Each time such a build
+    /// rewrites its agent preferences, the triggers empty both tables, so this
+    /// one takes up that build's choice instead of its own from before.
     public static readonly DevicePart Agents = new(
         [
             "CREATE TABLE IF NOT EXISTS device_agents (id INTEGER PRIMARY KEY CHECK (id = 0), is_on INTEGER NOT NULL, "
                 + "runs_scripts INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_agent_script_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
+            "CREATE TRIGGER IF NOT EXISTS device_agent_script_space_clear AFTER DELETE ON device_agents "
+                + "BEGIN DELETE FROM device_agent_script_space; END",
+            "CREATE TABLE IF NOT EXISTS device_agent_sign_in_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
+            "CREATE TRIGGER IF NOT EXISTS device_agent_sign_in_space_clear AFTER DELETE ON device_agents "
+                + "BEGIN DELETE FROM device_agent_sign_in_space; END",
             "CREATE TABLE IF NOT EXISTS device_agent (position INTEGER PRIMARY KEY, team TEXT, signing TEXT, path TEXT, "
                 + "client TEXT, name TEXT NOT NULL)"
         ],

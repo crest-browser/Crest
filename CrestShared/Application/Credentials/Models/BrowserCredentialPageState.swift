@@ -30,6 +30,8 @@ struct BrowserCredentialObservation<FillTarget> {
     let fillTarget: FillTarget?
     let decision: CredentialCaptureDecision
     let now: Date
+    /// Whether the message is the focus that raises an agent's sign-in.
+    let raisesAgentSignIn: Bool
 }
 
 /// Owns the short-lived credential state for one retained browser page.
@@ -96,12 +98,14 @@ final class BrowserCredentialPageState<FillTarget> {
     /// Applies one validated form message. The portable core decides what
     /// the message means from its redacted facts; the username and password
     /// values stay here. Without a core answer nothing is captured or offered.
+    /// A focus that `raisesAgentSignIn` offers its fill to that sign-in alone.
     func receive(
         _ message: BrowserCredentialFormMessage,
         frameOrigin: CredentialOrigin,
         topLevelOrigin: CredentialOrigin,
         isMainFrame: Bool,
-        fillTarget: FillTarget?
+        fillTarget: FillTarget?,
+        raisesAgentSignIn: Bool = false
     ) {
         guard let event = message.event.captureEvent else {
             if let key = message.key {
@@ -132,7 +136,7 @@ final class BrowserCredentialPageState<FillTarget> {
         decision.action.take(
             BrowserCredentialObservation(
                 message: message, frameOrigin: frameOrigin, topLevelOrigin: topLevelOrigin, fillTarget: fillTarget,
-                decision: decision, now: now),
+                decision: decision, now: now, raisesAgentSignIn: raisesAgentSignIn),
             on: self)
     }
 
@@ -237,9 +241,10 @@ final class BrowserCredentialPageState<FillTarget> {
         guard let request = fillRequest, request.id == requestID else { return }
         if let credentialID { lastFilledCredentialID = credentialID }
         // A login chosen where only the username went in fills the password
-        // step that follows; one whose password went in is done.
+        // step that follows; one whose password went in is done. One an
+        // agent's sign-in filled fills nothing more by itself.
         chosenAccount = credentialID.flatMap { id in
-            request.fields.password == nil && request.fields.username != nil
+            request.fields.password == nil && request.fields.username != nil && !request.isAgentSignIn
                 ? BrowserCredentialChosenAccount(credentialID: id, origin: request.origin, chosenAt: .now) : nil
         }
         let facts = CredentialFormFacts(
@@ -444,9 +449,11 @@ extension BrowserCredentialPageState: CredentialCapturePerformer {
         let passwordKind = decision.passwordKind ?? .current
         // The password step after a username step where the person chose a
         // login takes that login, on the same site and shortly after; a
-        // second focus in the same form keeps it.
+        // second focus in the same form keeps it. An agent's sign-in takes
+        // none of it.
         let takesPassword =
-            decision.passwordKind == .current && decision.codeFields == nil && form.currentPassword != nil
+            !observation.raisesAgentSignIn && decision.passwordKind == .current && decision.codeFields == nil
+            && form.currentPassword != nil
         let waiting = takesPassword && awaitsPasswordStep(at: observation.frameOrigin, now: observation.now)
         let chosen =
             waiting
@@ -477,7 +484,8 @@ extension BrowserCredentialPageState: CredentialCapturePerformer {
             autofill: decision.autofill.flatMap { section in
                 message.focusedField.map { BrowserAutofillOffer(section: section, fields: message.fields, focused: $0) }
             },
-            chosenCredentialID: chosen
+            chosenCredentialID: chosen,
+            isAgentSignIn: observation.raisesAgentSignIn
         )
         if let previousRequest = fillRequest {
             fillTargets[previousRequest.id] = nil
