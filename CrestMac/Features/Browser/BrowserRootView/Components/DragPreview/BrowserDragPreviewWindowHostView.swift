@@ -30,6 +30,14 @@ import SwiftUI
 /// that, SwiftUI hands the answer down, and this view puts a window around it.
 @MainActor
 final class BrowserDragPreviewWindowHostView: NSView {
+    // MARK: - Static Variables
+
+    /// The longest the panel holds a landing that neither flies nor ends,
+    /// well past the reorder state's own backstop for one that flew.
+    private static let landingExpiration: Duration = .seconds(2)
+
+    // MARK: - Variables
+
     /// What to draw, or `nil` to take the window down.
     var content: BrowserDragPreviewWindowContent? {
         didSet {
@@ -43,7 +51,13 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private var hostingView: NSHostingView<BrowserDragPreviewWindowFloatingContent>?
     private var windowObservers: [NSObjectProtocol] = []
     private weak var sidebarReorder: BrowserSidebarReorderState?
+    /// The surface whose landing the panel holds. A landing stays with the
+    /// surface that dropped it while the panel goes on to follow another, as
+    /// it does when the Space manager's cards let go of a row and the
+    /// window's sidebar takes their place mid-landing.
+    private weak var landingOwner: BrowserSidebarReorderState?
     private var landingID: UUID?
+    private var landingExpiration: Task<Void, Never>?
     private var landingHandoff: CADisplayLink?
     private var landingFrames = 0
     private var landingReady = false
@@ -67,7 +81,9 @@ final class BrowserDragPreviewWindowHostView: NSView {
 
     func connect(_ reorder: BrowserSidebarReorderState?) {
         guard sidebarReorder !== reorder else { return }
-        if sidebarReorder?.landingPresenter === self { sidebarReorder?.landingPresenter = nil }
+        if let previous = sidebarReorder, previous !== landingOwner, previous.landingPresenter === self {
+            previous.landingPresenter = nil
+        }
         sidebarReorder = reorder
         reorder?.landingPresenter = self
     }
@@ -162,9 +178,14 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private func teardownPreviewOnly() {
         landingHandoff?.invalidate()
         landingHandoff = nil
+        landingExpiration?.cancel()
+        landingExpiration = nil
         let ended = landingID
+        let owner = landingOwner
         landingID = nil
-        if let ended { sidebarReorder?.finishLanding(ended) }
+        landingOwner = nil
+        if let ended { owner?.finishLanding(ended) }
+        if let owner, owner !== sidebarReorder, owner.landingPresenter === self { owner.landingPresenter = nil }
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
@@ -223,10 +244,23 @@ final class BrowserDragPreviewWindowHostView: NSView {
 extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     // MARK: - Actions - Landing
 
-    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool {
+    func retainPreview(
+        for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem,
+        from reorder: BrowserSidebarReorderState
+    ) -> Bool {
         guard let presentation, case .sidebarLift(let shown) = presentation.content, shown.lift.item.id == item.id
         else { return false }
         landingID = landing.id
+        landingOwner = reorder
+        // Nothing the panel draws may outlast a landing whose surface never
+        // flies or ends it.
+        let id = landing.id
+        landingExpiration?.cancel()
+        landingExpiration = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: Self.landingExpiration)
+            guard !Task.isCancelled else { return }
+            self?.removeLanding(id)
+        }
         return true
     }
 
@@ -294,8 +328,8 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
         CATransaction.commit()
 
         if shown.reduceMotion {
-            Task { @MainActor [weak sidebarReorder] in
-                sidebarReorder?.revealLanding(landing.id)
+            Task { @MainActor [weak landingOwner] in
+                landingOwner?.revealLanding(landing.id)
             }
         }
         return true
@@ -331,10 +365,10 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     private func arrive(_ landing: BrowserSidebarReorderLanding) {
         guard landingID == landing.id else { return }
         guard let screen = window?.screen, !landing.joinsSurface else {
-            sidebarReorder?.finishLanding(landing.id)
+            finish(landing.id)
             return
         }
-        sidebarReorder?.revealLanding(landing.id)
+        landingOwner?.revealLanding(landing.id)
         let link = screen.displayLink(target: self, selector: #selector(advanceLandingHandoff))
         link.add(to: .main, forMode: .common)
         landingHandoff = link
@@ -346,7 +380,14 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
         // Give the laid-out row a display turn before taking its cover away.
         // A row outside the visible band may never report its geometry.
         if (landingReady && landingFrames >= 2) || landingFrames >= 6 {
-            sidebarReorder?.finishLanding(id)
+            finish(id)
         }
+    }
+
+    /// Ends the landing with the surface that dropped it, and takes the
+    /// preview down even where that surface no longer holds it.
+    private func finish(_ id: UUID) {
+        landingOwner?.finishLanding(id)
+        removeLanding(id)
     }
 }

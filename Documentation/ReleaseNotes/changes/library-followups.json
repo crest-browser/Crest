@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "dragged-tab-preview-lands",
+      "category": "fixed",
+      "message": "A dragged tab’s lifted row no longer stays on screen after you drop it.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "narrow-sidebar-keeps-reload",
+      "category": "fixed",
+      "message": "The sidebar keeps its reload button beside the Library button at its narrowest width.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "timeline-months-once",
+      "category": "fixed",
+      "message": "History, Archive and Downloads list everything older than six weeks under one heading per month, and the Library no longer crashes when you close tabs while it’s open.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

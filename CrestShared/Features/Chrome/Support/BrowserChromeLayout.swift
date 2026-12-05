@@ -9,8 +9,8 @@ enum BrowserChromeLayout {
     static let addressHeight: CGFloat = 36
     static let addressCornerRadius = CrestRadius.compact
     /// As narrow as a vertical sidebar usefully goes: just wide enough for the
-    /// navigation strip's narrowed back, forward and reload beside the
-    /// window's own controls.
+    /// navigation strip's back, forward, reload and Library, at their
+    /// narrowest, beside the window's own controls.
     static let sidebarMinimumWidth: CGFloat = 164
     static let sidebarIdealWidth: CGFloat = 289
     static let sidebarMaximumWidth: CGFloat = 380

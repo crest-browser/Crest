@@ -84,6 +84,9 @@ struct BrowserUtilityTimeSection: Hashable, Identifiable, Sendable {
             )?.start ?? itemDay
         sortDate = monthStart
         id = "month-\(monthStart.timeIntervalSinceReferenceDate)"
-        period = .month(itemDay)
+        // Every day of a month is one section: the period names the month,
+        // not the item's day, or each day would be a section of its own
+        // under the month's identity.
+        period = .month(monthStart)
     }
 }
