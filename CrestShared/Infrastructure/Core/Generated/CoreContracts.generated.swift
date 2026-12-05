@@ -23820,6 +23820,8 @@ struct DesignMotion: Hashable, Sendable {
     static let completionSweepMilliseconds = 1600
     static let downloadProgressRevolutionMilliseconds = 1000
     static let utilityFanStaggerMilliseconds = 45
+    static let spaceBoardDealStaggerMilliseconds = 30
+    static let spaceManagerSettingsDelayMilliseconds = 120
 
     let tag: Int
     var name: String { facts.name }
@@ -24354,6 +24356,51 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let reducedMotionFade = DesignMotion(
+        tag: 56,
+        name: "reducedMotionFade",
+        durationMilliseconds: 150,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerCrossfade = DesignMotion(
+        tag: 57,
+        name: "spaceManagerCrossfade",
+        durationMilliseconds: 350,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerGather = DesignMotion(
+        tag: 58,
+        name: "spaceManagerGather",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceBoardDeal = DesignMotion(
+        tag: 59,
+        name: "spaceBoardDeal",
+        durationMilliseconds: 550,
+        bounce: 0.12,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerFocus = DesignMotion(
+        tag: 60,
+        name: "spaceManagerFocus",
+        durationMilliseconds: 450,
+        bounce: 0.1,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -24411,7 +24458,12 @@ struct DesignMotion: Hashable, Sendable {
         downloadFlightAppearance,
         downloadFlightTravel,
         peekTravel,
-        peekScrim
+        peekScrim,
+        reducedMotionFade,
+        spaceManagerCrossfade,
+        spaceManagerGather,
+        spaceBoardDeal,
+        spaceManagerFocus
     ]
 
     static func named(_ name: String?) -> DesignMotion? {

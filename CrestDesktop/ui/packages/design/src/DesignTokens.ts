@@ -5,7 +5,6 @@ import {
     DesignGlyph,
     DesignLayout,
     DesignMotion,
-    DesignMotionEase,
     DesignOpacity,
     DesignRadius,
     type DesignRgb,
@@ -446,15 +445,13 @@ export class DesignTokens {
             reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
             reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
             paletteOpening: this.spring(DesignMotion.paletteOpening),
-            // The core's DesignMotion carries none of the Space manager's motion yet: these are
-            // CrestMotion's values, SwiftUI's smooth spring being one with no bounce.
-            reducedMotionFade: DesignTokens.timed(0.15, DesignMotionEase.easeInOut),
-            spaceManagerCrossfade: DesignTokens.springing(0.35, 0),
-            spaceManagerGather: DesignTokens.timed(0.12, DesignMotionEase.easeOut),
-            spaceBoardDeal: DesignTokens.springing(0.55, 0.12),
-            spaceBoardDealStagger: 0.03,
-            spaceManagerFocus: DesignTokens.springing(0.45, 0.1),
-            spaceManagerSettingsDelay: 0.12,
+            reducedMotionFade: this.eased(DesignMotion.reducedMotionFade),
+            spaceManagerCrossfade: this.spring(DesignMotion.spaceManagerCrossfade),
+            spaceManagerGather: this.eased(DesignMotion.spaceManagerGather),
+            spaceBoardDeal: this.spring(DesignMotion.spaceBoardDeal),
+            spaceBoardDealStagger: DesignMotion.spaceBoardDealStaggerMilliseconds / 1000,
+            spaceManagerFocus: this.spring(DesignMotion.spaceManagerFocus),
+            spaceManagerSettingsDelay: DesignMotion.spaceManagerSettingsDelayMilliseconds / 1000,
             stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
             completionHold: DesignMotion.completionHoldMilliseconds,
             completionSweep: DesignMotion.completionSweepMilliseconds,
@@ -486,16 +483,6 @@ export class DesignTokens {
 
     private static pair(role: { readonly light: DesignRgb; readonly dark: DesignRgb }): ColorPair {
         return { light: DesignTokens.rgb(role.light), dark: DesignTokens.rgb(role.dark) };
-    }
-
-    /** A spring of `visualDuration` seconds and `bounce`, for a motion the core's tokens don't carry yet. */
-    private static springing(visualDuration: number, bounce: number): Spring {
-        return { type: "spring", visualDuration, bounce };
-    }
-
-    /** A timed curve of `duration` seconds, for a motion the core's tokens don't carry yet. */
-    private static timed(duration: number, ease: DesignMotionEase): EasedMotion {
-        return { duration, ease: MotionEaseName.of(ease) };
     }
 
     private spring(token: DesignMotion): Spring {

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x7a, 0x12, 0x42, 0xaf, 0x76, 0xa6, 0xd6, 0x90, 0x95, 0x35, 0xf9, 0x23, 0x2d, 0x8e, 0x2f, 0x81, 0xb2, 0x46, 0xfe, 0x5b, 0x67, 0x7a, 0x37, 0xfe, 0xba, 0x86, 0xc1, 0x4c, 0x5d, 0xd7, 0xda, 0xa2);
+export const fingerprint = Uint8Array.of(0xdb, 0xf9, 0xf5, 0x82, 0x17, 0x8c, 0x08, 0xd5, 0xa7, 0xbd, 0xae, 0xc2, 0x9c, 0xd0, 0x7f, 0x11, 0x10, 0xb5, 0x76, 0xbe, 0x05, 0x3d, 0x0e, 0xbb, 0x6c, 0x3e, 0x9a, 0x76, 0x2e, 0xc2, 0x6c, 0x4d);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
@@ -3982,6 +3982,11 @@ const DesignMotion_DownloadFlightAppearance: DesignMotion = Object.freeze({ tag:
 const DesignMotion_DownloadFlightTravel: DesignMotion = Object.freeze({ tag: 53, name: "downloadFlightTravel", durationMilliseconds: 780, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: 100, scalesWithSidebarSlide: false });
 const DesignMotion_PeekTravel: DesignMotion = Object.freeze({ tag: 54, name: "peekTravel", durationMilliseconds: 240, bounce: 0.16, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 const DesignMotion_PeekScrim: DesignMotion = Object.freeze({ tag: 55, name: "peekScrim", durationMilliseconds: 220, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ReducedMotionFade: DesignMotion = Object.freeze({ tag: 56, name: "reducedMotionFade", durationMilliseconds: 150, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SpaceManagerCrossfade: DesignMotion = Object.freeze({ tag: 57, name: "spaceManagerCrossfade", durationMilliseconds: 350, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SpaceManagerGather: DesignMotion = Object.freeze({ tag: 58, name: "spaceManagerGather", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SpaceBoardDeal: DesignMotion = Object.freeze({ tag: 59, name: "spaceBoardDeal", durationMilliseconds: 550, bounce: 0.12, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SpaceManagerFocus: DesignMotion = Object.freeze({ tag: 60, name: "spaceManagerFocus", durationMilliseconds: 450, bounce: 0.1, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
 export const DesignMotion = Object.freeze({
     entranceScale: 0.8,
     buttonPressedScale: 0.975,
@@ -4018,6 +4023,8 @@ export const DesignMotion = Object.freeze({
     completionSweepMilliseconds: 1600,
     downloadProgressRevolutionMilliseconds: 1000,
     utilityFanStaggerMilliseconds: 45,
+    spaceBoardDealStaggerMilliseconds: 30,
+    spaceManagerSettingsDelayMilliseconds: 120,
     press: DesignMotion_Press,
     surface: DesignMotion_Surface,
     hover: DesignMotion_Hover,
@@ -4074,7 +4081,12 @@ export const DesignMotion = Object.freeze({
     downloadFlightTravel: DesignMotion_DownloadFlightTravel,
     peekTravel: DesignMotion_PeekTravel,
     peekScrim: DesignMotion_PeekScrim,
-    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening, DesignMotion_SetupChipFeedback, DesignMotion_Recovery, DesignMotion_SidebarScrollBubble, DesignMotion_DownloadFlightAppearance, DesignMotion_DownloadFlightTravel, DesignMotion_PeekTravel, DesignMotion_PeekScrim] as readonly DesignMotion[],
+    reducedMotionFade: DesignMotion_ReducedMotionFade,
+    spaceManagerCrossfade: DesignMotion_SpaceManagerCrossfade,
+    spaceManagerGather: DesignMotion_SpaceManagerGather,
+    spaceBoardDeal: DesignMotion_SpaceBoardDeal,
+    spaceManagerFocus: DesignMotion_SpaceManagerFocus,
+    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage, DesignMotion_SidebarRevealZonePreview, DesignMotion_LoadingProgress, DesignMotion_ContentState, DesignMotion_ControlState, DesignMotion_ReloadTurnOut, DesignMotion_ReloadTurnIn, DesignMotion_PaletteOpening, DesignMotion_SetupChipFeedback, DesignMotion_Recovery, DesignMotion_SidebarScrollBubble, DesignMotion_DownloadFlightAppearance, DesignMotion_DownloadFlightTravel, DesignMotion_PeekTravel, DesignMotion_PeekScrim, DesignMotion_ReducedMotionFade, DesignMotion_SpaceManagerCrossfade, DesignMotion_SpaceManagerGather, DesignMotion_SpaceBoardDeal, DesignMotion_SpaceManagerFocus] as readonly DesignMotion[],
     named(name: string | null | undefined): DesignMotion | undefined {
         return DesignMotion.all.find(member => member.name === name);
     },
