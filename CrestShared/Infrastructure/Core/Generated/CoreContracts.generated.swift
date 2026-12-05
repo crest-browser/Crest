@@ -25360,7 +25360,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsSpaceManager: false,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
