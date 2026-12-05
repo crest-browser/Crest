@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "palette-refused-pick-notice",
+    "development": "testflight-follows-development",
     "nightly": "meet-pip-stays-open-after-peek"
   }
 }
