@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "meet-pip-stays-open-after-peek",
+    "development": "mac-start-page-after-closed-tab-opens-typed-address",
     "nightly": "meet-pip-stays-open-after-peek"
   }
 }
