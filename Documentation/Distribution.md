@@ -159,21 +159,24 @@ product site.
 
 The apps show no release notes of their own. What's New in Settings › About
 opens the running release's page, and the Mac's update card opens the page of
-the update it offers, each in a new tab. After an update, the first window
-opens the new release's page; the core keeps the release each device launched
-last and decides when a launch follows an update.
+the update it offers, each in a new tab. After an update on the Mac or
+Windows, the first window opens the new release's page; the core keeps the
+release each device launched last and decides when a launch follows an update.
+iPhone and iPad open no page after an update, since the App Store and
+TestFlight say what changed.
 
 The product site, built from
 [crest-browser/crestbrowser.com](https://github.com/crest-browser/crestbrowser.com),
 renders its release notes from the history `Scripts/export-release-history.py`
-exports from the same files and the release tags. Crest's **Refresh
-crestbrowser.com** workflow starts the site's deploy after every Mac
-publication, on an `ios-v` tag, when the Help Center or the release notes
-change, and once a day. The site has a page for every Stable, Nightly, and
+exports from the same files, the release tags and the `updates` branch.
+Crest's **Refresh crestbrowser.com** workflow starts the site's deploy after
+every release run and every manual iOS build, on an `ios-v` tag, when the Help
+Center or the release notes change, and once a day. The site has a page for every Stable, Nightly, and
 Development release at
 `https://crestbrowser.com/releases/mac/<channel>/<version>/`, and for iPhone and
 iPad, App Store releases from `ios-v<version>` tags and a TestFlight timeline of
-every version with iPhone and iPad changes, at
+every upload `testflight.json` recorded, each covering the versions since the
+upload before it, at
 `https://crestbrowser.com/releases/ios/<app-store|testflight>/<version>/`. Each
 page opens the channel's timeline at that release, with `release.json` beside
 it. An address for a version without its own page goes to the release that
@@ -240,12 +243,18 @@ installation lifecycle.
 
 ## iPhone and iPad builds
 
-Nightly and Stable publications also build the iPhone and iPad app when it
-changed since the last TestFlight upload, in **Publish iOS build**
-(`ios-release.yml`) on a Blacksmith macOS runner. The build takes its commit's
-version and the build number the Mac shares, so every upload's build number is
-new. Development builds don't go to TestFlight: every commit is a new version,
-and external testers get a new version only after Beta App Review.
+Every Development, Nightly and Stable publication also builds the iPhone and
+iPad app when it changed since the last TestFlight upload, in **Publish iOS
+build** (`ios-release.yml`) on a Blacksmith macOS runner, so TestFlight keeps
+up with Development as the Mac's Development channel does. A publication in
+which only the iOS app changed runs no Mac or Windows job: it creates no GitHub
+Release and leaves the appcasts alone. The build takes its commit's version and
+the build number the publication reserves, so every upload's build number is
+new, and a later publication of a commit TestFlight already has, or of an
+older one, builds nothing. Development and Nightly builds go to Crest
+Internal alone; every commit is a new version, and external testers get a new
+version only after Beta App Review. A direct push to `main` publishes nothing,
+so the next merge or Nightly carries its iOS changes to TestFlight.
 
 The build job archives CrestMobile with the Apple Distribution identity and the
 App Store profiles `Config/AppStoreSigning.xcconfig` names, exports it only for
@@ -254,10 +263,14 @@ package's identity, version, and entitlements, and uploads it with `altool`.
 Exporting only for App Store Connect matters: Apple grants the Default Web
 Browser entitlement to development and App Store profiles, not ad hoc ones. A
 second job, `Scripts/testflight.py`, waits for App Store Connect to process the
-build, sends it to testers, and records it in `testflight.json` on the
-`updates` branch, which the next Nightly compares with. Crest Internal
-distributes automatically and receives every upload. Stable builds also go to
-Early Testers and are submitted for Beta App Review.
+build, sets its What to Test to the public iPhone and iPad release-note entries
+since the build TestFlight had before, sends it to testers, and records it in
+`testflight.json` on the `updates` branch, which the next publication compares
+with and whose history the TestFlight release notes list. The record keeps the
+newest build, so a run that finishes late never replaces a newer upload, and
+the release queue runs one publication at a time. Crest Internal distributes
+automatically and receives every upload. Stable builds also go to Early Testers
+and are submitted for Beta App Review.
 
 To build a commit by hand, dispatch **Publish iOS build** on it. Its inputs
 choose whether to upload to TestFlight, otherwise the package stays a workflow

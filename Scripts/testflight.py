@@ -4,9 +4,14 @@
     testflight.py state --version V --build B
         prints the build's processing state in App Store Connect, or
         `missing` while App Store Connect doesn't list it
-    testflight.py distribute --version V --build B [--group NAME ...]
-        waits until App Store Connect has processed the build, adds it to each
-        named group, and submits it for Beta App Review when a group is external
+    testflight.py notes --version V [--since COMMIT]
+        prints the build's What to Test: the public release-note entries for
+        iPhone and iPad that HEAD has and COMMIT, the previous TestFlight
+        build, lacked; without COMMIT, the entries of version V
+    testflight.py distribute --version V --build B [--group NAME ...] [--what-to-test FILE]
+        waits until App Store Connect has processed the build, sets its What to
+        Test to FILE's text, adds it to each named group, and submits it for
+        Beta App Review when a group is external
     testflight.py record FILE --commit SHA --version V --build B
         writes the TestFlight record the release preflight reads, unless FILE
         already records a newer build; prints `changed` or `unchanged`
@@ -25,6 +30,7 @@ from dataclasses import dataclass
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -35,6 +41,7 @@ from typing import Optional
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from crest_version import Version, VersionError  # noqa: E402
+from release_note_catalog import CatalogValidationError, ReleaseNoteEntry, read_catalog_at  # noqa: E402
 
 
 API = "https://api.appstoreconnect.apple.com"
@@ -43,6 +50,14 @@ BUNDLE_IDENTIFIER = "com.pauldavis.crest"
 TOKEN_LIFETIME = 15 * 60
 POLL_INTERVAL = 30
 RECORD_SCHEMA = 1
+# App Store Connect keeps at most 4,000 characters of What to Test.
+WHAT_TO_TEST_LIMIT = 4000
+PLATFORM = "ios"
+RELEASE_PAGES = "https://crestbrowser.com/releases/ios/testflight"
+CATEGORY_HEADINGS = (("new", "New"), ("improved", "Improved"), ("fixed", "Fixed"))
+# What to Test is plain text, so release-note markup (bold, code and links)
+# gives way to its words.
+MARKUP = re.compile(r"\*\*(?P<strong>.+?)\*\*|`(?P<code>[^`]+)`|\[(?P<label>[^\]]+)\]\([^)\s]+\)")
 
 
 class TestFlightError(RuntimeError):
@@ -158,6 +173,9 @@ class AppStoreConnect:
             raise TestFlightError(f"App Store Connect has no single app for {BUNDLE_IDENTIFIER}")
         return matches[0]
 
+    def primary_locale(self, app: str) -> str:
+        return self.request("GET", f"/v1/apps/{app}", {"fields[apps]": "primaryLocale"})["data"]["attributes"]["primaryLocale"]
+
     def build(self, app: str, version: Version, build: int, group: Optional[str] = None) -> Optional[Build]:
         query = {
             "filter[app]": app,
@@ -200,6 +218,26 @@ class AppStoreConnect:
                 raise TestFlightError(f"{version} ({build}) is still {state} in App Store Connect")
             time.sleep(POLL_INTERVAL)
 
+    def set_what_to_test(self, build: Build, app: str, text: str, version: Version, number: int) -> None:
+        """Sets What to Test in the app's primary language, which testers see when no other matches theirs."""
+        locale = self.primary_locale(app)
+        query = {"fields[betaBuildLocalizations]": "locale", "limit": "50"}
+        localizations = self.request("GET", f"/v1/builds/{build.identifier}/betaBuildLocalizations", query)["data"]
+        existing = next((item["id"] for item in localizations if item["attributes"]["locale"] == locale), None)
+        if existing is not None:
+            body = {"data": {"type": "betaBuildLocalizations", "id": existing, "attributes": {"whatsNew": text}}}
+            self.request("PATCH", f"/v1/betaBuildLocalizations/{existing}", body=body)
+        else:
+            body = {
+                "data": {
+                    "type": "betaBuildLocalizations",
+                    "attributes": {"locale": locale, "whatsNew": text},
+                    "relationships": {"build": {"data": {"type": "builds", "id": build.identifier}}},
+                }
+            }
+            self.request("POST", "/v1/betaBuildLocalizations", body=body)
+        print(f"Set What to Test for {version} ({number}) in {locale}.")
+
     def add(self, build: Build, group: BetaGroup, app: str, version: Version, number: int) -> None:
         if self.build(app, version, number, group=group.identifier) is not None:
             print(f"{version} ({number}) is already in {group.name}.")
@@ -228,6 +266,53 @@ class AppStoreConnect:
             print(f"{version} ({number}) is already {state.lower().replace('_', ' ')}.")
         else:
             raise TestFlightError(f"{version} ({number}) can't be submitted for Beta App Review: {state}")
+
+
+# MARK: - What to Test
+
+
+def plain(text: str) -> str:
+    return MARKUP.sub(lambda match: match.group("strong") or match.group("code") or match.group("label"), text)
+
+
+def changes_for(repository_root: pathlib.Path, version: Version, since: Optional[str]) -> list[ReleaseNoteEntry]:
+    """The public entries for iPhone and iPad that HEAD has and `since` lacked, in release order.
+
+    Without `since`, the entries of `version` alone.
+    """
+    catalog = read_catalog_at(repository_root, "HEAD")
+    if catalog is None:
+        raise TestFlightError("HEAD has no release notes")
+    if since is None:
+        notes = catalog.notes(version)
+        return notes.public_entries(PLATFORM) if notes else []
+    previous = read_catalog_at(repository_root, since)
+    published = set(previous.entries) if previous else set()
+    return [
+        entry
+        for identifier, entry in catalog.entries.items()
+        if identifier not in published and entry.is_public and entry.reaches(PLATFORM)
+    ]
+
+
+def what_to_test(changes: list[ReleaseNoteEntry], version: Version) -> str:
+    """The changes by category, newest kept when they don't all fit, and the release's page."""
+    footer = f"All changes: {RELEASE_PAGES}/{version}/"
+    shown = list(changes)
+    while True:
+        lines: list[str] = []
+        if len(shown) < len(changes):
+            lines += [f"The {len(shown)} newest of {len(changes)} changes:", ""]
+        if not changes:
+            lines += ["Behind-the-scenes improvements.", ""]
+        for category, heading in CATEGORY_HEADINGS:
+            messages = [plain(change.message) for change in shown if change.category == category]
+            if messages:
+                lines += [heading, *(f"- {message}" for message in messages), ""]
+        text = "\n".join([*lines, footer])
+        if len(text) <= WHAT_TO_TEST_LIMIT or not shown:
+            return text[:WHAT_TO_TEST_LIMIT]
+        shown.pop(0)
 
 
 # MARK: - Tokens
@@ -280,12 +365,24 @@ def state(arguments: argparse.Namespace) -> None:
     print(found.processing_state if found else "missing")
 
 
+def notes(arguments: argparse.Namespace) -> None:
+    changes = changes_for(pathlib.Path.cwd(), arguments.version, arguments.since)
+    print(what_to_test(changes, arguments.version))
+
+
 def distribute(arguments: argparse.Namespace) -> None:
+    text = arguments.what_to_test.read_text().strip() if arguments.what_to_test else None
     api = AppStoreConnect.from_environment()
     app = api.app()
     timeout = arguments.timeout_minutes * 60
     build = api.wait_until_processed(app, arguments.version, arguments.build, timeout)
     print(f"App Store Connect processed {arguments.version} ({arguments.build}).")
+    if text:
+        # What to Test informs testers; failing to set it holds no build back.
+        try:
+            api.set_what_to_test(build, app, text, arguments.version, arguments.build)
+        except (TestFlightError, KeyError) as error:
+            print(f"::warning::Could not set What to Test: {error}")
     groups = {group.name: group for group in api.groups(app)}
     missing = [name for name in arguments.group if name not in groups]
     if missing:
@@ -318,9 +415,15 @@ def parse_arguments() -> argparse.Namespace:
     build_arguments(state_command)
     state_command.set_defaults(run=state)
 
+    notes_command = commands.add_parser("notes")
+    notes_command.add_argument("--version", required=True, type=Version.parse)
+    notes_command.add_argument("--since", help="the commit of the previous TestFlight build")
+    notes_command.set_defaults(run=notes)
+
     distribute_command = commands.add_parser("distribute")
     build_arguments(distribute_command)
     distribute_command.add_argument("--group", action="append", default=[])
+    distribute_command.add_argument("--what-to-test", type=pathlib.Path, help="a file with the build's What to Test")
     distribute_command.add_argument("--timeout-minutes", type=float, default=60)
     distribute_command.set_defaults(run=distribute)
 
@@ -336,7 +439,7 @@ def main() -> int:
     arguments = parse_arguments()
     try:
         arguments.run(arguments)
-    except (TestFlightError, VersionError) as error:
+    except (TestFlightError, VersionError, CatalogValidationError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0
