@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The windowed shell's sidebar layout: a clipped Space pager tucked under the
-/// address chrome, with the Space switcher resting under it.
+/// address chrome, with the Space switcher resting under it and the Library
+/// button in the switcher's corner at the window's edge.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
 /// through the context. What this view owns is the arrangement and the page
@@ -135,7 +136,8 @@ struct BrowserSidebarLoadedContent: View {
                 browser: context.browser,
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
-                selectSpace: chooseSpace
+                selectSpace: chooseSpace,
+                outerCorner: libraryButton
             )
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
@@ -148,6 +150,13 @@ struct BrowserSidebarLoadedContent: View {
         .accessibilityLabel(
             "\(context.browser.shownSpace?.settings.name ?? "Browser") Space"
         )
+    }
+
+    /// The Library button, in the switcher's corner at the window's edge.
+    private var libraryButton: some View {
+        BrowserSidebarLibraryButton(context: context)
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize))
     }
 
     /// A Space chosen in the switcher slides in before the window selects

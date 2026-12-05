@@ -7,8 +7,9 @@ import SwiftUI
 /// arrangement follows from what the shell's reader can aim at. So there is
 /// one switcher whose layout the shell's `BrowserInteractionCapabilities`
 /// choose, and two shared arrangements underneath
-/// it. Accessories are inputs the scrolling arrangement simply ignores.
-struct BrowserSpaceSwitcher: View {
+/// it. Accessories, and the control the shell puts in the strip's outer
+/// corner, are inputs the scrolling arrangement simply ignores.
+struct BrowserSpaceSwitcher<OuterCorner: View>: View {
     // MARK: - Variables
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
@@ -24,6 +25,24 @@ struct BrowserSpaceSwitcher: View {
     let capabilities: BrowserInteractionCapabilities
     let selectSpace: (UUID) -> Void
     var accessories = BrowserSpaceSwitcherAccessories()
+    /// The control the strip holds in its outer corner, at the window's edge,
+    /// such as the Mac's Library button, or nil for none.
+    var outerCorner: OuterCorner?
+
+    // MARK: - Initializers
+
+    init(
+        browser: BrowserStore, downloadCenter: BrowserDownloadCenter, capabilities: BrowserInteractionCapabilities,
+        selectSpace: @escaping (UUID) -> Void, accessories: BrowserSpaceSwitcherAccessories = .init(),
+        outerCorner: OuterCorner?
+    ) {
+        self.browser = browser
+        self.downloadCenter = downloadCenter
+        self.capabilities = capabilities
+        self.selectSpace = selectSpace
+        self.accessories = accessories
+        self.outerCorner = outerCorner
+    }
 
     // MARK: - Actions - Drawing
 
@@ -45,6 +64,7 @@ struct BrowserSpaceSwitcher: View {
                 chosenIconScale: appearance.spaceIconScale,
                 selectSpace: selectSpace,
                 accessories: accessories,
+                outerCorner: outerCorner,
                 downloads: downloads
             )
         case .scrollingSegments:
@@ -83,5 +103,17 @@ struct BrowserSpaceSwitcher: View {
 
     private var metrics: BrowserSpacePickerMetrics {
         capabilities.spacePickerMetrics
+    }
+}
+
+extension BrowserSpaceSwitcher where OuterCorner == Never {
+    /// A switcher with nothing in its outer corner.
+    init(
+        browser: BrowserStore, downloadCenter: BrowserDownloadCenter, capabilities: BrowserInteractionCapabilities,
+        selectSpace: @escaping (UUID) -> Void, accessories: BrowserSpaceSwitcherAccessories = .init()
+    ) {
+        self.init(
+            browser: browser, downloadCenter: downloadCenter, capabilities: capabilities, selectSpace: selectSpace,
+            accessories: accessories, outerCorner: nil)
     }
 }

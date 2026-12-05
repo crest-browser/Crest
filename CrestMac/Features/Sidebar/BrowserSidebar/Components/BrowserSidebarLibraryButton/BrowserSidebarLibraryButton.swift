@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Library button at the end of the sidebar's top strip: opens the shown
-/// Space's Library in the sidebar, or closes it.
+/// The Library button in the Space switcher's corner at the window's edge:
+/// opens the shown Space's Library in the sidebar, or closes it.
 ///
 /// A ring around it shows running downloads' progress, a badge counts
 /// finished downloads nobody has looked at, and it bounces as a download
@@ -27,6 +27,40 @@ struct BrowserSidebarLibraryButton: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(BrowserMacDownloadFeedbackState.self) private var downloadFeedback: BrowserMacDownloadFeedbackState?
+
+    // MARK: - Initializers
+
+    init(
+        isOpen: Bool, downloads: [DownloadState], newDownloads: [DownloadState], badgeColor: Color,
+        toggle: @escaping () -> Void, open: @escaping (BrowserUtilitySurface) -> Void,
+        recordFrame: @escaping (CGRect) -> Void
+    ) {
+        self.isOpen = isOpen
+        self.downloads = downloads
+        self.newDownloads = newDownloads
+        self.badgeColor = badgeColor
+        self.toggle = toggle
+        self.open = open
+        self.recordFrame = recordFrame
+    }
+
+    /// The Library button of the window `context` stands for, for its shown
+    /// Space.
+    init(context: BrowserSidebarContext) {
+        let space = context.browser.shownSpace
+        let downloadCenter = context.pageAccess.downloadCenter
+        self.init(
+            isOpen: context.utilityPresentation.surface != nil,
+            downloads: space.map { downloadCenter.items(for: $0.profileID) } ?? [],
+            newDownloads: space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [],
+            badgeColor: space?.settings.look.primaryColor.color ?? CrestBrandTheme.accent,
+            toggle: context.utilityPresentation.toggleLibrary,
+            open: context.utilityPresentation.present,
+            recordFrame: context.utilityPresentation.recordTriggerFrame
+        )
+    }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         Button(String(localized: BrowserUtilitySurface.library.title), systemImage: "books.vertical", action: toggle)
