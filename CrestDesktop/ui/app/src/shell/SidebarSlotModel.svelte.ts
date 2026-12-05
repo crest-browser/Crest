@@ -10,6 +10,7 @@ import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { Portal } from "../Portal";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
+import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { PointerHold } from "./PointerHold";
@@ -49,6 +50,8 @@ export interface SidebarSlotProps {
     edgeHost: HTMLElement | null;
     /** The window's menus, whose open menu keeps a floating sidebar out. */
     menuLayer: MenuLayer;
+    /** The Library panel and its switcher, which extend the sidebar's interaction. */
+    utilities: UtilityPresentation;
     children?: Snippet;
 }
 
@@ -147,20 +150,19 @@ export class SidebarSlotModel {
         return this.props.presentation.isFloating;
     }
 
-    private get gestureHoldsSidebar(): boolean {
-        return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
+    private get interactionHoldsSidebar(): boolean {
+        return (
+            PointerHold.shared.isHeld ||
+            PointerHold.sidebarDrop.isHeld ||
+            PreviewState.shared.shown !== null ||
+            this.props.menuLayer.isOpen ||
+            this.props.utilities.isExpanded
+        );
     }
 
     /** Whether moving off the float into a guest page can put the card away. */
     public get tracksRetreat(): boolean {
-        return (
-            this.isFloating &&
-            !this.morphing &&
-            this.spaceHold === undefined &&
-            !this.gestureHoldsSidebar &&
-            !PreviewState.shared.shown &&
-            !this.props.menuLayer.isOpen
-        );
+        return this.isFloating && !this.morphing && this.spaceHold === undefined && !this.interactionHoldsSidebar;
     }
 
     /** The resize handle's center in the window. */
@@ -199,8 +201,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
-                untrack(() => this.retreat());
+            if (!this.interactionHoldsSidebar) untrack(() => this.retreat());
         });
 
         $effect(() => {
@@ -260,7 +261,10 @@ export class SidebarSlotModel {
         $effect(() => {
             const now = this.props.presentation;
             untrack(() => {
-                if (now.isCollapsed) this.resting = this.pointer;
+                if (now.isCollapsed) {
+                    this.resting = this.pointer;
+                    this.props.utilities.dismiss();
+                }
             });
         });
 
@@ -301,9 +305,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
-            this.gestureHoldsSidebar ||
-            PreviewState.shared.shown !== null ||
-            this.props.menuLayer.isOpen ||
+            this.interactionHoldsSidebar ||
             this.grip?.classList.contains("active") === true ||
             (active instanceof HTMLElement &&
                 !!this.slot?.contains(active) &&
@@ -480,6 +482,7 @@ export class SidebarSlotModel {
     }
 
     private hide(): void {
+        this.props.utilities.dismiss();
         if (Timed.reducesMotion() || !this.props.appearance.sidebarMotionFactor) {
             this.stop();
             this.place(this.keepsCard() ? SidebarPresentation.floating : SidebarPresentation.collapsed, false);
