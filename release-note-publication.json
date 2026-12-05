@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "space-switch-native-tabs-smooth",
+    "development": "palette-refused-pick-notice",
     "nightly": "meet-pip-stays-open-after-peek"
   }
 }
