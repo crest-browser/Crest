@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "library-button-in-switcher-corner",
+      "category": "improved",
+      "message": "The Library button sits in the corner of the Space switcher at the foot of the sidebar, leaving the strip at the top to the back, forward and reload buttons.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "space-header-lines-up-with-tabs",
+      "category": "improved",
+      "message": "A Space’s name above its tabs is a step larger and bolder, and its crest lines up with the tabs below it and grows with your tab size.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}
