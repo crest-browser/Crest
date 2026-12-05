@@ -23,10 +23,10 @@ internal sealed class UtilityCalendar {
     /// The UTC instant of local midnight starting tomorrow.
     public DateTimeOffset NextMidnight => LocalMidnight.AddDays(1);
 
-    /// The inclusive cutoff for the Past Week history filter (7 days before `Now`).
+    /// The inclusive cutoff for the Past Week filter (7 days before `Now`).
     public DateTimeOffset PastWeekCutoff => Now.AddDays(-7);
 
-    /// The inclusive cutoff for the Past Month history filter (1 calendar month before `Now`).
+    /// The inclusive cutoff for the Past Month filter (1 calendar month before `Now`).
     public DateTimeOffset PastMonthCutoff => Now.ToOffset(UtcOffset).AddMonths(-1);
 
     #endregion
@@ -55,6 +55,11 @@ internal sealed class UtilityCalendar {
 
     /// The local midnight `daysAgo` days before today.
     public DateTimeOffset LocalDayStart(int daysAgo) => LocalMidnight.AddDays(-daysAgo);
+
+    /// Midday of the local day `daysAgo` days before today, which a platform
+    /// names as that day even where a daylight saving change since then moved
+    /// its midnight by an hour.
+    public DateTimeOffset LocalMidday(int daysAgo) => LocalDayStart(daysAgo).AddHours(12);
 
     /// `moment` (clamped at `Now`) expressed in the person's local offset.
     public DateTimeOffset LocalDateOf(DateTimeOffset moment) => (moment > Now ? Now : moment).ToOffset(UtcOffset);

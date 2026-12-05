@@ -102,10 +102,11 @@ public sealed class UtilityListTests {
         }
     }
 
-    /// Rows within the past week are headed by how many days ago they were,
-    /// in the catalog's singular for one, and older rows by weeks.
+    /// Rows within the past week are headed Today, Yesterday and then by each
+    /// day's name, and older rows Last Week, each with its day beside it: the
+    /// day for a day, the day its week began for a week.
     [Fact]
-    public void RecentSectionsAreHeadedByDaysAndWeeksAgo() {
+    public void RecentSectionsAreHeadedByDayNamesAndLastWeek() {
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [
             Visit("today", Now),
             Visit("yesterday", Now.AddDays(-1)),
@@ -116,14 +117,14 @@ public sealed class UtilityListTests {
 
         var answer = Sections(Read(app, workspace, space, UtilitySurface.History));
 
-        Assert.Equal(["Today", "1 day ago", "3 days ago", "1 week ago"],
-            answer.Sections.Select(section => English.Read(section.Title)));
+        Assert.Equal([("Today", "Aug 8"), ("Yesterday", "Aug 7"), ("Wednesday", "Aug 5"), ("Last Week", "Aug 1")],
+            answer.Sections.Select(section => (English.Read(section.Title), English.Read(section.Caption))));
     }
 
-    /// A month's heading names that month in the person's calendar whether
-    /// today's offset from UTC is the month's own or not: here a March visit
-    /// read in May's daylight time, and an October visit read in December's
-    /// standard time.
+    /// A month's heading names that month, with its year beside it, in the
+    /// person's calendar whether today's offset from UTC is the month's own or
+    /// not: here a March visit read in May's daylight time, and an October
+    /// visit read in December's standard time.
     [Fact]
     public void AMonthHeadingNamesItsMonthOnEitherSideOfADaylightSavingChange() {
         var chicago = new EnglishUtilityText(Catalog, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"));
@@ -133,13 +134,35 @@ public sealed class UtilityListTests {
         ]);
         using var disposal = app;
 
-        var inMay = Sections(Read(app, workspace, space, UtilitySurface.History, "march-first",
-            now: new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(-5)), utcOffsetMinutes: -300));
-        var inDecember = Sections(Read(app, workspace, space, UtilitySurface.History, "october-last",
-            now: new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.FromHours(-6)), utcOffsetMinutes: -360));
+        var inMay = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History, "march-first",
+            now: new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(-5)), utcOffsetMinutes: -300)).Sections);
+        var inDecember = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History, "october-last",
+            now: new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.FromHours(-6)), utcOffsetMinutes: -360)).Sections);
 
-        Assert.Equal("March 2026", chicago.Read(Assert.Single(inMay.Sections).Title));
-        Assert.Equal("October 2026", chicago.Read(Assert.Single(inDecember.Sections).Title));
+        Assert.Equal(("March", "2026"), (chicago.Read(inMay.Title), chicago.Read(inMay.Caption)));
+        Assert.Equal(("October", "2026"), (chicago.Read(inDecember.Title), chicago.Read(inDecember.Caption)));
+    }
+
+    /// The Library lists a Space's archived tabs, its history and its
+    /// downloads together, newest first, and leaves out a visit to an address
+    /// an archived tab already holds, so a closed page shows once.
+    [Fact]
+    public void TheLibraryListsArchiveHistoryAndDownloadsOnceEach() {
+        var profileId = Guid.NewGuid();
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
+            Archived("Closed Page", "https://closed.example/", Now.AddMinutes(-5), ArchiveReason.Closed)
+        ], [
+            Visit("closed", Now.AddMinutes(-1)),
+            Visit("visited", Now.AddMinutes(-3))
+        ], profileId);
+        using var disposal = app;
+        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Crest.dmg", Now.AddMinutes(-2), IsAcknowledged: false));
+
+        var rows = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Library)).Sections).Rows;
+
+        Assert.Equal([typeof(DownloadUtilityRow), typeof(HistoryUtilityRow), typeof(ArchiveUtilityRow)],
+            rows.Select(row => row.GetType()));
+        Assert.Equal("Open visited", English.Read(Assert.IsType<HistoryUtilityRow>(rows[1]).AccessibilityLabel));
     }
 
     /// A history row gives its host, and how often it was visited once that is
@@ -236,11 +259,11 @@ public sealed class UtilityListTests {
     #region Actions - Fixtures
 
     private static (CrestApp App, Guid WorkspaceId, Guid SpaceId) Seeded(DevicePlatform platform,
-        IReadOnlyList<ArchivedTabState> archived, IReadOnlyList<HistoryEntryState> history) {
+        IReadOnlyList<ArchivedTabState> archived, IReadOnlyList<HistoryEntryState> history, Guid? profileId = null) {
         var app = new CrestApp(new AppConfiguration(null, platform));
         var spaceId = Guid.NewGuid();
         var template = app.Query(new FirstInstallSession()).Spaces[0].Settings;
-        var space = new SpaceState(spaceId, Guid.NewGuid(), template, [], [], [], archived, history);
+        var space = new SpaceState(spaceId, profileId ?? Guid.NewGuid(), template, [], [], [], archived, history);
         var seed = new SessionState([space], spaceId, null, [], AppPreferences.Default);
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Persistent, seed)).OfType<WorkspaceOpened>().Single();
         return (app, opened.WorkspaceId, spaceId);

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct BrowserUtilityFilterMenu: View {
     let surface: BrowserUtilitySurface
-    @Binding var filter: BrowserUtilityListFilter
+    @Binding var filter: UtilityFilter
     var clearHistory: (() -> Void)?
     /// The height of the row the menu's glyph stands in.
     var height: CGFloat = BrowserChromeLayout.addressHeight
@@ -26,8 +26,8 @@ struct BrowserUtilityFilterMenu: View {
                 // The filters stand in the menu itself, under a heading,
                 // rather than in a submenu of their own.
                 Picker(selection: $filter) {
-                    ForEach(surface.filters) { option in
-                        Label(option.title, systemImage: option.systemImage)
+                    ForEach(surface.filters, id: \.self) { option in
+                        Label(option.title, systemImage: option.symbol)
                             .tag(option)
                     }
                 } label: {
@@ -54,7 +54,7 @@ struct BrowserUtilityFilterMenu: View {
         .menuIndicator(.hidden)
         .help(Text(surface.filterLabel))
         .accessibilityLabel(Text(surface.filterLabel))
-        .accessibilityValue(Text(filter.normalized(for: surface).title))
+        .accessibilityValue(Text(surface.offered(filter).title))
         .accessibilityIdentifier("utility-filter-button")
     }
 
@@ -77,13 +77,13 @@ struct BrowserUtilityFilterMenu: View {
 
     /// Whether the list shows less than everything.
     private var isFiltered: Bool {
-        filter.normalized(for: surface) != .all
+        surface.offered(filter) != .everything
     }
 }
 
 #if DEBUG
     #Preview("History filters") {
-        @Previewable @State var filter: BrowserUtilityListFilter = .all
+        @Previewable @State var filter = UtilityFilter.everything
         BrowserUtilityFilterMenu(surface: .history, filter: $filter, clearHistory: {}).padding()
     }
 #endif

@@ -29,7 +29,7 @@ struct SidebarChrome: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
-    @AppStorage(BrowserUtilityListLayout.storageKey) private var libraryLayout = BrowserUtilityListLayout.list
+    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var heading = SpacePagerHeading()
 
     var body: some View {
@@ -149,7 +149,7 @@ struct SidebarChrome: View {
             morph: .utilitySearch(spaceID: space.id),
             clearHistory: { context.confirmClearHistory(space) },
             space: space.identity,
-            layout: $libraryLayout,
+            layout: $appearance.libraryLayout,
             focusRequest: context.utilityPresentation.searchFocusRequest,
             consumeFocusRequest: { request, surface in
                 guard !context.spaceAccess.isLocked(space) else { return false }

@@ -28,7 +28,7 @@ struct BrowserSidebarContext {
     let utilityPresentation: BrowserUtilityPresentationState
     let utilityActions: BrowserUtilityListActions
     let utilitySearchText: Binding<String>
-    let utilityFilter: Binding<BrowserUtilityListFilter>
+    let utilityFilter: Binding<UtilityFilter>
 
     /// Where this shell puts the presentation the chrome asks for.
     let chromeActions: BrowserSidebarChromeActions

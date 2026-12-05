@@ -233,7 +233,7 @@ private struct BrowserSpaceBoardCards: View, Equatable {
             spaceAccess: model.spaceAccess, capabilities: capabilities, availableSpaces: spaces,
             utilityPresentation: utilityPresentation,
             utilityActions: utilityActions, utilitySearchText: .constant(""),
-            utilityFilter: .constant(BrowserUtilityListFilter.all), chromeActions: chromeActions,
+            utilityFilter: .constant(UtilityFilter.everything), chromeActions: chromeActions,
             selectSpace: { actions.showSpace($0) }, confirmClearHistory: { _ in }, dismissUtilityOnBlankSpace: {},
             toggleUtilitySwitcher: {})
     }

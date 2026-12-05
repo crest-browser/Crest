@@ -917,6 +917,9 @@ internal static class SwiftEmitter {
                         if includesTime {
                             style = style.hour().minute()
                         }
+                        if includesWeekday {
+                            style = style.weekday(.wide)
+                        }
                         return date.formatted(style)
                     }
                 }
