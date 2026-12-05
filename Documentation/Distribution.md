@@ -192,20 +192,21 @@ contract tests locally for the exact commit, following the
 these steps:
 
 1. validate the exact source SHA through the checks of the reusable
-   **Build Crest** workflow (the signing job builds the Mac product itself, so
+   **Build Crest** workflow (the build job below builds the Mac product, so
    the workflow's app builds are skipped here) and find the Chromium engine for
    its engine key, building it on the registered Mac when it is missing and
    that builder is enabled. Signing waits for both;
-2. regenerate the project and check version metadata, product identity, and
-   cache hygiene;
-3. import the Developer ID identity into a temporary keychain and install the
-   matching release provisioning profile;
-4. archive and export the WebKit composition as an arm64 Developer ID build.
-   Xcode's export resolves Crest's production CloudKit, push, and keychain
-   entitlements; the exported app only supplies them and is not published;
-5. download and checksum the Chromium engine, build the native core and Crest's
-   interface framework, and package them with the engine as `Crest.app`, signed
-   with hardened runtime and those entitlements;
+2. meanwhile, in a job without signing secrets, regenerate the project, check
+   version metadata, product identity, and cache hygiene, then build the native
+   core and Crest's interface framework and record the digest of their archive;
+3. check that digest, then import the Developer ID identity into a temporary
+   keychain and decode the release provisioning profile;
+4. resolve Crest's production CloudKit, push, and keychain entitlements from
+   the `Crest` target's entitlements file and Release build settings, refusing
+   anything the profile doesn't grant or a certificate it doesn't list;
+5. download and checksum the Chromium engine, and package the core and
+   interface with it as `Crest.app`, signed with hardened runtime and those
+   entitlements;
 6. verify the app's signature, bundle identifier, update channel, and build
    number;
 7. notarize and staple the app;
@@ -379,10 +380,10 @@ the local keychain/Xcode profile directory, the .NET SDK, and the GitHub CLI. It
 downloads the published Chromium engine matching the checkout's engine inputs
 and caches it in `~/Library/Caches/Crest-local-release`. Set
 `CREST_CHROMIUM_APP` to a locally built `Chromium.app` to package that engine
-instead. It then archives and exports the WebKit composition to resolve the
-production iCloud, push, and keychain entitlements, builds the native core and
-`CrestChromiumUIProduct`, and packages them with the engine, signed with
-hardened runtime. Finally it quits the installed Crest, replaces
+instead. It then resolves the production iCloud, push, and keychain
+entitlements against the installed profile as the release does, builds the
+native core and `CrestChromiumUIProduct`, and packages them with the engine,
+signed with hardened runtime. Finally it quits the installed Crest, replaces
 `/Applications/Crest.app`, and relaunches it. The app is signed but not
 notarized. Builds reuse `~/Library/Developer/Xcode/DerivedData/Crest-LocalRelease`.
 

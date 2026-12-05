@@ -479,7 +479,7 @@ class ReleasePreflightTests(unittest.TestCase):
         tag = "experimental-0.5.26-preview-2026-09-03-1081-r81.1"
         asset_base = f"Crest-0.5.26-experimental-2026-09-03-{self.current_commit[:7]}"
         self.publish_appcast("experimental", self.current_commit, tag, build=1081, version="0.5.26")
-        gate = workflow_script("Check both Experimental feeds before building", EXPERIMENTAL_WORKFLOW)
+        gate = workflow_script("Check both Experimental feeds before signing", EXPERIMENTAL_WORKFLOW)
         environment = dict(GITHUB_WORKFLOW_SHA=workflow_sha, SOURCE_SHA=self.current_commit,
                            RELEASE_BUILD_NUMBER="1081", RELEASE_MARKETING_VERSION="0.5.26",
                            RELEASE_TAG=tag, RELEASE_ASSET_BASE=asset_base)
