@@ -1,4 +1,5 @@
 import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
+import type { ShellDownloadPicture, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
 import { DownloadFolderPath } from "./DownloadFolderPath";
@@ -33,6 +34,20 @@ export class Downloads {
     /** A profile's downloads, newest first. */
     public of(profileId: string): readonly DownloadState[] {
         return this.session.core.state.downloads.filter((download) => download.profileId === profileId);
+    }
+
+    /**
+     * A picture of the finished file of the download `downloadId`, fitting
+     * `size`, as the shell's system draws it (`ShellTransport.downloadPicture`).
+     * None without a shell, as in the browser's development host, where the
+     * row shows the file's kind.
+     */
+    public picture(
+        downloadId: string,
+        size: ShellPictureSize,
+        signal?: AbortSignal,
+    ): Promise<ShellDownloadPicture | null> {
+        return this.session.shell?.downloadPicture(downloadId, size, signal) ?? Promise.resolve(null);
     }
 
     // #endregion

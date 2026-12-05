@@ -1,0 +1,11 @@
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4759,7 +4759,7 @@
+       "ui/crest/crest_core_library.h",
+       "ui/crest/crest_desktop_default_browser.cc",
+       "ui/crest/crest_desktop_default_browser.h",
+-      "ui/crest/crest_desktop_file_picture.cc",
++      "ui/crest/crest_desktop_file_picture_win.cc",
+       "ui/crest/crest_desktop_file_picture.h",
+       "ui/crest/crest_desktop_frame.cc",
+       "ui/crest/crest_desktop_frame.h",

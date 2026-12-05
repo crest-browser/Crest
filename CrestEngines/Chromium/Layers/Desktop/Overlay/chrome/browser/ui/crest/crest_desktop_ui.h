@@ -159,7 +159,10 @@ class CrestDesktopUI : public content::WebUIController {
 // whose core could not open its session reads its recovery checkpoint
 // ("sessionRecovery"), restores it ("restoreSession", with the fingerprint
 // and the encoded AppConfiguration, as crest_app_restore takes them) and
-// shows the session's folder ("showSavedFiles").
+// shows the session's folder ("showSavedFiles"). A finished download's row
+// or tile pictures its file as the system draws it ("downloadPicture", by the
+// download's identity, which the shell resolves to its file through the
+// core).
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
                       public content::RenderWidgetHostObserver,
@@ -279,6 +282,17 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void ChooseFolder(base::Value id, const std::string& title, const std::string& start);
   // Answers {"text"}: the clipboard's text, empty when it holds none.
   void ReadClipboardText(base::Value id);
+  // Answers {"png", "showsContents"}: a picture of the file the download
+  // `download` finished in, fitting `width` by `height` points at `scale`
+  // pixels to the point, base64 PNG, and whether it shows the file's
+  // contents or only its icon (see DrawFilePicture). Answers CREST_EMPTY
+  // when there is no picture: the core holds no finished, saved download of
+  // that identity, its file is gone, or the system draws none.
+  void DrawDownloadPicture(base::Value id,
+                           const std::string& download,
+                           const std::string& width,
+                           const std::string& height,
+                           const std::string& scale);
   // Answers how the last install went (DesktopUpdates::InstallReport), as
   // {"result": "none" | "installed" | "failed"}, a failure with
   // {"fromVersion", "log"}.
