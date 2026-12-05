@@ -9,7 +9,7 @@
     {
       "id": "narrow-sidebar-keeps-reload",
       "category": "fixed",
-      "message": "The sidebar keeps its reload button beside the Library button at its narrowest width.",
+      "message": "The sidebar keeps its reload button at its narrowest width.",
       "platforms": ["mac"]
     },
     {
