@@ -46,10 +46,9 @@
 
     import { SidebarChromeLabel } from "@crest/contracts";
 
-    import { Portal } from "../../Portal";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
-    import { CommonListsButton, UtilityFan } from "../../utilities/CommonLists";
+    import LibraryButton from "../../utilities/Library/LibraryButton.svelte";
     import { ChromeBarTransition } from "../ChromeBarTransition";
     import ChromeButton from "../ChromeButton.svelte";
     import NavigationButtons from "../NavigationButtons.svelte";
@@ -187,6 +186,14 @@
     {#if model.utilities}
         {@const utilities = model.utilities}
         <SidebarWidgets {session} />
+        <!-- The Library button keeps to the switcher's corner at the window's edge, as the Mac's outer
+         corner does, and the dock toggle to the page side. -->
+        {#snippet libraryButton()}
+            <LibraryButton presentation={utilities} menus={model.menus.presenter} />
+        {/snippet}
+        {#snippet dockButton()}
+            <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
+        {/snippet}
         <SpaceSwitcher
             {spaces}
             selectedId={space.id}
@@ -195,20 +202,9 @@
             onSelect={(spaceId) => model.selectSpace(spaceId)}
             onReorder={(spaceIds) => model.reorderSpaces(spaceIds)}
             onCrestMenu={(spaceId, event) => model.spaceCrestContextMenu(spaceId, event)}
-        >
-            {#snippet leading()}
-                <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
-            {/snippet}
-            {#snippet trailing()}
-                <CommonListsButton presentation={utilities} menus={model.menus.presenter} />
-            {/snippet}
-        </SpaceSwitcher>
-    {/if}
-    <!-- Over the page beside the sidebar, in the window's colours, whatever moves the sidebar's card. -->
-    {#if model.utilities && model.windowElement}
-        <div style:display="contents" {@attach Portal.to(() => model.windowElement)}>
-            <UtilityFan presentation={model.utilities} />
-        </div>
+            leading={session.appearance.current.sidebarOnRight ? dockButton : libraryButton}
+            trailing={session.appearance.current.sidebarOnRight ? libraryButton : dockButton}
+        />
     {/if}
     {#if model.owner.folderLook?.choosesColor && model.lookedFolder}
         <Popover

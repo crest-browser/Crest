@@ -149,8 +149,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.utilities.toggle(action.surface);
     }
 
-    public chooseUtilitySurface(action: Actions.ChooseUtilitySurface): void {
-        this.parts.utilities.choose(action.spaceId, action.surface);
+    public presentUtility(action: Actions.PresentUtility): void {
+        this.parts.utilities.present(action.surface);
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {

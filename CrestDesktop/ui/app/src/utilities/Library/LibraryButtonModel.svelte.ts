@@ -1,6 +1,6 @@
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, DesignLayout, type SpaceTextTone, UtilityLabel, type UtilitySurface } from "@crest/contracts";
+import { type BrandColor, DesignLayout, type SpaceTextTone, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { PoseAnimation } from "../../animation/PoseAnimation";
@@ -11,18 +11,22 @@ import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresente
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 /**
- * The sidebar's Common Lists button, matching the Mac's
- * `BrowserSpaceSwitcherCommonListsButton`: it wears the symbol of the list a
- * press opens, springs as it is pressed, bounces as a download arrives, says
- * whether the lists are open and how many downloads finished unseen, and
- * offers the list it opens in its menu.
+ * The Library button at the end of the sidebar's top strip, matching the
+ * Mac's `BrowserSidebarLibraryButton`: it opens the shown Space's Library in
+ * the sidebar or closes it, its symbol filled while it is open; a ring around
+ * it shows running downloads' progress, a badge counts finished downloads
+ * nobody has looked at, and it bounces as a download lands in it. Its menu,
+ * which the core answers (`LibraryMenu`), opens one of the Library's lists on
+ * its own.
  */
-export class CommonListsButtonModel {
+export class LibraryButtonModel {
     // #region Static Variables
 
     private static readonly mousePointerType = "mouse";
     private static readonly pressedScale = 0.9;
     private static readonly restingScale = 1;
+    private static readonly openStrokeWidth = 2.25;
+    private static readonly closedStrokeWidth = 1.75;
 
     // #endregion
 
@@ -32,43 +36,43 @@ export class CommonListsButtonModel {
     private readonly menus: CoreMenuPresenter;
     private readonly pressed: Tween<number>;
 
-    public get isExpanded(): boolean {
-        return this.presentation.isExpanded;
+    /** The button's name and help, the Library's own. */
+    public readonly label = UtilitySurface.library.title;
+
+    public readonly symbol = UtilitySurface.library.symbol;
+
+    public get isOpen(): boolean {
+        return this.presentation.isOpen;
     }
 
-    public get openedSurface(): UtilitySurface {
-        return this.presentation.openedSurface;
+    /** How many downloads finished unseen, while there are any, which the button's accessible value adds. */
+    public get ariaDescription(): string | undefined {
+        return this.presentation.badge?.unseenAccessibilityValue || undefined;
     }
 
-    public get tooltip(): string {
-        return UtilityLabel.commonListsTooltip.text;
-    }
-
-    /** Whether the lists are open, and how many downloads finished unseen while there are any. */
-    public get ariaDescription(): string {
-        const badge = this.presentation.badge;
-        if (this.presentation.isExpanded) return badge?.expandedAccessibilityValue ?? UtilityLabel.expanded.text;
-        return badge?.collapsedAccessibilityValue ?? UtilityLabel.collapsed.text;
-    }
-
+    /** Whether a download is moving bytes, which rings the button. */
     public get showsProgress(): boolean {
         return this.presentation.badge?.isTransferring ?? false;
+    }
+
+    public get progress(): number | null {
+        return this.presentation.badge?.progress ?? null;
     }
 
     public get progressInk(): string {
         return BrandColorStyle.css(this.badgeColor);
     }
 
+    /** The ring's diameter; it draws at the ring's own two-point width, as the Mac's. */
     public readonly progressDiameter = DesignLayout.sidebarPointerTarget;
 
+    /** The symbol's stroke, heavier while the Library is open, where the Mac fills it. */
     public get symbolStrokeWidth(): number {
-        return this.presentation.isExpanded ? 2.25 : 1.75;
+        return this.presentation.isOpen ? LibraryButtonModel.openStrokeWidth : LibraryButtonModel.closedStrokeWidth;
     }
 
     public get transformStyle(): string | undefined {
-        return this.pressed.current === CommonListsButtonModel.restingScale
-            ? undefined
-            : `scale(${this.pressed.current})`;
+        return this.pressed.current === LibraryButtonModel.restingScale ? undefined : `scale(${this.pressed.current})`;
     }
 
     public get showsBadge(): boolean {
@@ -81,10 +85,6 @@ export class CommonListsButtonModel {
 
     public get badgeUsesDangerTint(): boolean {
         return this.presentation.badge?.usesDangerTint ?? false;
-    }
-
-    public get badgeProgress(): number | null {
-        return this.presentation.badge?.progress ?? null;
     }
 
     public get badgeColor(): BrandColor {
@@ -103,25 +103,25 @@ export class CommonListsButtonModel {
         this.presentation = presentation;
         this.menus = menus;
         const press = Timed.of(tokens.press);
-        this.pressed = new Tween(CommonListsButtonModel.restingScale, {
-            duration: press.duration,
-            easing: press.easing,
-        });
+        this.pressed = new Tween(LibraryButtonModel.restingScale, { duration: press.duration, easing: press.easing });
     }
 
     // #endregion
 
     // #region Actions - Input
 
+    /** Opens the Library, or closes it. */
+    public toggle(): void {
+        this.presentation.toggleLibrary();
+    }
+
     public handlePointerDown(event: PointerEvent): void {
         const primary =
-            event.pointerType === CommonListsButtonModel.mousePointerType
-                ? event.button <= 0
-                : event.isPrimary !== false;
+            event.pointerType === LibraryButtonModel.mousePointerType ? event.button <= 0 : event.isPrimary !== false;
         if (!primary) return;
-        this.pressed.target = CommonListsButtonModel.pressedScale;
+        this.pressed.target = LibraryButtonModel.pressedScale;
         const release = (): void => {
-            this.pressed.target = CommonListsButtonModel.restingScale;
+            this.pressed.target = LibraryButtonModel.restingScale;
             removeEventListener("pointerup", release);
             removeEventListener("pointercancel", release);
         };
@@ -130,37 +130,37 @@ export class CommonListsButtonModel {
     }
 
     public handleKeyDown(event: KeyboardEvent): void {
-        if (KeyboardKey.enter.matches(event) && !event.repeat) {
-            this.pressed.target = CommonListsButtonModel.pressedScale;
-        }
+        if (KeyboardKey.enter.matches(event) && !event.repeat) this.pressed.target = LibraryButtonModel.pressedScale;
     }
 
     public handleKeyUp(event: KeyboardEvent): void {
-        if (KeyboardKey.enter.matches(event)) {
-            this.pressed.target = CommonListsButtonModel.restingScale;
-        }
+        if (KeyboardKey.enter.matches(event)) this.pressed.target = LibraryButtonModel.restingScale;
     }
 
     public handleBlur(): void {
-        this.pressed.target = CommonListsButtonModel.restingScale;
+        this.pressed.target = LibraryButtonModel.restingScale;
     }
 
-    /** Offers the lists the button can open, from the core (`UtilitySurfaceMenu`), in place of the system's menu. */
+    /** Offers the Library's lists, from the core (`LibraryMenu`), in place of the system's menu. */
     public handleContextMenu(event: MouseEvent): void {
         event.preventDefault();
-        const question = this.presentation.surfaceMenu();
+        const question = this.presentation.libraryMenu();
         if (question) this.menus.openAt(event, question);
     }
 
-    /** Approximates the Mac's system symbol bounce when the document reaches this control. */
+    /** Keeps the button as the one a finished download flies to while it is on screen. */
+    public attachTrigger(button: HTMLButtonElement): () => void {
+        return this.presentation.attachTrigger(button);
+    }
+
+    /** Approximates the Mac's symbol bounce when a download reaches the button. */
     public attachBounce(node: HTMLElement): void {
         let last: number | undefined;
         $effect(() => {
             const count = this.presentation.downloadArrival;
             const changed = last !== undefined && count !== last;
             last = count;
-            if (!changed) return;
-            if (Timed.reducesMotion()) return;
+            if (!changed || Timed.reducesMotion()) return;
             const animation = PoseAnimation.play(node, { scale: entranceScale }, { scale: 1 }, tokens.contentState);
             return () => animation.cancel();
         });

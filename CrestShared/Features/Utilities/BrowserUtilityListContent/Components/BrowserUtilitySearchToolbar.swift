@@ -92,7 +92,7 @@ struct BrowserUtilitySearchToolbar: View {
                         }
                     }
                     .accessibilityHidden(true)
-                TextField(String(localized: prompt), text: $searchText)
+                TextField(prompt, text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.callout)
                     // Centred as the address is, on the field rather than
@@ -123,7 +123,7 @@ struct BrowserUtilitySearchToolbar: View {
             CrestSearchField(
                 text: $searchText, isFocused: $isSearchFocused, height: BrowserChromeLayout.addressHeight
             ) {
-                TextField(String(localized: prompt), text: $searchText)
+                TextField(prompt, text: $searchText)
             }
         }
     }
@@ -135,8 +135,8 @@ struct BrowserUtilitySearchToolbar: View {
         return count * Self.controlSize.width + (count - 1) * Self.fieldMetrics.accessorySpacing
     }
 
-    private var prompt: LocalizedStringResource {
-        guard let space else { return surface.searchPrompt }
+    private var prompt: String {
+        guard let space else { return String(localized: surface.searchPrompt) }
         return surface.searchPrompt(in: space.name)
     }
 

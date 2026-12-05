@@ -1,7 +1,6 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignLayout } from "@crest/contracts";
     import { motion } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
@@ -9,40 +8,42 @@
     import ProgressRing from "../../shell/DownloadsPanel/ProgressRing.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
-    import { CommonListsButtonModel } from "./CommonListsButtonModel.svelte";
+    import { LibraryButtonModel } from "./LibraryButtonModel.svelte";
     import NotificationBadge from "./NotificationBadge.svelte";
 
     /**
-     * The switcher's page-side accessory, matching the Mac's
-     * BrowserSpaceSwitcherCommonListsButton: one control for Archive, History
-     * and Downloads, wearing the symbol of the list it opens and badged while
-     * downloads have finished unseen.
+     * The Library button, as the Mac's BrowserSidebarLibraryButton: it opens
+     * the shown Space's Library in the sidebar or closes it, ringed while
+     * downloads run and badged while they finished unseen. Wherever the
+     * window's layout places it, it is this one control.
      */
     let {
         presentation,
         menus,
     }: {
-        /** The window's open list, which the button opens and closes, and the badge it wears. */
+        /** The window's Library, which the button opens and closes, and the badge it wears. */
         presentation: UtilityPresentation;
         /** The window's menus, which the button's own opens on. */
         menus: CoreMenuPresenter;
     } = $props();
 
-    const button = new CommonListsButtonModel(
+    const button = new LibraryButtonModel(
         untrack(() => presentation),
         untrack(() => menus),
     );
 </script>
 
 <button
-    {@attach (element) => presentation.attachTrigger(element)}
-    class={["chrome-button common-lists-button", button.isExpanded && "expanded"]}
-    aria-label={button.openedSurface.title}
+    type="button"
+    {@attach (element) => button.attachTrigger(element)}
+    class={["chrome-button library-button", button.isOpen && "open"]}
+    aria-label={button.label}
     {...{ "aria-description": button.ariaDescription }}
-    aria-expanded={button.isExpanded}
-    title={button.tooltip}
+    aria-expanded={button.isOpen}
+    title={button.label}
+    data-testid="library-button"
     style:transform={button.transformStyle}
-    onclick={() => presentation.toggleLists()}
+    onclick={() => button.toggle()}
     onpointerdown={(event) => button.handlePointerDown(event)}
     onkeydown={(event) => button.handleKeyDown(event)}
     onkeyup={(event) => button.handleKeyUp(event)}
@@ -51,19 +52,15 @@
 >
     {#if button.showsProgress}
         <span
-            class="common-lists-progress"
+            class="library-button-progress"
             style:--download-progress-ink={button.progressInk}
             transition:Presence.transition={{ pose: { opacity: 0 }, timing: motion.contentState }}
         >
-            <ProgressRing
-                value={button.badgeProgress}
-                size={button.progressDiameter}
-                lineWidth={DesignLayout.downloadControlStroke.points}
-            />
+            <ProgressRing value={button.progress} size={button.progressDiameter} />
         </span>
     {/if}
-    <span class="common-lists-symbol" {@attach (node) => button.attachBounce(node)}>
-        <SymbolIcon name={button.openedSurface.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
+    <span class="library-button-symbol" {@attach (node) => button.attachBounce(node)}>
+        <SymbolIcon name={button.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
     </span>
     {#if button.showsBadge}
         <NotificationBadge

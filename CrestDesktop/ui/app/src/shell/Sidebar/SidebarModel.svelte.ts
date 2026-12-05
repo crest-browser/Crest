@@ -107,9 +107,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     /** The active Space id, memoized so core updates within the same Space keep an active rename open. */
     private readonly spaceId = $derived.by(() => this.source.space.id);
 
-    /** The nearest enclosing `.browser-window` element for portaling the utility fan. */
-    public windowElement = $state<HTMLElement | null>(null);
-
     /** The tabs in the active Space, indexed by id. */
     public readonly tabs = $derived.by(() => new Map(this.source.space.tabs.map((tab) => [tab.id, tab])));
 
@@ -313,10 +310,6 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
         this.input = new SidebarInput(session, owner, menus);
         this.tabControls = new SidebarTabControlsModel(session, source, menus.presenter);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
-
-        $effect(() => {
-            this.windowElement = this.owner.element?.closest<HTMLElement>(".browser-window") ?? null;
-        });
 
         $effect.pre(() => {
             const id = this.spaceId;
