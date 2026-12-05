@@ -140,7 +140,9 @@ extension MobileBrowserRootModel {
     func sceneDidChange(to phase: ScenePhase) {
         isSceneActive = phase == .active
         guard isSceneActive else { return }
-        BrowserNoticeCenter.shared.register(pages.notices) { [weak self] in self?.isSceneActive == true }
+        BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
+            self?.isSceneActive == true
+        }
     }
 }
 

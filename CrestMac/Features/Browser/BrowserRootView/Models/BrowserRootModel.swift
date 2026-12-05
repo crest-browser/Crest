@@ -145,7 +145,9 @@ final class BrowserRootModel {
     }
 
     private func registerForNotices() {
-        BrowserNoticeCenter.shared.register(chrome.notices) { [weak self] in self?.isWindowFocused == true }
+        BrowserNoticeCenter.shared.register(chrome.notices, windowID: browser.windowID) { [weak self] in
+            self?.isWindowFocused == true
+        }
     }
 }
 

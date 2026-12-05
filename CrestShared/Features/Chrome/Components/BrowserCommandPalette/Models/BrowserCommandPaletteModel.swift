@@ -545,7 +545,7 @@ final class BrowserCommandPaletteModel {
     /// not open, and notes `reason` in the palette's log.
     private func refuse(_ reason: String) {
         logRefusal(reason)
-        BrowserNoticeCenter.shared.post(.pickRefused)
+        BrowserNoticeCenter.shared.post(.pickRefused, for: browser.windowID)
     }
 
     /// Refuses a pick the palette cannot act on now because it no longer
