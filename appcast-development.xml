@@ -6,28 +6,40 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.12.6</title>
-            <pubDate>Sat, 05 Dec 2026 19:56:40 +0000</pubDate>
+            <title>0.12.7</title>
+            <pubDate>Sat, 05 Dec 2026 20:27:36 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1859</sparkle:version>
-            <sparkle:shortVersionString>0.12.6</sparkle:shortVersionString>
+            <sparkle:version>1860</sparkle:version>
+            <sparkle:shortVersionString>0.12.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
+### New
+
+- The Library shows a Space’s history, archived tabs and downloads on one timeline, in rows or in a grid that previews each file, opened from the Library button at the top of the sidebar.
+- The Space manager is its own place for every Space, laid out as cards across the whole window, opened from the Library, from Settings or with Option-Command-S. The window crossfades into it as the cards slide in, and its options set how fast they slide, or have them in place from the start. Its bar holds New Space and Done. Drag a card by its grabber to put your Spaces in a new order: a Space’s Sub-Spaces lie on a card of their own under it and move with it, a Sub-Space stays with its group unless you pull it out, and a Space dropped among a group’s cards joins that group. Drag tabs, pinned tabs and folders to any place on any Space’s card just as you would in the sidebar. Each card’s gear opens the Space’s settings beside it, its trash deletes the Space once you confirm, and Control-clicking its foot offers everything Settings does for the Space. A locked Space’s card stays blurred until you unlock it.
+
+### Improved
+
+- The sidebar button sits beside the window’s buttons and steps aside when the sidebar is narrow.
+- History, Archive and Downloads name each day of the past week and set its date beside it.
+- Choosing a Space in the switcher, with a keyboard shortcut or with a mouse’s side buttons slides to it at once, and choices made in quick succession keep sliding instead of snapping.
+- The window’s colors, the address field and the sidebar’s controls change with a Space switch as it slides, with no flash of light between two dark Spaces.
+
 ### Fixed
 
-- A Start Page that shows after you close a tab opens what you type again when you press Return or click a result.
+- Switching to a Space that shows Settings no longer stutters: Settings stays ready while you’re in another Space.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.12.6/) · [View all changes](https://github.com/crest-browser/Crest/compare/9e6d778fa0c1a71912c7775cc5e26ad7565aacca...f04134ed5a685dc9776c498f66a3f914967657d4) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.6-2026-12-05-1859-r859.1/Installer-Crest-0.12.6-development-2026-12-05-f04134e.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.12.7/) · [View all changes](https://github.com/crest-browser/Crest/compare/f04134ed5a685dc9776c498f66a3f914967657d4...ec1fb5a4e357fee127965f9c8b42ca102b8ee1e0) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.7-2026-12-05-1860-r860.1/Installer-Crest-0.12.7-development-2026-12-05-ec1fb5a.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.6-2026-12-05-1859-r859.1/Installer-Crest-0.12.6-development-2026-12-05-f04134e.dmg" length="423956980" type="application/octet-stream" sparkle:edSignature="ct4dnYXCzNT3BqAOvG5clVvPYPt0FbJSDQ3RYDWGFaeCGSY4PyxiLN5FgrZIbff9IHYsV6QhKKkWkQoWNLqHBA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.7-2026-12-05-1860-r860.1/Installer-Crest-0.12.7-development-2026-12-05-ec1fb5a.dmg" length="425100789" type="application/octet-stream" sparkle:edSignature="TAPV6swHpErkNO+uKGhuTrro55PivUjhcuvo5Ye2YLsYtBvrjlVuDQAwc0iP3fJvX8GC/lZKstogjR4EqozkBg=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +101,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: +h8TcOJemLKlYEeYz4crJUuKl684GahjYyqFDNwME7sW3R/G1i5G9PInPHPAFXX+q4qPjOlIHsyWxc3pJy62Bw==
-length: 6832
+edSignature: oQTsD1CbHbipB8ntM+GWdLJThgMMg/ckLYIbl40LLpI7UsS8PYdsCZ+ap536uvO5azy0rAqODNhaOrI7kzNLCg==
+length: 8520
 -->
