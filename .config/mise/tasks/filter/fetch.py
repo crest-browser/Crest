@@ -118,7 +118,7 @@ def attestation_required() -> bool:
     return os.environ.get("CREST_CONTENT_FILTER_ATTESTATION") == "require"
 
 
-def check_attestation(archive: Path, repository: str):
+def check_attestation(archive: Path, repository: str) -> bool:
     gh = shutil.which("gh")
     signed_in = gh is not None and subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
     if not signed_in:
@@ -126,12 +126,13 @@ def check_attestation(archive: Path, repository: str):
             raise SystemExit(f"Cannot check the attestation of {archive.name}: an authenticated GitHub CLI is needed")
         print(f"No authenticated GitHub CLI to check the attestation of {archive.name}; "
               "checked its published manifest only", file=sys.stderr)
-        return
+        return False
     result = subprocess.run([gh, "attestation", "verify", str(archive), "--repo", repository,
                              "--signer-workflow", f"{repository}/{SIGNER_WORKFLOW}"], capture_output=True, text=True)
     if result.returncode:
         raise SystemExit(f"{archive.name} has no attestation from {repository}'s Content filter workflow:\n"
                          f"{(result.stderr or result.stdout).strip()}")
+    return True
 
 
 def unpack(key: str, family: str, folder: Path, repository: str):
@@ -148,7 +149,7 @@ def unpack(key: str, family: str, folder: Path, repository: str):
     archive = folder / asset
     archive.write_bytes(data)
     try:
-        check_attestation(archive, repository)
+        attested = check_attestation(archive, repository)
     finally:
         archive.unlink()
     files = {}
@@ -161,7 +162,8 @@ def unpack(key: str, family: str, folder: Path, repository: str):
             pending.write_bytes(contents)
             pending.replace(target)
             files[name] = hashlib.sha256(contents).hexdigest()
-    (folder / VERIFIED).write_text(json.dumps({"archive": digest, "files": files}, indent=2, sort_keys=True))
+    record = {"archive": digest, "files": files, "attestedBy": repository if attested else None}
+    (folder / VERIFIED).write_text(json.dumps(record, indent=2, sort_keys=True))
 
 
 def published_library(runtime: str, cache: Path, repository: str) -> Path:
@@ -169,9 +171,11 @@ def published_library(runtime: str, cache: Path, repository: str) -> Path:
     family = content_filter.TARGETS[runtime][2]
     folder = cache / key[:16] / family
     library = folder / content_filter.member(runtime)
-    record = folder / VERIFIED
-    files = json.loads(record.read_text())["files"] if record.is_file() else {}
-    if not files or not all(verified(folder / name, digest) for name, digest in files.items()):
+    record = json.loads((folder / VERIFIED).read_text()) if (folder / VERIFIED).is_file() else {}
+    files = record.get("files", {})
+    # A cache an unattested download filled can't satisfy a build that requires the attestation.
+    trusted = not attestation_required() or record.get("attestedBy") == repository
+    if not trusted or not files or not all(verified(folder / name, digest) for name, digest in files.items()):
         unpack(key, family, folder, repository)
     return library
 

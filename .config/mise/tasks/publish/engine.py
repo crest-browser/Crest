@@ -159,8 +159,8 @@ def publish(args):
         raise SystemExit("Published engine release is incomplete or has a different full key; refusing to overwrite it")
     if args.candidate:
         tag = candidate
-        existing = release_details(args.repository, tag)
-        if existing and not existing["isDraft"]:
+        release = release_details(args.repository, tag)
+        if release and not release["isDraft"]:
             raise SystemExit(f"{tag} is published; a candidate must stay a draft")
 
     with tempfile.TemporaryDirectory(prefix="crest-engine-") as temporary:
@@ -197,7 +197,7 @@ def publish(args):
                  f"Engine key `{key}`, computed by `.config/mise/lib/chromium_engine.py` over the "
                  f"engine inputs of commit `{source_commit}`.\n"
                  "This is not an installable browser; releases package it with Crest's UI and sign it.")
-        if existing.returncode != 0:
+        if release is None:
             title = f"Crest Chromium engine {'candidate ' if args.candidate else ''}{key[:16]}"
             run("gh", "release", "create", tag, "--repo", args.repository, "--draft", "--prerelease", "--latest=false",
                 "--title", title, "--notes", notes)
