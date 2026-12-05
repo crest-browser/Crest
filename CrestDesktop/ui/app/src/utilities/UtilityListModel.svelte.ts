@@ -79,6 +79,11 @@ export class UtilityListModel {
         return this.currentAnswer?.filter ?? this.presentation.filter;
     }
 
+    /** The search that produced the rows currently on screen. */
+    public get answeredSearch(): string {
+        return this.answeredQuestion?.searchText ?? "";
+    }
+
     /** The search field's clear button's label. */
     public get clearSearchLabel(): string {
         return UtilityLabel.clearSearch.text;
@@ -86,9 +91,16 @@ export class UtilityListModel {
 
     /** The core's latest answer, while it is for the list shown, or else the one the list opened with. */
     private get currentAnswer(): UtilityListAnswer | null {
-        const latest = this.answer.current;
-        if (latest !== null && latest.surface === this.surface) return latest;
-        return this.presentation.preparedFor(this.space.id, this.surface);
+        if (this.answeredQuestion) return this.answer.current;
+        return this.presentation.preparedFor(this.space.id, this.surface)?.answer ?? null;
+    }
+
+    /** A list reopened before the last query settled starts from the newly prepared answer. */
+    private get answeredQuestion(): UtilityList | null {
+        const latest = this.answer.answeredQuestion;
+        if (latest?.surface !== this.surface) return null;
+        const prepared = this.presentation.preparedFor(this.space.id, this.surface);
+        return !prepared || latest.now >= prepared.question.now ? latest : null;
     }
 
     // #endregion

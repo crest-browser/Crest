@@ -7,7 +7,6 @@ import {
     SpaceWell,
     UtilityFilter,
     type UtilityList,
-    type UtilityListAnswer,
     UtilitySurface,
     UtilitySurfaceMenu,
 } from "@crest/contracts";
@@ -135,15 +134,18 @@ export class UtilityPresentation {
      * stays whole until then.
      */
     public present(surface: UtilitySurface, filter: UtilityFilter = UtilityFilter.everything): void {
-        if (this.shown === surface) return;
+        if (this.shown === surface) {
+            this.opening += 1;
+            return;
+        }
         void this.open(surface, filter);
     }
 
     /** The answer the core gave `spaceId`'s `surface` before it opened, which its list shows until its own comes. */
-    public preparedFor(spaceId: string, surface: UtilitySurface): UtilityListAnswer | null {
+    public preparedFor(spaceId: string, surface: UtilitySurface): PreparedAnswer<UtilityList> | null {
         const prepared = this.prepared;
         if (!prepared || prepared.question.spaceId !== spaceId) return null;
-        return prepared.answer.surface === surface ? prepared.answer : null;
+        return prepared.answer.surface === surface ? prepared : null;
     }
 
     private async open(surface: UtilitySurface, filter: UtilityFilter): Promise<void> {
