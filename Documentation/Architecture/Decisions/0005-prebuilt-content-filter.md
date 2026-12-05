@@ -18,7 +18,7 @@ Apple, Windows and Linux each have an archive of their own under the same key, b
 
 ### CI builds, attests and publishes every archive
 
-The `Content filter` workflow builds every family's archive on hosted runners whenever the lock's key has no release, and in the merge queue or on main publishes them as the key's one `content-filter-<key>` release, each with a `.sha256` manifest and a build-provenance attestation, so no maintainer builds or uploads it by hand. Builds that download an archive check it against both. Code: `.github/workflows/content-filter.yml` (`build`, `publish`), `.config/mise/tasks/filter/fetch.py` (`verified`, `check_attestation`).
+The `Content filter` workflow builds every family's archive on hosted runners whenever the lock's key has no release, and in the merge queue or on main publishes them as the key's one `content-filter-<key>` release, each with a `.sha256` manifest and a build-provenance attestation, so no maintainer builds or uploads it by hand. Builds that download an archive check it against both, and use it only once the attestation names that exact archive: the manifest comes from the same release, so anyone able to replace the archive could replace it too, and the lock holds only the key. A build that can't check the attestation compiles the library from source instead, or stops when it requires the attestation. Code: `.github/workflows/content-filter.yml` (`build`, `publish`), `.config/mise/tasks/filter/fetch.py` (`verified`, `check_attestation`).
 
 ### The required check runs on every pull request and never commits
 
