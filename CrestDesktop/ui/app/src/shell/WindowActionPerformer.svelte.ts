@@ -1,8 +1,14 @@
 import type * as Actions from "@crest/contracts";
-import { messageOfRejection, type PlatformActionPerformer, SettingsDestination } from "@crest/contracts";
+import {
+    messageOfRejection,
+    type PlatformActionPerformer,
+    SettingsDestination,
+    SettingsSpaceTab,
+} from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
 import type { ExtensionStore } from "../ExtensionStore";
+import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
 import type { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
@@ -85,6 +91,12 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     private readonly parts: WindowParts;
     private readonly session: Session;
 
+    /** The sidebar a row's rename starts in: the Space manager's cards while it shows, else the window's. */
+    private get renamingSidebar(): WindowSidebar {
+        const board = SpaceBoardState.of(this.session);
+        return (board?.isPresented && board.sidebar) || this.parts.sidebar;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -149,8 +161,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.settings.open();
     }
 
+    /** Edit Space…: the Space's settings beside its card in the Space manager, as the Mac's `presentSpaceSettings`. */
     public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
-        this.parts.settings.openSpaceAppearance(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {
@@ -348,20 +361,38 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Inline Renaming
 
     public beginTabRename(action: Actions.BeginTabRename): void {
-        this.parts.sidebar.renameTab(action.spaceId, action.tabId);
+        this.renamingSidebar.renameTab(action.spaceId, action.tabId);
     }
 
     public beginFolderRename(action: Actions.BeginFolderRename): void {
-        this.parts.sidebar.renameFolder(action.spaceId, action.folderId);
+        this.renamingSidebar.renameFolder(action.spaceId, action.folderId);
     }
 
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
-        this.parts.sidebar.renameSplitGroup(action.spaceId, action.groupId);
+        this.renamingSidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
 
-    /** Windows names a Space on its own page of Settings, which opens with its name ready to edit. */
+    /**
+     * Windows names a Space on its own page of Settings, which opens with its
+     * name ready to edit: beside its card in the Space manager, where the
+     * platform has one, as the Mac's new Space opens there.
+     */
     public beginSpaceRename(action: Actions.BeginSpaceRename): void {
-        this.parts.settings.renameSpace(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, true)) this.parts.settings.renameSpace(action.spaceId);
+    }
+
+    /**
+     * Opens the Space manager with the Space's settings beside its card, its
+     * name ready to type where `names`, as the Mac's sidebar opens a Space's
+     * settings; answers whether the platform has a Space manager to open.
+     */
+    private editInSpaceManager(spaceId: string, names: boolean): boolean {
+        const board = SpaceBoardState.of(this.session);
+        if (!board || !this.session.platform.supportsSpaceManager) return false;
+        if (names) board.editNew(spaceId);
+        else board.edit(spaceId, SettingsSpaceTab.appearance);
+        board.present();
+        return true;
     }
 
     // #endregion
@@ -389,7 +420,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public editSpaceCrest(action: Actions.EditSpaceCrest): void {
-        this.parts.settings.openSpaceAppearance(action.spaceId);
+        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
     // #endregion

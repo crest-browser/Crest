@@ -260,7 +260,8 @@ button {
 .quick-window.reads-light,
 .space-page.reads-light,
 .space-content-page.reads-light,
-.look-preview-window.reads-light {
+.look-preview-window.reads-light,
+.space-board-card.reads-light {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
@@ -284,7 +285,8 @@ button {
 .quick-window.reads-dark,
 .space-page.reads-dark,
 .space-content-page.reads-dark,
-.look-preview-window.reads-dark {
+.look-preview-window.reads-dark,
+.space-board-card.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
     --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
@@ -5753,6 +5755,17 @@ embed.page-frame {
         --access-secondary: rgb(255 255 255 / 0.55);
         --access-button: rgb(255 255 255 / 0.1);
     }
+}
+
+/* BrowserSpaceAccessView's contentOverlay: over a locked Space's card of the
+   Space manager, in the card's corners, on a surface its blurred page shows
+   through, as the Mac's surface layer. */
+.space-access.overlay {
+    z-index: 2;
+    border-radius: inherit;
+    background:
+        linear-gradient(var(--access-tint), var(--access-tint)),
+        color-mix(in srgb, var(--access-surface) 72%, transparent);
 }
 
 .space-access-content {

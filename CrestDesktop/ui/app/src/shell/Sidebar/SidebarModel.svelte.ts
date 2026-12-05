@@ -45,6 +45,7 @@ import { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { Lift } from "./SidebarLift.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
+import type { SidebarPageOwner } from "./SidebarPageOwner";
 import { type SidebarPageHost, SidebarPageView } from "./SidebarPageView";
 import { SidebarTabControlsModel } from "./SidebarTabControlsModel.svelte";
 import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
@@ -67,7 +68,7 @@ export interface SidebarSource {
  * presentation, utility lists, folder/tab look pickers, and preview layer
  * interactions.
  */
-export class SidebarModel implements SidebarPageHost {
+export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     // #region Variables
 
     private readonly session: Session;
@@ -89,6 +90,19 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The window's utility lists presentation, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
+
+    /** The window's sidebar and the practice's both offer a new tab. */
+    public readonly opensNewTabs = true;
+
+    /** Whether the page shows the pinned extensions: the window's does, the practice's doesn't. */
+    public get showsExtensions(): boolean {
+        return !this.source.practice;
+    }
+
+    /** Whether the page names its saved tabs under a caption, as the practice does. */
+    public get captionsSavedTabs(): boolean {
+        return Boolean(this.source.practice);
+    }
 
     /** The active Space id, memoized so core updates within the same Space keep an active rename open. */
     private readonly spaceId = $derived.by(() => this.source.space.id);
@@ -367,6 +381,11 @@ export class SidebarModel implements SidebarPageHost {
         );
     }
 
+    /** The live page's rows take the window's tab controls; a page passing in a slide has none. */
+    public rowSidebar(view: SidebarPageView): SidebarModel | undefined {
+        return view.live ? this : undefined;
+    }
+
     /** Whether `tabId` is resident without an engine page (native view or practice tab). */
     public residesWithoutPage(tabId: string): boolean {
         this.session.coreVersion;
@@ -577,6 +596,11 @@ export class SidebarModel implements SidebarPageHost {
     /** Opens the context menu for a tab row or pinned tile. */
     public tabContextMenu(tabId: string, event: MouseEvent): void {
         this.menus.tab(event, this.source.space.id, tabId);
+    }
+
+    /** Opens the Space header's actions for the Space the window shows. */
+    public spaceActions(anchor: HTMLElement): void {
+        this.menus.spaceActions(anchor, this.source.space.id);
     }
 
     /** Opens the sidebar background context menu outside the practice window. */

@@ -5,6 +5,7 @@ import {
     DesignGlyph,
     DesignLayout,
     DesignMotion,
+    DesignMotionEase,
     DesignOpacity,
     DesignRadius,
     type DesignRgb,
@@ -200,6 +201,20 @@ export interface MotionTokens {
     readonly reloadTurnOut: EasedMotion;
     readonly reloadTurnIn: EasedMotion;
     readonly paletteOpening: Spring;
+    /** `CrestMotion.reducedMotionFade`: what a motion becomes where the person asked for less. */
+    readonly reducedMotionFade: EasedMotion;
+    /** `CrestMotion.spaceManagerCrossfade`: the window into the Space manager and back. */
+    readonly spaceManagerCrossfade: Spring;
+    /** `CrestMotion.spaceManagerGather`: a Space's settings going from beside its card. */
+    readonly spaceManagerGather: EasedMotion;
+    /** `CrestMotion.spaceBoardDeal`: each card's slide onto the Space manager's board. */
+    readonly spaceBoardDeal: Spring;
+    /** `CrestMotion.spaceBoardDealStagger`: how long, in seconds, each card waits after the one before it. */
+    readonly spaceBoardDealStagger: number;
+    /** `CrestMotion.spaceManagerFocus`: a card moving to and from its Space's settings. */
+    readonly spaceManagerFocus: Spring;
+    /** `CrestMotion.spaceManagerSettingsDelay`: how long, in seconds, a Space's settings wait for their card. */
+    readonly spaceManagerSettingsDelay: number;
     readonly stopSymbolDelay: number;
     readonly completionHold: number;
     readonly completionSweep: number;
@@ -431,6 +446,15 @@ export class DesignTokens {
             reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
             reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
             paletteOpening: this.spring(DesignMotion.paletteOpening),
+            // The core's DesignMotion carries none of the Space manager's motion yet: these are
+            // CrestMotion's values, SwiftUI's smooth spring being one with no bounce.
+            reducedMotionFade: DesignTokens.timed(0.15, DesignMotionEase.easeInOut),
+            spaceManagerCrossfade: DesignTokens.springing(0.35, 0),
+            spaceManagerGather: DesignTokens.timed(0.12, DesignMotionEase.easeOut),
+            spaceBoardDeal: DesignTokens.springing(0.55, 0.12),
+            spaceBoardDealStagger: 0.03,
+            spaceManagerFocus: DesignTokens.springing(0.45, 0.1),
+            spaceManagerSettingsDelay: 0.12,
             stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
             completionHold: DesignMotion.completionHoldMilliseconds,
             completionSweep: DesignMotion.completionSweepMilliseconds,
@@ -462,6 +486,16 @@ export class DesignTokens {
 
     private static pair(role: { readonly light: DesignRgb; readonly dark: DesignRgb }): ColorPair {
         return { light: DesignTokens.rgb(role.light), dark: DesignTokens.rgb(role.dark) };
+    }
+
+    /** A spring of `visualDuration` seconds and `bounce`, for a motion the core's tokens don't carry yet. */
+    private static springing(visualDuration: number, bounce: number): Spring {
+        return { type: "spring", visualDuration, bounce };
+    }
+
+    /** A timed curve of `duration` seconds, for a motion the core's tokens don't carry yet. */
+    private static timed(duration: number, ease: DesignMotionEase): EasedMotion {
+        return { duration, ease: MotionEaseName.of(ease) };
     }
 
     private spring(token: DesignMotion): Spring {
