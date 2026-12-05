@@ -24,6 +24,12 @@ import { PageAddressLoads } from "./PageAddressLoads.svelte";
 /** Reactive inputs supplied to the sidebar or card address bar. */
 export interface PageAddressSource {
     readonly space: SpaceState;
+    /**
+     * The Space the field's chrome wears over a slide, whose lock hides the
+     * address as the slide sets off, as the Mac's SidebarChrome does; none
+     * where the field keeps to `space`.
+     */
+    readonly worn: SpaceState | undefined;
     readonly page: PageState | null;
     readonly tab: TabState | undefined;
     readonly focused: boolean;
@@ -62,10 +68,12 @@ export class PageAddressModel implements SiteControlsPopoverSource {
         return page && context && !this.shownLocked ? new ReaderModeControl(this.session, context, page.id) : null;
     });
 
-    /** Whether the Space this address belongs to is currently locked. */
+    /** Whether the Space this address belongs to is currently locked, or the one its chrome wears over a slide is. */
     public readonly shownLocked = $derived.by(() => {
         this.session.coreVersion;
-        return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
+        const { space, worn } = this.source;
+        const { core } = this.session;
+        return SpaceAccess.shared.isLocked(core, space) || (!!worn && SpaceAccess.shared.isLocked(core, worn));
     });
 
     /** The live or error-document page eligible for Site Controls, or null when locked. */

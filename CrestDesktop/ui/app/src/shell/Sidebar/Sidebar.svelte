@@ -481,7 +481,15 @@
     {/if}
     {#if !practice && addressInSidebar && !model.utilities?.surface}
         <div class="address-area" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
-            <PageAddress {session} menus={model.menus.presenter} {browsing} {space} {page} tab={model.shownTab} />
+            <PageAddress
+                {session}
+                menus={model.menus.presenter}
+                {browsing}
+                {space}
+                worn={model.wornSpace}
+                {page}
+                tab={model.shownTab}
+            />
         </div>
     {/if}
 
