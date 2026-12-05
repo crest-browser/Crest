@@ -44,7 +44,6 @@ export class ArchiveRowModel {
                     windowId: this.session.windowId,
                     spaceId: this.space.id,
                     tabId,
-                    shows: true,
                 }),
             )
             .then(
