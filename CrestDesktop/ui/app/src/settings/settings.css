@@ -235,6 +235,12 @@
     color: var(--settings-ink);
 }
 
+/* Beside a card of the Space manager: the Mac's chrome button that closes the page. */
+.settings-space-close {
+    flex: none;
+    --fg: var(--settings-ink);
+}
+
 .settings-space-tabs {
     display: flex;
     justify-content: center;
