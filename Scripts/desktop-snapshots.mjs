@@ -1724,6 +1724,7 @@ class SceneCatalog {
     buildScenes() {
         const list = [
             ...this.sidebarFactScenes(),
+            ...this.spaceBoardScenes(),
             new Scene("browser-initial", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, []);
                 await page.waitForSelector('button[aria-label="Space Actions"]');
@@ -4302,6 +4303,135 @@ class SceneCatalog {
                         Boolean(document.querySelector(".space-strip .space-picker-outline"))`,
                     "group of three Spaces and one outside it",
                 );
+            }),
+        ];
+    }
+
+    /**
+     * The Space manager over the window in a fresh bridge session: opened by its shortcut once its
+     * cards are dealt, a card carried past its neighbour and let go, a tab carried from one card
+     * onto another and let go, a Space's settings beside its card, Done closing it, and the
+     * Settings row that opens it, which Escape closes.
+     */
+    spaceBoardScenes() {
+        const ids = Array.from({ length: 6 }, (_, index) => `5b0a4d1e-7c21-4f3e-9d0a-${String(index).padStart(12, "0")}`);
+        const [work, reading, workTab, workOther, readingTab] = ids;
+        const showSpaces = new KeySpec("s", "KeyS", 0x53, 3);
+        const card = (spaceId) => `document.querySelector('.space-board .space-board-card[data-space-id="${spaceId}"]')`;
+        const cardRow = (spaceId, tabId) => `(${card(spaceId)})?.querySelector('.tab-row[data-row="${tabId}"]')`;
+        const grabber = (spaceId) => `(${card(spaceId)})?.querySelector('[data-testid="space-board-grabber"]')`;
+        const gear = (spaceId) => `(${card(spaceId)})?.querySelector(".space-board-gear")`;
+        const presented = `Boolean(document.querySelector(".space-board.presented.takes-pointer")) &&
+            document.querySelectorAll(".space-board-card").length === globalThis.crestSessionSnapshotFixture.spaceOrder().length`;
+        const closed = `!document.querySelector(".space-board.presented") &&
+            !document.querySelector(".browser-window.space-board-presented")`;
+        const settingsRow = `document.querySelector('.space-content-page.live [data-testid="settings-spaces"]')`;
+        const after = (moved, neighbour) =>
+            `globalThis.crestSessionSnapshotFixture.spaceOrder().indexOf("${moved}") >
+                globalThis.crestSessionSnapshotFixture.spaceOrder().indexOf("${neighbour}")`;
+        const send = (page, intents) =>
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
+                for (const intent of ${JSON.stringify(intents)}) await snapshot.send({ workspaceId, windowId, ...intent });
+                return true;
+            }`);
+        const tab = (spaceId, tabId, host) => ({
+            $kind: "OpenTab",
+            spaceId,
+            tabId,
+            content: { address: `https://${host}.crest.test/`, view: null, title: host },
+            placement: { tag: 2 },
+            afterTabId: null,
+            shows: false,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+        });
+        const named = (page, spaceId, name) =>
+            page.callSnapshot(`async (snapshot) => {
+                const space = snapshot.space("${spaceId}");
+                await snapshot.send({ $kind: "SetSpaceIdentity", workspaceId: snapshot.workspaceId, spaceId: space.id,
+                    name: ${JSON.stringify(name)}, symbol: space.settings.symbol, accent: space.settings.accent });
+                return true;
+            }`);
+        const settled = async (page, expression, label) => {
+            await page.waitForCondition(expression, 10_000, label);
+            await page.waitUntilIdle();
+        };
+        let heldPoint;
+
+        return [
+            new IsolatedScene("space-board-open", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]');
+                await send(page, [{ $kind: "CreateSpace", spaceId: work }, { $kind: "CreateSpace", spaceId: reading }]);
+                await named(page, work, "Work");
+                await named(page, reading, "Reading");
+                await send(page, [
+                    tab(work, workTab, "planning"),
+                    tab(work, workOther, "calendar"),
+                    tab(reading, readingTab, "articles"),
+                    { $kind: "ShowSpace", spaceId: work },
+                ]);
+                await settled(page, `Boolean(document.querySelector('[data-space-content="${work}"].live'))`, "Work shown");
+                await page.focusWindow();
+                await page.press(showSpaces);
+                await settled(page, presented, "every Space's card dealt over the window");
+            }),
+            new Scene("space-board-card-held", ColorScheme.light, async (page) => {
+                const from = await page.centerOf(grabber(work), "Work's grabber");
+                const start = await page.boundsOf(card(work), "Work's card");
+                const to = await page.boundsOf(card(reading), "Reading's card");
+                heldPoint = { x: to.left + to.width * 0.75, y: from.y };
+                await page.holdDragPoints(from.x, from.y, heldPoint.x, heldPoint.y);
+                await settled(
+                    page,
+                    `(${card(work)}).getBoundingClientRect().left > ${start.left + start.width / 2}`,
+                    "Work carried over Reading's place",
+                );
+            }),
+            new Scene("space-board-card-dropped", ColorScheme.light, async (page) => {
+                await page.releasePoint(heldPoint.x, heldPoint.y);
+                await settled(page, after(work, reading), "Work ordered after Reading");
+            }),
+            new Scene("space-board-row-held", ColorScheme.light, async (page) => {
+                const from = await page.centerOf(cardRow(work, workTab), "planning in Work's card");
+                const to = await page.boundsOf(cardRow(reading, readingTab), "articles in Reading's card");
+                heldPoint = { x: to.left + to.width / 4, y: to.top + 3 };
+                await page.holdDragPoints(from.x, from.y, heldPoint.x, heldPoint.y);
+                await settled(page, `Boolean(document.querySelector(".lift-preview"))`, "planning lifted over Reading's card");
+            }),
+            new Scene("space-board-row-dropped", ColorScheme.light, async (page) => {
+                await page.releasePoint(heldPoint.x, heldPoint.y);
+                await settled(
+                    page,
+                    `Boolean(${cardRow(reading, workTab)}) && !(${cardRow(work, workTab)}) && !document.querySelector(".lift-preview")`,
+                    "planning moved to Reading",
+                );
+            }),
+            new Scene("space-board-settings", ColorScheme.light, async (page) => {
+                await page.clickElement(gear(reading), "Reading's gear");
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-board [data-testid="space-board-settings"] [role="radiogroup"]'))`,
+                    "Reading's settings beside its card",
+                );
+            }),
+            new Scene("space-board-done", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="space-manager-done"]');
+                await settled(page, closed, "the window back from the Space manager");
+            }),
+            new Scene("settings-spaces-row", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await settled(page, `Boolean(${settingsRow})`, "Settings' Spaces row");
+            }),
+            new Scene("space-board-from-settings", ColorScheme.light, async (page) => {
+                await page.clickElement(settingsRow, "Settings' Spaces row");
+                await settled(page, presented, "the Space manager over Settings");
+            }),
+            new Scene("space-board-escape", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await settled(page, `${closed} && Boolean(${settingsRow})`, "Settings back from the Space manager");
             }),
         ];
     }
