@@ -47,6 +47,15 @@ public sealed class Downloads {
     /// How many downloads are still in progress.
     public int LiveCount => ledger.Items.Count(download => download.Phase.IsLive);
 
+    /// The file the download `downloadId` finished in, as its record names
+    /// it: a path or a file address. Null while the ledger holds no such
+    /// download, or it has not finished or was never saved.
+    internal string? FinishedFile(Guid downloadId) =>
+        ledger.Items.FirstOrDefault(download => download.Id == downloadId) is { } download
+            && DownloadDestination.Reaches(download)
+            ? download.Destination
+            : null;
+
     internal DownloadProgressReading Answer(DownloadProgress query) {
         ArgumentNullException.ThrowIfNull(query);
         return (query.Estimator ?? DownloadTransferEstimator.Initial).Sample(query.CompletedUnitCount, query.TotalUnitCount,

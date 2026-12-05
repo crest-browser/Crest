@@ -136,6 +136,27 @@ export interface ShellFileFilter {
     readonly extensions: readonly string[];
 }
 
+/**
+ * The room a picture of a file fits in: `width` by `height` points, drawn at
+ * `scale` pixels to the point, the device's scale.
+ */
+export interface ShellPictureSize {
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+}
+
+/**
+ * A finished download's file as the system drew it, as the Mac's
+ * `BrowserDownloadThumbnail` asks Quick Look: `url`, a PNG `data:` address,
+ * and whether the picture shows the file's contents, its thumbnail, rather
+ * than only its icon.
+ */
+export interface ShellDownloadPicture {
+    readonly url: string;
+    readonly showsContents: boolean;
+}
+
 /** What the person chose in a Save As dialog the shell wrote a file for: the path written, or null with nothing saved. */
 export interface ShellSavedFile {
     readonly saved: boolean;

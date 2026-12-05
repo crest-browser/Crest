@@ -49,6 +49,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_desktop_default_browser.h"
+#include "chrome/browser/ui/crest/crest_desktop_file_picture.h"
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
@@ -100,6 +101,8 @@
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_conversions.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
@@ -138,6 +141,10 @@ constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
       })");
 
 constexpr int64_t kMaximumFetchBytes = 64 * 1024;
+
+// The longest side, in pixels, the interface may ask a file's picture to fit:
+// a Library tile's, 240 by 168 points, at four times the screen's density.
+constexpr int kMaximumPicturePixels = 1024;
 
 // Reads one of the interface's files. A path that leaves the interface's
 // folder answers nothing.
@@ -728,6 +735,11 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   }
   if (op == "readClipboardText") {
     ReadClipboardText(arguments[0].Clone());
+    return;
+  }
+  if (op == "downloadPicture") {
+    DrawDownloadPicture(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3),
+                        StringAt(arguments, 4), StringAt(arguments, 5));
     return;
   }
   static constexpr std::pair<std::string_view, ReaderModeAction> kReaderActions[] = {
@@ -1426,6 +1438,48 @@ void DesktopBridge::ChooseFolder(base::Value id, const std::string& title, const
                          bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
                        },
                        weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::DrawDownloadPicture(base::Value id,
+                                        const std::string& download,
+                                        const std::string& width,
+                                        const std::string& height,
+                                        const std::string& scale) {
+  double points_width = 0;
+  double points_height = 0;
+  double factor = 0;
+  if (!base::Uuid::ParseCaseInsensitive(download).is_valid() || !base::StringToDouble(width, &points_width) ||
+      !base::StringToDouble(height, &points_height) || !base::StringToDouble(scale, &factor) ||
+      !std::isfinite(points_width * factor) || !std::isfinite(points_height * factor) || points_width <= 0 ||
+      points_height <= 0 || factor <= 0) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  // Only a download the core recorded as finished and saved has a file to
+  // draw, and only where it says the file is: never a path the interface
+  // names.
+  const base::FilePath file = DownloadPath(DesktopHost::Get().DownloadFile(download));
+  if (file.empty()) {
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  const gfx::Size pixels = gfx::ToCeiledSize(gfx::SizeF(
+      std::min(points_width * factor, static_cast<double>(kMaximumPicturePixels)),
+      std::min(points_height * factor, static_cast<double>(kMaximumPicturePixels))));
+  DrawFilePicture(file, pixels,
+                  base::BindOnce(
+                      [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::optional<FilePicture> picture) {
+                        if (!bridge) return;
+                        if (!picture) {
+                          bridge->Reply(id, {CREST_EMPTY, {}});
+                          return;
+                        }
+                        base::DictValue answer;
+                        answer.Set("png", base::Base64Encode(picture->png));
+                        answer.Set("showsContents", picture->shows_contents);
+                        bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+                      },
+                      weak_factory_.GetWeakPtr(), std::move(id)));
 }
 
 void DesktopBridge::ReadClipboardText(base::Value id) {
