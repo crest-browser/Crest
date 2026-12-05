@@ -31,6 +31,22 @@ export class WindowShortcuts {
     /** The notice that says how to run a command whose keys a page kept. */
     private static readonly pressAgainKey = "press-again";
 
+    /**
+     * Extra chords for the default page zoom keys. Chromium reports
+     * distinct virtual-key codes for keypad Add, Subtract and 0.
+     */
+    private static readonly zoomAlternates = [
+        {
+            command: ShortcutCommand.zoomIn,
+            source: PunctuationKey.equal.code,
+            key: PunctuationKey.equal.code,
+            shift: true,
+        },
+        { command: ShortcutCommand.zoomIn, source: PunctuationKey.equal.code, key: 0x6b, shift: false },
+        { command: ShortcutCommand.zoomOut, source: PunctuationKey.minus.code, key: 0x6d, shift: false },
+        { command: ShortcutCommand.actualSize, source: 0x30, key: 0x60, shift: false },
+    ] as const;
+
     /** The input types that take no typing. */
     private static readonly untypedInputs: ReadonlySet<string> = new Set([
         "button",
@@ -122,8 +138,8 @@ export class WindowShortcuts {
     }
 
     /**
-     * Resolves the commands' effective bindings for the shell. Ctrl+Shift+=
-     * also zooms in when Ctrl+= does, unless another binding uses that chord.
+     * Resolves the commands' effective bindings for the shell. Shift+= and
+     * the keypad zoom keys follow their default chords and preferences.
      * Check for conflicts before filtering out the currently unavailable
      * commands so the meaning of a person's shortcut stays consistent.
      */
@@ -132,13 +148,15 @@ export class WindowShortcuts {
         unavailable: readonly ShortcutCommand[] = [],
     ): ShellShortcut[] {
         const table = bindings.flatMap((binding) => WindowShortcuts.boundKey(binding));
-        const equalKeys = table.filter(
-            (shortcut) => shortcut.key === PunctuationKey.equal.code && shortcut.control && !shortcut.alt,
-        );
-        const zoomIn = equalKeys.find(
-            (shortcut) => shortcut.command === ShortcutCommand.zoomIn.name && !shortcut.shift,
-        );
-        if (zoomIn && !equalKeys.some((shortcut) => shortcut.shift)) table.push({ ...zoomIn, shift: true });
+        const controlKeys = table.filter((shortcut) => shortcut.control && !shortcut.alt);
+        for (const { command, source, key, shift } of WindowShortcuts.zoomAlternates) {
+            const binding = controlKeys.find(
+                (shortcut) => shortcut.command === command.name && shortcut.key === source && !shortcut.shift,
+            );
+            if (binding && !controlKeys.some((shortcut) => shortcut.key === key && shortcut.shift === shift)) {
+                table.push({ ...binding, key, shift });
+            }
+        }
         const unavailableNames = new Set(unavailable.map((command) => command.name));
         return table.filter((shortcut) => !unavailableNames.has(shortcut.command));
     }

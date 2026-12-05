@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-keypad-page-zoom",
+      "category": "fixed",
+      "message": "Ctrl with the numeric keypad’s plus, minus, or zero key now zooms or resets the active webpage.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
