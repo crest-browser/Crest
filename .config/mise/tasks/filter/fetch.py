@@ -20,11 +20,11 @@ When the crate's sources no longer match the lock, the key has no release yet,
 or CREST_CONTENT_FILTER_FROM_SOURCE is 1, the library is compiled from source
 instead, which needs Rust.
 
-The attestation is checked with `gh attestation verify` whenever an
-authenticated GitHub CLI is installed. Release builds set
-CREST_CONTENT_FILTER_ATTESTATION=require, so one that cannot check it stops;
-elsewhere, such as a contributor's Xcode build without `gh`, the manifest
-alone is checked and a note says so.
+A downloaded archive is used only once `gh attestation verify` shows the
+`Content filter` workflow attested that exact archive; the manifest beside it
+is published by the same release, so it can't vouch for it alone. Without an
+authenticated GitHub CLI the library is compiled from source instead, and a
+release build, which sets CREST_CONTENT_FILTER_ATTESTATION=require, stops.
 """
 import argparse
 import contextlib
@@ -55,6 +55,10 @@ VERIFIED = "verified.json"
 
 
 class Unpublished(Exception):
+    pass
+
+
+class Unattested(Exception):
     pass
 
 
@@ -118,21 +122,24 @@ def attestation_required() -> bool:
     return os.environ.get("CREST_CONTENT_FILTER_ATTESTATION") == "require"
 
 
-def check_attestation(archive: Path, repository: str) -> bool:
+def check_attestation(archive: Path, repository: str):
     gh = shutil.which("gh")
     signed_in = gh is not None and subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
     if not signed_in:
         if attestation_required():
             raise SystemExit(f"Cannot check the attestation of {archive.name}: an authenticated GitHub CLI is needed")
-        print(f"No authenticated GitHub CLI to check the attestation of {archive.name}; "
-              "checked its published manifest only", file=sys.stderr)
-        return False
+        raise Unattested(f"No authenticated GitHub CLI to check the attestation of {archive.name}")
     result = subprocess.run([gh, "attestation", "verify", str(archive), "--repo", repository,
-                             "--signer-workflow", f"{repository}/{SIGNER_WORKFLOW}"], capture_output=True, text=True)
+                             "--signer-workflow", f"{repository}/{SIGNER_WORKFLOW}", "--format", "json"],
+                            capture_output=True, text=True)
     if result.returncode:
         raise SystemExit(f"{archive.name} has no attestation from {repository}'s Content filter workflow:\n"
                          f"{(result.stderr or result.stdout).strip()}")
-    return True
+    # The name binds the attestation to this key and family, not just to some build of the workflow.
+    subjects = {subject.get("name") for found in json.loads(result.stdout or "[]")
+                for subject in found.get("verificationResult", {}).get("statement", {}).get("subject", [])}
+    if archive.name not in subjects:
+        raise SystemExit(f"The attestation for {archive.name} names {', '.join(sorted(map(str, subjects)))}")
 
 
 def unpack(key: str, family: str, folder: Path, repository: str):
@@ -149,7 +156,7 @@ def unpack(key: str, family: str, folder: Path, repository: str):
     archive = folder / asset
     archive.write_bytes(data)
     try:
-        attested = check_attestation(archive, repository)
+        check_attestation(archive, repository)
     finally:
         archive.unlink()
     files = {}
@@ -162,7 +169,7 @@ def unpack(key: str, family: str, folder: Path, repository: str):
             pending.write_bytes(contents)
             pending.replace(target)
             files[name] = hashlib.sha256(contents).hexdigest()
-    record = {"archive": digest, "files": files, "attestedBy": repository if attested else None}
+    record = {"archive": digest, "files": files, "attestedBy": repository}
     (folder / VERIFIED).write_text(json.dumps(record, indent=2, sort_keys=True))
 
 
@@ -173,8 +180,8 @@ def published_library(runtime: str, cache: Path, repository: str) -> Path:
     library = folder / content_filter.member(runtime)
     record = json.loads((folder / VERIFIED).read_text()) if (folder / VERIFIED).is_file() else {}
     files = record.get("files", {})
-    # A cache an unattested download filled can't satisfy a build that requires the attestation.
-    trusted = not attestation_required() or record.get("attestedBy") == repository
+    # A cache filled before downloads required an attestation, or from another repository, is not trusted.
+    trusted = record.get("attestedBy") == repository
     if not trusted or not files or not all(verified(folder / name, digest) for name, digest in files.items()):
         unpack(key, family, folder, repository)
     return library
@@ -239,9 +246,10 @@ def main():
 def resolve(runtime: str, cache: Path, repository: str, from_source: bool) -> Path:
     try:
         return located(runtime, cache, repository, from_source)
-    except Unpublished as error:
+    except (Unpublished, Unattested) as error:
         if from_source or content_filter.cargo() is None:
-            raise SystemExit(f"{error}\nThe content filter is not published yet; install rustup to compile it")
+            raise SystemExit(f"{error}\nSign in with `gh auth login`, or install rustup (`mise install`) to "
+                             "compile the content filter from source")
         print(f"{error}\nCompiling the content filter from source instead", file=sys.stderr)
         return located(runtime, cache, repository, True)
 

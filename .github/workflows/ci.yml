@@ -95,6 +95,14 @@ jobs:
       - name: Test core contracts
         run: mise run test:core
 
+      # ADR 0002: the generated engine contract header is tracked, since the engine key hashes it.
+      - name: Check the engine contract header is current
+        run: |
+          if ! git diff --exit-code -- CrestContracts/include/crest_engine_contract.h; then
+            echo "::error file=CrestContracts/include/crest_engine_contract.h::The contracts generate a different engine contract header. Run mise run generate and commit it."
+            exit 1
+          fi
+
       - name: Build the desktop development bridge
         if: needs.changes.outputs.desktop == 'true'
         working-directory: CrestCore
