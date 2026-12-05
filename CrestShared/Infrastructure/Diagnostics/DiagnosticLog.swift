@@ -25,6 +25,9 @@ struct DiagnosticLog: Sendable {
     /// command the core hands its engine and the history the engine reports,
     /// timed for Instruments.
     static let pageHistory = DiagnosticLog(category: "PageHistory")
+    /// Why a palette or Start Page field refused a pick, named by the core's
+    /// rule or the palette's own reason, never by what was typed.
+    static let palette = DiagnosticLog(category: "Palette")
     static let popups = DiagnosticLog(category: "Popups")
     /// Why the core could not save the session, or a save outran the wait for
     /// it at quit.
