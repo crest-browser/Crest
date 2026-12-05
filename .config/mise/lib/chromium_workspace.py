@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 import chromium_engine
-from chromium_fork import Workspace
+from chromium_fork import Workspace, exclusive_workspace
 import chromium_host
 
 
@@ -32,6 +32,17 @@ def given(arguments, flag: str) -> bool:
 
 def run(step: str, arguments) -> int:
     workspace, host, rest = options(arguments)
+    if host != chromium_engine.MAC:
+        return steps(step, workspace, host, rest)
+    # The Mac's workspace is engine:fork's, which prunes and publishes under this lock.
+    try:
+        with exclusive_workspace(workspace):
+            return steps(step, workspace, host, rest)
+    except ValueError as error:
+        raise SystemExit(str(error))
+
+
+def steps(step: str, workspace: Path, host: str, rest) -> int:
     source = default_source(workspace, host)
     if host == chromium_engine.MAC and (step == "prepare" or (step == "apply" and rest == ["--apply"])):
         tree = Workspace(workspace)

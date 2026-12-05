@@ -29,7 +29,8 @@ def dotnet_environment():
     # ADR 0001: MSBuild imports env vars; Xcode's TARGETNAME renames assemblies
     inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
                  "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
-    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
+    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY",
+                  "CREST_CONTENT_FILTER_ATTESTATION", "GH_TOKEN", "CARGO_HOME", "RUSTUP_HOME"}
     environment = {k: v for k, v in os.environ.items()
                    if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
     # ADR 0001: MSBuild runs the content filter fetch with this Python
