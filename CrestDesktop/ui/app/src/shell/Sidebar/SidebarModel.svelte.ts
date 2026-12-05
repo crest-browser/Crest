@@ -33,6 +33,7 @@ import { PageStills } from "../../spaces/PageStills";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
 import { SpacePager } from "../../spaces/SpacePager";
+import { SpacePagerHeading } from "../../spaces/SpacePagerHeading.svelte";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { WindowNotices } from "../../WindowNotices";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
@@ -102,6 +103,12 @@ export class SidebarModel implements SidebarPageHost {
     public readonly folders = $derived.by(
         () => new Map(this.source.space.folders.map((folder) => [folder.id, folder])),
     );
+
+    /**
+     * The Space the sidebar's chrome wears over the active one, as the Mac's
+     * SidebarChrome: the one the Space pager is on its way to.
+     */
+    public readonly wornSpace = $derived.by(() => SpacePagerHeading.shared.worn(this.source.space, this.source.spaces));
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
