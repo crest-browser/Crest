@@ -151,19 +151,19 @@ Requirements:
 
 - Apple silicon Mac
 - Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-- .NET SDK pinned by `CrestCore/global.json`, installable with `Scripts/control-plane/install-dotnet.sh`
+- [mise](https://mise.jdx.dev), which installs the pinned .NET SDK, XcodeGen and the other tools
 
 ```bash
 git clone https://github.com/crest-browser/Crest.git
 cd Crest
-Scripts/bootstrap.sh
+mise trust && mise install
+mise run bootstrap
 open Crest.xcodeproj
 ```
 
 Xcode builds and embeds the self-contained .NET core for Mac, iOS, and Simulator. Its intermediate files stay in Derived Data; the installed app does not require a .NET runtime. The `Crest` scheme builds the Mac app with WebKit only; releases add a prebuilt Chromium engine, described in the [Chromium engine README](CrestEngines/Chromium/README.md). See the [control-plane build workflow](Documentation/Architecture/ControlPlane.md#build-workflow) for isolated review builds and Chromium packaging.
 
-`project.yml` is the source of truth for targets and build settings. Run `xcodegen generate` after changing source roots, targets, or project configuration.
+`project.yml` is the source of truth for targets and build settings; `Crest.xcodeproj` is generated from it and not tracked. Run `mise run bootstrap` after pulling, or after changing source roots, targets, or project configuration.
 
 ## Releases and updates
 
@@ -197,9 +197,9 @@ publication, and verification contracts.
 ## Validate a change
 
 ```bash
-Scripts/validate-identity.sh
-Scripts/validate.sh
-Scripts/validate-cache-hygiene.sh
+mise run lint:repository identity
+mise run validate
+mise run lint:repository cache-hygiene
 ```
 
 Run the relevant behavioral tests and repository checks. Review visual, layout, and static-copy changes in the real app, Simulator, or browser.
