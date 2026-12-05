@@ -38,10 +38,12 @@
         class:page-frame-fullscreen={model.isFullscreen}
         type="application/x-chromium-surface-embed"
         data-content-id={model.content}
+        data-fixed-viewport={props.peek.pull ? "" : undefined}
         data-allow-pinch-zoom=""
-        tabindex={0}
+        tabindex={model.isPulling ? -1 : 0}
         aria-label={SettingsSection.peek.title}
         style:opacity={model.canReveal ? 1 : 0}
+        style:pointer-events={model.isPulling ? "none" : undefined}
     />
     {#if swipe}
         <PageHistorySwipeIndicator feedback={swipe} />
@@ -126,13 +128,13 @@
             </div>
         </div>
         <div bind:this={model.card} class="peek-card" inert={model.isPromoting}>
-            {#if model.content && model.atRest && !model.handedOff}
+            {#if model.showsGuest}
                 {#if commands}
                     {#key props.peek.pageId}
                         <DeveloperPage
                             session={props.session}
                             pageId={props.peek.pageId}
-                            active={!props.hidden && !model.isPromoting}
+                            active={!props.hidden && !model.isPulling && !model.isPromoting}
                             {commands}
                             menus={props.menus}
                             surface={embedded}
