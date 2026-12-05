@@ -473,9 +473,7 @@ final class BrowserMacWindows {
                     // refused one, never holds back.
                     dismiss: { [weak self] in self?.closeQuickWindowWithoutAsking(request.id) },
                     openBrowserWindow: { [weak self] in
-                        guard let self, !application.windowCoordinator.activateExistingWindow(for: context.browser)
-                        else { return }
-                        open(.normal(sourceWindowID: request.targetWindowID), activation: .key)
+                        self?.showQuickWindowDestination(context.browser, copying: request.targetWindowID)
                     },
                     source: source
                 )
@@ -493,6 +491,32 @@ final class BrowserMacWindows {
             source.keepBehind(shellWindows(apartFrom: window))
         }
         return request.id
+    }
+
+    /// Keeps the page in a window already showing the chosen Space, if one is
+    /// open in the same workspace. The core selects the tab in that window.
+    @discardableResult
+    func promoteQuickWindow(_ id: UUID, to assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard let quick = quickWindows[id] else { return false }
+        let source = quick.model.browser
+        let target = application.stackedWindowIDs.lazy.compactMap {
+            self.application.windowCoordinator.existingModel(for: $0)
+        }.first {
+            !$0.isTemporary && $0.browser.family === source.family
+                && $0.browser.shownSpace.map(BrowserSpaceRuntimeAssignment.init(space:)) == assignment
+        }
+        let destination = target.map {
+            BrowserQuickWindowBrowsingContext(browser: $0.browser, pages: $0.pages, supportsLivePagePromotion: true)
+        }
+        guard quick.model.promote(to: assignment, in: destination) else { return false }
+        showQuickWindowDestination(destination?.browser ?? source, copying: quick.request.value.targetWindowID)
+        closeQuickWindowWithoutAsking(id)
+        return true
+    }
+
+    private func showQuickWindowDestination(_ browser: BrowserStore, copying sourceWindowID: UUID?) {
+        guard !application.windowCoordinator.activateExistingWindow(for: browser) else { return }
+        open(.normal(sourceWindowID: sourceWindowID), activation: .key)
     }
 
     /// Opens an empty Quick Window beside the key one, in its Space, which
