@@ -4937,6 +4937,10 @@ struct ChooseImportDestination: Intent, SetupFlowIntent, Equatable, Sendable {
     let destinationSpaceID: UUID?
 }
 
+struct ChooseLibraryLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let layout: LibraryLayout
+}
+
 struct ChooseMenuEntry: Intent, Equatable, Sendable {
     let choice: MenuChoice
     let context: CommandContext
@@ -6238,6 +6242,7 @@ struct DeviceAppearance: Equatable, Sendable {
         ),
         groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
         spaceManagerOpenLength: 1,
+        libraryLayout: LibraryLayout.list,
         isBorderless: false,
         shownSpaceIcons: SpaceIconDisplay.icons,
         tabContentScale: 1,
@@ -6278,6 +6283,7 @@ struct DeviceAppearance: Equatable, Sendable {
     let folders: FolderAppearance
     let groups: GroupAppearance
     let spaceManagerOpenLength: Double
+    let libraryLayout: LibraryLayout
     let isBorderless: Bool
     let shownSpaceIcons: SpaceIconDisplay
     let tabContentScale: Double
@@ -6320,6 +6326,7 @@ struct DeviceAppearance: Equatable, Sendable {
         var folders: FolderAppearance
         var groups: GroupAppearance
         var spaceManagerOpenLength: Double
+        var libraryLayout: LibraryLayout
     }
 
     /// The record's fields alone, as a platform sends it back.
@@ -6357,7 +6364,8 @@ struct DeviceAppearance: Equatable, Sendable {
             address: address,
             folders: folders,
             groups: groups,
-            spaceManagerOpenLength: spaceManagerOpenLength
+            spaceManagerOpenLength: spaceManagerOpenLength,
+            libraryLayout: libraryLayout
         )
     }
 }
@@ -14415,6 +14423,7 @@ struct UtilityList: Query, Equatable, Sendable {
 struct UtilityListEmpty: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
+    let refreshesAt: Date?
     let symbol: String
     let title: String
     let description: String
@@ -14424,6 +14433,7 @@ struct UtilityListSection: Equatable, Sendable, Identifiable {
     let id: String
     let timeSection: UtilityTimeSection
     let title: String
+    let caption: String
     let sortDate: Date
     let rows: [UtilityListRow]
 }
@@ -14431,6 +14441,7 @@ struct UtilityListSection: Equatable, Sendable, Identifiable {
 struct UtilityListSections: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
+    let refreshesAt: Date?
     let sections: [UtilityListSection]
 }
 
@@ -22612,11 +22623,13 @@ struct DateTextStyle: Hashable, Sendable {
     var month: DateMonthFormat { facts.month }
     var includesDay: Bool { facts.includesDay }
     var includesTime: Bool { facts.includesTime }
+    var includesWeekday: Bool { facts.includesWeekday }
     var jsYear: String? { facts.jsYear }
     var jsMonth: String? { facts.jsMonth }
     var jsDay: String? { facts.jsDay }
     var jsHour: String? { facts.jsHour }
     var jsMinute: String? { facts.jsMinute }
+    var jsWeekday: String? { facts.jsWeekday }
     private let facts: Facts
 
     private init(
@@ -22626,11 +22639,13 @@ struct DateTextStyle: Hashable, Sendable {
         month: DateMonthFormat,
         includesDay: Bool,
         includesTime: Bool,
+        includesWeekday: Bool,
         jsYear: String?,
         jsMonth: String?,
         jsDay: String?,
         jsHour: String?,
-        jsMinute: String?
+        jsMinute: String?,
+        jsWeekday: String?
     ) {
         self.tag = tag
         facts = Facts(
@@ -22639,11 +22654,13 @@ struct DateTextStyle: Hashable, Sendable {
             month: month,
             includesDay: includesDay,
             includesTime: includesTime,
+            includesWeekday: includesWeekday,
             jsYear: jsYear,
             jsMonth: jsMonth,
             jsDay: jsDay,
             jsHour: jsHour,
-            jsMinute: jsMinute
+            jsMinute: jsMinute,
+            jsWeekday: jsWeekday
         )
     }
 
@@ -22654,14 +22671,76 @@ struct DateTextStyle: Hashable, Sendable {
         month: .wide,
         includesDay: false,
         includesTime: false,
+        includesWeekday: false,
         jsYear: "numeric",
         jsMonth: "long",
         jsDay: nil,
         jsHour: nil,
-        jsMinute: nil
+        jsMinute: nil,
+        jsWeekday: nil
+    )
+    static let monthDay = DateTextStyle(
+        tag: 1,
+        name: "monthDay",
+        includesYear: false,
+        month: .abbreviated,
+        includesDay: true,
+        includesTime: false,
+        includesWeekday: false,
+        jsYear: nil,
+        jsMonth: "short",
+        jsDay: "numeric",
+        jsHour: nil,
+        jsMinute: nil,
+        jsWeekday: nil
+    )
+    static let monthName = DateTextStyle(
+        tag: 2,
+        name: "monthName",
+        includesYear: false,
+        month: .wide,
+        includesDay: false,
+        includesTime: false,
+        includesWeekday: false,
+        jsYear: nil,
+        jsMonth: "long",
+        jsDay: nil,
+        jsHour: nil,
+        jsMinute: nil,
+        jsWeekday: nil
+    )
+    static let year = DateTextStyle(
+        tag: 3,
+        name: "year",
+        includesYear: true,
+        month: .none,
+        includesDay: false,
+        includesTime: false,
+        includesWeekday: false,
+        jsYear: "numeric",
+        jsMonth: nil,
+        jsDay: nil,
+        jsHour: nil,
+        jsMinute: nil,
+        jsWeekday: nil
+    )
+    static let weekday = DateTextStyle(
+        tag: 4,
+        name: "weekday",
+        includesYear: false,
+        month: .none,
+        includesDay: false,
+        includesTime: false,
+        includesWeekday: true,
+        jsYear: nil,
+        jsMonth: nil,
+        jsDay: nil,
+        jsHour: nil,
+        jsMinute: nil,
+        jsWeekday: "long"
     )
 
-    static let all: [DateTextStyle] = [monthYear]
+    static let all: [DateTextStyle] = [monthYear, monthDay, monthName, year, weekday]
 
     static func named(_ name: String?) -> DateTextStyle? {
         all.first { $0.name == name }
@@ -22681,11 +22760,13 @@ struct DateTextStyle: Hashable, Sendable {
         let month: DateMonthFormat
         let includesDay: Bool
         let includesTime: Bool
+        let includesWeekday: Bool
         let jsYear: String?
         let jsMonth: String?
         let jsDay: String?
         let jsHour: String?
         let jsMinute: String?
+        let jsWeekday: String?
 
         init(
             name: String,
@@ -22693,22 +22774,26 @@ struct DateTextStyle: Hashable, Sendable {
             month: DateMonthFormat,
             includesDay: Bool,
             includesTime: Bool,
+            includesWeekday: Bool,
             jsYear: String?,
             jsMonth: String?,
             jsDay: String?,
             jsHour: String?,
-            jsMinute: String?
+            jsMinute: String?,
+            jsWeekday: String?
         ) {
             self.name = name
             self.includesYear = includesYear
             self.month = month
             self.includesDay = includesDay
             self.includesTime = includesTime
+            self.includesWeekday = includesWeekday
             self.jsYear = jsYear
             self.jsMonth = jsMonth
             self.jsDay = jsDay
             self.jsHour = jsHour
             self.jsMinute = jsMinute
+            self.jsWeekday = jsWeekday
         }
     }
 }
@@ -29652,6 +29737,70 @@ struct KeySystem: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `LibraryLayout`. A member's wire tag is its index in `all`.
+struct LibraryLayout: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showTitle: LocalizedStringResource { facts.showTitle }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        showTitle: LocalizedStringResource,
+        symbol: String
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showTitle: showTitle, symbol: symbol)
+    }
+
+    static let list = LibraryLayout(
+        tag: 0,
+        name: "list",
+        title: LocalizedStringResource("List"),
+        showTitle: LocalizedStringResource("Show as List"),
+        symbol: "list.bullet"
+    )
+    static let grid = LibraryLayout(
+        tag: 1,
+        name: "grid",
+        title: LocalizedStringResource("Grid"),
+        showTitle: LocalizedStringResource("Show as Grid"),
+        symbol: "square.grid.2x2"
+    )
+
+    static let all: [LibraryLayout] = [list, grid]
+
+    static func named(_ name: String?) -> LibraryLayout? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LibraryLayout, rhs: LibraryLayout) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showTitle: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, showTitle: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.showTitle = showTitle
+            self.symbol = symbol
         }
     }
 }
@@ -53204,7 +53353,7 @@ struct UrlScheme: Hashable, Sendable {
 }
 
 /// The members of the core's `UtilityFilter`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `passes`.
+/// Core-only behavior, not emitted: `passes`, `expiry`.
 struct UtilityFilter: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -53247,21 +53396,21 @@ struct UtilityFilter: Hashable, Sendable {
         title: LocalizedStringResource("Quick Windows"),
         symbol: "timer"
     )
-    static let historyToday = UtilityFilter(
+    static let recentToday = UtilityFilter(
         tag: 5,
-        name: "history.today",
+        name: "recent.today",
         title: LocalizedStringResource("Today"),
         symbol: "calendar"
     )
-    static let historyPastWeek = UtilityFilter(
+    static let recentPastWeek = UtilityFilter(
         tag: 6,
-        name: "history.pastWeek",
+        name: "recent.pastWeek",
         title: LocalizedStringResource("Past Week"),
         symbol: "calendar.badge.clock"
     )
-    static let historyPastMonth = UtilityFilter(
+    static let recentPastMonth = UtilityFilter(
         tag: 7,
-        name: "history.pastMonth",
+        name: "recent.pastMonth",
         title: LocalizedStringResource("Past Month"),
         symbol: "calendar.badge.clock"
     )
@@ -53290,9 +53439,9 @@ struct UtilityFilter: Hashable, Sendable {
         archiveAutomatic,
         archiveSynced,
         archiveQuickWindow,
-        historyToday,
-        historyPastWeek,
-        historyPastMonth,
+        recentToday,
+        recentPastWeek,
+        recentPastMonth,
         downloadsInProgress,
         downloadsFinished,
         downloadsNeedsAttention
@@ -53458,6 +53607,7 @@ struct UtilitySurface: Hashable, Sendable {
     var clearActionTitle: LocalizedStringResource? { facts.clearActionTitle }
     var clearActionSymbol: String? { facts.clearActionSymbol }
     var clearsHistory: Bool { facts.clearsHistory }
+    var gathersLists: Bool { facts.gathersLists }
     private let facts: Facts
 
     private init(
@@ -53473,7 +53623,8 @@ struct UtilitySurface: Hashable, Sendable {
         filters: [UtilityFilter],
         clearActionTitle: LocalizedStringResource?,
         clearActionSymbol: String?,
-        clearsHistory: Bool
+        clearsHistory: Bool,
+        gathersLists: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -53488,7 +53639,8 @@ struct UtilitySurface: Hashable, Sendable {
             filters: filters,
             clearActionTitle: clearActionTitle,
             clearActionSymbol: clearActionSymbol,
-            clearsHistory: clearsHistory
+            clearsHistory: clearsHistory,
+            gathersLists: gathersLists
         )
     }
 
@@ -53511,7 +53663,8 @@ struct UtilitySurface: Hashable, Sendable {
         ],
         clearActionTitle: nil,
         clearActionSymbol: nil,
-        clearsHistory: false
+        clearsHistory: false,
+        gathersLists: false
     )
     static let history = UtilitySurface(
         tag: 1,
@@ -53525,13 +53678,14 @@ struct UtilitySurface: Hashable, Sendable {
         filterLabel: LocalizedStringResource("Filter History"),
         filters: [
             UtilityFilter.everything,
-            UtilityFilter.historyToday,
-            UtilityFilter.historyPastWeek,
-            UtilityFilter.historyPastMonth
+            UtilityFilter.recentToday,
+            UtilityFilter.recentPastWeek,
+            UtilityFilter.recentPastMonth
         ],
         clearActionTitle: LocalizedStringResource("Clear History"),
         clearActionSymbol: "trash",
-        clearsHistory: true
+        clearsHistory: true,
+        gathersLists: false
     )
     static let downloads = UtilitySurface(
         tag: 2,
@@ -53551,10 +53705,32 @@ struct UtilitySurface: Hashable, Sendable {
         ],
         clearActionTitle: nil,
         clearActionSymbol: nil,
-        clearsHistory: false
+        clearsHistory: false,
+        gathersLists: false
+    )
+    static let library = UtilitySurface(
+        tag: 3,
+        name: "library",
+        title: LocalizedStringResource("Library"),
+        symbol: "books.vertical",
+        searchPrompt: LocalizedStringResource("Search Library…"),
+        emptyTitle: LocalizedStringResource("Nothing Here Yet"),
+        emptyDescription: LocalizedStringResource("Pages you visit, tabs you close and files you download in this Space appear here."),
+        noResultsFormat: LocalizedStringResource("Nothing in this Space matches “%@”."),
+        filterLabel: LocalizedStringResource("Filter Library"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.recentToday,
+            UtilityFilter.recentPastWeek,
+            UtilityFilter.recentPastMonth
+        ],
+        clearActionTitle: LocalizedStringResource("Clear History"),
+        clearActionSymbol: "trash",
+        clearsHistory: true,
+        gathersLists: true
     )
 
-    static let all: [UtilitySurface] = [archive, history, downloads]
+    static let all: [UtilitySurface] = [archive, history, downloads, library]
 
     static func named(_ name: String?) -> UtilitySurface? {
         all.first { $0.name == name }
@@ -53581,6 +53757,7 @@ struct UtilitySurface: Hashable, Sendable {
         let clearActionTitle: LocalizedStringResource?
         let clearActionSymbol: String?
         let clearsHistory: Bool
+        let gathersLists: Bool
 
         init(
             name: String,
@@ -53594,7 +53771,8 @@ struct UtilitySurface: Hashable, Sendable {
             filters: [UtilityFilter],
             clearActionTitle: LocalizedStringResource?,
             clearActionSymbol: String?,
-            clearsHistory: Bool
+            clearsHistory: Bool,
+            gathersLists: Bool
         ) {
             self.name = name
             self.title = title
@@ -53608,6 +53786,7 @@ struct UtilitySurface: Hashable, Sendable {
             self.clearActionTitle = clearActionTitle
             self.clearActionSymbol = clearActionSymbol
             self.clearsHistory = clearsHistory
+            self.gathersLists = gathersLists
         }
     }
 }
@@ -53632,12 +53811,7 @@ struct UtilityTimeSection: Hashable, Sendable {
         title: LocalizedStringResource("Today"),
         titleFormat: nil
     )
-    static let daysAgo = UtilityTimeSection(
-        tag: 1,
-        name: "daysAgo",
-        title: nil,
-        titleFormat: LocalizedStringResource("%lld days ago")
-    )
+    static let daysAgo = UtilityTimeSection(tag: 1, name: "daysAgo", title: nil, titleFormat: nil)
     static let weeksAgo = UtilityTimeSection(
         tag: 2,
         name: "weeksAgo",
@@ -53645,8 +53819,20 @@ struct UtilityTimeSection: Hashable, Sendable {
         titleFormat: LocalizedStringResource("%lld weeks ago")
     )
     static let month = UtilityTimeSection(tag: 3, name: "month", title: nil, titleFormat: nil)
+    static let yesterday = UtilityTimeSection(
+        tag: 4,
+        name: "yesterday",
+        title: LocalizedStringResource("Yesterday"),
+        titleFormat: nil
+    )
+    static let lastWeek = UtilityTimeSection(
+        tag: 5,
+        name: "lastWeek",
+        title: LocalizedStringResource("Last Week"),
+        titleFormat: nil
+    )
 
-    static let all: [UtilityTimeSection] = [today, daysAgo, weeksAgo, month]
+    static let all: [UtilityTimeSection] = [today, daysAgo, weeksAgo, month, yesterday, lastWeek]
 
     static func named(_ name: String?) -> UtilityTimeSection? {
         all.first { $0.name == name }

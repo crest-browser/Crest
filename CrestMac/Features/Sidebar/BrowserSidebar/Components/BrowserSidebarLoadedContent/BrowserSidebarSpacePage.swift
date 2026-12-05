@@ -18,7 +18,7 @@ struct BrowserSidebarSpacePage: View {
     private let utilityPresentation: BrowserUtilityPresentationState
     private let utilityActions: BrowserUtilityListActions
     private let utilitySearchText: Binding<String>
-    private let utilityFilter: Binding<BrowserUtilityListFilter>
+    private let utilityFilter: Binding<UtilityFilter>
     private let downloadCenter: BrowserDownloadCenter
     private let dismissUtilityOnBlankSpace: () -> Void
     private let confirmClearHistory: (SpaceModel) -> Void

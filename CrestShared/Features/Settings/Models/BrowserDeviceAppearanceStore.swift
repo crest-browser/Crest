@@ -322,6 +322,11 @@ final class BrowserDeviceAppearanceStore {
     var spaceManagerOpenLength: Double {
         didSet { saveSoon() }
     }
+    /// How the Library lays out what it lists, in rows or tiles, on every
+    /// Space and window.
+    var libraryLayout: LibraryLayout {
+        didSet { saveSoon() }
+    }
     /// Whether a narrow window may float its sidebar over the page instead of
     /// keeping the full-screen tab viewer. Off unless the person allows it;
     /// only iPhone and iPad offer it.
@@ -513,6 +518,7 @@ final class BrowserDeviceAppearanceStore {
             defaults.object(forKey: Self.peekOpenDurationKey) as? Double ?? BrowserLookAndFeelDefaults.peekOpenDuration
         // Never kept anywhere but the core, which brings in the person's choice.
         spaceManagerOpenLength = AppearanceNumber.spaceManagerOpenLength.standard
+        libraryLayout = DeviceAppearance.default.libraryLayout
         if defaults.object(forKey: Self.cornerRadiusKey) != nil {
             cornerRadius = defaults.double(forKey: Self.cornerRadiusKey)
         } else {
@@ -700,6 +706,7 @@ final class BrowserDeviceAppearanceStore {
         seed.peekSize = peekSize
         seed.peekOpenLength = peekOpenDuration
         seed.spaceManagerOpenLength = spaceManagerOpenLength
+        seed.libraryLayout = libraryLayout
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -772,6 +779,7 @@ final class BrowserDeviceAppearanceStore {
         update(\.peekSize, appearance.peekSize)
         update(\.peekOpenDuration, appearance.peekOpenLength)
         update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
+        update(\.libraryLayout, appearance.libraryLayout)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -866,6 +874,7 @@ final class BrowserDeviceAppearanceStore {
         append(\.addressBarPlacement) { ChooseAddressBarPlacement(placement: $0) }
         append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
         append(\.pinLayout) { ChoosePinLayout(layout: $0) }
+        append(\.libraryLayout) { ChooseLibraryLayout(layout: $0) }
         append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
         append(\.spaceIcons) { display in
             if let display { return ChooseSpaceIconDisplay(display: display) }

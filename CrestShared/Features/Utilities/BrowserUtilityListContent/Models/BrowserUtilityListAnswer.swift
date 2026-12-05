@@ -1,0 +1,63 @@
+import Foundation
+
+/// What a utility list shows once the core has answered for it: its
+/// sections, or why it is empty, and when time alone changes it.
+struct BrowserUtilityListAnswer: Sendable {
+    // MARK: - Variables
+
+    let sections: [BrowserUtilityListSection]
+    /// Why the list is empty, when it lists nothing.
+    let empty: UtilityListEmpty?
+    /// The next moment the list changes with time alone, such as at
+    /// midnight, when its headings move a day.
+    let refreshesAt: Date?
+
+    // MARK: - Initializers
+
+    /// The answer the core gave.
+    init(_ answer: UtilityListAnswer) {
+        switch answer {
+        case .utilityListEmpty(let empty):
+            sections = []
+            self.empty = empty
+            refreshesAt = empty.refreshesAt
+        case .utilityListSections(let listed):
+            sections = listed.sections.map(BrowserUtilityListSection.init)
+            empty = nil
+            refreshesAt = listed.refreshesAt
+        }
+    }
+
+    /// The list of a Space whose contents are withheld, which says only what
+    /// `surface` lists.
+    private init(withholding surface: BrowserUtilitySurface) {
+        sections = []
+        empty = UtilityListEmpty(
+            surface: surface.core, filter: .everything, refreshesAt: nil, symbol: surface.systemImage,
+            title: String(localized: surface.core.emptyTitle),
+            description: String(localized: surface.core.emptyDescription))
+        refreshesAt = nil
+    }
+
+    // MARK: - Actions - Loading
+
+    /// Asks `core` what `request` lists in workspace `workspaceID`, against
+    /// the person's calendar now. The core answers from any thread and holds
+    /// its lock only while it reads the Space, so a list asks from a
+    /// background task and never holds up the main thread.
+    static func load(
+        _ request: BrowserUtilityListRequest, workspaceID: UUID, from core: CrestCore
+    ) -> BrowserUtilityListAnswer {
+        guard request.isUnlocked else { return BrowserUtilityListAnswer(withholding: request.surface) }
+        let now = Date()
+        let calendar = Calendar.autoupdatingCurrent
+        let query = UtilityList(
+            workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface.core,
+            filter: request.filter, searchText: request.searchText, now: now,
+            localMidnight: calendar.startOfDay(for: now),
+            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60)
+        // A Space the workspace no longer holds lists nothing.
+        guard let answer = try? core.query(query) else { return BrowserUtilityListAnswer(withholding: request.surface) }
+        return BrowserUtilityListAnswer(answer)
+    }
+}
