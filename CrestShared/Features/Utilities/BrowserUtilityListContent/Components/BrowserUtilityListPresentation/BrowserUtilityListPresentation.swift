@@ -10,9 +10,13 @@ struct BrowserUtilityListPresentation: View {
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
     var layout: BrowserUtilityListLayout = .list
+    /// Whether the rows of the view shown are still being prepared. Another
+    /// view's rows never stand in for them: the shell covers the list until
+    /// they arrive.
+    var isLoading = false
 
     var body: some View {
-        if let presentationRequest {
+        if let presentationRequest, !isLoading {
             if visibleSections.isEmpty {
                 BrowserUtilityListEmptyState(
                     surface: surface,
@@ -27,6 +31,10 @@ struct BrowserUtilityListPresentation: View {
                     actions: actions,
                     dismissOnBlankSpace: dismissOnBlankSpace
                 )
+                // Each view draws a list of its own rather than reshaping
+                // another's row by row, which costs the main thread a turn
+                // for every row of a long history.
+                .id(presentationRequest.surface)
             } else {
                 BrowserUtilityListSectionList(
                     sections: visibleSections,
@@ -34,6 +42,7 @@ struct BrowserUtilityListPresentation: View {
                     actions: actions,
                     dismissOnBlankSpace: dismissOnBlankSpace
                 )
+                .id(presentationRequest.surface)
             }
         } else {
             BrowserUtilityListBlankState(dismiss: dismissOnBlankSpace)

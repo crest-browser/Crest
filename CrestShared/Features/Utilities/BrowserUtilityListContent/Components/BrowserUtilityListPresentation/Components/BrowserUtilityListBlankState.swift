@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// What a utility list shows while its rows are being prepared: nothing,
-/// unless preparing takes long enough to notice, and then a small spinner.
+/// unless preparing takes long enough to notice, and then a small spinner,
+/// where the shell lays no loading cover of its own over the list.
 struct BrowserUtilityListBlankState: View {
     // MARK: - Static Variables
 
@@ -13,6 +14,7 @@ struct BrowserUtilityListBlankState: View {
 
     let dismiss: (() -> Void)?
 
+    @Environment(\.browserUtilityListLoadingIsCovered) private var loadingIsCovered
     @State private var showsProgress = false
 
     var body: some View {
@@ -24,7 +26,7 @@ struct BrowserUtilityListBlankState: View {
                 }
                 .accessibilityHidden(true)
 
-            if showsProgress {
+            if showsProgress, !loadingIsCovered {
                 ProgressView("Loading…")
                     .controlSize(.small)
                     .transition(.opacity)

@@ -1,6 +1,24 @@
 import Foundation
 import SwiftUI
 
+// MARK: - Types
+
+/// Whether a Library list waits for the rows of the view it shows, for the
+/// shell to cover it while they are prepared.
+struct BrowserUtilityListLoadingKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the shell covers a Library list while its rows are prepared,
+    /// so the list shows no progress of its own beneath the cover.
+    @Entry var browserUtilityListLoadingIsCovered = false
+}
+
 struct BrowserUtilityListContent: View {
     let surface: BrowserUtilitySurface
     let space: SpaceModel
@@ -21,21 +39,28 @@ struct BrowserUtilityListContent: View {
     @State private var sections: [BrowserUtilityListSection] = []
 
     var body: some View {
+        // Built once per update: a Space group's history is merged to build
+        // it.
+        let request = request
+        let presentationRequest = presentationRequest(for: request)
+        let isLoading = presentationRequest?.surface != request.surface
         BrowserUtilityListPresentation(
             surface: surface,
             searchText: searchText,
             filter: filter,
-            presentationRequest: preparedPresentationRequest,
+            presentationRequest: presentationRequest,
             sections: sections,
             downloads: isLocked ? [] : downloads,
             actions: actions,
             dismissOnBlankSpace: dismissOnBlankSpace,
-            layout: layout
+            layout: layout,
+            isLoading: isLoading
         )
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
-        .onAppear(perform: prepareSmallListAtOnce)
-        .onChange(of: request.surface) { prepareSmallListAtOnce() }
+        .preference(key: BrowserUtilityListLoadingKey.self, value: isLoading)
+        .onAppear { prepareSmallListAtOnce(request) }
+        .onChange(of: request.surface) { prepareSmallListAtOnce(request) }
         .task(id: request) {
             await refreshSections(for: request)
         }
@@ -52,7 +77,10 @@ struct BrowserUtilityListContent: View {
         )
     }
 
-    private var preparedPresentationRequest: BrowserUtilityListRequest? {
+    /// The request whose rows stand for `request`'s: an earlier search of
+    /// the same Space's list may stand in while its own rows are prepared.
+    /// Another view's rows never show; the list waits under the cover.
+    private func presentationRequest(for request: BrowserUtilityListRequest) -> BrowserUtilityListRequest? {
         guard let preparedRequest,
             preparedRequest.hasSamePresentationOwnership(as: request)
         else { return nil }
@@ -61,9 +89,8 @@ struct BrowserUtilityListContent: View {
 
     /// Prepares a list small enough to sort in the same frame before it
     /// draws, so it arrives with its rows rather than empty. Longer lists
-    /// prepare off the main thread.
-    private func prepareSmallListAtOnce() {
-        let request = request
+    /// prepare off the main thread, under the loading cover.
+    private func prepareSmallListAtOnce(_ request: BrowserUtilityListRequest) {
         guard request.itemCount <= BrowserUtilityListPreparation.immediateItemLimit else { return }
         sections = BrowserUtilityListPreparation.sections(
             for: request, now: preparationClock.currentDate(), calendar: preparationCalendar)
@@ -74,14 +101,7 @@ struct BrowserUtilityListContent: View {
     private func refreshSections(for request: BrowserUtilityListRequest) async {
         while !Task.isCancelled {
             let now = preparationClock.currentDate()
-            await prepareSections(for: request, now: now)
-            guard preparationClock.refreshesOverTime,
-                !Task.isCancelled,
-                let deadline = BrowserUtilityListPreparation.nextRefreshDate(
-                    for: request,
-                    now: now,
-                    calendar: preparationCalendar
-                )
+            guard let deadline = await prepareSections(for: request, now: now), !Task.isCancelled
             else { return }
 
             let delay = max(deadline.timeIntervalSinceNow, 0.1)
@@ -93,40 +113,45 @@ struct BrowserUtilityListContent: View {
         }
     }
 
+    /// Prepares `request`'s rows off the main thread and shows them, and
+    /// answers when they next change with the time alone, or nil where they
+    /// never do.
     @MainActor
     private func prepareSections(
         for request: BrowserUtilityListRequest,
         now: Date
-    ) async {
+    ) async -> Date? {
         if let preparedRequest,
             preparedRequest.searchText != request.searchText
         {
             try? await Task.sleep(
                 for: BrowserUtilityListPreparation.searchDebounce
             )
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
         }
         let calendar = preparationCalendar
+        let refreshesOverTime = preparationClock.refreshesOverTime
         let preparation = Task.detached(priority: .userInitiated) {
-            BrowserUtilityListPreparation.sections(
-                for: request,
-                now: now,
-                calendar: calendar
-            )
+            let sections = BrowserUtilityListPreparation.sections(for: request, now: now, calendar: calendar)
+            let deadline =
+                refreshesOverTime
+                ? BrowserUtilityListPreparation.nextRefreshDate(for: request, now: now, calendar: calendar) : nil
+            return (sections: sections, deadline: deadline)
         }
-        let preparedSections = await withTaskCancellationHandler {
+        let prepared = await withTaskCancellationHandler {
             await preparation.value
         } onCancel: {
             preparation.cancel()
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
 
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            sections = preparedSections
+            sections = prepared.sections
             preparedRequest = request
         }
+        return prepared.deadline
     }
 
 }

@@ -17,6 +17,12 @@
       "category": "fixed",
       "message": "History, Archive and Downloads list everything older than six weeks under one heading per month, and the Library no longer crashes when you close tabs while it’s open.",
       "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "library-views-switch-at-once",
+      "category": "fixed",
+      "message": "Switching between the Library’s views no longer stalls with a long history. A shimmer runs down the list while it loads.",
+      "platforms": ["mac"]
     }
   ]
 }

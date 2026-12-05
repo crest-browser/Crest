@@ -69,6 +69,10 @@ struct SpaceSidebarUtilityContent: View {
                 favicons: favicons,
                 layout: layout
             )
+            .environment(\.browserUtilityListLoadingIsCovered, true)
+            .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
+                SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
