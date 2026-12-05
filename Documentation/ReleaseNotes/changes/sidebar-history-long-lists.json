@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-history-long-lists",
+      "category": "fixed",
+      "message": "Switching to or from History in the sidebar stays responsive with thousands of visits.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}
