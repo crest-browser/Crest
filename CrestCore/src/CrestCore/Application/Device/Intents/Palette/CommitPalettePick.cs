@@ -72,7 +72,8 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
             return;
         }
         if (app.Pages.PageShowing(workspaceId, Origin.WindowId, tabId) is { } shown) {
-            // A window may keep a blank page behind a Start Page, as iOS does; its field loads there.
+            // A window may keep a page behind a Start Page, as iOS always does and the Mac does once it presents
+            // the Start Page's card, as after closing a tab; its field loads there.
             if (!Origin.Surface.RequiresStartPage || shown.WindowId != Origin.WindowId || shown.SpaceId != Origin.SpaceId)
                 throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
             LoadInPage(shown, target, context);

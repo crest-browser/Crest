@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "The Start Page opens what you type again when you press Return or tap a result on iPhone and iPad.",
       "platforms": ["ios"]
+    },
+    {
+      "id": "mac-start-page-after-closed-tab-opens-typed-address",
+      "category": "fixed",
+      "message": "A Start Page that shows after you close a tab opens what you type again when you press Return or click a result.",
+      "platforms": ["mac"]
     }
   ]
 }
