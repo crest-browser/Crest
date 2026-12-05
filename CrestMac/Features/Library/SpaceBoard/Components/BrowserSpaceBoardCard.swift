@@ -73,8 +73,9 @@ struct BrowserSpaceBoardCard: View {
 
     var body: some View {
         let isLocked = context.spaceAccess.isLocked(space)
+        let sidebar = self.sidebar
         BrowserSidebarSpacePage(
-            space: space, isSelected: true, context: context.sidebar, pages: context.pages,
+            space: space, isSelected: true, context: sidebar, pages: context.pages,
             openNewTab: { [actions = context.actions, id = space.id] in actions.openNewTab(in: id) },
             commandSurfaceNamespace: context.commandSurfaceNamespace,
             tabPromotionNamespace: context.tabPromotionNamespace
@@ -100,9 +101,21 @@ struct BrowserSpaceBoardCard: View {
             }
         )
         .environment(\.sidebarSpaceActsAsShown, true)
-        .environment(\.browserInteractionCapabilities, context.sidebar.capabilities)
+        .environment(\.browserInteractionCapabilities, sidebar.capabilities)
         .environment(context.sidebar.sidebarInteraction)
         .modifier(BrowserSpaceBoardWindowScheme())
+    }
+
+    // MARK: - Actions - Sidebar
+
+    /// What the card's page of the sidebar reads: the board's, except that
+    /// only the card of the Space the window shows picks several rows at
+    /// once, since the window's selection and the batch actions on it belong
+    /// to that Space. A modifier-click on another card opens its row.
+    private var sidebar: BrowserSidebarContext {
+        var sidebar = context.sidebar
+        sidebar.capabilities.supportsMultiSelection = space.id == sidebar.browser.selectedSpaceID
+        return sidebar
     }
 
     // MARK: - Actions - Foot

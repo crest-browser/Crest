@@ -40,10 +40,19 @@ struct BrowserDownloadThumbnail: View {
         let showsContents: Bool
     }
 
+    /// The finished file as it stands at its destination: where, and when
+    /// its contents last changed, so a file edited or replaced in place is
+    /// drawn anew.
+    private struct File: Hashable {
+        let url: URL
+        let modified: Date?
+    }
+
     // MARK: - Static Variables
 
-    /// The pictures already drawn, by file, size and scale, so a list shown
-    /// again shows them at once rather than drawing them anew.
+    /// The pictures already drawn, by file and its last change, size and
+    /// scale, so a list shown again shows them at once rather than drawing
+    /// them anew.
     @MainActor private static var drawn: [String: Picture] = [:]
     private static let drawnLimit = 200
 
@@ -59,7 +68,7 @@ struct BrowserDownloadThumbnail: View {
         content
             .frame(width: style.frame?.width, height: style.frame?.height)
             .frame(maxWidth: style.frame == nil ? .infinity : nil, maxHeight: style.frame == nil ? .infinity : nil)
-            .task(id: fileURL) {
+            .task(id: file) {
                 await draw()
             }
     }
@@ -68,7 +77,7 @@ struct BrowserDownloadThumbnail: View {
 
     @ViewBuilder
     private var content: some View {
-        let picture = picture ?? fileURL.flatMap { Self.drawn[drawnKey(for: $0)] }
+        let picture = picture ?? file.flatMap { Self.drawn[drawnKey(for: $0)] }
         if let picture, picture.showsContents {
             let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
             Image(decorative: picture.image, scale: displayScale)
@@ -100,31 +109,32 @@ struct BrowserDownloadThumbnail: View {
     }
 
     /// The finished file, where it still stands at its destination.
-    private var fileURL: URL? {
+    private var file: File? {
         guard download.phase.isComplete,
             let destinationURL = download.destinationURL,
             destinationURL.isFileURL,
-            FileManager.default.fileExists(atPath: destinationURL.path)
+            let attributes = try? FileManager.default.attributesOfItem(atPath: destinationURL.path)
         else { return nil }
-        return destinationURL
+        return File(url: destinationURL, modified: attributes[.modificationDate] as? Date)
     }
 
-    private func drawnKey(for fileURL: URL) -> String {
-        "\(fileURL.path)|\(style.requestSize.width)x\(style.requestSize.height)@\(displayScale)"
+    private func drawnKey(for file: File) -> String {
+        let modified = file.modified?.timeIntervalSinceReferenceDate ?? 0
+        return "\(file.url.path)|\(modified)|\(style.requestSize.width)x\(style.requestSize.height)@\(displayScale)"
     }
 
     private func draw() async {
-        guard let fileURL else {
+        guard let file else {
             picture = nil
             return
         }
-        let key = drawnKey(for: fileURL)
+        let key = drawnKey(for: file)
         if let drawn = Self.drawn[key] {
             picture = drawn
             return
         }
         let request = QLThumbnailGenerator.Request(
-            fileAt: fileURL, size: style.requestSize, scale: displayScale, representationTypes: .all)
+            fileAt: file.url, size: style.requestSize, scale: displayScale, representationTypes: .all)
         guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request),
             !Task.isCancelled
         else { return }

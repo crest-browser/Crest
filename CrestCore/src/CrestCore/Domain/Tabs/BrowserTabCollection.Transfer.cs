@@ -122,9 +122,10 @@ public sealed partial class BrowserTabCollection {
     /// Moves `selection`, resolved here, into `destination`, another Space's
     /// organization, and files it there into `folder` or the top level of
     /// `placement`'s section, before the tab `before` or the folder
-    /// `beforeFolder`, or at the list's end, in the order the sidebar lists
-    /// it: a picked folder moves whole as `TransferFolderTo` moves it, and a
-    /// picked tab alone, leaving its split. Answers the tab the window shows
+    /// `beforeFolder`, or at the list's end, in the order this Space's sidebar
+    /// lists it, which the destination keeps however its sections first take
+    /// the moved rows: a picked folder moves whole as `TransferFolderTo` moves
+    /// it, and a picked tab alone, leaving its split. Answers the tab the window shows
     /// here next, `fallback` in place of `shown` when it moved. Refused with
     /// `CannotMoveSplitAcrossSpaces` for a split member picked with anything
     /// else, and as `TransferTo`, `TransferFolderTo` and `FileSelected` refuse.
@@ -136,20 +137,24 @@ public sealed partial class BrowserTabCollection {
         if (selection.Roots.Count > 1
             && selection.Roots.FirstOrDefault(root => !root.IsFolder && Tab(root.Id).SplitGroupId is not null) is { } member)
             throw new Rejected(new CannotMoveSplitAcrossSpaces(member.Id));
-        List<Guid> tabIds = [], folderIds = [], memberIds = [];
+        List<Guid> tabIds = [], folderIds = [], memberIds = [], order = [];
         foreach (var root in selection.Roots) {
             if (root.IsFolder) {
                 (shown, var moved, var made) = TransferFolderTo(destination, root.Id, shown, fallback, ids, now);
                 folderIds.Add(made);
                 memberIds.AddRange(moved);
+                order.Add(made);
             } else {
                 shown = TransferTo(destination, root.Id, shown, fallback, placement, null, null, afterSelection: false, null, now);
                 tabIds.Add(root.Id);
                 memberIds.Add(root.Id);
+                order.Add(root.Id);
             }
         }
-        destination.FileSelected(destination.Select(new TabSelection(tabIds, folderIds, memberIds)), placement, folder, before,
-            beforeFolder, leavesSplits: true, now);
+        // A moved folder first lands in its own section and a moved tab in
+        // `placement`'s, so the destination's sidebar order is not the picks'.
+        destination.FileSelected(destination.Select(new TabSelection(tabIds, folderIds, memberIds), order), placement, folder,
+            before, beforeFolder, leavesSplits: true, now);
         return shown;
     }
 

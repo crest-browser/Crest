@@ -18,8 +18,9 @@ struct BrowserSidebarContext {
     let pageAccess: BrowserSidebarPageAccess
     let spaceAccess: BrowserSpaceAccessController
 
-    /// What the hosting shell can do, resolved once by the host.
-    let capabilities: BrowserInteractionCapabilities
+    /// What the hosting shell can do, resolved once by the host, and
+    /// narrowed by a view that draws one Space's page apart.
+    var capabilities: BrowserInteractionCapabilities
 
     /// The Spaces the sidebar may show, with the ones being deleted left out.
     let availableSpaces: [SpaceModel]

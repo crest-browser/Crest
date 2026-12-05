@@ -10,6 +10,8 @@ struct BrowserSettingsSidebar: View {
     @State private var isHoveringSpaces = false
     @Bindable var tabState: BrowserSettingsTabState
     let browser: BrowserStore
+    /// The window Settings shows in, whose Space manager the Spaces row opens.
+    let window: BrowserStore
     let openSpace: BrowserSettingsOpenSpaceAction
 
     private var navigation: BrowserSettingsNavigationState { tabState.navigation }
@@ -76,7 +78,7 @@ struct BrowserSettingsSidebar: View {
         if navigation.query.isEmpty || title.localizedStandardContains(navigation.query) {
             Section {
                 Button {
-                    browser.presentSpaceManager(true)
+                    window.presentSpaceManager(true)
                 } label: {
                     HStack(spacing: BrowserSettingsSidebarMetrics.spaceRowSpacing) {
                         Label {
