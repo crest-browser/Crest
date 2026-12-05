@@ -3,6 +3,7 @@
 
     import { type PageState, type SpaceState } from "@crest/contracts";
 
+    import SpaceBoard from "../library/SpaceBoard/SpaceBoard.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
@@ -122,6 +123,8 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:space-board-presented={model.spaceBoard.isPresented}
+        class:space-board-covered={model.spaceBoard.hidesWindow}
         data-native-material={layout.material.isNative}
         style:--window-material-light={layout.material.lightFill}
         style:--window-material-dark={layout.material.darkFill}
@@ -205,7 +208,7 @@
                 {#snippet overlay()}
                     {#if live}
                         <div class="page-row-overlay">
-                            {#if windowSidebar.dialog}
+                            {#if windowSidebar.dialog && !model.spaceBoard.isPresented}
                                 <SidebarDialogLayer
                                     {session}
                                     dialog={windowSidebar.dialog}
@@ -213,8 +216,11 @@
                                 />
                             {/if}
                             <ArtworkCreditsSheet questions={spaceQuestions} />
-                            <QuestionSheets questions={windowQuestions} />
-                            <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
+                            <!-- While the Space manager stands over the window, its questions and notices show over it. -->
+                            {#if !model.spaceBoard.isPresented}
+                                <QuestionSheets questions={windowQuestions} />
+                                <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
+                            {/if}
                         </div>
                     {/if}
                 {/snippet}
@@ -368,6 +374,11 @@
                     </div>
                 {/if}
             </TitleBar>
+        {/if}
+        <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
+         Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->
+        {#if model.spaceBoard.keepsBoard}
+            <SpaceBoard {host} />
         {/if}
         <FullscreenDisclosure fullscreen={layout.fullscreen} />
     </div>

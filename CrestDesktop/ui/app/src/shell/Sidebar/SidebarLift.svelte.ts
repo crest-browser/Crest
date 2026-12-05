@@ -178,6 +178,11 @@ export class SidebarLift {
         return performance.now() < this.quietUntil;
     }
 
+    /** The Space the press under way began in, which a gap naming no Space lies in, or null between presses. */
+    public get liftedSpaceId(): string | null {
+        return this.pressScope?.spaceId ?? null;
+    }
+
     /** The mounted Space page whose rows this lift can move, or on the Space manager's board every card's. */
     private get shownPage(): Element | null {
         const { sidebar } = this.scope;
