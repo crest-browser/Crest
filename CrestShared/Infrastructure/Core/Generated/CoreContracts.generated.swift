@@ -9722,6 +9722,7 @@ struct PageOffered: EngineEvent, Equatable, Sendable {
     let spaceID: UUID?
     let url: String
     let foreground: Bool
+    let placesAsNewTab: Bool
 }
 
 struct PageOpened: CoreChange, Equatable, Sendable {
