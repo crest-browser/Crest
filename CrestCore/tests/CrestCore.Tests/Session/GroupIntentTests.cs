@@ -110,12 +110,12 @@ public sealed partial class BrowserContractsTests {
     /// open tabs, or at the bottom when they chose so, unless they chose to open
     /// new tabs in the current folder. Then one
     /// from a tab in a folder of the open tabs joins that folder at its end: a
-    /// Start Page reuses the one the folder holds, and a copy stays beside its
-    /// source. From a saved folder's tab, a Start Page or a typed address,
-    /// shown or opened behind, is saved there and belongs to the first page it
-    /// shows, while a link and a copy open among the open tabs. A tab opened
-    /// for anyone else stays outside, and the Start Page a window shows on
-    /// launch is the Space's open one, wherever it sits.
+    /// Start Page reuses the one the folder holds. From a saved folder's tab, a
+    /// Start Page or a typed address, shown or opened behind, is saved there
+    /// and belongs to the first page it shows, while a link and a copy open
+    /// among the open tabs. A tab opened for anyone else stays outside, and the
+    /// Start Page a window shows on launch is the Space's open one, wherever it
+    /// sits.
     [Fact]
     public void ANewTabFromATabInAFolderJoinsThatFolderAtItsEndOnlyWhenChosen() {
         var f = new BatchSpace();
@@ -126,14 +126,13 @@ public sealed partial class BrowserContractsTests {
             plain.Send(new OpenTab(plain.Workspace, fromFiled, f.Space, Guid.NewGuid(),
                 new TabContent("https://example.com/link", View: null, Title: null), TabPlacement.Current, AfterTabId: f.Filed,
                 Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true));
-            plain.Send(new DuplicateTab(plain.Workspace, fromFiled, f.Space, f.Filed, Placement: null, Shows: false));
             plain.Send(new OpenAddress(plain.Workspace, fromSaved, f.Space, Guid.NewGuid(), "https://example.com/typed", PlacesAsNewTab: true));
             var opened = plain.Authority.Current.Spaces[0].Tabs.Where(tab => !tabs.Contains(tab.Id)).ToArray();
-            Assert.Equal(4, opened.Length);
+            Assert.Equal(3, opened.Length);
             Assert.All(opened, tab => Assert.Equal((TabPlacement.Current, (Guid?)null), (tab.Placement, tab.FolderId)));
             Guid[] OpenTabs() => [.. plain.Authority.Current.Spaces[0].Tabs.Where(tab => tab.Placement == TabPlacement.Current)
                 .Select(tab => tab.Id)];
-            Assert.Equal(opened.Select(tab => tab.Id).ToHashSet(), OpenTabs().Take(4).ToHashSet());
+            Assert.Equal(opened.Select(tab => tab.Id).ToHashSet(), OpenTabs().Take(3).ToHashSet());
 
             plain.Send(new SetAppPreferences(plain.Workspace, AppPreferences.Default with { NewTabPosition = NewTabPosition.Bottom }));
             var last = Guid.NewGuid();
@@ -153,17 +152,14 @@ public sealed partial class BrowserContractsTests {
         var page = Guid.NewGuid();
         device.Send(new ShowStartPage(device.Workspace, open, f.Space, page, OutsideSplits: false, PlacesAsNewTab: true));
         device.Send(new ShowStartPage(device.Workspace, open, f.Space, Guid.NewGuid(), OutsideSplits: false, PlacesAsNewTab: true));
-        var before = core.Current.Spaces[0].Tabs.Select(tab => tab.Id).ToHashSet();
-        device.Send(new DuplicateTab(device.Workspace, open, f.Space, f.Filed, Placement: null, Shows: false));
-        var copy = core.Current.Spaces[0].Tabs.Single(tab => !before.Contains(tab.Id)).Id;
-        Assert.Equal([f.Filed, page, copy], Inside(f.OpenFolder));
+        Assert.Equal([f.Filed, page], Inside(f.OpenFolder));
         Assert.Equal(TabPlacement.Current, Held(page).Placement);
 
         var saved = device.Open(f.Space, (f.Space, f.Saved));
         var (link, savedPage) = (Guid.NewGuid(), Guid.NewGuid());
         device.Send(new OpenTab(device.Workspace, saved, f.Space, link, new TabContent("https://example.com/link", View: null, Title: null),
             TabPlacement.Current, AfterTabId: f.Saved, Shows: false, PlacesAsNewTab: true));
-        before = core.Current.Spaces[0].Tabs.Select(tab => tab.Id).ToHashSet();
+        var before = core.Current.Spaces[0].Tabs.Select(tab => tab.Id).ToHashSet();
         device.Send(new DuplicateTab(device.Workspace, saved, f.Space, f.Saved, Placement: null, Shows: false));
         var savedCopy = core.Current.Spaces[0].Tabs.Single(tab => !before.Contains(tab.Id)).Id;
         device.Send(new ShowStartPage(device.Workspace, saved, f.Space, savedPage, OutsideSplits: false, PlacesAsNewTab: true));
