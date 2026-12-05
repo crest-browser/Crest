@@ -1,8 +1,9 @@
-#!/bin/zsh
+#!/usr/bin/env bash
+#MISE description="macOS: report unused Swift code with Periphery"
 set -euo pipefail
+[[ $OSTYPE == darwin* ]] || { echo "audit:periphery needs macOS and Xcode." >&2; exit 1; }
 
-script_repository_root="${0:A:h:h}"
-repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$script_repository_root}"
+repository_root="${CREST_PERIPHERY_REPOSITORY_ROOT:-$(cd "$(dirname "$0")/../../../.." && pwd)}"
 periphery="${CREST_PERIPHERY:-}"
 
 if [[ -z "$periphery" ]]; then
@@ -10,24 +11,23 @@ if [[ -z "$periphery" ]]; then
 fi
 
 if [[ -z "$periphery" || ! -x "$periphery" ]]; then
-  print -u2 "Periphery is not installed. Install it with:"
-  print -u2 "  brew install periphery"
-  print -u2 "This audit produces evidence for review; it never authorizes automatic deletion."
+  echo "Periphery is not installed. Install it with:" >&2
+  echo "  brew install periphery" >&2
+  echo "This audit produces evidence for review; it never authorizes automatic deletion." >&2
   exit 69
 fi
 
 project="$repository_root/Crest.xcodeproj"
 [[ -d "$project" ]] \
-  || { print -u2 "error: Crest.xcodeproj is missing; run XcodeGen first."; exit 2; }
+  || { echo "error: Crest.xcodeproj is missing; run mise run bootstrap first." >&2; exit 2; }
 
-print "Periphery findings are evidence, not deletion instructions."
-print "Confirm references, builds, and tests before removing declarations; dynamic WebKit and AppKit entry points need manual review."
-print "Periphery builds into its own cache under ~/Library/Caches; remove it when the audit is done."
+echo "Periphery findings are evidence, not deletion instructions."
+echo "Confirm references, builds, and tests before removing declarations; dynamic WebKit and AppKit entry points need manual review."
+echo "Periphery builds into its own cache under ~/Library/Caches; remove it when the audit is done."
 
-# The Chromium product's callers count as uses only when its scheme is scanned
-# too; the Crest scheme alone builds the WebKit app.
-typeset -a schemes=(Crest CrestChromiumUIProduct CrestMobile)
-typeset -a configurations=(Debug Release)
+# ADR 0001: Chromium product callers count only if its scheme is scanned
+schemes=(Crest CrestChromiumUIProduct CrestMobile)
+configurations=(Debug Release)
 
 for scheme in "${schemes[@]}"; do
   if [[ "$scheme" == "CrestMobile" ]]; then
@@ -37,7 +37,7 @@ for scheme in "${schemes[@]}"; do
   fi
 
   for configuration in "${configurations[@]}"; do
-    print "Auditing $scheme ($configuration)..."
+    echo "Auditing $scheme ($configuration)..."
     "$periphery" scan \
       --project "$project" \
       --schemes "$scheme" \
@@ -50,4 +50,4 @@ for scheme in "${schemes[@]}"; do
   done
 done
 
-print "Completed the Crest Periphery evidence matrix."
+echo "Completed the Crest Periphery evidence matrix."

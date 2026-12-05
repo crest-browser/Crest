@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build the native core for an Xcode target, reusing that build's derived data."""
+#MISE description="Xcode: build the native core for the target being built"
+#MISE hide=true
+#MISE raw_args=true
 
 import fcntl
 import hashlib
@@ -9,13 +11,39 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import content_filter  # noqa: E402
 import mac_core  # noqa: E402
 
 
+REPOSITORY = Path(__file__).resolve().parents[4]
+GENERATED_CODEC = "CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs"
+CATALOG = "CrestShared/Resources/Localizable.xcstrings"
+
+
+def architectures_of(library: Path) -> set:
+    return set(subprocess.check_output(["lipo", "-archs", str(library)], text=True).split())
+
+
+def dotnet_environment():
+    # ADR 0001: MSBuild imports env vars; Xcode's TARGETNAME renames assemblies
+    inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
+                 "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
+    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
+    environment = {k: v for k, v in os.environ.items()
+                   if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
+    # ADR 0001: MSBuild runs the content filter fetch with this Python
+    environment["CrestPython"] = sys.executable
+    return environment
+
+
+def source_files(core: Path):
+    return [p for folder in ("src", "tools") for p in (core / folder).rglob("*") if p.is_file()
+            and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
+
+
 def main():
-    repo = Path(__file__).resolve().parents[2]
+    repo = REPOSITORY
     platform = os.environ["PLATFORM_NAME"]
     architectures = tuple(os.environ.get("ARCHS", "arm64").split())
     # The Mac builds each architecture its build asks for; iOS builds arm64.
@@ -33,35 +61,30 @@ def main():
     if output != default.resolve():
         if not product.is_file():
             raise RuntimeError(f"Explicit {key} has no core library: {product}")
-        if platform == "macosx" and not set(architectures) <= mac_core.architectures_of(product):
+        if platform == "macosx" and not set(architectures) <= architectures_of(product):
             raise RuntimeError(f"Explicit {key} lacks {' '.join(architectures)}: {product}")
         print(f"Using explicitly supplied core: {product}")
         return
-    dotnet = mac_core.dotnet_path()
+    dotnet = shutil.which("dotnet")
     if not dotnet:
-        raise RuntimeError("Install the SDK in CrestCore/global.json, or run Scripts/control-plane/install-dotnet.sh")
+        raise RuntimeError("No .NET SDK: run `mise trust` and `mise install` in the repository")
     core = repo / "CrestCore"
-    # MSBuild imports environment names case-insensitively as project properties.
-    # Xcode's TARGETNAME otherwise renames every referenced assembly to Crest.
-    inherited = {"PATH", "HOME", "TMPDIR", "USER", "LOGNAME", "SHELL", "LANG", "DEVELOPER_DIR",
-                 "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
-    # The content filter's own settings, and where Rust lives, reach its fetch.
-    inherited |= {"CREST_CONTENT_FILTER_FROM_SOURCE", "CREST_CONTENT_FILTER_REPOSITORY", "CARGO_HOME", "RUSTUP_HOME"}
-    environment = {k: v for k, v in os.environ.items()
-                   if k in inherited or k.startswith(("DOTNET_", "NUGET_", "LC_"))}
+    environment = dotnet_environment()
     environment["SDKROOT"] = subprocess.check_output(
         ["xcrun", "--sdk", platform, "--show-sdk-path"], text=True).strip()
     version = subprocess.check_output([dotnet, "--version"], cwd=core, env=environment, text=True).strip()
     sdk = subprocess.check_output(["xcrun", "--sdk", platform, "--show-sdk-version"], text=True).strip()
-    inputs = [p for folder in ("src", "tools") for p in (core / folder).rglob("*") if p.is_file()
-              and not {"bin", "obj"}.intersection(p.relative_to(core).parts)]
-    inputs += list((repo / "CrestShared/Infrastructure/Core/Generated").glob("*.swift"))
-    inputs += list(core.glob("Directory.*")) + [core / "global.json", Path(__file__).resolve(),
-                                               repo / "Scripts/control-plane/package-apple-core.py",
-                                               repo / "Scripts/control-plane/mac_core.py"]
+    # ADR 0001: the generated codec is build output, not an input
+    inputs = [p for p in source_files(core) if p.relative_to(repo).as_posix() != GENERATED_CODEC]
+    inputs += [repo / CATALOG]
+    inputs += list(core.glob("Directory.*")) + [repo / "global.json", Path(__file__).resolve(),
+                                               repo / ".config/mise/tasks/package/apple-core.py",
+                                               repo / ".config/mise/lib/mac_core.py"]
     # The content filter library the core links: the one its lock names, or
     # its sources compiled while they differ from the lock.
-    for name in content_filter.INPUTS + (content_filter.LOCK, "Scripts/control-plane/fetch-content-filter.py"):
+    for name in content_filter.INPUTS + (content_filter.LOCK, ".config/mise/tasks/filter/fetch.py",
+                                         ".config/mise/lib/content_filter.py",
+                                         ".config/mise/lib/input_key.py"):
         path = repo / name
         inputs += [p for p in path.rglob("*") if p.is_file()] if path.is_dir() else [path]
     digest = hashlib.sha256(f"{version}:{platform}:{sdk}:{os.environ.get('DEVELOPER_DIR', '')}:"
@@ -83,10 +106,6 @@ def main():
             built = " ".join(architectures) if platform == "macosx" else runtimes[platform]
             print(f"Crest core is current ({built}, SDK {version})")
             return
-        # The Swift models and codecs are generated from the same contract
-        # records; a stale copy would misread the core, so refuse to build.
-        subprocess.run([dotnet, "run", "--project", "tools/CrestCore.Generator", "--nologo", "--",
-                        "--check", "--root", str(repo)], cwd=core, env=environment, check=True)
         if platform == "macosx":
             mac_core.publish(dotnet, output, architectures, environment, cross_checks)
         else:
@@ -99,13 +118,15 @@ def main():
             framework = output / "CrestCoreABI.framework"
             if framework.exists():
                 shutil.rmtree(framework)
-            subprocess.run([sys.executable, str(repo / "Scripts/control-plane/package-apple-core.py"),
+            subprocess.run([sys.executable, str(repo / ".config/mise/tasks/package/apple-core.py"),
                             "--library", str(publish / "CrestCore.Native.dylib"), "--output", str(framework),
                             "--platform", platform], check=True)
         stamp.write_text(fingerprint)
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        raise SystemExit("build:apple-core needs macOS and Xcode.")
     try:
         main()
     except (RuntimeError, KeyError, subprocess.CalledProcessError) as error:

@@ -10,16 +10,15 @@ import subprocess
 import tempfile
 import unittest
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-ARCHITECTURE_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-architecture.py"
-FORMAT_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-swift-format.sh"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+ARCHITECTURE_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/lint/architecture.py"
 
 def load_architecture_module():
     spec = importlib.util.spec_from_file_location(
         "crest_architecture_guard", ARCHITECTURE_SCRIPT
     )
     if spec is None or spec.loader is None:
-        raise RuntimeError("Unable to load Scripts/check-architecture.py")
+        raise RuntimeError("Unable to load .config/mise/tasks/lint/architecture.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

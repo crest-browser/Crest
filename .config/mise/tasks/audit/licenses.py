@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Check the declared third-party dependencies and their licenses"
+#MISE tags=["check"]
+#MISE raw_args=true
 """Validate Crest's declared third-party dependency and license surface."""
 
 from __future__ import annotations
@@ -9,7 +12,7 @@ import re
 import sys
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 CATALOG_PATH = REPOSITORY_ROOT / "Config" / "ThirdPartyDependencies.json"
 PACKAGE_RESOLVED_PATH = (
     REPOSITORY_ROOT
@@ -23,6 +26,7 @@ PACKAGE_LOCK_PATH = REPOSITORY_ROOT / "HelpCenter" / "package-lock.json"
 CARGO_LOCK_PATH = REPOSITORY_ROOT / "CrestCore" / "native" / "ContentFilter" / "Cargo.lock"
 CONTENT_FILTER_NOTICES_PATH = REPOSITORY_ROOT / "ThirdParty" / "ContentFilter-LICENSES.txt"
 WORKFLOW_DIRECTORY = REPOSITORY_ROOT / ".github" / "workflows"
+ACTION_DIRECTORY = REPOSITORY_ROOT / ".github" / "actions"
 
 ALLOWED_NPM_LICENSES = {
     "(BSD-2-Clause OR MIT OR Apache-2.0)",
@@ -120,7 +124,7 @@ def audit_content_filter_crates(catalog: dict) -> int:
     if actual != set(expected):
         raise RuntimeError(
             "Content filter crate inventory changed; update the license catalog and run "
-            "Scripts/control-plane/content_filter.py notices: "
+            "`mise run filter notices`: "
             f"added {sorted(actual - set(expected))}, removed {sorted(set(expected) - actual)}."
         )
     notices = CONTENT_FILTER_NOTICES_PATH.read_text()
@@ -175,7 +179,8 @@ def audit_npm_packages(catalog: dict) -> int:
 def audit_workflow_actions(catalog: dict) -> int:
     expected = set(catalog["workflowActionRepositories"])
     actual: set[str] = set()
-    for workflow_path in WORKFLOW_DIRECTORY.glob("*.yml"):
+    workflow_paths = [*WORKFLOW_DIRECTORY.glob("*.yml"), *ACTION_DIRECTORY.glob("*/action.yml")]
+    for workflow_path in workflow_paths:
         for action in re.findall(r"^\s*-?\s*uses:\s*([^@\s]+)@", workflow_path.read_text(), re.M):
             if action.startswith("./"):
                 continue

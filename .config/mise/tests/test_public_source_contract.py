@@ -8,14 +8,14 @@ from pathlib import Path
 import unittest
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-CHECK_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-public-source.py"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+CHECK_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/lint/public-source.py"
 
 
 def load_check_module():
     spec = importlib.util.spec_from_file_location("crest_public_source", CHECK_SCRIPT)
     if spec is None or spec.loader is None:
-        raise RuntimeError("Unable to load Scripts/check-public-source.py")
+        raise RuntimeError("Unable to load .config/mise/tasks/lint/public-source.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

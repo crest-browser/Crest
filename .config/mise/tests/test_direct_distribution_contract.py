@@ -11,14 +11,14 @@ import plistlib
 import tempfile
 import unittest
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 RELEASE_WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "release-publish.yml"
 PACKAGING_SPEC = importlib.util.spec_from_file_location(
-    "package_chromium_host", REPOSITORY_ROOT / "Scripts/control-plane/package-chromium-host.py")
+    "package_chromium_host", REPOSITORY_ROOT / ".config/mise/tasks/package/chromium-host.py")
 PACKAGING = importlib.util.module_from_spec(PACKAGING_SPEC)
 PACKAGING_SPEC.loader.exec_module(PACKAGING)
 ENTITLEMENTS_SPEC = importlib.util.spec_from_file_location(
-    "resolve_release_entitlements", REPOSITORY_ROOT / "Scripts/resolve-release-entitlements.py")
+    "resolve_release_entitlements", REPOSITORY_ROOT / ".config/mise/tasks/release/resolve-release-entitlements.py")
 ENTITLEMENTS = importlib.util.module_from_spec(ENTITLEMENTS_SPEC)
 ENTITLEMENTS_SPEC.loader.exec_module(ENTITLEMENTS)
 
@@ -35,26 +35,6 @@ class DirectDistributionContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PACKAGING.minimum_system_version({"LSMinimumSystemVersion": "13.0"},
                                              {"LSMinimumSystemVersion": "$(MACOSX_DEPLOYMENT_TARGET)"})
-
-
-    def test_release_note_cursor_advances_atomically_with_the_signed_appcast(self) -> None:
-        workflow = RELEASE_WORKFLOW.read_text()
-
-        self.assertIn("release_note_marker:", workflow)
-        self.assertIn('release_note_state_filename="release-note-publication.json"', workflow)
-        self.assertIn('--previous-entry "$RELEASE_NOTE_MARKER"', workflow)
-        self.assertIn("release_note_publication.py advance", workflow)
-        self.assertIn(
-            'git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md '
-            '"$release_note_state_filename"',
-            workflow,
-        )
-        self.assertEqual(workflow.count("release_note_publication.py advance"), 1)
-        self.assertLess(
-            workflow.index("release_note_publication.py advance"),
-            workflow.index('git -C "$updates_checkout" push origin HEAD:updates'),
-        )
-
 
     def test_every_renderer_and_gpu_helper_flavor_gets_jit_and_unknown_helpers_are_refused(self) -> None:
         for name, expected in (("Chromium Helper (Renderer).app", True), ("Chromium Helper (GPU).app", True),

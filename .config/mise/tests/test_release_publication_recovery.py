@@ -12,11 +12,11 @@ import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 def load_script_module(name: str, filename: str):
-    path = REPOSITORY_ROOT / "Scripts" / filename
+    path = REPOSITORY_ROOT / filename
     specification = importlib.util.spec_from_file_location(name, path)
     if specification is None or specification.loader is None:
         raise RuntimeError(f"Unable to load {path}")
@@ -30,9 +30,7 @@ def load_script_module(name: str, filename: str):
 class PublishedReleaseResolutionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.resolver = load_script_module(
-            "resolve_published_release",
-            "resolve-published-release.py",
+        cls.resolver = load_script_module("resolve_published_release", ".config/mise/tasks/release/resolve-published.py",
         )
 
     def test_development_baseline_comes_from_the_latest_appcast_installer(self) -> None:
@@ -106,9 +104,7 @@ class FakeGitHub:
 class ReleaseAssetRecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.reconciler = load_script_module(
-            "reconcile_release_assets",
-            "reconcile-release-assets.py",
+        cls.reconciler = load_script_module("reconcile_release_assets", ".config/mise/tasks/release/reconcile-assets.py",
         )
 
     def make_asset(self, directory: pathlib.Path) -> tuple[pathlib.Path, FakeGitHub]:

@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="Stage the Windows application folder and compile Setup"
+#MISE hide=true
+#MISE raw_args=true
 """Package Crest for Windows: stage the folder Setup installs, then compile Setup.
 
 The staged Application folder holds the engine's runtime files, flat as the
@@ -25,14 +28,14 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
 import crest_version
-from windows_update_feed import RELEASE_PUBLIC_KEY
+from windows_update_feed import CHANNELS, RELEASE_PUBLIC_KEY
 
-REPOSITORY = pathlib.Path(__file__).resolve().parents[1]
+REPOSITORY = pathlib.Path(__file__).resolve().parents[4]
 INSTALLER_SCRIPT = REPOSITORY / "CrestDesktop/installer/Crest.iss"
 
 RELEASE_FEED_BASE = "https://updates.crestbrowser.com/"
-CHANNELS = ("stable", "nightly", "development")
 
 # The engine's runtime, by Chromium's installer list. Every file a launch
 # cannot do without is required; the rest ship when the build made them.

@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="CI: generate a release's GitHub and Sparkle notes"
+#MISE hide=true
+#MISE raw_args=true
 """Generate GitHub and Sparkle release notes from Crest's version notes.
 
 A release's version is the one `crest_version.py` computes for its commit,
@@ -12,16 +15,19 @@ release links to its page on the product site.
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import subprocess
 import urllib.parse
 
-from crest_version import VersionError, place
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+from crest_version import Version, VersionError, place
 from release_note_catalog import (
+    LEGACY_CATALOG_PATH,
     CatalogValidationError,
     ReleaseNoteEntry,
-    Version,
-    legacy_entries_at,
+    file_at,
     read_catalog_at,
 )
 
@@ -56,6 +62,14 @@ SECTION_HEADINGS = {
 }
 
 MAX_HIGHLIGHTS = 12
+
+
+def legacy_entries_at(repository_root: pathlib.Path, treeish: str) -> dict[str, tuple[str, str]] | None:
+    contents = file_at(repository_root, f"{treeish}:{LEGACY_CATALOG_PATH}")
+    if contents is None:
+        return None
+    entries = json.loads(contents)["entries"]
+    return {identifier: (entry["category"], entry["message"]) for identifier, entry in entries.items()}
 
 
 def git(repository_root: pathlib.Path, *arguments: str) -> str:

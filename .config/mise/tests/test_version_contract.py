@@ -3,21 +3,16 @@
 
 from __future__ import annotations
 
-import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-CHECK_SCRIPT = REPOSITORY_ROOT / "Scripts" / "check-version.sh"
-VERSION_SCRIPT = REPOSITORY_ROOT / "Scripts" / "crest_version.py"
-# Only macOS ships plutil; CI runs these on its macOS build runners.
-REQUIRES_PLUTIL = unittest.skipUnless(
-    shutil.which("plutil"), "check-version.sh reads the Info.plists with macOS plutil"
-)
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
+VERSION_SCRIPT = REPOSITORY_ROOT / ".config/mise/tasks/version/_default.py"
 
 
 class VersionContractTests(unittest.TestCase):
@@ -41,9 +36,6 @@ class VersionContractTests(unittest.TestCase):
         )
 
         (self.fixture_root / "Crest.xcodeproj").mkdir()
-        self.environment = os.environ | {
-            "CREST_VERSION_REPOSITORY_ROOT": str(self.fixture_root),
-        }
         self.current_version = self.current_marketing_version()
 
     def tearDown(self) -> None:
@@ -51,9 +43,8 @@ class VersionContractTests(unittest.TestCase):
 
     def run_check(self, *arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [str(CHECK_SCRIPT), *arguments],
+            [sys.executable, str(VERSION_SCRIPT), "check", *arguments],
             cwd=self.fixture_root,
-            env=self.environment,
             capture_output=True,
             text=True,
             check=False,
@@ -65,10 +56,9 @@ class VersionContractTests(unittest.TestCase):
         ).read_text()
         return contents.split("=", maxsplit=1)[1].strip()
 
-    @REQUIRES_PLUTIL
     def test_repository_contract_passes_static_validation(self) -> None:
         result = subprocess.run(
-            [str(CHECK_SCRIPT), "--static"],
+            [sys.executable, str(VERSION_SCRIPT), "check", "--static"],
             cwd=REPOSITORY_ROOT,
             capture_output=True,
             text=True,
@@ -95,7 +85,6 @@ class VersionContractTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("strict X.Y.Z SemVer", result.stderr)
 
-    @REQUIRES_PLUTIL
     def test_static_check_rejects_literal_plist_versions(self) -> None:
         plist = self.fixture_root / "CrestMac" / "Configuration" / "Crest-Info.plist"
         contents = plist.read_text().replace("$(MARKETING_VERSION)", "0.3.0")
@@ -106,7 +95,6 @@ class VersionContractTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must substitute $(MARKETING_VERSION)", result.stderr)
 
-    @REQUIRES_PLUTIL
     def test_static_check_rejects_configuration_drift(self) -> None:
         project = self.fixture_root / "project.yml"
         contents = project.read_text().replace(
@@ -120,6 +108,16 @@ class VersionContractTests(unittest.TestCase):
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Release must inherit Config/Version.xcconfig", result.stderr)
+
+    def test_static_check_rejects_an_invalid_release_note(self) -> None:
+        fragment = self.fixture_root / "Documentation/ReleaseNotes/changes/broken-note.json"
+        fragment.parent.mkdir(parents=True, exist_ok=True)
+        fragment.write_text('{"entries": [{"id": "broken-note", "category": "renamed", "message": "Broken"}]}\n')
+
+        result = self.run_check("--static")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("broken-note", result.stderr)
 
 
 class ComputedVersionTests(unittest.TestCase):
@@ -149,7 +147,7 @@ class ComputedVersionTests(unittest.TestCase):
 
     def version(self, *arguments: str, repository: pathlib.Path | None = None) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["python3", str(VERSION_SCRIPT), "--repository-root", str(repository or self.repository), *arguments],
+            [sys.executable, str(VERSION_SCRIPT), "--repository-root", str(repository or self.repository), *arguments],
             check=False, capture_output=True, text=True,
         )
 

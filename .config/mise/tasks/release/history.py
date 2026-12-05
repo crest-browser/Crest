@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+#MISE description="CI: export the release history the product site renders"
+#MISE hide=true
+#MISE raw_args=true
 """Export Crest's release history as the JSON the product site renders.
 
 Reads the release tags, the day each version reached the checked-out branch,
@@ -50,23 +53,24 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 import json
 import pathlib
 import re
 import subprocess
 import sys
-from typing import Optional
+from xml.etree import ElementTree
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+from crest_version import VERSION_FILE_PATH, Version, read_blobs, run_git  # noqa: E402
 from release_note_catalog import (  # noqa: E402
-    VERSION_FILE_PATH,
+    CatalogValidationError,
     ReleaseNoteCatalog,
     ReleaseWriteUp,
-    Version,
     VersionNotes,
     read_working_catalog,
 )
-from release_note_publication import published_windows_versions  # noqa: E402
+from windows_update_feed import SPARKLE  # noqa: E402
 
 
 SCHEMA = 1
@@ -81,19 +85,19 @@ class Channel:
     slug: str
     # A pattern for the channel's release tags, with `version` and an optional
     # `date` group. Without tags or a feed, list each version that reaches the platform.
-    tag: Optional[re.Pattern[str]]
+    tag: re.Pattern[str] | None
     # Whether a release carries its version's curated write-up.
     curated: bool
-    feed: Optional[str] = None
+    feed: str | None = None
 
 
 @dataclass
 class Release:
     channel: Channel
     version: Version
-    date: Optional[str]
+    date: str | None
     covered: list[VersionNotes]
-    write_up: Optional[ReleaseWriteUp]
+    write_up: ReleaseWriteUp | None
 
     def document(self) -> dict:
         write_up = None
@@ -177,6 +181,37 @@ def version_dates(repository_root: pathlib.Path, catalog: ReleaseNoteCatalog) ->
     return dates
 
 
+def published_windows_versions(
+    repository_root: pathlib.Path, channel: str, feed: str
+) -> dict[Version, str]:
+    updates = "refs/remotes/origin/updates"
+    if run_git(repository_root, "show-ref", "--verify", "--quiet", updates).returncode:
+        return {}
+    history = run_git(
+        repository_root, "log", "--first-parent", "--diff-merges=first-parent",
+        "--diff-filter=AM", "--no-renames", "--no-patch", "--format=%H", updates, "--", feed,
+    )
+    if history.returncode:
+        raise CatalogValidationError(f"cannot read {feed}'s publication history: {history.stderr.strip()}")
+    snapshots = read_blobs(repository_root, [f"{commit}:{feed}" for commit in history.stdout.splitlines()])
+    versions: dict[Version, str] = {}
+    sparkle = f"{{{SPARKLE}}}"
+    for snapshot in snapshots:
+        for item in ElementTree.fromstring(snapshot).findall("./channel/item"):
+            enclosure = item.find("enclosure")
+            if (
+                item.findtext(f"{sparkle}channel") != channel
+                or enclosure is None
+                or enclosure.get(f"{sparkle}os") != "windows"
+                or not enclosure.get(f"{sparkle}edSignature")
+            ):
+                continue
+            version = Version.parse(item.findtext(f"{sparkle}shortVersionString", ""))
+            date = parsedate_to_datetime(item.findtext("pubDate", "")).date().isoformat()
+            versions[version] = min(date, versions.get(version, date))
+    return versions
+
+
 def channel_releases(
     repository_root: pathlib.Path,
     channel: Channel,
@@ -185,7 +220,7 @@ def channel_releases(
     dates: dict[Version, str],
 ) -> list[Release]:
     """A channel's releases, newest first."""
-    published: dict[Version, Optional[str]] = {}
+    published: dict[Version, str | None] = {}
     if channel.feed is not None:
         published.update(published_windows_versions(repository_root, channel.slug, channel.feed))
     elif channel.tag is not None:
@@ -206,7 +241,7 @@ def channel_releases(
         return []
     oldest = catalog.versions[0].version if catalog.versions and channel.feed is None else None
     releases: list[Release] = []
-    previous: Optional[Version] = None
+    previous: Version | None = None
     for version in sorted(version for version in published if oldest is None or version >= oldest):
         covered = [
             notes
@@ -254,7 +289,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--repository",
         type=pathlib.Path,
-        default=pathlib.Path(__file__).resolve().parents[1],
+        default=pathlib.Path(__file__).resolve().parents[4],
         help="a Crest checkout with its full history, tags and origin/updates ref",
     )
     parser.add_argument("--output", type=pathlib.Path, required=True)

@@ -12,11 +12,11 @@ import tempfile
 import unittest
 
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 def load_script_module(name: str, filename: str):
-    path = REPOSITORY_ROOT / "Scripts" / filename
+    path = REPOSITORY_ROOT / filename
     specification = importlib.util.spec_from_file_location(name, path)
     if specification is None or specification.loader is None:
         raise RuntimeError(f"Unable to load {path}")
@@ -30,11 +30,8 @@ def load_script_module(name: str, filename: str):
 class ReleaseNotePublicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.catalog_module = load_script_module("release_note_catalog", "release_note_catalog.py")
-        cls.publication = load_script_module(
-            "release_note_publication",
-            "release_note_publication.py",
-        )
+        cls.catalog_module = load_script_module("release_note_catalog", ".config/mise/lib/release_note_catalog.py")
+        cls.publication = load_script_module("release_publication", ".config/mise/tasks/release/publication.py")
 
     def catalog(self):
         return self.catalog_module.assemble(
@@ -90,7 +87,7 @@ class ReleaseNotePublicationTests(unittest.TestCase):
                 )
 
     def test_windows_history_uses_published_installers_and_filters_notes(self) -> None:
-        exporter = load_script_module("export_release_history", "export-release-history.py")
+        exporter = load_script_module("export_release_history", ".config/mise/tasks/release/history.py")
         with tempfile.TemporaryDirectory() as temporary:
             repository = pathlib.Path(temporary)
 
