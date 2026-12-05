@@ -152,8 +152,7 @@ def render_managed_section(
         START_MARKER,
         "## Active releases",
         "",
-        "Release milestones are shown from earliest to latest. The project board holds",
-        "the live status for each issue.",
+        "Release milestones are shown from earliest to latest. The project board holds the live status for each issue.",
     ]
     if not grouped:
         lines.extend(["", "No release milestone is currently active."])
