@@ -7,6 +7,9 @@
     "%@ group" : {
 
     },
+    "Add Site" : {
+
+    },
     "Add to Group" : {
 
     },
@@ -46,10 +49,19 @@
     "Groups" : {
 
     },
+    "Let %@ Sleep" : {
+
+    },
+    "Let %@ sleep" : {
+
+    },
     "Move to Group" : {
 
     },
     "Move to Saved Tabs as Folder" : {
+
+    },
+    "Never put these sites to sleep" : {
 
     },
     "New Group" : {
@@ -1953,6 +1965,9 @@
         }
       }
     },
+    "A sleeping tab frees its memory and loads again when you open it." : {
+
+    },
     "A space after a provider’s shortcut stays a space." : {
 
     },
@@ -2291,6 +2306,9 @@
     "After 1 Hour" : {
 
     },
+    "After 30 Minutes" : {
+
+    },
     "After 6 Hours" : {
 
     },
@@ -2298,6 +2316,12 @@
 
     },
     "After 12 Hours" : {
+
+    },
+    "After 15 Minutes" : {
+
+    },
+    "After 2 Hours" : {
 
     },
     "After 24 Hours" : {
@@ -10960,6 +10984,9 @@
     "Purple" : {
 
     },
+    "Put inactive tabs to sleep" : {
+
+    },
     "Put new sites in" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13507,6 +13534,9 @@
 
     },
     "Slate Blue" : {
+
+    },
+    "Sleeping tabs" : {
 
     },
     "Slot %lld, %@" : {

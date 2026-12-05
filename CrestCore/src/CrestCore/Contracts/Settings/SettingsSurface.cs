@@ -142,13 +142,17 @@ public sealed class SettingsSurface {
     /// person chooses, Clear, and how the last clearing went.
     public static readonly SettingsSurface ClearBrowsingData = new(name: "clearBrowsingData");
 
+    /// The sites whose tabs never sleep, each with a button to let it sleep
+    /// again, and the field that adds one.
+    public static readonly SettingsSurface AwakeSites = new(name: "awakeSites");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, AwakeSites
     ];
 
     #endregion

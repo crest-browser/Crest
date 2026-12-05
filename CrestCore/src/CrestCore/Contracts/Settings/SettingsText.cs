@@ -45,6 +45,9 @@ public sealed record SettingsClosePolicyText(SavedTabClosePolicy Policy) : Setti
 /// Where a link from another app opens, `ExternalLinkDestination.Title`.
 public sealed record SettingsExternalLinkDestinationText(ExternalLinkDestination Destination) : SettingsText;
 
+/// How long a tab stays off screen before it sleeps, `TabSleepPolicy.Title`.
+public sealed record SettingsTabSleepText(TabSleepPolicy Policy) : SettingsText;
+
 /// How long an idle Quick Window lives, `QuickWindowArchivePolicy.Title`.
 public sealed record SettingsArchivePolicyText(QuickWindowArchivePolicy Policy) : SettingsText;
 

@@ -112,6 +112,26 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void TabSleepAndTheSitesKeptAwakePersistWithTheSession() {
+        var session = SavedSession().Document["session"]!;
+        byte[] saved;
+        using (var device = new TestDevice(session)) {
+            device.Send(new ChooseTabSleep(device.Workspace, TabSleepPolicy.After1Hour));
+            device.Send(new KeepSiteAwake(device.Workspace, "https://www.Music.example/listen", KeepsAwake: true));
+            device.Send(new KeepSiteAwake(device.Workspace, "mail.example", KeepsAwake: true));
+            device.Send(new KeepSiteAwake(device.Workspace, "music.example", KeepsAwake: true));
+            device.Send(new KeepSiteAwake(device.Workspace, "not a site", KeepsAwake: true));
+            device.Send(new KeepSiteAwake(device.Workspace, "mail.example", KeepsAwake: false));
+            saved = device.Authority.Checkpoint().Read("core");
+        }
+
+        using var relaunched = new TestDevice(JsonNode.Parse(saved)!);
+        var restored = relaunched.Authority.Current.AppPreferences!;
+        Assert.Equal(TabSleepPolicy.After1Hour, restored.TabSleep);
+        Assert.Equal(["music.example"], restored.AwakeSites);
+    }
+
+    [Fact]
     public void CloudReplacementNeverCarriesOrReplacesAppPreferences() {
         var fixture = SavedSession(); var session = fixture.Document["session"]!.AsObject();
         session["appPreferences"] = new JsonObject { ["startupBehavior"] = "lastActiveTab", ["futureChoice"] = 3 };

@@ -112,6 +112,8 @@ internal static partial class StoredSessionCodec {
         public const string Name = "name";
         public const string NativeContent = "nativeContent";
         public const string NewTabPosition = "newTabPosition";
+        public const string TabSleep = "tabSleep";
+        public const string AwakeSites = "awakeSites";
         public const string NewTabsJoinFolder = "newTabsJoinFolder";
         public const string OffersTabTidying = "offersTabTidying";
         public const string OffersTranslation = "offersTranslation";

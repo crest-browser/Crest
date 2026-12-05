@@ -59,6 +59,7 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
             .customFilterLists: .customFilterLists,
             .customFilters: .customFilters,
             .blockingSites: .blockingSites,
+            .awakeSites: .awakeSites,
             .routing: .linkRoutes,
         ]
         return surfaces[section]
@@ -185,6 +186,8 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
 
     func clearBrowsingData() -> some View { clearBrowsingDataView }
 
+    func awakeSites() -> some View { BrowserAwakeSitesSettingsSection() }
+
     @ViewBuilder
     private func filterLists(_ group: FilterListGroup) -> some View {
         if let core = browser?.core {
@@ -233,6 +236,7 @@ protocol SettingsSurfaceDrawing {
     associatedtype SavedSitePermissionsView: View
     associatedtype WebsiteDataView: View
     associatedtype ClearBrowsingDataView: View
+    associatedtype AwakeSitesView: View
 
     func defaultBrowser() -> DefaultBrowserView
     func translationLanguages() -> TranslationLanguagesView
@@ -268,6 +272,7 @@ protocol SettingsSurfaceDrawing {
     func savedSitePermissions() -> SavedSitePermissionsView
     func websiteData() -> WebsiteDataView
     func clearBrowsingData() -> ClearBrowsingDataView
+    func awakeSites() -> AwakeSitesView
 }
 
 extension SettingsSurface {
@@ -307,6 +312,7 @@ extension SettingsSurface {
         case .savedSitePermissions: drawer.savedSitePermissions()
         case .websiteData: drawer.websiteData()
         case .clearBrowsingData: drawer.clearBrowsingData()
+        case .awakeSites: drawer.awakeSites()
         }
     }
 }
@@ -347,6 +353,7 @@ private enum SettingsSurfaceDrawingMember {
     case savedSitePermissions
     case websiteData
     case clearBrowsingData
+    case awakeSites
 }
 
 private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
@@ -384,4 +391,5 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
     func savedSitePermissions() -> SettingsSurfaceDrawingMember { .savedSitePermissions }
     func websiteData() -> SettingsSurfaceDrawingMember { .websiteData }
     func clearBrowsingData() -> SettingsSurfaceDrawingMember { .clearBrowsingData }
+    func awakeSites() -> SettingsSurfaceDrawingMember { .awakeSites }
 }

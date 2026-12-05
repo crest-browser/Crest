@@ -4,9 +4,16 @@ import Foundation
 /// The app's one memory pressure source. Each squeeze first releases what
 /// every page owner keeps itself, then tells the core once, which unloads the
 /// tab pages off screen longest, as many as the device gives back at that
-/// level, from what each page last told it about its media.
+/// level, from what each page last told it about its media. Once a minute it
+/// also asks the core to put to sleep the tabs left off screen longer than the
+/// person's sleeping tabs setting allows.
 @MainActor
 final class BrowserMemoryPressureMonitor {
+    // MARK: - Static Variables
+
+    /// How often the core checks for tabs to put to sleep.
+    private static let sleepCheckInterval: Duration = .seconds(60)
+
     // MARK: - Variables
 
     private weak var core: CrestCore?
@@ -14,6 +21,7 @@ final class BrowserMemoryPressureMonitor {
     private let owners: @MainActor () -> [any BrowserPageOwner]
     private var source: (any DispatchSourceMemoryPressure)?
     private var coalescer = BrowserMemoryPressureCoalescer()
+    private var sleepCheck: Task<Void, Never>?
 
     // MARK: - Initializers
 
@@ -40,6 +48,25 @@ final class BrowserMemoryPressureMonitor {
         }
         self.source = source
         source.resume()
+        #if os(macOS)
+            // Only the Mac sleeps tabs; elsewhere the core would answer nothing.
+            sleepCheck = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: Self.sleepCheckInterval)
+                    guard let self else { return }
+                    self.sleepInactiveTabs()
+                }
+            }
+        #endif
+    }
+
+    /// Asks the core to put to sleep the tabs off screen past the person's
+    /// sleeping tabs setting.
+    private func sleepInactiveTabs() {
+        let changes = (try? core?.send(SleepInactiveTabs())) ?? []
+        let slept = changes.compactMap(\.pageUnloaded).map(\.tabID)
+        guard !slept.isEmpty else { return }
+        DiagnosticLog.pages.notice("Sleeping tabs \(slept.map(\.uuidString))")
     }
 
     /// Handles one kernel pressure event, captured inside the source's own
@@ -61,5 +88,6 @@ final class BrowserMemoryPressureMonitor {
 
     deinit {
         source?.cancel()
+        sleepCheck?.cancel()
     }
 }

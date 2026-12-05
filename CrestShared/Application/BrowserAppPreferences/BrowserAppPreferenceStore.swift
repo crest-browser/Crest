@@ -194,6 +194,17 @@ final class BrowserAppPreferenceStore {
         if enabled { automaticallyTranslates = true }
     }
 
+    // MARK: - Actions - Sleeping tabs
+
+    /// Keeps the tabs of `site`, a host or an address the person typed,
+    /// awake, or lets them sleep again. The core reads the site from the
+    /// text and ignores text that names none.
+    func keepSiteAwake(_ site: String, _ keepsAwake: Bool) {
+        guard let browser else { return }
+        browser.sendAppPreferences(
+            KeepSiteAwake(workspaceID: browser.family.workspaceID, site: site, keepsAwake: keepsAwake))
+    }
+
     // MARK: - Actions - Commands
 
     /// Applies `edit` to the unbound value, or sends the record it makes of

@@ -411,6 +411,27 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         }
     }
 
+    /// The tab pages Crest may unload to give memory back, off screen longest
+    /// first: live on an engine that can bring them back, showing a document,
+    /// owned by a tab that does not keep its page loaded and no agent uses,
+    /// and running no media. A page that has shown no document yet stays:
+    /// nothing of it could come back, and a popup waiting for its first
+    /// document would lose the page that opened it. Read after `Stamp`.
+    internal IEnumerable<Page> Unloadable() => open.Values
+        .Where(page => page.TabId is not null && page.Phase == PagePhase.Live && page.HiddenSince is not null
+            && page.Live.Url is not null && page.Engine.Supports(EngineCapability.PageResidency) && !page.RunsMedia
+            && Tab(page) is { KeepsPageLoaded: false } && !device.HoldsForAgent(page.TabId.Value))
+        .OrderBy(page => page.HiddenSince).ThenBy(page => page.Id);
+
+    /// Unloads one of the `Unloadable` pages, closing it keeping its state,
+    /// which its tab keeps to load it again when it is shown.
+    internal void Unload(Page page, PageTurn turn) {
+        Remove(page.Id);
+        turn.Changes.Publish(new PageRemoved(page.Id));
+        turn.Changes.Publish(new PageUnloaded(page.Id, page.WorkspaceId, page.TabId!.Value));
+        Close(page, keepsState: true, turn.Issue);
+    }
+
     /// Asks the page's engine to end the page's Picture in Picture, returning
     /// its video to its place in the page, when a window shows the page again
     /// (`shownAgain`), however the person came back to it and whether the
@@ -421,10 +442,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// Space is locked is asked to end each time the core looks.
     internal void EndPictureInPicture(Page page, bool shownAgain, Action<Engine, EngineCommand> issue) {
         if (!page.ShowsPictureInPicture) return;
-        if (Shown(page) is null || shownAgain && (device.PersistentPreferences()
-            ?? device.Attached(page.WorkspaceId)?.Current.AppPreferences ?? AppPreferences.Default).RedocksVideoOnFocus)
+        if (Shown(page) is null || shownAgain && Preferences(page).RedocksVideoOnFocus)
             issue(page.Engine, new ExitPictureInPicture(page.Id));
     }
+
+    /// The app's preferences as they reach `page`: the persistent session's,
+    /// else its own workspace's, else the defaults.
+    internal AppPreferences Preferences(Page page) => device.PersistentPreferences()
+        ?? device.Attached(page.WorkspaceId)?.Current.AppPreferences ?? AppPreferences.Default;
 
     /// The tabs of `workspaceId` whose page is loaded in some window: one
     /// that holds its engine's page, which the recent tabs list.

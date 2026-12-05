@@ -293,6 +293,10 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         });
     }
 
+    public awakeSites(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.awakeSites);
+    }
+
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */
     private neverOffered(surface: SettingsSurface): never {
         throw new Error(

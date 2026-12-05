@@ -4194,6 +4194,8 @@ struct AppPreferences: Equatable, Sendable {
         floatsVideoOnAppSwitch: false,
         floatsVideoOnDesktopSwitch: false,
         redocksVideoOnFocus: true,
+        tabSleep: TabSleepPolicy.never,
+        awakeSites: [],
         offersTabTidying: false,
         floatsMutedVideo: false,
         hidesNowPlaying: false
@@ -4219,6 +4221,8 @@ struct AppPreferences: Equatable, Sendable {
     var floatsVideoOnAppSwitch: Bool
     var floatsVideoOnDesktopSwitch: Bool
     var redocksVideoOnFocus: Bool
+    var tabSleep: TabSleepPolicy
+    var awakeSites: [String]
     var offersTabTidying: Bool
     var floatsMutedVideo: Bool
     var hidesNowPlaying: Bool
@@ -5044,6 +5048,11 @@ struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
     let mode: TabIconMode
     let emoji: String?
     let accent: TabIconAccent?
+}
+
+struct ChooseTabSleep: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let policy: TabSleepPolicy
 }
 
 struct ChooseTabStatusStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
@@ -8303,6 +8312,12 @@ struct KeepPageLoaded: Intent, SessionIntent, Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let keeps: Bool
+}
+
+struct KeepSiteAwake: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let site: String
+    let keepsAwake: Bool
 }
 
 struct KeepTabsLoaded: Intent, SessionIntent, Equatable, Sendable {
@@ -12950,6 +12965,9 @@ struct SiteZoomChanged: CoreChange, Equatable, Sendable {
 struct SiteZoomPreference: Equatable, Sendable {
     let host: String?
     let factor: Double?
+}
+
+struct SleepInactiveTabs: Intent, PageIntent, Equatable, Sendable {
 }
 
 struct SoftwareUpdateWidgetCard: Equatable, Sendable {
@@ -37657,6 +37675,20 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let tabSleep = SettingsItem(
+        tag: 165,
+        name: "tabSleep",
+        title: LocalizedStringResource("Put inactive tabs to sleep"),
+        subtitle: LocalizedStringResource("A sleeping tab frees its memory and loads again when you open it."),
+        accessibilityIdentifier: "tab-sleep-policy"
+    )
+    static let awakeSites = SettingsItem(
+        tag: 166,
+        name: "awakeSites",
+        title: LocalizedStringResource("Never put these sites to sleep"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -37823,7 +37855,9 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        tabSleep,
+        awakeSites
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -38761,6 +38795,16 @@ struct SettingsSection: Hashable, Sendable {
         title: LocalizedStringResource("Clear browsing data")
     )
     static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil)
+    static let sleepingTabs = SettingsSection(
+        tag: 72,
+        name: "sleepingTabs",
+        title: LocalizedStringResource("Sleeping tabs")
+    )
+    static let awakeSites = SettingsSection(
+        tag: 73,
+        name: "awakeSites",
+        title: LocalizedStringResource("Never put these sites to sleep")
+    )
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -38834,7 +38878,9 @@ struct SettingsSection: Hashable, Sendable {
         sitePermissions,
         websiteData,
         clearBrowsingData,
-        spaceGroupSharing
+        spaceGroupSharing,
+        sleepingTabs,
+        awakeSites
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -39044,6 +39090,7 @@ struct SettingsSurface: Hashable, Sendable {
     static let savedSitePermissions = SettingsSurface(tag: 31, name: "savedSitePermissions")
     static let websiteData = SettingsSurface(tag: 32, name: "websiteData")
     static let clearBrowsingData = SettingsSurface(tag: 33, name: "clearBrowsingData")
+    static let awakeSites = SettingsSurface(tag: 34, name: "awakeSites")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -39079,7 +39126,8 @@ struct SettingsSurface: Hashable, Sendable {
         spaceExtensions,
         savedSitePermissions,
         websiteData,
-        clearBrowsingData
+        clearBrowsingData,
+        awakeSites
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -39142,6 +39190,7 @@ protocol SettingsSurfaceVisitor<Result> {
     func savedSitePermissions() -> Result
     func websiteData() -> Result
     func clearBrowsingData() -> Result
+    func awakeSites() -> Result
 }
 
 extension SettingsSurface {
@@ -39182,6 +39231,7 @@ extension SettingsSurface {
         case Self.savedSitePermissions.tag: visitor.savedSitePermissions()
         case Self.websiteData.tag: visitor.websiteData()
         case Self.clearBrowsingData.tag: visitor.clearBrowsingData()
+        case Self.awakeSites.tag: visitor.awakeSites()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
@@ -51577,6 +51627,92 @@ struct TabPreviewLabel: Hashable, Sendable {
         init(name: String, text: LocalizedStringResource) {
             self.name = name
             self.text = text
+        }
+    }
+}
+
+/// The members of the core's `TabSleepPolicy`. A member's wire tag is its index in `all`.
+struct TabSleepPolicy: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var idle: TimeInterval? { facts.idle }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, idle: TimeInterval?) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, idle: idle)
+    }
+
+    static let never = TabSleepPolicy(tag: 0, name: "never", title: LocalizedStringResource("Never"), idle: nil)
+    static let after15Minutes = TabSleepPolicy(
+        tag: 1,
+        name: "after15Minutes",
+        title: LocalizedStringResource("After 15 Minutes"),
+        idle: 900
+    )
+    static let after30Minutes = TabSleepPolicy(
+        tag: 2,
+        name: "after30Minutes",
+        title: LocalizedStringResource("After 30 Minutes"),
+        idle: 1800
+    )
+    static let after1Hour = TabSleepPolicy(
+        tag: 3,
+        name: "after1Hour",
+        title: LocalizedStringResource("After 1 Hour"),
+        idle: 3600
+    )
+    static let after2Hours = TabSleepPolicy(
+        tag: 4,
+        name: "after2Hours",
+        title: LocalizedStringResource("After 2 Hours"),
+        idle: 7200
+    )
+    static let after6Hours = TabSleepPolicy(
+        tag: 5,
+        name: "after6Hours",
+        title: LocalizedStringResource("After 6 Hours"),
+        idle: 21600
+    )
+    static let after12Hours = TabSleepPolicy(
+        tag: 6,
+        name: "after12Hours",
+        title: LocalizedStringResource("After 12 Hours"),
+        idle: 43200
+    )
+
+    static let all: [TabSleepPolicy] = [
+        never,
+        after15Minutes,
+        after30Minutes,
+        after1Hour,
+        after2Hours,
+        after6Hours,
+        after12Hours
+    ]
+
+    static func named(_ name: String?) -> TabSleepPolicy? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabSleepPolicy, rhs: TabSleepPolicy) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let idle: TimeInterval?
+
+        init(name: String, title: LocalizedStringResource, idle: TimeInterval?) {
+            self.name = name
+            self.title = title
+            self.idle = idle
         }
     }
 }

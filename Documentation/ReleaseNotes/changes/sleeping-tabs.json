@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sleeping-tabs",
+      "category": "new",
+      "message": "Tabs you leave in the background can go to sleep after a time you choose in Settings › Tabs, freeing their memory until you open them again. Sites you add to the list there never sleep.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -167,6 +167,8 @@ internal static partial class StoredSessionCodec {
             TolerantFlag(value[Key.FloatsVideoOnAppSwitch]) ?? defaults.FloatsVideoOnAppSwitch,
             TolerantFlag(value[Key.FloatsVideoOnDesktopSwitch]) ?? defaults.FloatsVideoOnDesktopSwitch,
             TolerantFlag(value[Key.RedocksVideoOnFocus]) ?? defaults.RedocksVideoOnFocus,
+            TabSleepPolicy.Named(TolerantText(value[Key.TabSleep])) ?? defaults.TabSleep,
+            AwakeSites(value[Key.AwakeSites]),
             TolerantFlag(value[Key.OffersTabTidying]) ?? defaults.OffersTabTidying,
             TolerantFlag(value[Key.FloatsMutedVideo]) ?? defaults.FloatsMutedVideo,
             TolerantFlag(value[Key.HidesNowPlaying]) ?? defaults.HidesNowPlaying);
@@ -198,6 +200,8 @@ internal static partial class StoredSessionCodec {
         if (preferences.FloatsVideoOnAppSwitch) value[Key.FloatsVideoOnAppSwitch] = true;
         if (preferences.FloatsVideoOnDesktopSwitch) value[Key.FloatsVideoOnDesktopSwitch] = true;
         if (!preferences.RedocksVideoOnFocus) value[Key.RedocksVideoOnFocus] = false;
+        if (preferences.TabSleep != TabSleepPolicy.Never) value[Key.TabSleep] = preferences.TabSleep.Name;
+        if (preferences.AwakeSites.Count > 0) value[Key.AwakeSites] = new JsonArray([.. preferences.AwakeSites.Select(site => JsonValue.Create(site))]);
         if (preferences.FloatsMutedVideo) value[Key.FloatsMutedVideo] = true;
         if (preferences.HidesNowPlaying) value[Key.HidesNowPlaying] = true;
         return value;
@@ -278,6 +282,12 @@ internal static partial class StoredSessionCodec {
     }
 
     /// Rules in their stored shape, `{"sources":{"es":{"targetID":"en","isEnabled":true}}}`.
+    /// The sites whose tabs never sleep. An entry this build cannot read as a
+    /// site is left out.
+    private static IReadOnlyList<string> AwakeSites(JsonNode? value) => value is JsonArray sites
+        ? [.. sites.Select(TolerantText).OfType<string>().Select(AppPreferences.AwakeSite).OfType<string>().Distinct()]
+        : [];
+
     internal static IReadOnlyList<TranslationRule> TranslationRules(JsonNode? value) {
         if (value?[Key.Sources] is not JsonObject sources) return AutomaticTranslationRules.Empty.Rules;
         try {

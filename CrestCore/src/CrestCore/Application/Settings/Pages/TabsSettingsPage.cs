@@ -4,7 +4,7 @@ namespace CrestCore.Application;
 
 /// Tabs settings, as the Mac's `BrowserTabsSettingsPane` shows them: how new
 /// tabs open, what closing a pinned or saved tab does, Split View focus,
-/// switching between recent tabs, Tidy, and the sidebar's widgets.
+/// switching between recent tabs, sleeping tabs, Tidy, and the sidebar's widgets.
 internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
@@ -39,6 +39,15 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
             offered: context => context.Platform.Tabs.SupportsSplitFocusFollowingPointer),
         new(SettingsSection.Switching, [new SwitchRowDescription(SettingsItem.ShowsRecentTabs, AppPreferenceSwitch.ShowsRecentTabs)],
             offered: context => context.Platform.Tabs.SupportsRecentTabSwitcher),
+        new(SettingsSection.SleepingTabs, [
+            new MenuChoiceRowDescription<TabSleepPolicy>(SettingsItem.TabSleep,
+                options: _ => TabSleepPolicy.All,
+                isSelected: (context, policy) => context.Preferences.TabSleep == policy,
+                title: policy => new SettingsTabSleepText(policy),
+                choosing: (context, policy) => new ChooseTabSleep(context.PreferencesWorkspaceId, policy))
+        ], offered: context => context.Platform.Tabs.SleepsInactiveTabs),
+        new(SettingsSection.AwakeSites, [new SurfaceRowDescription(SettingsItem.AwakeSites, SettingsSurface.AwakeSites)],
+            offered: context => context.Platform.Tabs.SleepsInactiveTabs),
         new(SettingsSection.Tidy, [new SurfaceRowDescription(SettingsItem.TabTidying, SettingsSurface.TabTidying)],
             offered: context => context.Platform.SupportsTabTidying),
         new(SettingsSection.SidebarWidgets, [

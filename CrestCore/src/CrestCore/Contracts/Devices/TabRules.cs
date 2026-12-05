@@ -31,6 +31,10 @@ internal sealed class TabRules {
     /// and keeps the state the engine returns for them.
     internal bool ManagesTabPageResidency { get; }
 
+    /// Whether the shell asks the core regularly to put tabs left off screen
+    /// to sleep, as the person's `TabSleepPolicy` says.
+    internal bool SleepsInactiveTabs { get; }
+
     #endregion
 
     #region Constructors
@@ -43,7 +47,8 @@ internal sealed class TabRules {
         bool supportsRecentTabSwitcher,
         bool keepsSplitProportions,
         bool preparesTabDismissal,
-        bool managesTabPageResidency) {
+        bool managesTabPageResidency,
+        bool sleepsInactiveTabs) {
         SupportsSeparatePinnedTabClose = supportsSeparatePinnedTabClose;
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
@@ -51,6 +56,7 @@ internal sealed class TabRules {
         KeepsSplitProportions = keepsSplitProportions;
         PreparesTabDismissal = preparesTabDismissal;
         ManagesTabPageResidency = managesTabPageResidency;
+        SleepsInactiveTabs = sleepsInactiveTabs;
     }
 
     #endregion
