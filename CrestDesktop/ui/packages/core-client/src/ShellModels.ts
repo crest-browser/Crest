@@ -56,6 +56,12 @@ export interface ShellFrame {
     readonly fullscreenOrigin?: string;
     /** Whether this is the window in use. */
     readonly active: boolean;
+    /** Whether Windows is running a native move or resize interaction. */
+    readonly inMoveSizeLoop?: boolean;
+    /** Whether Windows owns the pointer over a caption or maximize hit target. */
+    readonly captionHovered?: boolean;
+    /** Whether the pointer is over the native maximize hit target for Snap Layouts. */
+    readonly maximizeHovered?: boolean;
 }
 
 /** The Space and profile a blank window borrows. */

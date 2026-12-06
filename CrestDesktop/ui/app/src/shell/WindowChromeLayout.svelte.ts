@@ -2,6 +2,7 @@ import { tick, untrack } from "svelte";
 
 import {
     AppearanceNumber,
+    DevicePlatform,
     PeekLabel,
     SettingsSection,
     SidebarChromeLabel,
@@ -119,6 +120,17 @@ export class WindowChromeLayout {
     /** Whether the address bar sits on the page cards. */
     public readonly topAddress: boolean;
 
+    /** A zero window border opts Windows browser windows into floating controls. */
+    public get borderlessWindow(): boolean {
+        const { session } = this.source;
+        return (
+            !!session.shell &&
+            session.platform === DevicePlatform.windows &&
+            this.appearance.isBorderless &&
+            !this.fullscreen.active
+        );
+    }
+
     /** The border and seam together, in pixels. */
     public get windowInset(): number {
         return this.appearance.windowBorderWidth + this.pageSeam;
@@ -218,7 +230,7 @@ export class WindowChromeLayout {
     /** Applies the Space's foreground tone and current frame and sidebar placement. */
     public windowClass(space: SpaceState): string {
         const { shell, paints } = this.source.session;
-        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        return `browser-window main-chrome ${shell && !this.borderlessWindow ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
     /** Takes the device's chosen accent, or the Space's own when no override is set. */

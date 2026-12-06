@@ -313,6 +313,12 @@ window takes `-webkit-app-region: initial`, which keeps it out, and marks only
 what can be pressed in it `no-drag`; and the title bar is the window's last
 element, so content scrolled up beneath it cannot take back its drag area.
 
+On Windows, set **Window border** to zero in **Appearance → More Customization** to use the
+borderless layout. Hover at the top right for the window buttons or at the
+top center for a drag handle. Drag the empty sidebar toolbar or the background
+of the tab list to move the window. An address bar set to Top keeps its own
+row above the page.
+
 A window plays a role for the kind the shell opened it as (`hello.kind`,
 `WindowRole`), as the Mac's `BrowserMacWindowKind`: a browser window over the
 person's own Spaces, the one private window, a blank window, or a Quick

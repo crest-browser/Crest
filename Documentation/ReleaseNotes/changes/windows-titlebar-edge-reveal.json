@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-titlebar-edge-reveal",
+      "category": "improved",
+      "message": "The window title bar hides while you browse and returns when you move the pointer to the top edge.",
+      "platforms": ["windows"]
+    }
+  ]
+}

@@ -129,7 +129,7 @@ export class WindowCommands {
     /** Opens the window's application menu, or closes it while it shows, as Alt alone does. */
     public showAppMenu(): void {
         this.palette.dismiss();
-        this.appMenu.toggleFromKeyboard();
+        void this.appMenu.toggleFromKeyboard();
     }
 
     /** Closes the Peek shown over the tab, as Esc does while one shows. */

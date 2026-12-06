@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-borderless-window-controls",
+      "category": "improved",
+      "message": "Set Window border to zero to browse to the top edge, reveal window buttons in the top right, and move the window from the sidebar or the top center.",
+      "platforms": ["windows"]
+    }
+  ]
+}

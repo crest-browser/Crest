@@ -9,6 +9,7 @@
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import AppMenuButton from "./AppMenuButton.svelte";
+    import BorderlessWindowChrome from "./BorderlessWindowChrome.svelte";
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
@@ -29,6 +30,7 @@
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
+    import { WindowFrameState } from "./WindowFrameState";
 
     const props: BrowserWindowSource = $props();
     const model = untrack(() => new BrowserWindowModel(props));
@@ -59,6 +61,7 @@
     barPage: PageState | null,
     focused: boolean,
     leading: boolean,
+    showsNavigation = true,
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
@@ -70,7 +73,9 @@
             onClick={() => layout.toggleDock()}
         />
     {/if}
-    <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
+    {#if showsNavigation}
+        <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
+    {/if}
     <div class="page-address-host address-area">
         <PageAddress
             {session}
@@ -104,7 +109,7 @@
                 inert={projection.shownSpaceLocked}
                 transition:ChromeBarTransition.top={layout.appearance.sidebarOnRight}
             >
-                {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
+                {@render pageBar(space, projection.shownTabId, projection.page, true, true, !layout.borderlessWindow)}
             </div>
         {/if}
     {/snippet}
@@ -122,6 +127,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:floating-window-chrome={layout.borderlessWindow}
         data-native-material={layout.material.isNative}
         style:--window-material-light={layout.material.lightFill}
         style:--window-material-dark={layout.material.darkFill}
@@ -177,14 +183,19 @@
                     pagesByTab={projection.pagesByTab}
                     previews={layers}
                     addressInSidebar={!layout.topAddress}
-                    showsNavigation={!shell && !layout.topAddress}
+                    movesWindow={layout.borderlessWindow}
+                    showsNavigation={layout.borderlessWindow || (!shell && !layout.topAddress)}
                     downloads={shell ? downloads : null}
                     {windowSidebar}
                     {sidebarMenus}
                     utilityPresentation={utilities}
                     docked={layout.sidebar.isDocked}
                     onToggleDock={() => layout.toggleDock()}
-                />
+                >
+                    {#snippet toolbarLeading()}
+                        {#if layout.borderlessWindow}<AppMenuButton menu={model.appMenu} />{/if}
+                    {/snippet}
+                </Sidebar>
             </SidebarSlot>
         {/if}
         <SpaceContentStrip
@@ -197,7 +208,7 @@
             onRest={() => focus.restore()}
         >
             {#snippet toolbar()}
-                {#if !shell}{@render windowBar()}{/if}
+                {#if !shell || layout.borderlessWindow}{@render windowBar()}{/if}
             {/snippet}
             {#snippet render(candidate: SpaceState, live: boolean)}
                 <!-- Another Space's cards are its preview in passing, still, as the Mac's. -->
@@ -350,7 +361,7 @@
          those before it and doesn't clip them to scrolling, so a page or
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
-        {#if shell}
+        {#if shell && !layout.borderlessWindow}
             <TitleBar {shell}>
                 {#snippet leading()}<AppMenuButton menu={model.appMenu} />{/snippet}
                 {@render windowBar()}
@@ -368,6 +379,8 @@
                     </div>
                 {/if}
             </TitleBar>
+        {:else if shell && !WindowFrameState.frameOf(shell).fullscreen}
+            <BorderlessWindowChrome {shell} />
         {/if}
         <FullscreenDisclosure fullscreen={layout.fullscreen} />
     </div>

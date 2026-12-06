@@ -16,6 +16,7 @@ export class ShellWindowCommand<Name extends string = string> {
 
     public static readonly minimize = new ShellWindowCommand("minimize");
     public static readonly maximize = new ShellWindowCommand("maximize");
+    public static readonly moveFromSidebar = new ShellWindowCommand("moveFromSidebar");
     public static readonly openNew = new ShellWindowCommand("new");
     /** Asks the window to close, as Alt+F4 does; the interface hears `onCloseRequested`. */
     public static readonly requestClose = new ShellWindowCommand("requestClose");
@@ -55,6 +56,7 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly actions = [
         ShellWindowCommand.minimize,
         ShellWindowCommand.maximize,
+        ShellWindowCommand.moveFromSidebar,
         ShellWindowCommand.openNew,
         ShellWindowCommand.requestClose,
         ShellWindowCommand.close,

@@ -239,15 +239,19 @@ export class SidebarSlotModel {
                 document.addEventListener("pointerup", released, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
-                const lostFocus = (): void => {
-                    if (this.isActive()) return;
+                let wasMoving = transport?.frame.inMoveSizeLoop ?? false;
+                const frameChanged = (): void => {
+                    const isMoving = transport?.frame.inMoveSizeLoop ?? false;
+                    const finishedMoving = wasMoving && !isMoving;
+                    wasMoving = isMoving;
+                    if (this.isActive() && !finishedMoving) return;
                     this.outside = false;
                     this.retreat();
                 };
-                const stopFrame = transport?.subscribeFrame(lostFocus);
-                if (!transport) window.addEventListener("blur", lostFocus);
+                const stopFrame = transport?.subscribeFrame(frameChanged);
+                if (!transport) window.addEventListener("blur", frameChanged);
                 return () => {
-                    if (!transport) window.removeEventListener("blur", lostFocus);
+                    if (!transport) window.removeEventListener("blur", frameChanged);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
                     document.removeEventListener("focusout", leftSlotFocus, true);
@@ -302,6 +306,7 @@ export class SidebarSlotModel {
         const active = document.activeElement;
         return (
             this.gestureHoldsSidebar ||
+            this.props.shell?.frame.inMoveSizeLoop === true ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||

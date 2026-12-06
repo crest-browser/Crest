@@ -1356,6 +1356,116 @@ button {
     height: 100%;
 }
 
+.browser-window.floating-window-chrome {
+    --sidebar-card-top: var(--sidebar-card-inset);
+    --caption-button-width: 46px;
+    --caption-button-height: 34px;
+    -webkit-app-region: initial;
+}
+
+.floating-window-chrome > .sidebar-slot.docked {
+    margin-top: var(--sidebar-card-top);
+}
+
+.floating-window-chrome .sidebar-resize-handle {
+    top: var(--sidebar-card-top);
+}
+
+/* The toolbar's empty stretch and the sidebar's outer gutters move the window.
+   The tabs, scroll area and other controls retain their client input regions. */
+.floating-window-chrome .sidebar {
+    -webkit-app-region: drag;
+}
+
+/* Keep the gaps between controls in the same client input region as the buttons. */
+.floating-window-chrome .sidebar > .sidebar-toolbar {
+    -webkit-app-region: no-drag;
+}
+
+.floating-window-chrome .sidebar-toolbar > .window-drag {
+    -webkit-app-region: drag;
+}
+
+.floating-window-chrome .sidebar-slot.docked > .sidebar:has(.sidebar-toolbar) {
+    padding-top: var(--crest-space-small);
+}
+
+.borderless-caption,
+.borderless-handle {
+    position: absolute;
+    top: 0;
+    z-index: 12;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+.borderless-caption {
+    right: 0;
+    width: calc(3 * var(--caption-button-width));
+}
+
+.borderless-handle {
+    inset-inline: 25%;
+}
+
+.borderless-caption .frame-reveal,
+.borderless-handle .frame-reveal {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 12px;
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+.floating-caption,
+.floating-window-grip {
+    transition: opacity var(--crest-row-surface-duration) var(--crest-row-surface-easing);
+}
+
+.floating-caption {
+    --fg: var(--crest-display-ink);
+    overflow: hidden;
+    background: var(--crest-flyout);
+    border-end-start-radius: var(--crest-radius-compact);
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+.floating-caption .window-control {
+    width: var(--caption-button-width);
+    height: var(--caption-button-height);
+}
+
+.floating-window-grip {
+    display: grid;
+    place-items: center;
+    /* Stop the drag target before the sidebar toolbar, even in narrow windows. */
+    height: min(24px, calc(var(--sidebar-card-top) + var(--crest-space-small)));
+    pointer-events: auto;
+    -webkit-app-region: drag;
+}
+
+.floating-window-grip::before {
+    content: "";
+    width: 36px;
+    height: 4px;
+    border-radius: var(--crest-radius-compact);
+    background: var(--crest-display-ink);
+}
+
+.frame-hidden {
+    opacity: 0;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .floating-caption,
+    .floating-window-grip {
+        transition: none;
+    }
+}
+
 /* Crest's own window on Windows: a title bar across the top, which moves the
    window, holds the page's navigation over the sidebar, and ends in the
    window's buttons, flush with the top right corner. */
@@ -1506,7 +1616,8 @@ button {
         color 100ms ease-in-out;
 }
 
-.window-control:hover {
+:where(.window-controls:not(.native-maximize-hover)) > .window-control:hover,
+.window-controls.native-maximize-hover > .window-control.maximize {
     background: var(--surface);
 }
 
@@ -1514,7 +1625,7 @@ button {
     background: var(--surface-selected);
 }
 
-.window-control.close:hover {
+:where(.window-controls:not(.native-maximize-hover)) > .window-control.close:hover {
     background: rgb(196 43 28);
     color: rgb(255 255 255);
 }

@@ -134,6 +134,8 @@ class DesktopFrame : public views::WidgetDelegate,
   void Adopt(std::string window);
   // Begins keeping placement once the core has opened this ordinary window.
   void RestoreBrowserPlacement();
+  // Moves the window from a drag recognized on the sidebar's client area.
+  void MoveFromSidebar();
   views::Widget* widget() const { return widget_.get(); }
   // The view the interface draws in, which its coordinates are relative to.
   views::WebView* web_view() const { return web_view_; }

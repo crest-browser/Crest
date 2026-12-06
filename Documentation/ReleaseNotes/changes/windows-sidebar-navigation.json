@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-sidebar-navigation",
+      "category": "improved",
+      "message": "Find the Crest menu and navigation buttons at the top of the sidebar.",
+      "platforms": ["windows"]
+    }
+  ]
+}

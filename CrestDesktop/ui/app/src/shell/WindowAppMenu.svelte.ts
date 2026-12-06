@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 import { AppMenu, SetupLabel } from "@crest/contracts";
 
 import { SpecialKey } from "../core/SpecialKey";
@@ -10,8 +12,8 @@ import type { WindowEditing } from "./WindowEditing";
 
 /**
  * The window's application menu, which Windows has in place of the Mac's
- * menu bar: the core's `AppMenu`, opened from Crest's mark at the window's
- * top left, by a click, Enter, Space or Down Arrow on it, or by Alt pressed
+ * menu bar: the core's `AppMenu`, opened from Crest's mark
+ * by a click, Enter, Space or Down Arrow on it, or by Alt pressed
  * and let go on its own, as Windows apps open theirs. Opened from the
  * keyboard, its first row is highlighted. Alt closes it again while it shows.
  */
@@ -29,6 +31,7 @@ export class WindowAppMenu {
     private readonly presenter: CoreMenuPresenter;
     private readonly context: WindowCommandContext;
     private readonly editing: WindowEditing;
+    private readonly revealSidebar: () => void;
 
     /** The button that opens the menu, while it is on screen. */
     public button = $state.raw<HTMLButtonElement | null>(null);
@@ -49,11 +52,13 @@ export class WindowAppMenu {
         presenter: CoreMenuPresenter,
         context: WindowCommandContext,
         editing: WindowEditing,
+        revealSidebar: () => void,
     ) {
         this.session = session;
         this.presenter = presenter;
         this.context = context;
         this.editing = editing;
+        this.revealSidebar = revealSidebar;
     }
 
     // #endregion
@@ -85,7 +90,7 @@ export class WindowAppMenu {
     }
 
     /** Alt pressed and let go on its own: opens the menu with its first row highlighted, or closes it while it shows. */
-    public toggleFromKeyboard(): void {
+    public async toggleFromKeyboard(): Promise<void> {
         if (this.isOpen) {
             this.showing?.abort();
             this.showing = null;
@@ -94,7 +99,9 @@ export class WindowAppMenu {
             return;
         }
         this.editing.remember();
-        void this.open(true);
+        this.revealSidebar();
+        await tick();
+        await this.open(true);
     }
 
     private async open(highlightsFirst: boolean): Promise<void> {

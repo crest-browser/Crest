@@ -311,7 +311,9 @@ export class BrowserWindowModel implements CardHost {
             untrack(() => source.menuLayer),
         );
         const editing = new WindowEditing(opened.shell, commandContext);
-        const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing);
+        const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing, () => {
+            if (layout.borderlessWindow) windowSidebar.revealForFocus();
+        });
         const commands = new WindowCommands(
             opened,
             contents,

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+    import type { Snippet } from "svelte";
+
     import type { PageState, SpaceState } from "@crest/contracts";
 
     import type { Browsing } from "../../core/Browsing";
@@ -21,8 +23,10 @@
         readonly page: PageState | null;
         /** Each tab's live page in this window, by tab. */
         readonly pagesByTab: ReadonlyMap<string, string>;
-        /** Whether the navigation buttons head the sidebar, as on the Mac, rather than the window's title bar. */
+        /** Whether the navigation buttons head the sidebar, as on the Mac. */
         readonly showsNavigation: boolean;
+        readonly toolbarLeading?: Snippet;
+        readonly movesWindow?: boolean;
         readonly addressInSidebar?: boolean;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
@@ -77,6 +81,7 @@
     import { SidebarModel } from "./SidebarModel.svelte";
     import { SidebarPageView } from "./SidebarPageView";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+    import { SidebarWindowDrag } from "./SidebarWindowDrag";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -95,6 +100,8 @@
         pagesByTab,
         addressInSidebar = true,
         showsNavigation,
+        toolbarLeading,
+        movesWindow = false,
         downloads,
         windowSidebar,
         sidebarMenus,
@@ -106,6 +113,7 @@
     }: SidebarProps = $props();
 
     const outlineId = $props.id();
+    const windowDrag = new SidebarWindowDrag(() => (movesWindow ? session.shell : null));
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
@@ -418,13 +426,18 @@
 
         <!-- The list scrolls natively and offers Show more tabs when it comes to rest. -->
         <div class="tab-list-scroll">
-            <!-- The empty area offers the Space's own actions, and a double click opens a new tab, as on the Mac. -->
+            <!-- The background keeps its menu and double click. A left drag can move a borderless window. -->
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div
                 class="tab-list"
                 {@attach SidebarScrollAffordanceModel.remember(scrollPositions, pageSpaceId)}
                 oncontextmenu={(event) => model.backgroundContextMenu(event)}
                 ondblclick={(event) => model.doubleClickBackground(event)}
+                onpointerdown={(event) => windowDrag.begin(event, isLive)}
+                onpointermove={(event) => windowDrag.move(event)}
+                onpointerup={(event) => windowDrag.end(event)}
+                onpointercancel={(event) => windowDrag.end(event)}
+                onlostpointercapture={(event) => windowDrag.end(event)}
             >
                 <!-- The current tabs always stand under the divider, the New Tab row at their top, as on the Mac. -->
                 {#each view.visibleRootLists as list (`${list.section.name}-${list.folderId ?? "root"}`)}
@@ -475,6 +488,7 @@
     {/if}
     {#if !practice && showsNavigation}
         <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
+            {@render toolbarLeading?.()}
             <span class="window-drag"></span>
             <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
         </div>

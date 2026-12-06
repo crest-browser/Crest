@@ -2016,6 +2016,8 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         return {CREST_INVALID_ARGUMENT, {}};
       }
       host.OpenBlankWindow(space, profile);
+    } else if (frame && action == "moveFromSidebar") {
+      frame->MoveFromSidebar();
     } else if (frame && (action == "locateTabDrop" || action == "openTabDrop")) {
       const bool opens = action == "openTabDrop";
       const size_t point_index = opens ? 5 : 3;
