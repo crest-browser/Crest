@@ -1,10 +1,11 @@
 import QuickLookThumbnailing
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A download as its row or tile pictures it: the finished file's own
-/// thumbnail as the system draws it, filling its frame, or its icon where it
-/// has none; the
-/// file's kind and progress while it arrives.
+/// thumbnail as the system draws it, whole and in its own proportions within
+/// its frame, or its icon where it has none; the file's kind and progress
+/// while it arrives.
 struct BrowserDownloadThumbnail: View {
     // MARK: - Types
 
@@ -12,12 +13,27 @@ struct BrowserDownloadThumbnail: View {
     struct Style: Sendable {
         // MARK: - Static Variables
 
-        /// A row's icon, as large as a tab's.
+        /// A row's picture, a little larger than a tab's icon, so a photo or
+        /// a page reads at a glance.
         static let row = Style(
-            frame: CGSize(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize),
-            iconSize: BrowserUtilityListMetrics.iconSize, glyphSize: 17, cornerRadius: 5)
-        /// A tile's card, which a thumbnail fills.
-        static let tile = Style(frame: nil, iconSize: 44, glyphSize: 22, cornerRadius: 0)
+            frame: CGSize(width: 32, height: 32), iconSize: 32, glyphSize: 19, cornerRadius: 4,
+            keepsProportions: true)
+        /// A tile's card, which the file lies on, a little in from its edge,
+        /// its corners following the card's, one container inside its tile
+        /// (``BrowserUtilityGridTileLabel``), where it reaches them.
+        @MainActor static var tile: Style {
+            let inset = BrowserSidebarMetrics.containerPadding
+            return Style(
+                frame: nil, iconSize: 44, glyphSize: 22,
+                cornerRadius: max(BrowserSidebarMetrics.layerCornerRadius(depth: 1) - inset, 2),
+                keepsProportions: true, inset: inset)
+        }
+        /// A file in the Library button's corner, piled up or in the
+        /// button's list: whole and in its own proportions within its
+        /// square, as a page or a photo lies on a desk.
+        static let pile = Style(
+            frame: CGSize(width: 40, height: 40), iconSize: 40, glyphSize: 22, cornerRadius: 4,
+            keepsProportions: true)
 
         // MARK: - Variables
 
@@ -28,6 +44,13 @@ struct BrowserDownloadThumbnail: View {
         /// The rounding of a thumbnail in a frame of its own, which edges
         /// it with a hairline; a card rounds and edges its own.
         let cornerRadius: CGFloat
+        /// Whether a thumbnail keeps its own proportions within the frame
+        /// rather than filling it, a text file's drawn as the page it would
+        /// print on.
+        var keepsProportions = false
+        /// How far a thumbnail that keeps its proportions lies in from the
+        /// edge of its frame.
+        var inset: CGFloat = 0
 
         /// The size the system is asked to draw at.
         var requestSize: CGSize { frame ?? CGSize(width: 240, height: 168) }
@@ -55,6 +78,8 @@ struct BrowserDownloadThumbnail: View {
     /// them anew.
     @MainActor private static var drawn: [String: Picture] = [:]
     private static let drawnLimit = 200
+    /// A page's width against its height, as a letter sheet's.
+    private static let pageProportions: CGFloat = 8.5 / 11
 
     // MARK: - Variables
 
@@ -78,7 +103,16 @@ struct BrowserDownloadThumbnail: View {
     @ViewBuilder
     private var content: some View {
         let picture = picture ?? file.flatMap { Self.drawn[drawnKey(for: $0)] }
-        if let picture, picture.showsContents {
+        if let picture, picture.showsContents, style.keepsProportions {
+            let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
+            Image(decorative: picture.image, scale: displayScale)
+                .resizable()
+                .scaledToFit()
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline) }
+                .padding(style.inset)
+                .transition(.opacity)
+        } else if let picture, picture.showsContents {
             let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
             Image(decorative: picture.image, scale: displayScale)
                 .resizable()
@@ -120,7 +154,8 @@ struct BrowserDownloadThumbnail: View {
 
     private func drawnKey(for file: File) -> String {
         let modified = file.modified?.timeIntervalSinceReferenceDate ?? 0
-        return "\(file.url.path)|\(modified)|\(style.requestSize.width)x\(style.requestSize.height)@\(displayScale)"
+        let size = "\(style.requestSize.width)x\(style.requestSize.height)@\(displayScale)"
+        return "\(file.url.path)|\(modified)|\(size)|\(style.keepsProportions)"
     }
 
     private func draw() async {
@@ -138,11 +173,38 @@ struct BrowserDownloadThumbnail: View {
         guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request),
             !Task.isCancelled
         else { return }
-        let drawn = Picture(image: representation.cgImage, showsContents: representation.type == .thumbnail)
+        let showsContents = representation.type == .thumbnail
+        let image =
+            showsContents && style.keepsProportions && Self.isText(file.url)
+            ? Self.page(of: representation.cgImage) : representation.cgImage
+        let drawn = Picture(image: image, showsContents: showsContents)
         if Self.drawn.count >= Self.drawnLimit { Self.drawn.removeAll() }
         Self.drawn[key] = drawn
         withAnimation(CrestMotion.contentState) {
             picture = drawn
         }
+    }
+
+    // MARK: - Actions - Pages
+
+    private static func isText(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType?.conforms(to: .text) == true
+    }
+
+    /// A text file's picture, which the system draws square, laid at the top
+    /// of the page the text would print on. A picture already drawn as a page
+    /// stays as it is.
+    private static func page(of image: CGImage) -> CGImage {
+        let height = Int((CGFloat(image.width) / pageProportions).rounded())
+        guard image.height < height,
+            let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: image.width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return image }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: image.width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: height - image.height, width: image.width, height: image.height))
+        return context.makeImage() ?? image
     }
 }

@@ -134,6 +134,18 @@ final class BrowserDownloadCenter: NSObject {
         (try? core.send(AcknowledgeDownloads(profileID: profileID)))?.count ?? 0
     }
 
+    /// Opening or dragging away one file from the Library button acknowledges
+    /// that download alone.
+    func acknowledge(_ itemID: UUID) {
+        send(AcknowledgeDownload(downloadID: itemID))
+    }
+
+    /// What the Library button shows of `profileID`'s downloads: the new
+    /// files it stacks, newest on top, and the downloads its list shows.
+    func badge(for profileID: UUID) -> DownloadBadgeState? {
+        try? core.query(DownloadBadge(profileID: profileID))
+    }
+
     /// Cancels a live download. The core cancels one an engine runs on its
     /// engine too.
     func cancel(_ itemID: UUID) {

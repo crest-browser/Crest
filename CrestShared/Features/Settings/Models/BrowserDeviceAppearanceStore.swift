@@ -233,6 +233,8 @@ final class BrowserDeviceAppearanceStore {
     static let legacyBorderlessKey = "crest.sidebar.collapsed.fullscreen.mobile"
     static let fullscreenRevealKey = "crest.appearance.sidebar-fullscreen-reveal"
     static let shortcutRevealKey = "crest.appearance.sidebar-space-shortcut-reveal"
+    /// Where the Library's layout was kept before the core kept it.
+    static let legacyLibraryLayoutKey = "crest.library.layout"
     static let maximumCornerRadius: Double = 40
     /// How long the choices stay still before the store writes them out.
     static let settleDelay = Duration.milliseconds(300)
@@ -320,6 +322,11 @@ final class BrowserDeviceAppearanceStore {
     /// the window and deal out its cards, and to gather them back, from 0,
     /// which shows and hides it at once, to 1.
     var spaceManagerOpenLength: Double {
+        didSet { saveSoon() }
+    }
+    /// How the Library lays out what it lists, in rows or tiles, on every
+    /// Space and window.
+    var libraryLayout: LibraryLayout {
         didSet { saveSoon() }
     }
     /// Whether a narrow window may float its sidebar over the page instead of
@@ -513,6 +520,7 @@ final class BrowserDeviceAppearanceStore {
             defaults.object(forKey: Self.peekOpenDurationKey) as? Double ?? BrowserLookAndFeelDefaults.peekOpenDuration
         // Never kept anywhere but the core, which brings in the person's choice.
         spaceManagerOpenLength = AppearanceNumber.spaceManagerOpenLength.standard
+        libraryLayout = DeviceAppearance.default.libraryLayout
         if defaults.object(forKey: Self.cornerRadiusKey) != nil {
             cornerRadius = defaults.double(forKey: Self.cornerRadiusKey)
         } else {
@@ -624,6 +632,19 @@ final class BrowserDeviceAppearanceStore {
             guard let self, self.core === core else { return }
             self.project(appearance)
         }
+        adoptLegacyLibraryLayout(into: core)
+    }
+
+    /// Brings a Library layout chosen before the core kept it into the core
+    /// once, even where the core already holds the appearance, then forgets
+    /// the old copy.
+    private func adoptLegacyLibraryLayout(into core: CrestCore) {
+        guard let name = defaults.string(forKey: Self.legacyLibraryLayoutKey) else { return }
+        if let layout = LibraryLayout.named(name), layout != core.state.deviceAppearance.libraryLayout {
+            _ = try? core.send(ChooseLibraryLayout(layout: layout))
+            project(core.state.deviceAppearance)
+        }
+        defaults.removeObject(forKey: Self.legacyLibraryLayoutKey)
     }
 
     private var hasLegacyChoices: Bool {
@@ -700,6 +721,7 @@ final class BrowserDeviceAppearanceStore {
         seed.peekSize = peekSize
         seed.peekOpenLength = peekOpenDuration
         seed.spaceManagerOpenLength = spaceManagerOpenLength
+        seed.libraryLayout = libraryLayout
         seed.tabs.selectedTabOpacity = tabs.selectedTabOpacity
         seed.tabs.pinFill = tabs.pinFill
         seed.tabs.pinGlow = tabs.pinGlow
@@ -772,6 +794,7 @@ final class BrowserDeviceAppearanceStore {
         update(\.peekSize, appearance.peekSize)
         update(\.peekOpenDuration, appearance.peekOpenLength)
         update(\.spaceManagerOpenLength, appearance.spaceManagerOpenLength)
+        update(\.libraryLayout, appearance.libraryLayout)
         update(\.tabs.selectedTabOpacity, appearance.tabs.selectedTabOpacity)
         update(\.tabs.pinFill, appearance.tabs.pinFill)
         update(\.tabs.pinGlow, appearance.tabs.pinGlow)
@@ -866,6 +889,7 @@ final class BrowserDeviceAppearanceStore {
         append(\.addressBarPlacement) { ChooseAddressBarPlacement(placement: $0) }
         append(\.sidebarSpacing) { ChooseSidebarSpacing(spacing: $0) }
         append(\.pinLayout) { ChoosePinLayout(layout: $0) }
+        append(\.libraryLayout) { ChooseLibraryLayout(layout: $0) }
         append(\.spaceIconSizing) { ChooseSpaceIconSizing(sizing: $0) }
         append(\.spaceIcons) { display in
             if let display { return ChooseSpaceIconDisplay(display: display) }

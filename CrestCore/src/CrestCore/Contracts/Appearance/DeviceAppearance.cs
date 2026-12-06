@@ -10,7 +10,8 @@ namespace CrestCore.Contracts;
 /// whenever a value arrives, so a published appearance never holds one out of
 /// range. Durations are in milliseconds, sizes in points, and the rest are
 /// fractions of their full value. `SpaceIcons` stays null until the person
-/// chooses how the Space switcher shows Spaces.
+/// chooses how the Space switcher shows Spaces. `LibraryLayout` is the list or
+/// grid the Library shows on every Space and window.
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
     double SidebarRevealWidth, double SidebarRevealDelay, double SidebarSlideLength, bool RevealsSidebarInFullScreen,
@@ -18,7 +19,7 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     PinLayout PinLayout, bool PinsFillRow, SpaceIconDisplay? SpaceIcons, SpaceIconSizing SpaceIconSizing, double SpaceIconScale,
     double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder, bool UsesSquarePictureInPictureCorners,
     bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover, TabAppearance Tabs, AddressAppearance Address,
-    FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength) {
+    FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength, LibraryLayout LibraryLayout) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -50,7 +51,7 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.FoldersTintTitle.Standard),
         new GroupAppearance(AppearanceSwitch.GroupsAlwaysVisible.Standard, AppearanceSwitch.GroupsShowTabCounts.Standard,
             AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard),
-        AppearanceNumber.SpaceManagerOpenLength.Standard);
+        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List);
 
     #endregion
 

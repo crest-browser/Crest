@@ -8,7 +8,6 @@ import QuartzCore
 final class BrowserPageLoadingCoverView: NSView {
     // MARK: - Static Variables
 
-    private static let cueDelay: Duration = .milliseconds(180)
     private static let shimmerDuration: TimeInterval = 1.32
     private static let progressHeight: CGFloat = 2
     private static let textureWidth = 256
@@ -35,15 +34,25 @@ final class BrowserPageLoadingCoverView: NSView {
         var isOpaque: Bool { canvas.alpha >= 1 }
     }
 
-    /// The way the shimmer passes over the cover, and how often.
+    /// The way the shimmer passes over the cover, how often, and how soon.
     struct Sweep: Equatable {
-        /// A page's: one pass across while it opens.
-        static let across = Sweep(isVertical: false, repeats: false)
-        /// A list's: down the list, again and again until its rows arrive.
-        static let down = Sweep(isVertical: true, repeats: true)
+        /// A page's: one pass across while it opens, once the load runs long
+        /// enough to notice.
+        static let across = Sweep(
+            isVertical: false, repeats: false, cueDelay: CrestMotion.loadingCueDelay, startingPhase: 0)
+        /// A list's: down the list, again and again until its rows arrive,
+        /// from the moment it is covered, with the shimmer already at its top
+        /// edge; the list waits out the delay itself before it asks for the
+        /// cover.
+        static let down = Sweep(isVertical: true, repeats: true, cueDelay: .zero, startingPhase: 0.3)
 
         let isVertical: Bool
         let repeats: Bool
+        /// How long the cover waits before its shimmer and progress show.
+        let cueDelay: Duration
+        /// How far into its first pass the shimmer starts, as a share of the
+        /// pass: at its start, out of sight, or partway, as it comes in.
+        let startingPhase: Double
 
         /// The key path the pass moves the shimmer along.
         var translationKeyPath: String { isVertical ? "transform.translation.y" : "transform.translation.x" }
@@ -166,9 +175,11 @@ final class BrowserPageLoadingCoverView: NSView {
     private func waitForPaint() {
         hideCover()
         canvasLayer.opacity = 1
+        guard sweep.cueDelay > .zero else { return showCue() }
         let generation = generation
+        let cueDelay = sweep.cueDelay
         cueTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.cueDelay)
+            try? await Task.sleep(for: cueDelay)
             guard !Task.isCancelled, let self, self.generation == generation else { return }
             self.showCue()
         }
@@ -194,6 +205,7 @@ final class BrowserPageLoadingCoverView: NSView {
         pass.toValue = 1
         pass.duration = Self.shimmerDuration
         pass.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pass.timeOffset = Self.shimmerDuration * sweep.startingPhase
         if sweep.repeats { pass.repeatCount = .infinity }
         shimmerLayer.add(pass, forKey: "shimmer")
     }

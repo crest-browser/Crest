@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The cover a page wears while it opens, laid over a Library list that waits
-/// for its rows: the Space's colours stay, and the shimmer passes down the
-/// list until the rows arrive, then the cover dissolves into them.
+/// The cover a page wears while it opens, laid over a Library list that has
+/// waited long enough to notice for its rows: the Space's colours stay, and
+/// the shimmer passes down the list until the rows arrive, then the cover
+/// dissolves into them.
 struct SpaceSidebarLibraryLoadingCover: NSViewRepresentable {
     // MARK: - Variables
 

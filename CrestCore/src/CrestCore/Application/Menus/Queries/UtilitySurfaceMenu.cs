@@ -12,7 +12,7 @@ public sealed record UtilitySurfaceMenu(Guid WorkspaceId, Guid WindowId, Guid Sp
     internal override MenuAnswer Answer(CrestApp app) {
         if (MenuSpace.Unlocked(app, WorkspaceId, WindowId, SpaceId) is not { } scope) return new([]);
         return new MenuBuilder()
-            .Add(UtilitySurface.All.Select(surface => surface.ChooserRow(scope, Chosen)))
+            .Add(UtilitySurface.Lists.Select(surface => surface.ChooserRow(scope, Chosen)))
             .Build();
     }
 

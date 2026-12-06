@@ -19,8 +19,8 @@ struct BrowserSpaceManagerOptionsButton: View {
     }
 }
 
-/// How fast the Space manager's cards slide in as the window crossfades into
-/// it: from lying in place from the start to their full length.
+/// How fast the Space manager comes and goes, its cards' slide and the
+/// window's crossfade into it alike: from at once to their full length.
 private struct BrowserSpaceManagerOptions: View {
     // MARK: - Static Variables
 

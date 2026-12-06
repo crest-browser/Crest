@@ -9,6 +9,7 @@ struct MobileArchiveView: View {
     var body: some View {
         MobileArchiveContent(
             space: space,
+            browser: browser,
             favicons: browser.core.state.favicons,
             restoreArchivedTab: restoreArchivedTab
         )

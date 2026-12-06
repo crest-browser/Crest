@@ -11,6 +11,7 @@ struct MobileDownloadsView: View {
     var body: some View {
         MobileDownloadsContent(
             space: space,
+            browser: browser,
             downloads: downloads,
             actions: actions,
             dismiss: dismiss.callAsFunction
