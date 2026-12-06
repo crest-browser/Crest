@@ -15,6 +15,7 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
     let extensionsPage: () -> ExtensionsPage
 
     @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.siteControlsMaxHeight) private var maxHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -25,9 +26,16 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
                     .transition(transition(edge: .trailing))
                     .id(page)
             } else if metrics.keepsRootHeight {
-                SiteControlsRoot(model: model, extensionTiles: extensionTiles)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
-                    .transition(transition(edge: .leading))
+                // A popover is as tall as its root, up to the room it has,
+                // and scrolls to the rest.
+                SiteControlsHeightLimit(maxHeight: maxHeight) {
+                    ScrollView {
+                        SiteControlsRoot(model: model, extensionTiles: extensionTiles)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
+                .transition(transition(edge: .leading))
             } else {
                 // A sheet shows what fits its height and scrolls to the rest.
                 ScrollView {
@@ -37,8 +45,9 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
             }
         }
         .frame(width: metrics.width, alignment: .top)
-        // The root takes the height its content needs, and a page the
-        // root's, so the popover fits what it shows with nothing left over.
+        // The root takes the height its content needs, up to the room the
+        // popover has, and a page the root's, so the popover fits what it
+        // shows with nothing left over.
         .fixedSize(horizontal: false, vertical: metrics.keepsRootHeight)
         // An action being dragged follows the pointer as its tile, over
         // everything Site Controls show.

@@ -6,6 +6,9 @@ import CoreGraphics
 enum BrowserSiteControlMetrics {
     static let extensionGlyphSize: CGFloat = 17
     static let extensionColumnCount = 4
+    /// The room the popover leaves on its screen: above the control it
+    /// hangs from, for its arrow, and below it.
+    static let popoverScreenAllowance: CGFloat = 150
     static let triggerSize = CGSize(
         width: BrowserTabTrailingControlMetrics.pointer.controlSize.height,
         height: BrowserTabTrailingControlMetrics.pointer.controlSize.height

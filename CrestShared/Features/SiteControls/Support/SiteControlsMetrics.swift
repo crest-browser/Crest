@@ -102,4 +102,7 @@ struct SiteControlsMetrics {
 extension EnvironmentValues {
     /// The metrics of the shell showing Site Controls.
     @Entry var siteControlsMetrics = SiteControlsMetrics.popover
+    /// The tallest a popover of Site Controls may be where it opens; a root
+    /// with more scrolls.
+    @Entry var siteControlsMaxHeight = CGFloat.infinity
 }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The Site Controls button beside a page's address, and the popover of the
@@ -44,6 +45,7 @@ struct BrowserSiteControlButton: View {
                         dismiss: { dismiss() })
                 }
                 .environment(\.siteControlsMetrics, .popover)
+                .environment(\.siteControlsMaxHeight, popoverMaxHeight)
                 .accessibilityIdentifier("browser-site-controls-popover")
             }
         }
@@ -97,6 +99,13 @@ struct BrowserSiteControlButton: View {
     }
 
     // MARK: - Actions - Presentation
+
+    /// The tallest the popover can be on the screen showing the window, so
+    /// all of it fits there and its root scrolls to the rest.
+    private var popoverMaxHeight: CGFloat {
+        guard let screen = NSScreen.main else { return .infinity }
+        return max(screen.visibleFrame.height - BrowserSiteControlMetrics.popoverScreenAllowance, 0)
+    }
 
     /// Opens Site Controls on the page a command asked for, when it asked for
     /// this control's page.
