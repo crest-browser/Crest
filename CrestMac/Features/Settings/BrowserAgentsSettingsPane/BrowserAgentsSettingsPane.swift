@@ -60,6 +60,12 @@ struct BrowserAgentsSettingsPane: View {
 
     // MARK: - Actions - Presentation
 
+    /// What decides which of the page's sections show, which Settings search
+    /// reads too.
+    private var searchContext: BrowserSettingsSearchContext {
+        BrowserSettingsSearchContext(state: core.state)
+    }
+
     var body: some View {
         BrowserSettingsPane(.agents) {
             Section {
@@ -70,7 +76,11 @@ struct BrowserAgentsSettingsPane: View {
                     "Coding agents on this Mac can read and act on tabs and history in the Spaces you choose, and open windows. Crest asks before each new agent connects."
                 )
             }
-            if preferences.isOn { connection }
+            .browserSettingsSection(.agentAccess)
+            if BrowserSettingsSectionPresence.agentConnection.isShown(in: searchContext) {
+                connection
+                    .browserSettingsSection(.agentConnection)
+            }
             Section {
                 ForEach(spaces) { space in
                     Toggle(isOn: allows(space)) {
@@ -85,13 +95,15 @@ struct BrowserAgentsSettingsPane: View {
                 )
             }
             .disabled(!preferences.isOn)
+            .browserSettingsSection(.agentSpaces)
             Section {
                 Toggle("Let agents run scripts in pages", isOn: runsScripts)
             } footer: {
                 CrestFormFootnote("Scripts run with the page’s own access to the site.")
             }
             .disabled(!preferences.isOn)
-            if !core.state.agentSessions.isEmpty {
+            .browserSettingsSection(.agentScripts)
+            if BrowserSettingsSectionPresence.agentSessions.isShown(in: searchContext) {
                 Section {
                     ForEach(core.state.agentSessions, id: \.sessionID) { session in
                         BrowserAgentRow(name: session.name, detail: nil, color: session.color ?? .agentDefault) {
@@ -111,6 +123,7 @@ struct BrowserAgentsSettingsPane: View {
                     CrestFormFootnote(
                         "Stopping every agent disconnects it and keeps it out of the tabs it used until Crest quits.")
                 }
+                .browserSettingsSection(.agentSessions)
             }
             Section {
                 if preferences.agents.isEmpty {
@@ -126,6 +139,7 @@ struct BrowserAgentsSettingsPane: View {
             } footer: {
                 CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
             }
+            .browserSettingsSection(.allowedAgents)
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }
     }

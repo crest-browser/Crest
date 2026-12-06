@@ -20,6 +20,13 @@ internal abstract class SettingsPageDescription {
 
     #endregion
 
+    #region Actions - Search
+
+    /// The words of every group of the page, as `SettingsSectionDescription.SearchWords` reads them.
+    internal IEnumerable<string?> SearchWords() => sections.SelectMany(section => section.SearchWords());
+
+    #endregion
+
     #region Actions - Answering
 
     /// The page's groups as `context` shows them, leaving out those it does

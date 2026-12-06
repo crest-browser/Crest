@@ -16,18 +16,13 @@ struct BrowserSearchProvidersSettingsSection: View {
     @State private var expandedNames: Set<String> = []
 
     var body: some View {
-        ForEach(SearchProviderKind.all, id: \.self) { kind in
-            Section {
-                ForEach(catalog.providers(of: kind)) { provider in
-                    BrowserSearchProviderRow(
-                        provider: provider, catalog: catalog, profileID: profileID, isExpanded: expanded(provider)
-                    ) {
-                        editing = BrowserSearchProviderDraft(provider, catalog: catalog)
-                    }
-                }
-            } header: {
-                Text(kind.title)
-            }
+        // Search opens the run of sections at its first, which alone is
+        // marked: a scroll to an `id` several sections share lands on the
+        // last of them.
+        providerSection(SearchProviderKind.all[0])
+            .browserSettingsDrawnSection()
+        ForEach(SearchProviderKind.all.dropFirst(), id: \.self) { kind in
+            providerSection(kind)
         }
 
         Section {
@@ -44,6 +39,20 @@ struct BrowserSearchProvidersSettingsSection: View {
             Button("Restore Defaults", role: .destructive) { catalog.reset() }
         } message: {
             Text("Shortcuts and options you changed go back to how they ship. Providers you added stay.")
+        }
+    }
+
+    private func providerSection(_ kind: SearchProviderKind) -> some View {
+        Section {
+            ForEach(catalog.providers(of: kind)) { provider in
+                BrowserSearchProviderRow(
+                    provider: provider, catalog: catalog, profileID: profileID, isExpanded: expanded(provider)
+                ) {
+                    editing = BrowserSearchProviderDraft(provider, catalog: catalog)
+                }
+            }
+        } header: {
+            Text(kind.title)
         }
     }
 

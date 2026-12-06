@@ -48,6 +48,7 @@ struct BrowserCardSettingsPane<Header: View>: View {
                 }
                 .accessibilityIdentifier("add-card")
             }
+            .browserSettingsSection(.paymentCards)
             if let errorMessage {
                 BrowserCredentialErrorSection(message: errorMessage)
             }

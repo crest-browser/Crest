@@ -13,6 +13,7 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
         }
     }
     @State private var showsResetConfirmation = false
+    @Environment(\.browserSettingsSectionRequest) private var sectionRequest
 
     var body: some View {
         Group {
@@ -25,6 +26,12 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
             } else {
                 content
             }
+        }
+        // The page is short and holds its flags in one list, so a result
+        // opens it as it is.
+        .onChange(of: sectionRequest?.target, initial: true) {
+            sectionRequest?.arrive(at: .performance)
+            sectionRequest?.arrive(at: .engineFeatureFlags)
         }
         .confirmationDialog(
             "Reset every WebKit feature flag?",
@@ -105,7 +112,7 @@ private struct BrowserWebKitPerformanceSettings: View {
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .featureFlags, workspaceID: browser.family.workspaceID,
-                    systemFeatures: store.canConfigureAllow120FPS ? [.highFrameRateFeatureFlag] : [],
+                    systemFeatures: store.systemFeatures,
                     windowID: browser.windowID
                 )
             ))

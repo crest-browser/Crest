@@ -60,6 +60,7 @@ struct BrowserSyncSettingsView: View {
                     .foregroundStyle(CrestColor.warning)
                 }
             }
+            .browserSettingsSection(.iCloud)
 
             if let conflict = cloudSync.conflict {
                 Section {
@@ -91,6 +92,7 @@ struct BrowserSyncSettingsView: View {
             }
 
             BrowserSyncContentScopeSection()
+                .browserSettingsSection(.syncScope)
 
             Section {
                 LabeledContent("Diagnostics") {
@@ -98,6 +100,7 @@ struct BrowserSyncSettingsView: View {
                         .accessibilityIdentifier("icloud-sync-diagnostics")
                 }
             }
+            .browserSettingsSection(.syncDiagnostics)
         }
         .sheet(isPresented: $showsDiagnostics) {
             BrowserSyncDiagnosticsSheet(cloudSync: cloudSync)

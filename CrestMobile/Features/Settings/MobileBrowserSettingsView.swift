@@ -9,6 +9,7 @@ struct MobileBrowserSettingsView: View {
     let isInTab: Bool
     @Bindable var state: MobileBrowserSettingsState
     var liveSpaceSelection: BrowserSettingsLiveSpaceSelection?
+    @State private var search: BrowserSettingsSearch
 
     init(
         browser: BrowserStore,
@@ -26,6 +27,7 @@ struct MobileBrowserSettingsView: View {
         self.pages = pages
         self.spaceAccess = spaceAccess
         self.dataDeleter = dataDeleter ?? pages
+        _search = State(initialValue: BrowserSettingsSearch(core: browser.core))
     }
 
     var body: some View {
@@ -36,14 +38,29 @@ struct MobileBrowserSettingsView: View {
             dataDeleter: dataDeleter,
             selection: $state.selection,
             searchText: $state.searchText,
-            path: $state.path
+            path: $state.path,
+            search: search,
+            openSection: state.open
         )
         .environment(\.browserTabPreviewHosting, .hoverAndHold)
+        .environment(\.browserSettingsSectionRequest, state.sectionRequest)
+        .environment(\.browserSettingsOpeningTarget, state.sectionRequest.target)
+        .task(id: searchQuestion) { search.ask(searchQuestion) }
         .onAppear {
             if isInTab { state.prepareForEmbeddedPresentation() }
         }
         .environment(\.browserSettingsIsTab, isInTab)
         .environment(\.browserSettingsSelectLiveSpace, liveSpaceSelection)
+    }
+
+    /// The sections search lists: every page's. A Space's sections are found
+    /// by the Spaces and Privacy pages that hold them.
+    private var searchQuestion: SettingsSearchIndex {
+        SettingsSearchIndex(
+            workspaceID: browser.family.workspaceID,
+            systemFeatures: BrowserSettingsSearch.systemFeatures(browser: browser),
+            spaceID: nil
+        )
     }
 }
 

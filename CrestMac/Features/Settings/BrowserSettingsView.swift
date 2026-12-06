@@ -48,14 +48,17 @@ struct BrowserSettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
-                .frame(width: 224)
+            BrowserSettingsSidebar(
+                tabState: tabState, browser: browser, window: window, spaceAccess: spaceAccess,
+                openSpace: openSpaceAction
+            )
+            .frame(width: 224)
             Divider()
 
             // The page stays built while its Space is off screen, as a webpage
             // does, so switching to this Space doesn't rebuild the form.
             page
-                .id(tabState.navigation.selection)
+                .id(tabState.navigation.selection.page)
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -66,6 +69,8 @@ struct BrowserSettingsView: View {
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
         .environment(\.browserSettingsOpenSpace, openSpaceAction)
+        .environment(\.browserSettingsSectionRequest, tabState.sectionRequest)
+        .environment(\.browserSettingsOpeningTarget, tabState.sectionRequest.target)
         // Every Mac browser window draws tab previews beside its sidebar.
         .environment(\.browserTabPreviewHosting, .hover)
         .environment(\.browserCodeScanning, codeScanning)
@@ -97,7 +102,7 @@ struct BrowserSettingsView: View {
 
     @ViewBuilder
     private var page: some View {
-        switch tabState.navigation.selection {
+        switch tabState.navigation.selection.page {
         case .destination(let destination):
             BrowserSettingsDestinationPage(
                 destination: destination,
@@ -111,6 +116,8 @@ struct BrowserSettingsView: View {
                 spaceSettingsPresentation: spaceSettingsPresentation,
                 select: { tabState.navigation.selection = .destination($0) }
             )
+        case .section:
+            EmptyView()
         case .space(let id):
             if let space = browser.spaceModel(id) {
                 BrowserSettingsSpacePage(

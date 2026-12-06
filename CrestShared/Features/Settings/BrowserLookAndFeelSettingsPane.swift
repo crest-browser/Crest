@@ -9,6 +9,7 @@ struct BrowserLookAndFeelSettingsPane: View {
     let browser: BrowserStore
     var space: BrowserSpaceAppearance? = nil
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
+    @Environment(\.browserSettingsOpeningTarget) private var openingTarget
     @State private var showsMore = false
 
     var body: some View {
@@ -49,6 +50,10 @@ struct BrowserLookAndFeelSettingsPane: View {
             BrowserSettingsAppearanceGroups(
                 browser: browser, space: space, showsInlinePreviews: showsInlinePreviews, showsMore: $showsMore
             )
+        }
+        // More Customization opens for a search result inside it.
+        .onChange(of: openingTarget, initial: true) { _, target in
+            if target?.destination.foldsIntoParent == true { showsMore = true }
         }
     }
 }

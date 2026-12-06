@@ -10,6 +10,8 @@ struct MobileBrowserSettingsContent: View {
     @Binding var selection: BrowserSettingsDestination
     @Binding var searchText: String
     @Binding var path: [BrowserSettingsDestination]
+    let search: BrowserSettingsSearch
+    let openSection: (SettingsSearchTarget) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
@@ -25,6 +27,8 @@ struct MobileBrowserSettingsContent: View {
                     dataDeleter: dataDeleter,
                     selection: $selection,
                     searchText: $searchText,
+                    search: search,
+                    openSection: openSection,
                     dismiss: isInTab ? nil : { dismiss() }
                 )
             } else {
@@ -35,6 +39,8 @@ struct MobileBrowserSettingsContent: View {
                     dataDeleter: dataDeleter,
                     searchText: $searchText,
                     path: $path,
+                    search: search,
+                    openSection: openSection,
                     dismiss: isInTab ? nil : { dismiss() }
                 )
             }

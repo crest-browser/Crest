@@ -16,5 +16,13 @@
                 BrowserChromiumFeatureFlagSettingsPane(space: space, browser: browser)
             }
         }
+
+        /// The operating-system features the flags page shown tells the core
+        /// it offers, which Settings search tells it too.
+        @MainActor
+        static func featureFlagsSystemFeatures(browser: BrowserStore) -> [OperatingSystemFeature] {
+            browser.core.state.engines?.engines.first(where: \.isDefault)?.kind == .webKit
+                ? BrowserWebKitFeatureFlagStore.active.systemFeatures : []
+        }
     }
 #endif

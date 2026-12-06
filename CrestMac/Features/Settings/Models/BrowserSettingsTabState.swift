@@ -16,7 +16,8 @@ final class BrowserSettingsTabState {
     var draggedSpaceID: UUID?
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
-    var requestedSection: BrowserSettingsDestinationRequest.Section?
+    /// The section a search result or a route asked the shown page to open.
+    let sectionRequest = BrowserSettingsSectionRequest()
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
     @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
@@ -43,7 +44,8 @@ final class BrowserSettingsTabState {
     func showSpace(_ id: UUID, tab: BrowserSpaceSettingsTab, intent: BrowserSettingsSpaceIntent = .none) {
         navigation.selection = .space(id)
         spaceTab = tab
-        if intent != .none { renameSpaceID = id }
+        if intent.editsName { renameSpaceID = id }
+        if case .reveal(let target) = intent { sectionRequest.open(target) }
     }
 
     func applyExternalRoute(
@@ -55,7 +57,6 @@ final class BrowserSettingsTabState {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
-        requestedSection = nil
         pictureInPicturePreviewSpace = nil
         request.apply(to: self, spaceID: spaceID)
     }

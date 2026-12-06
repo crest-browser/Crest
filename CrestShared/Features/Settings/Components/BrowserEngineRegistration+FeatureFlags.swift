@@ -10,4 +10,15 @@ extension BrowserEngineRegistration {
             BrowserWebKitFeatureFlagSettingsPane(store: BrowserWebKitFeatureFlagStore.active, browser: browser)
         #endif
     }
+
+    /// The operating-system features the flags page tells the core it
+    /// offers, which Settings search tells it too.
+    @MainActor
+    static func featureFlagsSystemFeatures(browser: BrowserStore) -> [OperatingSystemFeature] {
+        #if os(macOS)
+            BrowserWebKitFeatureFlagStore.active.systemFeatures
+        #else
+            []
+        #endif
+    }
 }

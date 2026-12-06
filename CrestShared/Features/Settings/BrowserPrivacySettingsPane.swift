@@ -26,6 +26,7 @@ struct BrowserPrivacySettingsPane: View {
                     selectedSpaceID: selectedSpaceBinding,
                     spaces: browser.spaceModels
                 )
+                .browserSettingsSection(.chosenSpacePrivacy)
             }
 
             if canRevealSelectedSpaceData, let selectedSpace {

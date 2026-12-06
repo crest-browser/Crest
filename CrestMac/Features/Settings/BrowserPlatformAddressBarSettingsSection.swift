@@ -5,6 +5,11 @@ import SwiftUI
 /// or with the bar along the top of its page card. The choice is this
 /// device's, for every Space and window.
 struct BrowserPlatformAddressBarSettingsSection: View {
+    // MARK: - Static Variables
+
+    /// Whether this shell draws the section.
+    static let isDrawn = true
+
     // MARK: - Variables
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared

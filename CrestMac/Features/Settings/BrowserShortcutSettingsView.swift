@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BrowserShortcutSettingsView: View {
     @Environment(\.browserSettingsTabState) private var tabState
+    @Environment(\.browserSettingsSectionRequest) private var sectionRequest
     @State private var model: BrowserShortcutSettingsModel
 
     private let requestedSpaceID: UUID?
@@ -38,6 +39,10 @@ struct BrowserShortcutSettingsView: View {
             requestedSpaceID: requestedSpaceID,
             requestRevision: requestRevision
         )
+        // The page is one list of shortcuts, which a result opens as it is.
+        .onChange(of: sectionRequest?.target, initial: true) {
+            sectionRequest?.arrive(at: .shortcuts)
+        }
     }
 }
 

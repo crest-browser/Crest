@@ -6,6 +6,7 @@ struct BrowserExtensionSettingsPane: View {
     /// The one Space whose extensions the pane shows, or nil to pick one.
     var fixedSpaceID: UUID?
     @State private var selectedSpaceID: UUID?
+    @Environment(\.browserSettingsSectionRequest) private var sectionRequest
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
     private var space: BrowserSpaceIdentity? {
         browser.spaceModel(fixedSpaceID ?? selectedSpaceID ?? browser.selectedSpaceID)?.identity
@@ -30,6 +31,10 @@ struct BrowserExtensionSettingsPane: View {
             BrowserSpaceGroupSharingNote(browser: browser, spaceID: space?.id)
         }
         .onAppear { if selectedSpaceID == nil { selectedSpaceID = browser.selectedSpaceID } }
+        // The extensions are the whole page, which a result opens at its top.
+        .onChange(of: sectionRequest?.target, initial: true) {
+            sectionRequest?.arrive(at: .spaceExtensions)
+        }
         .onChange(of: browser.spaceModels.map(\.id)) {
             if !browser.spaceModels.contains(where: { $0.id == selectedSpaceID }) {
                 selectedSpaceID = browser.selectedSpaceID

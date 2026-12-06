@@ -81,7 +81,11 @@ public sealed class SettingsDestination {
         symbol: "cpu.fill",
         color: CrestBlue,
         placement: SettingsSidebarPlacement.Leading,
-        supportedOn: platform => platform.SupportsMultipleEngines);
+        supportedOn: platform => platform.SupportsMultipleEngines,
+        searchOutline: [
+            new(SettingsSection.DefaultEngine, [SettingsItem.UseRecommendedEngine]),
+            new(SettingsSection.EngineRules, [SettingsItem.AddWebsiteRule])
+        ]);
 
     public static readonly SettingsDestination Shortcuts = new(
         name: "shortcuts",
@@ -111,7 +115,13 @@ public sealed class SettingsDestination {
         symbol: "arrow.triangle.2.circlepath.icloud.fill",
         color: Sky,
         placement: SettingsSidebarPlacement.Leading,
-        supportedOn: platform => platform.SupportsCloudSync);
+        supportedOn: platform => platform.SupportsCloudSync,
+        searchOutline: [
+            new(SettingsSection.ICloud,
+                [SettingsItem.SyncsWithICloud, SettingsItem.ICloudAccount, SettingsItem.SyncNow, SettingsItem.PullFromICloud]),
+            new(SettingsSection.SyncScope, [SettingsItem.SyncsSpacesTabsAndHistory, SettingsItem.SyncsCookiesAndWebsiteData]),
+            new(SettingsSection.SyncDiagnostics, [SettingsItem.SyncDiagnostics])
+        ]);
 
     public static readonly SettingsDestination Privacy = new(
         name: "privacy",
@@ -144,7 +154,17 @@ public sealed class SettingsDestination {
         color: Butter,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsAutofill,
-        supportsNativeLoginDevelopment: true);
+        supportsNativeLoginDevelopment: true,
+        searchOutline: [
+            new(SettingsSection.CrestPasswords, [
+                SettingsItem.UsesCrestPasswords, SettingsItem.SyncsWithICloudKeychain, SettingsItem.OffersCopyToPasswords,
+                SettingsItem.ManageSavedPasswords
+            ]),
+            new(SettingsSection.SavedPasswords, [SettingsItem.AddPassword, SettingsItem.ImportPasswords, SettingsItem.ExportPasswords]),
+            new(SettingsSection.SystemPasskeys),
+            new(SettingsSection.Addresses, [SettingsItem.AddAddress]),
+            new(SettingsSection.PaymentCards, [SettingsItem.AddCard])
+        ]);
 
     public static readonly SettingsDestination Extensions = new(
         name: "extensions",
@@ -164,7 +184,15 @@ public sealed class SettingsDestination {
         symbol: "sparkles",
         color: Butter,
         placement: SettingsSidebarPlacement.Trailing,
-        supportedOn: platform => platform.OffersAgents);
+        supportedOn: platform => platform.OffersAgents,
+        searchOutline: [
+            new(SettingsSection.AgentAccess, [SettingsItem.AllowsAgents]),
+            new(SettingsSection.AgentConnection, [SettingsItem.CopyAgentSetup]),
+            new(SettingsSection.AgentSpaces),
+            new(SettingsSection.AgentScripts, [SettingsItem.AgentsRunScripts]),
+            new(SettingsSection.AgentSessions, [SettingsItem.StopAllAgents]),
+            new(SettingsSection.AllowedAgents)
+        ]);
 
     public static readonly SettingsDestination Advanced = new(
         name: "advanced",
@@ -271,6 +299,11 @@ public sealed class SettingsDestination {
     /// platform still draws the page itself.
     private readonly SettingsPageDescription? page;
 
+    /// The groups of a page the platform still draws itself, which search
+    /// opens; empty for a page the core describes, whose groups search reads
+    /// from the page.
+    private readonly IReadOnlyList<SettingsSectionOutline> searchOutline;
+
     #endregion
 
     #region Constructors
@@ -279,7 +312,7 @@ public sealed class SettingsDestination {
         BrandColor color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
-        bool supportsNativeLoginDevelopment = false) {
+        IReadOnlyList<SettingsSectionOutline>? searchOutline = null, bool supportsNativeLoginDevelopment = false) {
         Name = name;
         Title = title;
         NavigationTitle = navigationTitle ?? title;
@@ -293,6 +326,7 @@ public sealed class SettingsDestination {
         this.supportedOn = supportedOn ?? (_ => true);
         this.supportsNativeLoginDevelopment = supportsNativeLoginDevelopment;
         this.page = page;
+        this.searchOutline = searchOutline ?? [];
     }
 
     #endregion
@@ -336,6 +370,23 @@ public sealed class SettingsDestination {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} Settings page.");
         return new(new SettingsDestinationTitleText(this), page.Offered(context));
+    }
+
+    /// The words of every group of the destination's page, in English, which
+    /// find the page from the command palette as well as its own terms do.
+    internal IEnumerable<string> SectionWords() =>
+        (page?.SearchWords() ?? searchOutline.SelectMany(outline => outline.SearchWords())).OfType<string>();
+
+    /// The groups of the destination's page that Settings search opens, as
+    /// `context` shows them: those the core's page offers now, or those of
+    /// its outline where the platform draws the page itself.
+    internal IEnumerable<SettingsSearchEntry> SearchEntries(SettingsPageContext context) {
+        ArgumentNullException.ThrowIfNull(context);
+        var title = new SettingsDestinationTitleText(this);
+        return page is null
+            ? searchOutline.Select(outline => outline.SearchEntry(context.Platform, new(this, outline.Section, null), title))
+                .OfType<SettingsSearchEntry>()
+            : page.Offered(context).Select(section => section.SearchEntry(new(this, section.Section, null))).OfType<SettingsSearchEntry>();
     }
 
     #endregion

@@ -14,7 +14,7 @@ struct BrowserSettingsNavigationState: Equatable {
 
     /// The destination the selection shows, or nil for a Space's page.
     var destination: BrowserSettingsDestination? {
-        if case .destination(let destination) = selection { destination } else { nil }
+        if case .destination(let destination) = selection.page { destination } else { nil }
     }
 
     var query: String {
@@ -24,10 +24,13 @@ struct BrowserSettingsNavigationState: Equatable {
     /// The destinations the sidebar lists: those `state`'s engines provide,
     /// matching the search. A match inside a page that lives under another
     /// lists the page it lives under.
+    /// A match among `sections` lists the page the section is on.
     @MainActor
-    func visibleDestinations(locale: Locale, in state: CoreState) -> [BrowserSettingsDestination] {
+    func visibleDestinations(
+        locale: Locale, in state: CoreState, sections: [SettingsSearchEntry] = []
+    ) -> [BrowserSettingsDestination] {
         BrowserSettingsDestination.visible(
-            matching: searchText, locale: locale, in: state)
+            matching: searchText, locale: locale, in: state, sections: sections)
     }
 
     /// The page of every Space whose words the search matches, if any.

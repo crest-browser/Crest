@@ -10,6 +10,8 @@ struct MobileBrowserSettingsDestinationList: View {
     @Binding var searchText: String
     /// The read model whose engines say which destinations exist.
     let state: CoreState
+    let search: BrowserSettingsSearch
+    let openSection: (SettingsSearchTarget) -> Void
 
     @Environment(\.locale) private var locale
 
@@ -37,6 +39,19 @@ struct MobileBrowserSettingsDestinationList: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .accessibilityAddTraits(selection == destination ? .isSelected : [])
+                    ForEach(results.filter { $0.target.listingDestination == destination }, id: \.target) { result in
+                        Button {
+                            openSection(result.target)
+                        } label: {
+                            MobileSettingsSectionResultRow(result: result, destination: destination)
+                        }
+                        .buttonStyle(CrestFormRowButtonStyle(isSelected: false, cornerRadius: CrestRadius.control))
+                        .accessibilityIdentifier(
+                            "settings-result-\(result.target.destination.name)-\(result.target.section.name)"
+                        )
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
                 }
             }
         }
@@ -52,7 +67,17 @@ struct MobileBrowserSettingsDestinationList: View {
         BrowserSettingsDestination.visible(
             matching: searchText,
             locale: locale,
-            in: state
+            in: state,
+            sections: results
         )
+    }
+
+    /// The sections the search finds, once it is long enough to mean
+    /// something.
+    private var results: [SettingsSearchEntry] {
+        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return [] }
+        return search.sections(
+            matching: searchText, locale: locale,
+            in: BrowserSettingsSearchContext(state: state, passwordLayout: .mobilePage))
     }
 }

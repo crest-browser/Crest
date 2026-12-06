@@ -567,6 +567,68 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ShowsNowPlaying = new(name: "showsNowPlaying", title: "Now Playing",
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle");
 
+    // Pages the platforms still draw themselves, which search finds by the
+    // rows listed here.
+
+    // Engines
+
+    public static readonly SettingsItem UseRecommendedEngine = new(name: "useRecommendedEngine", title: "Use Recommended");
+
+    public static readonly SettingsItem AddWebsiteRule = new(name: "addWebsiteRule", title: "Add Website Rule…");
+
+    // Sync
+
+    public static readonly SettingsItem SyncsWithICloud = new(name: "syncsWithICloud", title: "Sync with iCloud",
+        accessibilityIdentifier: "icloud-sync-enabled");
+
+    public static readonly SettingsItem ICloudAccount = new(name: "iCloudAccount", title: "iCloud account");
+
+    public static readonly SettingsItem SyncNow = new(name: "syncNow", title: "Sync Now", accessibilityIdentifier: "icloud-sync-now");
+
+    public static readonly SettingsItem PullFromICloud = new(name: "pullFromICloud", title: "Pull from iCloud…",
+        accessibilityIdentifier: "icloud-sync-pull");
+
+    public static readonly SettingsItem SyncsSpacesTabsAndHistory = new(name: "syncsSpacesTabsAndHistory",
+        title: "Spaces, tabs and history");
+
+    public static readonly SettingsItem SyncsCookiesAndWebsiteData = new(name: "syncsCookiesAndWebsiteData",
+        title: "Cookies and website data");
+
+    public static readonly SettingsItem SyncDiagnostics = new(name: "syncDiagnostics", title: "Diagnostics");
+
+    // Autofill
+
+    public static readonly SettingsItem UsesCrestPasswords = new(name: "usesCrestPasswords", title: "Use Crest Passwords",
+        accessibilityIdentifier: "space-crest-passwords-enabled");
+
+    public static readonly SettingsItem SyncsWithICloudKeychain = new(name: "syncsWithICloudKeychain",
+        title: "Sync with iCloud Keychain");
+
+    public static readonly SettingsItem OffersCopyToPasswords = new(name: "offersCopyToPasswords", title: "Offer a copy to Passwords");
+
+    public static readonly SettingsItem ManageSavedPasswords = new(name: "manageSavedPasswords", title: "Manage Saved Passwords…");
+
+    public static readonly SettingsItem AddPassword = new(name: "addPassword", title: "Add Password",
+        accessibilityIdentifier: "add-password");
+
+    public static readonly SettingsItem ImportPasswords = new(name: "importPasswords", title: "Import Passwords…");
+
+    public static readonly SettingsItem ExportPasswords = new(name: "exportPasswords", title: "Export Passwords…");
+
+    public static readonly SettingsItem AddAddress = new(name: "addAddress", title: "Add Address");
+
+    public static readonly SettingsItem AddCard = new(name: "addCard", title: "Add Card");
+
+    // Agents
+
+    public static readonly SettingsItem AllowsAgents = new(name: "allowsAgents", title: "Allow agents to use Crest");
+
+    public static readonly SettingsItem CopyAgentSetup = new(name: "copyAgentSetup", title: "Copy Setup");
+
+    public static readonly SettingsItem AgentsRunScripts = new(name: "agentsRunScripts", title: "Let agents run scripts in pages");
+
+    public static readonly SettingsItem StopAllAgents = new(name: "stopAllAgents", title: "Stop All Agents");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -595,7 +657,10 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, UseRecommendedEngine, AddWebsiteRule,
+        SyncsWithICloud, ICloudAccount, SyncNow, PullFromICloud, SyncsSpacesTabsAndHistory, SyncsCookiesAndWebsiteData,
+        SyncDiagnostics, UsesCrestPasswords, SyncsWithICloudKeychain, OffersCopyToPasswords, ManageSavedPasswords, AddPassword,
+        ImportPasswords, ExportPasswords, AddAddress, AddCard, AllowsAgents, CopyAgentSetup, AgentsRunScripts, StopAllAgents
     ];
 
     #endregion

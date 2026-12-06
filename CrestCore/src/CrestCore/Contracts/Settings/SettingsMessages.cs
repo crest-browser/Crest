@@ -23,7 +23,26 @@ public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList
 /// `CrestSettingsGroup` does, and only while at least one of them has moved
 /// off its default.
 public sealed record SettingsPageSection(SettingsSection Section, SettingsText? Title, SettingsText? Footer,
-    IReadOnlyList<SettingsRow> Rows, SettingsCommit? Reset);
+    IReadOnlyList<SettingsRow> Rows, SettingsCommit? Reset) {
+    #region Actions - Search
+
+    /// What Settings search finds the group by, opening it at `target`: its
+    /// heading, or its first row's title where it has none, and its search
+    /// words, its rows' titles and the choices they show. Choices that are the person's own words, such as a Space's name,
+    /// find the row that lists them rather than the group, so they are left
+    /// out. A group of no rows is only a note, which search does not open.
+    internal SettingsSearchEntry? SearchEntry(SettingsSearchTarget target) {
+        if (Rows.Count == 0) return null;
+        IEnumerable<SettingsText?> terms = [
+            Section.SearchTermsText,
+            .. Rows.SelectMany(row => (IEnumerable<SettingsText?>)[row.Title, .. row.Control.SearchTerms()])
+        ];
+        return new SettingsSearchEntry(target, Title ?? Rows[0].Title,
+            [.. terms.OfType<SettingsText>().Where(term => term is not SettingsLiteralText).Distinct()]);
+    }
+
+    #endregion
+}
 
 /// One row of a page: what it is, its title and the line under it, whether
 /// the person can change it now, the control that shows and changes its
@@ -36,19 +55,55 @@ public sealed record SettingsRow(SettingsItem Item, SettingsText Title, Settings
 
 #endregion
 
+#region Search
+
+/// Every group of every Settings page this device offers now that the
+/// Settings search field can open, in page order. A platform matches a query
+/// against each entry's `Title` and `Terms` in the person's language, because
+/// the core holds no translations, and decides itself whether the page it
+/// draws shows the group just now where the core does not describe that page.
+public sealed record SettingsSearchIndexAnswer(IReadOnlyList<SettingsSearchEntry> Entries);
+
+/// One group search can open: where it is, what a result calls it, and the
+/// words beyond that title which find it.
+public sealed record SettingsSearchEntry(SettingsSearchTarget Target, SettingsText Title, IReadOnlyList<SettingsText> Terms);
+
+/// Where a search result opens: the group `Section` of `Destination`'s page,
+/// or of the page's `SpaceTab` for one Space where the group lives on a
+/// Space's page. A group can appear on more than one page, as Appearance's
+/// groups do on More Customization, so the page is part of where it is.
+public sealed record SettingsSearchTarget(SettingsDestination Destination, SettingsSection Section, SettingsSpaceTab? SpaceTab);
+
+#endregion
+
 #region Controls
 
 /// How a row shows its value and lets the person change it. Each platform
 /// draws every case through its visitor, so a case added here fails to
 /// compile until each platform draws it.
 [ContractUnion(HasVisitor = true)]
-public abstract record SettingsControl;
+public abstract record SettingsControl {
+    #region Actions - Search
+
+    /// The words the control shows beyond its row's title, which find the
+    /// row from the Settings search field: none, unless it shows choices or
+    /// a titled button.
+    internal virtual IEnumerable<SettingsText> SearchTerms() => [];
+
+    #endregion
+}
 
 /// A switch that is on or off, and what turning it the other way commits.
 public sealed record SettingsSwitchControl(bool IsOn, SettingsCommit Toggle) : SettingsControl;
 
 /// A choice from a menu of options, in order, one of which may be selected.
-public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) : SettingsControl {
+    #region Actions - Search
+
+    internal override IEnumerable<SettingsText> SearchTerms() => Options.Select(option => option.Title);
+
+    #endregion
+}
 
 /// A row the platform draws by hand.
 public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsControl;
@@ -71,7 +126,13 @@ public sealed record SettingsNumberControl(double Value, double Minimum, double 
 /// commits, and whether it stands at the row's end, as Appearance's Reset
 /// All does, rather than at its start.
 public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action,
-    bool StandsAtEnd) : SettingsControl;
+    bool StandsAtEnd) : SettingsControl {
+    #region Actions - Search
+
+    internal override IEnumerable<SettingsText> SearchTerms() => [Title];
+
+    #endregion
+}
 
 /// A row that opens another Settings page, `Destination`, as Settings opens
 /// any destination.
@@ -89,7 +150,13 @@ public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsS
 /// A choice among a few options shown side by side, one of which may be
 /// selected, as a segmented control shows them; choosing one commits what
 /// it says.
-public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl {
+    #region Actions - Search
+
+    internal override IEnumerable<SettingsText> SearchTerms() => Options.Select(option => option.Title);
+
+    #endregion
+}
 
 /// One row for each of the window's Spaces, in order, each of which opens
 /// that Space's own tab in Settings, as the Mac's Privacy page leads to each

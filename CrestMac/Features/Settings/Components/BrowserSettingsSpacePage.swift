@@ -47,6 +47,7 @@ struct BrowserSettingsSpacePage: View {
                 tabPicker
                 tabContent
                     .environment(\.browserSettingsScrollKey, "space-\(space.id)-\(tab.name)")
+                    .environment(\.browserSettingsSpaceTab, tab)
                     .id(tab)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -156,6 +157,10 @@ struct BrowserSettingsSpacePage: View {
         switch tab {
         case .appearance:
             BrowserSpaceEditorView(browser: browser, space: space)
+                // Crest Studio is the whole tab, which a result opens as it is.
+                .onChange(of: tabState.sectionRequest.target, initial: true) {
+                    tabState.sectionRequest.arrive(at: .spaceAppearance)
+                }
         case .browsing:
             browsingPane
         case .privacy:
