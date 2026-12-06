@@ -13,9 +13,7 @@
       "category": "improved",
       "message": "A Space’s name above its tabs is a step larger and bolder, and its crest lines up with the tabs below it and grows with your tab size.",
       "platforms": [
-        "mac",
-        "windows",
-        "linux"
+        "mac"
       ]
     },
     {
@@ -58,6 +56,23 @@
       "message": "Dragging a download out of the Library lifts the file’s own picture from where it lies, and slides it back if you let go where nothing takes it.",
       "platforms": [
         "mac"
+      ]
+    },
+    {
+      "id": "space-manager-pace-sets-crossfade",
+      "category": "improved",
+      "message": "The Space manager’s speed option sets how fast the window crossfades into it as well as how fast its cards slide, so at its quickest the Space manager comes and goes at once.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "library-lists-fill-without-holding-up-the-window",
+      "category": "improved",
+      "message": "A long History, Archive or Downloads list no longer holds up Crest as it opens. It fills in a moment later, and shows a spinner only if filling takes long enough to notice.",
+      "platforms": [
+        "mac",
+        "ios"
       ]
     }
   ]
