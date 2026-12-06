@@ -52,7 +52,10 @@ struct BrowserSettingsSidebar: View {
                 } icon: {
                     BrowserSettingsSidebarGlyph(destination: destination)
                 }
-                .settingsSidebarRow(.destination(destination), isSelected: navigation.selection.row == .destination(destination))
+                .settingsSidebarRow(
+                    .destination(destination),
+                    isSelected: navigation.selection.row == .destination(destination)
+                )
                 .accessibilityIdentifier("settings-\(destination.name)")
             }
         }
