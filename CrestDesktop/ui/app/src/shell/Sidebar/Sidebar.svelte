@@ -50,6 +50,8 @@
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
     import LibraryButton from "../../utilities/Library/LibraryButton.svelte";
+    import LibraryCornerLayer from "../../utilities/Library/LibraryCornerLayer.svelte";
+    import { LibraryCornerState } from "../../utilities/Library/LibraryCornerState.svelte";
     import LibrarySearch from "../../utilities/Library/LibrarySearch.svelte";
     import { ChromeBarTransition } from "../ChromeBarTransition";
     import ChromeButton from "../ChromeButton.svelte";
@@ -126,6 +128,18 @@
             },
         },
     );
+    const corner =
+        model.utilities &&
+        new LibraryCornerState(
+            untrack(() => session),
+            model.utilities,
+            model.menus.presenter,
+            {
+                get downloads() {
+                    return downloads;
+                },
+            },
+        );
 </script>
 
 <!-- One Space's page of the sidebar, as the Mac's BrowserSidebarSpacePage: its pins, its header and its tabs. -->
@@ -198,13 +212,13 @@
         />
     {/if}
 
-    {#if model.utilities}
+    {#if model.utilities && corner}
         {@const utilities = model.utilities}
         <SidebarWidgets {session} />
         <!-- The Library button keeps to the switcher's corner at the window's edge, as the Mac's outer
          corner does, and the dock toggle to the page side. -->
         {#snippet libraryButton()}
-            <LibraryButton presentation={utilities} menus={model.menus.presenter} />
+            <LibraryButton presentation={utilities} menus={model.menus.presenter} {corner} />
         {/snippet}
         {#snippet dockButton()}
             <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
@@ -220,6 +234,7 @@
             leading={session.appearance.current.sidebarOnRight ? dockButton : libraryButton}
             trailing={session.appearance.current.sidebarOnRight ? libraryButton : dockButton}
         />
+        <LibraryCornerLayer {corner} />
     {/if}
     {#if model.owner.folderLook?.choosesColor && model.lookedFolder}
         <Popover

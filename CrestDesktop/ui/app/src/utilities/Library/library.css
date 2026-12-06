@@ -630,3 +630,116 @@
         display: none;
     }
 }
+
+/* BrowserSidebarLibraryCornerLayer: laid over the whole sidebar, taking no
+   part in moving the window and no pointer but its list's, the list under
+   the pile and the badge over both. */
+.sidebar > .library-corner-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+/* BrowserSidebarLibraryStack: each file a 40 picture placed by its middle,
+   turned and scaled about it, shadowed along its own shape. */
+.library-pile-file {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    transform-origin: center;
+    filter: drop-shadow(var(--crest-elevation-control));
+}
+
+/* The badge in the button's frame, at its corner, over the pile, tucked
+   under the list while the list covers it. */
+.library-corner-badge {
+    position: absolute;
+    z-index: 3;
+}
+
+.library-corner-badge.covered {
+    z-index: 0;
+    opacity: 0;
+}
+
+/* BrowserSidebarLibraryFlyout: as wide as the sidebar's layers, its rows 4
+   in, on the floating flyout surface at the panel's elevation, its corners
+   the layer's, concentric with its rows' highlights one container in. */
+.library-flyout {
+    --fg: var(--prompt-ink);
+    --fg-secondary: var(--prompt-ink-secondary);
+    --surface: var(--site-tile-hover);
+    --library-row-inset: 9px;
+    --library-icon-size: 24px;
+    position: absolute;
+    left: var(--crest-space-small);
+    right: var(--crest-space-small);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: var(--crest-space-extraSmall);
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+    background: var(--prompt-surface);
+    color: var(--prompt-ink);
+    box-shadow:
+        inset 0 0 0 var(--crest-layout-hairline) var(--prompt-border),
+        var(--crest-elevation-panel);
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+/* BrowserDownloadRowLabel in the list: the picture's place 40 square, the
+   words as far from it as the address field's gap, 8 above and below. */
+.library-flyout-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-layout-address-field-gap);
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: var(--crest-space-small) var(--crest-space-extraSmall) var(--crest-space-small) var(--library-row-inset);
+    border: 0;
+    border-radius: max(var(--sidebar-radius-floor), calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall)));
+    corner-shape: squircle;
+    background: none;
+    color: var(--fg);
+    text-align: start;
+    transition: background var(--crest-row-surface-duration) var(--crest-row-surface-easing);
+}
+
+button.library-flyout-row:hover {
+    background: var(--surface);
+}
+
+.library-flyout-place {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+}
+
+.library-flyout-picture {
+    filter: drop-shadow(var(--crest-elevation-control));
+}
+
+/* Open Library's symbol, 15 and medium, in the pictures' column. */
+.library-flyout-symbol {
+    height: var(--library-icon-size);
+    color: var(--fg);
+}
+
+.library-flyout-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

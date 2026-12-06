@@ -8,16 +8,18 @@ import { Timed } from "../../animation/Timed";
 import { KeyboardKey } from "../../core/KeyboardKey";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
-import { BadgeAppearance } from "./BadgeAppearance";
+import type { LibraryCornerState } from "./LibraryCornerState.svelte";
+import { LibraryText } from "./LibraryText";
 
 /**
  * The Library button at the end of the sidebar's top strip, matching the
  * Mac's `BrowserSidebarLibraryButton`: it opens the shown Space's Library in
- * the sidebar or closes it, its symbol filled while it is open; a badge counts
- * finished downloads nobody has looked at, and it bounces as a download lands
- * in it. Its menu,
- * which the core answers (`LibraryMenu`), opens one of the Library's lists on
- * its own.
+ * the sidebar or closes it, its symbol filled while it is open, and it
+ * bounces as a download lands in it. Finished files nobody has looked at
+ * pile up in place of its symbol (`LibraryCornerState`), and the button then
+ * opens the top one. Resting the pointer on it lists the newest downloads up
+ * from it. Its menu, which the core answers (`LibraryMenu`), opens one of the
+ * Library's lists on its own.
  */
 export class LibraryButtonModel {
     // #region Static Variables
@@ -34,6 +36,7 @@ export class LibraryButtonModel {
 
     private readonly presentation: UtilityPresentation;
     private readonly menus: CoreMenuPresenter;
+    private readonly corner: LibraryCornerState;
     private readonly pressed: Tween<number>;
 
     /** The button's name and help, the Library's own. */
@@ -50,16 +53,6 @@ export class LibraryButtonModel {
         return this.presentation.badge?.unseenAccessibilityValue || undefined;
     }
 
-    /** The running downloads' finished fraction, which rings the badge, or null while it cannot be known. */
-    public get badgeProgress(): number | null {
-        return this.presentation.badge?.progress ?? null;
-    }
-
-    /** Whether downloads are running, which rings the badge, and shows its arrow where it has nothing to count. */
-    public get badgeTransferring(): boolean {
-        return this.presentation.badge?.isTransferring ?? false;
-    }
-
     /** The symbol's stroke, heavier while the Library is open, where the Mac fills it. */
     public get symbolStrokeWidth(): number {
         return this.presentation.isOpen ? LibraryButtonModel.openStrokeWidth : LibraryButtonModel.closedStrokeWidth;
@@ -69,39 +62,35 @@ export class LibraryButtonModel {
         return this.pressed.current === LibraryButtonModel.restingScale ? undefined : `scale(${this.pressed.current})`;
     }
 
-    /** Whether the badge shows: while there are new downloads to count, or downloads running. */
-    public get showsBadge(): boolean {
-        return this.badgeCount > 0 || this.badgeTransferring;
+    /** Whether the Library's symbol shows, where no new files pile up in its place. */
+    public get showsSymbol(): boolean {
+        return this.corner.top === null;
     }
 
-    /**
-     * How many new downloads the badge counts: those the pile of new files
-     * does not show, as the pile is itself the sign of the files in it
-     * (`libraryBadgeCount`), or all of them with no pile.
-     */
-    public get badgeCount(): number {
-        const badge = this.presentation.badge;
-        if (!badge) return 0;
-        return badge.stackedIds.length > 0 ? badge.libraryBadgeCount : badge.displayedCount;
+    /** The button's name: the Library's, or opening the file on top of its pile. */
+    public get ariaLabel(): string {
+        const top = this.corner.top;
+        return top ? LibraryText.openFile(top.filename) : this.label;
     }
 
-    /** The badge's colours: the Space's, or the danger tint. */
-    public get badgeAppearance(): BadgeAppearance {
-        const presentation = this.presentation;
-        return new BadgeAppearance(
-            presentation.badge?.usesDangerTint ?? false,
-            presentation.badgeColor,
-            presentation.badgeTone,
-        );
+    /** The button's help: the Library's name, or the name of the file on top of its pile. */
+    public get help(): string {
+        return this.corner.top?.filename ?? this.label;
+    }
+
+    /** Whether the button says it opens the Library, which it doesn't while it opens a file. */
+    public get ariaExpanded(): boolean | undefined {
+        return this.corner.top ? undefined : this.isOpen;
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(presentation: UtilityPresentation, menus: CoreMenuPresenter) {
+    public constructor(presentation: UtilityPresentation, menus: CoreMenuPresenter, corner: LibraryCornerState) {
         this.presentation = presentation;
         this.menus = menus;
+        this.corner = corner;
         const press = Timed.of(tokens.press);
         this.pressed = new Tween(LibraryButtonModel.restingScale, { duration: press.duration, easing: press.easing });
     }
@@ -110,17 +99,30 @@ export class LibraryButtonModel {
 
     // #region Actions - Input
 
-    /** Opens the Library, or closes it. */
-    public toggle(): void {
-        this.presentation.toggleLibrary();
+    /** Opens the file on top of the pile, or else opens the Library or closes it. */
+    public activate(): void {
+        if (this.corner.top) this.corner.openTop();
+        else this.presentation.toggleLibrary();
     }
 
+    /** The pointer came onto the button or left it, which lists the newest downloads up from it once it rests. */
+    public pointerOn(isOn: boolean): void {
+        this.corner.flyout.pointerOnButton(isOn, this.corner.listsDownloads);
+    }
+
+    /**
+     * The button goes down: the Library's symbol gives under it, or the file
+     * on top of the pile settles, which holds the list back.
+     */
     public handlePointerDown(event: PointerEvent): void {
         const primary =
             event.pointerType === LibraryButtonModel.mousePointerType ? event.button <= 0 : event.isPrimary !== false;
         if (!primary) return;
-        this.pressed.target = LibraryButtonModel.pressedScale;
+        const top = this.corner.top;
+        if (top) this.corner.flyout.press(top.id, true);
+        else this.pressed.target = LibraryButtonModel.pressedScale;
         const release = (): void => {
+            if (top) this.corner.flyout.press(top.id, false);
             this.pressed.target = LibraryButtonModel.restingScale;
             removeEventListener("pointerup", release);
             removeEventListener("pointercancel", release);
@@ -130,7 +132,8 @@ export class LibraryButtonModel {
     }
 
     public handleKeyDown(event: KeyboardEvent): void {
-        if (KeyboardKey.enter.matches(event) && !event.repeat) this.pressed.target = LibraryButtonModel.pressedScale;
+        if (KeyboardKey.enter.matches(event) && !event.repeat && !this.corner.top)
+            this.pressed.target = LibraryButtonModel.pressedScale;
     }
 
     public handleKeyUp(event: KeyboardEvent): void {

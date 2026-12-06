@@ -4567,6 +4567,13 @@ class SceneCatalog {
             });
             await page.waitForCondition(`!matchMedia("(prefers-reduced-motion: reduce)").matches`, 5000, "motion on");
         };
+        const piled = `document.querySelectorAll(".library-pile-file").length`;
+        const listedInFlyout = `document.querySelectorAll(".library-flyout [data-library-flyout-row]").length`;
+        const pileFiles = [
+            { id: "5a1e0000-0000-4000-8000-000000000801", name: "field-notes.txt" },
+            { id: "5a1e0000-0000-4000-8000-000000000802", name: "harbour.jpg" },
+            { id: "5a1e0000-0000-4000-8000-000000000803", name: "quarterly-report.pdf" },
+        ];
         const closeLibrary = async (page) => {
             await page.clickSelector('[data-testid="library-button"]');
             await settled(page, `!document.querySelector('${pane}') && ${still}`, "the tabs back from the Library");
@@ -4676,6 +4683,65 @@ class SceneCatalog {
                 },
                 finishSlide,
             ),
+
+            // New files pile up on the Library button in place of its symbol, newest on top.
+            new Scene("library-pile", ColorScheme.light, async (page) => {
+                await closeLibrary(page);
+                // The pointer off the button onto the sidebar's empty stretch, rather than the page, whose
+                // frame would keep the move from the sidebar; on the button it would raise the top file.
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseMoved",
+                    x: 140,
+                    y: 520,
+                    button: "none",
+                    buttons: 0,
+                });
+                await page.evaluate(`(async () => {
+                    const session = globalThis.crestSessionSnapshotFixture;
+                    const space = session.space(session.window().shownSpaceId);
+                    const files = ${JSON.stringify(pileFiles)};
+                    for (const [index, file] of files.entries()) {
+                        await session.send({
+                            $kind: "BeginDownload",
+                            downloadId: file.id,
+                            profileId: space.profileId,
+                            filename: file.name,
+                            createdAt: new Date(Date.now() - (files.length - index) * 60_000),
+                            isAcknowledged: false,
+                        });
+                        await session.send({
+                            $kind: "SetDownloadDestination",
+                            downloadId: file.id,
+                            destination: "/Downloads/" + file.name,
+                            filename: file.name,
+                        });
+                        await session.send({ $kind: "FinishDownload", downloadId: file.id, finalByteCount: 48_000n });
+                    }
+                    return true;
+                })()`);
+                await settled(page, `${piled} === 3`, "three new files piled on the Library button");
+            }),
+
+            // Resting the pointer on the button lists the newest downloads up from it, the piled files
+            // in their rows under an Open Library row.
+            new Scene("library-pile-list", ColorScheme.light, async (page) => {
+                await page.pointAt(`document.querySelector('[data-testid="library-button"]')`, "Library button");
+                await settled(page, `${listedInFlyout} === 3`, "the button's list of the piled files");
+            }),
+
+            new Scene("library-pile-list-dark", ColorScheme.dark, async (page) => {
+                await settled(page, `${appearance(ColorScheme.dark)} && ${listedInFlyout} === 3`, "dark list");
+            }),
+
+            // Open Library opens the Library, which clears the pile.
+            new Scene("library-pile-cleared", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="library-flyout-open-library"]');
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('${pane}')) && ${piled} === 0 && !document.querySelector(".library-flyout")`,
+                    "the Library open and the pile cleared",
+                );
+            }),
 
             new Scene("library-narrow", ColorScheme.light, async (page) => {
                 await settled(page, `Boolean(document.querySelector('${pane}'))`, "the Library open");

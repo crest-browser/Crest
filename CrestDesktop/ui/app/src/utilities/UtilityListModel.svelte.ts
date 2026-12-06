@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    AcknowledgeDownloads,
     type LibraryLayout,
     type SpaceState,
     type UtilityFilter,
@@ -57,9 +58,14 @@ export class UtilityListModel {
     private readonly opened: UtilitySurface;
     private debouncedSearch = $state("");
 
-    /** The first unread download while the list is visible, stable across progress reports. */
+    /**
+     * The first unread download while a list that reads the Downloads list is
+     * visible, the Library's every view among them, as the Mac's
+     * `acknowledgeDownloads(ifPresented:)`, stable across progress reports.
+     */
     private readonly unacknowledged = $derived.by(() => {
-        if (this.presentation.surface !== UtilitySurface.downloads || !this.downloads) return null;
+        const surface = this.presentation.surface;
+        if (surface === null || (surface !== UtilitySurface.downloads && !surface.gathersLists)) return null;
         return (
             this.session.state.downloads.find(
                 (download) => download.profileId === this.space.profileId && !download.isAcknowledged,
@@ -208,7 +214,10 @@ export class UtilityListModel {
 
     private acknowledgeDownloads(): void {
         if (!this.unacknowledged) return;
-        untrack(() => this.downloads?.acknowledge(this.space.profileId));
+        // A refused acknowledgement changes nothing: the downloads moved on meanwhile.
+        untrack(() =>
+            this.session.core.send(AcknowledgeDownloads({ profileId: this.space.profileId })).catch(() => {}),
+        );
     }
 
     // #endregion

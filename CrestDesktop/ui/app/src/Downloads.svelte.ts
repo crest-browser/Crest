@@ -1,4 +1,4 @@
-import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
+import type { DownloadState } from "@crest/contracts";
 import type { ShellDownloadPicture, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
@@ -75,16 +75,6 @@ export class Downloads {
         const shell = this.session.shell;
         const path = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId)?.destination;
         return shell && path ? new DownloadedFile(shell, path) : null;
-    }
-
-    /** The person saw a profile's downloads, so its badge clears. */
-    public acknowledge(profileId: string): void {
-        void this.send(AcknowledgeDownloads({ profileId }));
-    }
-
-    private send(intent: Intent): Promise<unknown> {
-        // A refused intent changes nothing: the download moved on meanwhile.
-        return this.session.core.send(intent).catch(() => undefined);
     }
 
     // #endregion

@@ -6,6 +6,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { DownloadRowMenus } from "./DownloadRowMenus";
     import { DownloadRowModel } from "./DownloadRowModel.svelte";
+    import DownloadRowText from "./DownloadRowText.svelte";
     import { DownloadRowWidth } from "./DownloadRowWidth.svelte";
     import ProgressRing from "./ProgressRing.svelte";
 
@@ -78,16 +79,7 @@
         onclick={() => model.openPrimary()}
     >
         {@render downloadIcon()}
-        <span class="download-text">
-            <span class="download-name">{model.download.filename}</span>
-            <span class={model.detailsClass}>
-                <span class={model.primaryTextClass}>{model.presentation.primaryText}</span>
-                {#if model.isInline}<span class="download-dot" aria-hidden="true">·</span>{/if}
-                {#if model.presentation.secondaryText}
-                    <span class={model.secondaryTextClass}>{model.presentation.secondaryText}</span>
-                {/if}
-            </span>
-        </span>
+        <DownloadRowText {model} />
     </button>
     {#if model.presentation.secondaryAction}
         {@render rowButton(
