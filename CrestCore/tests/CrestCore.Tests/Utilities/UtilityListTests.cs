@@ -38,7 +38,8 @@ public sealed class UtilityListTests {
         app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
 
         var answer = Assert.IsType<UtilityListSections>(app.Query(new UtilityList(opened.WorkspaceId, space.Id,
-            UtilitySurface.Downloads, UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0)));
+            UtilitySurface.Downloads, UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1),
+            UtcOffsetMinutes: 0)));
 
         var row = Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows));
         Assert.Equal(ownedId, row.Id);
@@ -49,7 +50,7 @@ public sealed class UtilityListTests {
         app.Send(new RemoveDownload(ownedId));
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,
-            UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+            UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
         Assert.IsType<UtilityListEmpty>(afterRemoval);
     }
 
@@ -86,7 +87,7 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var lockedAnswer = app.Query(new UtilityList(opened.WorkspaceId, spaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
             Assert.IsType<UtilityListEmpty>(lockedAnswer);
         }
 
@@ -97,7 +98,7 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var deletingAnswer = app.Query(new UtilityList(opened.WorkspaceId, otherSpaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
             Assert.IsType<UtilityListEmpty>(deletingAnswer);
         }
     }
@@ -301,7 +302,7 @@ public sealed class UtilityListTests {
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
         var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, filter ?? UtilityFilter.Everything, search,
-            localNow, localMidnight, utcOffsetMinutes));
+            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 
