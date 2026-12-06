@@ -1,32 +1,41 @@
 import Foundation
 import SwiftUI
 
+/// A Space's utility list, as the core answers for it. The core sorts,
+/// filters, searches and heads the list in a background task, so a long
+/// history never holds up the main thread; until the first answer for the
+/// Space arrives the list shows its loading state, and then its rows, which
+/// the main actor publishes in one step.
 struct BrowserUtilityListContent: View {
+    // MARK: - Static Variables
+
+    /// How long typing rests before the list asks the core for a new search.
+    private static let searchDebounce = Duration.milliseconds(60)
+
+    // MARK: - Variables
+
     let surface: BrowserUtilitySurface
     let space: SpaceModel
+    /// The browser whose core answers for the list.
+    let browser: BrowserStore
     let downloads: [DownloadState]
     let searchText: String
-    let filter: BrowserUtilityListFilter
+    let filter: UtilityFilter
     let actions: BrowserUtilityListActions
     var dismissOnBlankSpace: (() -> Void)? = nil
     /// The images the listed tabs wear, as the read model holds them.
     var favicons: FaviconAssets? = nil
     /// Whether the list draws rows or tiles.
-    var layout: BrowserUtilityListLayout = .list
-    var preparationClock: BrowserUtilityListClock = .live
-    var preparationCalendar: Calendar = .autoupdatingCurrent
+    var layout: LibraryLayout = .list
 
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
-    @State private var preparedRequest: BrowserUtilityListRequest?
-    @State private var sections: [BrowserUtilityListSection] = []
+    @State private var loadedRequest: BrowserUtilityListRequest?
+    @State private var answer: BrowserUtilityListAnswer?
 
     var body: some View {
         BrowserUtilityListPresentation(
-            surface: surface,
-            searchText: searchText,
-            filter: filter,
-            presentationRequest: preparedPresentationRequest,
-            sections: sections,
+            presentationRequest: shownRequest,
+            answer: answer,
             downloads: isLocked ? [] : downloads,
             actions: actions,
             dismissOnBlankSpace: dismissOnBlankSpace,
@@ -34,10 +43,8 @@ struct BrowserUtilityListContent: View {
         )
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
-        .onAppear(perform: prepareSmallListAtOnce)
-        .onChange(of: request.surface) { prepareSmallListAtOnce() }
         .task(id: request) {
-            await refreshSections(for: request)
+            await load(request)
         }
     }
 
@@ -52,98 +59,66 @@ struct BrowserUtilityListContent: View {
         )
     }
 
-    private var preparedPresentationRequest: BrowserUtilityListRequest? {
-        guard let preparedRequest,
-            preparedRequest.hasSamePresentationOwnership(as: request)
+    /// The request whose answer is shown: one for this Space, or nil while
+    /// the list loads.
+    private var shownRequest: BrowserUtilityListRequest? {
+        guard let loadedRequest,
+            loadedRequest.hasSamePresentationOwnership(as: request)
         else { return nil }
-        return preparedRequest
+        return loadedRequest
     }
 
-    /// Prepares a list small enough to sort in the same frame before it
-    /// draws, so it arrives with its rows rather than empty. Longer lists
-    /// prepare off the main thread.
-    private func prepareSmallListAtOnce() {
-        let request = request
-        guard request.itemCount <= BrowserUtilityListPreparation.immediateItemLimit else { return }
-        sections = BrowserUtilityListPreparation.sections(
-            for: request, now: preparationClock.currentDate(), calendar: preparationCalendar)
-        preparedRequest = request
-    }
+    // MARK: - Actions - Loading
 
+    /// Asks the core for `request`'s list away from the main thread and shows
+    /// it, then asks again each time the answer says time alone changes it.
     @MainActor
-    private func refreshSections(for request: BrowserUtilityListRequest) async {
+    private func load(_ request: BrowserUtilityListRequest) async {
+        if let loadedRequest, loadedRequest.searchText != request.searchText {
+            try? await Task.sleep(for: Self.searchDebounce)
+            guard !Task.isCancelled else { return }
+        }
+        let core = browser.core
+        let workspaceID = browser.family.workspaceID
         while !Task.isCancelled {
-            let now = preparationClock.currentDate()
-            await prepareSections(for: request, now: now)
-            guard preparationClock.refreshesOverTime,
-                !Task.isCancelled,
-                let deadline = BrowserUtilityListPreparation.nextRefreshDate(
-                    for: request,
-                    now: now,
-                    calendar: preparationCalendar
-                )
-            else { return }
+            let loading = Task.detached(priority: .userInitiated) {
+                BrowserUtilityListAnswer.load(request, workspaceID: workspaceID, from: core)
+            }
+            let loaded = await withTaskCancellationHandler {
+                await loading.value
+            } onCancel: {
+                loading.cancel()
+            }
+            guard !Task.isCancelled else { return }
 
-            let delay = max(deadline.timeIntervalSinceNow, 0.1)
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                answer = loaded
+                loadedRequest = request
+            }
+
+            guard let refreshesAt = loaded.refreshesAt else { return }
             do {
-                try await Task.sleep(for: .seconds(delay))
+                try await Task.sleep(for: .seconds(max(refreshesAt.timeIntervalSinceNow, 0.1)))
             } catch {
                 return
             }
         }
     }
-
-    @MainActor
-    private func prepareSections(
-        for request: BrowserUtilityListRequest,
-        now: Date
-    ) async {
-        if let preparedRequest,
-            preparedRequest.searchText != request.searchText
-        {
-            try? await Task.sleep(
-                for: BrowserUtilityListPreparation.searchDebounce
-            )
-            guard !Task.isCancelled else { return }
-        }
-        let calendar = preparationCalendar
-        let preparation = Task.detached(priority: .userInitiated) {
-            BrowserUtilityListPreparation.sections(
-                for: request,
-                now: now,
-                calendar: calendar
-            )
-        }
-        let preparedSections = await withTaskCancellationHandler {
-            await preparation.value
-        } onCancel: {
-            preparation.cancel()
-        }
-        guard !Task.isCancelled else { return }
-
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            sections = preparedSections
-            preparedRequest = request
-        }
-    }
-
 }
 
 #Preview("History Results", traits: .fixedLayout(width: 360, height: 420)) {
-    if let space = BrowserUtilityListPreviewFixture.historySpaceModel {
+    let browser = BrowserUtilityListPreviewFixture.historyBrowser
+    if let space = browser.spaceModel(BrowserUtilityListPreviewFixture.historySpace.id) {
         BrowserUtilityListContent(
             surface: .history,
             space: space,
+            browser: browser,
             downloads: [],
             searchText: "",
-            filter: .all,
-            actions: BrowserUtilityListActions(),
-            preparationClock: .fixed(
-                BrowserUtilityListPreviewFixture.referenceDate
-            ),
-            preparationCalendar: BrowserUtilityListPreviewFixture.fixedCalendar
+            filter: .everything,
+            actions: BrowserUtilityListActions()
         )
     }
 }

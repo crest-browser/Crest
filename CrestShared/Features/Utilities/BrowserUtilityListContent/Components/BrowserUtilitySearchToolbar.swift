@@ -13,7 +13,7 @@ struct BrowserUtilitySearchToolbar: View {
 
     let surface: BrowserUtilitySurface
     @Binding var searchText: String
-    @Binding var filter: BrowserUtilityListFilter
+    @Binding var filter: UtilityFilter
     let morphNamespace: Namespace.ID
     /// The identity the toolbar shares with the address field it stands in
     /// for.
@@ -24,7 +24,7 @@ struct BrowserUtilitySearchToolbar: View {
     var space: BrowserSpaceIdentity? = nil
     /// The layout the list is in, for a search that ends with the switch
     /// between them, or nil for a list that has only rows.
-    var layout: Binding<BrowserUtilityListLayout>? = nil
+    var layout: Binding<LibraryLayout>? = nil
     var focusRequest = 0
     var consumeFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
@@ -150,7 +150,7 @@ struct BrowserUtilitySearchToolbar: View {
 #if DEBUG
     #Preview("Search and filter") {
         @Previewable @State var query = ""
-        @Previewable @State var filter: BrowserUtilityListFilter = .all
+        @Previewable @State var filter = UtilityFilter.everything
         @Previewable @Namespace var namespace
         BrowserUtilitySearchToolbar(
             surface: .history, searchText: $query, filter: $filter, morphNamespace: namespace,

@@ -32,7 +32,8 @@ public sealed partial class BrowserContractsTests {
                 StatusStyle = TabStatusStyle.ReplaceIcon,
                 Color = new BrandColor(0.2, 0.4, 0.6)
             },
-            Address = changed.Address with { Display = AddressDisplay.SiteOnly, Color = new BrandColor(0.9, 0.1, 0.3, 0.5) }
+            Address = changed.Address with { Display = AddressDisplay.SiteOnly, Color = new BrandColor(0.9, 0.1, 0.3, 0.5) },
+            LibraryLayout = LibraryLayout.Grid
         };
     }
 
@@ -153,7 +154,8 @@ public sealed partial class BrowserContractsTests {
             ShowsPictureInPictureBorder = changed.ShowsPictureInPictureBorder,
             UsesSquarePictureInPictureCorners = changed.UsesSquarePictureInPictureCorners,
             AllowsFloatingSidebar = changed.AllowsFloatingSidebar,
-            SpaceManagerOpenLength = changed.SpaceManagerOpenLength
+            SpaceManagerOpenLength = changed.SpaceManagerOpenLength,
+            LibraryLayout = changed.LibraryLayout
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
 

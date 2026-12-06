@@ -15,7 +15,7 @@ struct SpaceSidebarContent: View {
     let createSpace: (() -> Void)?
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
-    @Binding var utilityFilter: BrowserUtilityListFilter
+    @Binding var utilityFilter: UtilityFilter
     let utilityDownloads: [DownloadState]
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
@@ -131,6 +131,7 @@ struct SpaceSidebarContent: View {
         SpaceSidebarUtilityContent(
             surface: surface,
             space: space,
+            browser: browser,
             favicons: browser.core.state.favicons,
             searchText: $utilitySearchText,
             filter: $utilityFilter,

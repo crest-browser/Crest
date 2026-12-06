@@ -119,7 +119,9 @@ import {
     Layers2,
     LayoutGrid,
     Leaf,
+    Library,
     Link,
+    List,
     ListChecks,
     ListFilter,
     Lock,
@@ -326,6 +328,9 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     "externaldrive.fill": HardDrive,
     app: AppWindow,
     "square.grid.2x2": LayoutGrid,
+    // The Library and its list layout.
+    "books.vertical": Library,
+    "list.bullet": List,
     eyeglasses: Glasses,
     // The command palette: its field, its rows' kinds and where a row opens.
     magnifyingglass: Search,

@@ -3,10 +3,11 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// A filter of a utility list. Archive filters mirror `ArchiveFilterGroup`,
-/// History filters check visit recency against the person's local calendar, and
-/// Downloads filters ask each download's `DownloadPhase`. Matches the Mac's
-/// `BrowserUtilityListFilter`. `All` is append-only, since a filter travels as
-/// its index.
+/// the recent filters History and the Library offer check how recently a row
+/// was visited, archived or downloaded against the person's local calendar,
+/// and Downloads filters ask each download's `DownloadPhase`. Matches the
+/// Mac's `BrowserUtilityListFilter`. `All` is append-only, since a filter
+/// travels as its index.
 public sealed class UtilityFilter {
     #region Static Variables
 
@@ -18,14 +19,17 @@ public sealed class UtilityFilter {
     public static readonly UtilityFilter ArchiveSynced = ForArchive(ArchiveFilterGroup.Synced);
     public static readonly UtilityFilter ArchiveQuickWindow = ForArchive(ArchiveFilterGroup.QuickWindow);
 
-    public static readonly UtilityFilter HistoryToday = new(name: "history.today", title: "Today", symbol: "calendar",
-        passes: (entry, calendar) => entry.HistoryVisitedAt is { } visited && calendar.IsSameDay(visited));
-    public static readonly UtilityFilter HistoryPastWeek = new(name: "history.pastWeek", title: "Past Week",
+    /// Rows from today, which midnight ends.
+    public static readonly UtilityFilter RecentToday = new(name: "recent.today", title: "Today", symbol: "calendar",
+        passes: (entry, calendar) => calendar.IsSameDay(entry.Date));
+    public static readonly UtilityFilter RecentPastWeek = new(name: "recent.pastWeek", title: "Past Week",
         symbol: "calendar.badge.clock",
-        passes: (entry, calendar) => entry.HistoryVisitedAt is { } visited && visited >= calendar.PastWeekCutoff);
-    public static readonly UtilityFilter HistoryPastMonth = new(name: "history.pastMonth", title: "Past Month",
+        passes: (entry, calendar) => entry.Date >= calendar.PastWeekCutoff,
+        expiry: (entry, _) => entry.Date.AddDays(7));
+    public static readonly UtilityFilter RecentPastMonth = new(name: "recent.pastMonth", title: "Past Month",
         symbol: "calendar.badge.clock",
-        passes: (entry, calendar) => entry.HistoryVisitedAt is { } visited && visited >= calendar.PastMonthCutoff);
+        passes: (entry, calendar) => entry.Date >= calendar.PastMonthCutoff,
+        expiry: (entry, calendar) => entry.Date.ToOffset(calendar.UtcOffset).AddMonths(1));
 
     public static readonly UtilityFilter DownloadsInProgress = ForDownloadPhase(name: "downloads.inProgress", title: "In Progress",
         symbol: "arrow.down.circle", matches: phase => phase.IsLive);
@@ -37,7 +41,7 @@ public sealed class UtilityFilter {
     internal static IReadOnlyList<UtilityFilter> Archive { get; } =
         [ArchiveClosed, ArchiveAutomatic, ArchiveSynced, ArchiveQuickWindow];
 
-    internal static IReadOnlyList<UtilityFilter> History { get; } = [HistoryToday, HistoryPastWeek, HistoryPastMonth];
+    internal static IReadOnlyList<UtilityFilter> Recent { get; } = [RecentToday, RecentPastWeek, RecentPastMonth];
 
     internal static IReadOnlyList<UtilityFilter> Downloads { get; } =
         [DownloadsInProgress, DownloadsFinished, DownloadsNeedsAttention];
@@ -45,7 +49,7 @@ public sealed class UtilityFilter {
     public static IReadOnlyList<UtilityFilter> All { get; } = [
         Everything,
         ArchiveClosed, ArchiveAutomatic, ArchiveSynced, ArchiveQuickWindow,
-        HistoryToday, HistoryPastWeek, HistoryPastMonth,
+        RecentToday, RecentPastWeek, RecentPastMonth,
         DownloadsInProgress, DownloadsFinished, DownloadsNeedsAttention
     ];
 
@@ -54,6 +58,7 @@ public sealed class UtilityFilter {
     #region Variables
 
     private readonly Func<UtilityEntry, UtilityCalendar, bool> passes;
+    private readonly Func<UtilityEntry, UtilityCalendar, DateTimeOffset>? expiry;
 
     public string Name { get; }
 
@@ -67,11 +72,13 @@ public sealed class UtilityFilter {
 
     #region Constructors
 
-    private UtilityFilter(string name, string title, string symbol, Func<UtilityEntry, UtilityCalendar, bool> passes) {
+    private UtilityFilter(string name, string title, string symbol, Func<UtilityEntry, UtilityCalendar, bool> passes,
+        Func<UtilityEntry, UtilityCalendar, DateTimeOffset>? expiry = null) {
         Name = name;
         Title = title;
         Symbol = symbol;
         this.passes = passes;
+        this.expiry = expiry;
     }
 
     #endregion
@@ -86,6 +93,10 @@ public sealed class UtilityFilter {
 
     /// Whether the list includes `entry` under `calendar`.
     internal bool Includes(UtilityEntry entry, UtilityCalendar calendar) => passes(entry, calendar);
+
+    /// When `entry` grows too old for this filter, or null when age alone
+    /// never takes it out, as for a filter midnight ends.
+    internal DateTimeOffset? Expiry(UtilityEntry entry, UtilityCalendar calendar) => expiry?.Invoke(entry, calendar);
 
     private static UtilityFilter ForArchive(ArchiveFilterGroup group) => new(
         name: $"archive.{group.Name}",

@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// How far the downloads have come, as a ring: an arc that fills while their
-/// size is known, and a quarter arc that turns while it is not, so a download
-/// of unknown size never reads as stuck at its start. With Reduce Motion the
-/// quarter arc holds still.
+/// size is known, and a quarter arc that goes round while it is not, so a
+/// download of unknown size never reads as stuck at its start. With Reduce
+/// Motion the quarter arc holds still. The ring follows its frame's shape
+/// (``BrowserDownloadProgressOutline``): round in a square, a capsule round a
+/// wider badge.
 struct BrowserDownloadProgressRing: View {
     // MARK: - Static Variables
 
@@ -28,7 +30,7 @@ struct BrowserDownloadProgressRing: View {
 
     var body: some View {
         ZStack {
-            Circle()
+            BrowserDownloadProgressOutline()
                 .stroke(CrestColor.subtleBorder, lineWidth: lineWidth)
             if let fraction {
                 arc(to: max(min(fraction, 1), Self.minimumArc))
@@ -37,8 +39,8 @@ struct BrowserDownloadProgressRing: View {
                 arc(to: Self.indeterminateArc)
             } else {
                 TimelineView(.animation) { context in
-                    arc(to: Self.indeterminateArc)
-                        .rotationEffect(.degrees(turn(at: context.date)))
+                    let start = turn(at: context.date)
+                    arc(from: start, to: start + Self.indeterminateArc)
                 }
             }
         }
@@ -46,19 +48,25 @@ struct BrowserDownloadProgressRing: View {
         .accessibilityHidden(true)
     }
 
-    /// The tinted arc from the top of the ring to `end`, a fraction of the way
-    /// round.
-    private func arc(to end: Double) -> some View {
-        Circle()
-            .trim(from: 0, to: end)
-            .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-            .rotationEffect(.degrees(-90))
+    /// The tinted arc from `start` to `end`, fractions of the way round from
+    /// the top of the ring, carried on past the top where it goes beyond it.
+    private func arc(from start: Double = 0, to end: Double) -> some View {
+        ZStack {
+            stroke(BrowserDownloadProgressOutline().trim(from: start, to: min(end, 1)))
+            if end > 1 {
+                stroke(BrowserDownloadProgressOutline().trim(from: 0, to: end - 1))
+            }
+        }
     }
 
-    /// The angle, in degrees, the arc of an unknown size has turned to at
+    private func stroke(_ arc: some Shape) -> some View {
+        arc.stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+    }
+
+    /// How far round, as a fraction, the arc of an unknown size has gone at
     /// `date`.
     private func turn(at date: Date) -> Double {
-        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.revolution) / Self.revolution * 360
+        date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.revolution) / Self.revolution
     }
 }
 

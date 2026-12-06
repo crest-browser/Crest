@@ -48,7 +48,8 @@ export class UtilityFanModel {
         return this.presentation.isExpanded;
     }
 
-    public readonly surfaces = UtilitySurface.all;
+    /** The lists the fan offers on their own; the Library gathers them. */
+    public readonly surfaces = UtilitySurface.all.filter((surface) => !surface.gathersLists);
 
     public get badgeCount(): number {
         return this.presentation.badge?.displayedCount ?? 0;
