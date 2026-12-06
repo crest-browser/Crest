@@ -3629,7 +3629,7 @@ button.settings-icon-button:hover {
 
 .site-control-frame {
     display: grid;
-    max-height: calc(100dvh - 2 * var(--crest-space-small));
+    max-height: var(--site-control-max-height, calc(100dvh - 2 * var(--crest-space-small)));
     border-radius: inherit;
     overflow: hidden;
 }

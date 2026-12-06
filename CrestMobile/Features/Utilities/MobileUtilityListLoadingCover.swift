@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// The cover the Mac lays over a Library list that waits for its rows, laid
-/// over the list on iPhone and iPad: nothing for a moment, so a list that is
-/// ready at once never flashes it, then a pale band passing down the list
-/// again and again until the rows arrive, when it fades into them. It stands
-/// in for the list's spinner, and with Reduce Motion or Reduce Transparency
-/// on it draws nothing, as on the Mac.
+/// The cover the Mac lays over a Library list that has waited long enough to
+/// notice for its rows, laid over the list on iPhone and iPad: a pale band
+/// passing down the list again and again until the rows arrive, when it
+/// fades into them. The list says when it has waited that long, so one that
+/// is ready at once never flashes the band. The band stands in for the
+/// list's spinner, unless Reduce Motion or Reduce Transparency stills it;
+/// then the spinner stays, as on the Mac.
 struct MobileUtilityListLoadingCover: ViewModifier {
     // MARK: - Static Variables
 
-    /// How long a list waits before the band shows, as a loading page does.
-    private static let cueDelay = Duration.milliseconds(180)
     /// How long one pass of the band down the list takes.
     private static let passDuration: TimeInterval = 1.32
     /// The band's strength along the strip it is drawn on, which is twice as
@@ -26,20 +25,20 @@ struct MobileUtilityListLoadingCover: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isLoading = false
-    @State private var showsBand = false
 
     func body(content: Content) -> some View {
+        let showsBand = !reduceMotion && !reduceTransparency
         content
-            .environment(\.browserUtilityListLoadingIsCovered, true)
+            .environment(\.browserUtilityListLoadingIsCovered, showsBand)
             .onPreferenceChange(BrowserUtilityListLoadingKey.self) { isLoading = $0 }
             .overlay {
-                if showsBand, !reduceMotion, !reduceTransparency {
-                    band
-                        .transition(.opacity)
+                ZStack {
+                    if isLoading, showsBand {
+                        band
+                            .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                    }
                 }
-            }
-            .task(id: isLoading) {
-                await cue()
+                .animation(CrestMotion.contentReveal, value: isLoading)
             }
     }
 
@@ -59,7 +58,10 @@ struct MobileUtilityListLoadingCover: ViewModifier {
         }
         .clipped()
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        // The band speaks for the list while it runs, in place of the
+        // spinner it hides.
+        .accessibilityElement()
+        .accessibilityLabel(Text("Loading…"))
     }
 
     /// A pale pass, as over a loading page: faint over dark Space colours,
@@ -69,19 +71,5 @@ struct MobileUtilityListLoadingCover: ViewModifier {
         return Self.bandStops.map { stop in
             Gradient.Stop(color: CrestBrandPalette.paper.opacity(peak * stop.strength), location: stop.location)
         }
-    }
-
-    // MARK: - Actions - Loading
-
-    /// Shows the band once the list has waited long enough to notice, and
-    /// fades it as the rows arrive.
-    private func cue() async {
-        guard isLoading else {
-            withAnimation(CrestMotion.contentReveal) { showsBand = false }
-            return
-        }
-        try? await Task.sleep(for: Self.cueDelay)
-        guard !Task.isCancelled else { return }
-        showsBand = true
     }
 }
