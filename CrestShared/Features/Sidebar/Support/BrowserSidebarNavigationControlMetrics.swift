@@ -14,9 +14,6 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
     struct Narrowing: Equatable, Sendable {
         /// The hit target's width for back, forward and reload.
         let controlWidth: CGFloat
-        /// The narrowest those targets squeeze to, with the trailing
-        /// accessory's, before the strip gives up reload.
-        let minimumControlWidth: CGFloat
         /// The developer reload menu's width beside reload.
         let reloadMenuWidth: CGFloat
         /// How far the window's own controls, and the gap kept beside them,
@@ -108,14 +105,10 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         // The window's zoom button ends 80 pt in; the strip keeps 12 pt
         // clear of it, or 6 pt once it narrows. A leading accessory stands
         // just beside it, its glyph as far from the zoom button as the
-        // window's buttons are from each other. At the sidebar's narrowest,
-        // back, forward, reload and a trailing accessory share what is left
-        // at the narrowest width a target takes.
+        // window's buttons are from each other.
         windowControlsClearance: 92,
         leadingAccessoryClearance: 84,
-        narrowing: Narrowing(
-            controlWidth: 24, minimumControlWidth: 18, reloadMenuWidth: 14, windowControlsClearance: 86,
-            trailingInset: 6)
+        narrowing: Narrowing(controlWidth: 24, reloadMenuWidth: 14, windowControlsClearance: 86, trailingInset: 6)
     )
 
     /// A page bar, a Quick Window's toolbar or a page card's: the pointer
@@ -164,11 +157,10 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
     /// where reload and, on a local page, the developer reload menu fit
     /// beside them, or else narrower. A leading accessory folds away first,
     /// so it never takes room from navigation; the developer menu folds away
-    /// before reload does, then the controls squeeze toward the narrowest a
-    /// target takes, and reload goes only where even that cannot hold it;
-    /// ⌘R still reloads. A trailing accessory stays at every width.
-    /// `besideWindowControls` is false where the window's own controls sit
-    /// elsewhere, as they do with the sidebar on the right.
+    /// before reload does, and reload only where even the narrow strip
+    /// cannot hold it; ⌘R still reloads. A trailing accessory stays at every
+    /// width. `besideWindowControls` is false where the window's own
+    /// controls sit elsewhere, as they do with the sidebar on the right.
     func fitting(
         width: CGFloat, includesDeveloperMenu: Bool, besideWindowControls: Bool,
         accessories: BrowserSidebarNavigationStripAccessories = .none
@@ -194,23 +186,14 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         }
         // Narrower controls keep everything the strip shows a while longer,
         // so widening the sidebar only ever adds or enlarges a control.
-        let narrow = narrowed(narrowing, controlWidth: narrowing.controlWidth)
+        let narrow = narrowed(narrowing)
         let narrowClearance = besideWindowControls ? narrow.windowControlsClearance : nil
-        if narrow.required(narrowClearance, developerMenu: includesDeveloperMenu, accessories: trailingOnly) <= width {
-            return BrowserSidebarNavigationStripFit(
-                metrics: narrow, showsReload: true, showsDeveloperMenu: includesDeveloperMenu,
-                showsLeadingAccessory: false)
-        }
-        // Then the targets share what is left evenly, never wider than the
-        // narrow strip's nor narrower than a target takes.
-        let room = width - (narrowClearance ?? leadingInset) - narrowing.trailingInset
-        let others = accessories.trailing ? 3 : 2
-        let showsReload = room / CGFloat(others + 1) >= narrowing.minimumControlWidth
-        let share = room / CGFloat(showsReload ? others + 1 : others)
-        let controlWidth = min(max(share, narrowing.minimumControlWidth), narrowing.controlWidth)
         return BrowserSidebarNavigationStripFit(
-            metrics: narrowed(narrowing, controlWidth: controlWidth), showsReload: showsReload,
-            showsDeveloperMenu: false, showsLeadingAccessory: false)
+            metrics: narrow,
+            showsReload: narrow.required(narrowClearance, developerMenu: false, accessories: trailingOnly) <= width,
+            showsDeveloperMenu: includesDeveloperMenu
+                && narrow.required(narrowClearance, developerMenu: true, accessories: trailingOnly) <= width,
+            showsLeadingAccessory: false)
     }
 
     /// Where a leading accessory starts: just beside the window's own
@@ -237,13 +220,12 @@ struct BrowserSidebarNavigationControlMetrics: Equatable, Sendable {
         return lead + controlSize.width * 3 + controlSpacing * 2 + menu + trailing + trailingInset
     }
 
-    /// These metrics with `narrowing`'s insets and targets `controlWidth`
-    /// wide.
-    private func narrowed(_ narrowing: Narrowing, controlWidth: CGFloat) -> BrowserSidebarNavigationControlMetrics {
+    /// These metrics with `narrowing`'s controls and insets.
+    private func narrowed(_ narrowing: Narrowing) -> BrowserSidebarNavigationControlMetrics {
         BrowserSidebarNavigationControlMetrics(
             controlSpacing: 0,
             leadingSpacerMinimum: 0,
-            controlSize: CGSize(width: controlWidth, height: controlSize.height),
+            controlSize: CGSize(width: narrowing.controlWidth, height: controlSize.height),
             reloadMenuControlSize: CGSize(width: narrowing.reloadMenuWidth, height: reloadMenuControlSize.height),
             historySymbolFont: historySymbolFont,
             reloadSymbolPointSize: reloadSymbolPointSize,

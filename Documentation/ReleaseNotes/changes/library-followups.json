@@ -7,12 +7,6 @@
       "platforms": ["mac"]
     },
     {
-      "id": "narrow-sidebar-keeps-reload",
-      "category": "fixed",
-      "message": "The sidebar keeps its reload button at its narrowest width.",
-      "platforms": ["mac"]
-    },
-    {
       "id": "library-views-switch-at-once",
       "category": "fixed",
       "message": "Switching between the Library’s views no longer stalls with a long history. A view that takes a moment to fill shows a shimmer running down the list instead of a spinner.",
