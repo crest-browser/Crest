@@ -135,10 +135,10 @@ struct BrowserSpaceManager: View {
         browser.presentSpaceManager(false)
     }
 
-    /// The crossfade between the window and the Space manager, which runs at
-    /// every pace, as a fade alone where motion is reduced.
-    private var crossfade: Animation {
-        reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.spaceManagerCrossfade
+    /// The crossfade between the window and the Space manager, at the pace
+    /// the person chose for it, as a fade alone where motion is reduced.
+    private var crossfade: Animation? {
+        BrowserSpaceManagerPace.chosen(reducesMotion: reduceMotion).crossfade
     }
 }
 
