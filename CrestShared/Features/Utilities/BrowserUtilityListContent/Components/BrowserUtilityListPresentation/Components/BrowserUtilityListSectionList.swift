@@ -13,14 +13,30 @@ struct BrowserUtilityListSectionList: View {
 
     // MARK: - Variables
 
+    let surface: BrowserUtilitySurface
     let sections: [BrowserUtilityListSection]
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
+    @State private var displayWindow: (identity: ListViewportIdentity?, limit: Int) = (
+        nil, BrowserUtilityListWindow.initialLimit
+    )
+
+    private var viewportIdentity: ListViewportIdentity {
+        ListViewportIdentity(surface: surface, spaceID: assignment.spaceID)
+    }
+
     var body: some View {
+        let identity = viewportIdentity
+        let currentLimit =
+            displayWindow.identity == identity ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
+        let effectiveLimit = isVoiceOverEnabled || isSwitchControlEnabled ? Int.max : currentLimit
+        let windowed = BrowserUtilityListWindow.slice(sections, limit: effectiveLimit)
         List {
-            ForEach(sections) { section in
+            ForEach(windowed.sections) { section in
                 Section {
                     // The day's heading is a row of its own rather than the
                     // section's header, so it keeps the rows' insets instead
@@ -33,15 +49,37 @@ struct BrowserUtilityListSectionList: View {
                                 assignment: assignment,
                                 actions: actions
                             )
+                            .equatable()
                         )
                     }
                 }
                 .listSectionSeparator(.hidden)
             }
+            if windowed.hasMore {
+                placed(
+                    Color.clear
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                        .onAppear {
+                            var transaction = Transaction()
+                            transaction.disablesAnimations = true
+                            withTransaction(transaction) {
+                                let base =
+                                    displayWindow.identity == identity
+                                    ? displayWindow.limit : BrowserUtilityListWindow.initialLimit
+                                displayWindow = (identity, base + BrowserUtilityListWindow.pageSize)
+                            }
+                        }
+                )
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .modifier(BrowserPlatformUtilityScrollStyle())
+        // Resetting the List identity per surface avoids an O(N) NSTableView
+        // Myers diff across thousands of rows when swapping All <-> History,
+        // and reconnects the overlay scroller probe to the fresh scroll view.
+        .id(identity)
         .background {
             Color.clear
                 .contentShape(.rect)
@@ -53,6 +91,11 @@ struct BrowserUtilityListSectionList: View {
         #if !os(macOS)
             .environment(\.defaultMinListRowHeight, 1)
         #endif
+    }
+
+    private struct ListViewportIdentity: Hashable {
+        let surface: BrowserUtilitySurface
+        let spaceID: UUID
     }
 
     /// `row` where a row of the list sits: inset from the list's edges, on no

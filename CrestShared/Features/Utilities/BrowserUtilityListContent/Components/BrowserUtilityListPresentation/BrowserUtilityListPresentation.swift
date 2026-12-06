@@ -13,17 +13,20 @@ struct BrowserUtilityListPresentation: View {
 
     var body: some View {
         if let presentationRequest, let answer {
-            if !visibleSections.isEmpty {
+            let sections = visibleSections(for: presentationRequest, answer: answer)
+            if !sections.isEmpty {
                 if layout == .grid {
                     BrowserUtilityListSectionGrid(
-                        sections: visibleSections,
+                        surface: presentationRequest.surface,
+                        sections: sections,
                         assignment: presentationRequest.assignment,
                         actions: actions,
                         dismissOnBlankSpace: dismissOnBlankSpace
                     )
                 } else {
                     BrowserUtilityListSectionList(
-                        sections: visibleSections,
+                        surface: presentationRequest.surface,
+                        sections: sections,
                         assignment: presentationRequest.assignment,
                         actions: actions,
                         dismissOnBlankSpace: dismissOnBlankSpace
@@ -41,9 +44,11 @@ struct BrowserUtilityListPresentation: View {
         }
     }
 
-    private var visibleSections: [BrowserUtilityListSection] {
-        guard let presentationRequest, let answer else { return [] }
-        return BrowserUtilityListReconciliation.sections(
+    private func visibleSections(
+        for presentationRequest: BrowserUtilityListRequest,
+        answer: BrowserUtilityListAnswer
+    ) -> [BrowserUtilityListSection] {
+        BrowserUtilityListReconciliation.sections(
             answer.sections,
             // The rows may still be another of the Space's lists for a
             // moment, answered for that list's surface.

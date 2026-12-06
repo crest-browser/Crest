@@ -14,6 +14,14 @@ final class HistoryModel {
         set { publish(newValue, into: \.entriesStorage, as: \.entries) }
     }
     @ObservationIgnored private var entriesStorage: [HistoryEntryState]
+    /// Monotonic revision bumped whenever `entries` changes, letting request
+    /// identities detect history mutations in O(1) without copying or diffing
+    /// thousands of entries on the main thread.
+    private(set) var revision: UInt64 {
+        get { observed(\.revisionStorage, as: \.revision) }
+        set { publish(newValue, into: \.revisionStorage, as: \.revision) }
+    }
+    @ObservationIgnored private var revisionStorage: UInt64 = 0
 
     // MARK: - Initializers
 
@@ -39,7 +47,14 @@ final class HistoryModel {
 
     func replace(with entries: [HistoryEntryState]) {
         self.entries = entries
+        revision &+= 1
     }
 }
 
 extension HistoryModel: BrowserStoreFirstObservable {}
+
+/// A Space's history revision token for O(1) change detection in request keys.
+struct SpaceHistoryRevision: Equatable, Hashable, Sendable {
+    let spaceID: UUID
+    let revision: UInt64
+}

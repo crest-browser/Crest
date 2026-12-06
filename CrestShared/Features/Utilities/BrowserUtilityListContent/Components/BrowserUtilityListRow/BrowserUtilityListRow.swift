@@ -100,6 +100,12 @@ struct BrowserUtilityListRow: View {
 
 }
 
+extension BrowserUtilityListRow: @MainActor Equatable {
+    static func == (lhs: BrowserUtilityListRow, rhs: BrowserUtilityListRow) -> Bool {
+        lhs.item == rhs.item && lhs.assignment == rhs.assignment
+    }
+}
+
 private struct BrowserUtilityDownloadRow: View {
     let download: DownloadState
     let assignment: BrowserSpaceRuntimeAssignment

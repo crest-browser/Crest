@@ -11,22 +11,27 @@ enum BrowserUtilityListReconciliation {
         profileID: UUID,
         downloads: [DownloadState]
     ) -> [BrowserUtilityListSection] {
-        guard surface.reads(.downloads) else { return sections }
+        guard surface.reads(.downloads), sections.contains(where: \.hasDownloads) else { return sections }
 
         let liveDownloads = downloads.reduce(into: [UUID: DownloadState]()) { result, item in
             guard item.profileID == profileID else { return }
             result[item.id] = item
         }
         return sections.compactMap { section in
+            guard section.hasDownloads else { return section }
+            var hasDownloads = false
             let items: [BrowserUtilityListItem] = section.items.compactMap { item in
                 // A list that reads more than downloads keeps its other rows
                 // as the core answered them.
                 guard case .download(let answered) = item else { return item }
-                return liveDownloads[answered.id].map(BrowserUtilityListItem.download)
+                guard let current = liveDownloads[answered.id] else { return nil }
+                hasDownloads = true
+                return .download(current)
             }
             guard !items.isEmpty else { return nil }
             return BrowserUtilityListSection(
-                id: section.id, title: section.title, caption: section.caption, items: items)
+                id: section.id, title: section.title, caption: section.caption,
+                items: items, hasDownloads: hasDownloads)
         }
     }
 }
