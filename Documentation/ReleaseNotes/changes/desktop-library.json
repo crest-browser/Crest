@@ -28,6 +28,14 @@
       ]
     },
     {
+      "id": "desktop-drag-downloads-out",
+      "category": "new",
+      "message": "Drag a finished download off the Library button’s pile, out of its list or out of the Library to a folder, a page or another app; let go where nothing takes it and it slides back into place.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
       "id": "desktop-downloads-badge-progress-ring",
       "category": "improved",
       "message": "The Library button’s badge counts only the new downloads its pile doesn’t already show, and a ring around it shows how far your downloads have come.",
@@ -40,6 +48,14 @@
       "id": "desktop-library-downloads-whole-files",
       "category": "improved",
       "message": "Downloads in the Library show the whole file in its own shape, a text file as a page, instead of a square cut from it.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-host-download-file-pictures",
+      "category": "internal",
+      "message": "The Windows host can draw a finished download's file as Explorer does, its thumbnail or else its icon, ready for the Library's rows and tiles.",
       "platforms": [
         "windows"
       ]
