@@ -10,6 +10,7 @@ type HistorySection = {
     readonly section: UtilityListSection;
     readonly top: number;
     readonly start: number;
+    readonly headingSize: number;
 };
 
 type HistoryLayout = {
@@ -36,7 +37,7 @@ export class SidebarHistoryListModel {
     // #region Static Variables
 
     private static readonly rowSize = 46;
-    private static readonly headingSize = 24;
+    private static readonly estimatedHeadingSize = 24;
     private static readonly overscan = 4 * SidebarHistoryListModel.rowSize;
     private static readonly rowSlot = "[data-history-index]";
 
@@ -45,8 +46,8 @@ export class SidebarHistoryListModel {
     // #region Variables
 
     public readonly rowHeight = `${SidebarHistoryListModel.rowSize}px`;
-    public readonly headingHeight = `${SidebarHistoryListModel.headingSize}px`;
     private readonly layout: HistoryLayout;
+    private headingSizes = $state.raw<ReadonlyMap<string, number>>(new Map());
     private viewport: HTMLElement | null = null;
     private viewportHeight = $state(480);
     private offset = $state(0);
@@ -69,7 +70,7 @@ export class SidebarHistoryListModel {
         const section = this.layout.sections.findLast(({ top }) => top <= this.scrollOffset);
         if (!section) return 0;
         const relative = Math.floor(
-            (this.scrollOffset - section.top - SidebarHistoryListModel.headingSize) / SidebarHistoryListModel.rowSize,
+            (this.scrollOffset - section.top - section.headingSize) / SidebarHistoryListModel.rowSize,
         );
         return section.start + Math.max(0, relative);
     }
@@ -86,9 +87,10 @@ export class SidebarHistoryListModel {
 
     public constructor(answer: () => UtilityListSections, search: () => string) {
         this.layout = $derived.by(() => this.arrange(answer().sections));
+        const answeredSearch = $derived(search());
         const filter = $derived(answer().filter);
         $effect.pre(() => {
-            void search();
+            void answeredSearch;
             void filter;
             untrack(() => this.resetScroll());
         });
@@ -102,18 +104,24 @@ export class SidebarHistoryListModel {
         let top = 0;
         let start = 0;
         const indices = new Map<string, number>();
+        const sizes = this.headingSizes;
         const positions = sections.map((section) => {
-            const position = { section, top, start };
+            const headingSize = sizes.get(section.id) ?? SidebarHistoryListModel.estimatedHeadingSize;
+            const position = { section, top, start, headingSize };
             section.rows.forEach((row, index) => indices.set(row.id, start + index));
             start += section.rows.length;
-            top += SidebarHistoryListModel.headingSize + section.rows.length * SidebarHistoryListModel.rowSize;
+            top += headingSize + section.rows.length * SidebarHistoryListModel.rowSize;
             return position;
         });
         return { sections: positions, indices, height: top };
     }
 
-    private visibleRows({ section, top, start }: HistorySection, from: number, to: number): VisibleHistorySection[] {
-        const { rowSize, headingSize } = SidebarHistoryListModel;
+    private visibleRows(
+        { section, top, start, headingSize }: HistorySection,
+        from: number,
+        to: number,
+    ): VisibleHistorySection[] {
+        const { rowSize } = SidebarHistoryListModel;
         const count = section.rows.length;
         const rowsTop = top + headingSize;
         const first = Math.max(0, Math.floor((from - rowsTop) / rowSize));
@@ -139,6 +147,20 @@ export class SidebarHistoryListModel {
                 })),
             },
         ];
+    }
+
+    /** Keeps virtual row offsets in step with the shared heading's natural height, including wrapped captions. */
+    public observeHeading(heading: HTMLHeadingElement, sectionId: string): () => void {
+        const observer = new ResizeObserver(([entry]) => {
+            const size = entry.borderBoxSize[0].blockSize;
+            const previous = this.headingSizes.get(sectionId) ?? SidebarHistoryListModel.estimatedHeadingSize;
+            if (size <= 0 || size === previous) return;
+            const updated = new Map(this.headingSizes);
+            updated.set(sectionId, size);
+            this.headingSizes = updated;
+        });
+        observer.observe(heading, { box: "border-box" });
+        return () => observer.disconnect();
     }
 
     // #endregion
@@ -219,8 +241,8 @@ export class SidebarHistoryListModel {
         if (!section) return;
         event.preventDefault();
 
-        const { headingSize, rowSize } = SidebarHistoryListModel;
-        const top = section.top + headingSize + (next - section.start) * rowSize;
+        const { rowSize } = SidebarHistoryListModel;
+        const top = section.top + section.headingSize + (next - section.start) * rowSize;
         const bottom = top + rowSize;
         flushSync(() => {
             viewport.scrollTop = Math.min(top, Math.max(viewport.scrollTop, bottom - viewport.clientHeight));

@@ -2,6 +2,7 @@
     import type { UtilityListSections } from "@crest/contracts";
 
     import type { UtilityListModel } from "./UtilityListModel.svelte";
+    import UtilitySectionHeading from "./UtilitySectionHeading.svelte";
 
     /**
      * A utility list's rows under their time sections' headings, newest first,
@@ -16,10 +17,7 @@
     {#each answer.sections as section (section.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <section class="utility-section" onclick={(event) => list.dismissIfBlank(event)}>
-            <h3 class="utility-section-title">
-                {section.title}
-                {#if section.caption}<span class="utility-section-caption">{section.caption}</span>{/if}
-            </h3>
+            <UtilitySectionHeading {section} />
             {#each section.rows as row (row.id)}
                 {@const view = list.rows.of(row)}
                 <view.component {...view.props} />

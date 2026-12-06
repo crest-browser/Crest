@@ -1,8 +1,11 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import type { UtilityListSections } from "@crest/contracts";
 
     import { SidebarHistoryListModel } from "./SidebarHistoryListModel.svelte";
     import type { UtilityListModel } from "./UtilityListModel.svelte";
+    import UtilitySectionHeading from "./UtilitySectionHeading.svelte";
 
     let { answer, list }: { answer: UtilityListSections; list: UtilityListModel } = $props();
 
@@ -24,13 +27,15 @@
     <div class="history-scroll-space" style:height={history.height} onclick={(event) => list.dismissIfBlank(event)}>
         {#each history.visibleSections as shown (shown.section.id)}
             <section class="history-section" style:top={shown.top}>
-                <h3
-                    class="utility-section-title"
+                <UtilitySectionHeading
+                    section={shown.section}
                     id={headingId + shown.section.id}
-                    style:height={history.headingHeight}
-                >
-                    {shown.section.title}
-                </h3>
+                    observeSize={(heading) =>
+                        history.observeHeading(
+                            heading,
+                            untrack(() => shown.section.id),
+                        )}
+                />
                 <div role="list" aria-labelledby={headingId + shown.section.id}>
                     {#each shown.rows as entry (entry.row.id)}
                         {@const view = list.rows.of(entry.row)}
