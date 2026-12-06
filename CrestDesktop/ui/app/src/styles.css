@@ -1940,9 +1940,12 @@ button.settings-icon-button:hover {
     /* The Space's first row starts half a row's separation below it, as a
      Mac row keeps half its separation on either side, not the page's gap. */
     margin-bottom: -7px;
-    /* The Mac's 8 before the crest; its borderless menu button ends its
-     ellipsis 2 from the edge, where a 24-point control would end 4 in. */
-    padding: 0 2px 0 8px;
+    /* The crest centres on the tab rows' icon column: a row's 9 before its
+     icon, less the 2 a 22 crest reaches past an 18 icon at the person's tab
+     size. The Mac's borderless menu button ends its ellipsis 2 from the
+     edge, where a 24-point control would end 4 in. */
+    --space-header-crest-overhang: calc(2px * var(--tab-content-scale, 1));
+    padding: 0 2px 0 calc(9px - var(--space-header-crest-overhang));
     border-radius: var(--crest-radius-compact);
 }
 
@@ -1959,7 +1962,8 @@ button.settings-icon-button:hover {
     height: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
+    /* The name starts where the tab rows' titles do, 9 after their icon. */
+    gap: calc(9px - var(--space-header-crest-overhang, 2px));
     padding: 0;
     border: 0;
     border-radius: inherit;
@@ -1974,12 +1978,17 @@ button.settings-icon-button:hover {
     min-width: 8px;
 }
 
+/* The crest grows with the person's tab size, as the tab rows' icons do. */
 .space-header-identity {
     display: grid;
     place-items: center;
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: calc(22px * var(--tab-content-scale, 1));
+    height: calc(22px * var(--tab-content-scale, 1));
+}
+
+.space-header-crest {
+    zoom: var(--tab-content-scale, 1);
 }
 
 .space-header-identity > * {
@@ -2013,13 +2022,15 @@ button.settings-icon-button:hover {
     }
 }
 
-/* The Mac's callout in semibold. Its capitals centre in the header, as SF
-   sets them; Segoe's line box would set them a point low. The padding keeps
-   room for descenders and accents inside the clip. */
+/* The Space's name as a heading over its tabs, as the Mac's: a step larger
+   than their titles, semibold, and grown with the person's tab size. Its
+   capitals centre in the header, as SF sets them; Segoe's line box would set
+   them a point low. The padding keeps room for descenders and accents inside
+   the clip. */
 .space-name {
     min-width: 0;
     overflow: hidden;
-    font-size: 12px;
+    font-size: calc((var(--crest-type-body-size) + 1px) * var(--tab-content-scale, 1));
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
