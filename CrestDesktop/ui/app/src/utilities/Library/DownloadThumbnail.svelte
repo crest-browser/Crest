@@ -14,16 +14,23 @@
      * as the Mac's BrowserDownloadThumbnail: the finished file's picture whole
      * and in its own proportions within its room, never cut or stretched, a
      * text file's laid at the top of a letter page, or its icon, or its kind
-     * while it arrives. A picture fades in as it is drawn.
+     * while it arrives. A picture fades in as it is drawn, and its place shows
+     * empty while the hand carries it.
      */
     let {
         presentation,
         downloads,
         style = DownloadThumbnailStyle.tile,
+        carried = false,
+        element = $bindable(),
     }: {
         presentation: DownloadRowPresentation;
         downloads: Downloads | null;
         style?: DownloadThumbnailStyle;
+        /** Whether the picture travels with the pointer, so its place shows empty. */
+        carried?: boolean;
+        /** The picture where it lies, which the hand lifts. */
+        element?: HTMLElement;
     } = $props();
 
     const model = new DownloadThumbnailModel({
@@ -40,7 +47,9 @@
 </script>
 
 <span
+    bind:this={element}
     class={["download-thumbnail", style.name]}
+    style:opacity={carried ? 0 : undefined}
     style:--thumbnail-frame={style.frame === null ? undefined : `${style.frame}px`}
     style:--thumbnail-icon="{style.iconSize}px"
 >

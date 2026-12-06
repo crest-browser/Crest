@@ -1,5 +1,5 @@
 import type { DownloadState } from "@crest/contracts";
-import type { ShellDownloadPicture, ShellPictureSize } from "@crest/core-client";
+import type { ShellDownloadPicture, ShellFileDrop, ShellFileLift, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
 import { DownloadFolderPath } from "./DownloadFolderPath";
@@ -48,6 +48,17 @@ export class Downloads {
         signal?: AbortSignal,
     ): Promise<ShellDownloadPicture | null> {
         return this.session.shell?.downloadPicture(downloadId, size, signal) ?? Promise.resolve(null);
+    }
+
+    /**
+     * Carries the finished file of the download `downloadId` out with the
+     * pointer, its picture lifted from where `lift` says it lies, and answers
+     * how it was put down (`ShellTransport.dragDownloadFile`). None without a
+     * shell, or from a shell that carries no file, where the picture travels
+     * only within the window and comes back.
+     */
+    public dragFile(downloadId: string, lift: ShellFileLift): Promise<ShellFileDrop | null> {
+        return this.session.shell?.dragDownloadFile(downloadId, lift) ?? Promise.resolve(null);
     }
 
     // #endregion

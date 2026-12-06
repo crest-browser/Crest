@@ -23,6 +23,7 @@ import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { BadgeAppearance } from "./BadgeAppearance";
+import type { DownloadHand } from "./DownloadPickUp.svelte";
 import { DownloadThumbnailStyle } from "./DownloadThumbnailStyle";
 import { LibraryCornerRows } from "./LibraryCornerRows";
 import { LibraryFlyoutPresentation } from "./LibraryFlyoutPresentation.svelte";
@@ -106,6 +107,7 @@ export class LibraryCornerState {
     private readonly source: LibraryCornerSource;
     private readonly rowsAnswer: CoreAnswer<UtilityList>;
     private readonly placeElements = new Map<string, HTMLElement>();
+    private readonly pictureElements = new Map<string, HTMLElement>();
     private layer: HTMLElement | null = null;
     private list: HTMLElement | null = null;
     private measuring = false;
@@ -315,6 +317,38 @@ export class LibraryCornerState {
     public openLibrary(): void {
         this.flyout.dismiss();
         this.presentation.present(UtilitySurface.library);
+    }
+
+    /**
+     * What the hand does with the file `downloadId` in the corner, as the
+     * Mac's `BrowserSidebarLibraryCorner.hand(for:presentation:)`: a press
+     * holds the list back, a file lifted leaves its place empty, and a file
+     * handed on is marked seen and hides the list.
+     */
+    public hand(downloadId: string): DownloadHand {
+        const flyout = this.flyout;
+        return {
+            press: (isDown) => flyout.press(downloadId, isDown),
+            lift: () => flyout.lift(downloadId),
+            put: (isHandedOn) => {
+                if (isHandedOn) this.acknowledge(downloadId);
+                flyout.put(downloadId, isHandedOn);
+            },
+        };
+    }
+
+    /** The file `downloadId`'s picture where it lies: on the pile, or in its row of the list. */
+    public picture(downloadId: string): HTMLElement | null {
+        const picture = this.pictureElements.get(downloadId);
+        return picture?.isConnected ? picture : null;
+    }
+
+    /** Keeps where the file `downloadId`'s picture lies, so the hand can lift it from there. */
+    public attachPicture(downloadId: string, picture: HTMLElement): () => void {
+        this.pictureElements.set(downloadId, picture);
+        return () => {
+            if (this.pictureElements.get(downloadId) === picture) this.pictureElements.delete(downloadId);
+        };
     }
 
     /** Whether `row`'s file lies on the pile, which draws its picture over its row. */

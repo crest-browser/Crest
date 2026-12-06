@@ -4733,8 +4733,51 @@ class SceneCatalog {
                 await settled(page, `${appearance(ColorScheme.dark)} && ${listedInFlyout} === 3`, "dark list");
             }),
 
+            // A drag lifts the top file's own picture from the pile under the pointer, its place empty;
+            // with no shell to hand the file to, let go it slides back, and the pile keeps it.
+            new Scene(
+                "library-pile-carried",
+                ColorScheme.light,
+                async (page) => {
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mouseMoved",
+                        x: 140,
+                        y: 520,
+                        button: "none",
+                        buttons: 0,
+                    });
+                    await settled(page, `!document.querySelector(".library-flyout")`, "the button's list gone");
+                    const button = await page.centerOf(
+                        `document.querySelector('[data-testid="library-button"]')`,
+                        "Library button",
+                    );
+                    await page.holdDragPoints(button.x, button.y, button.x + 90, button.y - 160);
+                    await page.waitForCondition(
+                        `Boolean(document.querySelector(".download-carrier")) &&
+                            getComputedStyle(document.querySelector(".library-pile-file")).opacity === "0"`,
+                        5000,
+                        "the top file lifted from the pile",
+                    );
+                },
+                async (page) => {
+                    const button = await page.centerOf(
+                        `document.querySelector('[data-testid="library-button"]')`,
+                        "Library button",
+                    );
+                    await page.releasePoint(button.x + 90, button.y - 160);
+                    await page.waitForCondition(
+                        `!document.querySelector(".download-carrier") && ${piled} === 3 &&
+                            [...document.querySelectorAll(".library-pile-file")].every((file) => getComputedStyle(file).opacity === "1")`,
+                        5000,
+                        "the file back on the pile",
+                    );
+                },
+            ),
+
             // Open Library opens the Library, which clears the pile.
             new Scene("library-pile-cleared", ColorScheme.light, async (page) => {
+                await page.pointAt(`document.querySelector('[data-testid="library-button"]')`, "Library button");
+                await settled(page, `${listedInFlyout} === 3`, "the button's list again");
                 await page.clickSelector('[data-testid="library-flyout-open-library"]');
                 await settled(
                     page,

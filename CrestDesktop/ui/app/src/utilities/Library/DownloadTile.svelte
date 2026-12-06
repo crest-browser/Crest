@@ -7,12 +7,14 @@
     import { DownloadRowModel } from "../../shell/DownloadsPanel/DownloadRowModel.svelte";
     import { DownloadRowWidth } from "../../shell/DownloadsPanel/DownloadRowWidth.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { DownloadPickUp } from "./DownloadPickUp.svelte";
     import DownloadThumbnail from "./DownloadThumbnail.svelte";
     import LibraryTileLabel from "./LibraryTileLabel.svelte";
 
     /**
      * A download as a Library tile, as the Mac's BrowserUtilityDownloadTile:
-     * the file as it looks once finished, which it opens, its progress while
+     * the file as it looks once finished, which it opens or picks up by its
+     * picture (DownloadPickUp), its progress while
      * it arrives, and at its corner the control that pauses, resumes or
      * retries it. Its menu is the download row's.
      */
@@ -21,12 +23,30 @@
 
     const width = new DownloadRowWidth();
     const model = $derived(new DownloadRowModel(row.presentation, menus, width));
+    let lifted = $state<HTMLElement>();
+    const pickUp = new DownloadPickUp({
+        get downloadId() {
+            return DownloadPickUp.finished(row.presentation.download);
+        },
+        get downloads() {
+            return downloads;
+        },
+        get picture() {
+            return lifted ?? null;
+        },
+        hand: null,
+    });
 </script>
 
 {#snippet label()}
     <LibraryTileLabel title={model.download.filename} subtitle={row.tileSubtitle}>
         {#snippet picture()}
-            <DownloadThumbnail presentation={row.presentation} {downloads} />
+            <DownloadThumbnail
+                presentation={row.presentation}
+                {downloads}
+                carried={pickUp.isCarried}
+                bind:element={lifted}
+            />
         {/snippet}
     </LibraryTileLabel>
 {/snippet}
@@ -41,6 +61,7 @@
             {...{ "aria-description": model.download.filename }}
             onclick={() => model.openPrimary()}
             {@attach ChromeButtonPress.surface}
+            {@attach (element) => pickUp.attach(element)}
         >
             {@render label()}
         </button>

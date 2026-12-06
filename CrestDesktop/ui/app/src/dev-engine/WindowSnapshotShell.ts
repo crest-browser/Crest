@@ -24,7 +24,7 @@ export class WindowSnapshotShell extends ShellChannel {
     /** The shell acknowledged a window or shortcut action. */
     private static readonly acknowledged: CoreReply = { status: CoreStatus.ok, bytes: new Uint8Array() };
 
-    /** The system draws no picture of a download's file here. */
+    /** The system draws no picture of a download's file here, and carries none out. */
     private static readonly noPicture: CoreReply = { status: CoreStatus.empty, bytes: new Uint8Array() };
 
     /** There are no launch addresses for the fixture window to open. */
@@ -84,9 +84,14 @@ export class WindowSnapshotShell extends ShellChannel {
         return Promise.resolve(WindowSnapshotShell.acknowledged);
     }
 
-    /** Answers that no download's file has a picture, as a host without system thumbnails does. */
+    /**
+     * Answers that no download's file has a picture, as a host without system
+     * thumbnails does, and carries no file out of the window, as a host
+     * without a file drag does.
+     */
     public override callMany(request: ShellRequest, args: readonly string[], signal?: AbortSignal): Promise<CoreReply> {
-        if (request === ShellRequest.downloadPicture) return Promise.resolve(WindowSnapshotShell.noPicture);
+        if (request === ShellRequest.downloadPicture || request === ShellRequest.dragDownloadFile)
+            return Promise.resolve(WindowSnapshotShell.noPicture);
         return super.callMany(request, args, signal);
     }
 

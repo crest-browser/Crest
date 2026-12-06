@@ -743,3 +743,12 @@ button.library-flyout-row:hover {
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+/* BrowserDownloadFilePickUpView's carried picture: over the window and its
+   menus, taking no pointer and no part in moving the window. */
+.download-carrier {
+    position: fixed;
+    z-index: 90;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}

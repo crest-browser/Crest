@@ -15,7 +15,9 @@ import type {
     ShellDownloadPicture,
     ShellExternalApplication,
     ShellFetched,
+    ShellFileDrop,
     ShellFileFilter,
+    ShellFileLift,
     ShellFrame,
     ShellHello,
     ShellHistorySwipe,
@@ -84,6 +86,12 @@ interface PathPayload {
 interface DownloadPicturePayload {
     readonly png?: string;
     readonly showsContents?: boolean;
+}
+
+interface FileDropPayload {
+    readonly handedOn?: boolean;
+    readonly x?: number;
+    readonly y?: number;
 }
 
 interface ClipboardTextPayload {
@@ -875,6 +883,40 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         const { png, showsContents } = this.channel.decodeJson<DownloadPicturePayload>(reply.bytes);
         if (!png) return null;
         return { url: `data:image/png;base64,${png}`, showsContents: showsContents === true };
+    }
+
+    /**
+     * Carries the file the download `downloadId` finished in with the pointer,
+     * as the system drags a file out of its file manager, its picture lifted
+     * from where `lift` says it lies in the window, under the pointer exactly
+     * where the press caught it. The file is copied wherever it is put down,
+     * so a folder copies it and a page or an app takes it in. The shell finds
+     * the file through the core, by the download's identity alone, and
+     * answers once the file is put down. Null where the shell carries no
+     * file: the download has not finished, was never saved or its file is
+     * gone, or the shell has no such drag.
+     */
+    public async dragDownloadFile(
+        downloadId: string,
+        lift: ShellFileLift,
+        signal?: AbortSignal,
+    ): Promise<ShellFileDrop | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.dragDownloadFile,
+            [
+                downloadId,
+                String(lift.x),
+                String(lift.y),
+                String(lift.width),
+                String(lift.height),
+                String(lift.pointerX),
+                String(lift.pointerY),
+            ],
+            signal,
+        );
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { handedOn, x, y } = this.channel.decodeJson<FileDropPayload>(reply.bytes);
+        return { handedOn: handedOn === true, x: x ?? lift.pointerX, y: y ?? lift.pointerY };
     }
 
     /**

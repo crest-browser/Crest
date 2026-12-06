@@ -14,8 +14,9 @@
      * The Library button, as the Mac's BrowserSidebarLibraryButton: it opens
      * the shown Space's Library in the sidebar or closes it. New files pile up
      * in place of its symbol, drawn above it with its badge by its corner
-     * (LibraryCornerLayer), and it then opens the top one. Wherever the
-     * window's layout places it, it is this one control.
+     * (LibraryCornerLayer), and it then opens the top one, or picks it up and
+     * hands it on (DownloadPickUp). Wherever the window's layout places it, it
+     * is this one control.
      */
     let {
         presentation,
@@ -40,6 +41,7 @@
 <button
     type="button"
     {@attach (element) => button.attachTrigger(element)}
+    {@attach (element) => button.attachPickUp(element)}
     class={["chrome-button library-button", button.isOpen && "open"]}
     aria-label={button.ariaLabel}
     {...{ "aria-description": button.ariaDescription }}

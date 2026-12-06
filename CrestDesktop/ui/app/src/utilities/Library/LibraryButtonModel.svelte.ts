@@ -8,6 +8,7 @@ import { Timed } from "../../animation/Timed";
 import { KeyboardKey } from "../../core/KeyboardKey";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
+import { DownloadPickUp } from "./DownloadPickUp.svelte";
 import type { LibraryCornerState } from "./LibraryCornerState.svelte";
 import { LibraryText } from "./LibraryText";
 
@@ -38,6 +39,7 @@ export class LibraryButtonModel {
     private readonly menus: CoreMenuPresenter;
     private readonly corner: LibraryCornerState;
     private readonly pressed: Tween<number>;
+    private readonly pickUp: DownloadPickUp;
 
     /** The button's name and help, the Library's own. */
     public readonly label = UtilitySurface.library.title;
@@ -91,6 +93,23 @@ export class LibraryButtonModel {
         this.presentation = presentation;
         this.menus = menus;
         this.corner = corner;
+        // The pile's top file, which the button opens, or picks up and hands on.
+        this.pickUp = new DownloadPickUp({
+            get downloadId() {
+                return corner.top?.id ?? null;
+            },
+            get downloads() {
+                return corner.downloads;
+            },
+            get picture() {
+                const top = corner.top;
+                return top && corner.picture(top.id);
+            },
+            get hand() {
+                const top = corner.top;
+                return top && corner.hand(top.id);
+            },
+        });
         const press = Timed.of(tokens.press);
         this.pressed = new Tween(LibraryButtonModel.restingScale, { duration: press.duration, easing: press.easing });
     }
@@ -111,18 +130,16 @@ export class LibraryButtonModel {
     }
 
     /**
-     * The button goes down: the Library's symbol gives under it, or the file
-     * on top of the pile settles, which holds the list back.
+     * The button goes down: the Library's symbol gives under it. On a pile,
+     * the hand takes the press instead (`DownloadPickUp`): the top file
+     * settles, and holds the list back.
      */
     public handlePointerDown(event: PointerEvent): void {
         const primary =
             event.pointerType === LibraryButtonModel.mousePointerType ? event.button <= 0 : event.isPrimary !== false;
-        if (!primary) return;
-        const top = this.corner.top;
-        if (top) this.corner.flyout.press(top.id, true);
-        else this.pressed.target = LibraryButtonModel.pressedScale;
+        if (!primary || this.corner.top) return;
+        this.pressed.target = LibraryButtonModel.pressedScale;
         const release = (): void => {
-            if (top) this.corner.flyout.press(top.id, false);
             this.pressed.target = LibraryButtonModel.restingScale;
             removeEventListener("pointerup", release);
             removeEventListener("pointercancel", release);
@@ -149,6 +166,11 @@ export class LibraryButtonModel {
         event.preventDefault();
         const question = this.presentation.libraryMenu();
         if (question) this.menus.openAt(event, question);
+    }
+
+    /** Lays the button open to the hand, which opens the pile's top file or picks it up. */
+    public attachPickUp(button: HTMLButtonElement): () => void {
+        return this.pickUp.attach(button);
     }
 
     /** Keeps the button as the one a finished download flies to while it is on screen. */

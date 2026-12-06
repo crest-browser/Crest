@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import type { Attachment } from "svelte/attachments";
 
     import type { DownloadRowPresentation } from "@crest/contracts";
 
@@ -19,11 +20,14 @@
         presentation,
         menus,
         picture,
+        pickUp,
     }: {
         presentation: DownloadRowPresentation;
         menus: DownloadRowMenus;
         /** The finished file's picture, in place of its kind's symbol. */
         picture?: Snippet;
+        /** What lays the row open to the hand, which picks the file up by its picture. */
+        pickUp?: Attachment<HTMLElement>;
     } = $props();
 
     const width = new DownloadRowWidth();
@@ -77,6 +81,7 @@
         aria-label={model.presentation.accessibilityLabel}
         {...{ "aria-description": model.presentation.accessibilitySummary }}
         onclick={() => model.openPrimary()}
+        {@attach pickUp}
     >
         {@render downloadIcon()}
         <DownloadRowText {model} />

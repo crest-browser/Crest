@@ -29,6 +29,7 @@
         style:opacity={corner.flyout.carriedId === row.id ? 0 : undefined}
         style:z-index={corner.stacked.length - index}
         transition:Presence.transition={{ pose: { scale: entranceScale, opacity: 0 }, timing: tokens.collection }}
+        {@attach (node) => corner.attachPicture(row.id, node)}
     >
         <DownloadThumbnail
             presentation={row.presentation}
