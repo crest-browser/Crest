@@ -257,11 +257,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         }
     }
 
+    func finishSettling() {
+        guard let current = motion, let destination = current.settledDestination else { return }
+        finishMotion(token: current.generation, destination: destination)
+    }
+
     override func mouseDown(with event: NSEvent) {
         if let current = motion, let destination = current.settledDestination {
             finishMotion(token: current.generation, destination: destination)
             let local = convert(event.locationInWindow, from: nil)
-            if let target = hitTest(local), target !== self {
+            if let key = assignment(for: destination),
+                let target = hosts[key]?.hitTest(local), target !== self
+            {
                 target.mouseDown(with: event)
                 return
             }

@@ -357,8 +357,8 @@ private struct BrowserSidebarRecycledTabRun: View {
         }
     }
 
-    private static let overscanRows = 2
-    private static let defaultPoolCapacity = 24
+    private static let overscanRows = 6
+    private static let defaultPoolCapacity = 32
 
     let items: [BrowserSidebarListItem]
     let itemIDs: [BrowserSidebarReorderItemID]

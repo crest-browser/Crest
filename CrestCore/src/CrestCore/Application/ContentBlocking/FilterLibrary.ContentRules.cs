@@ -14,7 +14,10 @@ internal sealed partial class FilterLibrary {
     /// The content rule lists a page that blocks applies now. The first call
     /// finds the rules a previous launch converted, or starts converting.
     public ContentRuleListSet Rules() {
-        lock (gate) if (publishedKey is not null) return published;
+        lock (gate) {
+            rulesRequested = true;
+            if (publishedKey is not null) return published;
+        }
         Rebuild();
         lock (gate) return published;
     }
@@ -36,10 +39,12 @@ internal sealed partial class FilterLibrary {
         }
     }
 
-    /// Brings every output up to date with the lists: the content rules, and
-    /// the compiled filter.
+    /// Brings every output up to date with the lists: the content rules (once
+    /// an engine has asked for them), and the compiled filter.
     private void Rebuild() {
-        RebuildRules();
+        bool rebuildRules;
+        lock (gate) rebuildRules = rulesRequested;
+        if (rebuildRules) RebuildRules();
         RebuildEngine();
     }
 
