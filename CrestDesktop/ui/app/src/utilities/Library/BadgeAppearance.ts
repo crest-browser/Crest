@@ -1,30 +1,40 @@
 import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+
 // #region Types
 
-/** Where the progress ring lies inside a badge: its inset from every edge, its size and its corner. */
+/** The ring round a badge: its frame's size, which overhangs the badge by `overhang` on every side, and its outline. */
 export interface BadgeRing {
-    readonly inset: number;
     readonly width: number;
     readonly height: number;
-    readonly radius: number;
+    readonly overhang: number;
+    readonly outline: string;
 }
 
 // #endregion
 
-import { BrandColorStyle } from "../../appearance/BrandColorStyle";
-
 /**
- * Resolves the background, foreground and ring dash lengths of a utility
- * notification badge, matching the Mac's `BrowserUtilityNotificationBadge`.
+ * The colours of a notification badge and the ring of progress round it, as
+ * the Mac's `BrowserUtilityNotificationBadge` and
+ * `BrowserDownloadProgressOutline`: the badge in the Space's colour, its count
+ * in the tone that reads over it, or in the danger tint; the ring 1.5 wide,
+ * 1.5 out from the capsule, along the capsule's own outline from the middle
+ * of its top edge round to the right, as a clock fills.
  */
 export class BadgeAppearance {
     // #region Static Variables
 
     public static readonly hiddenPose = { scale: 0.4, opacity: 0 } as const;
 
-    /** The progress ring's stroke, until the Mac settles its look. */
+    /** The width of the ring that shows the running downloads' progress. */
     public static readonly ringStroke = 1.5;
+
+    /** The shortest arc a known progress draws, so a download that has just begun still shows one. */
+    private static readonly minimumArc = 0.03;
+
+    /** The room between the badge and its ring. */
+    private static readonly ringGap = 1.5;
 
     private static readonly dangerBackground = "var(--danger)";
     private static readonly lightForeground = "white";
@@ -36,39 +46,65 @@ export class BadgeAppearance {
 
     public readonly background: string;
     public readonly foreground: string;
-    public readonly progressDash: string | null;
 
     // #endregion
 
     // #region Constructors
 
     /** The badge over `accent`, its count in `tone`, the tone the core gives over that color, or in the danger tint. */
-    public constructor(usesDangerTint: boolean, accent: BrandColor, tone: SpaceTextTone, progress: number | null) {
+    public constructor(usesDangerTint: boolean, accent: BrandColor, tone: SpaceTextTone) {
         this.background = usesDangerTint ? BadgeAppearance.dangerBackground : BrandColorStyle.css(accent);
         this.foreground =
             usesDangerTint || tone.readsLight ? BadgeAppearance.lightForeground : BadgeAppearance.darkForeground;
-        this.progressDash = progress !== null ? `${Math.max(Math.min(progress, 1), 0.04) * 100} 100` : null;
     }
 
     // #endregion
 
     // #region Actions - Measuring
 
+    /** The arc's length for `progress`, of a ring 100 long, no shorter than its least. */
+    public static arc(progress: number): number {
+        return Math.max(Math.min(progress, 1), BadgeAppearance.minimumArc) * 100;
+    }
+
     /**
-     * The ring inside a `width` by `height` capsule, its line half a stroke
-     * in so its outer edge meets the badge's, and its corner the capsule's
-     * less that inset, so the two stay concentric; none before the badge has
-     * a size.
+     * The ring round a `width` by `height` badge: its frame grown by the gap
+     * and the stroke on every side, and the outline its line runs along, half
+     * a stroke in from that frame, so its inner edge stands the gap out from
+     * the capsule's; none before the badge has a size.
      */
     public static ring(width: number, height: number): BadgeRing | null {
         if (width <= 0 || height <= 0) return null;
+        const overhang = BadgeAppearance.ringGap + BadgeAppearance.ringStroke;
+        const frameWidth = width + 2 * overhang;
+        const frameHeight = height + 2 * overhang;
         const inset = BadgeAppearance.ringStroke / 2;
         return {
-            inset,
-            width: width - 2 * inset,
-            height: height - 2 * inset,
-            radius: Math.max(0, height / 2 - inset),
+            width: frameWidth,
+            height: frameHeight,
+            overhang,
+            outline: BadgeAppearance.outline(inset, inset, frameWidth - 2 * inset, frameHeight - 2 * inset),
         };
+    }
+
+    /**
+     * A capsule from `x`, `y`, `width` by `height`, drawn from the middle of
+     * its top edge round to the right, as `BrowserDownloadProgressOutline`.
+     */
+    private static outline(x: number, y: number, width: number, height: number): string {
+        const radius = Math.min(width, height) / 2;
+        const right = x + width - radius;
+        const left = x + radius;
+        const bottom = y + height;
+        const middle = x + width / 2;
+        return [
+            `M ${middle} ${y}`,
+            `L ${right} ${y}`,
+            `A ${radius} ${radius} 0 0 1 ${right} ${bottom}`,
+            `L ${left} ${bottom}`,
+            `A ${radius} ${radius} 0 0 1 ${left} ${y}`,
+            "Z",
+        ].join(" ");
     }
 
     // #endregion

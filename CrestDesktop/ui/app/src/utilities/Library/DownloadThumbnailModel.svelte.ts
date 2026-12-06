@@ -1,29 +1,30 @@
-import type { DownloadRowPresentation } from "@crest/contracts";
-import type { ShellDownloadPicture, ShellPictureSize } from "@crest/core-client";
+import { DownloadFileKind, type DownloadRowPresentation } from "@crest/contracts";
+import type { ShellDownloadPicture } from "@crest/core-client";
 
 import type { Downloads } from "../../Downloads.svelte";
+import type { DownloadThumbnailStyle } from "./DownloadThumbnailStyle";
 
 // #region Types
 
 interface DownloadThumbnailSource {
     readonly presentation: DownloadRowPresentation;
+    readonly style: DownloadThumbnailStyle;
     readonly downloads: Downloads | null;
 }
 
 // #endregion
 
 /**
- * A download as a Library tile pictures it, as the Mac's
- * `BrowserDownloadThumbnail` does in its tile style: the finished file's own
- * picture as the system draws it, or its icon where it has none, and its
- * kind or phase while it arrives. Pictures already drawn are kept, by file
- * and size, so a Library shown again shows them at once.
+ * A download as its row, tile or the Library button's corner pictures it, as
+ * the Mac's `BrowserDownloadThumbnail`: the finished file's own picture as
+ * the system draws it, whole and in its own proportions, a text file's laid
+ * on the page it would print on, or its icon where it has none, and its kind
+ * or phase while it arrives. Pictures already drawn are kept, by file and
+ * size, so a list shown again shows them at once.
  */
 export class DownloadThumbnailModel {
     // #region Static Variables
 
-    /** The size the system is asked to draw a tile's picture at, the Mac's. */
-    private static readonly requestSize = { width: 240, height: 168 };
     private static readonly drawnLimit = 200;
     private static readonly drawn = new Map<string, ShellDownloadPicture>();
 
@@ -44,11 +45,16 @@ export class DownloadThumbnailModel {
         return this.source.presentation.phaseSymbol ?? this.source.presentation.fileKind.symbol;
     }
 
+    /** Whether the file is text, which the system draws square, so it lies on the page it would print on. */
+    public get isPage(): boolean {
+        return this.source.presentation.fileKind === DownloadFileKind.text;
+    }
+
     /** The finished file as it stands at its destination, at the size and scale asked, or null before it is. */
     private get key(): string | null {
         const download = this.source.presentation.download;
         if (!download.phase.isComplete || !download.destination) return null;
-        const { width, height } = DownloadThumbnailModel.requestSize;
+        const { width, height } = this.source.style.requestSize(1);
         return `${download.id}|${download.destination}|${width}x${height}@${devicePixelRatio}`;
     }
 
@@ -70,7 +76,7 @@ export class DownloadThumbnailModel {
         const downloads = this.source.downloads;
         this.asked = null;
         if (!key || !downloads || DownloadThumbnailModel.drawn.has(key)) return undefined;
-        const size: ShellPictureSize = { ...DownloadThumbnailModel.requestSize, scale: devicePixelRatio };
+        const size = this.source.style.requestSize(devicePixelRatio);
         const cancel = new AbortController();
         void downloads
             .picture(this.source.presentation.download.id, size, cancel.signal)

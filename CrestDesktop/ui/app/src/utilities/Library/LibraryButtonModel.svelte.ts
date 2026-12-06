@@ -1,6 +1,6 @@
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, type SpaceTextTone, UtilitySurface } from "@crest/contracts";
+import { UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { PoseAnimation } from "../../animation/PoseAnimation";
@@ -8,6 +8,7 @@ import { Timed } from "../../animation/Timed";
 import { KeyboardKey } from "../../core/KeyboardKey";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
+import { BadgeAppearance } from "./BadgeAppearance";
 
 /**
  * The Library button at the end of the sidebar's top strip, matching the
@@ -49,11 +50,15 @@ export class LibraryButtonModel {
         return this.presentation.badge?.unseenAccessibilityValue || undefined;
     }
 
-    /**
-     * The running downloads' progress the badge would ring itself with; none
-     * for now, until the ring's look is settled, so the badge stands plain.
-     */
-    public readonly badgeProgress: number | null = null;
+    /** The running downloads' finished fraction, which rings the badge, or null while it cannot be known. */
+    public get badgeProgress(): number | null {
+        return this.presentation.badge?.progress ?? null;
+    }
+
+    /** Whether downloads are running, which rings the badge, and shows its arrow where it has nothing to count. */
+    public get badgeTransferring(): boolean {
+        return this.presentation.badge?.isTransferring ?? false;
+    }
 
     /** The symbol's stroke, heavier while the Library is open, where the Mac fills it. */
     public get symbolStrokeWidth(): number {
@@ -64,24 +69,30 @@ export class LibraryButtonModel {
         return this.pressed.current === LibraryButtonModel.restingScale ? undefined : `scale(${this.pressed.current})`;
     }
 
+    /** Whether the badge shows: while there are new downloads to count, or downloads running. */
     public get showsBadge(): boolean {
-        return (this.presentation.badge?.newCount ?? 0) > 0;
+        return this.badgeCount > 0 || this.badgeTransferring;
     }
 
+    /**
+     * How many new downloads the badge counts: those the pile of new files
+     * does not show, as the pile is itself the sign of the files in it
+     * (`libraryBadgeCount`), or all of them with no pile.
+     */
     public get badgeCount(): number {
-        return this.presentation.badge?.displayedCount ?? 0;
+        const badge = this.presentation.badge;
+        if (!badge) return 0;
+        return badge.stackedIds.length > 0 ? badge.libraryBadgeCount : badge.displayedCount;
     }
 
-    public get badgeUsesDangerTint(): boolean {
-        return this.presentation.badge?.usesDangerTint ?? false;
-    }
-
-    public get badgeColor(): BrandColor {
-        return this.presentation.badgeColor;
-    }
-
-    public get badgeTone(): SpaceTextTone {
-        return this.presentation.badgeTone;
+    /** The badge's colours: the Space's, or the danger tint. */
+    public get badgeAppearance(): BadgeAppearance {
+        const presentation = this.presentation;
+        return new BadgeAppearance(
+            presentation.badge?.usesDangerTint ?? false,
+            presentation.badgeColor,
+            presentation.badgeTone,
+        );
     }
 
     // #endregion

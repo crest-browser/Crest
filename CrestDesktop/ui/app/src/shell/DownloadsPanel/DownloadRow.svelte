@@ -1,4 +1,6 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
+
     import type { DownloadRowPresentation } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -10,8 +12,18 @@
     /**
      * One download as the sidebar's Downloads list shows it, matching the Mac's
      * BrowserUtilityDownloadRow: renders the core's DownloadRowPresentation.
+     * A finished file shows the picture its list gives it, where it gives one.
      */
-    let { presentation, menus }: { presentation: DownloadRowPresentation; menus: DownloadRowMenus } = $props();
+    let {
+        presentation,
+        menus,
+        picture,
+    }: {
+        presentation: DownloadRowPresentation;
+        menus: DownloadRowMenus;
+        /** The finished file's picture, in place of its kind's symbol. */
+        picture?: Snippet;
+    } = $props();
 
     const width = new DownloadRowWidth();
     const model = $derived(new DownloadRowModel(presentation, menus, width));
@@ -34,18 +46,18 @@
 {/snippet}
 
 {#snippet downloadIcon()}
-    {#if model.presentation.phaseSymbol}
+    {#if picture && model.download.phase.isComplete}
+        {@render picture()}
+    {:else if model.presentation.phaseSymbol}
         <span class="download-icon" style:color={model.phaseToneColor}>
             <SymbolIcon name={model.presentation.phaseSymbol} size={18} />
         </span>
-    {/if}
-    {#if model.showsProgressRing}
+    {:else if model.showsProgressRing}
         <span class="download-icon">
             <ProgressRing value={model.progress} size={26} />
             <SymbolIcon name={model.presentation.fileKind.symbol} size={11} class="download-ring-kind" />
         </span>
-    {/if}
-    {#if model.showsFileIcon}
+    {:else if model.showsFileIcon}
         <span class="download-icon">
             <SymbolIcon name={model.presentation.fileKind.symbol} size={18} />
         </span>

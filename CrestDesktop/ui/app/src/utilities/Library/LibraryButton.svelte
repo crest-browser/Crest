@@ -9,9 +9,9 @@
 
     /**
      * The Library button, as the Mac's BrowserSidebarLibraryButton: it opens
-     * the shown Space's Library in the sidebar or closes it, badged while
-     * downloads finished unseen. Wherever the window's layout places it, it
-     * is this one control.
+     * the shown Space's Library in the sidebar or closes it, badged with the
+     * new downloads and ringed with the progress of those running. Wherever
+     * the window's layout places it, it is this one control.
      */
     let {
         presentation,
@@ -50,12 +50,13 @@
         <SymbolIcon name={button.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
     </span>
     {#if button.showsBadge}
+        {@const appearance = button.badgeAppearance}
         <NotificationBadge
             count={button.badgeCount}
-            usesDangerTint={button.badgeUsesDangerTint}
-            accent={button.badgeColor}
-            tone={button.badgeTone}
+            background={appearance.background}
+            foreground={appearance.foreground}
             progress={button.badgeProgress}
+            transferring={button.badgeTransferring}
         />
     {/if}
 </button>

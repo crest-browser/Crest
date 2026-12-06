@@ -417,12 +417,16 @@
 /* BrowserUtilityGridTileLabel: the picture on an 84-tall card one container
    in, its corners concentric with the tile's, edged with a hairline. */
 .library-tile-card {
+    --library-card-radius: max(
+        var(--sidebar-radius-floor),
+        calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall))
+    );
     position: relative;
     height: 84px;
     display: grid;
     place-items: center;
     overflow: hidden;
-    border-radius: max(var(--sidebar-radius-floor), calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall)));
+    border-radius: var(--library-card-radius);
     corner-shape: squircle;
     background: var(--surface);
     box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--surface-border);
@@ -462,27 +466,85 @@
     color: var(--fg-secondary);
 }
 
-/* A file's picture fits whole inside the card, never cut or stretched; its
-   icon, where it has no picture, at 44. */
-.library-thumbnail {
+/* BrowserDownloadThumbnail: the file whole and in its own proportions within
+   its room, never cut or stretched, rounded 4 and edged with a hairline; a
+   text file's laid at the top of a letter page (8.5 by 11); its icon, where
+   the system draws none of its contents, or its kind while it arrives. */
+.download-thumbnail {
+    --thumbnail-radius: 4px;
+    flex: none;
+    width: var(--thumbnail-frame, 100%);
+    height: var(--thumbnail-frame, 100%);
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+}
+
+.download-thumbnail > * {
     grid-area: 1 / 1;
+}
+
+/* A tile's card holds the file 4 in from its edge, its corners the card's
+   less that inset, no rounder than 2, so the two stay concentric. */
+.download-thumbnail.tile {
+    --thumbnail-radius: max(2px, calc(var(--library-card-radius, 4px) - var(--crest-space-extraSmall)));
+    padding: var(--crest-space-extraSmall);
+}
+
+.download-thumbnail-file {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+}
+
+.download-thumbnail-file > img,
+.download-thumbnail-file.page {
+    border-radius: var(--thumbnail-radius);
+    outline: var(--crest-layout-hairline) solid var(--crest-divider);
+    outline-offset: calc(-1 * var(--crest-layout-hairline));
+}
+
+.download-thumbnail-file > img {
+    display: block;
     max-width: 100%;
     max-height: 100%;
+}
+
+.download-thumbnail-file.page {
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 8.5 / 11;
+    place-items: start center;
+    overflow: hidden;
+    background: white;
+}
+
+.download-thumbnail-file.page > img {
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+    outline: none;
+}
+
+.download-thumbnail-icon,
+.download-thumbnail-glyph {
+    width: var(--thumbnail-icon);
+    height: var(--thumbnail-icon);
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.download-thumbnail-icon {
     object-fit: contain;
 }
 
-.library-thumbnail.contents {
-    width: 100%;
-    height: 100%;
-}
-
-.library-thumbnail.icon,
-.library-thumbnail-glyph {
-    width: 44px;
-    height: 44px;
-}
-
-.library-thumbnail-glyph {
+.download-thumbnail-glyph {
     display: grid;
     place-items: center;
 }
