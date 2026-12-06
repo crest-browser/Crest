@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "site-controls-every-extension",
+    "development": "mobile-library-grid",
     "nightly": "site-controls-every-extension"
   }
 }
