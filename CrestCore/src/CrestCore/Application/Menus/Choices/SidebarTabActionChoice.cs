@@ -10,7 +10,7 @@ public sealed record SidebarTabActionChoice(Guid WorkspaceId, Guid SpaceId, Guid
 
     internal override void Perform(MenuTurn turn) {
         if (turn.WindowId is not { } windowId
-            || SidebarTabControls.ShownSpace(turn.App, WorkspaceId, windowId, SpaceId) is not { } space
+            || SidebarTabControls.PresentedSpace(turn.App, WorkspaceId, windowId, SpaceId) is not { } space
             || space.Space.Tabs.FirstOrDefault(tab => tab.Id == TabId) is not { } tab) return;
         var loaded = turn.App.Pages.LoadedTabs(WorkspaceId, windowId).Contains(TabId)
             || SidebarTabControls.IsNativeResident(tab, IsNativeResident);

@@ -161,7 +161,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         state.update(pointer: CGPoint(x: tile(2, onPage: 0).maxX, y: grabbed.y))
 
         XCTAssertEqual(
-            state.resolvedTarget?.kind, .insert(section: pinned, beforeID: .tab(pins[3]), index: 2),
+            state.resolvedTarget?.kind, .insert(section: pinned, beforeID: .tab(pins[3]), index: 2, space: shown),
             "Past the third tile, the pin lands after it.")
         XCTAssertEqual(
             state.pinnedLayout(ids: pins.map { .tab($0) }, in: shown).insertionIndex, 2,

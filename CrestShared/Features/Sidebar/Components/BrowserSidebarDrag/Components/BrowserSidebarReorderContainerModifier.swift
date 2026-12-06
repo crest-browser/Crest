@@ -29,11 +29,13 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     }
 
     private var displacement: CGSize {
-        !isEnabled || state.layout.isActive || section.usesGridOrdering ? .zero : state.displacement(for: item.id)
+        !isEnabled || state.layout.isActive || section.usesGridOrdering
+            ? .zero : state.displacement(for: item.id, in: item.spaceAssignment)
     }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        !isEnabled || state.layout.isActive || section.usesGridOrdering ? nil : state.indicator(for: item.id)
+        !isEnabled || state.layout.isActive || section.usesGridOrdering
+            ? nil : state.indicator(for: item.id, in: item.spaceAssignment)
     }
 
     private var topSpace: CGFloat { isEnabled && !usesVirtualRowGeometry ? state.layout.topSpace(for: item.id) : 0 }

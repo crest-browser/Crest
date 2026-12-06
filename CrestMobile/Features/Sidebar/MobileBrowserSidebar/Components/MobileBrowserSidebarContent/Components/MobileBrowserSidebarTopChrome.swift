@@ -16,10 +16,9 @@ struct MobileBrowserSidebarTopChrome: View {
             } else {
                 BrowserSidebarNavigationControls(
                     port: navigationPort,
-                    capabilities: configuration.context.capabilities
-                ) {
-                    pageActionsMenu()
-                }
+                    capabilities: configuration.context.capabilities,
+                    trailingAccessory: { pageActionsMenu() }
+                )
             }
 
             if let utilitySurface = configuration.context.utilityPresentation

@@ -50,6 +50,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -97,6 +98,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
@@ -194,6 +196,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: false,
         supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
@@ -241,6 +244,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: false,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: false,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: false,
             releasePagePlatform: "ios",
@@ -336,6 +340,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
+        supportsSpaceManager: false,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -383,6 +388,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: true,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "windows",
@@ -569,6 +575,9 @@ public sealed class DevicePlatform {
     /// Whether the platform hosts extension side panels in a window.
     public bool SupportsExtensionSidePanels { get; }
 
+    /// Whether the platform draws the board of every Space, which a tab shows.
+    public bool SupportsSpaceManager { get; }
+
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
     public bool SupportsShortcutCustomization { get; }
 
@@ -731,6 +740,7 @@ public sealed class DevicePlatform {
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
+        bool supportsSpaceManager,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsQuitConfirmation,
@@ -791,6 +801,7 @@ public sealed class DevicePlatform {
         SupportsPageQrCode = supportsPageQrCode;
         SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
         SupportsExtensionSidePanels = supportsExtensionSidePanels;
+        SupportsSpaceManager = supportsSpaceManager;
         SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
         SupportsAutofill = supportsAutofill;

@@ -150,7 +150,7 @@ struct BrowserSidebarSplitGroupRowConfiguration {
         self.members = members
         self.context = context
         assignment = context.assignment
-        focusedMemberID = members.first { context.window.shownTabIDs.contains($0.id) }?.id
+        focusedMemberID = members.first { context.shows($0.id) }?.id
         self.spacePresentation = spacePresentation
     }
 }

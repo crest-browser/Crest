@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x1c, 0x05, 0x4d, 0x42, 0xea, 0xb2, 0xe5, 0x4e, 0x3a, 0x30, 0x0c, 0x89, 0x74, 0xc8, 0xd7, 0x60, 0x51, 0xff, 0x3d, 0x62, 0xc0, 0xcc, 0xce, 0x96, 0x20, 0x7f, 0xbc, 0xee, 0x76, 0x97, 0x53, 0xee);
+export const fingerprint = Uint8Array.of(0x6b, 0xe4, 0xb5, 0xa1, 0xc6, 0x48, 0xdc, 0xb4, 0x7f, 0x14, 0xcd, 0x14, 0xd0, 0x47, 0xbd, 0x62, 0xff, 0xfe, 0x12, 0x2b, 0xce, 0xdc, 0x11, 0xf6, 0x01, 0x4c, 0x1d, 0x5b, 0x73, 0x5e, 0xfa, 0x83);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
@@ -852,6 +852,7 @@ const AppearanceNumber_PinGlow: AppearanceNumber = Object.freeze({ tag: 12, name
 const AppearanceNumber_HoverFill: AppearanceNumber = Object.freeze({ tag: 13, name: "hoverFill", minimum: 0, maximum: 1, step: null, standard: 0 });
 const AppearanceNumber_AddressFill: AppearanceNumber = Object.freeze({ tag: 14, name: "addressFill", minimum: 0, maximum: 1, step: null, standard: 0 });
 const AppearanceNumber_AddressBorder: AppearanceNumber = Object.freeze({ tag: 15, name: "addressBorder", minimum: 0, maximum: 1, step: null, standard: 0 });
+const AppearanceNumber_SpaceManagerOpenLength: AppearanceNumber = Object.freeze({ tag: 16, name: "spaceManagerOpenLength", minimum: 0, maximum: 1, step: 0.05, standard: 1 });
 export const AppearanceNumber = Object.freeze({
     cornerRadius: AppearanceNumber_CornerRadius,
     windowBorderWidth: AppearanceNumber_WindowBorderWidth,
@@ -869,7 +870,8 @@ export const AppearanceNumber = Object.freeze({
     hoverFill: AppearanceNumber_HoverFill,
     addressFill: AppearanceNumber_AddressFill,
     addressBorder: AppearanceNumber_AddressBorder,
-    all: [AppearanceNumber_CornerRadius, AppearanceNumber_WindowBorderWidth, AppearanceNumber_DarkSpaceDimming, AppearanceNumber_SidebarRevealWidth, AppearanceNumber_SidebarRevealDelay, AppearanceNumber_SidebarSlideLength, AppearanceNumber_TabSize, AppearanceNumber_SpaceIconScale, AppearanceNumber_PeekSize, AppearanceNumber_PeekOpenLength, AppearanceNumber_SelectedTabOpacity, AppearanceNumber_PinFill, AppearanceNumber_PinGlow, AppearanceNumber_HoverFill, AppearanceNumber_AddressFill, AppearanceNumber_AddressBorder] as readonly AppearanceNumber[],
+    spaceManagerOpenLength: AppearanceNumber_SpaceManagerOpenLength,
+    all: [AppearanceNumber_CornerRadius, AppearanceNumber_WindowBorderWidth, AppearanceNumber_DarkSpaceDimming, AppearanceNumber_SidebarRevealWidth, AppearanceNumber_SidebarRevealDelay, AppearanceNumber_SidebarSlideLength, AppearanceNumber_TabSize, AppearanceNumber_SpaceIconScale, AppearanceNumber_PeekSize, AppearanceNumber_PeekOpenLength, AppearanceNumber_SelectedTabOpacity, AppearanceNumber_PinFill, AppearanceNumber_PinGlow, AppearanceNumber_HoverFill, AppearanceNumber_AddressFill, AppearanceNumber_AddressBorder, AppearanceNumber_SpaceManagerOpenLength] as readonly AppearanceNumber[],
     named(name: string | null | undefined): AppearanceNumber | undefined {
         return AppearanceNumber.all.find(member => member.name === name);
     },
@@ -3384,17 +3386,27 @@ export interface DateTextStyle {
     readonly month: DateMonthFormat;
     readonly includesDay: boolean;
     readonly includesTime: boolean;
+    readonly includesWeekday: boolean;
     readonly jsYear: string | null;
     readonly jsMonth: string | null;
     readonly jsDay: string | null;
     readonly jsHour: string | null;
     readonly jsMinute: string | null;
+    readonly jsWeekday: string | null;
 }
 
-const DateTextStyle_MonthYear: DateTextStyle = Object.freeze({ tag: 0, name: "monthYear", includesYear: true, month: DateMonthFormat.Wide, includesDay: false, includesTime: false, jsYear: "numeric", jsMonth: "long", jsDay: null, jsHour: null, jsMinute: null });
+const DateTextStyle_MonthYear: DateTextStyle = Object.freeze({ tag: 0, name: "monthYear", includesYear: true, month: DateMonthFormat.Wide, includesDay: false, includesTime: false, includesWeekday: false, jsYear: "numeric", jsMonth: "long", jsDay: null, jsHour: null, jsMinute: null, jsWeekday: null });
+const DateTextStyle_MonthDay: DateTextStyle = Object.freeze({ tag: 1, name: "monthDay", includesYear: false, month: DateMonthFormat.Abbreviated, includesDay: true, includesTime: false, includesWeekday: false, jsYear: null, jsMonth: "short", jsDay: "numeric", jsHour: null, jsMinute: null, jsWeekday: null });
+const DateTextStyle_MonthName: DateTextStyle = Object.freeze({ tag: 2, name: "monthName", includesYear: false, month: DateMonthFormat.Wide, includesDay: false, includesTime: false, includesWeekday: false, jsYear: null, jsMonth: "long", jsDay: null, jsHour: null, jsMinute: null, jsWeekday: null });
+const DateTextStyle_Year: DateTextStyle = Object.freeze({ tag: 3, name: "year", includesYear: true, month: DateMonthFormat.None, includesDay: false, includesTime: false, includesWeekday: false, jsYear: "numeric", jsMonth: null, jsDay: null, jsHour: null, jsMinute: null, jsWeekday: null });
+const DateTextStyle_Weekday: DateTextStyle = Object.freeze({ tag: 4, name: "weekday", includesYear: false, month: DateMonthFormat.None, includesDay: false, includesTime: false, includesWeekday: true, jsYear: null, jsMonth: null, jsDay: null, jsHour: null, jsMinute: null, jsWeekday: "long" });
 export const DateTextStyle = Object.freeze({
     monthYear: DateTextStyle_MonthYear,
-    all: [DateTextStyle_MonthYear] as readonly DateTextStyle[],
+    monthDay: DateTextStyle_MonthDay,
+    monthName: DateTextStyle_MonthName,
+    year: DateTextStyle_Year,
+    weekday: DateTextStyle_Weekday,
+    all: [DateTextStyle_MonthYear, DateTextStyle_MonthDay, DateTextStyle_MonthName, DateTextStyle_Year, DateTextStyle_Weekday] as readonly DateTextStyle[],
     named(name: string | null | undefined): DateTextStyle | undefined {
         return DateTextStyle.all.find(member => member.name === name);
     },
@@ -4393,6 +4405,7 @@ export interface DevicePlatform {
     readonly supportsPageQrCode: boolean;
     readonly supportsExtensionPopupCycling: boolean;
     readonly supportsExtensionSidePanels: boolean;
+    readonly supportsSpaceManager: boolean;
     readonly supportsShortcutCustomization: boolean;
     readonly supportsCloudSync: boolean;
     readonly supportsAutofill: boolean;
@@ -4403,9 +4416,9 @@ export interface DevicePlatform {
     readonly dragsSplitCards: boolean;
 }
 
-const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInFinder]), primaryDownloadDestination: DownloadDestination_RevealInFinder, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: true, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: true, supportsMenuSelectionActions: false, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: true, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: true, usesTouchGuide: false, dragsSplitCards: true });
-const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files]), primaryDownloadDestination: DownloadDestination_QuickLook, supportsBlankWindows: false, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: false, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: false, supportsMenuBar: false, supportsMenuSelectionActions: false, supportsCompactHeaderActions: true, supportsDeveloperTools: false, supportsDeveloperToolbar: false, supportsPageCapture: false, supportsHardReload: false, supportsMultipleEngines: false, supportsHomeScreenShortcuts: true, supportsCollapsibleToolbar: true, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: false, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: false, listsSpacesInSettings: false, usesOptionKey: true, usesTouchGuide: true, dragsSplitCards: false });
-const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInExplorer, DownloadDestination_Share]), primaryDownloadDestination: DownloadDestination_Open, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: true, supportsTabSharing: true, supportsTabTidying: false, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: false, supportsMenuSelectionActions: true, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: false, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsShortcutCustomization: true, supportsCloudSync: false, supportsAutofill: false, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: false, usesTouchGuide: false, dragsSplitCards: false });
+const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInFinder]), primaryDownloadDestination: DownloadDestination_RevealInFinder, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: true, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: true, supportsMenuSelectionActions: false, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: true, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsSpaceManager: true, supportsShortcutCustomization: true, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: true, usesTouchGuide: false, dragsSplitCards: true });
+const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files]), primaryDownloadDestination: DownloadDestination_QuickLook, supportsBlankWindows: false, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: false, supportsTabSharing: false, supportsTabTidying: true, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: false, supportsMenuBar: false, supportsMenuSelectionActions: false, supportsCompactHeaderActions: true, supportsDeveloperTools: false, supportsDeveloperToolbar: false, supportsPageCapture: false, supportsHardReload: false, supportsMultipleEngines: false, supportsHomeScreenShortcuts: true, supportsCollapsibleToolbar: true, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsSpaceManager: false, supportsShortcutCustomization: false, supportsCloudSync: true, supportsAutofill: true, supportsFeatureFlags: false, listsSpacesInSettings: false, usesOptionKey: true, usesTouchGuide: true, dragsSplitCards: false });
+const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInExplorer, DownloadDestination_Share]), primaryDownloadDestination: DownloadDestination_Open, supportsBlankWindows: true, supportsQuickWindows: true, supportsSystemShare: true, supportsTaskbarIntegration: true, supportsTabSharing: true, supportsTabTidying: false, supportsMultipleWindows: true, supportsSplitView: true, offersSplitInSiteControls: true, supportsMenuBar: false, supportsMenuSelectionActions: true, supportsCompactHeaderActions: false, supportsDeveloperTools: true, supportsDeveloperToolbar: true, supportsPageCapture: true, supportsHardReload: true, supportsMultipleEngines: false, supportsHomeScreenShortcuts: false, supportsCollapsibleToolbar: false, supportsPrivateWindows: true, supportsLocalFiles: true, supportsElementBlocking: true, supportsPdfExport: true, supportsWebArchiveExport: true, supportsPrinting: true, supportsPageQrCode: true, supportsExtensionPopupCycling: true, supportsExtensionSidePanels: true, supportsSpaceManager: false, supportsShortcutCustomization: true, supportsCloudSync: false, supportsAutofill: false, supportsFeatureFlags: true, listsSpacesInSettings: true, usesOptionKey: false, usesTouchGuide: false, dragsSplitCards: false });
 export const DevicePlatform = Object.freeze({
     desktop: DevicePlatform_Desktop,
     mobile: DevicePlatform_Mobile,
@@ -4627,6 +4640,7 @@ export enum ShortcutCommandKinds {
     ShowPageQRCode = "ShowPageQRCode",
     OpenPageInPrivateWindow = "OpenPageInPrivateWindow",
     ReturnToSavedAddress = "ReturnToSavedAddress",
+    ShowSpaces = "ShowSpaces",
 }
 
 /** A member of the core's `ShortcutCommand`. Its wire tag is its index in `all`. */
@@ -4740,6 +4754,7 @@ const ShortcutCommand_CopyPageTitle: ShortcutCommand = Object.freeze({ tag: 80, 
 const ShortcutCommand_ShowPageQRCode: ShortcutCommand = Object.freeze({ tag: 81, kind: ShortcutCommandKinds.ShowPageQRCode, name: "showPageQRCode", section: ShortcutSection_Page, title: "Show QR Code", searchTerms: "qr code scan camera phone send link address", menuTitle: null, symbol: "qrcode", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite, actsOnPage: true, managesPalette: false, waitsInPaletteUntilAvailable: false, recentTabDirection: null, spaceDirection: null, runsWithoutWindow: false });
 const ShortcutCommand_OpenPageInPrivateWindow: ShortcutCommand = Object.freeze({ tag: 82, kind: ShortcutCommandKinds.OpenPageInPrivateWindow, name: "openPageInPrivateWindow", section: ShortcutSection_Page, title: "Open Page in Private Window", searchTerms: "incognito private browsing open again", menuTitle: null, symbol: "eyeglasses", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite, actsOnPage: true, managesPalette: false, waitsInPaletteUntilAvailable: false, recentTabDirection: null, spaceDirection: null, runsWithoutWindow: false });
 const ShortcutCommand_ReturnToSavedAddress: ShortcutCommand = Object.freeze({ tag: 83, kind: ShortcutCommandKinds.ReturnToSavedAddress, name: "returnToSavedAddress", section: ShortcutSection_Tabs, title: "Return to Saved URL", searchTerms: "reset tab original pinned saved home address", menuTitle: null, symbol: "arrow.uturn.backward", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth, actsOnPage: false, managesPalette: false, waitsInPaletteUntilAvailable: true, recentTabDirection: null, spaceDirection: null, runsWithoutWindow: false });
+const ShortcutCommand_ShowSpaces: ShortcutCommand = Object.freeze({ tag: 84, kind: ShortcutCommandKinds.ShowSpaces, name: "showSpaces", section: ShortcutSection_Spaces, title: "Show Spaces", searchTerms: "space manager arrange order move tabs folders between spaces board cards", menuTitle: null, symbol: "rectangle.split.3x1", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "s", isSpecialKey: false, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "s", isSpecialKey: false, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "s", isSpecialKey: false, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite, actsOnPage: false, managesPalette: false, waitsInPaletteUntilAvailable: false, recentTabDirection: null, spaceDirection: null, runsWithoutWindow: false });
 export const ShortcutCommand = Object.freeze({
     newWindow: ShortcutCommand_NewWindow,
     newBlankWindow: ShortcutCommand_NewBlankWindow,
@@ -4825,7 +4840,8 @@ export const ShortcutCommand = Object.freeze({
     showPageQRCode: ShortcutCommand_ShowPageQRCode,
     openPageInPrivateWindow: ShortcutCommand_OpenPageInPrivateWindow,
     returnToSavedAddress: ShortcutCommand_ReturnToSavedAddress,
-    all: [ShortcutCommand_NewWindow, ShortcutCommand_NewBlankWindow, ShortcutCommand_NewTab, ShortcutCommand_NewQuickWindow, ShortcutCommand_NewPrivateWindow, ShortcutCommand_CloseTabOrWindow, ShortcutCommand_CloseWindow, ShortcutCommand_OpenLocation, ShortcutCommand_Back, ShortcutCommand_Forward, ShortcutCommand_ReloadPage, ShortcutCommand_StopLoading, ShortcutCommand_ReloadFromOrigin, ShortcutCommand_ToggleSelectedTabPinned, ShortcutCommand_DuplicateTab, ShortcutCommand_ReopenClosedTab, ShortcutCommand_ClearOtherTabs, ShortcutCommand_ArchiveTab, ShortcutCommand_PreviousTab, ShortcutCommand_NextTab, ShortcutCommand_MostRecentTab, ShortcutCommand_SelectTab1, ShortcutCommand_SelectTab2, ShortcutCommand_SelectTab3, ShortcutCommand_SelectTab4, ShortcutCommand_SelectTab5, ShortcutCommand_SelectTab6, ShortcutCommand_SelectTab7, ShortcutCommand_SelectTab8, ShortcutCommand_SelectTab9, ShortcutCommand_PreviousSpace, ShortcutCommand_NextSpace, ShortcutCommand_SelectSpace1, ShortcutCommand_SelectSpace2, ShortcutCommand_SelectSpace3, ShortcutCommand_SelectSpace4, ShortcutCommand_SelectSpace5, ShortcutCommand_SelectSpace6, ShortcutCommand_SelectSpace7, ShortcutCommand_SelectSpace8, ShortcutCommand_SelectSpace9, ShortcutCommand_ToggleReaderMode, ShortcutCommand_ToggleContentBlocking, ShortcutCommand_BlockElement, ShortcutCommand_ShowBlockedElements, ShortcutCommand_FindInPage, ShortcutCommand_ZoomIn, ShortcutCommand_ZoomOut, ShortcutCommand_ActualSize, ShortcutCommand_CopyPageLink, ShortcutCommand_CopyPageLinkAsMarkdown, ShortcutCommand_SharePage, ShortcutCommand_ExportPDF, ShortcutCommand_SaveWebArchive, ShortcutCommand_PrintPage, ShortcutCommand_ToggleSidebar, ShortcutCommand_ShowHistory, ShortcutCommand_ShowArchive, ShortcutCommand_ShowDownloads, ShortcutCommand_ShowWebInspector, ShortcutCommand_SplitWithNextTab, ShortcutCommand_FocusNextSplitCard, ShortcutCommand_FocusPreviousSplitCard, ShortcutCommand_RemoveTabFromSplit, ShortcutCommand_SeparateSplitTabs, ShortcutCommand_MoveSplitCardLeft, ShortcutCommand_MoveSplitCardRight, ShortcutCommand_ToggleDeveloperToolbar, ShortcutCommand_ToggleTranslationToolbar, ShortcutCommand_OpenFile, ShortcutCommand_FindNext, ShortcutCommand_FindPrevious, ShortcutCommand_CapturePage, ShortcutCommand_MostRecentTabBackward, ShortcutCommand_ClearSiteCookies, ShortcutCommand_ClearSiteCache, ShortcutCommand_ToggleSelectedTabSaved, ShortcutCommand_OpenNextExtension, ShortcutCommand_ClearAllTabs, ShortcutCommand_CollapseAllFolders, ShortcutCommand_CopyPageTitle, ShortcutCommand_ShowPageQRCode, ShortcutCommand_OpenPageInPrivateWindow, ShortcutCommand_ReturnToSavedAddress] as readonly ShortcutCommand[],
+    showSpaces: ShortcutCommand_ShowSpaces,
+    all: [ShortcutCommand_NewWindow, ShortcutCommand_NewBlankWindow, ShortcutCommand_NewTab, ShortcutCommand_NewQuickWindow, ShortcutCommand_NewPrivateWindow, ShortcutCommand_CloseTabOrWindow, ShortcutCommand_CloseWindow, ShortcutCommand_OpenLocation, ShortcutCommand_Back, ShortcutCommand_Forward, ShortcutCommand_ReloadPage, ShortcutCommand_StopLoading, ShortcutCommand_ReloadFromOrigin, ShortcutCommand_ToggleSelectedTabPinned, ShortcutCommand_DuplicateTab, ShortcutCommand_ReopenClosedTab, ShortcutCommand_ClearOtherTabs, ShortcutCommand_ArchiveTab, ShortcutCommand_PreviousTab, ShortcutCommand_NextTab, ShortcutCommand_MostRecentTab, ShortcutCommand_SelectTab1, ShortcutCommand_SelectTab2, ShortcutCommand_SelectTab3, ShortcutCommand_SelectTab4, ShortcutCommand_SelectTab5, ShortcutCommand_SelectTab6, ShortcutCommand_SelectTab7, ShortcutCommand_SelectTab8, ShortcutCommand_SelectTab9, ShortcutCommand_PreviousSpace, ShortcutCommand_NextSpace, ShortcutCommand_SelectSpace1, ShortcutCommand_SelectSpace2, ShortcutCommand_SelectSpace3, ShortcutCommand_SelectSpace4, ShortcutCommand_SelectSpace5, ShortcutCommand_SelectSpace6, ShortcutCommand_SelectSpace7, ShortcutCommand_SelectSpace8, ShortcutCommand_SelectSpace9, ShortcutCommand_ToggleReaderMode, ShortcutCommand_ToggleContentBlocking, ShortcutCommand_BlockElement, ShortcutCommand_ShowBlockedElements, ShortcutCommand_FindInPage, ShortcutCommand_ZoomIn, ShortcutCommand_ZoomOut, ShortcutCommand_ActualSize, ShortcutCommand_CopyPageLink, ShortcutCommand_CopyPageLinkAsMarkdown, ShortcutCommand_SharePage, ShortcutCommand_ExportPDF, ShortcutCommand_SaveWebArchive, ShortcutCommand_PrintPage, ShortcutCommand_ToggleSidebar, ShortcutCommand_ShowHistory, ShortcutCommand_ShowArchive, ShortcutCommand_ShowDownloads, ShortcutCommand_ShowWebInspector, ShortcutCommand_SplitWithNextTab, ShortcutCommand_FocusNextSplitCard, ShortcutCommand_FocusPreviousSplitCard, ShortcutCommand_RemoveTabFromSplit, ShortcutCommand_SeparateSplitTabs, ShortcutCommand_MoveSplitCardLeft, ShortcutCommand_MoveSplitCardRight, ShortcutCommand_ToggleDeveloperToolbar, ShortcutCommand_ToggleTranslationToolbar, ShortcutCommand_OpenFile, ShortcutCommand_FindNext, ShortcutCommand_FindPrevious, ShortcutCommand_CapturePage, ShortcutCommand_MostRecentTabBackward, ShortcutCommand_ClearSiteCookies, ShortcutCommand_ClearSiteCache, ShortcutCommand_ToggleSelectedTabSaved, ShortcutCommand_OpenNextExtension, ShortcutCommand_ClearAllTabs, ShortcutCommand_CollapseAllFolders, ShortcutCommand_CopyPageTitle, ShortcutCommand_ShowPageQRCode, ShortcutCommand_OpenPageInPrivateWindow, ShortcutCommand_ReturnToSavedAddress, ShortcutCommand_ShowSpaces] as readonly ShortcutCommand[],
     named(name: string | null | undefined): ShortcutCommand | undefined {
         return ShortcutCommand.all.find(member => member.name === name);
     },
@@ -6212,6 +6228,26 @@ export const KeySystem = Object.freeze({
     all: [KeySystem_Widevine, KeySystem_PlayReady] as readonly KeySystem[],
     named(name: string | null | undefined): KeySystem | undefined {
         return KeySystem.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `LibraryLayout`. Its wire tag is its index in `all`. */
+export interface LibraryLayout {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+    readonly showTitle: string;
+    readonly symbol: string;
+}
+
+const LibraryLayout_List: LibraryLayout = Object.freeze({ tag: 0, name: "list", title: "List", showTitle: "Show as List", symbol: "list.bullet" });
+const LibraryLayout_Grid: LibraryLayout = Object.freeze({ tag: 1, name: "grid", title: "Grid", showTitle: "Show as Grid", symbol: "square.grid.2x2" });
+export const LibraryLayout = Object.freeze({
+    list: LibraryLayout_List,
+    grid: LibraryLayout_Grid,
+    all: [LibraryLayout_List, LibraryLayout_Grid] as readonly LibraryLayout[],
+    named(name: string | null | undefined): LibraryLayout | undefined {
+        return LibraryLayout.all.find(member => member.name === name);
     },
 });
 
@@ -9155,7 +9191,7 @@ const ShortcutMenu_File: ShortcutMenu = Object.freeze({ tag: 0, name: "file", ti
 const ShortcutMenu_View: ShortcutMenu = Object.freeze({ tag: 1, name: "view", title: "View", symbol: "eye", groups: Object.freeze([Object.freeze([ShortcutCommand_ToggleSidebar, ShortcutCommand_CollapseAllFolders, ShortcutCommand_ToggleTranslationToolbar]), Object.freeze([ShortcutCommand_ShowHistory, ShortcutCommand_ShowArchive, ShortcutCommand_ShowDownloads])]) });
 const ShortcutMenu_Navigate: ShortcutMenu = Object.freeze({ tag: 2, name: "navigate", title: "Navigate", symbol: "safari", groups: Object.freeze([Object.freeze([ShortcutCommand_OpenLocation]), Object.freeze([ShortcutCommand_Back, ShortcutCommand_Forward, ShortcutCommand_ReloadPage, ShortcutCommand_StopLoading, ShortcutCommand_ReloadFromOrigin])]) });
 const ShortcutMenu_Tabs: ShortcutMenu = Object.freeze({ tag: 3, name: "tabs", title: "Tabs", symbol: "square.on.square", groups: Object.freeze([Object.freeze([ShortcutCommand_ToggleSelectedTabPinned, ShortcutCommand_ToggleSelectedTabSaved, ShortcutCommand_ReturnToSavedAddress, ShortcutCommand_DuplicateTab, ShortcutCommand_ReopenClosedTab, ShortcutCommand_ClearOtherTabs, ShortcutCommand_ClearAllTabs, ShortcutCommand_ArchiveTab]), Object.freeze([ShortcutCommand_PreviousTab, ShortcutCommand_NextTab, ShortcutCommand_MostRecentTab, ShortcutCommand_MostRecentTabBackward]), Object.freeze([ShortcutCommand_SplitWithNextTab, ShortcutCommand_FocusNextSplitCard, ShortcutCommand_FocusPreviousSplitCard, ShortcutCommand_MoveSplitCardLeft, ShortcutCommand_MoveSplitCardRight, ShortcutCommand_RemoveTabFromSplit, ShortcutCommand_SeparateSplitTabs]), Object.freeze([ShortcutCommand_SelectTab1, ShortcutCommand_SelectTab2, ShortcutCommand_SelectTab3, ShortcutCommand_SelectTab4, ShortcutCommand_SelectTab5, ShortcutCommand_SelectTab6, ShortcutCommand_SelectTab7, ShortcutCommand_SelectTab8, ShortcutCommand_SelectTab9])]) });
-const ShortcutMenu_Spaces: ShortcutMenu = Object.freeze({ tag: 4, name: "spaces", title: "Spaces", symbol: "rectangle.3.group", groups: Object.freeze([Object.freeze([ShortcutCommand_PreviousSpace, ShortcutCommand_NextSpace]), Object.freeze([ShortcutCommand_SelectSpace1, ShortcutCommand_SelectSpace2, ShortcutCommand_SelectSpace3, ShortcutCommand_SelectSpace4, ShortcutCommand_SelectSpace5, ShortcutCommand_SelectSpace6, ShortcutCommand_SelectSpace7, ShortcutCommand_SelectSpace8, ShortcutCommand_SelectSpace9])]) });
+const ShortcutMenu_Spaces: ShortcutMenu = Object.freeze({ tag: 4, name: "spaces", title: "Spaces", symbol: "rectangle.3.group", groups: Object.freeze([Object.freeze([ShortcutCommand_ShowSpaces]), Object.freeze([ShortcutCommand_PreviousSpace, ShortcutCommand_NextSpace]), Object.freeze([ShortcutCommand_SelectSpace1, ShortcutCommand_SelectSpace2, ShortcutCommand_SelectSpace3, ShortcutCommand_SelectSpace4, ShortcutCommand_SelectSpace5, ShortcutCommand_SelectSpace6, ShortcutCommand_SelectSpace7, ShortcutCommand_SelectSpace8, ShortcutCommand_SelectSpace9])]) });
 const ShortcutMenu_Page: ShortcutMenu = Object.freeze({ tag: 5, name: "page", title: "Page", symbol: "globe", groups: Object.freeze([Object.freeze([ShortcutCommand_ToggleReaderMode, ShortcutCommand_ToggleContentBlocking, ShortcutCommand_BlockElement, ShortcutCommand_ShowBlockedElements]), Object.freeze([ShortcutCommand_OpenNextExtension]), Object.freeze([ShortcutCommand_FindInPage, ShortcutCommand_FindNext, ShortcutCommand_FindPrevious]), Object.freeze([ShortcutCommand_ZoomIn, ShortcutCommand_ZoomOut, ShortcutCommand_ActualSize]), Object.freeze([ShortcutCommand_CopyPageLink, ShortcutCommand_CopyPageLinkAsMarkdown, ShortcutCommand_CopyPageTitle, ShortcutCommand_ShowPageQRCode, ShortcutCommand_SharePage, ShortcutCommand_ExportPDF, ShortcutCommand_SaveWebArchive, ShortcutCommand_CapturePage]), Object.freeze([ShortcutCommand_ClearSiteCookies, ShortcutCommand_ClearSiteCache])]) });
 const ShortcutMenu_Develop: ShortcutMenu = Object.freeze({ tag: 6, name: "develop", title: "Develop", symbol: "hammer", groups: Object.freeze([Object.freeze([ShortcutCommand_ToggleDeveloperToolbar]), Object.freeze([ShortcutCommand_ShowWebInspector])]) });
 export const ShortcutMenu = Object.freeze({
@@ -11448,9 +11484,9 @@ const UtilityFilter_ArchiveClosed: UtilityFilter = Object.freeze({ tag: 1, name:
 const UtilityFilter_ArchiveAutomatic: UtilityFilter = Object.freeze({ tag: 2, name: "archive.automatic", title: "Automatically Cleaned", symbol: "archivebox.fill" });
 const UtilityFilter_ArchiveSynced: UtilityFilter = Object.freeze({ tag: 3, name: "archive.synced", title: "Synced from Another Device", symbol: "icloud.and.arrow.down.fill" });
 const UtilityFilter_ArchiveQuickWindow: UtilityFilter = Object.freeze({ tag: 4, name: "archive.quickWindow", title: "Quick Windows", symbol: "timer" });
-const UtilityFilter_HistoryToday: UtilityFilter = Object.freeze({ tag: 5, name: "history.today", title: "Today", symbol: "calendar" });
-const UtilityFilter_HistoryPastWeek: UtilityFilter = Object.freeze({ tag: 6, name: "history.pastWeek", title: "Past Week", symbol: "calendar.badge.clock" });
-const UtilityFilter_HistoryPastMonth: UtilityFilter = Object.freeze({ tag: 7, name: "history.pastMonth", title: "Past Month", symbol: "calendar.badge.clock" });
+const UtilityFilter_RecentToday: UtilityFilter = Object.freeze({ tag: 5, name: "recent.today", title: "Today", symbol: "calendar" });
+const UtilityFilter_RecentPastWeek: UtilityFilter = Object.freeze({ tag: 6, name: "recent.pastWeek", title: "Past Week", symbol: "calendar.badge.clock" });
+const UtilityFilter_RecentPastMonth: UtilityFilter = Object.freeze({ tag: 7, name: "recent.pastMonth", title: "Past Month", symbol: "calendar.badge.clock" });
 const UtilityFilter_DownloadsInProgress: UtilityFilter = Object.freeze({ tag: 8, name: "downloads.inProgress", title: "In Progress", symbol: "arrow.down.circle" });
 const UtilityFilter_DownloadsFinished: UtilityFilter = Object.freeze({ tag: 9, name: "downloads.finished", title: "Finished", symbol: "checkmark.circle.fill" });
 const UtilityFilter_DownloadsNeedsAttention: UtilityFilter = Object.freeze({ tag: 10, name: "downloads.needsAttention", title: "Needs Attention", symbol: "exclamationmark.triangle.fill" });
@@ -11460,13 +11496,13 @@ export const UtilityFilter = Object.freeze({
     archiveAutomatic: UtilityFilter_ArchiveAutomatic,
     archiveSynced: UtilityFilter_ArchiveSynced,
     archiveQuickWindow: UtilityFilter_ArchiveQuickWindow,
-    historyToday: UtilityFilter_HistoryToday,
-    historyPastWeek: UtilityFilter_HistoryPastWeek,
-    historyPastMonth: UtilityFilter_HistoryPastMonth,
+    recentToday: UtilityFilter_RecentToday,
+    recentPastWeek: UtilityFilter_RecentPastWeek,
+    recentPastMonth: UtilityFilter_RecentPastMonth,
     downloadsInProgress: UtilityFilter_DownloadsInProgress,
     downloadsFinished: UtilityFilter_DownloadsFinished,
     downloadsNeedsAttention: UtilityFilter_DownloadsNeedsAttention,
-    all: [UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention] as readonly UtilityFilter[],
+    all: [UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow, UtilityFilter_RecentToday, UtilityFilter_RecentPastWeek, UtilityFilter_RecentPastMonth, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention] as readonly UtilityFilter[],
     named(name: string | null | undefined): UtilityFilter | undefined {
         return UtilityFilter.all.find(member => member.name === name);
     },
@@ -11541,16 +11577,19 @@ export interface UtilitySurface {
     readonly clearActionTitle: string | null;
     readonly clearActionSymbol: string | null;
     readonly clearsHistory: boolean;
+    readonly gathersLists: boolean;
 }
 
-const UtilitySurface_Archive: UtilitySurface = Object.freeze({ tag: 0, name: "archive", title: "Archive", symbol: "archivebox", searchPrompt: "Search Archive…", emptyTitle: "No Archived Tabs", emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.", noResultsFormat: "No archived tabs in this Space match “%@”.", filterLabel: "Filter Archive", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
-const UtilitySurface_History: UtilitySurface = Object.freeze({ tag: 1, name: "history", title: "History", symbol: "clock.arrow.circlepath", searchPrompt: "Search History…", emptyTitle: "No History", emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.", noResultsFormat: "No history entries in this Space match “%@”.", filterLabel: "Filter History", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true });
-const UtilitySurface_Downloads: UtilitySurface = Object.freeze({ tag: 2, name: "downloads", title: "Downloads", symbol: "arrow.down.circle", searchPrompt: "Search Downloads…", emptyTitle: "No Downloads", emptyDescription: "Downloads from this Space appear here.", noResultsFormat: "No downloads in this Space match “%@”.", filterLabel: "Filter Downloads", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
+const UtilitySurface_Archive: UtilitySurface = Object.freeze({ tag: 0, name: "archive", title: "Archive", symbol: "archivebox", searchPrompt: "Search Archive…", emptyTitle: "No Archived Tabs", emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.", noResultsFormat: "No archived tabs in this Space match “%@”.", filterLabel: "Filter Archive", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false, gathersLists: false });
+const UtilitySurface_History: UtilitySurface = Object.freeze({ tag: 1, name: "history", title: "History", symbol: "clock.arrow.circlepath", searchPrompt: "Search History…", emptyTitle: "No History", emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.", noResultsFormat: "No history entries in this Space match “%@”.", filterLabel: "Filter History", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_RecentToday, UtilityFilter_RecentPastWeek, UtilityFilter_RecentPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true, gathersLists: false });
+const UtilitySurface_Downloads: UtilitySurface = Object.freeze({ tag: 2, name: "downloads", title: "Downloads", symbol: "arrow.down.circle", searchPrompt: "Search Downloads…", emptyTitle: "No Downloads", emptyDescription: "Downloads from this Space appear here.", noResultsFormat: "No downloads in this Space match “%@”.", filterLabel: "Filter Downloads", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false, gathersLists: false });
+const UtilitySurface_Library: UtilitySurface = Object.freeze({ tag: 3, name: "library", title: "Library", symbol: "books.vertical", searchPrompt: "Search Library…", emptyTitle: "Nothing Here Yet", emptyDescription: "Pages you visit, tabs you close and files you download in this Space appear here.", noResultsFormat: "Nothing in this Space matches “%@”.", filterLabel: "Filter Library", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_RecentToday, UtilityFilter_RecentPastWeek, UtilityFilter_RecentPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true, gathersLists: true });
 export const UtilitySurface = Object.freeze({
     archive: UtilitySurface_Archive,
     history: UtilitySurface_History,
     downloads: UtilitySurface_Downloads,
-    all: [UtilitySurface_Archive, UtilitySurface_History, UtilitySurface_Downloads] as readonly UtilitySurface[],
+    library: UtilitySurface_Library,
+    all: [UtilitySurface_Archive, UtilitySurface_History, UtilitySurface_Downloads, UtilitySurface_Library] as readonly UtilitySurface[],
     named(name: string | null | undefined): UtilitySurface | undefined {
         return UtilitySurface.all.find(member => member.name === name);
     },
@@ -11565,15 +11604,19 @@ export interface UtilityTimeSection {
 }
 
 const UtilityTimeSection_Today: UtilityTimeSection = Object.freeze({ tag: 0, name: "today", title: "Today", titleFormat: null });
-const UtilityTimeSection_DaysAgo: UtilityTimeSection = Object.freeze({ tag: 1, name: "daysAgo", title: null, titleFormat: "%lld days ago" });
+const UtilityTimeSection_DaysAgo: UtilityTimeSection = Object.freeze({ tag: 1, name: "daysAgo", title: null, titleFormat: null });
 const UtilityTimeSection_WeeksAgo: UtilityTimeSection = Object.freeze({ tag: 2, name: "weeksAgo", title: null, titleFormat: "%lld weeks ago" });
 const UtilityTimeSection_Month: UtilityTimeSection = Object.freeze({ tag: 3, name: "month", title: null, titleFormat: null });
+const UtilityTimeSection_Yesterday: UtilityTimeSection = Object.freeze({ tag: 4, name: "yesterday", title: "Yesterday", titleFormat: null });
+const UtilityTimeSection_LastWeek: UtilityTimeSection = Object.freeze({ tag: 5, name: "lastWeek", title: "Last Week", titleFormat: null });
 export const UtilityTimeSection = Object.freeze({
     today: UtilityTimeSection_Today,
     daysAgo: UtilityTimeSection_DaysAgo,
     weeksAgo: UtilityTimeSection_WeeksAgo,
     month: UtilityTimeSection_Month,
-    all: [UtilityTimeSection_Today, UtilityTimeSection_DaysAgo, UtilityTimeSection_WeeksAgo, UtilityTimeSection_Month] as readonly UtilityTimeSection[],
+    yesterday: UtilityTimeSection_Yesterday,
+    lastWeek: UtilityTimeSection_LastWeek,
+    all: [UtilityTimeSection_Today, UtilityTimeSection_DaysAgo, UtilityTimeSection_WeeksAgo, UtilityTimeSection_Month, UtilityTimeSection_Yesterday, UtilityTimeSection_LastWeek] as readonly UtilityTimeSection[],
     named(name: string | null | undefined): UtilityTimeSection | undefined {
         return UtilityTimeSection.all.find(member => member.name === name);
     },
@@ -11757,6 +11800,14 @@ export interface AcceptSiteControl {
 }
 export function AcceptSiteControl(fields: Omit<AcceptSiteControl, "$kind">): AcceptSiteControl {
     return { $kind: "AcceptSiteControl", ...fields };
+}
+
+export interface AcknowledgeDownload {
+    readonly $kind: "AcknowledgeDownload";
+    readonly downloadId: string;
+}
+export function AcknowledgeDownload(fields: Omit<AcknowledgeDownload, "$kind">): AcknowledgeDownload {
+    return { $kind: "AcknowledgeDownload", ...fields };
 }
 
 export interface AcknowledgeDownloads {
@@ -13500,6 +13551,14 @@ export interface ChooseImportDestination {
 }
 export function ChooseImportDestination(fields: Omit<ChooseImportDestination, "$kind">): ChooseImportDestination {
     return { $kind: "ChooseImportDestination", ...fields };
+}
+
+export interface ChooseLibraryLayout {
+    readonly $kind: "ChooseLibraryLayout";
+    readonly layout: LibraryLayout;
+}
+export function ChooseLibraryLayout(fields: Omit<ChooseLibraryLayout, "$kind">): ChooseLibraryLayout {
+    return { $kind: "ChooseLibraryLayout", ...fields };
 }
 
 export interface ChooseMenuEntry {
@@ -15296,6 +15355,8 @@ export interface DeviceAppearance {
     readonly address: AddressAppearance;
     readonly folders: FolderAppearance;
     readonly groups: GroupAppearance;
+    readonly spaceManagerOpenLength: number;
+    readonly libraryLayout: LibraryLayout;
     readonly isBorderless: boolean;
     readonly shownSpaceIcons: SpaceIconDisplay;
     readonly tabContentScale: number;
@@ -15336,9 +15397,11 @@ export interface DeviceAppearanceSeed {
     readonly address: AddressAppearance;
     readonly folders: FolderAppearance;
     readonly groups: GroupAppearance;
+    readonly spaceManagerOpenLength: number;
+    readonly libraryLayout: LibraryLayout;
 }
 export const DeviceAppearanceStatics = Object.freeze({
-    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons, tabContentScale: 1, pinSpacing: 8, dimsSpaceColorsInDark: false }),
+    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), spaceManagerOpenLength: 1, libraryLayout: LibraryLayout_List, isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons, tabContentScale: 1, pinSpacing: 8, dimsSpaceColorsInDark: false }),
 });
 
 export interface DeviceAppearanceChanged {
@@ -15461,6 +15524,9 @@ export interface DownloadBadgeState {
     readonly newCount: number;
     readonly displayedCount: number;
     readonly newestUnacknowledgedId: string | null;
+    readonly stackedIds: readonly string[];
+    readonly listedIds: readonly string[];
+    readonly libraryBadgeCount: number;
     readonly isTransferring: boolean;
     readonly hasLive: boolean;
     readonly needsAttention: boolean;
@@ -15708,6 +15774,22 @@ export interface DropIntoList {
 }
 export function DropIntoList(fields: Omit<DropIntoList, "$kind">): DropIntoList {
     return { $kind: "DropIntoList", ...fields };
+}
+
+export interface DropIntoSpaceList {
+    readonly $kind: "DropIntoSpaceList";
+    readonly workspaceId: string;
+    readonly windowId: string;
+    readonly spaceId: string;
+    readonly selection: TabSelection;
+    readonly destinationSpaceId: string;
+    readonly section: TabPlacement;
+    readonly folderId: string | null;
+    readonly beforeTabId: string | null;
+    readonly beforeFolderId: string | null;
+}
+export function DropIntoSpaceList(fields: Omit<DropIntoSpaceList, "$kind">): DropIntoSpaceList {
+    return { $kind: "DropIntoSpaceList", ...fields };
 }
 
 export interface DropIntoSplit {
@@ -16617,6 +16699,22 @@ export interface FileTabs {
 }
 export function FileTabs(fields: Omit<FileTabs, "$kind">): FileTabs {
     return { $kind: "FileTabs", ...fields };
+}
+
+export interface FileTabsInSpace {
+    readonly $kind: "FileTabsInSpace";
+    readonly workspaceId: string;
+    readonly windowId: string;
+    readonly spaceId: string;
+    readonly selection: TabSelection;
+    readonly destinationSpaceId: string;
+    readonly placement: TabPlacement;
+    readonly folderId: string | null;
+    readonly beforeTabId: string | null;
+    readonly beforeFolderId: string | null;
+}
+export function FileTabsInSpace(fields: Omit<FileTabsInSpace, "$kind">): FileTabsInSpace {
+    return { $kind: "FileTabsInSpace", ...fields };
 }
 
 export interface FileUnreadable {
@@ -18345,6 +18443,7 @@ export function LinkToCopy(fields: Omit<LinkToCopy, "$kind">): LinkToCopy {
 export interface ListDropTarget {
     readonly section: TabPlacement;
     readonly folderId: string | null;
+    readonly spaceId: string;
 }
 
 export interface ListEngineExtensions {
@@ -21149,6 +21248,15 @@ export interface PresentSetup {
 }
 export function PresentSetup(fields: Omit<PresentSetup, "$kind">): PresentSetup {
     return { $kind: "PresentSetup", ...fields };
+}
+
+export interface PresentSpaceManager {
+    readonly $kind: "PresentSpaceManager";
+    readonly windowId: string;
+    readonly shows: boolean;
+}
+export function PresentSpaceManager(fields: Omit<PresentSpaceManager, "$kind">): PresentSpaceManager {
+    return { $kind: "PresentSpaceManager", ...fields };
 }
 
 export interface PressKeyInPage {
@@ -24201,6 +24309,7 @@ export interface SidebarListGap {
     readonly section: TabPlacement;
     readonly folderId: string | null;
     readonly beforeRowId: string | null;
+    readonly spaceId: string | null;
 }
 export function SidebarListGap(fields: Omit<SidebarListGap, "$kind">): SidebarListGap {
     return { $kind: "SidebarListGap", ...fields };
@@ -26504,6 +26613,7 @@ export interface UtilityList {
     readonly searchText: string;
     readonly now: Date;
     readonly localMidnight: Date;
+    readonly nextLocalMidnight: Date;
     readonly utcOffsetMinutes: number;
 }
 export function UtilityList(fields: Omit<UtilityList, "$kind">): UtilityList {
@@ -26514,6 +26624,7 @@ export interface UtilityListEmpty {
     readonly $kind: "UtilityListEmpty";
     readonly surface: UtilitySurface;
     readonly filter: UtilityFilter;
+    readonly refreshesAt: Date | null;
     readonly symbol: string;
     readonly title: string;
     readonly description: string;
@@ -26526,6 +26637,7 @@ export interface UtilityListSection {
     readonly id: string;
     readonly timeSection: UtilityTimeSection;
     readonly title: string;
+    readonly caption: string;
     readonly sortDate: Date;
     readonly rows: readonly UtilityListRow[];
 }
@@ -26534,6 +26646,7 @@ export interface UtilityListSections {
     readonly $kind: "UtilityListSections";
     readonly surface: UtilitySurface;
     readonly filter: UtilityFilter;
+    readonly refreshesAt: Date | null;
     readonly sections: readonly UtilityListSection[];
 }
 export function UtilityListSections(fields: Omit<UtilityListSections, "$kind">): UtilityListSections {
@@ -26766,6 +26879,7 @@ export interface WindowState {
     readonly splitColumnShares: readonly SplitColumnShares[];
     readonly cards: readonly ShownCards[];
     readonly unavailableCommands: readonly ShortcutCommand[];
+    readonly showsSpaceManager: boolean;
 }
 
 export interface WindowToReopen {
@@ -26850,6 +26964,7 @@ export function ZoomPage(fields: Omit<ZoomPage, "$kind">): ZoomPage {
 
 export type Intent =
     | AcceptSiteControl
+    | AcknowledgeDownload
     | AcknowledgeDownloads
     | AcknowledgeUploads
     | AddCustomFilterList
@@ -26909,6 +27024,7 @@ export type Intent =
     | ChooseDefaultSearch
     | ChooseExternalLinkDestination
     | ChooseImportDestination
+    | ChooseLibraryLayout
     | ChooseMenuEntry
     | ChooseNewTabPosition
     | ChoosePaletteLayout
@@ -26980,6 +27096,7 @@ export type Intent =
     | DissolveSplit
     | DropAroundTab
     | DropIntoList
+    | DropIntoSpaceList
     | DropIntoSplit
     | DropOnSpace
     | DropTabInWindow
@@ -26993,6 +27110,7 @@ export type Intent =
     | FailDownload
     | FailImport
     | FileTabs
+    | FileTabsInSpace
     | FilterDownloadFailed
     | FilterDownloadFetched
     | FilterDownloadNotModified
@@ -27079,6 +27197,7 @@ export type Intent =
     | PrepareToClosePages
     | PrepareToCloseWindows
     | PrepareToQuit
+    | PresentSpaceManager
     | PromoteTransientPage
     | PutAwayTabs
     | ReadWebsiteData
@@ -30478,6 +30597,7 @@ export type DeviceAppearanceIntent =
     | ChooseAddressDisplay
     | ChooseAppearanceMode
     | ChooseCornerRadius
+    | ChooseLibraryLayout
     | ChoosePinLayout
     | ChooseSelectedTabStyle
     | ChooseSidebarSpacing
@@ -30510,6 +30630,7 @@ export type DevicePreferenceIntent =
 
 /** The members of `Intent` that derive from the core's `DownloadIntent`. */
 export type DownloadIntent =
+    | AcknowledgeDownload
     | AcknowledgeDownloads
     | AssessDownloadRisk
     | BeginDownload
@@ -30675,6 +30796,7 @@ export type SessionIntent =
     | DissolveSplit
     | DropAroundTab
     | DropIntoList
+    | DropIntoSpaceList
     | DropIntoSplit
     | DropOnSpace
     | DuplicateTab
@@ -30682,6 +30804,7 @@ export type SessionIntent =
     | EditSpaceLook
     | ExpandSavedTabs
     | FileTabs
+    | FileTabsInSpace
     | FinishDeletingSpace
     | FolderTabs
     | FolderTabsAround
@@ -30796,6 +30919,7 @@ export type ShortcutIntent =
 export type SidebarDrop =
     | DropAroundTab
     | DropIntoList
+    | DropIntoSpaceList
     | DropIntoSplit
     | DropOnSpace;
 
@@ -30832,6 +30956,7 @@ export type WindowIntent =
     | NoteLaunchRelease
     | OpenDueReleaseNotes
     | OpenWindow
+    | PresentSpaceManager
     | RememberWindowsForLaunch
     | ResizeSplitColumns
     | ShowAdjacentSpace
@@ -30903,7 +31028,6 @@ const utilityLabelTextTextAndCountPlurals: Readonly<Partial<Record<number, Plura
 });
 
 const utilityTimeSectionTitleFormatCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
-    1: Object.freeze({ one: "%lld day ago", other: "%lld days ago" }),
     2: Object.freeze({ one: "%lld week ago", other: "%lld weeks ago" }),
 });
 
@@ -30911,370 +31035,375 @@ export function readIntent(reader: WireReader): Intent {
     const tag = reader.readTag();
     switch (tag) {
         case 0: return readAcceptSiteControl(reader);
-        case 1: return readAcknowledgeDownloads(reader);
-        case 2: return readAcknowledgeUploads(reader);
-        case 3: return readAddCustomFilterList(reader);
-        case 4: return readAddLinkRoute(reader);
-        case 5: return readAddSetupSpace(reader);
-        case 6: return readAddSubSpace(reader);
-        case 7: return readAdoptDeviceAppearance(reader);
-        case 8: return readAdoptDevicePreferences(reader);
-        case 9: return readAdoptLegacySession(reader);
-        case 10: return readAdoptLinkPreferences(reader);
-        case 11: return readAdoptOpenWindows(reader);
-        case 12: return readAdoptSetupCompletion(reader);
-        case 13: return readAdoptSetupDraft(reader);
-        case 14: return readAdoptShiftedDigitShortcuts(reader);
-        case 15: return readAdoptShortcuts(reader);
-        case 16: return readAdoptSitePermissions(reader);
-        case 17: return readAdoptWindowRecords(reader);
-        case 18: return readAllowAgentSpace(reader);
-        case 19: return readAllowAgentWindows(reader);
-        case 20: return readAllowPagePopups(reader);
-        case 21: return readAnswerAuthentication(reader);
-        case 22: return readAnswerDownloadApproval(reader);
-        case 23: return readAnswerDownloadDestination(reader);
-        case 24: return readAnswerExtensionInstall(reader);
-        case 25: return readAnswerPermission(reader);
-        case 26: return readAnswerQuitWithDownloads(reader);
-        case 27: return readAnswerScriptDialog(reader);
-        case 28: return readAnswerWindowPrompt(reader);
-        case 29: return readApplyManualSetup(reader);
-        case 30: return readApproveAgent(reader);
-        case 31: return readArchiveTransientPage(reader);
-        case 32: return readAssessDownloadRisk(reader);
-        case 33: return readAssignOfferedWindow(reader);
-        case 34: return readAssignShortcut(reader);
-        case 35: return readBeginAgentSession(reader);
-        case 36: return readBeginCloudMerge(reader);
-        case 37: return readBeginDeletingSpace(reader);
-        case 38: return readBeginDeletingSpaceGroup(reader);
-        case 39: return readBeginDownload(reader);
-        case 40: return readBeginExtensionReview(reader);
-        case 41: return readBeginImportCommit(reader);
-        case 42: return readBeginReopeningPages(reader);
-        case 43: return readBeginUnlockingSpace(reader);
-        case 44: return readBlockElement(reader);
-        case 45: return readBorrowSpace(reader);
-        case 46: return readCancelDownload(reader);
-        case 47: return readCancelExtensionInstall(reader);
-        case 48: return readCancelExtensionReview(reader);
-        case 49: return readCancelImportRead(reader);
-        case 50: return readCancelQuitPreparation(reader);
-        case 51: return readChangeExtension(reader);
-        case 52: return readChooseAddressBarPlacement(reader);
-        case 53: return readChooseAddressDisplay(reader);
-        case 54: return readChooseAppearanceMode(reader);
-        case 55: return readChooseCloudCopy(reader);
-        case 56: return readChooseCornerRadius(reader);
-        case 57: return readChooseDefaultSearch(reader);
-        case 58: return readChooseExternalLinkDestination(reader);
-        case 59: return readChooseImportDestination(reader);
-        case 60: return readChooseMenuEntry(reader);
-        case 61: return readChooseNewTabPosition(reader);
-        case 62: return readChoosePaletteLayout(reader);
-        case 63: return readChoosePeekModifier(reader);
-        case 64: return readChoosePinLayout(reader);
-        case 65: return readChoosePinnedTabClose(reader);
-        case 66: return readChoosePrivateSearch(reader);
-        case 67: return readChooseProviderSpaceTrigger(reader);
-        case 68: return readChooseQuickWindowArchivePolicy(reader);
-        case 69: return readChooseSavedTabClose(reader);
-        case 70: return readChooseSelectedTabStyle(reader);
-        case 71: return readChooseShortcutPreference(reader);
-        case 72: return readChooseSidebarSpacing(reader);
-        case 73: return readChooseSiteEngine(reader);
-        case 74: return readChooseSpaceIconDisplay(reader);
-        case 75: return readChooseSpaceIconSizing(reader);
-        case 76: return readChooseStartupBehavior(reader);
-        case 77: return readChooseSurfaceMaterial(reader);
-        case 78: return readChooseSurfaceTone(reader);
-        case 79: return readChooseTabBorders(reader);
-        case 80: return readChooseTabIcon(reader);
-        case 81: return readChooseTabStatusStyle(reader);
-        case 82: return readClaimAgentTab(reader);
-        case 83: return readCleanUpCurrentTabs(reader);
-        case 84: return readClearCurrentTabs(reader);
-        case 85: return readClearHistory(reader);
-        case 86: return readClearPageSiteData(reader);
-        case 87: return readClearPaletteChoices(reader);
-        case 88: return readClearSpaceBrowsingData(reader);
-        case 89: return readCloseBorrowedWindow(reader);
-        case 90: return readClosePrivateWindowWorkspace(reader);
-        case 91: return readCloseTab(reader);
-        case 92: return readCloseTabs(reader);
-        case 93: return readCloseWindow(reader);
-        case 94: return readCloseWorkspace(reader);
-        case 95: return readCloudAccountChecked(reader);
-        case 96: return readCloudContentCompared(reader);
-        case 97: return readCloudContentTaken(reader);
-        case 98: return readCloudCopyApplied(reader);
-        case 99: return readCloudEntitlementChecked(reader);
-        case 100: return readCloudSeedReplaced(reader);
-        case 101: return readCloudStepFailed(reader);
-        case 102: return readCloudTransportPulled(reader);
-        case 103: return readCloudTransportReported(reader);
-        case 104: return readCloudTransportStarted(reader);
-        case 105: return readCloudTransportSynced(reader);
-        case 106: return readCollapseAllFolders(reader);
-        case 107: return readCollapseFolder(reader);
-        case 108: return readCollapseSplit(reader);
-        case 109: return readCommitPalettePick(reader);
-        case 110: return readCompleteOfferedWindow(reader);
-        case 111: return readConfigureCloudSync(reader);
-        case 112: return readContinueImport(reader);
-        case 113: return readCopySiteControlLink(reader);
-        case 114: return readCreateFolder(reader);
-        case 115: return readCreateSpace(reader);
-        case 116: return readCustomizeImportSpace(reader);
-        case 117: return readCustomizeSetupSpace(reader);
-        case 118: return readDecideSitePermission(reader);
-        case 119: return readDeleteBrowsingData(reader);
-        case 120: return readDeleteFolder(reader);
-        case 121: return readDeleteFolderAndContents(reader);
-        case 122: return readDeleteProfileData(reader);
-        case 123: return readDeleteSiteData(reader);
-        case 124: return readDeleteTab(reader);
-        case 125: return readDeleteTabs(reader);
-        case 126: return readDiscardStagedLink(reader);
-        case 127: return readDismissShownTab(reader);
-        case 128: return readDissolveSplit(reader);
-        case 129: return readDropAroundTab(reader);
-        case 130: return readDropIntoList(reader);
-        case 131: return readDropIntoSplit(reader);
-        case 132: return readDropOnSpace(reader);
-        case 133: return readDropTabInWindow(reader);
-        case 134: return readDuplicateTab(reader);
-        case 135: return readDuplicateTabs(reader);
-        case 136: return readEditEngineRule(reader);
-        case 137: return readEditLinkRoute(reader);
-        case 138: return readEditSpaceLook(reader);
-        case 139: return readEndAgentSession(reader);
-        case 140: return readExpandSavedTabs(reader);
-        case 141: return readFailDownload(reader);
-        case 142: return readFailImport(reader);
-        case 143: return readFileTabs(reader);
-        case 144: return readFilterDownloadFailed(reader);
-        case 145: return readFilterDownloadFetched(reader);
-        case 146: return readFilterDownloadNotModified(reader);
-        case 147: return readFilterDownloadTooLarge(reader);
-        case 148: return readFinishCloudMerge(reader);
-        case 149: return readFinishDeletingSpace(reader);
-        case 150: return readFinishDownload(reader);
-        case 151: return readFinishImportCommit(reader);
-        case 152: return readFinishReopeningPages(reader);
-        case 153: return readFinishSetup(reader);
-        case 154: return readFinishUnlockingSpace(reader);
-        case 155: return readFocusPictureInPictureSource(reader);
-        case 156: return readFolderTabs(reader);
-        case 157: return readFolderTabsAround(reader);
-        case 158: return readForgetAgent(reader);
-        case 159: return readForgetCloudZone(reader);
-        case 160: return readForgetEngineRule(reader);
-        case 161: return readForgetPalettePick(reader);
-        case 162: return readIdentifyAgent(reader);
-        case 163: return readImportAppPreferences(reader);
-        case 164: return readImportReviewedSpaces(reader);
-        case 165: return readImportSpaces(reader);
-        case 166: return readIncludeImportExtension(reader);
-        case 167: return readIncludeImportPasswords(reader);
-        case 168: return readIncludeImportSpace(reader);
-        case 169: return readIncludeImportTabs(reader);
-        case 170: return readInstallExtension(reader);
-        case 171: return readJoinSpace(reader);
-        case 172: return readJoinSplit(reader);
-        case 173: return readKeepPageLoaded(reader);
-        case 174: return readKeepTabsLoaded(reader);
-        case 175: return readLeavePageFailure(reader);
-        case 176: return readLeaveSplit(reader);
-        case 177: return readLimitPaletteSource(reader);
-        case 178: return readListExtensions(reader);
-        case 179: return readLoadAddress(reader);
-        case 180: return readLockAllSpaces(reader);
-        case 181: return readLockSpace(reader);
-        case 182: return readMergeCloudSnapshot(reader);
-        case 183: return readMergeSyncRecords(reader);
-        case 184: return readMoveFolder(reader);
-        case 185: return readMoveFolderToSpace(reader);
-        case 186: return readMoveLinkRoute(reader);
-        case 187: return readMovePage(reader);
-        case 188: return readMovePaletteSection(reader);
-        case 189: return readMovePinnedExtension(reader);
-        case 190: return readMoveSetupSpace(reader);
-        case 191: return readMoveSiteControlTopAction(reader);
-        case 192: return readMoveSplitMember(reader);
-        case 193: return readMoveTab(reader);
-        case 194: return readMoveTabToSpace(reader);
-        case 195: return readMoveTabToWindow(reader);
-        case 196: return readMoveTabsToSpace(reader);
-        case 197: return readNameSplit(reader);
-        case 198: return readNavigate(reader);
-        case 199: return readNavigateTab(reader);
-        case 200: return readNoteAgentActivity(reader);
-        case 201: return readNoteLaunchRelease(reader);
-        case 202: return readNotifyCloudLocalChanges(reader);
-        case 203: return readObserveCloudAccountAvailability(reader);
-        case 204: return readObserveCloudAccountChange(reader);
-        case 205: return readOfferImportSources(reader);
-        case 206: return readOpenAddress(reader);
-        case 207: return readOpenBorrowedWindow(reader);
-        case 208: return readOpenCloudTransport(reader);
-        case 209: return readOpenDueReleaseNotes(reader);
-        case 210: return readOpenLinkInSplit(reader);
-        case 211: return readOpenPage(reader);
-        case 212: return readOpenPrivateWindowWorkspace(reader);
-        case 213: return readOpenQuickWindowPage(reader);
-        case 214: return readOpenSetup(reader);
-        case 215: return readOpenSupportLink(reader);
-        case 216: return readOpenTab(reader);
-        case 217: return readOpenWindow(reader);
-        case 218: return readOpenWorkspace(reader);
-        case 219: return readOverwriteCloud(reader);
-        case 220: return readPauseDownload(reader);
-        case 221: return readPerformCommand(reader);
-        case 222: return readPerformPracticeAction(reader);
-        case 223: return readPerformSiteControlAction(reader);
-        case 224: return readPlaceImportTab(reader);
-        case 225: return readPlaceSidebarLift(reader);
-        case 226: return readPlaceSiteControlTopAction(reader);
-        case 227: return readPrepareToClosePages(reader);
-        case 228: return readPrepareToCloseWindows(reader);
-        case 229: return readPrepareToQuit(reader);
-        case 230: return readPromoteTransientPage(reader);
-        case 231: return readPutAwayTabs(reader);
-        case 232: return readReadWebsiteData(reader);
-        case 233: return readReassignShortcut(reader);
-        case 234: return readRecordCloudFields(reader);
-        case 235: return readRecordDownloadTransfer(reader);
-        case 236: return readRefreshFilterLists(reader);
-        case 237: return readRehostPage(reader);
-        case 238: return readReleasePage(reader);
-        case 239: return readReleaseQuickWindowPage(reader);
-        case 240: return readRememberPalettePick(reader);
-        case 241: return readRememberQuickWindowSpace(reader);
-        case 242: return readRememberWindowsForLaunch(reader);
-        case 243: return readRemoveCustomFilterList(reader);
-        case 244: return readRemoveDownload(reader);
-        case 245: return readRemoveHistoryAddress(reader);
-        case 246: return readRemoveLinkRoute(reader);
-        case 247: return readRemoveProfileDownloads(reader);
-        case 248: return readRemoveSearchProvider(reader);
-        case 249: return readRemoveSetupSpace(reader);
-        case 250: return readRemoveSiteControlTopAction(reader);
-        case 251: return readRenameFolder(reader);
-        case 252: return readRenameTab(reader);
-        case 253: return readReopenClosedTab(reader);
-        case 254: return readReorderSpaces(reader);
-        case 255: return readReplaceSavedAddress(reader);
-        case 256: return readReplaceSeedWithCloudRecords(reader);
-        case 257: return readReplaceWithCloudRecords(reader);
-        case 258: return readReportMemoryPressure(reader);
-        case 259: return readRequestCloudPull(reader);
-        case 260: return readRequestCloudSync(reader);
-        case 261: return readResetCloudTransport(reader);
-        case 262: return readResetDeviceAppearance(reader);
-        case 263: return readResetLookAndFeelGroup(reader);
-        case 264: return readResetPrivateBrowsing(reader);
-        case 265: return readResetSearchProviders(reader);
-        case 266: return readResetShortcut(reader);
-        case 267: return readResetShortcuts(reader);
-        case 268: return readResetSiteControlTopActions(reader);
-        case 269: return readResetSitePermission(reader);
-        case 270: return readResetSpacePermissions(reader);
-        case 271: return readResizeSplitColumns(reader);
-        case 272: return readRestartCloudSyncAfterAccountChange(reader);
-        case 273: return readRestartDownload(reader);
-        case 274: return readRestoreArchivedTab(reader);
-        case 275: return readRestoreClearedTabs(reader);
-        case 276: return readRestorePaletteSectionOrder(reader);
-        case 277: return readRestoreSearchCatalog(reader);
-        case 278: return readRestoreSpaceIconDisplay(reader);
-        case 279: return readRestoreTabHistory(reader);
-        case 280: return readRestoreTabPage(reader);
-        case 281: return readResumeDownload(reader);
-        case 282: return readRetryCloudSync(reader);
-        case 283: return readRetryPageCreation(reader);
-        case 284: return readReturnToSavedAddress(reader);
-        case 285: return readReviewImport(reader);
-        case 286: return readSaveCloudEngineState(reader);
-        case 287: return readSaveSearchProvider(reader);
-        case 288: return readSelectDefaultEngine(reader);
-        case 289: return readSeparateImportSpace(reader);
-        case 290: return readSeparateSpace(reader);
-        case 291: return readSeparateSplits(reader);
-        case 292: return readSetAgentScripts(reader);
-        case 293: return readSetAgents(reader);
-        case 294: return readSetAppPreferenceSwitch(reader);
-        case 295: return readSetAppPreferences(reader);
-        case 296: return readSetAppearanceAccent(reader);
-        case 297: return readSetAppearanceColor(reader);
-        case 298: return readSetAppearanceNumber(reader);
-        case 299: return readSetAppearanceSwitch(reader);
-        case 300: return readSetBackgroundPageActivity(reader);
-        case 301: return readSetBrowsingPreferences(reader);
-        case 302: return readSetCloudSyncEnabled(reader);
-        case 303: return readSetContentBlockingLevel(reader);
-        case 304: return readSetCredentialPreferences(reader);
-        case 305: return readSetCustomFilterList(reader);
-        case 306: return readSetCustomFilters(reader);
-        case 307: return readSetDefaultPageZoom(reader);
-        case 308: return readSetDefaultSearch(reader);
-        case 309: return readSetDefaultSpace(reader);
-        case 310: return readSetDownloadDestination(reader);
-        case 311: return readSetFilterList(reader);
-        case 312: return readSetFolderColor(reader);
-        case 313: return readSetFolderGroup(reader);
-        case 314: return readSetFolderSymbol(reader);
-        case 315: return readSetHighFrameRate(reader);
-        case 316: return readSetLinkBehavior(reader);
-        case 317: return readSetPageBlocking(reader);
-        case 318: return readSetPaletteSourceOffered(reader);
-        case 319: return readSetPrivateSearch(reader);
-        case 320: return readSetSearchOption(reader);
-        case 321: return readSetSearchProviderEnabled(reader);
-        case 322: return readSetSearchShortcuts(reader);
-        case 323: return readSetSearchSuggestions(reader);
-        case 324: return readSetSeparatePinnedTabs(reader);
-        case 325: return readSetSettingsNumber(reader);
-        case 326: return readSetSiteContentBlocking(reader);
-        case 327: return readSetSiteZoom(reader);
-        case 328: return readSetSpaceAccess(reader);
-        case 329: return readSetSpaceBranding(reader);
-        case 330: return readSetSpaceDownloadFolder(reader);
-        case 331: return readSetSpaceDownloads(reader);
-        case 332: return readSetSpaceIdentity(reader);
-        case 333: return readSetSpaceRecordRetention(reader);
-        case 334: return readSetSpaceSearch(reader);
-        case 335: return readSetSplitIcon(reader);
-        case 336: return readSetTranslationRule(reader);
-        case 337: return readSettleCloudOverwrite(reader);
-        case 338: return readShowAdjacentSpace(reader);
-        case 339: return readShowAdjacentTab(reader);
-        case 340: return readShowHistoryEntry(reader);
-        case 341: return readShowImportSpace(reader);
-        case 342: return readShowLeastRecentTab(reader);
-        case 343: return readShowMostRecentTab(reader);
-        case 344: return readShowSamplePeek(reader);
-        case 345: return readShowSetupPlace(reader);
-        case 346: return readShowSpace(reader);
-        case 347: return readShowStartPage(reader);
-        case 348: return readShowTab(reader);
-        case 349: return readSplitTabs(reader);
-        case 350: return readStageLink(reader);
-        case 351: return readStartCloudSync(reader);
-        case 352: return readStartSetup(reader);
-        case 353: return readStepHistory(reader);
-        case 354: return readStepSplitMember(reader);
-        case 355: return readStopAgentTab(reader);
-        case 356: return readStopAllAgents(reader);
-        case 357: return readSweepExpiredRecords(reader);
-        case 358: return readTakeReleaseNotes(reader);
-        case 359: return readTidyTabs(reader);
-        case 360: return readTintSplit(reader);
-        case 361: return readToggleImportSource(reader);
-        case 362: return readTogglePin(reader);
-        case 363: return readUnassignShortcut(reader);
-        case 364: return readUnblockElements(reader);
+        case 1: return readAcknowledgeDownload(reader);
+        case 2: return readAcknowledgeDownloads(reader);
+        case 3: return readAcknowledgeUploads(reader);
+        case 4: return readAddCustomFilterList(reader);
+        case 5: return readAddLinkRoute(reader);
+        case 6: return readAddSetupSpace(reader);
+        case 7: return readAddSubSpace(reader);
+        case 8: return readAdoptDeviceAppearance(reader);
+        case 9: return readAdoptDevicePreferences(reader);
+        case 10: return readAdoptLegacySession(reader);
+        case 11: return readAdoptLinkPreferences(reader);
+        case 12: return readAdoptOpenWindows(reader);
+        case 13: return readAdoptSetupCompletion(reader);
+        case 14: return readAdoptSetupDraft(reader);
+        case 15: return readAdoptShiftedDigitShortcuts(reader);
+        case 16: return readAdoptShortcuts(reader);
+        case 17: return readAdoptSitePermissions(reader);
+        case 18: return readAdoptWindowRecords(reader);
+        case 19: return readAllowAgentSpace(reader);
+        case 20: return readAllowAgentWindows(reader);
+        case 21: return readAllowPagePopups(reader);
+        case 22: return readAnswerAuthentication(reader);
+        case 23: return readAnswerDownloadApproval(reader);
+        case 24: return readAnswerDownloadDestination(reader);
+        case 25: return readAnswerExtensionInstall(reader);
+        case 26: return readAnswerPermission(reader);
+        case 27: return readAnswerQuitWithDownloads(reader);
+        case 28: return readAnswerScriptDialog(reader);
+        case 29: return readAnswerWindowPrompt(reader);
+        case 30: return readApplyManualSetup(reader);
+        case 31: return readApproveAgent(reader);
+        case 32: return readArchiveTransientPage(reader);
+        case 33: return readAssessDownloadRisk(reader);
+        case 34: return readAssignOfferedWindow(reader);
+        case 35: return readAssignShortcut(reader);
+        case 36: return readBeginAgentSession(reader);
+        case 37: return readBeginCloudMerge(reader);
+        case 38: return readBeginDeletingSpace(reader);
+        case 39: return readBeginDeletingSpaceGroup(reader);
+        case 40: return readBeginDownload(reader);
+        case 41: return readBeginExtensionReview(reader);
+        case 42: return readBeginImportCommit(reader);
+        case 43: return readBeginReopeningPages(reader);
+        case 44: return readBeginUnlockingSpace(reader);
+        case 45: return readBlockElement(reader);
+        case 46: return readBorrowSpace(reader);
+        case 47: return readCancelDownload(reader);
+        case 48: return readCancelExtensionInstall(reader);
+        case 49: return readCancelExtensionReview(reader);
+        case 50: return readCancelImportRead(reader);
+        case 51: return readCancelQuitPreparation(reader);
+        case 52: return readChangeExtension(reader);
+        case 53: return readChooseAddressBarPlacement(reader);
+        case 54: return readChooseAddressDisplay(reader);
+        case 55: return readChooseAppearanceMode(reader);
+        case 56: return readChooseCloudCopy(reader);
+        case 57: return readChooseCornerRadius(reader);
+        case 58: return readChooseDefaultSearch(reader);
+        case 59: return readChooseExternalLinkDestination(reader);
+        case 60: return readChooseImportDestination(reader);
+        case 61: return readChooseLibraryLayout(reader);
+        case 62: return readChooseMenuEntry(reader);
+        case 63: return readChooseNewTabPosition(reader);
+        case 64: return readChoosePaletteLayout(reader);
+        case 65: return readChoosePeekModifier(reader);
+        case 66: return readChoosePinLayout(reader);
+        case 67: return readChoosePinnedTabClose(reader);
+        case 68: return readChoosePrivateSearch(reader);
+        case 69: return readChooseProviderSpaceTrigger(reader);
+        case 70: return readChooseQuickWindowArchivePolicy(reader);
+        case 71: return readChooseSavedTabClose(reader);
+        case 72: return readChooseSelectedTabStyle(reader);
+        case 73: return readChooseShortcutPreference(reader);
+        case 74: return readChooseSidebarSpacing(reader);
+        case 75: return readChooseSiteEngine(reader);
+        case 76: return readChooseSpaceIconDisplay(reader);
+        case 77: return readChooseSpaceIconSizing(reader);
+        case 78: return readChooseStartupBehavior(reader);
+        case 79: return readChooseSurfaceMaterial(reader);
+        case 80: return readChooseSurfaceTone(reader);
+        case 81: return readChooseTabBorders(reader);
+        case 82: return readChooseTabIcon(reader);
+        case 83: return readChooseTabStatusStyle(reader);
+        case 84: return readClaimAgentTab(reader);
+        case 85: return readCleanUpCurrentTabs(reader);
+        case 86: return readClearCurrentTabs(reader);
+        case 87: return readClearHistory(reader);
+        case 88: return readClearPageSiteData(reader);
+        case 89: return readClearPaletteChoices(reader);
+        case 90: return readClearSpaceBrowsingData(reader);
+        case 91: return readCloseBorrowedWindow(reader);
+        case 92: return readClosePrivateWindowWorkspace(reader);
+        case 93: return readCloseTab(reader);
+        case 94: return readCloseTabs(reader);
+        case 95: return readCloseWindow(reader);
+        case 96: return readCloseWorkspace(reader);
+        case 97: return readCloudAccountChecked(reader);
+        case 98: return readCloudContentCompared(reader);
+        case 99: return readCloudContentTaken(reader);
+        case 100: return readCloudCopyApplied(reader);
+        case 101: return readCloudEntitlementChecked(reader);
+        case 102: return readCloudSeedReplaced(reader);
+        case 103: return readCloudStepFailed(reader);
+        case 104: return readCloudTransportPulled(reader);
+        case 105: return readCloudTransportReported(reader);
+        case 106: return readCloudTransportStarted(reader);
+        case 107: return readCloudTransportSynced(reader);
+        case 108: return readCollapseAllFolders(reader);
+        case 109: return readCollapseFolder(reader);
+        case 110: return readCollapseSplit(reader);
+        case 111: return readCommitPalettePick(reader);
+        case 112: return readCompleteOfferedWindow(reader);
+        case 113: return readConfigureCloudSync(reader);
+        case 114: return readContinueImport(reader);
+        case 115: return readCopySiteControlLink(reader);
+        case 116: return readCreateFolder(reader);
+        case 117: return readCreateSpace(reader);
+        case 118: return readCustomizeImportSpace(reader);
+        case 119: return readCustomizeSetupSpace(reader);
+        case 120: return readDecideSitePermission(reader);
+        case 121: return readDeleteBrowsingData(reader);
+        case 122: return readDeleteFolder(reader);
+        case 123: return readDeleteFolderAndContents(reader);
+        case 124: return readDeleteProfileData(reader);
+        case 125: return readDeleteSiteData(reader);
+        case 126: return readDeleteTab(reader);
+        case 127: return readDeleteTabs(reader);
+        case 128: return readDiscardStagedLink(reader);
+        case 129: return readDismissShownTab(reader);
+        case 130: return readDissolveSplit(reader);
+        case 131: return readDropAroundTab(reader);
+        case 132: return readDropIntoList(reader);
+        case 133: return readDropIntoSpaceList(reader);
+        case 134: return readDropIntoSplit(reader);
+        case 135: return readDropOnSpace(reader);
+        case 136: return readDropTabInWindow(reader);
+        case 137: return readDuplicateTab(reader);
+        case 138: return readDuplicateTabs(reader);
+        case 139: return readEditEngineRule(reader);
+        case 140: return readEditLinkRoute(reader);
+        case 141: return readEditSpaceLook(reader);
+        case 142: return readEndAgentSession(reader);
+        case 143: return readExpandSavedTabs(reader);
+        case 144: return readFailDownload(reader);
+        case 145: return readFailImport(reader);
+        case 146: return readFileTabs(reader);
+        case 147: return readFileTabsInSpace(reader);
+        case 148: return readFilterDownloadFailed(reader);
+        case 149: return readFilterDownloadFetched(reader);
+        case 150: return readFilterDownloadNotModified(reader);
+        case 151: return readFilterDownloadTooLarge(reader);
+        case 152: return readFinishCloudMerge(reader);
+        case 153: return readFinishDeletingSpace(reader);
+        case 154: return readFinishDownload(reader);
+        case 155: return readFinishImportCommit(reader);
+        case 156: return readFinishReopeningPages(reader);
+        case 157: return readFinishSetup(reader);
+        case 158: return readFinishUnlockingSpace(reader);
+        case 159: return readFocusPictureInPictureSource(reader);
+        case 160: return readFolderTabs(reader);
+        case 161: return readFolderTabsAround(reader);
+        case 162: return readForgetAgent(reader);
+        case 163: return readForgetCloudZone(reader);
+        case 164: return readForgetEngineRule(reader);
+        case 165: return readForgetPalettePick(reader);
+        case 166: return readIdentifyAgent(reader);
+        case 167: return readImportAppPreferences(reader);
+        case 168: return readImportReviewedSpaces(reader);
+        case 169: return readImportSpaces(reader);
+        case 170: return readIncludeImportExtension(reader);
+        case 171: return readIncludeImportPasswords(reader);
+        case 172: return readIncludeImportSpace(reader);
+        case 173: return readIncludeImportTabs(reader);
+        case 174: return readInstallExtension(reader);
+        case 175: return readJoinSpace(reader);
+        case 176: return readJoinSplit(reader);
+        case 177: return readKeepPageLoaded(reader);
+        case 178: return readKeepTabsLoaded(reader);
+        case 179: return readLeavePageFailure(reader);
+        case 180: return readLeaveSplit(reader);
+        case 181: return readLimitPaletteSource(reader);
+        case 182: return readListExtensions(reader);
+        case 183: return readLoadAddress(reader);
+        case 184: return readLockAllSpaces(reader);
+        case 185: return readLockSpace(reader);
+        case 186: return readMergeCloudSnapshot(reader);
+        case 187: return readMergeSyncRecords(reader);
+        case 188: return readMoveFolder(reader);
+        case 189: return readMoveFolderToSpace(reader);
+        case 190: return readMoveLinkRoute(reader);
+        case 191: return readMovePage(reader);
+        case 192: return readMovePaletteSection(reader);
+        case 193: return readMovePinnedExtension(reader);
+        case 194: return readMoveSetupSpace(reader);
+        case 195: return readMoveSiteControlTopAction(reader);
+        case 196: return readMoveSplitMember(reader);
+        case 197: return readMoveTab(reader);
+        case 198: return readMoveTabToSpace(reader);
+        case 199: return readMoveTabToWindow(reader);
+        case 200: return readMoveTabsToSpace(reader);
+        case 201: return readNameSplit(reader);
+        case 202: return readNavigate(reader);
+        case 203: return readNavigateTab(reader);
+        case 204: return readNoteAgentActivity(reader);
+        case 205: return readNoteLaunchRelease(reader);
+        case 206: return readNotifyCloudLocalChanges(reader);
+        case 207: return readObserveCloudAccountAvailability(reader);
+        case 208: return readObserveCloudAccountChange(reader);
+        case 209: return readOfferImportSources(reader);
+        case 210: return readOpenAddress(reader);
+        case 211: return readOpenBorrowedWindow(reader);
+        case 212: return readOpenCloudTransport(reader);
+        case 213: return readOpenDueReleaseNotes(reader);
+        case 214: return readOpenLinkInSplit(reader);
+        case 215: return readOpenPage(reader);
+        case 216: return readOpenPrivateWindowWorkspace(reader);
+        case 217: return readOpenQuickWindowPage(reader);
+        case 218: return readOpenSetup(reader);
+        case 219: return readOpenSupportLink(reader);
+        case 220: return readOpenTab(reader);
+        case 221: return readOpenWindow(reader);
+        case 222: return readOpenWorkspace(reader);
+        case 223: return readOverwriteCloud(reader);
+        case 224: return readPauseDownload(reader);
+        case 225: return readPerformCommand(reader);
+        case 226: return readPerformPracticeAction(reader);
+        case 227: return readPerformSiteControlAction(reader);
+        case 228: return readPlaceImportTab(reader);
+        case 229: return readPlaceSidebarLift(reader);
+        case 230: return readPlaceSiteControlTopAction(reader);
+        case 231: return readPrepareToClosePages(reader);
+        case 232: return readPrepareToCloseWindows(reader);
+        case 233: return readPrepareToQuit(reader);
+        case 234: return readPresentSpaceManager(reader);
+        case 235: return readPromoteTransientPage(reader);
+        case 236: return readPutAwayTabs(reader);
+        case 237: return readReadWebsiteData(reader);
+        case 238: return readReassignShortcut(reader);
+        case 239: return readRecordCloudFields(reader);
+        case 240: return readRecordDownloadTransfer(reader);
+        case 241: return readRefreshFilterLists(reader);
+        case 242: return readRehostPage(reader);
+        case 243: return readReleasePage(reader);
+        case 244: return readReleaseQuickWindowPage(reader);
+        case 245: return readRememberPalettePick(reader);
+        case 246: return readRememberQuickWindowSpace(reader);
+        case 247: return readRememberWindowsForLaunch(reader);
+        case 248: return readRemoveCustomFilterList(reader);
+        case 249: return readRemoveDownload(reader);
+        case 250: return readRemoveHistoryAddress(reader);
+        case 251: return readRemoveLinkRoute(reader);
+        case 252: return readRemoveProfileDownloads(reader);
+        case 253: return readRemoveSearchProvider(reader);
+        case 254: return readRemoveSetupSpace(reader);
+        case 255: return readRemoveSiteControlTopAction(reader);
+        case 256: return readRenameFolder(reader);
+        case 257: return readRenameTab(reader);
+        case 258: return readReopenClosedTab(reader);
+        case 259: return readReorderSpaces(reader);
+        case 260: return readReplaceSavedAddress(reader);
+        case 261: return readReplaceSeedWithCloudRecords(reader);
+        case 262: return readReplaceWithCloudRecords(reader);
+        case 263: return readReportMemoryPressure(reader);
+        case 264: return readRequestCloudPull(reader);
+        case 265: return readRequestCloudSync(reader);
+        case 266: return readResetCloudTransport(reader);
+        case 267: return readResetDeviceAppearance(reader);
+        case 268: return readResetLookAndFeelGroup(reader);
+        case 269: return readResetPrivateBrowsing(reader);
+        case 270: return readResetSearchProviders(reader);
+        case 271: return readResetShortcut(reader);
+        case 272: return readResetShortcuts(reader);
+        case 273: return readResetSiteControlTopActions(reader);
+        case 274: return readResetSitePermission(reader);
+        case 275: return readResetSpacePermissions(reader);
+        case 276: return readResizeSplitColumns(reader);
+        case 277: return readRestartCloudSyncAfterAccountChange(reader);
+        case 278: return readRestartDownload(reader);
+        case 279: return readRestoreArchivedTab(reader);
+        case 280: return readRestoreClearedTabs(reader);
+        case 281: return readRestorePaletteSectionOrder(reader);
+        case 282: return readRestoreSearchCatalog(reader);
+        case 283: return readRestoreSpaceIconDisplay(reader);
+        case 284: return readRestoreTabHistory(reader);
+        case 285: return readRestoreTabPage(reader);
+        case 286: return readResumeDownload(reader);
+        case 287: return readRetryCloudSync(reader);
+        case 288: return readRetryPageCreation(reader);
+        case 289: return readReturnToSavedAddress(reader);
+        case 290: return readReviewImport(reader);
+        case 291: return readSaveCloudEngineState(reader);
+        case 292: return readSaveSearchProvider(reader);
+        case 293: return readSelectDefaultEngine(reader);
+        case 294: return readSeparateImportSpace(reader);
+        case 295: return readSeparateSpace(reader);
+        case 296: return readSeparateSplits(reader);
+        case 297: return readSetAgentScripts(reader);
+        case 298: return readSetAgents(reader);
+        case 299: return readSetAppPreferenceSwitch(reader);
+        case 300: return readSetAppPreferences(reader);
+        case 301: return readSetAppearanceAccent(reader);
+        case 302: return readSetAppearanceColor(reader);
+        case 303: return readSetAppearanceNumber(reader);
+        case 304: return readSetAppearanceSwitch(reader);
+        case 305: return readSetBackgroundPageActivity(reader);
+        case 306: return readSetBrowsingPreferences(reader);
+        case 307: return readSetCloudSyncEnabled(reader);
+        case 308: return readSetContentBlockingLevel(reader);
+        case 309: return readSetCredentialPreferences(reader);
+        case 310: return readSetCustomFilterList(reader);
+        case 311: return readSetCustomFilters(reader);
+        case 312: return readSetDefaultPageZoom(reader);
+        case 313: return readSetDefaultSearch(reader);
+        case 314: return readSetDefaultSpace(reader);
+        case 315: return readSetDownloadDestination(reader);
+        case 316: return readSetFilterList(reader);
+        case 317: return readSetFolderColor(reader);
+        case 318: return readSetFolderGroup(reader);
+        case 319: return readSetFolderSymbol(reader);
+        case 320: return readSetHighFrameRate(reader);
+        case 321: return readSetLinkBehavior(reader);
+        case 322: return readSetPageBlocking(reader);
+        case 323: return readSetPaletteSourceOffered(reader);
+        case 324: return readSetPrivateSearch(reader);
+        case 325: return readSetSearchOption(reader);
+        case 326: return readSetSearchProviderEnabled(reader);
+        case 327: return readSetSearchShortcuts(reader);
+        case 328: return readSetSearchSuggestions(reader);
+        case 329: return readSetSeparatePinnedTabs(reader);
+        case 330: return readSetSettingsNumber(reader);
+        case 331: return readSetSiteContentBlocking(reader);
+        case 332: return readSetSiteZoom(reader);
+        case 333: return readSetSpaceAccess(reader);
+        case 334: return readSetSpaceBranding(reader);
+        case 335: return readSetSpaceDownloadFolder(reader);
+        case 336: return readSetSpaceDownloads(reader);
+        case 337: return readSetSpaceIdentity(reader);
+        case 338: return readSetSpaceRecordRetention(reader);
+        case 339: return readSetSpaceSearch(reader);
+        case 340: return readSetSplitIcon(reader);
+        case 341: return readSetTranslationRule(reader);
+        case 342: return readSettleCloudOverwrite(reader);
+        case 343: return readShowAdjacentSpace(reader);
+        case 344: return readShowAdjacentTab(reader);
+        case 345: return readShowHistoryEntry(reader);
+        case 346: return readShowImportSpace(reader);
+        case 347: return readShowLeastRecentTab(reader);
+        case 348: return readShowMostRecentTab(reader);
+        case 349: return readShowSamplePeek(reader);
+        case 350: return readShowSetupPlace(reader);
+        case 351: return readShowSpace(reader);
+        case 352: return readShowStartPage(reader);
+        case 353: return readShowTab(reader);
+        case 354: return readSplitTabs(reader);
+        case 355: return readStageLink(reader);
+        case 356: return readStartCloudSync(reader);
+        case 357: return readStartSetup(reader);
+        case 358: return readStepHistory(reader);
+        case 359: return readStepSplitMember(reader);
+        case 360: return readStopAgentTab(reader);
+        case 361: return readStopAllAgents(reader);
+        case 362: return readSweepExpiredRecords(reader);
+        case 363: return readTakeReleaseNotes(reader);
+        case 364: return readTidyTabs(reader);
+        case 365: return readTintSplit(reader);
+        case 366: return readToggleImportSource(reader);
+        case 367: return readTogglePin(reader);
+        case 368: return readUnassignShortcut(reader);
+        case 369: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -31282,370 +31411,375 @@ export function readIntent(reader: WireReader): Intent {
 export function writeIntent(writer: WireWriter, value: Intent): void {
     switch (value.$kind) {
         case "AcceptSiteControl": writer.writeTag(0); writeAcceptSiteControl(writer, value); break;
-        case "AcknowledgeDownloads": writer.writeTag(1); writeAcknowledgeDownloads(writer, value); break;
-        case "AcknowledgeUploads": writer.writeTag(2); writeAcknowledgeUploads(writer, value); break;
-        case "AddCustomFilterList": writer.writeTag(3); writeAddCustomFilterList(writer, value); break;
-        case "AddLinkRoute": writer.writeTag(4); writeAddLinkRoute(writer, value); break;
-        case "AddSetupSpace": writer.writeTag(5); writeAddSetupSpace(writer, value); break;
-        case "AddSubSpace": writer.writeTag(6); writeAddSubSpace(writer, value); break;
-        case "AdoptDeviceAppearance": writer.writeTag(7); writeAdoptDeviceAppearance(writer, value); break;
-        case "AdoptDevicePreferences": writer.writeTag(8); writeAdoptDevicePreferences(writer, value); break;
-        case "AdoptLegacySession": writer.writeTag(9); writeAdoptLegacySession(writer, value); break;
-        case "AdoptLinkPreferences": writer.writeTag(10); writeAdoptLinkPreferences(writer, value); break;
-        case "AdoptOpenWindows": writer.writeTag(11); writeAdoptOpenWindows(writer, value); break;
-        case "AdoptSetupCompletion": writer.writeTag(12); writeAdoptSetupCompletion(writer, value); break;
-        case "AdoptSetupDraft": writer.writeTag(13); writeAdoptSetupDraft(writer, value); break;
-        case "AdoptShiftedDigitShortcuts": writer.writeTag(14); writeAdoptShiftedDigitShortcuts(writer, value); break;
-        case "AdoptShortcuts": writer.writeTag(15); writeAdoptShortcuts(writer, value); break;
-        case "AdoptSitePermissions": writer.writeTag(16); writeAdoptSitePermissions(writer, value); break;
-        case "AdoptWindowRecords": writer.writeTag(17); writeAdoptWindowRecords(writer, value); break;
-        case "AllowAgentSpace": writer.writeTag(18); writeAllowAgentSpace(writer, value); break;
-        case "AllowAgentWindows": writer.writeTag(19); writeAllowAgentWindows(writer, value); break;
-        case "AllowPagePopups": writer.writeTag(20); writeAllowPagePopups(writer, value); break;
-        case "AnswerAuthentication": writer.writeTag(21); writeAnswerAuthentication(writer, value); break;
-        case "AnswerDownloadApproval": writer.writeTag(22); writeAnswerDownloadApproval(writer, value); break;
-        case "AnswerDownloadDestination": writer.writeTag(23); writeAnswerDownloadDestination(writer, value); break;
-        case "AnswerExtensionInstall": writer.writeTag(24); writeAnswerExtensionInstall(writer, value); break;
-        case "AnswerPermission": writer.writeTag(25); writeAnswerPermission(writer, value); break;
-        case "AnswerQuitWithDownloads": writer.writeTag(26); writeAnswerQuitWithDownloads(writer, value); break;
-        case "AnswerScriptDialog": writer.writeTag(27); writeAnswerScriptDialog(writer, value); break;
-        case "AnswerWindowPrompt": writer.writeTag(28); writeAnswerWindowPrompt(writer, value); break;
-        case "ApplyManualSetup": writer.writeTag(29); writeApplyManualSetup(writer, value); break;
-        case "ApproveAgent": writer.writeTag(30); writeApproveAgent(writer, value); break;
-        case "ArchiveTransientPage": writer.writeTag(31); writeArchiveTransientPage(writer, value); break;
-        case "AssessDownloadRisk": writer.writeTag(32); writeAssessDownloadRisk(writer, value); break;
-        case "AssignOfferedWindow": writer.writeTag(33); writeAssignOfferedWindow(writer, value); break;
-        case "AssignShortcut": writer.writeTag(34); writeAssignShortcut(writer, value); break;
-        case "BeginAgentSession": writer.writeTag(35); writeBeginAgentSession(writer, value); break;
-        case "BeginCloudMerge": writer.writeTag(36); writeBeginCloudMerge(writer, value); break;
-        case "BeginDeletingSpace": writer.writeTag(37); writeBeginDeletingSpace(writer, value); break;
-        case "BeginDeletingSpaceGroup": writer.writeTag(38); writeBeginDeletingSpaceGroup(writer, value); break;
-        case "BeginDownload": writer.writeTag(39); writeBeginDownload(writer, value); break;
-        case "BeginExtensionReview": writer.writeTag(40); writeBeginExtensionReview(writer, value); break;
-        case "BeginImportCommit": writer.writeTag(41); writeBeginImportCommit(writer, value); break;
-        case "BeginReopeningPages": writer.writeTag(42); writeBeginReopeningPages(writer, value); break;
-        case "BeginUnlockingSpace": writer.writeTag(43); writeBeginUnlockingSpace(writer, value); break;
-        case "BlockElement": writer.writeTag(44); writeBlockElement(writer, value); break;
-        case "BorrowSpace": writer.writeTag(45); writeBorrowSpace(writer, value); break;
-        case "CancelDownload": writer.writeTag(46); writeCancelDownload(writer, value); break;
-        case "CancelExtensionInstall": writer.writeTag(47); writeCancelExtensionInstall(writer, value); break;
-        case "CancelExtensionReview": writer.writeTag(48); writeCancelExtensionReview(writer, value); break;
-        case "CancelImportRead": writer.writeTag(49); writeCancelImportRead(writer, value); break;
-        case "CancelQuitPreparation": writer.writeTag(50); writeCancelQuitPreparation(writer, value); break;
-        case "ChangeExtension": writer.writeTag(51); writeChangeExtension(writer, value); break;
-        case "ChooseAddressBarPlacement": writer.writeTag(52); writeChooseAddressBarPlacement(writer, value); break;
-        case "ChooseAddressDisplay": writer.writeTag(53); writeChooseAddressDisplay(writer, value); break;
-        case "ChooseAppearanceMode": writer.writeTag(54); writeChooseAppearanceMode(writer, value); break;
-        case "ChooseCloudCopy": writer.writeTag(55); writeChooseCloudCopy(writer, value); break;
-        case "ChooseCornerRadius": writer.writeTag(56); writeChooseCornerRadius(writer, value); break;
-        case "ChooseDefaultSearch": writer.writeTag(57); writeChooseDefaultSearch(writer, value); break;
-        case "ChooseExternalLinkDestination": writer.writeTag(58); writeChooseExternalLinkDestination(writer, value); break;
-        case "ChooseImportDestination": writer.writeTag(59); writeChooseImportDestination(writer, value); break;
-        case "ChooseMenuEntry": writer.writeTag(60); writeChooseMenuEntry(writer, value); break;
-        case "ChooseNewTabPosition": writer.writeTag(61); writeChooseNewTabPosition(writer, value); break;
-        case "ChoosePaletteLayout": writer.writeTag(62); writeChoosePaletteLayout(writer, value); break;
-        case "ChoosePeekModifier": writer.writeTag(63); writeChoosePeekModifier(writer, value); break;
-        case "ChoosePinLayout": writer.writeTag(64); writeChoosePinLayout(writer, value); break;
-        case "ChoosePinnedTabClose": writer.writeTag(65); writeChoosePinnedTabClose(writer, value); break;
-        case "ChoosePrivateSearch": writer.writeTag(66); writeChoosePrivateSearch(writer, value); break;
-        case "ChooseProviderSpaceTrigger": writer.writeTag(67); writeChooseProviderSpaceTrigger(writer, value); break;
-        case "ChooseQuickWindowArchivePolicy": writer.writeTag(68); writeChooseQuickWindowArchivePolicy(writer, value); break;
-        case "ChooseSavedTabClose": writer.writeTag(69); writeChooseSavedTabClose(writer, value); break;
-        case "ChooseSelectedTabStyle": writer.writeTag(70); writeChooseSelectedTabStyle(writer, value); break;
-        case "ChooseShortcutPreference": writer.writeTag(71); writeChooseShortcutPreference(writer, value); break;
-        case "ChooseSidebarSpacing": writer.writeTag(72); writeChooseSidebarSpacing(writer, value); break;
-        case "ChooseSiteEngine": writer.writeTag(73); writeChooseSiteEngine(writer, value); break;
-        case "ChooseSpaceIconDisplay": writer.writeTag(74); writeChooseSpaceIconDisplay(writer, value); break;
-        case "ChooseSpaceIconSizing": writer.writeTag(75); writeChooseSpaceIconSizing(writer, value); break;
-        case "ChooseStartupBehavior": writer.writeTag(76); writeChooseStartupBehavior(writer, value); break;
-        case "ChooseSurfaceMaterial": writer.writeTag(77); writeChooseSurfaceMaterial(writer, value); break;
-        case "ChooseSurfaceTone": writer.writeTag(78); writeChooseSurfaceTone(writer, value); break;
-        case "ChooseTabBorders": writer.writeTag(79); writeChooseTabBorders(writer, value); break;
-        case "ChooseTabIcon": writer.writeTag(80); writeChooseTabIcon(writer, value); break;
-        case "ChooseTabStatusStyle": writer.writeTag(81); writeChooseTabStatusStyle(writer, value); break;
-        case "ClaimAgentTab": writer.writeTag(82); writeClaimAgentTab(writer, value); break;
-        case "CleanUpCurrentTabs": writer.writeTag(83); writeCleanUpCurrentTabs(writer, value); break;
-        case "ClearCurrentTabs": writer.writeTag(84); writeClearCurrentTabs(writer, value); break;
-        case "ClearHistory": writer.writeTag(85); writeClearHistory(writer, value); break;
-        case "ClearPageSiteData": writer.writeTag(86); writeClearPageSiteData(writer, value); break;
-        case "ClearPaletteChoices": writer.writeTag(87); writeClearPaletteChoices(writer, value); break;
-        case "ClearSpaceBrowsingData": writer.writeTag(88); writeClearSpaceBrowsingData(writer, value); break;
-        case "CloseBorrowedWindow": writer.writeTag(89); writeCloseBorrowedWindow(writer, value); break;
-        case "ClosePrivateWindowWorkspace": writer.writeTag(90); writeClosePrivateWindowWorkspace(writer, value); break;
-        case "CloseTab": writer.writeTag(91); writeCloseTab(writer, value); break;
-        case "CloseTabs": writer.writeTag(92); writeCloseTabs(writer, value); break;
-        case "CloseWindow": writer.writeTag(93); writeCloseWindow(writer, value); break;
-        case "CloseWorkspace": writer.writeTag(94); writeCloseWorkspace(writer, value); break;
-        case "CloudAccountChecked": writer.writeTag(95); writeCloudAccountChecked(writer, value); break;
-        case "CloudContentCompared": writer.writeTag(96); writeCloudContentCompared(writer, value); break;
-        case "CloudContentTaken": writer.writeTag(97); writeCloudContentTaken(writer, value); break;
-        case "CloudCopyApplied": writer.writeTag(98); writeCloudCopyApplied(writer, value); break;
-        case "CloudEntitlementChecked": writer.writeTag(99); writeCloudEntitlementChecked(writer, value); break;
-        case "CloudSeedReplaced": writer.writeTag(100); writeCloudSeedReplaced(writer, value); break;
-        case "CloudStepFailed": writer.writeTag(101); writeCloudStepFailed(writer, value); break;
-        case "CloudTransportPulled": writer.writeTag(102); writeCloudTransportPulled(writer, value); break;
-        case "CloudTransportReported": writer.writeTag(103); writeCloudTransportReported(writer, value); break;
-        case "CloudTransportStarted": writer.writeTag(104); writeCloudTransportStarted(writer, value); break;
-        case "CloudTransportSynced": writer.writeTag(105); writeCloudTransportSynced(writer, value); break;
-        case "CollapseAllFolders": writer.writeTag(106); writeCollapseAllFolders(writer, value); break;
-        case "CollapseFolder": writer.writeTag(107); writeCollapseFolder(writer, value); break;
-        case "CollapseSplit": writer.writeTag(108); writeCollapseSplit(writer, value); break;
-        case "CommitPalettePick": writer.writeTag(109); writeCommitPalettePick(writer, value); break;
-        case "CompleteOfferedWindow": writer.writeTag(110); writeCompleteOfferedWindow(writer, value); break;
-        case "ConfigureCloudSync": writer.writeTag(111); writeConfigureCloudSync(writer, value); break;
-        case "ContinueImport": writer.writeTag(112); writeContinueImport(writer, value); break;
-        case "CopySiteControlLink": writer.writeTag(113); writeCopySiteControlLink(writer, value); break;
-        case "CreateFolder": writer.writeTag(114); writeCreateFolder(writer, value); break;
-        case "CreateSpace": writer.writeTag(115); writeCreateSpace(writer, value); break;
-        case "CustomizeImportSpace": writer.writeTag(116); writeCustomizeImportSpace(writer, value); break;
-        case "CustomizeSetupSpace": writer.writeTag(117); writeCustomizeSetupSpace(writer, value); break;
-        case "DecideSitePermission": writer.writeTag(118); writeDecideSitePermission(writer, value); break;
-        case "DeleteBrowsingData": writer.writeTag(119); writeDeleteBrowsingData(writer, value); break;
-        case "DeleteFolder": writer.writeTag(120); writeDeleteFolder(writer, value); break;
-        case "DeleteFolderAndContents": writer.writeTag(121); writeDeleteFolderAndContents(writer, value); break;
-        case "DeleteProfileData": writer.writeTag(122); writeDeleteProfileData(writer, value); break;
-        case "DeleteSiteData": writer.writeTag(123); writeDeleteSiteData(writer, value); break;
-        case "DeleteTab": writer.writeTag(124); writeDeleteTab(writer, value); break;
-        case "DeleteTabs": writer.writeTag(125); writeDeleteTabs(writer, value); break;
-        case "DiscardStagedLink": writer.writeTag(126); writeDiscardStagedLink(writer, value); break;
-        case "DismissShownTab": writer.writeTag(127); writeDismissShownTab(writer, value); break;
-        case "DissolveSplit": writer.writeTag(128); writeDissolveSplit(writer, value); break;
-        case "DropAroundTab": writer.writeTag(129); writeDropAroundTab(writer, value); break;
-        case "DropIntoList": writer.writeTag(130); writeDropIntoList(writer, value); break;
-        case "DropIntoSplit": writer.writeTag(131); writeDropIntoSplit(writer, value); break;
-        case "DropOnSpace": writer.writeTag(132); writeDropOnSpace(writer, value); break;
-        case "DropTabInWindow": writer.writeTag(133); writeDropTabInWindow(writer, value); break;
-        case "DuplicateTab": writer.writeTag(134); writeDuplicateTab(writer, value); break;
-        case "DuplicateTabs": writer.writeTag(135); writeDuplicateTabs(writer, value); break;
-        case "EditEngineRule": writer.writeTag(136); writeEditEngineRule(writer, value); break;
-        case "EditLinkRoute": writer.writeTag(137); writeEditLinkRoute(writer, value); break;
-        case "EditSpaceLook": writer.writeTag(138); writeEditSpaceLook(writer, value); break;
-        case "EndAgentSession": writer.writeTag(139); writeEndAgentSession(writer, value); break;
-        case "ExpandSavedTabs": writer.writeTag(140); writeExpandSavedTabs(writer, value); break;
-        case "FailDownload": writer.writeTag(141); writeFailDownload(writer, value); break;
-        case "FailImport": writer.writeTag(142); writeFailImport(writer, value); break;
-        case "FileTabs": writer.writeTag(143); writeFileTabs(writer, value); break;
-        case "FilterDownloadFailed": writer.writeTag(144); writeFilterDownloadFailed(writer, value); break;
-        case "FilterDownloadFetched": writer.writeTag(145); writeFilterDownloadFetched(writer, value); break;
-        case "FilterDownloadNotModified": writer.writeTag(146); writeFilterDownloadNotModified(writer, value); break;
-        case "FilterDownloadTooLarge": writer.writeTag(147); writeFilterDownloadTooLarge(writer, value); break;
-        case "FinishCloudMerge": writer.writeTag(148); writeFinishCloudMerge(writer, value); break;
-        case "FinishDeletingSpace": writer.writeTag(149); writeFinishDeletingSpace(writer, value); break;
-        case "FinishDownload": writer.writeTag(150); writeFinishDownload(writer, value); break;
-        case "FinishImportCommit": writer.writeTag(151); writeFinishImportCommit(writer, value); break;
-        case "FinishReopeningPages": writer.writeTag(152); writeFinishReopeningPages(writer, value); break;
-        case "FinishSetup": writer.writeTag(153); writeFinishSetup(writer, value); break;
-        case "FinishUnlockingSpace": writer.writeTag(154); writeFinishUnlockingSpace(writer, value); break;
-        case "FocusPictureInPictureSource": writer.writeTag(155); writeFocusPictureInPictureSource(writer, value); break;
-        case "FolderTabs": writer.writeTag(156); writeFolderTabs(writer, value); break;
-        case "FolderTabsAround": writer.writeTag(157); writeFolderTabsAround(writer, value); break;
-        case "ForgetAgent": writer.writeTag(158); writeForgetAgent(writer, value); break;
-        case "ForgetCloudZone": writer.writeTag(159); writeForgetCloudZone(writer, value); break;
-        case "ForgetEngineRule": writer.writeTag(160); writeForgetEngineRule(writer, value); break;
-        case "ForgetPalettePick": writer.writeTag(161); writeForgetPalettePick(writer, value); break;
-        case "IdentifyAgent": writer.writeTag(162); writeIdentifyAgent(writer, value); break;
-        case "ImportAppPreferences": writer.writeTag(163); writeImportAppPreferences(writer, value); break;
-        case "ImportReviewedSpaces": writer.writeTag(164); writeImportReviewedSpaces(writer, value); break;
-        case "ImportSpaces": writer.writeTag(165); writeImportSpaces(writer, value); break;
-        case "IncludeImportExtension": writer.writeTag(166); writeIncludeImportExtension(writer, value); break;
-        case "IncludeImportPasswords": writer.writeTag(167); writeIncludeImportPasswords(writer, value); break;
-        case "IncludeImportSpace": writer.writeTag(168); writeIncludeImportSpace(writer, value); break;
-        case "IncludeImportTabs": writer.writeTag(169); writeIncludeImportTabs(writer, value); break;
-        case "InstallExtension": writer.writeTag(170); writeInstallExtension(writer, value); break;
-        case "JoinSpace": writer.writeTag(171); writeJoinSpace(writer, value); break;
-        case "JoinSplit": writer.writeTag(172); writeJoinSplit(writer, value); break;
-        case "KeepPageLoaded": writer.writeTag(173); writeKeepPageLoaded(writer, value); break;
-        case "KeepTabsLoaded": writer.writeTag(174); writeKeepTabsLoaded(writer, value); break;
-        case "LeavePageFailure": writer.writeTag(175); writeLeavePageFailure(writer, value); break;
-        case "LeaveSplit": writer.writeTag(176); writeLeaveSplit(writer, value); break;
-        case "LimitPaletteSource": writer.writeTag(177); writeLimitPaletteSource(writer, value); break;
-        case "ListExtensions": writer.writeTag(178); writeListExtensions(writer, value); break;
-        case "LoadAddress": writer.writeTag(179); writeLoadAddress(writer, value); break;
-        case "LockAllSpaces": writer.writeTag(180); writeLockAllSpaces(writer, value); break;
-        case "LockSpace": writer.writeTag(181); writeLockSpace(writer, value); break;
-        case "MergeCloudSnapshot": writer.writeTag(182); writeMergeCloudSnapshot(writer, value); break;
-        case "MergeSyncRecords": writer.writeTag(183); writeMergeSyncRecords(writer, value); break;
-        case "MoveFolder": writer.writeTag(184); writeMoveFolder(writer, value); break;
-        case "MoveFolderToSpace": writer.writeTag(185); writeMoveFolderToSpace(writer, value); break;
-        case "MoveLinkRoute": writer.writeTag(186); writeMoveLinkRoute(writer, value); break;
-        case "MovePage": writer.writeTag(187); writeMovePage(writer, value); break;
-        case "MovePaletteSection": writer.writeTag(188); writeMovePaletteSection(writer, value); break;
-        case "MovePinnedExtension": writer.writeTag(189); writeMovePinnedExtension(writer, value); break;
-        case "MoveSetupSpace": writer.writeTag(190); writeMoveSetupSpace(writer, value); break;
-        case "MoveSiteControlTopAction": writer.writeTag(191); writeMoveSiteControlTopAction(writer, value); break;
-        case "MoveSplitMember": writer.writeTag(192); writeMoveSplitMember(writer, value); break;
-        case "MoveTab": writer.writeTag(193); writeMoveTab(writer, value); break;
-        case "MoveTabToSpace": writer.writeTag(194); writeMoveTabToSpace(writer, value); break;
-        case "MoveTabToWindow": writer.writeTag(195); writeMoveTabToWindow(writer, value); break;
-        case "MoveTabsToSpace": writer.writeTag(196); writeMoveTabsToSpace(writer, value); break;
-        case "NameSplit": writer.writeTag(197); writeNameSplit(writer, value); break;
-        case "Navigate": writer.writeTag(198); writeNavigate(writer, value); break;
-        case "NavigateTab": writer.writeTag(199); writeNavigateTab(writer, value); break;
-        case "NoteAgentActivity": writer.writeTag(200); writeNoteAgentActivity(writer, value); break;
-        case "NoteLaunchRelease": writer.writeTag(201); writeNoteLaunchRelease(writer, value); break;
-        case "NotifyCloudLocalChanges": writer.writeTag(202); writeNotifyCloudLocalChanges(writer, value); break;
-        case "ObserveCloudAccountAvailability": writer.writeTag(203); writeObserveCloudAccountAvailability(writer, value); break;
-        case "ObserveCloudAccountChange": writer.writeTag(204); writeObserveCloudAccountChange(writer, value); break;
-        case "OfferImportSources": writer.writeTag(205); writeOfferImportSources(writer, value); break;
-        case "OpenAddress": writer.writeTag(206); writeOpenAddress(writer, value); break;
-        case "OpenBorrowedWindow": writer.writeTag(207); writeOpenBorrowedWindow(writer, value); break;
-        case "OpenCloudTransport": writer.writeTag(208); writeOpenCloudTransport(writer, value); break;
-        case "OpenDueReleaseNotes": writer.writeTag(209); writeOpenDueReleaseNotes(writer, value); break;
-        case "OpenLinkInSplit": writer.writeTag(210); writeOpenLinkInSplit(writer, value); break;
-        case "OpenPage": writer.writeTag(211); writeOpenPage(writer, value); break;
-        case "OpenPrivateWindowWorkspace": writer.writeTag(212); writeOpenPrivateWindowWorkspace(writer, value); break;
-        case "OpenQuickWindowPage": writer.writeTag(213); writeOpenQuickWindowPage(writer, value); break;
-        case "OpenSetup": writer.writeTag(214); writeOpenSetup(writer, value); break;
-        case "OpenSupportLink": writer.writeTag(215); writeOpenSupportLink(writer, value); break;
-        case "OpenTab": writer.writeTag(216); writeOpenTab(writer, value); break;
-        case "OpenWindow": writer.writeTag(217); writeOpenWindow(writer, value); break;
-        case "OpenWorkspace": writer.writeTag(218); writeOpenWorkspace(writer, value); break;
-        case "OverwriteCloud": writer.writeTag(219); writeOverwriteCloud(writer, value); break;
-        case "PauseDownload": writer.writeTag(220); writePauseDownload(writer, value); break;
-        case "PerformCommand": writer.writeTag(221); writePerformCommand(writer, value); break;
-        case "PerformPracticeAction": writer.writeTag(222); writePerformPracticeAction(writer, value); break;
-        case "PerformSiteControlAction": writer.writeTag(223); writePerformSiteControlAction(writer, value); break;
-        case "PlaceImportTab": writer.writeTag(224); writePlaceImportTab(writer, value); break;
-        case "PlaceSidebarLift": writer.writeTag(225); writePlaceSidebarLift(writer, value); break;
-        case "PlaceSiteControlTopAction": writer.writeTag(226); writePlaceSiteControlTopAction(writer, value); break;
-        case "PrepareToClosePages": writer.writeTag(227); writePrepareToClosePages(writer, value); break;
-        case "PrepareToCloseWindows": writer.writeTag(228); writePrepareToCloseWindows(writer, value); break;
-        case "PrepareToQuit": writer.writeTag(229); writePrepareToQuit(writer, value); break;
-        case "PromoteTransientPage": writer.writeTag(230); writePromoteTransientPage(writer, value); break;
-        case "PutAwayTabs": writer.writeTag(231); writePutAwayTabs(writer, value); break;
-        case "ReadWebsiteData": writer.writeTag(232); writeReadWebsiteData(writer, value); break;
-        case "ReassignShortcut": writer.writeTag(233); writeReassignShortcut(writer, value); break;
-        case "RecordCloudFields": writer.writeTag(234); writeRecordCloudFields(writer, value); break;
-        case "RecordDownloadTransfer": writer.writeTag(235); writeRecordDownloadTransfer(writer, value); break;
-        case "RefreshFilterLists": writer.writeTag(236); writeRefreshFilterLists(writer, value); break;
-        case "RehostPage": writer.writeTag(237); writeRehostPage(writer, value); break;
-        case "ReleasePage": writer.writeTag(238); writeReleasePage(writer, value); break;
-        case "ReleaseQuickWindowPage": writer.writeTag(239); writeReleaseQuickWindowPage(writer, value); break;
-        case "RememberPalettePick": writer.writeTag(240); writeRememberPalettePick(writer, value); break;
-        case "RememberQuickWindowSpace": writer.writeTag(241); writeRememberQuickWindowSpace(writer, value); break;
-        case "RememberWindowsForLaunch": writer.writeTag(242); writeRememberWindowsForLaunch(writer, value); break;
-        case "RemoveCustomFilterList": writer.writeTag(243); writeRemoveCustomFilterList(writer, value); break;
-        case "RemoveDownload": writer.writeTag(244); writeRemoveDownload(writer, value); break;
-        case "RemoveHistoryAddress": writer.writeTag(245); writeRemoveHistoryAddress(writer, value); break;
-        case "RemoveLinkRoute": writer.writeTag(246); writeRemoveLinkRoute(writer, value); break;
-        case "RemoveProfileDownloads": writer.writeTag(247); writeRemoveProfileDownloads(writer, value); break;
-        case "RemoveSearchProvider": writer.writeTag(248); writeRemoveSearchProvider(writer, value); break;
-        case "RemoveSetupSpace": writer.writeTag(249); writeRemoveSetupSpace(writer, value); break;
-        case "RemoveSiteControlTopAction": writer.writeTag(250); writeRemoveSiteControlTopAction(writer, value); break;
-        case "RenameFolder": writer.writeTag(251); writeRenameFolder(writer, value); break;
-        case "RenameTab": writer.writeTag(252); writeRenameTab(writer, value); break;
-        case "ReopenClosedTab": writer.writeTag(253); writeReopenClosedTab(writer, value); break;
-        case "ReorderSpaces": writer.writeTag(254); writeReorderSpaces(writer, value); break;
-        case "ReplaceSavedAddress": writer.writeTag(255); writeReplaceSavedAddress(writer, value); break;
-        case "ReplaceSeedWithCloudRecords": writer.writeTag(256); writeReplaceSeedWithCloudRecords(writer, value); break;
-        case "ReplaceWithCloudRecords": writer.writeTag(257); writeReplaceWithCloudRecords(writer, value); break;
-        case "ReportMemoryPressure": writer.writeTag(258); writeReportMemoryPressure(writer, value); break;
-        case "RequestCloudPull": writer.writeTag(259); writeRequestCloudPull(writer, value); break;
-        case "RequestCloudSync": writer.writeTag(260); writeRequestCloudSync(writer, value); break;
-        case "ResetCloudTransport": writer.writeTag(261); writeResetCloudTransport(writer, value); break;
-        case "ResetDeviceAppearance": writer.writeTag(262); writeResetDeviceAppearance(writer, value); break;
-        case "ResetLookAndFeelGroup": writer.writeTag(263); writeResetLookAndFeelGroup(writer, value); break;
-        case "ResetPrivateBrowsing": writer.writeTag(264); writeResetPrivateBrowsing(writer, value); break;
-        case "ResetSearchProviders": writer.writeTag(265); writeResetSearchProviders(writer, value); break;
-        case "ResetShortcut": writer.writeTag(266); writeResetShortcut(writer, value); break;
-        case "ResetShortcuts": writer.writeTag(267); writeResetShortcuts(writer, value); break;
-        case "ResetSiteControlTopActions": writer.writeTag(268); writeResetSiteControlTopActions(writer, value); break;
-        case "ResetSitePermission": writer.writeTag(269); writeResetSitePermission(writer, value); break;
-        case "ResetSpacePermissions": writer.writeTag(270); writeResetSpacePermissions(writer, value); break;
-        case "ResizeSplitColumns": writer.writeTag(271); writeResizeSplitColumns(writer, value); break;
-        case "RestartCloudSyncAfterAccountChange": writer.writeTag(272); writeRestartCloudSyncAfterAccountChange(writer, value); break;
-        case "RestartDownload": writer.writeTag(273); writeRestartDownload(writer, value); break;
-        case "RestoreArchivedTab": writer.writeTag(274); writeRestoreArchivedTab(writer, value); break;
-        case "RestoreClearedTabs": writer.writeTag(275); writeRestoreClearedTabs(writer, value); break;
-        case "RestorePaletteSectionOrder": writer.writeTag(276); writeRestorePaletteSectionOrder(writer, value); break;
-        case "RestoreSearchCatalog": writer.writeTag(277); writeRestoreSearchCatalog(writer, value); break;
-        case "RestoreSpaceIconDisplay": writer.writeTag(278); writeRestoreSpaceIconDisplay(writer, value); break;
-        case "RestoreTabHistory": writer.writeTag(279); writeRestoreTabHistory(writer, value); break;
-        case "RestoreTabPage": writer.writeTag(280); writeRestoreTabPage(writer, value); break;
-        case "ResumeDownload": writer.writeTag(281); writeResumeDownload(writer, value); break;
-        case "RetryCloudSync": writer.writeTag(282); writeRetryCloudSync(writer, value); break;
-        case "RetryPageCreation": writer.writeTag(283); writeRetryPageCreation(writer, value); break;
-        case "ReturnToSavedAddress": writer.writeTag(284); writeReturnToSavedAddress(writer, value); break;
-        case "ReviewImport": writer.writeTag(285); writeReviewImport(writer, value); break;
-        case "SaveCloudEngineState": writer.writeTag(286); writeSaveCloudEngineState(writer, value); break;
-        case "SaveSearchProvider": writer.writeTag(287); writeSaveSearchProvider(writer, value); break;
-        case "SelectDefaultEngine": writer.writeTag(288); writeSelectDefaultEngine(writer, value); break;
-        case "SeparateImportSpace": writer.writeTag(289); writeSeparateImportSpace(writer, value); break;
-        case "SeparateSpace": writer.writeTag(290); writeSeparateSpace(writer, value); break;
-        case "SeparateSplits": writer.writeTag(291); writeSeparateSplits(writer, value); break;
-        case "SetAgentScripts": writer.writeTag(292); writeSetAgentScripts(writer, value); break;
-        case "SetAgents": writer.writeTag(293); writeSetAgents(writer, value); break;
-        case "SetAppPreferenceSwitch": writer.writeTag(294); writeSetAppPreferenceSwitch(writer, value); break;
-        case "SetAppPreferences": writer.writeTag(295); writeSetAppPreferences(writer, value); break;
-        case "SetAppearanceAccent": writer.writeTag(296); writeSetAppearanceAccent(writer, value); break;
-        case "SetAppearanceColor": writer.writeTag(297); writeSetAppearanceColor(writer, value); break;
-        case "SetAppearanceNumber": writer.writeTag(298); writeSetAppearanceNumber(writer, value); break;
-        case "SetAppearanceSwitch": writer.writeTag(299); writeSetAppearanceSwitch(writer, value); break;
-        case "SetBackgroundPageActivity": writer.writeTag(300); writeSetBackgroundPageActivity(writer, value); break;
-        case "SetBrowsingPreferences": writer.writeTag(301); writeSetBrowsingPreferences(writer, value); break;
-        case "SetCloudSyncEnabled": writer.writeTag(302); writeSetCloudSyncEnabled(writer, value); break;
-        case "SetContentBlockingLevel": writer.writeTag(303); writeSetContentBlockingLevel(writer, value); break;
-        case "SetCredentialPreferences": writer.writeTag(304); writeSetCredentialPreferences(writer, value); break;
-        case "SetCustomFilterList": writer.writeTag(305); writeSetCustomFilterList(writer, value); break;
-        case "SetCustomFilters": writer.writeTag(306); writeSetCustomFilters(writer, value); break;
-        case "SetDefaultPageZoom": writer.writeTag(307); writeSetDefaultPageZoom(writer, value); break;
-        case "SetDefaultSearch": writer.writeTag(308); writeSetDefaultSearch(writer, value); break;
-        case "SetDefaultSpace": writer.writeTag(309); writeSetDefaultSpace(writer, value); break;
-        case "SetDownloadDestination": writer.writeTag(310); writeSetDownloadDestination(writer, value); break;
-        case "SetFilterList": writer.writeTag(311); writeSetFilterList(writer, value); break;
-        case "SetFolderColor": writer.writeTag(312); writeSetFolderColor(writer, value); break;
-        case "SetFolderGroup": writer.writeTag(313); writeSetFolderGroup(writer, value); break;
-        case "SetFolderSymbol": writer.writeTag(314); writeSetFolderSymbol(writer, value); break;
-        case "SetHighFrameRate": writer.writeTag(315); writeSetHighFrameRate(writer, value); break;
-        case "SetLinkBehavior": writer.writeTag(316); writeSetLinkBehavior(writer, value); break;
-        case "SetPageBlocking": writer.writeTag(317); writeSetPageBlocking(writer, value); break;
-        case "SetPaletteSourceOffered": writer.writeTag(318); writeSetPaletteSourceOffered(writer, value); break;
-        case "SetPrivateSearch": writer.writeTag(319); writeSetPrivateSearch(writer, value); break;
-        case "SetSearchOption": writer.writeTag(320); writeSetSearchOption(writer, value); break;
-        case "SetSearchProviderEnabled": writer.writeTag(321); writeSetSearchProviderEnabled(writer, value); break;
-        case "SetSearchShortcuts": writer.writeTag(322); writeSetSearchShortcuts(writer, value); break;
-        case "SetSearchSuggestions": writer.writeTag(323); writeSetSearchSuggestions(writer, value); break;
-        case "SetSeparatePinnedTabs": writer.writeTag(324); writeSetSeparatePinnedTabs(writer, value); break;
-        case "SetSettingsNumber": writer.writeTag(325); writeSetSettingsNumber(writer, value); break;
-        case "SetSiteContentBlocking": writer.writeTag(326); writeSetSiteContentBlocking(writer, value); break;
-        case "SetSiteZoom": writer.writeTag(327); writeSetSiteZoom(writer, value); break;
-        case "SetSpaceAccess": writer.writeTag(328); writeSetSpaceAccess(writer, value); break;
-        case "SetSpaceBranding": writer.writeTag(329); writeSetSpaceBranding(writer, value); break;
-        case "SetSpaceDownloadFolder": writer.writeTag(330); writeSetSpaceDownloadFolder(writer, value); break;
-        case "SetSpaceDownloads": writer.writeTag(331); writeSetSpaceDownloads(writer, value); break;
-        case "SetSpaceIdentity": writer.writeTag(332); writeSetSpaceIdentity(writer, value); break;
-        case "SetSpaceRecordRetention": writer.writeTag(333); writeSetSpaceRecordRetention(writer, value); break;
-        case "SetSpaceSearch": writer.writeTag(334); writeSetSpaceSearch(writer, value); break;
-        case "SetSplitIcon": writer.writeTag(335); writeSetSplitIcon(writer, value); break;
-        case "SetTranslationRule": writer.writeTag(336); writeSetTranslationRule(writer, value); break;
-        case "SettleCloudOverwrite": writer.writeTag(337); writeSettleCloudOverwrite(writer, value); break;
-        case "ShowAdjacentSpace": writer.writeTag(338); writeShowAdjacentSpace(writer, value); break;
-        case "ShowAdjacentTab": writer.writeTag(339); writeShowAdjacentTab(writer, value); break;
-        case "ShowHistoryEntry": writer.writeTag(340); writeShowHistoryEntry(writer, value); break;
-        case "ShowImportSpace": writer.writeTag(341); writeShowImportSpace(writer, value); break;
-        case "ShowLeastRecentTab": writer.writeTag(342); writeShowLeastRecentTab(writer, value); break;
-        case "ShowMostRecentTab": writer.writeTag(343); writeShowMostRecentTab(writer, value); break;
-        case "ShowSamplePeek": writer.writeTag(344); writeShowSamplePeek(writer, value); break;
-        case "ShowSetupPlace": writer.writeTag(345); writeShowSetupPlace(writer, value); break;
-        case "ShowSpace": writer.writeTag(346); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(347); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(348); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(349); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(350); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(351); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(352); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(353); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(354); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(355); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(356); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(357); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(358); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(359); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(360); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(361); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(362); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(363); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(364); writeUnblockElements(writer, value); break;
+        case "AcknowledgeDownload": writer.writeTag(1); writeAcknowledgeDownload(writer, value); break;
+        case "AcknowledgeDownloads": writer.writeTag(2); writeAcknowledgeDownloads(writer, value); break;
+        case "AcknowledgeUploads": writer.writeTag(3); writeAcknowledgeUploads(writer, value); break;
+        case "AddCustomFilterList": writer.writeTag(4); writeAddCustomFilterList(writer, value); break;
+        case "AddLinkRoute": writer.writeTag(5); writeAddLinkRoute(writer, value); break;
+        case "AddSetupSpace": writer.writeTag(6); writeAddSetupSpace(writer, value); break;
+        case "AddSubSpace": writer.writeTag(7); writeAddSubSpace(writer, value); break;
+        case "AdoptDeviceAppearance": writer.writeTag(8); writeAdoptDeviceAppearance(writer, value); break;
+        case "AdoptDevicePreferences": writer.writeTag(9); writeAdoptDevicePreferences(writer, value); break;
+        case "AdoptLegacySession": writer.writeTag(10); writeAdoptLegacySession(writer, value); break;
+        case "AdoptLinkPreferences": writer.writeTag(11); writeAdoptLinkPreferences(writer, value); break;
+        case "AdoptOpenWindows": writer.writeTag(12); writeAdoptOpenWindows(writer, value); break;
+        case "AdoptSetupCompletion": writer.writeTag(13); writeAdoptSetupCompletion(writer, value); break;
+        case "AdoptSetupDraft": writer.writeTag(14); writeAdoptSetupDraft(writer, value); break;
+        case "AdoptShiftedDigitShortcuts": writer.writeTag(15); writeAdoptShiftedDigitShortcuts(writer, value); break;
+        case "AdoptShortcuts": writer.writeTag(16); writeAdoptShortcuts(writer, value); break;
+        case "AdoptSitePermissions": writer.writeTag(17); writeAdoptSitePermissions(writer, value); break;
+        case "AdoptWindowRecords": writer.writeTag(18); writeAdoptWindowRecords(writer, value); break;
+        case "AllowAgentSpace": writer.writeTag(19); writeAllowAgentSpace(writer, value); break;
+        case "AllowAgentWindows": writer.writeTag(20); writeAllowAgentWindows(writer, value); break;
+        case "AllowPagePopups": writer.writeTag(21); writeAllowPagePopups(writer, value); break;
+        case "AnswerAuthentication": writer.writeTag(22); writeAnswerAuthentication(writer, value); break;
+        case "AnswerDownloadApproval": writer.writeTag(23); writeAnswerDownloadApproval(writer, value); break;
+        case "AnswerDownloadDestination": writer.writeTag(24); writeAnswerDownloadDestination(writer, value); break;
+        case "AnswerExtensionInstall": writer.writeTag(25); writeAnswerExtensionInstall(writer, value); break;
+        case "AnswerPermission": writer.writeTag(26); writeAnswerPermission(writer, value); break;
+        case "AnswerQuitWithDownloads": writer.writeTag(27); writeAnswerQuitWithDownloads(writer, value); break;
+        case "AnswerScriptDialog": writer.writeTag(28); writeAnswerScriptDialog(writer, value); break;
+        case "AnswerWindowPrompt": writer.writeTag(29); writeAnswerWindowPrompt(writer, value); break;
+        case "ApplyManualSetup": writer.writeTag(30); writeApplyManualSetup(writer, value); break;
+        case "ApproveAgent": writer.writeTag(31); writeApproveAgent(writer, value); break;
+        case "ArchiveTransientPage": writer.writeTag(32); writeArchiveTransientPage(writer, value); break;
+        case "AssessDownloadRisk": writer.writeTag(33); writeAssessDownloadRisk(writer, value); break;
+        case "AssignOfferedWindow": writer.writeTag(34); writeAssignOfferedWindow(writer, value); break;
+        case "AssignShortcut": writer.writeTag(35); writeAssignShortcut(writer, value); break;
+        case "BeginAgentSession": writer.writeTag(36); writeBeginAgentSession(writer, value); break;
+        case "BeginCloudMerge": writer.writeTag(37); writeBeginCloudMerge(writer, value); break;
+        case "BeginDeletingSpace": writer.writeTag(38); writeBeginDeletingSpace(writer, value); break;
+        case "BeginDeletingSpaceGroup": writer.writeTag(39); writeBeginDeletingSpaceGroup(writer, value); break;
+        case "BeginDownload": writer.writeTag(40); writeBeginDownload(writer, value); break;
+        case "BeginExtensionReview": writer.writeTag(41); writeBeginExtensionReview(writer, value); break;
+        case "BeginImportCommit": writer.writeTag(42); writeBeginImportCommit(writer, value); break;
+        case "BeginReopeningPages": writer.writeTag(43); writeBeginReopeningPages(writer, value); break;
+        case "BeginUnlockingSpace": writer.writeTag(44); writeBeginUnlockingSpace(writer, value); break;
+        case "BlockElement": writer.writeTag(45); writeBlockElement(writer, value); break;
+        case "BorrowSpace": writer.writeTag(46); writeBorrowSpace(writer, value); break;
+        case "CancelDownload": writer.writeTag(47); writeCancelDownload(writer, value); break;
+        case "CancelExtensionInstall": writer.writeTag(48); writeCancelExtensionInstall(writer, value); break;
+        case "CancelExtensionReview": writer.writeTag(49); writeCancelExtensionReview(writer, value); break;
+        case "CancelImportRead": writer.writeTag(50); writeCancelImportRead(writer, value); break;
+        case "CancelQuitPreparation": writer.writeTag(51); writeCancelQuitPreparation(writer, value); break;
+        case "ChangeExtension": writer.writeTag(52); writeChangeExtension(writer, value); break;
+        case "ChooseAddressBarPlacement": writer.writeTag(53); writeChooseAddressBarPlacement(writer, value); break;
+        case "ChooseAddressDisplay": writer.writeTag(54); writeChooseAddressDisplay(writer, value); break;
+        case "ChooseAppearanceMode": writer.writeTag(55); writeChooseAppearanceMode(writer, value); break;
+        case "ChooseCloudCopy": writer.writeTag(56); writeChooseCloudCopy(writer, value); break;
+        case "ChooseCornerRadius": writer.writeTag(57); writeChooseCornerRadius(writer, value); break;
+        case "ChooseDefaultSearch": writer.writeTag(58); writeChooseDefaultSearch(writer, value); break;
+        case "ChooseExternalLinkDestination": writer.writeTag(59); writeChooseExternalLinkDestination(writer, value); break;
+        case "ChooseImportDestination": writer.writeTag(60); writeChooseImportDestination(writer, value); break;
+        case "ChooseLibraryLayout": writer.writeTag(61); writeChooseLibraryLayout(writer, value); break;
+        case "ChooseMenuEntry": writer.writeTag(62); writeChooseMenuEntry(writer, value); break;
+        case "ChooseNewTabPosition": writer.writeTag(63); writeChooseNewTabPosition(writer, value); break;
+        case "ChoosePaletteLayout": writer.writeTag(64); writeChoosePaletteLayout(writer, value); break;
+        case "ChoosePeekModifier": writer.writeTag(65); writeChoosePeekModifier(writer, value); break;
+        case "ChoosePinLayout": writer.writeTag(66); writeChoosePinLayout(writer, value); break;
+        case "ChoosePinnedTabClose": writer.writeTag(67); writeChoosePinnedTabClose(writer, value); break;
+        case "ChoosePrivateSearch": writer.writeTag(68); writeChoosePrivateSearch(writer, value); break;
+        case "ChooseProviderSpaceTrigger": writer.writeTag(69); writeChooseProviderSpaceTrigger(writer, value); break;
+        case "ChooseQuickWindowArchivePolicy": writer.writeTag(70); writeChooseQuickWindowArchivePolicy(writer, value); break;
+        case "ChooseSavedTabClose": writer.writeTag(71); writeChooseSavedTabClose(writer, value); break;
+        case "ChooseSelectedTabStyle": writer.writeTag(72); writeChooseSelectedTabStyle(writer, value); break;
+        case "ChooseShortcutPreference": writer.writeTag(73); writeChooseShortcutPreference(writer, value); break;
+        case "ChooseSidebarSpacing": writer.writeTag(74); writeChooseSidebarSpacing(writer, value); break;
+        case "ChooseSiteEngine": writer.writeTag(75); writeChooseSiteEngine(writer, value); break;
+        case "ChooseSpaceIconDisplay": writer.writeTag(76); writeChooseSpaceIconDisplay(writer, value); break;
+        case "ChooseSpaceIconSizing": writer.writeTag(77); writeChooseSpaceIconSizing(writer, value); break;
+        case "ChooseStartupBehavior": writer.writeTag(78); writeChooseStartupBehavior(writer, value); break;
+        case "ChooseSurfaceMaterial": writer.writeTag(79); writeChooseSurfaceMaterial(writer, value); break;
+        case "ChooseSurfaceTone": writer.writeTag(80); writeChooseSurfaceTone(writer, value); break;
+        case "ChooseTabBorders": writer.writeTag(81); writeChooseTabBorders(writer, value); break;
+        case "ChooseTabIcon": writer.writeTag(82); writeChooseTabIcon(writer, value); break;
+        case "ChooseTabStatusStyle": writer.writeTag(83); writeChooseTabStatusStyle(writer, value); break;
+        case "ClaimAgentTab": writer.writeTag(84); writeClaimAgentTab(writer, value); break;
+        case "CleanUpCurrentTabs": writer.writeTag(85); writeCleanUpCurrentTabs(writer, value); break;
+        case "ClearCurrentTabs": writer.writeTag(86); writeClearCurrentTabs(writer, value); break;
+        case "ClearHistory": writer.writeTag(87); writeClearHistory(writer, value); break;
+        case "ClearPageSiteData": writer.writeTag(88); writeClearPageSiteData(writer, value); break;
+        case "ClearPaletteChoices": writer.writeTag(89); writeClearPaletteChoices(writer, value); break;
+        case "ClearSpaceBrowsingData": writer.writeTag(90); writeClearSpaceBrowsingData(writer, value); break;
+        case "CloseBorrowedWindow": writer.writeTag(91); writeCloseBorrowedWindow(writer, value); break;
+        case "ClosePrivateWindowWorkspace": writer.writeTag(92); writeClosePrivateWindowWorkspace(writer, value); break;
+        case "CloseTab": writer.writeTag(93); writeCloseTab(writer, value); break;
+        case "CloseTabs": writer.writeTag(94); writeCloseTabs(writer, value); break;
+        case "CloseWindow": writer.writeTag(95); writeCloseWindow(writer, value); break;
+        case "CloseWorkspace": writer.writeTag(96); writeCloseWorkspace(writer, value); break;
+        case "CloudAccountChecked": writer.writeTag(97); writeCloudAccountChecked(writer, value); break;
+        case "CloudContentCompared": writer.writeTag(98); writeCloudContentCompared(writer, value); break;
+        case "CloudContentTaken": writer.writeTag(99); writeCloudContentTaken(writer, value); break;
+        case "CloudCopyApplied": writer.writeTag(100); writeCloudCopyApplied(writer, value); break;
+        case "CloudEntitlementChecked": writer.writeTag(101); writeCloudEntitlementChecked(writer, value); break;
+        case "CloudSeedReplaced": writer.writeTag(102); writeCloudSeedReplaced(writer, value); break;
+        case "CloudStepFailed": writer.writeTag(103); writeCloudStepFailed(writer, value); break;
+        case "CloudTransportPulled": writer.writeTag(104); writeCloudTransportPulled(writer, value); break;
+        case "CloudTransportReported": writer.writeTag(105); writeCloudTransportReported(writer, value); break;
+        case "CloudTransportStarted": writer.writeTag(106); writeCloudTransportStarted(writer, value); break;
+        case "CloudTransportSynced": writer.writeTag(107); writeCloudTransportSynced(writer, value); break;
+        case "CollapseAllFolders": writer.writeTag(108); writeCollapseAllFolders(writer, value); break;
+        case "CollapseFolder": writer.writeTag(109); writeCollapseFolder(writer, value); break;
+        case "CollapseSplit": writer.writeTag(110); writeCollapseSplit(writer, value); break;
+        case "CommitPalettePick": writer.writeTag(111); writeCommitPalettePick(writer, value); break;
+        case "CompleteOfferedWindow": writer.writeTag(112); writeCompleteOfferedWindow(writer, value); break;
+        case "ConfigureCloudSync": writer.writeTag(113); writeConfigureCloudSync(writer, value); break;
+        case "ContinueImport": writer.writeTag(114); writeContinueImport(writer, value); break;
+        case "CopySiteControlLink": writer.writeTag(115); writeCopySiteControlLink(writer, value); break;
+        case "CreateFolder": writer.writeTag(116); writeCreateFolder(writer, value); break;
+        case "CreateSpace": writer.writeTag(117); writeCreateSpace(writer, value); break;
+        case "CustomizeImportSpace": writer.writeTag(118); writeCustomizeImportSpace(writer, value); break;
+        case "CustomizeSetupSpace": writer.writeTag(119); writeCustomizeSetupSpace(writer, value); break;
+        case "DecideSitePermission": writer.writeTag(120); writeDecideSitePermission(writer, value); break;
+        case "DeleteBrowsingData": writer.writeTag(121); writeDeleteBrowsingData(writer, value); break;
+        case "DeleteFolder": writer.writeTag(122); writeDeleteFolder(writer, value); break;
+        case "DeleteFolderAndContents": writer.writeTag(123); writeDeleteFolderAndContents(writer, value); break;
+        case "DeleteProfileData": writer.writeTag(124); writeDeleteProfileData(writer, value); break;
+        case "DeleteSiteData": writer.writeTag(125); writeDeleteSiteData(writer, value); break;
+        case "DeleteTab": writer.writeTag(126); writeDeleteTab(writer, value); break;
+        case "DeleteTabs": writer.writeTag(127); writeDeleteTabs(writer, value); break;
+        case "DiscardStagedLink": writer.writeTag(128); writeDiscardStagedLink(writer, value); break;
+        case "DismissShownTab": writer.writeTag(129); writeDismissShownTab(writer, value); break;
+        case "DissolveSplit": writer.writeTag(130); writeDissolveSplit(writer, value); break;
+        case "DropAroundTab": writer.writeTag(131); writeDropAroundTab(writer, value); break;
+        case "DropIntoList": writer.writeTag(132); writeDropIntoList(writer, value); break;
+        case "DropIntoSpaceList": writer.writeTag(133); writeDropIntoSpaceList(writer, value); break;
+        case "DropIntoSplit": writer.writeTag(134); writeDropIntoSplit(writer, value); break;
+        case "DropOnSpace": writer.writeTag(135); writeDropOnSpace(writer, value); break;
+        case "DropTabInWindow": writer.writeTag(136); writeDropTabInWindow(writer, value); break;
+        case "DuplicateTab": writer.writeTag(137); writeDuplicateTab(writer, value); break;
+        case "DuplicateTabs": writer.writeTag(138); writeDuplicateTabs(writer, value); break;
+        case "EditEngineRule": writer.writeTag(139); writeEditEngineRule(writer, value); break;
+        case "EditLinkRoute": writer.writeTag(140); writeEditLinkRoute(writer, value); break;
+        case "EditSpaceLook": writer.writeTag(141); writeEditSpaceLook(writer, value); break;
+        case "EndAgentSession": writer.writeTag(142); writeEndAgentSession(writer, value); break;
+        case "ExpandSavedTabs": writer.writeTag(143); writeExpandSavedTabs(writer, value); break;
+        case "FailDownload": writer.writeTag(144); writeFailDownload(writer, value); break;
+        case "FailImport": writer.writeTag(145); writeFailImport(writer, value); break;
+        case "FileTabs": writer.writeTag(146); writeFileTabs(writer, value); break;
+        case "FileTabsInSpace": writer.writeTag(147); writeFileTabsInSpace(writer, value); break;
+        case "FilterDownloadFailed": writer.writeTag(148); writeFilterDownloadFailed(writer, value); break;
+        case "FilterDownloadFetched": writer.writeTag(149); writeFilterDownloadFetched(writer, value); break;
+        case "FilterDownloadNotModified": writer.writeTag(150); writeFilterDownloadNotModified(writer, value); break;
+        case "FilterDownloadTooLarge": writer.writeTag(151); writeFilterDownloadTooLarge(writer, value); break;
+        case "FinishCloudMerge": writer.writeTag(152); writeFinishCloudMerge(writer, value); break;
+        case "FinishDeletingSpace": writer.writeTag(153); writeFinishDeletingSpace(writer, value); break;
+        case "FinishDownload": writer.writeTag(154); writeFinishDownload(writer, value); break;
+        case "FinishImportCommit": writer.writeTag(155); writeFinishImportCommit(writer, value); break;
+        case "FinishReopeningPages": writer.writeTag(156); writeFinishReopeningPages(writer, value); break;
+        case "FinishSetup": writer.writeTag(157); writeFinishSetup(writer, value); break;
+        case "FinishUnlockingSpace": writer.writeTag(158); writeFinishUnlockingSpace(writer, value); break;
+        case "FocusPictureInPictureSource": writer.writeTag(159); writeFocusPictureInPictureSource(writer, value); break;
+        case "FolderTabs": writer.writeTag(160); writeFolderTabs(writer, value); break;
+        case "FolderTabsAround": writer.writeTag(161); writeFolderTabsAround(writer, value); break;
+        case "ForgetAgent": writer.writeTag(162); writeForgetAgent(writer, value); break;
+        case "ForgetCloudZone": writer.writeTag(163); writeForgetCloudZone(writer, value); break;
+        case "ForgetEngineRule": writer.writeTag(164); writeForgetEngineRule(writer, value); break;
+        case "ForgetPalettePick": writer.writeTag(165); writeForgetPalettePick(writer, value); break;
+        case "IdentifyAgent": writer.writeTag(166); writeIdentifyAgent(writer, value); break;
+        case "ImportAppPreferences": writer.writeTag(167); writeImportAppPreferences(writer, value); break;
+        case "ImportReviewedSpaces": writer.writeTag(168); writeImportReviewedSpaces(writer, value); break;
+        case "ImportSpaces": writer.writeTag(169); writeImportSpaces(writer, value); break;
+        case "IncludeImportExtension": writer.writeTag(170); writeIncludeImportExtension(writer, value); break;
+        case "IncludeImportPasswords": writer.writeTag(171); writeIncludeImportPasswords(writer, value); break;
+        case "IncludeImportSpace": writer.writeTag(172); writeIncludeImportSpace(writer, value); break;
+        case "IncludeImportTabs": writer.writeTag(173); writeIncludeImportTabs(writer, value); break;
+        case "InstallExtension": writer.writeTag(174); writeInstallExtension(writer, value); break;
+        case "JoinSpace": writer.writeTag(175); writeJoinSpace(writer, value); break;
+        case "JoinSplit": writer.writeTag(176); writeJoinSplit(writer, value); break;
+        case "KeepPageLoaded": writer.writeTag(177); writeKeepPageLoaded(writer, value); break;
+        case "KeepTabsLoaded": writer.writeTag(178); writeKeepTabsLoaded(writer, value); break;
+        case "LeavePageFailure": writer.writeTag(179); writeLeavePageFailure(writer, value); break;
+        case "LeaveSplit": writer.writeTag(180); writeLeaveSplit(writer, value); break;
+        case "LimitPaletteSource": writer.writeTag(181); writeLimitPaletteSource(writer, value); break;
+        case "ListExtensions": writer.writeTag(182); writeListExtensions(writer, value); break;
+        case "LoadAddress": writer.writeTag(183); writeLoadAddress(writer, value); break;
+        case "LockAllSpaces": writer.writeTag(184); writeLockAllSpaces(writer, value); break;
+        case "LockSpace": writer.writeTag(185); writeLockSpace(writer, value); break;
+        case "MergeCloudSnapshot": writer.writeTag(186); writeMergeCloudSnapshot(writer, value); break;
+        case "MergeSyncRecords": writer.writeTag(187); writeMergeSyncRecords(writer, value); break;
+        case "MoveFolder": writer.writeTag(188); writeMoveFolder(writer, value); break;
+        case "MoveFolderToSpace": writer.writeTag(189); writeMoveFolderToSpace(writer, value); break;
+        case "MoveLinkRoute": writer.writeTag(190); writeMoveLinkRoute(writer, value); break;
+        case "MovePage": writer.writeTag(191); writeMovePage(writer, value); break;
+        case "MovePaletteSection": writer.writeTag(192); writeMovePaletteSection(writer, value); break;
+        case "MovePinnedExtension": writer.writeTag(193); writeMovePinnedExtension(writer, value); break;
+        case "MoveSetupSpace": writer.writeTag(194); writeMoveSetupSpace(writer, value); break;
+        case "MoveSiteControlTopAction": writer.writeTag(195); writeMoveSiteControlTopAction(writer, value); break;
+        case "MoveSplitMember": writer.writeTag(196); writeMoveSplitMember(writer, value); break;
+        case "MoveTab": writer.writeTag(197); writeMoveTab(writer, value); break;
+        case "MoveTabToSpace": writer.writeTag(198); writeMoveTabToSpace(writer, value); break;
+        case "MoveTabToWindow": writer.writeTag(199); writeMoveTabToWindow(writer, value); break;
+        case "MoveTabsToSpace": writer.writeTag(200); writeMoveTabsToSpace(writer, value); break;
+        case "NameSplit": writer.writeTag(201); writeNameSplit(writer, value); break;
+        case "Navigate": writer.writeTag(202); writeNavigate(writer, value); break;
+        case "NavigateTab": writer.writeTag(203); writeNavigateTab(writer, value); break;
+        case "NoteAgentActivity": writer.writeTag(204); writeNoteAgentActivity(writer, value); break;
+        case "NoteLaunchRelease": writer.writeTag(205); writeNoteLaunchRelease(writer, value); break;
+        case "NotifyCloudLocalChanges": writer.writeTag(206); writeNotifyCloudLocalChanges(writer, value); break;
+        case "ObserveCloudAccountAvailability": writer.writeTag(207); writeObserveCloudAccountAvailability(writer, value); break;
+        case "ObserveCloudAccountChange": writer.writeTag(208); writeObserveCloudAccountChange(writer, value); break;
+        case "OfferImportSources": writer.writeTag(209); writeOfferImportSources(writer, value); break;
+        case "OpenAddress": writer.writeTag(210); writeOpenAddress(writer, value); break;
+        case "OpenBorrowedWindow": writer.writeTag(211); writeOpenBorrowedWindow(writer, value); break;
+        case "OpenCloudTransport": writer.writeTag(212); writeOpenCloudTransport(writer, value); break;
+        case "OpenDueReleaseNotes": writer.writeTag(213); writeOpenDueReleaseNotes(writer, value); break;
+        case "OpenLinkInSplit": writer.writeTag(214); writeOpenLinkInSplit(writer, value); break;
+        case "OpenPage": writer.writeTag(215); writeOpenPage(writer, value); break;
+        case "OpenPrivateWindowWorkspace": writer.writeTag(216); writeOpenPrivateWindowWorkspace(writer, value); break;
+        case "OpenQuickWindowPage": writer.writeTag(217); writeOpenQuickWindowPage(writer, value); break;
+        case "OpenSetup": writer.writeTag(218); writeOpenSetup(writer, value); break;
+        case "OpenSupportLink": writer.writeTag(219); writeOpenSupportLink(writer, value); break;
+        case "OpenTab": writer.writeTag(220); writeOpenTab(writer, value); break;
+        case "OpenWindow": writer.writeTag(221); writeOpenWindow(writer, value); break;
+        case "OpenWorkspace": writer.writeTag(222); writeOpenWorkspace(writer, value); break;
+        case "OverwriteCloud": writer.writeTag(223); writeOverwriteCloud(writer, value); break;
+        case "PauseDownload": writer.writeTag(224); writePauseDownload(writer, value); break;
+        case "PerformCommand": writer.writeTag(225); writePerformCommand(writer, value); break;
+        case "PerformPracticeAction": writer.writeTag(226); writePerformPracticeAction(writer, value); break;
+        case "PerformSiteControlAction": writer.writeTag(227); writePerformSiteControlAction(writer, value); break;
+        case "PlaceImportTab": writer.writeTag(228); writePlaceImportTab(writer, value); break;
+        case "PlaceSidebarLift": writer.writeTag(229); writePlaceSidebarLift(writer, value); break;
+        case "PlaceSiteControlTopAction": writer.writeTag(230); writePlaceSiteControlTopAction(writer, value); break;
+        case "PrepareToClosePages": writer.writeTag(231); writePrepareToClosePages(writer, value); break;
+        case "PrepareToCloseWindows": writer.writeTag(232); writePrepareToCloseWindows(writer, value); break;
+        case "PrepareToQuit": writer.writeTag(233); writePrepareToQuit(writer, value); break;
+        case "PresentSpaceManager": writer.writeTag(234); writePresentSpaceManager(writer, value); break;
+        case "PromoteTransientPage": writer.writeTag(235); writePromoteTransientPage(writer, value); break;
+        case "PutAwayTabs": writer.writeTag(236); writePutAwayTabs(writer, value); break;
+        case "ReadWebsiteData": writer.writeTag(237); writeReadWebsiteData(writer, value); break;
+        case "ReassignShortcut": writer.writeTag(238); writeReassignShortcut(writer, value); break;
+        case "RecordCloudFields": writer.writeTag(239); writeRecordCloudFields(writer, value); break;
+        case "RecordDownloadTransfer": writer.writeTag(240); writeRecordDownloadTransfer(writer, value); break;
+        case "RefreshFilterLists": writer.writeTag(241); writeRefreshFilterLists(writer, value); break;
+        case "RehostPage": writer.writeTag(242); writeRehostPage(writer, value); break;
+        case "ReleasePage": writer.writeTag(243); writeReleasePage(writer, value); break;
+        case "ReleaseQuickWindowPage": writer.writeTag(244); writeReleaseQuickWindowPage(writer, value); break;
+        case "RememberPalettePick": writer.writeTag(245); writeRememberPalettePick(writer, value); break;
+        case "RememberQuickWindowSpace": writer.writeTag(246); writeRememberQuickWindowSpace(writer, value); break;
+        case "RememberWindowsForLaunch": writer.writeTag(247); writeRememberWindowsForLaunch(writer, value); break;
+        case "RemoveCustomFilterList": writer.writeTag(248); writeRemoveCustomFilterList(writer, value); break;
+        case "RemoveDownload": writer.writeTag(249); writeRemoveDownload(writer, value); break;
+        case "RemoveHistoryAddress": writer.writeTag(250); writeRemoveHistoryAddress(writer, value); break;
+        case "RemoveLinkRoute": writer.writeTag(251); writeRemoveLinkRoute(writer, value); break;
+        case "RemoveProfileDownloads": writer.writeTag(252); writeRemoveProfileDownloads(writer, value); break;
+        case "RemoveSearchProvider": writer.writeTag(253); writeRemoveSearchProvider(writer, value); break;
+        case "RemoveSetupSpace": writer.writeTag(254); writeRemoveSetupSpace(writer, value); break;
+        case "RemoveSiteControlTopAction": writer.writeTag(255); writeRemoveSiteControlTopAction(writer, value); break;
+        case "RenameFolder": writer.writeTag(256); writeRenameFolder(writer, value); break;
+        case "RenameTab": writer.writeTag(257); writeRenameTab(writer, value); break;
+        case "ReopenClosedTab": writer.writeTag(258); writeReopenClosedTab(writer, value); break;
+        case "ReorderSpaces": writer.writeTag(259); writeReorderSpaces(writer, value); break;
+        case "ReplaceSavedAddress": writer.writeTag(260); writeReplaceSavedAddress(writer, value); break;
+        case "ReplaceSeedWithCloudRecords": writer.writeTag(261); writeReplaceSeedWithCloudRecords(writer, value); break;
+        case "ReplaceWithCloudRecords": writer.writeTag(262); writeReplaceWithCloudRecords(writer, value); break;
+        case "ReportMemoryPressure": writer.writeTag(263); writeReportMemoryPressure(writer, value); break;
+        case "RequestCloudPull": writer.writeTag(264); writeRequestCloudPull(writer, value); break;
+        case "RequestCloudSync": writer.writeTag(265); writeRequestCloudSync(writer, value); break;
+        case "ResetCloudTransport": writer.writeTag(266); writeResetCloudTransport(writer, value); break;
+        case "ResetDeviceAppearance": writer.writeTag(267); writeResetDeviceAppearance(writer, value); break;
+        case "ResetLookAndFeelGroup": writer.writeTag(268); writeResetLookAndFeelGroup(writer, value); break;
+        case "ResetPrivateBrowsing": writer.writeTag(269); writeResetPrivateBrowsing(writer, value); break;
+        case "ResetSearchProviders": writer.writeTag(270); writeResetSearchProviders(writer, value); break;
+        case "ResetShortcut": writer.writeTag(271); writeResetShortcut(writer, value); break;
+        case "ResetShortcuts": writer.writeTag(272); writeResetShortcuts(writer, value); break;
+        case "ResetSiteControlTopActions": writer.writeTag(273); writeResetSiteControlTopActions(writer, value); break;
+        case "ResetSitePermission": writer.writeTag(274); writeResetSitePermission(writer, value); break;
+        case "ResetSpacePermissions": writer.writeTag(275); writeResetSpacePermissions(writer, value); break;
+        case "ResizeSplitColumns": writer.writeTag(276); writeResizeSplitColumns(writer, value); break;
+        case "RestartCloudSyncAfterAccountChange": writer.writeTag(277); writeRestartCloudSyncAfterAccountChange(writer, value); break;
+        case "RestartDownload": writer.writeTag(278); writeRestartDownload(writer, value); break;
+        case "RestoreArchivedTab": writer.writeTag(279); writeRestoreArchivedTab(writer, value); break;
+        case "RestoreClearedTabs": writer.writeTag(280); writeRestoreClearedTabs(writer, value); break;
+        case "RestorePaletteSectionOrder": writer.writeTag(281); writeRestorePaletteSectionOrder(writer, value); break;
+        case "RestoreSearchCatalog": writer.writeTag(282); writeRestoreSearchCatalog(writer, value); break;
+        case "RestoreSpaceIconDisplay": writer.writeTag(283); writeRestoreSpaceIconDisplay(writer, value); break;
+        case "RestoreTabHistory": writer.writeTag(284); writeRestoreTabHistory(writer, value); break;
+        case "RestoreTabPage": writer.writeTag(285); writeRestoreTabPage(writer, value); break;
+        case "ResumeDownload": writer.writeTag(286); writeResumeDownload(writer, value); break;
+        case "RetryCloudSync": writer.writeTag(287); writeRetryCloudSync(writer, value); break;
+        case "RetryPageCreation": writer.writeTag(288); writeRetryPageCreation(writer, value); break;
+        case "ReturnToSavedAddress": writer.writeTag(289); writeReturnToSavedAddress(writer, value); break;
+        case "ReviewImport": writer.writeTag(290); writeReviewImport(writer, value); break;
+        case "SaveCloudEngineState": writer.writeTag(291); writeSaveCloudEngineState(writer, value); break;
+        case "SaveSearchProvider": writer.writeTag(292); writeSaveSearchProvider(writer, value); break;
+        case "SelectDefaultEngine": writer.writeTag(293); writeSelectDefaultEngine(writer, value); break;
+        case "SeparateImportSpace": writer.writeTag(294); writeSeparateImportSpace(writer, value); break;
+        case "SeparateSpace": writer.writeTag(295); writeSeparateSpace(writer, value); break;
+        case "SeparateSplits": writer.writeTag(296); writeSeparateSplits(writer, value); break;
+        case "SetAgentScripts": writer.writeTag(297); writeSetAgentScripts(writer, value); break;
+        case "SetAgents": writer.writeTag(298); writeSetAgents(writer, value); break;
+        case "SetAppPreferenceSwitch": writer.writeTag(299); writeSetAppPreferenceSwitch(writer, value); break;
+        case "SetAppPreferences": writer.writeTag(300); writeSetAppPreferences(writer, value); break;
+        case "SetAppearanceAccent": writer.writeTag(301); writeSetAppearanceAccent(writer, value); break;
+        case "SetAppearanceColor": writer.writeTag(302); writeSetAppearanceColor(writer, value); break;
+        case "SetAppearanceNumber": writer.writeTag(303); writeSetAppearanceNumber(writer, value); break;
+        case "SetAppearanceSwitch": writer.writeTag(304); writeSetAppearanceSwitch(writer, value); break;
+        case "SetBackgroundPageActivity": writer.writeTag(305); writeSetBackgroundPageActivity(writer, value); break;
+        case "SetBrowsingPreferences": writer.writeTag(306); writeSetBrowsingPreferences(writer, value); break;
+        case "SetCloudSyncEnabled": writer.writeTag(307); writeSetCloudSyncEnabled(writer, value); break;
+        case "SetContentBlockingLevel": writer.writeTag(308); writeSetContentBlockingLevel(writer, value); break;
+        case "SetCredentialPreferences": writer.writeTag(309); writeSetCredentialPreferences(writer, value); break;
+        case "SetCustomFilterList": writer.writeTag(310); writeSetCustomFilterList(writer, value); break;
+        case "SetCustomFilters": writer.writeTag(311); writeSetCustomFilters(writer, value); break;
+        case "SetDefaultPageZoom": writer.writeTag(312); writeSetDefaultPageZoom(writer, value); break;
+        case "SetDefaultSearch": writer.writeTag(313); writeSetDefaultSearch(writer, value); break;
+        case "SetDefaultSpace": writer.writeTag(314); writeSetDefaultSpace(writer, value); break;
+        case "SetDownloadDestination": writer.writeTag(315); writeSetDownloadDestination(writer, value); break;
+        case "SetFilterList": writer.writeTag(316); writeSetFilterList(writer, value); break;
+        case "SetFolderColor": writer.writeTag(317); writeSetFolderColor(writer, value); break;
+        case "SetFolderGroup": writer.writeTag(318); writeSetFolderGroup(writer, value); break;
+        case "SetFolderSymbol": writer.writeTag(319); writeSetFolderSymbol(writer, value); break;
+        case "SetHighFrameRate": writer.writeTag(320); writeSetHighFrameRate(writer, value); break;
+        case "SetLinkBehavior": writer.writeTag(321); writeSetLinkBehavior(writer, value); break;
+        case "SetPageBlocking": writer.writeTag(322); writeSetPageBlocking(writer, value); break;
+        case "SetPaletteSourceOffered": writer.writeTag(323); writeSetPaletteSourceOffered(writer, value); break;
+        case "SetPrivateSearch": writer.writeTag(324); writeSetPrivateSearch(writer, value); break;
+        case "SetSearchOption": writer.writeTag(325); writeSetSearchOption(writer, value); break;
+        case "SetSearchProviderEnabled": writer.writeTag(326); writeSetSearchProviderEnabled(writer, value); break;
+        case "SetSearchShortcuts": writer.writeTag(327); writeSetSearchShortcuts(writer, value); break;
+        case "SetSearchSuggestions": writer.writeTag(328); writeSetSearchSuggestions(writer, value); break;
+        case "SetSeparatePinnedTabs": writer.writeTag(329); writeSetSeparatePinnedTabs(writer, value); break;
+        case "SetSettingsNumber": writer.writeTag(330); writeSetSettingsNumber(writer, value); break;
+        case "SetSiteContentBlocking": writer.writeTag(331); writeSetSiteContentBlocking(writer, value); break;
+        case "SetSiteZoom": writer.writeTag(332); writeSetSiteZoom(writer, value); break;
+        case "SetSpaceAccess": writer.writeTag(333); writeSetSpaceAccess(writer, value); break;
+        case "SetSpaceBranding": writer.writeTag(334); writeSetSpaceBranding(writer, value); break;
+        case "SetSpaceDownloadFolder": writer.writeTag(335); writeSetSpaceDownloadFolder(writer, value); break;
+        case "SetSpaceDownloads": writer.writeTag(336); writeSetSpaceDownloads(writer, value); break;
+        case "SetSpaceIdentity": writer.writeTag(337); writeSetSpaceIdentity(writer, value); break;
+        case "SetSpaceRecordRetention": writer.writeTag(338); writeSetSpaceRecordRetention(writer, value); break;
+        case "SetSpaceSearch": writer.writeTag(339); writeSetSpaceSearch(writer, value); break;
+        case "SetSplitIcon": writer.writeTag(340); writeSetSplitIcon(writer, value); break;
+        case "SetTranslationRule": writer.writeTag(341); writeSetTranslationRule(writer, value); break;
+        case "SettleCloudOverwrite": writer.writeTag(342); writeSettleCloudOverwrite(writer, value); break;
+        case "ShowAdjacentSpace": writer.writeTag(343); writeShowAdjacentSpace(writer, value); break;
+        case "ShowAdjacentTab": writer.writeTag(344); writeShowAdjacentTab(writer, value); break;
+        case "ShowHistoryEntry": writer.writeTag(345); writeShowHistoryEntry(writer, value); break;
+        case "ShowImportSpace": writer.writeTag(346); writeShowImportSpace(writer, value); break;
+        case "ShowLeastRecentTab": writer.writeTag(347); writeShowLeastRecentTab(writer, value); break;
+        case "ShowMostRecentTab": writer.writeTag(348); writeShowMostRecentTab(writer, value); break;
+        case "ShowSamplePeek": writer.writeTag(349); writeShowSamplePeek(writer, value); break;
+        case "ShowSetupPlace": writer.writeTag(350); writeShowSetupPlace(writer, value); break;
+        case "ShowSpace": writer.writeTag(351); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(352); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(353); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(354); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(355); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(356); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(357); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(358); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(359); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(360); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(361); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(362); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(363); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(364); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(365); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(366); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(367); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(368); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(369); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -35558,9 +35692,9 @@ export function readUtilityText(reader: WireReader, depth = 0): string {
 export function readImportWorkspace(reader: WireReader): ImportWorkspace {
     const tag = reader.readTag();
     switch (tag) {
-        case 29: return readApplyManualSetup(reader);
-        case 164: return readImportReviewedSpaces(reader);
-        case 165: return readImportSpaces(reader);
+        case 30: return readApplyManualSetup(reader);
+        case 168: return readImportReviewedSpaces(reader);
+        case 169: return readImportSpaces(reader);
         default: throw new Error(`Intent tag ${tag} is not a ImportWorkspace.`);
     }
 }
@@ -35571,13 +35705,13 @@ export function writeImportWorkspace(writer: WireWriter, value: ImportWorkspace)
 export function readPromptIntent(reader: WireReader): PromptIntent {
     const tag = reader.readTag();
     switch (tag) {
-        case 21: return readAnswerAuthentication(reader);
-        case 22: return readAnswerDownloadApproval(reader);
-        case 23: return readAnswerDownloadDestination(reader);
-        case 24: return readAnswerExtensionInstall(reader);
-        case 25: return readAnswerPermission(reader);
-        case 26: return readAnswerQuitWithDownloads(reader);
-        case 27: return readAnswerScriptDialog(reader);
+        case 22: return readAnswerAuthentication(reader);
+        case 23: return readAnswerDownloadApproval(reader);
+        case 24: return readAnswerDownloadDestination(reader);
+        case 25: return readAnswerExtensionInstall(reader);
+        case 26: return readAnswerPermission(reader);
+        case 27: return readAnswerQuitWithDownloads(reader);
+        case 28: return readAnswerScriptDialog(reader);
         default: throw new Error(`Intent tag ${tag} is not a PromptIntent.`);
     }
 }
@@ -35588,108 +35722,110 @@ export function writePromptIntent(writer: WireWriter, value: PromptIntent): void
 export function readSessionIntent(reader: WireReader): SessionIntent {
     const tag = reader.readTag();
     switch (tag) {
-        case 6: return readAddSubSpace(reader);
-        case 29: return readApplyManualSetup(reader);
-        case 31: return readArchiveTransientPage(reader);
-        case 37: return readBeginDeletingSpace(reader);
-        case 38: return readBeginDeletingSpaceGroup(reader);
-        case 61: return readChooseNewTabPosition(reader);
-        case 62: return readChoosePaletteLayout(reader);
-        case 65: return readChoosePinnedTabClose(reader);
-        case 67: return readChooseProviderSpaceTrigger(reader);
-        case 69: return readChooseSavedTabClose(reader);
-        case 76: return readChooseStartupBehavior(reader);
-        case 80: return readChooseTabIcon(reader);
-        case 83: return readCleanUpCurrentTabs(reader);
-        case 84: return readClearCurrentTabs(reader);
-        case 85: return readClearHistory(reader);
-        case 91: return readCloseTab(reader);
-        case 92: return readCloseTabs(reader);
-        case 106: return readCollapseAllFolders(reader);
-        case 107: return readCollapseFolder(reader);
-        case 108: return readCollapseSplit(reader);
-        case 114: return readCreateFolder(reader);
-        case 115: return readCreateSpace(reader);
-        case 120: return readDeleteFolder(reader);
-        case 121: return readDeleteFolderAndContents(reader);
-        case 124: return readDeleteTab(reader);
-        case 125: return readDeleteTabs(reader);
-        case 128: return readDissolveSplit(reader);
-        case 129: return readDropAroundTab(reader);
-        case 130: return readDropIntoList(reader);
-        case 131: return readDropIntoSplit(reader);
-        case 132: return readDropOnSpace(reader);
-        case 134: return readDuplicateTab(reader);
-        case 135: return readDuplicateTabs(reader);
-        case 138: return readEditSpaceLook(reader);
-        case 140: return readExpandSavedTabs(reader);
-        case 143: return readFileTabs(reader);
-        case 149: return readFinishDeletingSpace(reader);
-        case 156: return readFolderTabs(reader);
-        case 157: return readFolderTabsAround(reader);
-        case 163: return readImportAppPreferences(reader);
-        case 164: return readImportReviewedSpaces(reader);
-        case 165: return readImportSpaces(reader);
-        case 171: return readJoinSpace(reader);
-        case 172: return readJoinSplit(reader);
-        case 173: return readKeepPageLoaded(reader);
-        case 174: return readKeepTabsLoaded(reader);
-        case 176: return readLeaveSplit(reader);
-        case 177: return readLimitPaletteSource(reader);
-        case 184: return readMoveFolder(reader);
-        case 185: return readMoveFolderToSpace(reader);
-        case 188: return readMovePaletteSection(reader);
-        case 192: return readMoveSplitMember(reader);
-        case 193: return readMoveTab(reader);
-        case 194: return readMoveTabToSpace(reader);
-        case 195: return readMoveTabToWindow(reader);
-        case 196: return readMoveTabsToSpace(reader);
-        case 197: return readNameSplit(reader);
-        case 199: return readNavigateTab(reader);
-        case 206: return readOpenAddress(reader);
-        case 210: return readOpenLinkInSplit(reader);
-        case 216: return readOpenTab(reader);
-        case 222: return readPerformPracticeAction(reader);
-        case 225: return readPlaceSidebarLift(reader);
-        case 230: return readPromoteTransientPage(reader);
-        case 231: return readPutAwayTabs(reader);
-        case 245: return readRemoveHistoryAddress(reader);
-        case 251: return readRenameFolder(reader);
-        case 252: return readRenameTab(reader);
-        case 253: return readReopenClosedTab(reader);
-        case 254: return readReorderSpaces(reader);
-        case 255: return readReplaceSavedAddress(reader);
-        case 264: return readResetPrivateBrowsing(reader);
-        case 274: return readRestoreArchivedTab(reader);
-        case 275: return readRestoreClearedTabs(reader);
-        case 276: return readRestorePaletteSectionOrder(reader);
-        case 284: return readReturnToSavedAddress(reader);
-        case 290: return readSeparateSpace(reader);
-        case 291: return readSeparateSplits(reader);
-        case 294: return readSetAppPreferenceSwitch(reader);
-        case 295: return readSetAppPreferences(reader);
-        case 301: return readSetBrowsingPreferences(reader);
-        case 304: return readSetCredentialPreferences(reader);
-        case 309: return readSetDefaultSpace(reader);
-        case 312: return readSetFolderColor(reader);
-        case 313: return readSetFolderGroup(reader);
-        case 314: return readSetFolderSymbol(reader);
-        case 318: return readSetPaletteSourceOffered(reader);
-        case 324: return readSetSeparatePinnedTabs(reader);
-        case 328: return readSetSpaceAccess(reader);
-        case 329: return readSetSpaceBranding(reader);
-        case 332: return readSetSpaceIdentity(reader);
-        case 333: return readSetSpaceRecordRetention(reader);
-        case 334: return readSetSpaceSearch(reader);
-        case 335: return readSetSplitIcon(reader);
-        case 336: return readSetTranslationRule(reader);
-        case 347: return readShowStartPage(reader);
-        case 349: return readSplitTabs(reader);
-        case 354: return readStepSplitMember(reader);
-        case 357: return readSweepExpiredRecords(reader);
-        case 359: return readTidyTabs(reader);
-        case 360: return readTintSplit(reader);
-        case 362: return readTogglePin(reader);
+        case 7: return readAddSubSpace(reader);
+        case 30: return readApplyManualSetup(reader);
+        case 32: return readArchiveTransientPage(reader);
+        case 38: return readBeginDeletingSpace(reader);
+        case 39: return readBeginDeletingSpaceGroup(reader);
+        case 63: return readChooseNewTabPosition(reader);
+        case 64: return readChoosePaletteLayout(reader);
+        case 67: return readChoosePinnedTabClose(reader);
+        case 69: return readChooseProviderSpaceTrigger(reader);
+        case 71: return readChooseSavedTabClose(reader);
+        case 78: return readChooseStartupBehavior(reader);
+        case 82: return readChooseTabIcon(reader);
+        case 85: return readCleanUpCurrentTabs(reader);
+        case 86: return readClearCurrentTabs(reader);
+        case 87: return readClearHistory(reader);
+        case 93: return readCloseTab(reader);
+        case 94: return readCloseTabs(reader);
+        case 108: return readCollapseAllFolders(reader);
+        case 109: return readCollapseFolder(reader);
+        case 110: return readCollapseSplit(reader);
+        case 116: return readCreateFolder(reader);
+        case 117: return readCreateSpace(reader);
+        case 122: return readDeleteFolder(reader);
+        case 123: return readDeleteFolderAndContents(reader);
+        case 126: return readDeleteTab(reader);
+        case 127: return readDeleteTabs(reader);
+        case 130: return readDissolveSplit(reader);
+        case 131: return readDropAroundTab(reader);
+        case 132: return readDropIntoList(reader);
+        case 133: return readDropIntoSpaceList(reader);
+        case 134: return readDropIntoSplit(reader);
+        case 135: return readDropOnSpace(reader);
+        case 137: return readDuplicateTab(reader);
+        case 138: return readDuplicateTabs(reader);
+        case 141: return readEditSpaceLook(reader);
+        case 143: return readExpandSavedTabs(reader);
+        case 146: return readFileTabs(reader);
+        case 147: return readFileTabsInSpace(reader);
+        case 153: return readFinishDeletingSpace(reader);
+        case 160: return readFolderTabs(reader);
+        case 161: return readFolderTabsAround(reader);
+        case 167: return readImportAppPreferences(reader);
+        case 168: return readImportReviewedSpaces(reader);
+        case 169: return readImportSpaces(reader);
+        case 175: return readJoinSpace(reader);
+        case 176: return readJoinSplit(reader);
+        case 177: return readKeepPageLoaded(reader);
+        case 178: return readKeepTabsLoaded(reader);
+        case 180: return readLeaveSplit(reader);
+        case 181: return readLimitPaletteSource(reader);
+        case 188: return readMoveFolder(reader);
+        case 189: return readMoveFolderToSpace(reader);
+        case 192: return readMovePaletteSection(reader);
+        case 196: return readMoveSplitMember(reader);
+        case 197: return readMoveTab(reader);
+        case 198: return readMoveTabToSpace(reader);
+        case 199: return readMoveTabToWindow(reader);
+        case 200: return readMoveTabsToSpace(reader);
+        case 201: return readNameSplit(reader);
+        case 203: return readNavigateTab(reader);
+        case 210: return readOpenAddress(reader);
+        case 214: return readOpenLinkInSplit(reader);
+        case 220: return readOpenTab(reader);
+        case 226: return readPerformPracticeAction(reader);
+        case 229: return readPlaceSidebarLift(reader);
+        case 235: return readPromoteTransientPage(reader);
+        case 236: return readPutAwayTabs(reader);
+        case 250: return readRemoveHistoryAddress(reader);
+        case 256: return readRenameFolder(reader);
+        case 257: return readRenameTab(reader);
+        case 258: return readReopenClosedTab(reader);
+        case 259: return readReorderSpaces(reader);
+        case 260: return readReplaceSavedAddress(reader);
+        case 269: return readResetPrivateBrowsing(reader);
+        case 279: return readRestoreArchivedTab(reader);
+        case 280: return readRestoreClearedTabs(reader);
+        case 281: return readRestorePaletteSectionOrder(reader);
+        case 289: return readReturnToSavedAddress(reader);
+        case 295: return readSeparateSpace(reader);
+        case 296: return readSeparateSplits(reader);
+        case 299: return readSetAppPreferenceSwitch(reader);
+        case 300: return readSetAppPreferences(reader);
+        case 306: return readSetBrowsingPreferences(reader);
+        case 309: return readSetCredentialPreferences(reader);
+        case 314: return readSetDefaultSpace(reader);
+        case 317: return readSetFolderColor(reader);
+        case 318: return readSetFolderGroup(reader);
+        case 319: return readSetFolderSymbol(reader);
+        case 323: return readSetPaletteSourceOffered(reader);
+        case 329: return readSetSeparatePinnedTabs(reader);
+        case 333: return readSetSpaceAccess(reader);
+        case 334: return readSetSpaceBranding(reader);
+        case 337: return readSetSpaceIdentity(reader);
+        case 338: return readSetSpaceRecordRetention(reader);
+        case 339: return readSetSpaceSearch(reader);
+        case 340: return readSetSplitIcon(reader);
+        case 341: return readSetTranslationRule(reader);
+        case 352: return readShowStartPage(reader);
+        case 354: return readSplitTabs(reader);
+        case 359: return readStepSplitMember(reader);
+        case 362: return readSweepExpiredRecords(reader);
+        case 364: return readTidyTabs(reader);
+        case 365: return readTintSplit(reader);
+        case 367: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -35703,6 +35839,14 @@ export function readAcceptSiteControl(reader: WireReader): AcceptSiteControl {
 }
 export function writeAcceptSiteControl(writer: WireWriter, value: AcceptSiteControl): void {
     writeSiteControlTarget(writer, value.target);
+}
+
+export function readAcknowledgeDownload(reader: WireReader): AcknowledgeDownload {
+    const downloadId = reader.readGuid();
+    return { $kind: "AcknowledgeDownload", downloadId };
+}
+export function writeAcknowledgeDownload(writer: WireWriter, value: AcknowledgeDownload): void {
+    writer.writeGuid(value.downloadId);
 }
 
 export function readAcknowledgeDownloads(reader: WireReader): AcknowledgeDownloads {
@@ -38111,6 +38255,14 @@ export function writeChooseImportDestination(writer: WireWriter, value: ChooseIm
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readChooseLibraryLayout(reader: WireReader): ChooseLibraryLayout {
+    const layout = readLibraryLayout(reader);
+    return { $kind: "ChooseLibraryLayout", layout };
+}
+export function writeChooseLibraryLayout(writer: WireWriter, value: ChooseLibraryLayout): void {
+    writeLibraryLayout(writer, value.layout);
 }
 
 export function readChooseMenuEntry(reader: WireReader): ChooseMenuEntry {
@@ -40835,12 +40987,14 @@ export function readDeviceAppearance(reader: WireReader): DeviceAppearance {
     const address = readAddressAppearance(reader);
     const folders = readFolderAppearance(reader);
     const groups = readGroupAppearance(reader);
+    const spaceManagerOpenLength = reader.readDouble();
+    const libraryLayout = readLibraryLayout(reader);
     const isBorderless = reader.readBool();
     const shownSpaceIcons = readSpaceIconDisplay(reader);
     const tabContentScale = reader.readDouble();
     const pinSpacing = reader.readDouble();
     const dimsSpaceColorsInDark = reader.readBool();
-    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing, dimsSpaceColorsInDark };
+    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, spaceManagerOpenLength, libraryLayout, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing, dimsSpaceColorsInDark };
 }
 export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearance): void {
     writeAppearanceMode(writer, value.mode);
@@ -40880,6 +41034,8 @@ export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearanc
     writeAddressAppearance(writer, value.address);
     writeFolderAppearance(writer, value.folders);
     writeGroupAppearance(writer, value.groups);
+    writer.writeDouble(value.spaceManagerOpenLength);
+    writeLibraryLayout(writer, value.libraryLayout);
     writer.writeBool(value.isBorderless);
     writeSpaceIconDisplay(writer, value.shownSpaceIcons);
     writer.writeDouble(value.tabContentScale);
@@ -40920,7 +41076,9 @@ export function readDeviceAppearanceSeed(reader: WireReader): DeviceAppearanceSe
     const address = readAddressAppearance(reader);
     const folders = readFolderAppearance(reader);
     const groups = readGroupAppearance(reader);
-    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups };
+    const spaceManagerOpenLength = reader.readDouble();
+    const libraryLayout = readLibraryLayout(reader);
+    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, spaceManagerOpenLength, libraryLayout };
 }
 export function writeDeviceAppearanceSeed(writer: WireWriter, value: DeviceAppearanceSeed): void {
     writeAppearanceMode(writer, value.mode);
@@ -40960,6 +41118,8 @@ export function writeDeviceAppearanceSeed(writer: WireWriter, value: DeviceAppea
     writeAddressAppearance(writer, value.address);
     writeFolderAppearance(writer, value.folders);
     writeGroupAppearance(writer, value.groups);
+    writer.writeDouble(value.spaceManagerOpenLength);
+    writeLibraryLayout(writer, value.libraryLayout);
 }
 
 export function readDeviceAppearanceChanged(reader: WireReader): DeviceAppearanceChanged {
@@ -41169,6 +41329,9 @@ export function readDownloadBadgeState(reader: WireReader): DownloadBadgeState {
     const newCount = reader.readInt32();
     const displayedCount = reader.readInt32();
     const newestUnacknowledgedId = (reader.readPresence() ? reader.readGuid() : null);
+    const stackedIds = reader.readList(() => reader.readGuid());
+    const listedIds = reader.readList(() => reader.readGuid());
+    const libraryBadgeCount = reader.readInt32();
     const isTransferring = reader.readBool();
     const hasLive = reader.readBool();
     const needsAttention = reader.readBool();
@@ -41178,7 +41341,7 @@ export function readDownloadBadgeState(reader: WireReader): DownloadBadgeState {
     const downloadsCountLabel = readUtilityText(reader);
     const expandedAccessibilityValue = readUtilityText(reader);
     const collapsedAccessibilityValue = readUtilityText(reader);
-    return { totalCount, newCount, displayedCount, newestUnacknowledgedId, isTransferring, hasLive, needsAttention, progress, usesDangerTint, fanSymbol, downloadsCountLabel, expandedAccessibilityValue, collapsedAccessibilityValue };
+    return { totalCount, newCount, displayedCount, newestUnacknowledgedId, stackedIds, listedIds, libraryBadgeCount, isTransferring, hasLive, needsAttention, progress, usesDangerTint, fanSymbol, downloadsCountLabel, expandedAccessibilityValue, collapsedAccessibilityValue };
 }
 
 export function readDownloadDestinationAsked(reader: WireReader): DownloadDestinationAsked {
@@ -41548,6 +41711,45 @@ export function writeDropIntoList(writer: WireWriter, value: DropIntoList): void
     writer.writeGuid(value.windowId);
     writer.writeGuid(value.spaceId);
     writeTabSelection(writer, value.selection);
+    writeTabPlacement(writer, value.section);
+    if (value.folderId !== null && value.folderId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.folderId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.beforeTabId !== null && value.beforeTabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.beforeTabId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.beforeFolderId !== null && value.beforeFolderId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.beforeFolderId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readDropIntoSpaceList(reader: WireReader): DropIntoSpaceList {
+    const workspaceId = reader.readGuid();
+    const windowId = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const selection = readTabSelection(reader);
+    const destinationSpaceId = reader.readGuid();
+    const section = readTabPlacement(reader);
+    const folderId = (reader.readPresence() ? reader.readGuid() : null);
+    const beforeTabId = (reader.readPresence() ? reader.readGuid() : null);
+    const beforeFolderId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "DropIntoSpaceList", workspaceId, windowId, spaceId, selection, destinationSpaceId, section, folderId, beforeTabId, beforeFolderId };
+}
+export function writeDropIntoSpaceList(writer: WireWriter, value: DropIntoSpaceList): void {
+    writer.writeGuid(value.workspaceId);
+    writer.writeGuid(value.windowId);
+    writer.writeGuid(value.spaceId);
+    writeTabSelection(writer, value.selection);
+    writer.writeGuid(value.destinationSpaceId);
     writeTabPlacement(writer, value.section);
     if (value.folderId !== null && value.folderId !== undefined) {
         writer.writePresence(true);
@@ -43012,6 +43214,45 @@ export function writeFileTabs(writer: WireWriter, value: FileTabs): void {
         writer.writePresence(false);
     }
     writer.writeBool(value.leavesSplits);
+}
+
+export function readFileTabsInSpace(reader: WireReader): FileTabsInSpace {
+    const workspaceId = reader.readGuid();
+    const windowId = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const selection = readTabSelection(reader);
+    const destinationSpaceId = reader.readGuid();
+    const placement = readTabPlacement(reader);
+    const folderId = (reader.readPresence() ? reader.readGuid() : null);
+    const beforeTabId = (reader.readPresence() ? reader.readGuid() : null);
+    const beforeFolderId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "FileTabsInSpace", workspaceId, windowId, spaceId, selection, destinationSpaceId, placement, folderId, beforeTabId, beforeFolderId };
+}
+export function writeFileTabsInSpace(writer: WireWriter, value: FileTabsInSpace): void {
+    writer.writeGuid(value.workspaceId);
+    writer.writeGuid(value.windowId);
+    writer.writeGuid(value.spaceId);
+    writeTabSelection(writer, value.selection);
+    writer.writeGuid(value.destinationSpaceId);
+    writeTabPlacement(writer, value.placement);
+    if (value.folderId !== null && value.folderId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.folderId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.beforeTabId !== null && value.beforeTabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.beforeTabId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.beforeFolderId !== null && value.beforeFolderId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.beforeFolderId);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readFileUnreadable(reader: WireReader): FileUnreadable {
@@ -45616,7 +45857,8 @@ export function writeLinkToCopy(writer: WireWriter, value: LinkToCopy): void {
 export function readListDropTarget(reader: WireReader): ListDropTarget {
     const section = readTabPlacement(reader);
     const folderId = (reader.readPresence() ? reader.readGuid() : null);
-    return { section, folderId };
+    const spaceId = reader.readGuid();
+    return { section, folderId, spaceId };
 }
 export function writeListDropTarget(writer: WireWriter, value: ListDropTarget): void {
     writeTabPlacement(writer, value.section);
@@ -45626,6 +45868,7 @@ export function writeListDropTarget(writer: WireWriter, value: ListDropTarget): 
     } else {
         writer.writePresence(false);
     }
+    writer.writeGuid(value.spaceId);
 }
 
 export function readListEngineExtensions(reader: WireReader): ListEngineExtensions {
@@ -49880,6 +50123,16 @@ export function writePresentSetup(writer: WireWriter, value: PresentSetup): void
     writeSetupEntry(writer, value.entry);
 }
 
+export function readPresentSpaceManager(reader: WireReader): PresentSpaceManager {
+    const windowId = reader.readGuid();
+    const shows = reader.readBool();
+    return { $kind: "PresentSpaceManager", windowId, shows };
+}
+export function writePresentSpaceManager(writer: WireWriter, value: PresentSpaceManager): void {
+    writer.writeGuid(value.windowId);
+    writer.writeBool(value.shows);
+}
+
 export function readPressKeyInPage(reader: WireReader): PressKeyInPage {
     const pageId = reader.readGuid();
     const inputId = reader.readGuid();
@@ -54025,7 +54278,8 @@ export function readSidebarListGap(reader: WireReader): SidebarListGap {
     const section = readTabPlacement(reader);
     const folderId = (reader.readPresence() ? reader.readGuid() : null);
     const beforeRowId = (reader.readPresence() ? reader.readGuid() : null);
-    return { $kind: "SidebarListGap", section, folderId, beforeRowId };
+    const spaceId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "SidebarListGap", section, folderId, beforeRowId, spaceId };
 }
 export function writeSidebarListGap(writer: WireWriter, value: SidebarListGap): void {
     writeTabPlacement(writer, value.section);
@@ -54038,6 +54292,12 @@ export function writeSidebarListGap(writer: WireWriter, value: SidebarListGap): 
     if (value.beforeRowId !== null && value.beforeRowId !== undefined) {
         writer.writePresence(true);
         writer.writeGuid(value.beforeRowId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.spaceId !== null && value.spaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.spaceId);
     } else {
         writer.writePresence(false);
     }
@@ -58065,8 +58325,9 @@ export function readUtilityList(reader: WireReader): UtilityList {
     const searchText = reader.readString();
     const now = reader.readDate();
     const localMidnight = reader.readDate();
+    const nextLocalMidnight = reader.readDate();
     const utcOffsetMinutes = reader.readInt32();
-    return { $kind: "UtilityList", workspaceId, spaceId, surface, filter, searchText, now, localMidnight, utcOffsetMinutes };
+    return { $kind: "UtilityList", workspaceId, spaceId, surface, filter, searchText, now, localMidnight, nextLocalMidnight, utcOffsetMinutes };
 }
 export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
     writer.writeGuid(value.workspaceId);
@@ -58081,32 +58342,36 @@ export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
     writer.writeString(value.searchText);
     writer.writeDate(value.now);
     writer.writeDate(value.localMidnight);
+    writer.writeDate(value.nextLocalMidnight);
     writer.writeInt32(value.utcOffsetMinutes);
 }
 
 export function readUtilityListEmpty(reader: WireReader): UtilityListEmpty {
     const surface = readUtilitySurface(reader);
     const filter = readUtilityFilter(reader);
+    const refreshesAt = (reader.readPresence() ? reader.readDate() : null);
     const symbol = reader.readString();
     const title = readUtilityText(reader);
     const description = readUtilityText(reader);
-    return { $kind: "UtilityListEmpty", surface, filter, symbol, title, description };
+    return { $kind: "UtilityListEmpty", surface, filter, refreshesAt, symbol, title, description };
 }
 
 export function readUtilityListSection(reader: WireReader): UtilityListSection {
     const id = reader.readString();
     const timeSection = readUtilityTimeSection(reader);
     const title = readUtilityText(reader);
+    const caption = readUtilityText(reader);
     const sortDate = reader.readDate();
     const rows = reader.readList(() => readUtilityListRow(reader));
-    return { id, timeSection, title, sortDate, rows };
+    return { id, timeSection, title, caption, sortDate, rows };
 }
 
 export function readUtilityListSections(reader: WireReader): UtilityListSections {
     const surface = readUtilitySurface(reader);
     const filter = readUtilityFilter(reader);
+    const refreshesAt = (reader.readPresence() ? reader.readDate() : null);
     const sections = reader.readList(() => readUtilityListSection(reader));
-    return { $kind: "UtilityListSections", surface, filter, sections };
+    return { $kind: "UtilityListSections", surface, filter, refreshesAt, sections };
 }
 
 export function readUtilitySurfaceMenu(reader: WireReader): UtilitySurfaceMenu {
@@ -58366,7 +58631,8 @@ export function readWindowState(reader: WireReader): WindowState {
     const splitColumnShares = reader.readList(() => readSplitColumnShares(reader));
     const cards = reader.readList(() => readShownCards(reader));
     const unavailableCommands = reader.readList(() => readShortcutCommand(reader));
-    return { id, workspaceId, shownSpaceId, shownTabs, splitColumnShares, cards, unavailableCommands };
+    const showsSpaceManager = reader.readBool();
+    return { id, workspaceId, shownSpaceId, shownTabs, splitColumnShares, cards, unavailableCommands, showsSpaceManager };
 }
 export function writeWindowState(writer: WireWriter, value: WindowState): void {
     writer.writeGuid(value.id);
@@ -58388,6 +58654,7 @@ export function writeWindowState(writer: WireWriter, value: WindowState): void {
     for (const unavailableCommandsItem of value.unavailableCommands) {
         writeShortcutCommand(writer, unavailableCommandsItem);
     }
+    writer.writeBool(value.showsSpaceManager);
 }
 
 export function readWindowToReopen(reader: WireReader): WindowToReopen {
@@ -59644,6 +59911,13 @@ export function readKeySystem(reader: WireReader): KeySystem {
     return KeySystem.all[reader.readEnum(KeySystem.all.length)]!;
 }
 export function writeKeySystem(writer: WireWriter, value: KeySystem): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readLibraryLayout(reader: WireReader): LibraryLayout {
+    return LibraryLayout.all[reader.readEnum(LibraryLayout.all.length)]!;
+}
+export function writeLibraryLayout(writer: WireWriter, value: LibraryLayout): void {
     writer.writeEnum(value.tag);
 }
 

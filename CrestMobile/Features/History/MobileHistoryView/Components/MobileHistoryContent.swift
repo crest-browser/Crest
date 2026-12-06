@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MobileHistoryContent: View {
     let space: SpaceModel?
+    let browser: BrowserStore
     let clearHistory: () -> Void
     let openURL: (URL) -> Void
 
@@ -12,7 +13,7 @@ struct MobileHistoryContent: View {
     var body: some View {
         NavigationStack {
             MobileUtilityList(
-                surface: .history, space: space, searchText: searchText,
+                surface: .history, space: space, browser: browser, searchText: searchText,
                 actions: BrowserUtilityListActions(openHistoryEntry: { entry, _ in openAndDismiss(entry) })
             )
             .navigationTitle("\(space?.settings.name ?? "Space") History")

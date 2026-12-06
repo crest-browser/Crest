@@ -163,7 +163,7 @@ struct BrowserFolderOffscreenPlaceholder: ViewModifier {
     private func shownMemberCount(of groupID: UUID, members: [TabStateModel]) -> Int {
         let isCollapsed = context.space.splitGroups.first { $0.id == groupID }?.isCollapsed ?? false
         guard isCollapsed else { return members.count }
-        return members.contains { context.window.shownTabIDs.contains($0.id) } ? 1 : 0
+        return members.contains { context.shows($0.id) } ? 1 : 0
     }
 
     /// Whether the person opened `inner` inside the closed folder around it.

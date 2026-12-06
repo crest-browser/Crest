@@ -91,7 +91,7 @@ struct BrowserSidebarTabRow: View {
         BrowserSidebarTabRowConfiguration(
             tab: tab,
             context: context,
-            isSelected: context.window.shownTabIDs.contains(tab.id),
+            isSelected: context.shows(tab.id),
             isLoaded: context.isLoaded(tab.id),
             isSplitGroupMember: isSplitGroupMember,
             spacePresentation: spacePresentation

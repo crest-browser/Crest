@@ -25,8 +25,8 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
     /// The shape a lifted tab takes resting in this run: a pinned tile in the
     /// grid, a row in a list, or none for a run of folders.
     let restingPreviewShape: BrowserTabDragPreviewShape?
-    private let resolveTargetList: @Sendable (DropTargetList) -> ListDropTarget?
-    private let resolveOffered: @Sendable (DropTargetList) -> Bool
+    private let resolveTargetList: @Sendable (DropTargetList, UUID) -> ListDropTarget?
+    private let resolveOffered: @Sendable (DropTargetList, UUID) -> Bool
     private let resolveSpaceList: @MainActor @Sendable (SpaceModel) -> (placement: TabPlacement, folderID: UUID?)
 
     /// Whether this run orders tabs rather than folders.
@@ -54,11 +54,11 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
             parentFolderID: folderID,
             usesGridOrdering: placement.isGrid,
             restingPreviewShape: .resting(for: placement),
-            resolveTargetList: { targets in
-                targets.lists.first { $0.section == placement && $0.folderID == folderID }
+            resolveTargetList: { targets, spaceID in
+                targets.lists.first { $0.spaceID == spaceID && $0.section == placement && $0.folderID == folderID }
             },
-            resolveOffered: { targets in
-                targets.lists.contains { $0.section == placement && $0.folderID == folderID }
+            resolveOffered: { targets, spaceID in
+                targets.lists.contains { $0.spaceID == spaceID && $0.section == placement && $0.folderID == folderID }
             },
             resolveSpaceList: { _ in (placement, folderID) }
         )
@@ -71,11 +71,13 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
             parentFolderID: parentID,
             usesGridOrdering: false,
             restingPreviewShape: nil,
-            resolveTargetList: { targets in
-                targets.lists.first { $0.folderID == parentID && (parentID != nil || $0.section == .saved) }
+            resolveTargetList: { targets, spaceID in
+                targets.lists.first {
+                    $0.spaceID == spaceID && $0.folderID == parentID && (parentID != nil || $0.section == .saved)
+                }
             },
-            resolveOffered: { targets in
-                targets.lists.contains { $0.folderID == parentID }
+            resolveOffered: { targets, spaceID in
+                targets.lists.contains { $0.spaceID == spaceID && $0.folderID == parentID }
             },
             resolveSpaceList: { space in
                 (parentID.flatMap { space.folders.model($0)?.location } ?? .saved, parentID)
@@ -85,16 +87,18 @@ struct BrowserSidebarReorderSection: Hashable, Sendable {
 
     // MARK: - Actions - Targets
 
-    /// Whether the core lists a drop into this run among `targets`, refused or not.
-    func isOffered(by targets: DropTargetList) -> Bool {
-        resolveOffered(targets)
+    /// Whether the core lists a drop into this run of the Space `spaceID`
+    /// among `targets`, refused or not.
+    func isOffered(by targets: DropTargetList, in spaceID: UUID) -> Bool {
+        resolveOffered(targets, spaceID)
     }
 
-    /// The list among the core's drop `targets` this run inserts into: the
-    /// placement and folder of a run of tabs, or the inside of a run of
-    /// folders' parent, which at the top level is the saved list.
-    func list(in targets: DropTargetList) -> ListDropTarget? {
-        resolveTargetList(targets)
+    /// The list of the Space `spaceID` among the core's drop `targets` this
+    /// run inserts into: the placement and folder of a run of tabs, or the
+    /// inside of a run of folders' parent, which at the top level is the
+    /// saved list.
+    func list(in targets: DropTargetList, spaceID: UUID) -> ListDropTarget? {
+        resolveTargetList(targets, spaceID)
     }
 
     /// The list of `space`'s sidebar this run is: the placement and folder of
