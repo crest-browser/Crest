@@ -177,6 +177,8 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         const cards = this.session.state.windows
             .get(this.session.windowId)
             ?.cards.find((candidate) => candidate.spaceId === space.id);
+        // The board's sidebar renames a row in place on its own Space's card.
+        const renames = this.owner.renamedSpace === space.id;
         return new SidebarPageView(
             this,
             space,
@@ -187,8 +189,8 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
             true,
             cards,
             this.input.drag.lift,
-            null,
-            null,
+            renames ? this.owner.renamedTab : null,
+            renames ? this.owner.renamedFolder : null,
             this.input.shaken,
             this.liftedFolders,
             space.settings.isSavedTabsExpanded,

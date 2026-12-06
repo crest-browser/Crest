@@ -52,6 +52,8 @@ export class UtilityListModel {
     private readonly space: SpaceState;
     private readonly downloads: Downloads | null;
     private readonly menus: CoreMenuPresenter;
+    /** Whether the list's Space is the one the window shows, not a page beside it that a swipe would bring in. */
+    private readonly isShown: () => boolean;
     private readonly answers: UtilityAnswerView;
     private readonly answer: CoreAnswer<UtilityList>;
     /** The list this one opened as, which it keeps showing while it closes. */
@@ -60,10 +62,13 @@ export class UtilityListModel {
 
     /**
      * The first unread download while a list that reads the Downloads list is
-     * visible, the Library's every view among them, as the Mac's
-     * `acknowledgeDownloads(ifPresented:)`, stable across progress reports.
+     * visible in the shown Space, the Library's every view among them, as the
+     * Mac's `acknowledgeDownloads(ifPresented:)`, stable across progress
+     * reports. The Libraries of the pages beside it, ready for a swipe, leave
+     * their Spaces' downloads unread.
      */
     private readonly unacknowledged = $derived.by(() => {
+        if (!this.isShown()) return null;
         const surface = this.presentation.surface;
         if (surface === null || (surface !== UtilitySurface.downloads && !surface.gathersLists)) return null;
         return (
@@ -105,19 +110,25 @@ export class UtilityListModel {
 
     // #region Constructors
 
-    /** The list of `space` for `presentation`'s open list, whose menus open on the window's `menus`. */
+    /**
+     * The list of `space` for `presentation`'s open list, whose menus open on
+     * the window's `menus`; `isShown` says whether `space` is the Space the
+     * window shows.
+     */
     public constructor(
         session: Session,
         presentation: UtilityPresentation,
         space: SpaceState,
         downloads: Downloads | null,
         menus: CoreMenuPresenter,
+        isShown: () => boolean,
     ) {
         this.session = session;
         this.presentation = presentation;
         this.space = space;
         this.downloads = downloads;
         this.menus = menus;
+        this.isShown = isShown;
         this.opened = presentation.surface ?? UtilitySurface.archive;
         this.rows = new UtilityRowView(session, space, downloads, menus);
         this.tiles = new LibraryTileView(session, space, downloads, menus);

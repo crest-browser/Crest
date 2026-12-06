@@ -60,8 +60,8 @@ export interface SpaceBoardSource {
     readonly spaceQuestions: SpaceQuestions;
     /** Gives the keys back to what the window shows, as the board goes. */
     restoreFocus(): void;
-    /** The accent the window's chrome takes in `space`. */
-    chromeAccent(space: SpaceState): string;
+    /** The accent a card of `space` takes: the device's chosen accent, else the Space's own. */
+    spaceAccent(space: SpaceState): string;
 }
 
 /** A press on a card under way, as the Mac's card keeps its `Press`. */
@@ -330,6 +330,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             untrack(() => source.contents),
             untrack(() => source.modifiers),
             untrack(() => source.questions),
+            SidebarLiftReach.board,
         );
         this.menus = new SidebarMenus(
             session,
@@ -464,7 +465,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** The accent a card's rows take, as the window's chrome takes its Space's. */
     public accent(space: SpaceState): string {
-        return this.source.chromeAccent(space);
+        return this.source.spaceAccent(space);
     }
 
     /** Whether the card of `spaceId` is locked, which shows blurred under the prompt to unlock it and takes no drops. */

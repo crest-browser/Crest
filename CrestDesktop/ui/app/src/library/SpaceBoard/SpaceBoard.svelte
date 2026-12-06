@@ -72,7 +72,7 @@
                     return host.spaceQuestions;
                 },
                 restoreFocus: () => host.focus.restore(),
-                chromeAccent: (space: SpaceState) => host.layout.chromeAccent(space),
+                spaceAccent: (space: SpaceState) => host.layout.spaceAccent(space),
             }),
     );
 </script>

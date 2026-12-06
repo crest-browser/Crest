@@ -237,6 +237,15 @@ export class WindowChromeLayout {
     }
 
     /**
+     * Takes the device's chosen accent, or, with no override, `space`'s own,
+     * whatever Space the chrome wears: a Space manager card's rows take their
+     * own Space's accent, as the Mac's cards do.
+     */
+    public spaceAccent(space: SpaceState): string {
+        return this.customAccent ?? BrandColorStyle.css(space.settings.paint.primary);
+    }
+
+    /**
      * The Space the window's chrome wears over `space`, the one the core
      * shows, as the Mac's SpacePagerColorScheme: the one the Space pager is on
      * its way to, so the chrome turns as a slide sets off rather than once the

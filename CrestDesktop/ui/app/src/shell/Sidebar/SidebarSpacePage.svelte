@@ -363,7 +363,14 @@
         {/snippet}
         {#snippet library()}
             {#if host.utilities}
-                <LibraryPane {session} presentation={host.utilities} {space} {downloads} menus={host.menus.presenter} />
+                <LibraryPane
+                    {session}
+                    presentation={host.utilities}
+                    {space}
+                    {downloads}
+                    menus={host.menus.presenter}
+                    {live}
+                />
             {/if}
         {/snippet}
     </LibrarySlide>

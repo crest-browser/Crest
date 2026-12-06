@@ -29,6 +29,7 @@
         space,
         downloads,
         menus,
+        live,
     }: {
         session: Session;
         /** The window's Library: the view open, and the search and filter its Spaces share. */
@@ -37,6 +38,8 @@
         downloads: Downloads | null;
         /** The window's menus, which the filter menu and the rows' open on. */
         menus: CoreMenuPresenter;
+        /** Whether the Space is the one the window shows, not a page beside it. */
+        live: boolean;
     } = $props();
 
     const list = new UtilityListModel(
@@ -45,6 +48,7 @@
         untrack(() => space),
         untrack(() => downloads),
         untrack(() => menus),
+        () => live,
     );
 </script>
 
