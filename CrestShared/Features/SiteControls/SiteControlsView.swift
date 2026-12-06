@@ -11,7 +11,7 @@ import SwiftUI
 /// and that page's rows.
 struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
     let model: SiteControlsModel
-    let extensionTiles: (_ openPage: @escaping () -> Void) -> ExtensionTiles
+    let extensionTiles: () -> ExtensionTiles
     let extensionsPage: () -> ExtensionsPage
 
     @Environment(\.siteControlsMetrics) private var metrics
@@ -55,7 +55,7 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
 
     init(
         model: SiteControlsModel,
-        @ViewBuilder extensionTiles: @escaping (_ openPage: @escaping () -> Void) -> ExtensionTiles,
+        @ViewBuilder extensionTiles: @escaping () -> ExtensionTiles,
         @ViewBuilder extensionsPage: @escaping () -> ExtensionsPage
     ) {
         self.model = model
@@ -70,36 +70,37 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
     }
 }
 
-/// The root of Site Controls, top to bottom: who the page is, the
-/// actions on top, what waits on the person, extensions, blocking, toggles, zoom and
-/// the rows that open pages.
+/// The root of Site Controls, top to bottom: who the page is, then cards an
+/// even gap apart with no labels over them: the actions on top, what waits on
+/// the person, the page's extensions, blocking, toggles, and last one card of
+/// zoom and the rows that open pages.
 private struct SiteControlsRoot<ExtensionTiles: View>: View {
     let model: SiteControlsModel
-    let extensionTiles: (_ openPage: @escaping () -> Void) -> ExtensionTiles
+    let extensionTiles: () -> ExtensionTiles
 
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
+        VStack(alignment: .leading, spacing: metrics.tileSpacing) {
+            // The header stands a little apart, as far from the cards as the
+            // cards from the edge.
             SiteControlsHeader(model: model)
-            SiteControlsActionTiles(model: model)
+                .padding(.bottom, metrics.padding - metrics.tileSpacing)
+            SiteControlsActionRow(model: model)
             if let item = SiteControlsWaitingItem.Content(model: model) {
                 SiteControlsWaitingItem(model: model, content: item)
             }
             if model.platform.offersExtensions {
-                SiteControlsExtensionsSection(model: model) {
-                    extensionTiles { model.open(.extensions) }
-                }
+                extensionTiles()
             }
             if model.offersContentBlocking {
                 SiteControlsBlockingTile(model: model)
             }
             SiteControlsPageToggles(model: model)
-            SiteControlsZoomRow(model: model)
-            Divider()
-                .overlay(CrestBrandTheme.line)
-                .padding(.horizontal, CrestSpacing.extraSmall)
-            SiteControlsValueRows(model: model)
+            SiteControlsRowGroup {
+                SiteControlsZoomRow(model: model)
+                SiteControlsValueRows(model: model)
+            }
         }
         .padding(metrics.padding)
         .fixedSize(horizontal: false, vertical: true)
@@ -109,7 +110,7 @@ private struct SiteControlsRoot<ExtensionTiles: View>: View {
 extension SiteControlsView where ExtensionTiles == EmptyView, ExtensionsPage == EmptyView {
     /// Site Controls for a page whose engine has no extensions to add.
     init(model: SiteControlsModel) {
-        self.init(model: model) { _ in
+        self.init(model: model) {
             EmptyView()
         } extensionsPage: {
             EmptyView()

@@ -34,10 +34,10 @@ struct BrowserSiteControlButton: View {
         )
         .crestPopover(isPresented: presentationBinding, arrowEdge: .top) {
             if let model {
-                SiteControlsView(model: model) { openPage in
+                SiteControlsView(model: model) {
                     BrowserEngineSiteControlsTiles(
                         page: configuration.page, space: configuration.space, url: configuration.page.live.documentURL,
-                        dismiss: { dismiss() }, openPage: openPage)
+                        dismiss: { dismiss() })
                 } extensionsPage: {
                     BrowserEngineSiteControlsExtensionsPage(
                         page: configuration.page, space: configuration.space, url: configuration.page.live.documentURL,

@@ -728,6 +728,7 @@ enum Change: Sendable {
     case shortcutsChanged(ShortcutsChanged)
     case sidebarChanged(SidebarChanged)
     case siteContentBlockingChanged(SiteContentBlockingChanged)
+    case siteControlExtensionOrderChanged(SiteControlExtensionOrderChanged)
     case siteControlTopActionsChanged(SiteControlTopActionsChanged)
     case sitePermissionsChanged(SitePermissionsChanged)
     case siteZoomChanged(SiteZoomChanged)
@@ -1031,6 +1032,11 @@ enum Change: Sendable {
     /// The `SiteContentBlockingChanged` this change carries, or nil for another member.
     var siteContentBlockingChanged: SiteContentBlockingChanged? {
         if case .siteContentBlockingChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SiteControlExtensionOrderChanged` this change carries, or nil for another member.
+    var siteControlExtensionOrderChanged: SiteControlExtensionOrderChanged? {
+        if case .siteControlExtensionOrderChanged(let value) = self { value } else { nil }
     }
 
     /// The `SiteControlTopActionsChanged` this change carries, or nil for another member.
@@ -3491,6 +3497,7 @@ extension Change {
         case .shortcutsChanged(let change): change.apply(to: state)
         case .sidebarChanged(let change): change.apply(to: state)
         case .siteContentBlockingChanged(let change): change.apply(to: state)
+        case .siteControlExtensionOrderChanged(let change): change.apply(to: state)
         case .siteControlTopActionsChanged(let change): change.apply(to: state)
         case .sitePermissionsChanged(let change): change.apply(to: state)
         case .siteZoomChanged(let change): change.apply(to: state)
@@ -3582,6 +3589,7 @@ extension Change {
         case .shortcutsChanged(let change): change.apply(to: core, in: &batch)
         case .sidebarChanged(let change): change.apply(to: core, in: &batch)
         case .siteContentBlockingChanged(let change): change.apply(to: core, in: &batch)
+        case .siteControlExtensionOrderChanged(let change): change.apply(to: core, in: &batch)
         case .siteControlTopActionsChanged(let change): change.apply(to: core, in: &batch)
         case .sitePermissionsChanged(let change): change.apply(to: core, in: &batch)
         case .siteZoomChanged(let change): change.apply(to: core, in: &batch)
@@ -3673,6 +3681,7 @@ extension Change {
         case .shortcutsChanged(let change): change.note(in: &receipts)
         case .sidebarChanged(let change): change.note(in: &receipts)
         case .siteContentBlockingChanged(let change): change.note(in: &receipts)
+        case .siteControlExtensionOrderChanged(let change): change.note(in: &receipts)
         case .siteControlTopActionsChanged(let change): change.note(in: &receipts)
         case .sitePermissionsChanged(let change): change.note(in: &receipts)
         case .siteZoomChanged(let change): change.note(in: &receipts)
@@ -4334,6 +4343,10 @@ struct ArchivedTabState: Equatable, Sendable {
     var seed: Seed {
         Seed(tab: tab.seed, archivedAt: archivedAt, reason: reason)
     }
+}
+
+struct ArrangeSiteControlExtensions: Intent, DevicePreferenceIntent, Equatable, Sendable {
+    let extensionIDs: [String]
 }
 
 struct AssessDownloadRisk: Intent, DownloadIntent, Equatable, Sendable {
@@ -12795,6 +12808,16 @@ struct SiteControlDownloads: Equatable, Sendable {
     let link: SiteControlPageLink
     let spaceName: String
     let recent: [SiteControlDownloadReading]
+}
+
+struct SiteControlExtensionOrder: Equatable, Sendable {
+    static let empty = SiteControlExtensionOrder(extensionIDs: [])
+
+    let extensionIDs: [String]
+}
+
+struct SiteControlExtensionOrderChanged: CoreChange, Equatable, Sendable {
+    let order: SiteControlExtensionOrder
 }
 
 struct SiteControlNavigation: Equatable, Sendable {
