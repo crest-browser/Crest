@@ -36,7 +36,10 @@ final class BrowserSettingsPagePresenter {
             let answer = Answer(try? core.query(question))
             core.follow(question, owner: answer) { [weak core, weak answer] in
                 guard let core, let answer else { return }
-                answer.content = try? core.query(question)
+                let next = try? core.query(question)
+                if answer.content != next {
+                    answer.content = next
+                }
             }
             return answer
         }

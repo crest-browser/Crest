@@ -131,12 +131,12 @@ struct BrowserUtilityListTimeline {
         var endIndex: Int { startIndex + 1 + itemCount }
     }
 
-    enum Entry {
+    enum Entry: Equatable {
         case heading(title: String, caption: String)
         case item(BrowserUtilityListItem)
     }
 
-    struct ResolvedEntry {
+    struct ResolvedEntry: Equatable {
         let y: CGFloat
         let height: CGFloat
         let entry: Entry

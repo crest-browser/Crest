@@ -6,8 +6,6 @@ import SwiftUI
 /// each one's settings open.
 struct BrowserSettingsSidebar: View {
     @Environment(\.locale) private var locale
-    @State private var hoveredItem: BrowserSettingsSidebarItem?
-    @State private var isHoveringSpaces = false
     @Bindable var tabState: BrowserSettingsTabState
     let browser: BrowserStore
     /// The window Settings shows in, whose Space manager the Spaces row opens.
@@ -54,7 +52,7 @@ struct BrowserSettingsSidebar: View {
                 } icon: {
                     BrowserSettingsSidebarGlyph(destination: destination)
                 }
-                .settingsSidebarRow(.destination(destination), hovered: $hoveredItem, selection: selection)
+                .settingsSidebarRow(.destination(destination), isSelected: navigation.selection.row == .destination(destination))
                 .accessibilityIdentifier("settings-\(destination.name)")
             }
         }
@@ -98,12 +96,7 @@ struct BrowserSettingsSidebar: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .onHover { isHoveringSpaces = $0 }
-                .listRowBackground(
-                    Color.clear
-                        .crestInteractiveSurface(isSelected: false, isHovering: isHoveringSpaces)
-                        .padding(.horizontal, BrowserSettingsSidebarMetrics.rowHighlightInset)
-                )
+                .modifier(SettingsSidebarSpacesHoverModifier())
                 .help("Open the Space manager")
                 .accessibilityIdentifier("settings-spaces")
             }
@@ -125,32 +118,47 @@ struct BrowserSettingsSidebar: View {
     }
 }
 
-extension View {
-    /// A sidebar row for `item`, wearing Crest's hover surface while the
-    /// pointer is over it unless it is the selected row.
-    fileprivate func settingsSidebarRow(
-        _ item: BrowserSettingsSidebarItem,
-        hovered: Binding<BrowserSettingsSidebarItem?>,
-        selection: Binding<BrowserSettingsSidebarItem?>
-    ) -> some View {
-        let isHovered = hovered.wrappedValue == item && selection.wrappedValue != item
-        return
-            self
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(.rect)
-            .onHover { inside in
-                if inside {
-                    hovered.wrappedValue = item
-                } else if hovered.wrappedValue == item {
-                    hovered.wrappedValue = nil
-                }
-            }
+private struct SettingsSidebarSpacesHoverModifier: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { isHovered = $0 }
             .listRowBackground(
                 Color.clear
                     .crestInteractiveSurface(isSelected: false, isHovering: isHovered)
                     .padding(.horizontal, BrowserSettingsSidebarMetrics.rowHighlightInset)
             )
+    }
+}
+
+private struct SettingsSidebarRowModifier: ViewModifier {
+    let item: BrowserSettingsSidebarItem
+    let isSelected: Bool
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onHover { isHovered = $0 }
+            .listRowBackground(
+                Color.clear
+                    .crestInteractiveSurface(isSelected: false, isHovering: isHovered && !isSelected)
+                    .padding(.horizontal, BrowserSettingsSidebarMetrics.rowHighlightInset)
+            )
             .tag(item)
+    }
+}
+
+extension View {
+    /// A sidebar row for `item`, wearing Crest's hover surface while the
+    /// pointer is over it unless it is the selected row.
+    fileprivate func settingsSidebarRow(
+        _ item: BrowserSettingsSidebarItem,
+        isSelected: Bool
+    ) -> some View {
+        modifier(SettingsSidebarRowModifier(item: item, isSelected: isSelected))
     }
 }
 

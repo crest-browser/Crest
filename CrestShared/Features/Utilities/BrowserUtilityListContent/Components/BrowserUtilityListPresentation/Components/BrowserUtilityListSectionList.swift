@@ -218,14 +218,12 @@ struct BrowserUtilityListSectionList: View {
                         ),
                             let resolved = timeline.entry(at: flatIndex)
                         {
-                            slotContent(resolved)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    minHeight: resolved.height,
-                                    maxHeight: resolved.height,
-                                    alignment: .leading
-                                )
-                                .offset(y: resolved.y)
+                            BrowserUtilityRecycledSlot(
+                                resolved: resolved,
+                                assignment: assignment,
+                                actions: actions
+                            )
+                            .equatable()
                         }
                     }
                 }
@@ -265,8 +263,40 @@ struct BrowserUtilityListSectionList: View {
             .modifier(BrowserPlatformUtilityScrollStyle())
         }
 
+        /// Assigns each flat index to `flatIndex % poolSize` so scrolling by
+        /// one row rebinds only the single slot entering the window while every
+        /// still-visible row keeps its existing slot and `Equatable` subgraph.
+        private static func flatIndex(forSlot slot: Int, in range: Range<Int>, poolSize: Int) -> Int? {
+            guard !range.isEmpty, poolSize > 0 else { return nil }
+            let remainder = range.lowerBound % poolSize
+            let offset = (slot - remainder + poolSize) % poolSize
+            let candidate = range.lowerBound + offset
+            return candidate < range.upperBound ? candidate : nil
+        }
+    }
+
+    private struct BrowserUtilityRecycledSlot: View, @MainActor Equatable {
+        let resolved: BrowserUtilityListTimeline.ResolvedEntry
+        let assignment: BrowserSpaceRuntimeAssignment
+        let actions: BrowserUtilityListActions
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.resolved == rhs.resolved && lhs.assignment == rhs.assignment
+        }
+
+        var body: some View {
+            slotContent
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: resolved.height,
+                    maxHeight: resolved.height,
+                    alignment: .leading
+                )
+                .offset(y: resolved.y)
+        }
+
         @ViewBuilder
-        private func slotContent(_ resolved: BrowserUtilityListTimeline.ResolvedEntry) -> some View {
+        private var slotContent: some View {
             switch resolved.entry {
             case .heading(let title, let caption):
                 BrowserUtilityRunningHead(title: title, caption: caption)
@@ -282,17 +312,6 @@ struct BrowserUtilityListSectionList: View {
                 .padding(.vertical, CrestSpacing.extraExtraSmall)
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             }
-        }
-
-        /// Assigns each flat index to `flatIndex % poolSize` so scrolling by
-        /// one row rebinds only the single slot entering the window while every
-        /// still-visible row keeps its existing slot and `Equatable` subgraph.
-        private static func flatIndex(forSlot slot: Int, in range: Range<Int>, poolSize: Int) -> Int? {
-            guard !range.isEmpty, poolSize > 0 else { return nil }
-            let remainder = range.lowerBound % poolSize
-            let offset = (slot - remainder + poolSize) % poolSize
-            let candidate = range.lowerBound + offset
-            return candidate < range.upperBound ? candidate : nil
         }
     }
 #endif
