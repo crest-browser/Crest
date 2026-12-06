@@ -828,7 +828,7 @@ final class BrowserSidebarReorderState {
             }
         guard let frame, !frame.isEmpty else { return nil }
         let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
-        guard landingPresenter?.retainPreview(for: landing, of: preview.item) == true else { return nil }
+        guard landingPresenter?.retainPreview(for: landing, of: preview.item, from: self) == true else { return nil }
         preview.landing = landing
         return preview
     }

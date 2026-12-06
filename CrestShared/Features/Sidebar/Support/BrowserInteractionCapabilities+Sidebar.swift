@@ -116,6 +116,13 @@ extension BrowserInteractionCapabilities {
         supportsTouch ? .touch : .pointer
     }
 
+    /// The Space picker's track the Library's page tiles and view picker
+    /// match: the touch track for a finger, the compact one, as tall as the
+    /// address field, for a pointer.
+    var libraryControlTrack: CrestSpaceIconPickerStyle {
+        supportsTouch ? .touch : .compact
+    }
+
     /// How the Space switcher lays its Spaces out.
     ///
     /// Touch decides the arrangement rather than the styling, because the two

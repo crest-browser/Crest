@@ -31,6 +31,10 @@ struct SpaceSidebarUtilityContent: View {
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.sidebarSpacePresentation) private var presentation
+
     var body: some View {
         VStack(spacing: 0) {
             if showsSearch {
@@ -50,11 +54,11 @@ struct SpaceSidebarUtilityContent: View {
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             }
 
-            SpaceSidebarLibraryPageTiles(open: openPage)
+            BrowserLibraryPageTiles(pages: BrowserLibraryPage.all, open: openPage)
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.top, CrestSpacing.small)
 
-            SpaceSidebarLibraryViewPicker(surface: surface, choose: chooseSurface)
+            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: chooseSurface)
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.top, CrestSpacing.small)
                 .padding(.bottom, CrestSpacing.extraExtraSmall)
@@ -71,7 +75,20 @@ struct SpaceSidebarUtilityContent: View {
                 favicons: favicons,
                 layout: appearance.libraryLayout
             )
+            // The cover's shimmer stands for the list's spinner, unless
+            // Reduce Motion or Reduce Transparency stills it; then the
+            // spinner stays.
+            .environment(\.browserUtilityListLoadingIsCovered, !reduceMotion && !reduceTransparency)
+            .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
+                SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The accent the Space's tabs wear, which the picker's chosen view lies
+    /// on.
+    private var tabAccent: Color {
+        (appearance.tabs.color ?? presentation?.branding.primaryColor ?? SpaceBranding.fallbackColor).color
     }
 }

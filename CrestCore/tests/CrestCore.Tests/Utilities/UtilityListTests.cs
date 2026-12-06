@@ -229,14 +229,14 @@ public sealed class UtilityListTests {
     }
 
     /// The badge counts a Space's downloads, in the catalog's singular for
-    /// one, and the Common Lists button's value adds the downloads that
-    /// finished unseen.
+    /// one, and the downloads that finished unseen, which the Library
+    /// button's value adds.
     [Fact]
     public void TheDownloadsBadgeCountsNoneOneAndThreeDownloads() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
         var profileId = opened.Session.Spaces[0].ProfileId;
-        var counted = new List<(string Count, string Expanded, string Collapsed)>();
+        var counted = new List<(string Count, string Unseen)>();
 
         foreach (int total in new[] { 0, 1, 3 }) {
             while (app.Query(new DownloadBadge(profileId)).TotalCount < total) {
@@ -244,14 +244,13 @@ public sealed class UtilityListTests {
             }
             var badge = RoundTrip(app.Query(new DownloadBadge(profileId)), ContractCodec.WriteDownloadBadgeState,
                 ContractCodec.ReadDownloadBadgeState);
-            counted.Add((English.Read(badge.DownloadsCountLabel), English.Read(badge.ExpandedAccessibilityValue),
-                English.Read(badge.CollapsedAccessibilityValue)));
+            counted.Add((English.Read(badge.DownloadsCountLabel), English.Read(badge.UnseenAccessibilityValue)));
         }
 
         Assert.Equal([
-            ("0 downloads", "Expanded", "Collapsed"),
-            ("1 download", "Expanded, 1 new download", "Collapsed, 1 new download"),
-            ("3 downloads", "Expanded, 3 new downloads", "Collapsed, 3 new downloads")
+            ("0 downloads", ""),
+            ("1 download", "1 new download"),
+            ("3 downloads", "3 new downloads")
         ], counted);
     }
 

@@ -52,7 +52,8 @@ export class PopoverEdge {
         const top = this.clamp(middleY - height / 2, margin, innerHeight - height - margin);
         const middleX = anchor.left + anchor.width / 2;
         const left = this.clamp(middleX - width / 2, margin, innerWidth - width - margin);
-        const end = PopoverSide.arrowWidth / 2 + 16;
+        // The arrow may reach the panel's side; the corner it comes into narrows to make room.
+        const end = PopoverSide.arrowWidth / 2;
         const room: PopoverRoom = {
             anchor,
             width,

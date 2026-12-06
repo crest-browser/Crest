@@ -728,6 +728,7 @@ enum Change: Sendable {
     case shortcutsChanged(ShortcutsChanged)
     case sidebarChanged(SidebarChanged)
     case siteContentBlockingChanged(SiteContentBlockingChanged)
+    case siteControlExtensionOrderChanged(SiteControlExtensionOrderChanged)
     case siteControlTopActionsChanged(SiteControlTopActionsChanged)
     case sitePermissionsChanged(SitePermissionsChanged)
     case siteZoomChanged(SiteZoomChanged)
@@ -1031,6 +1032,11 @@ enum Change: Sendable {
     /// The `SiteContentBlockingChanged` this change carries, or nil for another member.
     var siteContentBlockingChanged: SiteContentBlockingChanged? {
         if case .siteContentBlockingChanged(let value) = self { value } else { nil }
+    }
+
+    /// The `SiteControlExtensionOrderChanged` this change carries, or nil for another member.
+    var siteControlExtensionOrderChanged: SiteControlExtensionOrderChanged? {
+        if case .siteControlExtensionOrderChanged(let value) = self { value } else { nil }
     }
 
     /// The `SiteControlTopActionsChanged` this change carries, or nil for another member.
@@ -2676,6 +2682,7 @@ enum MenuChoice: Equatable, Sendable {
     case forgetSitePermissionChoice(ForgetSitePermissionChoice)
     case historyEntryChoice(HistoryEntryChoice)
     case joinSpaceGroupChoice(JoinSpaceGroupChoice)
+    case libraryListMenuChoice(LibraryListMenuChoice)
     case menuCommandChoice(MenuCommandChoice)
     case openInEngineChoice(OpenInEngineChoice)
     case pageContentMenuChoice(PageContentMenuChoice)
@@ -2700,7 +2707,6 @@ enum MenuChoice: Equatable, Sendable {
     case tabToFolderChoice(TabToFolderChoice)
     case tabToSpaceChoice(TabToSpaceChoice)
     case utilityFilterMenuChoice(UtilityFilterMenuChoice)
-    case utilitySurfaceMenuChoice(UtilitySurfaceMenuChoice)
     case websiteDataChoice(WebsiteDataChoice)
 }
 
@@ -2847,7 +2853,6 @@ enum PlatformAction: Sendable {
     case beginTabRename(BeginTabRename)
     case checkForUpdates(CheckForUpdates)
     case chooseUtilityFilter(ChooseUtilityFilter)
-    case chooseUtilitySurface(ChooseUtilitySurface)
     case clearSidebarSelection(ClearSidebarSelection)
     case closeHostWindow(CloseHostWindow)
     case closePrivateBrowsing(ClosePrivateBrowsing)
@@ -2892,6 +2897,7 @@ enum PlatformAction: Sendable {
     case presentFindInPage(PresentFindInPage)
     case presentSamplePeek(PresentSamplePeek)
     case presentSetup(PresentSetup)
+    case presentUtility(PresentUtility)
     case printHostPage(PrintHostPage)
     case promotePeekToSpace(PromotePeekToSpace)
     case refreshExtensionActions(RefreshExtensionActions)
@@ -2945,7 +2951,6 @@ protocol PlatformActionPerformer {
     func beginTabRename(_ value: BeginTabRename)
     func checkForUpdates(_ value: CheckForUpdates)
     func chooseUtilityFilter(_ value: ChooseUtilityFilter)
-    func chooseUtilitySurface(_ value: ChooseUtilitySurface)
     func clearSidebarSelection(_ value: ClearSidebarSelection)
     func closeHostWindow(_ value: CloseHostWindow)
     func closePrivateBrowsing(_ value: ClosePrivateBrowsing)
@@ -2990,6 +2995,7 @@ protocol PlatformActionPerformer {
     func presentFindInPage(_ value: PresentFindInPage)
     func presentSamplePeek(_ value: PresentSamplePeek)
     func presentSetup(_ value: PresentSetup)
+    func presentUtility(_ value: PresentUtility)
     func printHostPage(_ value: PrintHostPage)
     func promotePeekToSpace(_ value: PromotePeekToSpace)
     func refreshExtensionActions(_ value: RefreshExtensionActions)
@@ -3043,7 +3049,6 @@ extension PlatformAction {
         case .beginTabRename(let value): performer.beginTabRename(value)
         case .checkForUpdates(let value): performer.checkForUpdates(value)
         case .chooseUtilityFilter(let value): performer.chooseUtilityFilter(value)
-        case .chooseUtilitySurface(let value): performer.chooseUtilitySurface(value)
         case .clearSidebarSelection(let value): performer.clearSidebarSelection(value)
         case .closeHostWindow(let value): performer.closeHostWindow(value)
         case .closePrivateBrowsing(let value): performer.closePrivateBrowsing(value)
@@ -3088,6 +3093,7 @@ extension PlatformAction {
         case .presentFindInPage(let value): performer.presentFindInPage(value)
         case .presentSamplePeek(let value): performer.presentSamplePeek(value)
         case .presentSetup(let value): performer.presentSetup(value)
+        case .presentUtility(let value): performer.presentUtility(value)
         case .printHostPage(let value): performer.printHostPage(value)
         case .promotePeekToSpace(let value): performer.promotePeekToSpace(value)
         case .refreshExtensionActions(let value): performer.refreshExtensionActions(value)
@@ -3491,6 +3497,7 @@ extension Change {
         case .shortcutsChanged(let change): change.apply(to: state)
         case .sidebarChanged(let change): change.apply(to: state)
         case .siteContentBlockingChanged(let change): change.apply(to: state)
+        case .siteControlExtensionOrderChanged(let change): change.apply(to: state)
         case .siteControlTopActionsChanged(let change): change.apply(to: state)
         case .sitePermissionsChanged(let change): change.apply(to: state)
         case .siteZoomChanged(let change): change.apply(to: state)
@@ -3582,6 +3589,7 @@ extension Change {
         case .shortcutsChanged(let change): change.apply(to: core, in: &batch)
         case .sidebarChanged(let change): change.apply(to: core, in: &batch)
         case .siteContentBlockingChanged(let change): change.apply(to: core, in: &batch)
+        case .siteControlExtensionOrderChanged(let change): change.apply(to: core, in: &batch)
         case .siteControlTopActionsChanged(let change): change.apply(to: core, in: &batch)
         case .sitePermissionsChanged(let change): change.apply(to: core, in: &batch)
         case .siteZoomChanged(let change): change.apply(to: core, in: &batch)
@@ -3673,6 +3681,7 @@ extension Change {
         case .shortcutsChanged(let change): change.note(in: &receipts)
         case .sidebarChanged(let change): change.note(in: &receipts)
         case .siteContentBlockingChanged(let change): change.note(in: &receipts)
+        case .siteControlExtensionOrderChanged(let change): change.note(in: &receipts)
         case .siteControlTopActionsChanged(let change): change.note(in: &receipts)
         case .sitePermissionsChanged(let change): change.note(in: &receipts)
         case .siteZoomChanged(let change): change.note(in: &receipts)
@@ -4308,6 +4317,7 @@ struct ArchiveUtilityRow: Equatable, Sendable, Identifiable {
     let accessibilityLabel: String
     let trailingSymbol: String
     let archivedTab: ArchivedTabState
+    let tileSubtitle: String
 }
 
 struct ArchivedPageHistory: Query, Equatable, Sendable {
@@ -4333,6 +4343,10 @@ struct ArchivedTabState: Equatable, Sendable {
     var seed: Seed {
         Seed(tab: tab.seed, archivedAt: archivedAt, reason: reason)
     }
+}
+
+struct ArrangeSiteControlExtensions: Intent, DevicePreferenceIntent, Equatable, Sendable {
+    let extensionIDs: [String]
 }
 
 struct AssessDownloadRisk: Intent, DownloadIntent, Equatable, Sendable {
@@ -5072,11 +5086,6 @@ struct ChooseUpdateCandidate: Query, Equatable, Sendable {
 struct ChooseUtilityFilter: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
-}
-
-struct ChooseUtilitySurface: Equatable, Sendable {
-    let spaceID: UUID
-    let surface: UtilitySurface
 }
 
 struct ChosenNotice: Equatable, Sendable {
@@ -6476,8 +6485,7 @@ struct DownloadBadgeState: Equatable, Sendable {
     let usesDangerTint: Bool
     let fanSymbol: String
     let downloadsCountLabel: String
-    let expandedAccessibilityValue: String
-    let collapsedAccessibilityValue: String
+    let unseenAccessibilityValue: String
 }
 
 struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
@@ -6636,6 +6644,7 @@ struct DownloadUtilityRow: Equatable, Sendable, Identifiable {
     let id: UUID
     let date: Date
     let presentation: DownloadRowPresentation
+    let tileSubtitle: String
 }
 
 struct DownloadsRemoved: CoreChange, Equatable, Sendable {
@@ -7844,6 +7853,7 @@ struct HistoryUtilityRow: Equatable, Sendable, Identifiable {
     let accessibilityLabel: String
     let trailingSymbol: String
     let historyEntry: HistoryEntryState
+    let tileSubtitle: String
 }
 
 struct HoldPageRendering: PageRequest, Equatable, Sendable {
@@ -8504,6 +8514,20 @@ struct LegacySession: Equatable, Sendable {
     var wholeGraph: Data?
     var history: [LegacyHistory]
     var journal: Data?
+}
+
+struct LibraryListMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+}
+
+struct LibraryMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
 }
 
 struct LimitPaletteSource: Intent, SessionIntent, Equatable, Sendable {
@@ -10612,6 +10636,10 @@ struct PresentSetup: Equatable, Sendable {
 struct PresentSpaceManager: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let shows: Bool
+}
+
+struct PresentUtility: Equatable, Sendable {
+    let surface: UtilitySurface
 }
 
 struct PressKeyInPage: PageRequest, Equatable, Sendable {
@@ -12782,6 +12810,16 @@ struct SiteControlDownloads: Equatable, Sendable {
     let recent: [SiteControlDownloadReading]
 }
 
+struct SiteControlExtensionOrder: Equatable, Sendable {
+    static let empty = SiteControlExtensionOrder(extensionIDs: [])
+
+    let extensionIDs: [String]
+}
+
+struct SiteControlExtensionOrderChanged: CoreChange, Equatable, Sendable {
+    let order: SiteControlExtensionOrder
+}
+
 struct SiteControlNavigation: Equatable, Sendable {
     let space: SiteControlSpace?
     let connection: SiteControlPageLink?
@@ -14451,21 +14489,6 @@ struct UtilityListSections: Equatable, Sendable {
     let filter: UtilityFilter
     let refreshesAt: Date?
     let sections: [UtilityListSection]
-}
-
-struct UtilitySurfaceMenu: Query, Equatable, Sendable {
-    typealias Answer = MenuAnswer
-
-    let workspaceID: UUID
-    let windowID: UUID
-    let spaceID: UUID
-    let chosen: UtilitySurface
-}
-
-struct UtilitySurfaceMenuChoice: Equatable, Sendable {
-    let workspaceID: UUID
-    let spaceID: UUID
-    let surface: UtilitySurface
 }
 
 struct VerifySpaceProtection: Sendable {
@@ -22747,8 +22770,23 @@ struct DateTextStyle: Hashable, Sendable {
         jsMinute: nil,
         jsWeekday: "long"
     )
+    static let time = DateTextStyle(
+        tag: 5,
+        name: "time",
+        includesYear: false,
+        month: .none,
+        includesDay: false,
+        includesTime: true,
+        includesWeekday: false,
+        jsYear: nil,
+        jsMonth: nil,
+        jsDay: nil,
+        jsHour: "numeric",
+        jsMinute: "2-digit",
+        jsWeekday: nil
+    )
 
-    static let all: [DateTextStyle] = [monthYear, monthDay, monthName, year, weekday]
+    static let all: [DateTextStyle] = [monthYear, monthDay, monthName, year, weekday, time]
 
     static func named(_ name: String?) -> DateTextStyle? {
         all.first { $0.name == name }
@@ -23828,6 +23866,8 @@ struct DesignMotion: Hashable, Sendable {
     static let completionSweepMilliseconds = 1600
     static let downloadProgressRevolutionMilliseconds = 1000
     static let utilityFanStaggerMilliseconds = 45
+    static let spaceBoardDealStaggerMilliseconds = 30
+    static let spaceManagerSettingsDelayMilliseconds = 120
 
     let tag: Int
     var name: String { facts.name }
@@ -24362,6 +24402,51 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let reducedMotionFade = DesignMotion(
+        tag: 56,
+        name: "reducedMotionFade",
+        durationMilliseconds: 150,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerCrossfade = DesignMotion(
+        tag: 57,
+        name: "spaceManagerCrossfade",
+        durationMilliseconds: 350,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerGather = DesignMotion(
+        tag: 58,
+        name: "spaceManagerGather",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceBoardDeal = DesignMotion(
+        tag: 59,
+        name: "spaceBoardDeal",
+        durationMilliseconds: 550,
+        bounce: 0.12,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceManagerFocus = DesignMotion(
+        tag: 60,
+        name: "spaceManagerFocus",
+        durationMilliseconds: 450,
+        bounce: 0.1,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -24419,7 +24504,12 @@ struct DesignMotion: Hashable, Sendable {
         downloadFlightAppearance,
         downloadFlightTravel,
         peekTravel,
-        peekScrim
+        peekScrim,
+        reducedMotionFade,
+        spaceManagerCrossfade,
+        spaceManagerGather,
+        spaceBoardDeal,
+        spaceManagerFocus
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -25453,7 +25543,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsSpaceManager: false,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -53607,6 +53697,9 @@ struct UtilitySurface: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var symbol: String { facts.symbol }
     var searchPrompt: LocalizedStringResource { facts.searchPrompt }
+    var spaceSearchPromptFormat: LocalizedStringResource { facts.spaceSearchPromptFormat }
+    var libraryViewTitle: LocalizedStringResource { facts.libraryViewTitle }
+    var libraryViewRank: Int { facts.libraryViewRank }
     var emptyTitle: LocalizedStringResource { facts.emptyTitle }
     var emptyDescription: LocalizedStringResource { facts.emptyDescription }
     var noResultsFormat: LocalizedStringResource { facts.noResultsFormat }
@@ -53624,6 +53717,9 @@ struct UtilitySurface: Hashable, Sendable {
         title: LocalizedStringResource,
         symbol: String,
         searchPrompt: LocalizedStringResource,
+        spaceSearchPromptFormat: LocalizedStringResource,
+        libraryViewTitle: LocalizedStringResource,
+        libraryViewRank: Int,
         emptyTitle: LocalizedStringResource,
         emptyDescription: LocalizedStringResource,
         noResultsFormat: LocalizedStringResource,
@@ -53640,6 +53736,9 @@ struct UtilitySurface: Hashable, Sendable {
             title: title,
             symbol: symbol,
             searchPrompt: searchPrompt,
+            spaceSearchPromptFormat: spaceSearchPromptFormat,
+            libraryViewTitle: libraryViewTitle,
+            libraryViewRank: libraryViewRank,
             emptyTitle: emptyTitle,
             emptyDescription: emptyDescription,
             noResultsFormat: noResultsFormat,
@@ -53658,6 +53757,9 @@ struct UtilitySurface: Hashable, Sendable {
         title: LocalizedStringResource("Archive"),
         symbol: "archivebox",
         searchPrompt: LocalizedStringResource("Search Archive…"),
+        spaceSearchPromptFormat: LocalizedStringResource("Search %@ Archive"),
+        libraryViewTitle: LocalizedStringResource("Archive"),
+        libraryViewRank: 2,
         emptyTitle: LocalizedStringResource("No Archived Tabs"),
         emptyDescription: LocalizedStringResource("Closed and automatically cleaned tabs from this Space appear here."),
         noResultsFormat: LocalizedStringResource("No archived tabs in this Space match “%@”."),
@@ -53680,6 +53782,9 @@ struct UtilitySurface: Hashable, Sendable {
         title: LocalizedStringResource("History"),
         symbol: "clock.arrow.circlepath",
         searchPrompt: LocalizedStringResource("Search History…"),
+        spaceSearchPromptFormat: LocalizedStringResource("Search %@ History"),
+        libraryViewTitle: LocalizedStringResource("History"),
+        libraryViewRank: 1,
         emptyTitle: LocalizedStringResource("No History"),
         emptyDescription: LocalizedStringResource("Completed visits from this Space appear here and remain separate from every other Space."),
         noResultsFormat: LocalizedStringResource("No history entries in this Space match “%@”."),
@@ -53701,6 +53806,9 @@ struct UtilitySurface: Hashable, Sendable {
         title: LocalizedStringResource("Downloads"),
         symbol: "arrow.down.circle",
         searchPrompt: LocalizedStringResource("Search Downloads…"),
+        spaceSearchPromptFormat: LocalizedStringResource("Search %@ Downloads"),
+        libraryViewTitle: LocalizedStringResource("Downloads"),
+        libraryViewRank: 3,
         emptyTitle: LocalizedStringResource("No Downloads"),
         emptyDescription: LocalizedStringResource("Downloads from this Space appear here."),
         noResultsFormat: LocalizedStringResource("No downloads in this Space match “%@”."),
@@ -53722,6 +53830,9 @@ struct UtilitySurface: Hashable, Sendable {
         title: LocalizedStringResource("Library"),
         symbol: "books.vertical",
         searchPrompt: LocalizedStringResource("Search Library…"),
+        spaceSearchPromptFormat: LocalizedStringResource("Search %@ Library"),
+        libraryViewTitle: LocalizedStringResource("All"),
+        libraryViewRank: 0,
         emptyTitle: LocalizedStringResource("Nothing Here Yet"),
         emptyDescription: LocalizedStringResource("Pages you visit, tabs you close and files you download in this Space appear here."),
         noResultsFormat: LocalizedStringResource("Nothing in this Space matches “%@”."),
@@ -53757,6 +53868,9 @@ struct UtilitySurface: Hashable, Sendable {
         let title: LocalizedStringResource
         let symbol: String
         let searchPrompt: LocalizedStringResource
+        let spaceSearchPromptFormat: LocalizedStringResource
+        let libraryViewTitle: LocalizedStringResource
+        let libraryViewRank: Int
         let emptyTitle: LocalizedStringResource
         let emptyDescription: LocalizedStringResource
         let noResultsFormat: LocalizedStringResource
@@ -53772,6 +53886,9 @@ struct UtilitySurface: Hashable, Sendable {
             title: LocalizedStringResource,
             symbol: String,
             searchPrompt: LocalizedStringResource,
+            spaceSearchPromptFormat: LocalizedStringResource,
+            libraryViewTitle: LocalizedStringResource,
+            libraryViewRank: Int,
             emptyTitle: LocalizedStringResource,
             emptyDescription: LocalizedStringResource,
             noResultsFormat: LocalizedStringResource,
@@ -53786,6 +53903,9 @@ struct UtilitySurface: Hashable, Sendable {
             self.title = title
             self.symbol = symbol
             self.searchPrompt = searchPrompt
+            self.spaceSearchPromptFormat = spaceSearchPromptFormat
+            self.libraryViewTitle = libraryViewTitle
+            self.libraryViewRank = libraryViewRank
             self.emptyTitle = emptyTitle
             self.emptyDescription = emptyDescription
             self.noResultsFormat = noResultsFormat

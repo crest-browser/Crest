@@ -90,20 +90,22 @@ struct SiteControlsDragPreview: View {
     let model: SiteControlsModel
     let drag: SiteControlsModel.ActionDrag
 
+    @Environment(\.siteControlsMetrics) private var metrics
+
     var body: some View {
         let removes = model.dragRemoves
         SiteControlsActionTile(item: model.item(drag.action), height: drag.size.height, action: {})
             .frame(width: drag.size.width)
-            .background(CrestColor.windowBackground, in: .rect(cornerRadius: CrestRadius.compact))
+            .background(CrestColor.windowBackground, in: .rect(cornerRadius: metrics.cardRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: CrestRadius.compact)
+                RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
                     .strokeBorder(CrestColor.subtleBorder, lineWidth: 1)
             }
             .overlay(alignment: .topTrailing) {
                 if removes {
                     SiteControlsRemoveBadge()
                         .offset(x: 6, y: -6)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
                 }
             }
             .opacity(removes ? 0.8 : 1)

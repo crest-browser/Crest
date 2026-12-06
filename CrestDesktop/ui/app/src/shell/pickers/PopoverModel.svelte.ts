@@ -80,7 +80,9 @@ export class PopoverModel {
         this.edge = $derived(PopoverEdge.named(this.presentation.edge));
         this.arrow = $derived.by(() => {
             const { side, along } = this.place;
-            return side && along !== undefined ? side.arrow(along, this.panel?.offsetWidth ?? 0) : null;
+            return side && along !== undefined
+                ? side.arrow(along, this.panel?.offsetWidth ?? 0, this.panel?.offsetHeight ?? 0)
+                : null;
         });
         this.mount = (panel) =>
             Portal.to(

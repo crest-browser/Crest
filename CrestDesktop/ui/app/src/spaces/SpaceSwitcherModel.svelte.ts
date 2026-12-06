@@ -13,6 +13,7 @@ import { SpacePickerMetrics } from "./SpacePickerMetrics";
 import type { SpacePickerOverflow } from "./SpacePickerOverflow";
 import { SpacePickerPresentation } from "./SpacePickerPresentation";
 import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
+import { SpacePickerTone } from "./SpacePickerTone";
 import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
 
 // #region Types
@@ -54,10 +55,6 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     private static readonly stripHorizontalInset = 12;
     private static readonly stripSpacing = 2;
     private static readonly groupSelectionInset = 3;
-    private static readonly tones = {
-        onDark: { well: 0.22, group: 0.09, selector: 0.22 },
-        onLight: { well: 0.07, group: 0.4, selector: 0.85 },
-    } as const;
 
     /** The width set aside for each overflow button, in CSS pixels. */
     public static readonly overflowButtonWidth = 28;
@@ -412,9 +409,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         paints: SpacePaints,
     ): { well: number; group: number; selector: number } {
         const toneOf = (index: number): { well: number; group: number; selector: number } =>
-            spaces[index] && paints.toneOf(spaces[index]).readsLight
-                ? SpaceSwitcherModel.tones.onDark
-                : SpaceSwitcherModel.tones.onLight;
+            SpacePickerTone.over(!!spaces[index] && paints.toneOf(spaces[index]).readsLight);
         const sample = this.pager.interpolate(position, spaces.length);
         const lower = toneOf(sample?.lower ?? 0);
         const upper = toneOf(sample?.upper ?? 0);

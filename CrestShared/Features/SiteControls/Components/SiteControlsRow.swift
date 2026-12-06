@@ -27,13 +27,16 @@ struct SiteControlsRow<Trailing: View>: View {
 /// A row's button: the design system's hover and press surface over the
 /// whole row, reaching past its content on either side so the row's text
 /// stays in line with the rest, and no further than the row's own height, so
-/// rows stacked together never overlap.
+/// rows stacked together never overlap. Its corners follow the card the row
+/// lies in.
 struct SiteControlsRowButtonStyle: ButtonStyle {
+    @Environment(\.siteControlsMetrics) private var metrics
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, CrestFormRowButtonStyle.reach)
             .contentShape(.rect)
-            .crestHoverSurface(cornerRadius: CrestRadius.compact, isPressed: configuration.isPressed)
+            .crestHoverSurface(cornerRadius: metrics.rowRadius, isPressed: configuration.isPressed)
             .padding(.horizontal, -CrestFormRowButtonStyle.reach)
     }
 }
@@ -126,8 +129,9 @@ struct SiteControlsRowValue: View {
     }
 }
 
-/// A label over a section of Site Controls, in the same type as the text
-/// button on its trailing side, which may stand a little taller.
+/// A caps label over a group of Site Controls, in line with the text of the
+/// card under it, with an optional text button such as Edit on its trailing
+/// side, which may stand a little taller.
 struct SiteControlsSectionHeader<Trailing: View>: View {
     let title: LocalizedStringResource
     @ViewBuilder var trailing: () -> Trailing
@@ -135,15 +139,19 @@ struct SiteControlsSectionHeader<Trailing: View>: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        HStack {
+        HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(metrics.sectionFont)
+                .crestCapsLabel()
+                .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: CrestSpacing.small)
             trailing()
         }
-        .padding(.leading, 2)
-        .frame(height: metrics.sectionHeight)
+        .padding(.leading, metrics.cardPadding)
+        // A text button's surface reaches past its title, which stays in
+        // line with the card's trailing edge of text.
+        .padding(.trailing, metrics.cardPadding - SiteControlsTextButtonStyle.reach)
+        .frame(minHeight: metrics.sectionHeight)
     }
 }
 
@@ -153,19 +161,26 @@ extension SiteControlsSectionHeader where Trailing == EmptyView {
     }
 }
 
-/// A text button in Crest blue, such as Edit, Manage or Back, with the
+/// A text button in Crest blue, such as Edit, Manage or Copy Link, with the
 /// design system's hover and press surface.
 struct SiteControlsTextButtonStyle: ButtonStyle {
+    // MARK: - Static Variables
+
+    /// How far the button's surface reaches past its title on either side.
+    static let reach: CGFloat = 6
+
+    // MARK: - Variables
+
     @Environment(\.siteControlsMetrics) private var metrics
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(metrics.sectionFont)
+            .font(metrics.textButtonFont)
             .foregroundStyle(CrestBrandTheme.accentText)
-            .padding(.horizontal, 5)
-            .frame(minHeight: 20)
+            .padding(.horizontal, Self.reach)
+            .frame(minHeight: metrics.sectionHeight + 2)
             .contentShape(.rect)
-            .crestHoverSurface(cornerRadius: 5, isPressed: configuration.isPressed)
+            .crestHoverSurface(cornerRadius: 6, isPressed: configuration.isPressed)
     }
 }
 
@@ -185,8 +200,8 @@ struct SiteControlsSwitch: View {
     }
 }
 
-/// A group of a page's rows under an optional caps label, with an optional
-/// line under them.
+/// A group of a page's rows on one card, under an optional caps label, with
+/// an optional line under them.
 struct SiteControlsPageSection<Content: View>: View {
     var title: LocalizedStringResource?
     var footer: Text?
@@ -195,24 +210,57 @@ struct SiteControlsPageSection<Content: View>: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: metrics.labelSpacing) {
             if let title {
                 SiteControlsSectionHeader(title: title)
-                    .padding(.horizontal, CrestFormRowButtonStyle.reach)
-                    .padding(.bottom, 2)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                content()
-            }
-            .padding(.horizontal, CrestFormRowButtonStyle.reach)
+            SiteControlsRowGroup(content: content)
             if let footer {
                 footer
                     .font(metrics.detailFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, CrestFormRowButtonStyle.reach)
-                    .padding(.top, 2)
+                    .padding(.horizontal, metrics.cardPadding)
             }
         }
+    }
+}
+
+/// Rows on one card: each row's hover surface sits just inside the card,
+/// its corners following the card's, and its text stands in as far as the
+/// text of every other card.
+struct SiteControlsRowGroup<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    @Environment(\.siteControlsMetrics) private var metrics
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .padding(.horizontal, metrics.cardPadding)
+        .padding(.vertical, metrics.cardInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .siteControlsCard()
+    }
+}
+
+extension View {
+    /// Lays this on a card of Site Controls: Crest's card fill, in the
+    /// corners every card, tile and group of rows shares. The fill is solid
+    /// rather than the device's material, which would show the page behind
+    /// the popover through the flyout's own surface.
+    func siteControlsCard() -> some View {
+        modifier(SiteControlsCardModifier())
+    }
+}
+
+/// The card under a group of Site Controls.
+private struct SiteControlsCardModifier: ViewModifier {
+    @Environment(\.siteControlsMetrics) private var metrics
+
+    func body(content: Content) -> some View {
+        content.background(
+            CrestColor.chromeSurface, in: RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous))
     }
 }

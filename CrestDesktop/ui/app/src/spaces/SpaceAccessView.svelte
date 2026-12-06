@@ -24,7 +24,9 @@
      * asks Windows Hello, with why the last try failed under it, and Switch
      * Space, the core's menu of the others (`LockedSpaceMenu`), while there is
      * another. None of the Space's pages show. `children` layer over the row,
-     * as the window's notices do over its cards.
+     * as the window's notices do over its cards. As the Mac's
+     * `contentOverlay`, it lies over a locked Space's card of the Space
+     * manager instead, on a surface its blurred page shows through.
      */
     let {
         session,
@@ -32,6 +34,7 @@
         space,
         spaces,
         passive,
+        overlay = false,
         children,
     }: {
         session: Session;
@@ -40,6 +43,8 @@
         space: SpaceState;
         spaces: readonly SpaceState[];
         passive: boolean;
+        /** Whether it lies over a card of the Space manager rather than holding the page row. */
+        overlay?: boolean;
         children?: Snippet;
     } = $props();
 
@@ -56,7 +61,7 @@
 
 {#snippet content()}
     <div
-        class="space-access"
+        class={["space-access", overlay && "overlay"]}
         data-testid="private-space-lock"
         style:--access-tint={BrandColorStyle.css(space.settings.paint.primary, 0.1)}
     >
@@ -130,9 +135,13 @@
     </div>
 {/snippet}
 
-<div class="page-columns">
-    <div class="page-column focused">
-        <PageCard {session} pageId={null} {passive} startPage={content} />
+{#if overlay}
+    {@render content()}
+{:else}
+    <div class="page-columns">
+        <div class="page-column focused">
+            <PageCard {session} pageId={null} {passive} startPage={content} />
+        </div>
+        {@render children?.()}
     </div>
-    {@render children?.()}
-</div>
+{/if}
