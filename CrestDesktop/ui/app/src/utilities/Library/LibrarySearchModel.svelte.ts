@@ -123,6 +123,19 @@ export class LibrarySearchModel {
         else this.presentation.dismiss();
     }
 
+    /** Escape on the layout switch or the filter button, which keep the keyboard after a click, closes the Library. */
+    public attachControlsEscape(controls: HTMLElement): () => void {
+        const dismiss = (event: KeyboardEvent): void => {
+            if (event.defaultPrevented || event.isComposing || !KeyboardKey.escape.matches(event)) return;
+            if (this.menus.showsMenu) return;
+            event.preventDefault();
+            event.stopPropagation();
+            this.presentation.dismiss();
+        };
+        controls.addEventListener("keydown", dismiss);
+        return () => controls.removeEventListener("keydown", dismiss);
+    }
+
     // #endregion
 
     // #region Actions - Controls

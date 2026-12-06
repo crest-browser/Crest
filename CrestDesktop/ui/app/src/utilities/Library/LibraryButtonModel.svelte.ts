@@ -148,7 +148,18 @@ export class LibraryButtonModel {
         addEventListener("pointercancel", release);
     }
 
+    /**
+     * Enter presses the button in. Escape closes the open Library: a click
+     * leaves the keyboard on the button, which a Mac button never takes, so
+     * Escape lands here rather than in the Library.
+     */
     public handleKeyDown(event: KeyboardEvent): void {
+        if (KeyboardKey.escape.matches(event) && !event.isComposing && this.isOpen && !this.menus.showsMenu) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.presentation.dismiss();
+            return;
+        }
         if (KeyboardKey.enter.matches(event) && !event.repeat && !this.corner.top)
             this.pressed.target = LibraryButtonModel.pressedScale;
     }

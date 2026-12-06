@@ -77,7 +77,7 @@
             <SymbolIcon name="xmark.circle.fill" size={13} />
         </button>
     {/if}
-    <span class="library-search-accessories">
+    <span class="library-search-accessories" {@attach (node) => model.attachControlsEscape(node)}>
         <ChromeButton
             symbol={model.nextLayout.symbol}
             label={model.nextLayout.showTitle}
