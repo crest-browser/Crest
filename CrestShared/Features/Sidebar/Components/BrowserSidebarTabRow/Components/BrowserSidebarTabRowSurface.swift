@@ -248,17 +248,17 @@ private struct BrowserSidebarCurrentTabNestTarget: ViewModifier {
     let state: BrowserSidebarReorderState
     let isEnabled: Bool
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if isEnabled, state.isDragging {
-            content
-                .overlay {
+        // Keep the overlay structurally stable around `content` and check the
+        // scoped `createFolderTargetTabID` inside it so picking up or dropping
+        // a tab never destroys and recreates every open tab row subtree.
+        content
+            .overlay {
+                if isEnabled, state.createFolderTargetTabID == tabID {
                     BrowserFolderNestDropHighlight(
                         state: state, target: .currentTab(tabID))
                 }
-        } else {
-            content
-        }
+            }
     }
 }
 

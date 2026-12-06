@@ -64,7 +64,6 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
         } else {
             let topGap = topSpace
             let bottomGap = bottomSpace
-            let showsRowGaps = state.isDragging
             let landingRevealID = isEnabled ? state.landingRevealID(for: item) : nil
             let measured =
                 content
@@ -107,15 +106,13 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
                 .padding(.top, topGap)
                 .padding(.bottom, bottomGap)
                 .overlay(alignment: .top) {
-                    if showsRowGaps {
+                    if topGap > 0 {
                         BrowserSidebarReorderGap(height: topGap)
-                            .opacity(topGap > 0 ? 1 : 0)
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    if showsRowGaps {
+                    if bottomGap > 0 {
                         BrowserSidebarReorderGap(height: bottomGap)
-                            .opacity(bottomGap > 0 ? 1 : 0)
                     }
                 }
                 // Layout capacity moves with the gap, across section boundaries.

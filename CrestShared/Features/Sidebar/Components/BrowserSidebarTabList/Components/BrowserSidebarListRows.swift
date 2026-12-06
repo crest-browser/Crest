@@ -112,8 +112,6 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         let items = BrowserSidebarListItem.items(of: list, in: context.space, keeping: keptTabIDs)
         let deferrals = defersDistantFolders && keptTabIDs == nil ? Self.deferredFolders(of: items) : []
         let rowStride = fixedTabRowStride
-        let lazyStackRowStride =
-            sidebarInteraction?.sidebarReorderState.isLayoutActive == true ? nil : rowStride
         VStack(spacing: 0) {
             ForEach(Run.runs(of: items)) { run in
                 if run.isLazy {
@@ -129,11 +127,9 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                         )
                     } else if run.items.count <= Self.recycledRunMinimumCount {
                         VStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
-                            .frame(
-                                height: lazyStackRowStride.map { CGFloat(run.items.count) * $0 },
-                                alignment: .top
-                            )
                     } else {
+                        let lazyStackRowStride =
+                            sidebarInteraction?.sidebarReorderState.isLayoutActive == true ? nil : rowStride
                         LazyVStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                             .frame(
                                 height: lazyStackRowStride.map { CGFloat(run.items.count) * $0 },

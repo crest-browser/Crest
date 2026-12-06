@@ -41,7 +41,8 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
         // drag lift. Mounting the geometry observer in a conditional background
         // keeps `content`'s structural identity intact while eliminating dozens
         // of per-scroll-frame AttributeGraph geometry passes when idle.
-        let observesZone = contentSpace == nil || (isActive && state.hasLiftInFlight)
+        let observesZone =
+            contentSpace == nil || (isActive && isSelected != false && state.hasLiftInFlight)
         content
             .background {
                 if observesZone {

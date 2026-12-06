@@ -130,11 +130,14 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         let assignmentsChanged = shownAssignments != assignments
         let selectionChanged = self.selectedSpaceID != selectedSpaceID
         let accessPoliciesChanged = shownAccessPolicies != accessPolicies
+        let lockChanged = self.isInteractionLocked != isInteractionLocked
+        let topInsetsChanged = pendingContentTopInsets != contentTopInsets
+        let refreshesAllRoots =
+            assignmentsChanged || accessPoliciesChanged
+            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
         shownAssignments = assignments
         shownAccessPolicies = accessPolicies
-        let invalidatesMotion =
-            assignmentsChanged || accessPoliciesChanged || isInteractionLocked
-            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
+        let invalidatesMotion = refreshesAllRoots || isInteractionLocked
         self.presentation = presentation
         presentation?.takeChoices(from: self)
         pendingContentTopInsets = contentTopInsets
@@ -200,9 +203,16 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         }
         if presentationSpaceID == nil { presentationSpaceID = selectedSpaceID }
         applyContentTopInsets(animated: !invalidatesMotion && !selectionChanged)
-        // A changed Space or access policy reaches every retained root, so no
-        // root built under an earlier policy lingers offscreen.
-        prepareHosts(around: presentationSpaceID ?? selectedSpaceID, refreshingAll: invalidatesMotion)
+        // Locking or unlocking horizontal Space swipes during a tab drag must
+        // not replace `rootView` on all retained Space pages; only Space,
+        // policy, accessibility, or content updates need root refreshes.
+        let onlyLockChanged =
+            lockChanged && !refreshesAllRoots && !selectionChanged && !topInsetsChanged && newSpaceStep == nil
+        prepareHosts(
+            around: presentationSpaceID ?? selectedSpaceID,
+            refreshContent: !onlyLockChanged,
+            refreshingAll: refreshesAllRoots
+        )
         positionHosts()
         updateAccessibility()
         publishPresentation()
