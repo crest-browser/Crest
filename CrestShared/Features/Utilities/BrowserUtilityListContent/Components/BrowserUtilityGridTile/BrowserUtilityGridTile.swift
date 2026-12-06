@@ -100,7 +100,9 @@ private struct BrowserUtilityDownloadTile: View {
                     label
                 }
                 .buttonStyle(BrowserUtilityGridTile.tileStyle)
-                .browserDownloadFileDrag(download)
+                .browserDownloadFilePickUp(download, style: .tile) {
+                    actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
+                }
                 .accessibilityLabel(Text(primaryDestination.title))
                 .accessibilityValue(Text(verbatim: download.filename))
             } else {
@@ -125,6 +127,7 @@ private struct BrowserUtilityDownloadTile: View {
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: subtitle) {
             BrowserDownloadThumbnail(download: download, style: .tile)
+                .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()
         }

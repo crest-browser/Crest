@@ -163,6 +163,15 @@ public sealed class DownloadLedger {
         return acknowledged;
     }
 
+    /// Opening or dragging one download's file away acknowledges that record
+    /// alone. Answers null when it is unknown or already acknowledged.
+    public DownloadState? Acknowledge(Guid id) {
+        int index = IndexOf(id);
+        if (index < 0 || items[index].IsAcknowledged) return null;
+        items[index] = items[index] with { IsAcknowledged = true };
+        return items[index];
+    }
+
     #endregion
 
     #region Actions - Expiry

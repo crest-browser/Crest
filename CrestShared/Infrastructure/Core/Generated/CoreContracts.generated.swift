@@ -3712,6 +3712,10 @@ struct AcceptSiteControl: Intent, SiteControlsIntent, Equatable, Sendable {
     let target: SiteControlTarget
 }
 
+struct AcknowledgeDownload: Intent, DownloadIntent, Equatable, Sendable {
+    let downloadID: UUID
+}
+
 struct AcknowledgeDownloads: Intent, DownloadIntent, Equatable, Sendable {
     let profileID: UUID
 }
@@ -6462,6 +6466,9 @@ struct DownloadBadgeState: Equatable, Sendable {
     let newCount: Int
     let displayedCount: Int
     let newestUnacknowledgedID: UUID?
+    let stackedIDs: [UUID]
+    let listedIDs: [UUID]
+    let libraryBadgeCount: Int
     let isTransferring: Bool
     let hasLive: Bool
     let needsAttention: Bool
