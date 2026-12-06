@@ -81,11 +81,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
             .frame(
                 height: isLifted && state.layout.isActive && !section.usesGridOrdering ? 0 : nil, alignment: .top
             )
-            .onGeometryChange(for: UUID?.self) { proxy in
-                proxy.size.height > 0 ? landingRevealID : nil
-            } action: { id in
-                if let id { state.landingRowIsReady(id) }
-            }
+            .modifier(BrowserSidebarLandingReadinessObserver(landingRevealID: landingRevealID, state: state))
             .overlay(alignment: indicatorAlignment) {
                 if let indicator {
                     BrowserSidebarReorderIndicatorLine(indicator: indicator)
@@ -215,4 +211,24 @@ extension EnvironmentValues {
     /// True inside a recycled fixed-stride tab run whose container registers
     /// row frames and hit targets once for the run instead of per row.
     @Entry var browserSidebarUsesVirtualRowGeometry = false
+}
+
+/// Measures a row only while a drop landing is waiting to reveal it, keeping
+/// idle and scrolling rows free of an extra `onGeometryChange` observer.
+private struct BrowserSidebarLandingReadinessObserver: ViewModifier {
+    let landingRevealID: UUID?
+    let state: BrowserSidebarReorderState
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let landingRevealID {
+            content.onGeometryChange(for: UUID?.self) { proxy in
+                proxy.size.height > 0 ? landingRevealID : nil
+            } action: { id in
+                if let id { state.landingRowIsReady(id) }
+            }
+        } else {
+            content
+        }
+    }
 }

@@ -74,6 +74,16 @@ final class BrowserSidebarVisibleBand {
     private var step = 0
     private var isHolding = false
     private var slots: [UUID: Slot] = [:]
+    private var isGestureScrolling = false
+    private var isWheelScrolling = false
+    private var deferredHover: (owner: UUID, apply: () -> Void)?
+
+    /// Whether the list is actively moving under a trackpad gesture, momentum,
+    /// or a mouse-wheel glide. Stored outside `@Observable` so rows never
+    /// invalidate when scrolling starts or stops.
+    var isActivelyScrolling: Bool {
+        isGestureScrolling || isWheelScrolling
+    }
 
     // MARK: - Actions - Slots
 
@@ -135,6 +145,49 @@ final class BrowserSidebarVisibleBand {
         self.isHolding = isHolding
         guard !isHolding else { return }
         for slot in slots.values { decide(slot) }
+    }
+
+    // MARK: - Actions - Scroll Hover
+
+    func setGestureScrolling(_ active: Bool) {
+        guard isGestureScrolling != active else { return }
+        let wasScrolling = isActivelyScrolling
+        isGestureScrolling = active
+        if wasScrolling && !isActivelyScrolling { flushDeferredHover() }
+    }
+
+    func setWheelScrolling(_ active: Bool) {
+        guard isWheelScrolling != active else { return }
+        let wasScrolling = isActivelyScrolling
+        isWheelScrolling = active
+        if wasScrolling && !isActivelyScrolling { flushDeferredHover() }
+    }
+
+    /// Defers transient pointer-enter hover churn while rows fly under a
+    /// stationary cursor during active scrolling, and applies hover to the
+    /// resting row as soon as scrolling settles.
+    func handleHover(_ hovering: Bool, owner: UUID, apply: @escaping () -> Void) {
+        if !hovering {
+            if deferredHover?.owner == owner { deferredHover = nil }
+            apply()
+            return
+        }
+        if isActivelyScrolling {
+            deferredHover = (owner, apply)
+        } else {
+            deferredHover = nil
+            apply()
+        }
+    }
+
+    func cancelDeferredHover(owner: UUID) {
+        if deferredHover?.owner == owner { deferredHover = nil }
+    }
+
+    private func flushDeferredHover() {
+        let pending = deferredHover
+        deferredHover = nil
+        pending?.apply()
     }
 
     private func decide(_ slot: Slot) {

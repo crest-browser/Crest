@@ -18,7 +18,9 @@ struct BrowserSidebarTabRow: View {
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.sidebarRecycledRowOffset) private var recycledRowOffset
+    @Environment(\.browserSidebarVisibleBand) private var visibleBand
     @State private var isHovering = false
+    @State private var hoverOwner = UUID()
     @State private var renameRequest: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
     @State private var draftTitle = ""
@@ -51,7 +53,10 @@ struct BrowserSidebarTabRow: View {
             // A recycled row that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the
             // pointer never left it, so nothing would say it is there again.
-            if recycledRowOffset == nil { isHovering = false }
+            if recycledRowOffset == nil {
+                visibleBand?.cancelDeferredHover(owner: hoverOwner)
+                isHovering = false
+            }
             guard renameRequest != assignment else { return }
             cancelTitleEditing()
             iconRequest = nil
@@ -59,7 +64,11 @@ struct BrowserSidebarTabRow: View {
         .onChange(of: recycledRowOffset) {
             // A recycled row that moves elsewhere in its run has left the
             // pointer behind.
+            visibleBand?.cancelDeferredHover(owner: hoverOwner)
             isHovering = false
+        }
+        .onDisappear {
+            visibleBand?.cancelDeferredHover(owner: hoverOwner)
         }
         .modifier(
             SidebarSpaceRoleCleanupModifier(
@@ -98,9 +107,23 @@ struct BrowserSidebarTabRow: View {
         )
     }
 
+    private var hoverBinding: Binding<Bool> {
+        Binding {
+            isHovering
+        } set: { next in
+            if let visibleBand {
+                visibleBand.handleHover(next, owner: hoverOwner) {
+                    if isHovering != next { isHovering = next }
+                }
+            } else if isHovering != next {
+                isHovering = next
+            }
+        }
+    }
+
     private var interaction: BrowserSidebarTabRowInteractionContext {
         BrowserSidebarTabRowInteractionContext(
-            isHovering: $isHovering,
+            isHovering: hoverBinding,
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,

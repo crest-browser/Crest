@@ -21,9 +21,17 @@ final class BrowserSidebarWheelScroll {
 
     /// One glide, from where the list was when the latest tick came to where
     /// the ticks so far take it, easing out over `duration`.
+    ///
+    /// Uses a monotonic cubic Hermite spline (`0 <= tangent / delta <= 3`) so
+    /// ticks arriving mid-glide preserve the list's current velocity without
+    /// overshooting or pulsing, while a glide starting from rest uses the full
+    /// `3 * delta` ease-out cubic for immediate response.
     private struct Glide {
         let start: CGFloat
         let target: CGFloat
+        /// Normalized starting slope (`initialVelocity * duration`), bounded to
+        /// `3 * (target - start)` in the direction of travel for monotonicity.
+        let initialTangent: CGFloat
         let startTime: CFTimeInterval
         let duration: CFTimeInterval
 
@@ -32,21 +40,27 @@ final class BrowserSidebarWheelScroll {
             CGFloat(min(max((time - startTime) / duration, 0), 1))
         }
 
-        /// The clip view's origin at `time`, on an ease-out cubic.
+        /// The clip view's origin at `time`, on the Hermite curve.
         func origin(at time: CFTimeInterval) -> CGFloat {
-            let left = 1 - progress(at: time)
-            return start + (target - start) * (1 - left * left * left)
+            let u = progress(at: time)
+            let u2 = u * u
+            let u3 = u2 * u
+            let delta = target - start
+            return start + delta * (3 * u2 - 2 * u3) + initialTangent * (u3 - 2 * u2 + u)
         }
 
         /// How fast the origin moves at `time`, in points per second.
         func velocity(at time: CFTimeInterval) -> CGFloat {
-            let left = 1 - progress(at: time)
-            return (target - start) * 3 * left * left / CGFloat(duration)
+            let u = progress(at: time)
+            let delta = target - start
+            let slope = delta * (6 * u - 6 * u * u) + initialTangent * (3 * u * u - 4 * u + 1)
+            return slope / CGFloat(duration)
         }
     }
 
     // MARK: - Variables
 
+    var onActivityChange: ((Bool) -> Void)?
     private weak var scrollView: NSScrollView?
     private var monitor: Any?
     private var link: CADisplayLink?
@@ -55,6 +69,9 @@ final class BrowserSidebarWheelScroll {
     /// Where the glide last put the clip view, so a move by anything else
     /// ends it.
     private var placedOrigin: CGFloat?
+    /// Cached hit-test location while a glide is active so rapid ticks at the
+    /// same pointer position skip redundant full-window `hitTest` traversals.
+    private var lastHitLocation: NSPoint?
 
     isolated deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -107,11 +124,20 @@ final class BrowserSidebarWheelScroll {
     /// on something above it or a scroll view inside it.
     private func lands(_ event: NSEvent, on scrollView: NSScrollView) -> Bool {
         guard !scrollView.isHiddenOrHasHiddenAncestor,
-            scrollView.bounds.contains(scrollView.convert(event.locationInWindow, from: nil)),
-            let root = scrollView.window?.contentView?.superview ?? scrollView.window?.contentView,
+            scrollView.bounds.contains(scrollView.convert(event.locationInWindow, from: nil))
+        else { return false }
+        if glide != nil, let lastHitLocation,
+            abs(lastHitLocation.x - event.locationInWindow.x) < 0.5,
+            abs(lastHitLocation.y - event.locationInWindow.y) < 0.5
+        {
+            return true
+        }
+        guard let root = scrollView.window?.contentView?.superview ?? scrollView.window?.contentView,
             let hit = root.hitTest(event.locationInWindow)
         else { return false }
-        return hit === scrollView || hit.enclosingScrollView === scrollView
+        let matched = hit === scrollView || hit.enclosingScrollView === scrollView
+        lastHitLocation = matched ? event.locationInWindow : nil
+        return matched
     }
 
     /// Glides the list as far as AppKit would move it for `lines` of the
@@ -123,6 +149,7 @@ final class BrowserSidebarWheelScroll {
         let clipView = scrollView.contentView
         let current = clipView.bounds.origin.y
         if let placedOrigin, abs(current - placedOrigin) > 0.5 { stop() }
+        let wasIdle = glide == nil
         let distance = lines * scrollView.verticalLineScroll * (documentView.isFlipped ? -1 : 1)
         let landing = onPixels((glide?.target ?? current) + distance, in: scrollView)
         let target = reachable(origin: landing, in: clipView)
@@ -137,17 +164,32 @@ final class BrowserSidebarWheelScroll {
             return true
         }
 
-        // Keeping the speed the list has, rather than slowing to start again,
-        // brings it in sooner when it already moves fast enough.
+        // Preserve velocity across consecutive ticks in the same direction so
+        // fast wheel bursts merge into one continuous glide without pulsing.
         var duration = CrestMotion.wheelScrollTransition
-        if let velocity = glide?.velocity(at: time), velocity * remaining > 0,
-            abs(velocity) * CGFloat(duration) > 3 * abs(remaining)
-        {
-            duration = TimeInterval(3 * abs(remaining) / abs(velocity))
+        let initialTangent: CGFloat
+        if let velocity = glide?.velocity(at: time), velocity * remaining > 0 {
+            let maxTangent = 3 * abs(remaining)
+            if abs(velocity) * CGFloat(duration) > maxTangent {
+                duration = TimeInterval(maxTangent / abs(velocity))
+                initialTangent = 3 * remaining
+            } else {
+                // Keep at least a gentle push when chaining onto a nearly
+                // finished tail so the next notch still feels immediate.
+                let minTangent = 1.5 * abs(remaining)
+                let preserved = max(abs(velocity) * CGFloat(duration), minTangent)
+                initialTangent = remaining > 0 ? preserved : -preserved
+            }
+        } else {
+            initialTangent = 3 * remaining
         }
-        glide = Glide(start: current, target: target, startTime: time, duration: duration)
+        glide = Glide(
+            start: current, target: target, initialTangent: initialTangent, startTime: time, duration: duration)
         placedOrigin = current
-        scrollView.flashScrollers()
+        if wasIdle {
+            scrollView.flashScrollers()
+            onActivityChange?(true)
+        }
         startClock(in: scrollView)
         return true
     }
@@ -171,6 +213,7 @@ final class BrowserSidebarWheelScroll {
     private func startClock(in view: NSView) {
         guard link == nil else { return }
         let link = view.displayLink(target: frameTarget, selector: #selector(FrameTarget.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
@@ -213,10 +256,13 @@ final class BrowserSidebarWheelScroll {
     }
 
     private func stop() {
+        let wasActive = glide != nil
         glide = nil
         placedOrigin = nil
+        lastHitLocation = nil
         link?.invalidate()
         link = nil
+        if wasActive { onActivityChange?(false) }
     }
 
     /// The run loop retains the display link and its target, never the owner.

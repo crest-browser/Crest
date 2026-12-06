@@ -1,3 +1,4 @@
+using System.Runtime;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -128,6 +129,15 @@ internal sealed partial class FilterLibrary {
         }
         if (built is not null) announce(new ContentRuleListsChanged(built));
         if (again) RebuildRules();
+        else ReclaimCompilationMemory();
+    }
+
+    /// Reclaims large ephemeral buffers allocated while converting or compiling
+    /// filter lists so NativeAOT compacts the LOH and returns peak segments to
+    /// the OS from the background worker thread.
+    private static void ReclaimCompilationMemory() {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     /// Whether a converted rule hides elements rather than blocking a load.

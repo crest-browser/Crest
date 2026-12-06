@@ -257,6 +257,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        if let current = motion, let destination = current.settledDestination {
+            finishMotion(token: current.generation, destination: destination)
+            let local = convert(event.locationInWindow, from: nil)
+            if let target = hitTest(local), target !== self {
+                target.mouseDown(with: event)
+                return
+            }
+        }
+        super.mouseDown(with: event)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local), !isHiddenOrHasHiddenAncestor else { return nil }
@@ -861,6 +873,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private func startPresentationSampling() {
         guard motionDisplayLink == nil, window != nil else { return }
         let link = displayLink(target: frameObserver, selector: #selector(SpacePagerFrameObserver.sample(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         motionDisplayLink = link
     }

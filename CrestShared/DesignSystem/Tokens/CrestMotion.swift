@@ -90,7 +90,7 @@ enum CrestMotion {
     /// Handing visible content from the start page to a destination page.
     static let contentNavigationTransition: TimeInterval = 0.3
     /// Settling an interactive horizontal Space swipe.
-    static let spaceSwipeTransition: TimeInterval = 0.28
+    static let spaceSwipeTransition: TimeInterval = 0.20
     /// An address field's contents popping out as the field shows another
     /// Space.
     static let addressSwapOutTransition: TimeInterval = 0.1

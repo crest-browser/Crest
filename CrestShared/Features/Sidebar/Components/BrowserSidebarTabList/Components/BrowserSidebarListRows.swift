@@ -71,7 +71,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
     /// Minimum tab count in a fixed-height lazy run before switching from a
     /// `LazyVStack` to a fixed-pool recycled run, eliminating per-row view
     /// creation and teardown during fast flicks and long jumps.
-    private static var recycledRunMinimumCount: Int { 40 }
+    private static var recycledRunMinimumCount: Int { 20 }
 
     // MARK: - Variables
 
@@ -120,7 +120,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                     {
                         BrowserSidebarRecycledTabRun(
                             items: run.items,
-                            itemsRevision: UUID(),
+                            itemIDs: run.items.map(\.id),
                             rowStride: rowStride,
                             context: context,
                             visibleBand: visibleBand
@@ -361,7 +361,7 @@ private struct BrowserSidebarRecycledTabRun: View {
     private static let defaultPoolCapacity = 24
 
     let items: [BrowserSidebarListItem]
-    let itemsRevision: UUID
+    let itemIDs: [BrowserSidebarReorderItemID]
     let rowStride: CGFloat
     let context: BrowserSidebarListContext
     let visibleBand: BrowserSidebarVisibleBand
@@ -397,11 +397,6 @@ private struct BrowserSidebarRecycledTabRun: View {
             localMinY: localMinY,
             isNearViewport: isNearViewport,
             projection: projection
-        )
-        let _ = reorderState?.updateVirtualRunVisibleIndices(
-            assignment.visibleRange,
-            for: virtualRunID,
-            in: spaceAssignment
         )
 
         let gapY = projection.gapYOffset(rowStride: rowStride)
@@ -460,7 +455,14 @@ private struct BrowserSidebarRecycledTabRun: View {
                 registerVirtualRun(frame: frame, visibleRange: assignment.visibleRange)
             }
         }
-        .onChange(of: itemsRevision) { _, _ in
+        .onChange(of: assignment.visibleRange, initial: true) { _, range in
+            reorderState?.updateVirtualRunVisibleIndices(
+                range,
+                for: virtualRunID,
+                in: spaceAssignment
+            )
+        }
+        .onChange(of: itemIDs) { _, _ in
             registerVirtualRun(frame: runFrame, visibleRange: assignment.visibleRange)
         }
         .onChange(of: rowStride) { _, _ in
@@ -486,7 +488,7 @@ private struct BrowserSidebarRecycledTabRun: View {
             let firstItem = items.first,
             case .tab(let firstTab) = firstItem.content
         else { return }
-        let itemIDs = items.map(\.id)
+        let itemIDs = self.itemIDs
         var indexByID: [BrowserSidebarReorderItemID: Int] = [:]
         indexByID.reserveCapacity(itemIDs.count)
         for (index, id) in itemIDs.enumerated() {
