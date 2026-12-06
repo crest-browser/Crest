@@ -4,8 +4,9 @@ import SwiftUI
 /// closes it, as the Mac's does. Beside the page the Library takes the
 /// sidebar's place; where the sidebar is the screen it comes up as a sheet.
 ///
-/// A badge counts finished downloads nobody has looked at, with a ring for
-/// those still running, and it bounces as a download lands. Held, it lists
+/// A badge counts downloads nobody has looked at, ringed while any runs, and
+/// stays up with a download's arrow while one runs that has been seen. The
+/// button bounces as a download lands. Held, it lists
 /// the Library's views in its picker's order and opens the one chosen, as a
 /// bar's back button lists history: a menu with a primary action, since a
 /// bar item would turn a context menu into the menu a tap opens. All leads
@@ -50,7 +51,8 @@ struct MobileSpaceLibraryButton: View {
             MobileSpaceUtilityBadge(
                 count: newDownloads.count,
                 tint: badgeColor,
-                progress: downloads.notificationProgress
+                progress: downloads.notificationProgress,
+                isTransferring: downloads.contains { $0.phase.isTransferring }
             )
         )
         .accessibilityLabel(Text(BrowserUtilitySurface.library.title))
