@@ -151,7 +151,12 @@ struct SpaceSidebarBrowsingContent: View {
     /// each of those makes this body re-run when one changes, so no row keeps
     /// an offer the core has withdrawn and none waits for something else to
     /// redraw the sidebar before it appears.
+    ///
+    /// Only the window's own sidebar offers the switch. A Space board card
+    /// draws a Space the window may not show, so it shows the share's marks
+    /// but never the control that moves a running capture.
     private func tabSharing(in window: WindowStateModel) -> BrowserTabSharingOffer {
+        guard !actsAsShown else { return .none }
         _ = space.profileID
         _ = spaceAccess.isLocked(space)
         let pages = browser.core.state.pages
