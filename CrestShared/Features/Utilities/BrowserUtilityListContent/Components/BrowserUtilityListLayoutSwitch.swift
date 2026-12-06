@@ -6,15 +6,15 @@ import SwiftUI
 struct BrowserUtilityListLayoutSwitch: View {
     // MARK: - Variables
 
-    @Binding var layout: BrowserUtilityListLayout
+    @Binding var layout: LibraryLayout
 
     var body: some View {
-        let next = layout.other
+        let next = LibraryLayout.all.first { $0 != layout } ?? layout
         let metrics = BrowserTabTrailingControlMetrics.pointer
         Button {
             layout = next
         } label: {
-            Image(systemName: next.systemImage)
+            Image(systemName: next.symbol)
                 .font(.system(size: metrics.glyphSize, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: metrics.controlSize.height, height: metrics.controlSize.height)

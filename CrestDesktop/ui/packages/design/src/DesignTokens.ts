@@ -200,6 +200,20 @@ export interface MotionTokens {
     readonly reloadTurnOut: EasedMotion;
     readonly reloadTurnIn: EasedMotion;
     readonly paletteOpening: Spring;
+    /** `CrestMotion.reducedMotionFade`: what a motion becomes where the person asked for less. */
+    readonly reducedMotionFade: EasedMotion;
+    /** `CrestMotion.spaceManagerCrossfade`: the window into the Space manager and back. */
+    readonly spaceManagerCrossfade: Spring;
+    /** `CrestMotion.spaceManagerGather`: a Space's settings going from beside its card. */
+    readonly spaceManagerGather: EasedMotion;
+    /** `CrestMotion.spaceBoardDeal`: each card's slide onto the Space manager's board. */
+    readonly spaceBoardDeal: Spring;
+    /** `CrestMotion.spaceBoardDealStagger`: how long, in seconds, each card waits after the one before it. */
+    readonly spaceBoardDealStagger: number;
+    /** `CrestMotion.spaceManagerFocus`: a card moving to and from its Space's settings. */
+    readonly spaceManagerFocus: Spring;
+    /** `CrestMotion.spaceManagerSettingsDelay`: how long, in seconds, a Space's settings wait for their card. */
+    readonly spaceManagerSettingsDelay: number;
     readonly stopSymbolDelay: number;
     readonly completionHold: number;
     readonly completionSweep: number;
@@ -431,6 +445,13 @@ export class DesignTokens {
             reloadTurnOut: this.eased(DesignMotion.reloadTurnOut),
             reloadTurnIn: this.eased(DesignMotion.reloadTurnIn),
             paletteOpening: this.spring(DesignMotion.paletteOpening),
+            reducedMotionFade: this.eased(DesignMotion.reducedMotionFade),
+            spaceManagerCrossfade: this.spring(DesignMotion.spaceManagerCrossfade),
+            spaceManagerGather: this.eased(DesignMotion.spaceManagerGather),
+            spaceBoardDeal: this.spring(DesignMotion.spaceBoardDeal),
+            spaceBoardDealStagger: DesignMotion.spaceBoardDealStaggerMilliseconds / 1000,
+            spaceManagerFocus: this.spring(DesignMotion.spaceManagerFocus),
+            spaceManagerSettingsDelay: DesignMotion.spaceManagerSettingsDelayMilliseconds / 1000,
             stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
             completionHold: DesignMotion.completionHoldMilliseconds,
             completionSweep: DesignMotion.completionSweepMilliseconds,

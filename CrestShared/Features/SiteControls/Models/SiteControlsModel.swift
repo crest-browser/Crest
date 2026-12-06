@@ -24,10 +24,6 @@ final class SiteControlsModel {
             state.title ?? (state.isOn ? action.onTitle : nil) ?? action.title
         }
 
-        var shortTitle: LocalizedStringResource {
-            state.shortTitle ?? (state.isOn ? action.onShortTitle : nil) ?? action.shortTitle
-        }
-
         var symbol: String { (state.isOn ? action.onSymbol : nil) ?? action.symbol }
 
         /// The help a tile shows: the action's title, and its keys.

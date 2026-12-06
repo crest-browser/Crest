@@ -21,7 +21,8 @@ struct BrowserUtilityListSectionGrid: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(sections) { section in
                     BrowserUtilityRunningHead(
-                        timeframe: section.timeframe, leadingInset: BrowserSidebarMetrics.containerPadding)
+                        title: section.title, caption: section.caption,
+                        leadingInset: BrowserSidebarMetrics.containerPadding)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Self.rowSpacing) {
                         ForEach(section.items) { item in
                             BrowserUtilityGridTile(item: item, assignment: assignment, actions: actions)

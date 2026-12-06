@@ -13,30 +13,14 @@ enum BrowserUtilityListItem: Identifiable, Sendable {
         }
     }
 
-    var date: Date {
-        switch self {
-        case .archive(let item): item.archivedAt
-        case .history(let item): item.lastVisitedAt
-        case .download(let item): item.createdAt
-        }
-    }
+    // MARK: - Initializers
 
-    /// Whether a search for `query` finds the item by its words: an empty
-    /// search finds every item.
-    func matches(_ query: String) -> Bool {
-        guard !query.isEmpty else { return true }
-        switch self {
-        case .archive(let archived):
-            return archived.tab.shownTitle.localizedStandardContains(query)
-                || archived.tab.url?.localizedStandardContains(query) == true
-        case .history(let entry):
-            return entry.title.localizedStandardContains(query)
-                || entry.url.localizedStandardContains(query)
-        case .download(let download):
-            return download.filename.localizedStandardContains(query)
-                || BrowserDownloadRowPresentation.status(of: download)
-                    .resolvedForSearch()
-                    .localizedStandardContains(query)
+    /// The item a row of the core's answer lists.
+    init(_ row: UtilityListRow) {
+        switch row {
+        case .archiveUtilityRow(let row): self = .archive(row.archivedTab)
+        case .historyUtilityRow(let row): self = .history(row.historyEntry)
+        case .downloadUtilityRow(let row): self = .download(row.presentation.download)
         }
     }
 }
@@ -47,11 +31,27 @@ enum BrowserUtilityListItemID: Hashable, Sendable {
     case download(UUID)
 }
 
+/// A timeline section as the core heads it: its running head, the date set
+/// beside it, and the items it holds, newest first.
 struct BrowserUtilityListSection: Identifiable, Sendable {
-    let timeframe: BrowserUtilityTimeSection
+    let id: String
+    let title: String
+    let caption: String
     let items: [BrowserUtilityListItem]
 
-    var id: String { timeframe.id }
+    init(id: String, title: String, caption: String, items: [BrowserUtilityListItem]) {
+        self.id = id
+        self.title = title
+        self.caption = caption
+        self.items = items
+    }
+
+    /// The section the core's answer gives.
+    init(_ section: UtilityListSection) {
+        self.init(
+            id: section.id, title: section.title, caption: section.caption,
+            items: section.rows.map(BrowserUtilityListItem.init))
+    }
 }
 
 extension EnvironmentValues {

@@ -38,7 +38,8 @@ public sealed class UtilityListTests {
         app.Send(new RecordDownloadTransfer(ownedId, new DownloadTelemetry(400, 1000, 100, 6, IsPaused: false), 0.4));
 
         var answer = Assert.IsType<UtilityListSections>(app.Query(new UtilityList(opened.WorkspaceId, space.Id,
-            UtilitySurface.Downloads, UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0)));
+            UtilitySurface.Downloads, UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1),
+            UtcOffsetMinutes: 0)));
 
         var row = Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows));
         Assert.Equal(ownedId, row.Id);
@@ -49,7 +50,7 @@ public sealed class UtilityListTests {
         app.Send(new RemoveDownload(ownedId));
 
         var afterRemoval = app.Query(new UtilityList(opened.WorkspaceId, space.Id, UtilitySurface.Downloads,
-            UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+            UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
         Assert.IsType<UtilityListEmpty>(afterRemoval);
     }
 
@@ -86,7 +87,7 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var lockedAnswer = app.Query(new UtilityList(opened.WorkspaceId, spaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
             Assert.IsType<UtilityListEmpty>(lockedAnswer);
         }
 
@@ -97,15 +98,16 @@ public sealed class UtilityListTests {
 
         foreach (var surface in UtilitySurface.All) {
             var deletingAnswer = app.Query(new UtilityList(opened.WorkspaceId, otherSpaceId, surface,
-                UtilityFilter.Everything, "", Now, LocalMidnight, UtcOffsetMinutes: 0));
+                UtilityFilter.Everything, "", Now, LocalMidnight, LocalMidnight.AddDays(1), UtcOffsetMinutes: 0));
             Assert.IsType<UtilityListEmpty>(deletingAnswer);
         }
     }
 
-    /// Rows within the past week are headed by how many days ago they were,
-    /// in the catalog's singular for one, and older rows by weeks.
+    /// Rows within the past week are headed Today, Yesterday and then by each
+    /// day's name, and older rows Last Week, each with its day beside it: the
+    /// day for a day, the day its week began for a week.
     [Fact]
-    public void RecentSectionsAreHeadedByDaysAndWeeksAgo() {
+    public void RecentSectionsAreHeadedByDayNamesAndLastWeek() {
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [
             Visit("today", Now),
             Visit("yesterday", Now.AddDays(-1)),
@@ -116,14 +118,14 @@ public sealed class UtilityListTests {
 
         var answer = Sections(Read(app, workspace, space, UtilitySurface.History));
 
-        Assert.Equal(["Today", "1 day ago", "3 days ago", "1 week ago"],
-            answer.Sections.Select(section => English.Read(section.Title)));
+        Assert.Equal([("Today", "Aug 8"), ("Yesterday", "Aug 7"), ("Wednesday", "Aug 5"), ("Last Week", "Aug 1")],
+            answer.Sections.Select(section => (English.Read(section.Title), English.Read(section.Caption))));
     }
 
-    /// A month's heading names that month in the person's calendar whether
-    /// today's offset from UTC is the month's own or not: here a March visit
-    /// read in May's daylight time, and an October visit read in December's
-    /// standard time.
+    /// A month's heading names that month, with its year beside it, in the
+    /// person's calendar whether today's offset from UTC is the month's own or
+    /// not: here a March visit read in May's daylight time, and an October
+    /// visit read in December's standard time.
     [Fact]
     public void AMonthHeadingNamesItsMonthOnEitherSideOfADaylightSavingChange() {
         var chicago = new EnglishUtilityText(Catalog, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"));
@@ -133,13 +135,35 @@ public sealed class UtilityListTests {
         ]);
         using var disposal = app;
 
-        var inMay = Sections(Read(app, workspace, space, UtilitySurface.History, "march-first",
-            now: new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(-5)), utcOffsetMinutes: -300));
-        var inDecember = Sections(Read(app, workspace, space, UtilitySurface.History, "october-last",
-            now: new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.FromHours(-6)), utcOffsetMinutes: -360));
+        var inMay = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History, "march-first",
+            now: new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(-5)), utcOffsetMinutes: -300)).Sections);
+        var inDecember = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History, "october-last",
+            now: new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.FromHours(-6)), utcOffsetMinutes: -360)).Sections);
 
-        Assert.Equal("March 2026", chicago.Read(Assert.Single(inMay.Sections).Title));
-        Assert.Equal("October 2026", chicago.Read(Assert.Single(inDecember.Sections).Title));
+        Assert.Equal(("March", "2026"), (chicago.Read(inMay.Title), chicago.Read(inMay.Caption)));
+        Assert.Equal(("October", "2026"), (chicago.Read(inDecember.Title), chicago.Read(inDecember.Caption)));
+    }
+
+    /// The Library lists a Space's archived tabs, its history and its
+    /// downloads together, newest first, and leaves out a visit to an address
+    /// an archived tab already holds, so a closed page shows once.
+    [Fact]
+    public void TheLibraryListsArchiveHistoryAndDownloadsOnceEach() {
+        var profileId = Guid.NewGuid();
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
+            Archived("Closed Page", "https://closed.example/", Now.AddMinutes(-5), ArchiveReason.Closed)
+        ], [
+            Visit("closed", Now.AddMinutes(-1)),
+            Visit("visited", Now.AddMinutes(-3))
+        ], profileId);
+        using var disposal = app;
+        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Crest.dmg", Now.AddMinutes(-2), IsAcknowledged: false));
+
+        var rows = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Library)).Sections).Rows;
+
+        Assert.Equal([typeof(DownloadUtilityRow), typeof(HistoryUtilityRow), typeof(ArchiveUtilityRow)],
+            rows.Select(row => row.GetType()));
+        Assert.Equal("Open visited", English.Read(Assert.IsType<HistoryUtilityRow>(rows[1]).AccessibilityLabel));
     }
 
     /// A history row gives its host, and how often it was visited once that is
@@ -205,14 +229,14 @@ public sealed class UtilityListTests {
     }
 
     /// The badge counts a Space's downloads, in the catalog's singular for
-    /// one, and the Common Lists button's value adds the downloads that
-    /// finished unseen.
+    /// one, and the downloads that finished unseen, which the Library
+    /// button's value adds.
     [Fact]
     public void TheDownloadsBadgeCountsNoneOneAndThreeDownloads() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
         var profileId = opened.Session.Spaces[0].ProfileId;
-        var counted = new List<(string Count, string Expanded, string Collapsed)>();
+        var counted = new List<(string Count, string Unseen)>();
 
         foreach (int total in new[] { 0, 1, 3 }) {
             while (app.Query(new DownloadBadge(profileId)).TotalCount < total) {
@@ -220,14 +244,13 @@ public sealed class UtilityListTests {
             }
             var badge = RoundTrip(app.Query(new DownloadBadge(profileId)), ContractCodec.WriteDownloadBadgeState,
                 ContractCodec.ReadDownloadBadgeState);
-            counted.Add((English.Read(badge.DownloadsCountLabel), English.Read(badge.ExpandedAccessibilityValue),
-                English.Read(badge.CollapsedAccessibilityValue)));
+            counted.Add((English.Read(badge.DownloadsCountLabel), English.Read(badge.UnseenAccessibilityValue)));
         }
 
         Assert.Equal([
-            ("0 downloads", "Expanded", "Collapsed"),
-            ("1 download", "Expanded, 1 new download", "Collapsed, 1 new download"),
-            ("3 downloads", "Expanded, 3 new downloads", "Collapsed, 3 new downloads")
+            ("0 downloads", ""),
+            ("1 download", "1 new download"),
+            ("3 downloads", "3 new downloads")
         ], counted);
     }
 
@@ -236,11 +259,11 @@ public sealed class UtilityListTests {
     #region Actions - Fixtures
 
     private static (CrestApp App, Guid WorkspaceId, Guid SpaceId) Seeded(DevicePlatform platform,
-        IReadOnlyList<ArchivedTabState> archived, IReadOnlyList<HistoryEntryState> history) {
+        IReadOnlyList<ArchivedTabState> archived, IReadOnlyList<HistoryEntryState> history, Guid? profileId = null) {
         var app = new CrestApp(new AppConfiguration(null, platform));
         var spaceId = Guid.NewGuid();
         var template = app.Query(new FirstInstallSession()).Spaces[0].Settings;
-        var space = new SpaceState(spaceId, Guid.NewGuid(), template, [], [], [], archived, history);
+        var space = new SpaceState(spaceId, profileId ?? Guid.NewGuid(), template, [], [], [], archived, history);
         var seed = new SessionState([space], spaceId, null, [], AppPreferences.Default);
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Persistent, seed)).OfType<WorkspaceOpened>().Single();
         return (app, opened.WorkspaceId, spaceId);
@@ -278,7 +301,7 @@ public sealed class UtilityListTests {
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
         var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, filter ?? UtilityFilter.Everything, search,
-            localNow, localMidnight, utcOffsetMinutes));
+            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 

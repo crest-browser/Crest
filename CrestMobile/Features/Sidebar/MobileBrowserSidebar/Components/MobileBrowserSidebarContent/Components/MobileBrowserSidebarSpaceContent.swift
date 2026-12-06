@@ -13,6 +13,7 @@ struct MobileBrowserSidebarSpaceContent: View {
                 BrowserUtilityListContent(
                     surface: utilitySurface,
                     space: space,
+                    browser: configuration.context.browser,
                     downloads: configuration.context.pageAccess.downloadCenter
                         .items(for: space.profileID),
                     searchText: configuration.context.utilitySearchText

@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The windowed shell's sidebar layout: a clipped Space pager tucked under the
-/// address chrome, with the Space switcher resting under it.
+/// address chrome, with the Space switcher resting under it and the Library
+/// button in the switcher's corner at the window's edge.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
 /// through the context. What this view owns is the arrangement and the page
@@ -31,6 +32,7 @@ struct BrowserSidebarLoadedContent: View {
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
     @State private var pagerSlideOffset: CGFloat = 0
+    @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
 
     private var spacePagerPresentation: SpacePagerPresentation {
         inheritedPagerPresentation ?? standalonePagerPresentation
@@ -135,12 +137,29 @@ struct BrowserSidebarLoadedContent: View {
                 browser: context.browser,
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
-                selectSpace: chooseSpace
+                selectSpace: chooseSpace,
+                outerCorner: libraryButton
             )
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
                 SpaceForegroundBlend(
-                    spaces: context.availableSpaces, selectedSpaceID: context.browser.selectedSpaceID))
+                    spaces: context.availableSpaces, selectedSpaceID: context.browser.selectedSpaceID)
+            )
+            // The Library button's pile of new files, and the list of
+            // downloads that grows up out of its corner, over the switcher
+            // and the Space's tabs.
+            .overlayPreferenceValue(BrowserSidebarLibraryFlyout.CornerAnchor.self) { anchor in
+                if let anchor {
+                    GeometryReader { proxy in
+                        BrowserSidebarLibraryCornerLayer(
+                            context: context, corner: proxy[anchor], space: proxy.size, presentation: libraryFlyout)
+                    }
+                }
+            }
+            .animation(CrestMotion.utilityFanReveal.unlessReducingMotion(reduceMotion), value: libraryFlyout.isShown)
+            .onChange(of: context.utilityPresentation.surface != nil) { _, isOpen in
+                if isOpen { libraryFlyout.dismiss() }
+            }
         }
         .environment(\.spacePagerPresentation, spacePagerPresentation)
         .environment(\.spaceSidebarBands, sidebarBands)
@@ -148,6 +167,13 @@ struct BrowserSidebarLoadedContent: View {
         .accessibilityLabel(
             "\(context.browser.shownSpace?.settings.name ?? "Browser") Space"
         )
+    }
+
+    /// The Library button, in the switcher's corner at the window's edge.
+    private var libraryButton: some View {
+        BrowserSidebarLibraryButton(context: context, flyout: libraryFlyout)
+            .labelStyle(.iconOnly)
+            .buttonStyle(CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize))
     }
 
     /// A Space chosen in the switcher slides in before the window selects

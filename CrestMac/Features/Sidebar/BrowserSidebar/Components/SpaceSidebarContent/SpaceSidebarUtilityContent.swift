@@ -10,9 +10,10 @@ import SwiftUI
 struct SpaceSidebarUtilityContent: View {
     let surface: BrowserUtilitySurface
     let space: SpaceModel
+    let browser: BrowserStore
     let favicons: FaviconAssets
     @Binding var searchText: String
-    @Binding var filter: BrowserUtilityListFilter
+    @Binding var filter: UtilityFilter
     let commandSurfaceNamespace: Namespace.ID
     let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
@@ -28,7 +29,10 @@ struct SpaceSidebarUtilityContent: View {
     var searchFocusRequest = 0
     var consumeSearchFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
-    @AppStorage(BrowserUtilityListLayout.storageKey) private var layout = BrowserUtilityListLayout.list
+    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,7 +45,7 @@ struct SpaceSidebarUtilityContent: View {
                     morph: .utilitySearch(spaceID: space.id),
                     clearHistory: clearHistory,
                     space: space.identity,
-                    layout: $layout,
+                    layout: $appearance.libraryLayout,
                     focusRequest: searchFocusRequest,
                     consumeFocusRequest: consumeSearchFocusRequest
                 )
@@ -61,14 +65,22 @@ struct SpaceSidebarUtilityContent: View {
             BrowserUtilityListContent(
                 surface: surface,
                 space: space,
+                browser: browser,
                 downloads: downloads,
                 searchText: searchText,
                 filter: filter,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,
-                layout: layout
+                layout: appearance.libraryLayout
             )
+            // The cover's shimmer stands for the list's spinner, unless
+            // Reduce Motion or Reduce Transparency stills it; then the
+            // spinner stays.
+            .environment(\.browserUtilityListLoadingIsCovered, !reduceMotion && !reduceTransparency)
+            .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
+                SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

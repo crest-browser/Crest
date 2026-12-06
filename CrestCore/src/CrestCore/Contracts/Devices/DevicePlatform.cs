@@ -340,7 +340,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsSpaceManager: false,
+        supportsSpaceManager: true,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
@@ -575,7 +575,8 @@ public sealed class DevicePlatform {
     /// Whether the platform hosts extension side panels in a window.
     public bool SupportsExtensionSidePanels { get; }
 
-    /// Whether the platform draws the board of every Space, which a tab shows.
+    /// Whether the platform draws the Space manager, the full-window board of
+    /// every Space that `PresentSpaceManager` lays over a window.
     public bool SupportsSpaceManager { get; }
 
     /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.

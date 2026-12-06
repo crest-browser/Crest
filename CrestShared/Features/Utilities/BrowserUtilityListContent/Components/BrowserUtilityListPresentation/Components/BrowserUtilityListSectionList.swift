@@ -25,7 +25,7 @@ struct BrowserUtilityListSectionList: View {
                     // The day's heading is a row of its own rather than the
                     // section's header, so it keeps the rows' insets instead
                     // of a header band and rule across the whole list.
-                    placed(BrowserUtilityRunningHead(timeframe: section.timeframe))
+                    placed(BrowserUtilityRunningHead(title: section.title, caption: section.caption))
                     ForEach(section.items) { item in
                         placed(
                             BrowserUtilityListRow(
