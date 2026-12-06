@@ -451,9 +451,7 @@ private struct BrowserSpaceBoardDeal: ViewModifier {
     /// The card's slide in, after the card before it's, at the person's pace,
     /// or its slide out with the crossfade.
     private var animation: Animation? {
-        guard isDealt else {
-            return pace.reducesMotion ? CrestMotion.reducedMotionFade : CrestMotion.spaceManagerCrossfade
-        }
+        guard isDealt else { return pace.crossfade }
         return pace.animation(
             CrestMotion.spaceBoardDeal.delay(Double(index) * CrestMotion.spaceBoardDealStagger))
     }

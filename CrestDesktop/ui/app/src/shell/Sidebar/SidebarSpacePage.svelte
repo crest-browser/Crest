@@ -302,7 +302,7 @@
                             symbol={space.settings.symbol}
                             branding={space.settings.look}
                             paint={space.settings.paint}
-                            size={20}
+                            size={22}
                         />
                     </span>
                     <span class="space-header-chevron">

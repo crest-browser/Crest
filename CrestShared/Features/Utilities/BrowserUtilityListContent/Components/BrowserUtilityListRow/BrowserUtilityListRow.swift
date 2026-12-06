@@ -117,7 +117,9 @@ private struct BrowserUtilityDownloadRow: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
-                .browserDownloadFileDrag(download)
+                .browserDownloadFilePickUp(download, style: .row) {
+                    perform(.open(download.id, primaryDestination))
+                }
                 .accessibilityLabel(Text(primaryDestination.title))
                 .accessibilityValue(Text(verbatim: accessibilitySummary))
             } else {
@@ -140,7 +142,9 @@ private struct BrowserUtilityDownloadRow: View {
     }
 
     private var label: some View {
-        BrowserDownloadRowLabel(download: download)
+        BrowserDownloadRowLabel(
+            download: download,
+            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture())
     }
 
     private var primaryDestination: BrowserUtilityDownloadDestination? {
@@ -206,16 +210,18 @@ private struct BrowserUtilityDownloadRow: View {
 
 }
 
-private struct BrowserDownloadRowLabel: View {
+/// A download's row as the Library lists it: the file's picture, its name,
+/// and where its transfer stands.
+struct BrowserDownloadRowLabel<Picture: View>: View {
     let download: DownloadState
+    let picture: Picture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var availableWidth: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .center, spacing: BrowserUtilityListMetrics.iconSpacing) {
-            // A finished file shows itself, as Finder draws it.
-            BrowserDownloadThumbnail(download: download, style: .row)
+            picture
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {

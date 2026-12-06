@@ -8,9 +8,11 @@ import SwiftUI
 /// the person's icon sizing picks for that viewport, so overflow scrolls and
 /// the active Space can always be revealed.
 ///
-/// The sidebar toggle keeps to the window's edge and the lists to the page
-/// side, where they fan out, whichever side the sidebar is docked on.
-struct BrowserSpaceSwitcherCompactStrip: View {
+/// The sidebar toggle, or else the shell's outer-corner control, keeps to the
+/// window's edge and the lists to the page side, where they fan out,
+/// whichever side the sidebar is docked on. The picker keeps as much room
+/// clear on either side as the wider side takes, so it stays centred.
+struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
     // MARK: - Variables
 
     let spaces: [BrowserSpaceIdentity]
@@ -21,6 +23,7 @@ struct BrowserSpaceSwitcherCompactStrip: View {
     let chosenIconScale: Double
     let selectSpace: (UUID) -> Void
     let accessories: BrowserSpaceSwitcherAccessories
+    let outerCorner: OuterCorner?
     let downloads: BrowserSpaceSwitcherDownloads
 
     @Environment(\.layoutDirection) private var layoutDirection
@@ -104,12 +107,19 @@ struct BrowserSpaceSwitcherCompactStrip: View {
 
     // MARK: - Actions - Accessories
 
-    /// The sidebar toggle on the sidebar's own edge, the lists on the other.
+    /// The sidebar toggle, or else the outer corner's control, on the
+    /// sidebar's own edge, the lists on the other.
     @ViewBuilder
     private func accessory(at edge: HorizontalEdge) -> some View {
         if edge == sidebarEdge {
             if let sidebarToggle = accessories.sidebarToggle {
                 toggleButton(sidebarToggle)
+            } else if let outerCorner {
+                outerCorner
+                    .frame(
+                        width: BrowserSpaceSwitcherLayout.utilityButtonSize,
+                        height: BrowserSpaceSwitcherLayout.utilityButtonSize
+                    )
             }
         } else if let commonLists = accessories.commonLists {
             commonListsButton(commonLists)
@@ -119,7 +129,7 @@ struct BrowserSpaceSwitcherCompactStrip: View {
     private func utilityWidth(at edge: HorizontalEdge) -> CGFloat {
         let isOccupied =
             edge == sidebarEdge
-            ? accessories.sidebarToggle != nil
+            ? accessories.sidebarToggle != nil || outerCorner != nil
             : accessories.commonLists != nil
         return isOccupied ? BrowserSpaceSwitcherLayout.utilityButtonSize : 0
     }

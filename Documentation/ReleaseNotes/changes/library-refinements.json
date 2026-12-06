@@ -1,0 +1,64 @@
+{
+  "entries": [
+    {
+      "id": "library-button-in-switcher-corner",
+      "category": "improved",
+      "message": "The Library button sits in the corner of the Space switcher at the foot of the sidebar, leaving the strip at the top to the back, forward and reload buttons.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "space-header-lines-up-with-tabs",
+      "category": "improved",
+      "message": "A Space’s name above its tabs is a step larger and bolder, and its crest lines up with the tabs below it and grows with your tab size.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "library-button-download-pile",
+      "category": "new",
+      "message": "New downloads pile up on the Library button, the newest on top, until you look at them. Click the top file to open it, or drag it to a folder, a page or another app; let go where nothing takes it and it slides back onto the pile. Rest the pointer on the button and your latest downloads rise into a list, each one ready to open or drag out.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "library-button-badge-counts-unpiled",
+      "category": "improved",
+      "message": "The Library button’s badge counts only the new downloads its pile doesn’t already show.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "downloads-badge-progress-ring",
+      "category": "improved",
+      "message": "A downloads badge shows how far your downloads have come as a ring around it, and an arrow while a download runs with nothing new to count.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "library-downloads-whole-files",
+      "category": "improved",
+      "message": "Downloads in the Library show the whole file in its own shape and a little larger, a text file as a page, instead of a square cut from it.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "library-downloads-lift-out",
+      "category": "improved",
+      "message": "Dragging a download out of the Library lifts the file’s own picture from where it lies, and slides it back if you let go where nothing takes it.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

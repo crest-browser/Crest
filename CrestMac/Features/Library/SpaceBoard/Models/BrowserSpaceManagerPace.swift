@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// How fast the Space manager's cards slide in: the share of their full
-/// length the person chose, or the system's fade where motion is reduced.
-/// The window's crossfade into the Space manager runs at every pace.
+/// How fast the Space manager comes and goes: the share of its full length
+/// the person chose, or the system's fade where motion is reduced. The
+/// window's crossfade into the Space manager, and the window's view shrinking
+/// under it, keep the pace the cards slide in at.
 struct BrowserSpaceManagerPace: Equatable {
     // MARK: - Variables
 
@@ -20,6 +21,11 @@ struct BrowserSpaceManagerPace: Equatable {
         BrowserSpaceManagerPace(
             length: BrowserDeviceAppearanceStore.shared.spaceManagerOpenLength, reducesMotion: reducesMotion)
     }
+
+    /// The crossfade between the window and the Space manager at this pace,
+    /// or none where the cards lie in place from the start, so the Space
+    /// manager comes and goes at once.
+    var crossfade: Animation? { animation(CrestMotion.spaceManagerCrossfade) }
 
     // MARK: - Actions - Timing
 
