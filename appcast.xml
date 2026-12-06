@@ -6,6 +6,49 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.12.15</title>
+            <pubDate>Sun, 06 Dec 2026 17:30:35 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>1869</sparkle:version>
+            <sparkle:shortVersionString>0.12.15</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+Showing the 12 most recent highlights from 23 user-facing changes.
+
+### New
+
+- New downloads pile up on the Library button, the newest on top, until you look at them. Click the top file to open it, or drag it to a folder, a page or another app; let go where nothing takes it and it slides back onto the pile. Rest the pointer on the button and your latest downloads rise into a list, each one ready to open or drag out.
+
+### Improved
+
+- The Library button’s badge counts only the new downloads its pile doesn’t already show.
+- A downloads badge shows how far your downloads have come as a ring around it, and an arrow while a download runs with nothing new to count.
+- Downloads in the Library show the whole file in its own shape and a little larger, a text file as a page, instead of a square cut from it.
+- Dragging a download out of the Library lifts the file’s own picture from where it lies, and slides it back if you let go where nothing takes it.
+- The Space manager’s speed option sets how fast the window crossfades into it as well as how fast its cards slide, so at its quickest the Space manager comes and goes at once.
+- A long History, Archive or Downloads list no longer holds up Crest as it opens. It fills in a moment later, and shows a spinner only if filling takes long enough to notice.
+- Site Controls have more room and Crest’s own look: the site’s name leads, everything sits on evenly spaced cards, and the actions you keep on top show just their icons, with their names when you point at them.
+- Ads and trackers in Site Controls is one tile, like Reader and Translate: press it to switch blocking for the site, or its chevron for more.
+- Site Controls show every extension for the page, and you can drag them into the order you like.
+
+### Fixed
+
+- A dragged tab’s lifted row no longer stays on screen after you drop it.
+- Switching between the Library’s views no longer stalls with a long history. A view that takes a moment to fill shows a shimmer running down the list instead of a spinner.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.12.15/) · [View all changes](https://github.com/crest-browser/Crest/compare/d67ca337759b0f9f690ae6bd1626050459f2a0d4...ed9c933d0b4a0d620e1efb90b5336cdcbdf9e964) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.12.15-2026-12-06-1869-r869.1/Installer-Crest-0.12.15-nightly-2026-12-06-ed9c933.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.12.15-2026-12-06-1869-r869.1/Installer-Crest-0.12.15-nightly-2026-12-06-ed9c933.dmg" length="425350125" type="application/octet-stream" sparkle:edSignature="rZ7dok7TsJYpgtz/NypJYhOUvqPljoA8fTGeI9sRwD8gsKJfxFyi6M09D8gk7UVFLrhXWfFRYoPWiGK+z/X8AA=="/>
+        </item>
+        <item>
             <title>0.12.1</title>
             <pubDate>Fri, 04 Dec 2026 18:08:47 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -373,6 +416,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: SBn6TMQTJ/6MScsoSXqBAHVvmMw8BpF0qOIdb5R4XS9P09ntWT68Zh9m5HpTjvHhQhdg8zZjGpt2GONrPRkYBA==
-length: 41542
+edSignature: iuDnyIzwGY4JsbOjI6rQvrylEnkuF/9pi3WUu1cRKcFccYDoxhprT7FVP9M9Tni3IVODb9zANQdr6iEluclaCQ==
+length: 45075
 -->
