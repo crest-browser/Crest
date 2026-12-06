@@ -39,7 +39,7 @@ struct BrowserSpaceHeader: View {
                     actions: actions
                 )
             }
-            .padding(.leading, CrestSpacing.small)
+            .padding(.leading, leadingInset)
             .padding(.trailing, CrestSpacing.extraSmall)
         )
         .crestHoverSurface(
@@ -50,11 +50,11 @@ struct BrowserSpaceHeader: View {
 
     private var title: some View {
         Button(action: toggleSavedTabs) {
-            HStack(spacing: CrestSpacing.small) {
+            HStack(spacing: titleSpacing) {
                 identity
 
                 Text(space.name)
-                    .font(.callout.weight(.semibold))
+                    .font(titleFont)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
@@ -88,9 +88,46 @@ struct BrowserSpaceHeader: View {
     /// sideways as the section opens.
     private var identity: some View {
         CrestDisclosureIcon(isCollapsed: !isSavedTabsExpanded, glyphSize: metrics.disclosureGlyphSize) {
-            BrowserSpaceIdentityIcon(identity: space, size: metrics.iconSize)
+            BrowserSpaceIdentityIcon(identity: space, size: iconSize)
         }
-        .frame(width: metrics.iconSize, height: metrics.iconSize)
+        .frame(width: iconSize, height: iconSize)
+    }
+
+    // MARK: - Actions - Lining up with the tab rows
+
+    /// How much the person's tab size grows the crest and name, as it grows
+    /// a tab's icon and title, where the header lines up with the tab rows.
+    private var contentScale: CGFloat {
+        guard metrics.linesUpWithTabRows else { return 1 }
+        return BrowserSidebarDensity(BrowserDeviceAppearanceStore.shared.tabScale).contentScale
+    }
+
+    private var iconSize: CGFloat {
+        metrics.iconSize * contentScale
+    }
+
+    /// How far the crest reaches past a tab's icon on either side, centred on
+    /// the same column.
+    private var crestOverhang: CGFloat {
+        (iconSize - TabFaviconMetrics.defaultSize * contentScale) / 2
+    }
+
+    private var leadingInset: CGFloat {
+        guard metrics.linesUpWithTabRows else { return CrestSpacing.small }
+        return capabilities.tabRowMetrics.contentLeadingInset - crestOverhang
+    }
+
+    private var titleSpacing: CGFloat {
+        guard metrics.linesUpWithTabRows else { return CrestSpacing.small }
+        return BrowserSpaceHeaderMetrics.tabTitleSpacing - crestOverhang
+    }
+
+    /// The Space's name as a heading over its tabs: a step larger than their
+    /// titles, and heavier.
+    private var titleFont: Font {
+        guard metrics.linesUpWithTabRows else { return .callout.weight(.semibold) }
+        return .system(
+            size: (BrowserSidebarDensity.bodySize(touch: false) + 1) * contentScale, weight: .semibold)
     }
 
     /// A fixed band where the shell holds every row to one height, and a floor

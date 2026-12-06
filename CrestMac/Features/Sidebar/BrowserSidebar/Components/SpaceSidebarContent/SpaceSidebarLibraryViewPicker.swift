@@ -76,9 +76,10 @@ struct SpaceSidebarLibraryViewPicker: View {
         .accessibilityIdentifier("library-view-\(view.name)")
     }
 
-    /// The Library itself reads "All" here, beside its lists.
+    /// The Library itself reads "All" here, beside its lists, as the core
+    /// names it.
     private func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
-        view == .library ? "All" : view.title
+        view.libraryViewTitle
     }
 }
 

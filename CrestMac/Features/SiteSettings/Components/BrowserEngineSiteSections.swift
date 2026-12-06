@@ -34,7 +34,6 @@ struct BrowserEngineSiteControlsTiles: View {
     let space: SpaceModel
     let url: URL?
     let dismiss: () -> Void
-    let openPage: () -> Void
 
     /// Whether Site Controls show the engine's extensions for `page`.
     static func offers(_ page: BrowserPage) -> Bool { false }

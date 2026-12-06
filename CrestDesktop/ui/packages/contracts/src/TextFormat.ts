@@ -130,6 +130,9 @@ export class TextFormat {
             if (style.jsMinute !== null) {
                 options.minute = style.jsMinute as Intl.DateTimeFormatOptions["minute"];
             }
+            if (style.jsWeekday !== null) {
+                options.weekday = style.jsWeekday as Intl.DateTimeFormatOptions["weekday"];
+            }
             formatter = new Intl.DateTimeFormat(this.locale, options);
             this.dateFormatters.set(style.tag, formatter);
         }

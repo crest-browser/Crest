@@ -24,6 +24,16 @@ export class WindowSnapshotShell extends ShellChannel {
     /** The shell acknowledged a window or shortcut action. */
     private static readonly acknowledged: CoreReply = { status: CoreStatus.ok, bytes: new Uint8Array() };
 
+    /** The system draws no picture of a download's file here, carries none out, and cannot tell which files are there. */
+    private static readonly noPicture: CoreReply = { status: CoreStatus.empty, bytes: new Uint8Array() };
+
+    /** The calls about downloads' files, which the stand-in answers with nothing. */
+    private static readonly fileRequests: readonly ShellRequest[] = [
+        ShellRequest.downloadPicture,
+        ShellRequest.dragDownloadFile,
+        ShellRequest.downloadFilesPresent,
+    ];
+
     /** There are no launch addresses for the fixture window to open. */
     private static readonly noLaunchOpens: CoreReply = {
         status: CoreStatus.ok,
@@ -79,6 +89,17 @@ export class WindowSnapshotShell extends ShellChannel {
         }
         if (request === ShellRequest.window) this.windowAction = value;
         return Promise.resolve(WindowSnapshotShell.acknowledged);
+    }
+
+    /**
+     * Answers that no download's file has a picture, as a host without system
+     * thumbnails does, carries no file out of the window, as a host without a
+     * file drag does, and cannot tell which files are still there, so every
+     * one counts as there.
+     */
+    public override callMany(request: ShellRequest, args: readonly string[], signal?: AbortSignal): Promise<CoreReply> {
+        if (WindowSnapshotShell.fileRequests.includes(request)) return Promise.resolve(WindowSnapshotShell.noPicture);
+        return super.callMany(request, args, signal);
     }
 
     /** Updates the same frame state a native shell notification updates. */

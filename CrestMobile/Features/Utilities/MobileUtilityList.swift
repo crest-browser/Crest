@@ -7,6 +7,8 @@ struct MobileUtilityList: View {
 
     let surface: BrowserUtilitySurface
     let space: SpaceModel?
+    /// The browser whose core answers for the list.
+    let browser: BrowserStore
     var downloads: [DownloadState] = []
     var searchText = ""
     let actions: BrowserUtilityListActions
@@ -15,8 +17,8 @@ struct MobileUtilityList: View {
     var body: some View {
         if let space {
             BrowserUtilityListContent(
-                surface: surface, space: space, downloads: downloads, searchText: searchText, filter: .all,
-                actions: actions, favicons: favicons)
+                surface: surface, space: space, browser: browser, downloads: downloads, searchText: searchText,
+                filter: .everything, actions: actions, favicons: favicons)
         } else {
             ContentUnavailableView {
                 Label {

@@ -9,8 +9,8 @@ import SwiftUI
 /// only the strip under the window's buttons.
 ///
 /// Either way the strip holds the sidebar toggle just beside the window's
-/// buttons and the Library button at its far end. The toggle is the first
-/// thing a narrow sidebar gives up, so it never takes room from navigation.
+/// buttons. The toggle is the first thing a narrow sidebar gives up, so it
+/// never takes room from navigation.
 struct SidebarChrome: View {
     let context: BrowserSidebarContext
     let pages: BrowserPagePool
@@ -29,7 +29,7 @@ struct SidebarChrome: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
-    @AppStorage(BrowserUtilityListLayout.storageKey) private var libraryLayout = BrowserUtilityListLayout.list
+    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var heading = SpacePagerHeading()
 
     var body: some View {
@@ -41,8 +41,8 @@ struct SidebarChrome: View {
             VStack(spacing: 0) {
                 if showsBarInPageCards {
                     // The address bar stands along the top of the page, so the
-                    // strip under the window's buttons holds only the toggle
-                    // and the Library, and its empty parts move the window. A
+                    // strip under the window's buttons holds only the toggle,
+                    // and its empty parts move the window. A
                     // floating card hangs below the top section, whose bar
                     // carries the toggle.
                     accessoryStrip(sidebarOnRight: sidebarOnRight)
@@ -81,9 +81,8 @@ struct SidebarChrome: View {
             port: BrowserSidebarNavigationPort(
                 pages: pages, browser: context.browser, showHistory: context.chromeActions.presentHistory),
             capabilities: context.capabilities,
-            accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: true),
-            leadingAccessory: { sidebarToggle },
-            trailingAccessory: { libraryButton }
+            accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
+            leadingAccessory: { sidebarToggle }
         )
         .background {
             // Only the empty navigation-strip background acts as the
@@ -149,7 +148,7 @@ struct SidebarChrome: View {
             morph: .utilitySearch(spaceID: space.id),
             clearHistory: { context.confirmClearHistory(space) },
             space: space.identity,
-            layout: $libraryLayout,
+            layout: $appearance.libraryLayout,
             focusRequest: context.utilityPresentation.searchFocusRequest,
             consumeFocusRequest: { request, surface in
                 guard !context.spaceAccess.isLocked(space) else { return false }
@@ -162,8 +161,7 @@ struct SidebarChrome: View {
     }
 
     /// The strip under the window's buttons while the address bar is on top:
-    /// the toggle beside them, while the sidebar is docked, and the Library
-    /// at the far end.
+    /// the toggle beside them, while the sidebar is docked.
     private func accessoryStrip(sidebarOnRight: Bool) -> some View {
         let metrics = context.capabilities.navigationControlMetrics
         return HStack(spacing: 0) {
@@ -172,7 +170,6 @@ struct SidebarChrome: View {
                     .padding(.leading, metrics.leadingAccessoryStart(besideWindowControls: !sidebarOnRight))
             }
             Spacer(minLength: 0)
-            libraryButton
         }
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
@@ -190,21 +187,6 @@ struct SidebarChrome: View {
         )
         .help(Text(sidebarToggleAction.title))
         .accessibilityIdentifier("browser-sidebar-toggle")
-    }
-
-    /// Opens or closes the shown Space's Library.
-    private var libraryButton: some View {
-        let space = selectedSpace
-        let downloadCenter = context.pageAccess.downloadCenter
-        return BrowserSidebarLibraryButton(
-            isOpen: context.utilityPresentation.surface != nil,
-            downloads: space.map { downloadCenter.items(for: $0.profileID) } ?? [],
-            newDownloads: space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [],
-            badgeColor: space?.settings.look.primaryColor.color ?? CrestBrandTheme.accent,
-            toggle: context.utilityPresentation.toggleLibrary,
-            open: context.utilityPresentation.present,
-            recordFrame: context.utilityPresentation.recordTriggerFrame
-        )
     }
 
     /// The Space the window shows, unless it is being deleted.

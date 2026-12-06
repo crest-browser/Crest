@@ -9,6 +9,7 @@ struct MobileHistoryView: View {
     var body: some View {
         MobileHistoryContent(
             space: space,
+            browser: browser,
             clearHistory: clearHistory,
             openURL: openCapturedURL
         )

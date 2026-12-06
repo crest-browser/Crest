@@ -327,6 +327,32 @@ public sealed class DesignMotion {
     /// The stagger between destinations coming out of the utility fan.
     public const int UtilityFanStaggerMilliseconds = 45;
 
+    /// What a motion becomes where the person asked for less motion.
+    public static readonly DesignMotion ReducedMotionFade = new(
+        name: "reducedMotionFade", durationMilliseconds: 150, ease: DesignMotionEase.EaseInOut);
+
+    /// The window crossfading into the Space manager and back.
+    public static readonly DesignMotion SpaceManagerCrossfade = new(
+        name: "spaceManagerCrossfade", durationMilliseconds: 350, bounce: SmoothBounce);
+
+    /// A Space's settings leaving the side of its card.
+    public static readonly DesignMotion SpaceManagerGather = new(
+        name: "spaceManagerGather", durationMilliseconds: 120, ease: DesignMotionEase.EaseOut);
+
+    /// Each card sliding onto the Space manager's board.
+    public static readonly DesignMotion SpaceBoardDeal = new(
+        name: "spaceBoardDeal", durationMilliseconds: 550, bounce: 0.12);
+
+    /// A card moving to and from its Space's settings.
+    public static readonly DesignMotion SpaceManagerFocus = new(
+        name: "spaceManagerFocus", durationMilliseconds: 450, bounce: 0.1);
+
+    /// How long each card waits after the one before it slides onto the Space manager's board.
+    public const int SpaceBoardDealStaggerMilliseconds = 30;
+
+    /// How long a Space's settings wait for their card to move aside.
+    public const int SpaceManagerSettingsDelayMilliseconds = 120;
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -336,7 +362,8 @@ public sealed class DesignMotion {
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
         LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
-        Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim
+        Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
+        ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus
     ];
 
     #endregion

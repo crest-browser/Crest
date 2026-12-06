@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MobileArchiveContent: View {
     let space: SpaceModel?
+    let browser: BrowserStore
     let favicons: FaviconAssets
     let restoreArchivedTab: (UUID) -> Void
 
@@ -10,7 +11,7 @@ struct MobileArchiveContent: View {
     var body: some View {
         NavigationStack {
             MobileUtilityList(
-                surface: .archive, space: space,
+                surface: .archive, space: space, browser: browser,
                 actions: BrowserUtilityListActions(restoreArchivedTab: { tabID, _ in restoreAndDismiss(tabID) }),
                 favicons: favicons
             )

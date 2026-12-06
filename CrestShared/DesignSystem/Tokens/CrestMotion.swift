@@ -103,6 +103,9 @@ enum CrestMotion {
     /// over at once, such as one a change of Space starts, never flashes
     /// stop.
     static let stopSymbolDelay: Duration = .milliseconds(200)
+    /// How long something loads before its loading cue shows, such as a
+    /// page's shimmer, so a load that is over at once never flashes it.
+    static let loadingCueDelay: Duration = .milliseconds(180)
     /// Shaking a control to show a swipe has nowhere further to go.
     static let boundaryShakeTransition: TimeInterval = 0.3
     /// Fading a page in where Reduce Motion stills a slide.

@@ -136,10 +136,6 @@
     color: inherit;
 }
 
-.settings-nav-row.sub {
-    padding-inline-start: 22px;
-}
-
 .settings-nav-symbol {
     color: var(--nav-tint, inherit);
     display: grid;
@@ -156,15 +152,13 @@
     text-overflow: ellipsis;
 }
 
-.settings-nav-lock {
-    flex: none;
-    color: var(--settings-secondary);
+/* The Spaces row's mark in the accent, and the arrow saying it opens the Space manager. */
+.settings-spaces-symbol {
+    color: var(--settings-accent);
 }
 
-.settings-nav-heading {
-    margin: 12px 18px 4px;
-    font-size: 12px;
-    font-weight: 500;
+.settings-nav-opens {
+    flex: none;
     color: var(--settings-secondary);
 }
 
@@ -233,6 +227,12 @@
 .settings-space-menu:hover {
     background: rgb(var(--settings-primary) / 0.07);
     color: var(--settings-ink);
+}
+
+/* Beside a card of the Space manager: the Mac's chrome button that closes the page. */
+.settings-space-close {
+    flex: none;
+    --fg: var(--settings-ink);
 }
 
 .settings-space-tabs {
@@ -2259,16 +2259,6 @@ button.forge-swatch.selected {
     border: 0;
 }
 
-.settings-space-order,
-.settings-nav-heading:has(.settings-icon-button) {
-    display: flex;
-    align-items: center;
-}
-.settings-space-order .settings-nav-row,
-.settings-nav-heading > span {
-    flex: 1;
-    min-width: 0;
-}
 .settings-accent-color {
     width: 32px;
     height: 24px;

@@ -146,7 +146,7 @@ struct SiteControlsActionRow: View {
     }
 
     private var gap: some View {
-        RoundedRectangle(cornerRadius: CrestRadius.compact)
+        RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
             .fill(CrestColor.chromeSurface.opacity(0.5))
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
@@ -165,7 +165,7 @@ struct SiteControlsActionRow: View {
         }
         .buttonStyle(.plain)
         .background {
-            RoundedRectangle(cornerRadius: CrestRadius.compact)
+            RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
                 .strokeBorder(
                     isSelected ? CrestBrandTheme.accent : Color.secondary.opacity(0.4),
                     style: StrokeStyle(lineWidth: isSelected ? 2 : 1, dash: isSelected ? [] : [4, 3]))

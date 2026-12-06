@@ -29,23 +29,19 @@ final class BrowserUtilityListTests: XCTestCase {
         for current in [[], [foreign]] {
             XCTAssertTrue(
                 BrowserUtilityListReconciliation.sections(
-                    preparedSections: preparedSections,
+                    preparedSections,
                     surface: .downloads,
-                    assignment: context.assignment,
-                    downloads: current,
-                    searchText: "",
-                    filter: .all
+                    profileID: context.assignment.profileID,
+                    downloads: current
                 ).isEmpty
             )
         }
 
         let reconciled = BrowserUtilityListReconciliation.sections(
-            preparedSections: preparedSections,
+            preparedSections,
             surface: .downloads,
-            assignment: context.assignment,
-            downloads: [foreign, exact, foreign],
-            searchText: "",
-            filter: .all
+            profileID: context.assignment.profileID,
+            downloads: [foreign, exact, foreign]
         )
         let item = try XCTUnwrap(reconciled.first?.items.first)
         guard case .download(let current) = item else {
@@ -53,17 +49,6 @@ final class BrowserUtilityListTests: XCTestCase {
         }
         XCTAssertEqual(current.profileID, context.assignment.profileID)
         XCTAssertEqual(current.progress, 0.4)
-    }
-
-    private func localized(
-        _ resource: LocalizedStringResource,
-        locale: Locale
-    ) -> String {
-        var resource = resource
-        resource.locale = locale
-        return String(localized: resource)
-            .replacingOccurrences(of: "\u{2068}", with: "")
-            .replacingOccurrences(of: "\u{2069}", with: "")
     }
 
     private func utilityDownloadContext() -> (
@@ -75,24 +60,11 @@ final class BrowserUtilityListTests: XCTestCase {
             spaceID: identifier(0x61),
             profileID: identifier(0x62)
         )
-        let now = Date(timeIntervalSinceReferenceDate: 807_969_600)
-        var calendar = Calendar(identifier: .gregorian)
-        if let timeZone = TimeZone(secondsFromGMT: 0) {
-            calendar.timeZone = timeZone
-        }
-        let timeframe = BrowserUtilityTimeSection(
-            date: now,
-            now: now,
-            calendar: calendar
-        )
         return (
             assignment,
             identifier(0x63),
             { item in
-                BrowserUtilityListSection(
-                    timeframe: timeframe,
-                    items: [.download(item)]
-                )
+                BrowserUtilityListSection(id: "day", title: "Today", caption: "Aug 8", items: [.download(item)])
             }
         )
     }
