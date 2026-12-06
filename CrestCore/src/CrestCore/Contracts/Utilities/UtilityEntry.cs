@@ -29,7 +29,6 @@ internal sealed class UtilityEntry {
     public UtilityListRow Row { get; }
     public DateTimeOffset Date => Row.Date;
     public ArchiveFilterGroup? ArchiveFilterGroup { get; }
-    public DateTimeOffset? HistoryVisitedAt { get; }
     public DownloadPhase? DownloadPhase { get; }
 
     private readonly string primarySearchText;
@@ -40,13 +39,11 @@ internal sealed class UtilityEntry {
     #region Constructors
 
     private UtilityEntry(UtilityListRow row, string primarySearchText, string? secondarySearchText,
-        ArchiveFilterGroup? archiveFilterGroup = null, DateTimeOffset? historyVisitedAt = null,
-        DownloadPhase? downloadPhase = null) {
+        ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null) {
         Row = row;
         this.primarySearchText = primarySearchText;
         this.secondarySearchText = secondarySearchText;
         ArchiveFilterGroup = archiveFilterGroup;
-        HistoryVisitedAt = historyVisitedAt;
         DownloadPhase = downloadPhase;
     }
 
@@ -86,7 +83,7 @@ internal sealed class UtilityEntry {
             new UtilityFormattedText(UtilityLabel.OpenHistoryEntry, new UtilityLiteralText(entry.Title)),
             "arrow.up.forward",
             entry);
-        return new(row, entry.Title, entry.Url, historyVisitedAt: entry.LastVisitedAt);
+        return new(row, entry.Title, entry.Url);
     }
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {

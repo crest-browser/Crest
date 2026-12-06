@@ -11,6 +11,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/callback_list.h"
 #include "base/no_destructor.h"
@@ -54,6 +55,7 @@ enum class InputEventSource;
 namespace crest {
 
 class DesktopBridge;
+class DesktopHttpAuthentication;
 class DesktopLoginPage;
 class DesktopFrame;
 
@@ -143,6 +145,8 @@ enum class KeyStage {
 // places, clips and animates them, so the shell hosts no views of its own
 // beside a page. Everything runs on Chromium's UI thread.
 class DesktopHost : public EngineBinding::Shell {
+  friend class DesktopHttpAuthentication;
+
  public:
   static DesktopHost& Get();
 
@@ -271,11 +275,15 @@ class DesktopHost : public EngineBinding::Shell {
   // first interface asks for makes the app every window shares; a later one
   // joins it. What an intent changed reaches every other interface too.
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
+  // Conservatively keeps a frame's geometry if the core cannot answer.
+  bool RetainsBrowserPlacement(const std::string& window) const;
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
   CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
                         const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
   void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
+  // Applies the core's launch preference before a window opens pages.
+  void ConfigurePageSpelling(bool enabled);
   // Registers Chromium's binding with the app, once, with the registration
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
@@ -311,8 +319,15 @@ class DesktopHost : public EngineBinding::Shell {
   void ForgetExternalApplication(DesktopBridge* sender);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
+  bool LoginFilesEnabled() const;
+  CoreLibrary* LoginFileAccess(DesktopBridge* sender, uint64_t* session, bool require_active);
+  void ReplaceEngineAutofillPage(content::WebContents* contents);
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);
   void ManageLogins(DesktopBridge* sender, PasswordAction action, std::string selection, LoginActionDone done);
+  bool CardsEnabled() const;
+  CoreReply ManageCards(DesktopBridge* sender);
+  bool AddressesEnabled() const;
+  CoreReply ManageAddresses(DesktopBridge* sender);
   uint64_t LoginManagementSession(const std::string& window);
   std::optional<std::string> LoginUnlockName(const std::string& window,
                                             const std::string& space,
@@ -323,6 +338,7 @@ class DesktopHost : public EngineBinding::Shell {
                          const blink::WebInputEvent& event,
                          input::InputEventSource source);
   bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
+  const base::FilePath& profile_root() const { return profile_root_; }
   // Whether the visible document has had a vault secret sent to its renderer.
   bool HasFilledLogin(content::WebContents& contents) const;
   // Opening DevTools exposes the whole document to its own frontend. A
@@ -337,6 +353,9 @@ class DesktopHost : public EngineBinding::Shell {
   // embeds it, so what concerns the page reaches the window showing it.
   std::string EmbedPage(DesktopBridge* sender, const std::string& page);
   std::string InspectorSurface(DesktopBridge* sender, const std::string& page);
+  // Captures the part of this interface that shows the page's navigation failure.
+  void CaptureFailure(base::WeakPtr<DesktopBridge> sender, const std::string& page,
+                      const gfx::Rect& area, base::OnceCallback<void(CoreReply)> done);
   base::Value SidePanelForPage(DesktopBridge* sender, const std::string& page);
   bool OpenSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
   void CloseSidePanel(DesktopBridge* sender, const std::string& page, const std::string& extension);
@@ -419,12 +438,17 @@ class DesktopHost : public EngineBinding::Shell {
   void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
   void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
   void ClearLogin(const std::string& window, DesktopBridge* sender, LoginLifecycle change);
-  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender) const;
+  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender, bool require_active = true) const;
   bool EvaluateLogin(EnginePage& page,
                      const engine::ContentFrame& frame,
                      std::string source,
-                     std::optional<engine::Guid> save_choice = std::nullopt);
-  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
+                     std::optional<engine::Guid> save_choice = std::nullopt,
+                     std::optional<LoginFillRevision> fill_revision = std::nullopt);
+  void ExpireLoginOffer(const engine::Guid& page);
+  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice, bool card_verified = false);
+  CoreReply VerifyCardFill(DesktopBridge* sender, const engine::Guid& choice);
+  void CardVerificationFinished(const std::string& window, uint64_t revision, bool verified);
+  void DeliverVerifiedCard(const std::string& window, DesktopBridge* sender);
   void SettleLogin(const engine::ContentScriptEvaluated& result);
   void HoldLoginKeys(const engine::Guid& page,
                      const engine::ContentFrame& frame,
@@ -433,6 +457,7 @@ class DesktopHost : public EngineBinding::Shell {
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   class FilterUpdater;
+  class PageSpelling;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
   // The private window, while it is open.
@@ -482,6 +507,7 @@ class DesktopHost : public EngineBinding::Shell {
   raw_ptr<Profile> interface_profile_ = nullptr;
   std::unique_ptr<CoreLibrary> core_;
   std::unique_ptr<FilterUpdater> filter_updater_;
+  std::unique_ptr<PageSpelling> page_spelling_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
   struct PendingPageOutput {
@@ -509,6 +535,13 @@ class DesktopHost : public EngineBinding::Shell {
     base::TimeTicks choice_input;
     std::string held_form;
     bool has_offer = false;
+    bool address_offer = false;
+    bool card_offer = false;
+    std::optional<engine::Guid> card_save;
+    std::optional<engine::Guid> card_fill_choice;
+    bool card_verified = false;
+    base::ScopedClosureRunner cancel_card_verification;
+    std::optional<engine::Guid> address_save;
     bool validating_save = false;
     base::OneShotTimer expiry;
   };
@@ -516,12 +549,13 @@ class DesktopHost : public EngineBinding::Shell {
   struct LoginEvaluation {
     std::string window;
     engine::Guid page;
-    std::string document;
+    engine::ContentFrame frame;
     uint64_t navigation;
     std::optional<engine::Guid> save_choice;
+    std::optional<LoginFillRevision> fill_revision;
   };
   std::map<engine::Guid, LoginEvaluation> login_replies_;
-  base::FilePath login_test_root_;
+  base::FilePath profile_root_;
   std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;

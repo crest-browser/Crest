@@ -153,6 +153,9 @@ export class SidebarLift {
     /** The lift as the sidebar and page row draw it. */
     public lift: Lift | null;
 
+    /** The measured pin slot, retained until the lift hands off to the placed tile. */
+    public pinSize = $state.raw<Pick<DOMRectReadOnly, "width" | "height"> | null>(null);
+
     /** The placeholder is read from the visible lift and can never survive it. */
     private readonly splitIndex = $derived.by(() => {
         const lift = this.lift;
@@ -235,6 +238,7 @@ export class SidebarLift {
         if (this.roomy.length) this.makeRoom(null);
         this.landing?.clear();
         this.landing = null;
+        this.pinSize = null;
         const spaceId = space.id;
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
@@ -254,6 +258,7 @@ export class SidebarLift {
         // The source leaves layout during a lift; the sidebar keeps the pointer.
         const capture = this.scope.sidebar ?? document.documentElement;
         let letGo: (() => void) | null = null;
+        let releaseSidebar: (() => void) | null = null;
         let scrolling = 0;
         let deadline: ReturnType<typeof setTimeout> | undefined;
 
@@ -362,6 +367,7 @@ export class SidebarLift {
                 this.released = true;
                 this.quietUntil = performance.now() + SidebarLift.activationQuiet;
                 cancelAnimationFrame(scrolling);
+                releaseSidebar = PointerHold.sidebarDrop.take();
                 letGo?.();
                 letGo = null;
                 deadline = setTimeout(cancel, SidebarLift.dropWait);
@@ -394,6 +400,7 @@ export class SidebarLift {
         this.cleanup = () => {
             clearTimeout(deadline);
             stopFrame?.();
+            releaseSidebar?.();
             letGo?.();
             cancelAnimationFrame(scrolling);
             window.removeEventListener("pointermove", move);
@@ -639,6 +646,18 @@ export class SidebarLift {
             detach?.();
             if (this.previewLayer === element) this.previewLayer = null;
         };
+    }
+
+    /** The lift uses the grid's actual provisional tile, including balanced or stretched rows. */
+    public measurePinGap(element: HTMLElement): () => void {
+        const measure = (): void => {
+            const { width, height } = element.getBoundingClientRect();
+            if (width && height) this.pinSize = { width, height };
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
     }
 
     /** Rows handed to the floating preview should bypass the ordinary collection motion. */

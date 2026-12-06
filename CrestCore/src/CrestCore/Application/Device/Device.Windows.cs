@@ -63,7 +63,7 @@ internal sealed partial class Device {
         try {
             lock (NativeSessionAuthority.Gate) {
                 basis = authority.IntentBasis();
-                if (authority.IssuingWindow(request.WindowId)?.ShownSpaceId != request.SpaceId)
+                if (authority.IssuingWindow(request.WindowId)?.Presents(basis, request.SpaceId) != true)
                     throw new Rejected(new SelectionChanged());
                 space = authority.Editable(basis, request.SpaceId);
             }

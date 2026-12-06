@@ -25,6 +25,9 @@ public sealed record WorkspaceOpened(Guid WorkspaceId, WorkspaceKind Kind, Sessi
 
 #region Spaces
 
+/// The deletion operations accepted for a window's single or group confirmation.
+public sealed record SpaceDeletionBegan(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> OperationIds) : Change;
+
 /// This process's access to one Space's profile: whether it holds the grant
 /// that unlocking gives, and whether a request to unlock it is waiting on the
 /// device owner. A Space that asks for authentication shows only while its

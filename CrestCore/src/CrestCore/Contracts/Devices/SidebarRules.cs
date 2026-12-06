@@ -25,8 +25,8 @@ internal sealed class SidebarRules {
 
     /// Whether the sidebar is drawn on a material whose thickness and color
     /// the person chooses, as the Mac and iPhone and iPad draw it
-    /// (BrowserWindowAppearanceGroup.swift:47-65). Windows draws no material
-    /// and reads neither choice. The core's own rule, which no platform reads.
+    /// (BrowserWindowAppearanceGroup.swift:47-65). Windows layers these
+    /// treatments over the Space, using a native window backdrop where available.
     internal bool DrawsSurfaceMaterial { get; }
 
     /// Whether the person chooses how round tabs, pins and the sidebar's

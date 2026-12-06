@@ -3,6 +3,7 @@
 
     import type { Session } from "../Session";
     import { EmbeddedPageModel } from "./EmbeddedPageModel.svelte";
+    import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
     import PageLoadingCover from "./PageLoadingCover.svelte";
 
     /**
@@ -37,6 +38,7 @@
             },
         },
     );
+    const swipe = $derived(pageId && !asleep ? session.historySwipes.forPage(pageId) : null);
 </script>
 
 {#if model.currentSurface}
@@ -47,6 +49,7 @@
             class:page-frame-fullscreen={model.isFullscreen}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
+            data-allow-pinch-zoom=""
             data-fixed-viewport={fixedViewport ? "" : undefined}
             tabindex={-1}
             style:opacity={model.revealed ? 1 : 0}
@@ -55,3 +58,6 @@
     {/key}
 {/if}
 <PageLoadingCover {session} {pageId} hidden={asleep} />
+{#if swipe}
+    <PageHistorySwipeIndicator feedback={swipe} />
+{/if}

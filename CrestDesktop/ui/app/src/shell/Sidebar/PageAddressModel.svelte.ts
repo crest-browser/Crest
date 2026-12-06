@@ -1,17 +1,19 @@
 import { untrack } from "svelte";
 
-import type {
-    AddressDisplay,
-    AddressLines,
-    BlockedPopupNotice,
-    PageState,
-    SiteConnectionReading,
-    SpaceState,
-    TabState,
+import {
+    type AddressDisplay,
+    type AddressLines,
+    type BlockedPopupNotice,
+    type PageState,
+    PreparedCopiedLink,
+    type SiteConnectionReading,
+    type SpaceState,
+    type TabState,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
+import { WindowClipboard } from "../../WindowClipboard";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
@@ -117,6 +119,23 @@ export class PageAddressModel implements SiteControlsPopoverSource {
         return this.session.appearance.current.address.display;
     }
 
+    /** The address this field shows, including a pending or failed navigation. */
+    private get copyableUrl(): string | null {
+        const page = this.source.page;
+        if (
+            !this.session.appearance.current.address.showsCopyUrlButton ||
+            this.shownLocked ||
+            page?.spaceId !== this.source.space.id
+        ) {
+            return null;
+        }
+        return this.address || null;
+    }
+
+    public get offersCopyUrl(): boolean {
+        return Boolean(this.copyableUrl);
+    }
+
     /** The raw address string for accessibility and swap detection. */
     public get address(): string {
         if (this.shownLocked) return "";
@@ -179,6 +198,13 @@ export class PageAddressModel implements SiteControlsPopoverSource {
 
     public reofferPassword(): void {
         if (this.savePassword) WindowPrompts.of(this.session)?.login.choose(this.savePassword.handle);
+    }
+
+    public async copyUrl(): Promise<void> {
+        const url = this.copyableUrl;
+        if (!url) return;
+        const link = await this.session.core.query(PreparedCopiedLink({ url, title: null }));
+        new WindowClipboard(this.session.shell).copyLinks([link]);
     }
 
     /** Activates the address bar via its caller-provided override or by opening the location palette. */

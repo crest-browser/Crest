@@ -4,6 +4,97 @@
     "" : {
 
     },
+    "%@ new downloads" : {
+
+    },
+    "%@, %lld new downloads" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld new downloads"
+          }
+        }
+      }
+    },
+    "Animation" : {
+
+    },
+    "Delete Space" : {
+
+    },
+    "Filter Library" : {
+
+    },
+    "Last Week" : {
+
+    },
+    "Library" : {
+
+    },
+    "Library Pages" : {
+
+    },
+    "List" : {
+
+    },
+    "Move Space" : {
+
+    },
+    "Normal" : {
+
+    },
+    "Nothing Here Yet" : {
+
+    },
+    "Nothing in this Space matches “%@”." : {
+
+    },
+    "Open Space actions" : {
+
+    },
+    "Open the Space manager" : {
+
+    },
+    "Pages you visit, tabs you close and files you download in this Space appear here." : {
+
+    },
+    "Search %@ Archive" : {
+
+    },
+    "Search %@ Downloads" : {
+
+    },
+    "Search %@ History" : {
+
+    },
+    "Search %@ Library" : {
+
+    },
+    "Search Library…" : {
+
+    },
+    "Show Spaces" : {
+
+    },
+    "Show as Grid" : {
+
+    },
+    "Show as List" : {
+
+    },
+    "Space Manager Options" : {
+
+    },
+    "Space Settings" : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "space manager arrange order move tabs folders between spaces board cards" : {
+
+    },
     "%@ group" : {
 
     },
@@ -4614,6 +4705,9 @@
     "Couldn’t open language downloads." : {
 
     },
+    "Couldn’t open that" : {
+
+    },
     "Couldn’t Tidy" : {
 
     },
@@ -4903,6 +4997,9 @@
 
     },
     "Crest couldn’t remove the passwords it can’t read." : {
+
+    },
+    "Crest couldn’t route this link. Click the link again to retry." : {
 
     },
     "Crest couldn’t save a strong password. Nothing was filled." : {
@@ -7800,6 +7897,9 @@
     "Include exactly one %s or {searchTerms} query placeholder." : {
 
     },
+    "Include internal links" : {
+
+    },
     "Included" : {
 
     },
@@ -9987,6 +10087,9 @@
         }
       }
     },
+    "Page Actions, permission request waiting" : {
+
+    },
     "Page address" : {
 
     },
@@ -12124,9 +12227,6 @@
     "Route actions" : {
 
     },
-    "Routes apply to links from other apps. The first matching route wins." : {
-
-    },
     "Routing" : {
       "localizations" : {
         "ar" : {
@@ -13770,6 +13870,9 @@
     "Speech" : {
 
     },
+    "Spelling" : {
+
+    },
     "Spelling and Grammar" : {
 
     },
@@ -14774,6 +14877,9 @@
 
     },
     "The file couldn’t be saved in its folder." : {
+
+    },
+    "The first matching route wins. Internal routing covers the palette and Chromium link clicks." : {
 
     },
     "The folder is empty." : {

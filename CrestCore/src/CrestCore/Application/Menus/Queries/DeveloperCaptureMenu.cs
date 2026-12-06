@@ -42,10 +42,15 @@ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersIma
             .Select(action => action.Row(canCapture))];
     }
 
-    internal static CommandPage? PageFor(CommandExecution run) =>
-        Control(run.App.Device.Platform) is not null && !run.IsShownSpaceLocked
-            && run.CommandPage is { HasDocument: true, Live: { Url: not null, Failure: null } } page
-            && page.Supports(EngineCapability.FullPageCapture) ? page : null;
+    internal static CommandPage? PageFor(CommandExecution run) {
+        var platform = run.App.Device.Platform;
+        if (Control(platform) is null || run.IsShownSpaceLocked
+            || run.CommandPage is not { } page || !page.Supports(EngineCapability.FullPageCapture)) return null;
+        bool hasSubject = page.Live.Failure is not null
+            ? platform.Pages.SupportsFailureCapture
+            : page is { HasDocument: true, Live.Url: not null };
+        return hasSubject ? page : null;
+    }
 
     #endregion
 }

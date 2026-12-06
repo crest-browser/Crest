@@ -10,3 +10,7 @@ scriptlet-delivery.patch
 embedded-document-capture.patch
 tab-interaction-state.patch
 developer-tools.patch
+page-continuity.patch
+native-autofill-ui.patch
+http-authentication.patch
+surface-wheel-zoom.patch

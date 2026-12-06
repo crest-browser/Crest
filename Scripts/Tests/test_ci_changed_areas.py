@@ -1,106 +1,111 @@
-"""Protect which app builds a change runs, so a change never skips the build it can break."""
-import contextlib
+"""Protect the routing of app builds and rolling releases."""
 import importlib.util
-import io
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 import unittest
-from unittest import mock
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "ci-changed-areas.py"
 spec = importlib.util.spec_from_file_location("ci_changed_areas", SCRIPT)
 areas = importlib.util.module_from_spec(spec)
-sys.modules["ci_changed_areas"] = areas
 spec.loader.exec_module(areas)
 
 
-def builds(*paths: str) -> dict[str, bool]:
-    """The builds the change of `paths` runs, as the script prints them."""
-    output = io.StringIO()
-    with mock.patch.object(areas, "changed_paths", return_value=list(paths)), \
-            contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
-        areas.main()
-    return {key: value == "true" for key, value in (line.split("=") for line in output.getvalue().split())}
-
-
 class ChangedAreasTests(unittest.TestCase):
-    def test_desktop_shell_change_builds_only_the_desktop(self):
-        self.assertEqual(builds("CrestDesktop/ui/app/src/menus.ts", "Scripts/package-windows.py"),
-                         {"mac": False, "ios": False, "desktop": True})
+    def test_platform_consumers(self):
+        cases = (
+            (("CrestDesktop/ui/app/src/menus.ts", "Documentation/ReleaseNotes/changes/menus.json"), {"desktop"}),
+            (("CrestEngines/Chromium/Layers/Desktop/Patches/series",), {"desktop"}),
+            (("CrestEngines/Chromium/Layers/Windows/Overlay/chrome/app/theme/crest/BRANDING",), {"desktop"}),
+            (("CrestEngines/Chromium/Hosts/win-x64.json",), {"desktop"}),
+            (("CrestEngines/Chromium/Apple/CrestChromiumHost.h",), {"mac"}),
+            (("CrestEngines/Chromium/Overlay/chrome/browser/ui/crest/crest_engine_page.cc",), {"mac", "desktop"}),
+            (("CrestMac/App/BrowserMacApplication.swift",), {"mac"}),
+            (("CrestMobile/App/BrowserMobileApplication.swift", "CrestShareExtension/ShareController.swift"), {"ios"}),
+            (("CrestShared/Resources/Localizable.xcstrings", "Crest.xcodeproj/project.pbxproj"), {"mac", "ios"}),
+            (("CrestCore/src/CrestCore/Application/App/CrestApp.cs",), {"mac", "ios", "desktop"}),
+            (("CrestContracts/include/crest_engine_contract.h",), {"mac", "ios", "desktop"}),
+            (("CrestMac/Browser.swift", "CrestDesktop/ui/app/src/menu.ts"), {"mac", "desktop"}),
+        )
+        for paths, expected in cases:
+            with self.subTest(paths=paths):
+                self.assertEqual(areas.affected_platforms(list(paths)), expected)
+                self.assertEqual(areas.affected_platforms(list(paths), release=True), expected)
 
-    def test_apple_change_skips_the_desktop(self):
-        self.assertEqual(builds("CrestMac/App/BrowserMacApplication.swift"), {"mac": True, "ios": False, "desktop": False})
-        self.assertEqual(builds("CrestShared/Infrastructure/Core/CrestCore.swift"),
-                         {"mac": True, "ios": True, "desktop": False})
+    def test_docs_and_generated_metadata_do_not_trigger_builds(self):
+        paths = ["README.md", "Documentation/ARCHITECTURE.md", "HelpCenter/package.json",
+                 "Documentation/ReleaseNotes/changes/example.json", "Config/Version.xcconfig",
+                 "Crest.xcodeproj/project.pbxproj"]
+        self.assertEqual(areas.affected_platforms(paths), set())
+        self.assertEqual(areas.affected_platforms(paths, release=True), set())
 
-    def test_core_change_builds_every_app(self):
-        self.assertEqual(builds("CrestCore/src/CrestCore/Application/App/CrestApp.cs"),
-                         {"mac": True, "ios": True, "desktop": True})
+    def test_only_resources_that_desktop_imports_select_desktop(self):
+        shared = "CrestShared/Resources/"
+        icon_previews = "AppIconPreviews.xcassets/"
+        all_platforms = {"mac", "ios", "desktop"}
+        apple = {"mac", "ios"}
+        cases = (
+            ("CrestMac/Features/TransientBrowsing/Models/PeekSample.html", {"mac", "desktop"}),
+            ("CrestMac/Features/TransientBrowsing/Models/BrowserPeekRequest+Sample.swift", {"mac"}),
+            (shared + "Fonts/AlloVariable.ttf", all_platforms),
+            (shared + "Fonts/AlloVariable-OFL.txt", all_platforms),
+            (shared + "Fonts/README.txt", apple),
+            (shared + icon_previews + "CrestDockLight.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestDockDark.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestPreview.imageset/icon.png", all_platforms),
+            (shared + icon_previews + "CrestDockLight.imageset/icon@2x.png", apple),
+            (shared + icon_previews + "CrestDragonPreview.imageset/icon.png", apple),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/charge.svg", all_platforms),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/Contents.json", apple),
+            (shared + "CrestHeraldry.xcassets/Test.imageset/other.svg", apple),
+            (shared + "SearchProviderLogos.xcassets/Test.imageset/logo@2x.png", all_platforms),
+            (shared + "SearchProviderLogos.xcassets/Test.imageset/logo.png", apple),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/logo.svg", all_platforms),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/logo.png", apple),
+            (shared + "GettingStartedLogos.xcassets/Test.imageset/Nested/logo.svg", apple),
+            (shared + "HeraldicArtworkCredits.txt", all_platforms),
+            (shared + "HeraldicArtworkCredits.txt.bak", apple),
+            ("THIRD_PARTY_NOTICES.md", {"desktop"}),
+        )
+        for path, expected in cases:
+            with self.subTest(path=path):
+                self.assertEqual(areas.affected_platforms([path]), expected)
+                self.assertEqual(areas.affected_platforms([path], release=True), expected)
 
-    def test_documentation_builds_nothing(self):
-        self.assertEqual(builds("README.md", "Documentation/ARCHITECTURE.md"), {"mac": False, "ios": False, "desktop": False})
+    def test_ci_validates_packaging_workflows_and_test_sources_without_shipping_them(self):
+        cases = (
+            (".github/workflows/windows-release.yml", {"desktop"}),
+            (".github/workflows/ci.yml", {"mac", "ios", "desktop"}),
+            ("CrestCore/tests/CrestCore.Tests/AppTests.cs", {"mac", "ios", "desktop"}),
+        )
+        for path, expected in cases:
+            with self.subTest(path=path):
+                self.assertEqual(areas.affected_platforms([path]), expected)
+                self.assertEqual(areas.affected_platforms([path], release=True), set())
 
-    def test_release_notes_alone_build_every_app(self):
-        self.assertEqual(builds("Documentation/ReleaseNotes/changes/example.json"),
-                         {"mac": True, "ios": True, "desktop": True})
+    def test_unknown_diff_builds_every_app(self):
+        self.assertEqual(areas.affected_platforms(None), {"mac", "ios", "desktop"})
 
-    def test_unknown_change_builds_every_app(self):
-        output = io.StringIO()
-        with mock.patch.object(areas, "changed_paths", return_value=None), \
-                contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
-            areas.main()
-        self.assertEqual(output.getvalue().split(), ["mac=true", "ios=true", "desktop=true"])
+    def test_a_move_selects_the_old_and_new_platform(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def git(*arguments):
+                subprocess.run(["git", "-C", temp, *arguments], check=True, capture_output=True)
 
-
-def feed(*items: tuple[int, str]) -> str:
-    """A Windows feed offering each (build, installer name) item."""
-    entries = "".join(
-        f"<item><sparkle:version>{build}</sparkle:version>"
-        f"<enclosure url='https://github.com/crest-browser/Crest/releases/download/t/{name}' /></item>"
-        for build, name in items)
-    return ("<rss xmlns:sparkle='http://www.andymatuschak.org/xml-namespaces/sparkle' version='2.0'>"
-            f"<channel>{entries}</channel></rss>")
-
-
-class WindowsReleaseTests(unittest.TestCase):
-    """A Windows release publishes only when what Windows ships changed."""
-
-    def test_windows_code_reaches_windows(self):
-        for path in ("CrestDesktop/ui/app/src/menus.ts", "CrestCore/src/CrestCore/Application/App/CrestApp.cs",
-                     "CrestEngines/Chromium/Layers/Windows/Overlay/chrome/app/theme/crest/BRANDING",
-                     "CrestEngines/Chromium/Overlay/chrome/browser/ui/crest/crest_engine_page.cc",
-                     ".github/workflows/windows-release.yml", "Scripts/package-windows.py"):
-            self.assertTrue(areas.reaches_windows([path]), path)
-
-    def test_apple_documentation_and_version_changes_skip_windows(self):
-        self.assertFalse(areas.reaches_windows([
-            "CrestMac/App/BrowserMacApplication.swift", "CrestShared/Infrastructure/Core/CrestCore.swift",
-            "CrestEngines/Chromium/Apple/CrestChromiumHost.h", "Crest.xcodeproj/project.pbxproj",
-            ".github/workflows/release-publish.yml", "Documentation/ARCHITECTURE.md",
-            "Documentation/ReleaseNotes/changes/example.json", "Config/Version.xcconfig", "README.md",
-        ]))
-
-    def test_the_feed_names_its_newest_builds_commit(self):
-        self.assertEqual(areas.published_windows_commit(feed(
-            (1778, "Installer-Crest-0.11.92-development-2026-11-27-1a2b3c4-windows-x64.exe"),
-            (1781, "Installer-Crest-0.11.93-development-2026-11-28-5d6e7f8-windows-x64.exe"),
-        )), "5d6e7f8")
-        self.assertIsNone(areas.published_windows_commit(feed()))
-        self.assertIsNone(areas.published_windows_commit("not a feed"))
-
-    def test_a_missing_or_unreadable_feed_publishes(self):
-        self.assertTrue(areas.windows_release("does-not-exist.xml"))
-        with mock.patch("builtins.open", mock.mock_open(read_data=feed((1781, "Crest-Setup.exe")))):
-            self.assertTrue(areas.windows_release("feed.xml"))
-
-    def test_publishes_only_when_windows_code_changed_since_the_published_build(self):
-        published = feed((1781, "Installer-Crest-0.11.93-development-2026-11-28-5d6e7f8-windows-x64.exe"))
-        for changed, publishes in ((["CrestMac/App/BrowserMacApplication.swift"], False),
-                                   (["CrestDesktop/ui/app/src/menus.ts"], True), (None, True)):
-            with mock.patch("builtins.open", mock.mock_open(read_data=published)), \
-                    mock.patch.object(areas, "git", return_value=changed) as git:
-                self.assertEqual(areas.windows_release("feed.xml"), publishes)
-                git.assert_called_once_with("diff", "--name-only", "5d6e7f8", "HEAD")
+            git("init")
+            (root / "CrestMac").mkdir()
+            (root / "CrestMac/file.swift").write_text("test")
+            git("add", "--all")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Base")
+            (root / "CrestMobile").mkdir()
+            git("mv", "CrestMac/file.swift", "CrestMobile/file.swift")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "Move")
+            paths = subprocess.check_output(
+                [sys.executable, str(SCRIPT), "--base", "HEAD^1"], cwd=temp, text=True,
+            )
+        self.assertEqual(paths.splitlines(), ["mac=true", "ios=true", "desktop=false"])
 
 
 if __name__ == "__main__":

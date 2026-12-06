@@ -12,6 +12,18 @@ internal sealed partial class Pages {
 
     #endregion
 
+    #region Actions - Source
+
+    /// Resolves an already validated palette source to the page that can act for it now.
+    internal Page? PalettePage(PaletteOrigin origin, Guid workspaceId) {
+        if (!origin.Surface.StartsNewTab && origin.PageId is { } pageId) return Hosted(pageId);
+        if (!origin.Surface.FollowsWindow || origin.TabId is not { } tabId) return null;
+        var page = PageShowing(workspaceId, origin.WindowId, tabId);
+        return page?.SpaceId == origin.SpaceId ? page : null;
+    }
+
+    #endregion
+
     #region Actions - Navigation
 
     /// Waits for the platform to start the newly navigated tab's load.

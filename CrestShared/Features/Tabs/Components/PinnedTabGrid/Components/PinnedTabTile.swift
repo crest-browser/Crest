@@ -13,6 +13,7 @@ struct PinnedTabTile: View {
     let renameTab: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSpaceContentIsLocked) private var isLocked
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
 
     private var context: BrowserSidebarListContext? { grid.context }
@@ -25,10 +26,12 @@ struct PinnedTabTile: View {
 
     var body: some View {
         let runtimeAssignment = self.runtimeAssignment
-        let isSelected = grid.window?.shownTabIDs.contains(tab.id) ?? (tab.id == grid.selectedTabID)
+        let isSelected =
+            context?.shows(tab.id) ?? grid.window?.shownTabIDs.contains(tab.id) ?? (tab.id == grid.selectedTabID)
         let loaded = context?.isLoaded(tab.id) ?? true
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection
+        let showsRejection = !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
         PinnedTabSelectionButton(
             tab: tab,
             favicons: grid.favicons,
@@ -70,7 +73,7 @@ struct PinnedTabTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .browserTabPreviewAccessibility(tab)
         // The tab's preview card names it where the window shows one.
-        .help(showsPreviews ? "" : tab.shownTitle)
+        .help(isLocked || showsPreviews ? "" : tab.shownTitle)
         .browserTabPreviewSource(.tab(tab), in: context)
         .modifier(
             BrowserTabSelectionAccessibility(
@@ -85,11 +88,9 @@ struct PinnedTabTile: View {
         .phaseAnimator(
             [0.0, -4.0, 4.0, -3.0, 3.0, 0.0],
             trigger: multiSelection?.pinnedRejectionGeneration ?? 0
-        ) { content, offset in
-            content.offset(
-                x: !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
-                    ? offset : 0)
-        } animation: { _ in
+        ) { @Sendable content, offset in
+            content.offset(x: showsRejection ? offset : 0)
+        } animation: { @Sendable _ in
             .linear(duration: 0.055)
         }
         .simultaneousGesture(

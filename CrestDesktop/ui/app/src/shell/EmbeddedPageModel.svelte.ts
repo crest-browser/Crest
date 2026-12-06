@@ -127,7 +127,9 @@ export class EmbeddedPageModel {
                 });
                 return;
             }
-            if (active instanceof HTMLEmbedElement && active !== embed) embed?.focus();
+            if ((active instanceof HTMLEmbedElement && active !== embed) || active === embed?.closest(".page-card")) {
+                embed?.focus();
+            }
         });
     }
 

@@ -6,11 +6,12 @@ import { layout, motion } from "@crest/design";
 import { SpringAnimation } from "../../animation/SpringAnimation";
 import { Timed } from "../../animation/Timed";
 import { SidebarLayout } from "../SidebarLayout";
-import type { Lift } from "./SidebarLift.svelte";
+import type { Lift, SidebarLift } from "./SidebarLift.svelte";
 
 // #region Types
 
 interface LiftPreviewSource {
+    readonly drag: SidebarLift;
     readonly lift: Lift;
     readonly tab: TabState | undefined;
 }
@@ -31,18 +32,22 @@ export class LiftPreviewModel {
             (this.source.lift.aim ? this.source.lift.aim.gap?.section : this.source.tab.placement) ===
                 TabPlacement.pinned,
     );
+    private readonly pinSize = $derived.by(() => {
+        const { lift, drag, tab } = this.source;
+        const gap = lift.aim?.gap;
+        if (gap?.section.isGrid && drag.pinSize) return drag.pinSize;
+        return tab?.placement === TabPlacement.pinned
+            ? lift
+            : { width: DesignLayout.sidebarLiftTileSize, height: DesignLayout.sidebarLiftTileSize };
+    });
     public readonly width = $derived.by(() =>
-        this.card
-            ? DesignLayout.sidebarLiftCardWidth
-            : this.tile && this.source.tab?.placement !== TabPlacement.pinned
-              ? DesignLayout.sidebarLiftTileSize
-              : this.source.lift.width,
+        this.card ? DesignLayout.sidebarLiftCardWidth : this.tile ? this.pinSize.width : this.source.lift.width,
     );
     public readonly height = $derived.by(() =>
         this.card
             ? DesignLayout.sidebarLiftCardHeight
-            : this.tile && this.source.tab?.placement !== TabPlacement.pinned
-              ? DesignLayout.sidebarLiftTileSize
+            : this.tile
+              ? this.pinSize.height
               : !this.tile && this.source.tab?.placement === TabPlacement.pinned
                 ? layout.sidebarRowHeight
                 : this.source.lift.height,

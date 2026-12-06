@@ -55,6 +55,7 @@ export class PeekMotion {
     private flight: PeekFlight | undefined;
     private scrimFlight: ScrimFlight | undefined;
     private pullSample: PeekSample | undefined;
+    private didArrive = false;
     private readonly peek: Peek;
     private readonly canReturn: () => boolean;
     private readonly arrived: () => void;
@@ -99,7 +100,7 @@ export class PeekMotion {
         if (node.parentElement && !this.peek.pull?.dragging) node.parentElement.inert = false;
         if (PeekMotion.presented.has(this.peek) || this.snaps) {
             PeekMotion.presented.add(this.peek);
-            this.arrived();
+            this.completeArrival();
             return { duration: 0 };
         }
         PeekMotion.presented.add(this.peek);
@@ -116,7 +117,12 @@ export class PeekMotion {
         const pull = this.peek.pull;
         if (!pull || PeekMotion.settledPulls.has(this.peek)) return;
         if (!pull.dragging) PeekMotion.settledPulls.add(this.peek);
-        if (this.snaps) return;
+        if (this.snaps) {
+            node.style.transform = "";
+            this.pullSample = undefined;
+            if (!pull.dragging) this.completeArrival();
+            return;
+        }
         const [left, top, width, height] = this.restingBox(node);
         const pose = [pull.x - left - width / 2, pull.y - top - height / 2, pull.scale, pull.scale, 1];
         this.pullSample = { pose, velocity: pull.velocity };
@@ -260,9 +266,15 @@ export class PeekMotion {
                 if (this.flight?.animation !== animation) return;
                 this.flight = undefined;
                 animation.cancel();
-                this.arrived();
+                this.completeArrival();
             };
         return animation;
+    }
+
+    private completeArrival(): void {
+        if (this.didArrive) return;
+        this.didArrive = true;
+        this.arrived();
     }
 
     private keyframe([x, y, sx, sy, opacity]: readonly number[]): Keyframe {

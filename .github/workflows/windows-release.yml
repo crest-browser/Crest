@@ -1,7 +1,6 @@
 name: Publish Windows release
 
-# The opt-in Development release publishes Setup beside the Mac build and adds
-# its Ed25519 signature to the Windows Development feed on the updates branch.
+# Setup has its own prerelease and signed Development feed.
 on:
   workflow_call:
     inputs:
@@ -20,6 +19,9 @@ on:
       asset_base:
         required: true
         type: string
+      previous_commit:
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -35,14 +37,30 @@ jobs:
     environment: production
     env:
       PYTHONUTF8: "1"
+      RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
+      RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      RELEASE_VERSION: ${{ inputs.marketing_version }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
-          allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
           fetch-depth: 0
 
+      - name: Check the Windows feed before building
+        id: feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin updates
+          current="$(python Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
+            --channel development --platform windows --require-newer "$RELEASE_VERSION" \
+            --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")"
+          echo "publish=$current" >> "$GITHUB_OUTPUT"
+
       - uses: ./.github/actions/package-windows
+        if: steps.feed.outputs.publish == 'true'
         with:
           asset_base: ${{ inputs.asset_base }}
           build_number: ${{ inputs.build_number }}
@@ -50,46 +68,80 @@ jobs:
           certificate: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
           certificate_password: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
 
-      # A published installer never changes under its URL: a rerun keeps the
-      # one already on the release, and attests and signs the feed for it.
-      - name: Upload Setup to the release
+      - name: Stage Setup and checksum on the Windows prerelease
+        if: steps.feed.outputs.publish == 'true'
+        id: release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          PREVIOUS_COMMIT: ${{ inputs.previous_commit }}
         run: |
           set -euo pipefail
           out="$(cygpath -u "$RUNNER_TEMP")/crest-windows/out"
           installer="Installer-${RELEASE_ASSET_BASE}-windows-x64.exe"
           checksum="Checksum-${RELEASE_ASSET_BASE}-windows-x64.exe.sha256"
-          published="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-          if grep -qxF "$installer" <<<"$published" && grep -qxF "$checksum" <<<"$published"; then
-            echo "The release already holds $installer; keeping it."
-            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber --dir "$out" \
-              --pattern "$installer" --pattern "$checksum"
-            (cd "$out" && sha256sum -c "$checksum")
-          elif grep -qxF "$installer" <<<"$published" || grep -qxF "$checksum" <<<"$published"; then
-            echo "The release holds only part of $installer's assets; remove it before publishing again." >&2
-            exit 1
-          else
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$out/$installer" "$out/$checksum"
+          release_info() {
+            gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,targetCommitish \
+              --jq '[.isDraft, .isPrerelease, .targetCommitish] | @tsv'
+          }
+          if ! release="$(release_info)"; then
+            notes="$out/notes.md"
+            args=()
+            if [[ -n "$PREVIOUS_COMMIT" ]]; then args+=(--previous-ref "$PREVIOUS_COMMIT"); fi
+            python Scripts/generate-release-notes.py --repository "$GITHUB_REPOSITORY" \
+              --server-url "$GITHUB_SERVER_URL" --platform windows --channel development \
+              --release-tag "$RELEASE_TAG" --current-ref "$SOURCE_SHA" --asset-name "$installer" \
+              --version "$RELEASE_VERSION" "${args[@]}" > "$notes"
+            gh release create "$RELEASE_TAG" --target "$SOURCE_SHA" --draft --prerelease --latest=false \
+              --title "Crest Development $RELEASE_VERSION for Windows · Build $RELEASE_BUILD_NUMBER" \
+              --notes-file "$notes"
+            release="$(release_info)"
           fi
+          IFS=$'\t' read -r draft prerelease target <<< "$release"
+          if [[ "$prerelease" != true ]]; then
+            echo "Expected a Windows prerelease at $RELEASE_TAG." >&2
+            exit 1
+          fi
+          if [[ "$draft" == true ]]; then
+            test "$target" = "$SOURCE_SHA"
+            # An interrupted draft is private. Its complete pair can be
+            # restaged before it is attested and made public.
+            gh release upload "$RELEASE_TAG" --clobber "$out/$installer" "$out/$checksum"
+          else
+            # Never replace a published installer at the same URL.
+            test "$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$SOURCE_SHA"
+            gh release download "$RELEASE_TAG" --clobber --dir "$out" --pattern "$installer" --pattern "$checksum"
+          fi
+          (cd "$out" && sha256sum "$installer" | cmp - "$checksum")
+          if [[ "$draft" != true ]]; then
+            python Scripts/release_attestation.py "$out/$installer" --repository "$GITHUB_REPOSITORY" \
+              --source-digest "$SOURCE_SHA" --workflow windows-release.yml
+          fi
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
 
       - name: Attest Setup
+        if: steps.release.outputs.draft == 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/crest-windows/out/Installer-${{ inputs.asset_base }}-windows-x64.exe
 
-      - name: Publish the signed Windows feed
+      - name: Publish the Windows prerelease
+        if: steps.release.outputs.draft == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
-          RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          tagged="$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)"
+          test -z "$tagged" || test "$tagged" = "$SOURCE_SHA" || exit 1
+          gh release edit "$RELEASE_TAG" --draft=false --latest=false
+
+      - name: Publish the signed Windows feed
+        if: steps.feed.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_CHANNEL: development
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_VERSION: ${{ inputs.marketing_version }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -107,6 +159,8 @@ jobs:
           installer="$(cygpath -u "$RUNNER_TEMP")/crest-windows/out/$installer_name"
           feed=appcast-development-windows.xml
           updates="$(cygpath -u "$RUNNER_TEMP")/crest-windows/updates"
+          # Check the public tag before offering any installer through the feed.
+          test "$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)" = "$SOURCE_SHA"
           git init --initial-branch=updates "$updates"
           git -C "$updates" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
           authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
@@ -117,6 +171,13 @@ jobs:
           publish() {
             retry_github git -C "$updates" fetch --depth=1 origin updates || return 1
             git -C "$updates" checkout -B updates FETCH_HEAD || return 1
+            if [[ -f "$updates/$feed" ]]; then
+              local current
+              current="$(python Scripts/resolve-published-release.py --appcast "$updates/$feed" \
+                --channel "$RELEASE_CHANNEL" --platform windows --require-newer "$RELEASE_VERSION" \
+                --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")" || return 1
+              if [[ "$current" != true ]]; then return 0; fi
+            fi
             printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | python Scripts/windows_update_feed.py publish "$installer" \
               --key-file - \
               --feed "$updates/$feed" \

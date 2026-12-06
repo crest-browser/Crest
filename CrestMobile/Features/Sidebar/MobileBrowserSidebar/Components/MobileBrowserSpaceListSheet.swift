@@ -20,7 +20,9 @@ struct MobileBrowserSpaceListSheet: View {
                 spaceAccess: spaceAccess,
                 selectTab: selectTab
             )
-        case .history:
+        // The phone and iPad keep their three lists; a Library asked for
+        // there shows its history, the list it reads most.
+        case .history, .library:
             MobileHistoryView(
                 browser: browser,
                 assignment: request.assignment,

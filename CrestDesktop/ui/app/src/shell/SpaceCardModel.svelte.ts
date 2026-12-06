@@ -2,7 +2,6 @@ import { untrack } from "svelte";
 
 import {
     NativeView,
-    Navigate,
     PagePhase,
     PagePresentation,
     type PageState,
@@ -50,9 +49,8 @@ export interface CardHost {
     readonly infoBars: WindowInfoBars;
     readonly pictures: TabPictures;
     readonly pagePlacement: WindowPagePlacement;
-    /** The tabs whose pages are being opened, and the pages whose first load has been asked for. */
+    /** The tabs whose pages are being opened. */
     readonly opening: Set<string>;
-    readonly loading: Set<string>;
     /** The Space the window is entering, which opens no remembered page until it shows a Start Page. */
     readonly entering: { readonly current: string | null };
     /** Whether a tab is taking a Peek's page, which no card opens another page for meanwhile. */
@@ -145,6 +143,20 @@ export class SpaceCardModel {
             : null;
     });
 
+    /** A live failed navigation still has its developer toolbar and page surface on the Mac. */
+    public readonly developerFailure = $derived.by(() => {
+        const { host, passive } = this.source;
+        const page = this.page;
+        const subject = this.failure;
+        return host.session.shell &&
+            !passive &&
+            !this.isMirrored &&
+            page?.phase === PagePhase.live &&
+            subject instanceof NavigationFailureSubject
+            ? { pageId: page.id, subject }
+            : null;
+    });
+
     /** Whether the failure takes the place of a document or is drawn over it. */
     public get failureReplacesPage(): boolean {
         const failure = this.failure?.failure;
@@ -158,15 +170,6 @@ export class SpaceCardModel {
 
     /** Whether this card already has an engine page. */
     private readonly hasPage = $derived(this.page !== null);
-
-    /** The live page that has yet to be asked to load an address. */
-    private readonly emptyLivePageId = $derived.by(() => {
-        const page = this.page;
-        return page?.phase === PagePhase.live && !page.live.url && !page.live.pendingUrl ? page.id : null;
-    });
-
-    /** The address a newly opened page should navigate to on first load. */
-    private readonly firstAddress = $derived.by(() => this.tab?.url ?? this.tab?.savedUrl ?? null);
 
     /** The focus request counter scoped to this card's tab. */
     private readonly focusCount = $derived.by(() => {
@@ -337,7 +340,6 @@ export class SpaceCardModel {
         );
 
         $effect(() => this.restoreUnloadedPage());
-        $effect(() => this.loadInitialAddress());
         $effect(() => this.disposePalette());
         $effect(() => this.focusStartPageWhenFocused());
     }
@@ -388,20 +390,6 @@ export class SpaceCardModel {
                 )
                 .catch(() => undefined)
                 .finally(() => opening.delete(tabId));
-        });
-    }
-
-    private loadInitialAddress(): void {
-        const pageId = this.emptyLivePageId;
-        const address = this.firstAddress;
-        const still = this.source.passive;
-        if (still || !pageId || !address) return;
-        untrack(() => {
-            const host = this.source.host;
-            if (host.loading.has(pageId)) return;
-            host.loading.add(pageId);
-            // A refused first load may be asked again if its inputs change.
-            void host.session.core.send(Navigate({ pageId, input: address })).catch(() => host.loading.delete(pageId));
         });
     }
 

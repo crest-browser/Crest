@@ -24,7 +24,7 @@ struct MobileTabSwipeShake: ViewModifier {
         let swing = Self.swing
         return content.keyframeAnimator(initialValue: CGFloat.zero, trigger: hits) { content, offset in
             content.offset(x: offset)
-        } keyframes: { _ in
+        } keyframes: { @Sendable _ in
             KeyframeTrack {
                 CubicKeyframe(reach, duration: swing)
                 CubicKeyframe(-reach * 0.8, duration: swing)

@@ -11,7 +11,6 @@
     import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
-    import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
@@ -51,7 +50,6 @@
     class:borderless={model.borderless}
     style:--chrome-accent={model.accent}
     style:--quick-page-inset={model.pageInset}
-    style:--quick-page-seam={model.pageSeam}
     onpointerdown={() => model.recordActivity()}
     onkeydown={() => model.recordActivity()}
 >
@@ -121,27 +119,26 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if !model.failureReplacesPage && model.pageId}
+        {#if model.pageId}
             {#key model.pageId}
                 <DeveloperPage
                     {session}
                     pageId={model.pageId}
                     active={true}
-                    showsFailure={!!model.failure}
+                    failure={model.failure}
                     commands={model}
                     menus={model.menus}
                 >
                     {#snippet surface(fixedViewport)}
-                        <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
+                        {#if !model.failureReplacesPage}
+                            <EmbeddedPage {session} pageId={model.pageId} passive={false} {fixedViewport} />
+                        {/if}
                     {/snippet}
                 </DeveloperPage>
             {/key}
         {/if}
         {#if model.still.image}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
-        {/if}
-        {#if model.failure}
-            <PageFailureView subject={model.failure} passive={false} />
         {/if}
         {#if model.shareSources.offer}
             {#key model.shareSources.offer.shareId}
@@ -242,12 +239,36 @@
         margin: var(--crest-space-small) var(--quick-page-inset) var(--quick-page-inset);
         overflow: hidden;
         border-radius: var(--page-corner);
-        box-shadow: 0 0 0 var(--quick-page-seam) var(--crest-divider);
+        box-shadow: var(--crest-elevation-page);
         -webkit-app-region: no-drag;
     }
 
     .borderless .quick-page {
         border-radius: 0;
+        box-shadow: none;
+    }
+
+    @media (forced-colors: active) {
+        .quick-window:not(.borderless) .quick-page {
+            outline: 1px solid CanvasText;
+        }
+
+        .quick-window :global(.palette-layer .palette-card) {
+            outline: none !important;
+        }
+
+        .quick-window :global(.palette-glass) {
+            visibility: visible;
+            background: Canvas;
+            outline: 1px solid CanvasText;
+            outline-offset: -1px;
+            backdrop-filter: none;
+        }
+
+        .quick-window :global(.palette-card:has(.palette-input input:focus) .palette-glass) {
+            outline: var(--keyboard-focus-width) solid Highlight;
+            outline-offset: calc(-1 * var(--keyboard-focus-width));
+        }
     }
 
     .quick-still {

@@ -224,8 +224,7 @@ export class SplitDividerDraft {
         window.removeEventListener("keydown", press.cancelOnEscape, true);
         if (press.handle.hasPointerCapture(press.pointerId)) press.handle.releasePointerCapture(press.pointerId);
         press.releasePointer();
-        // Keep the marker through layout of the final or restored widths.
-        requestAnimationFrame(press.releasePages);
+        press.releasePages();
     }
 
     // #endregion

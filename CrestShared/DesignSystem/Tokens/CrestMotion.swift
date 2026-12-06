@@ -103,6 +103,9 @@ enum CrestMotion {
     /// over at once, such as one a change of Space starts, never flashes
     /// stop.
     static let stopSymbolDelay: Duration = .milliseconds(200)
+    /// How long something loads before its loading cue shows, such as a
+    /// page's shimmer, so a load that is over at once never flashes it.
+    static let loadingCueDelay: Duration = .milliseconds(180)
     /// Shaking a control to show a swipe has nowhere further to go.
     static let boundaryShakeTransition: TimeInterval = 0.3
     /// Fading a page in where Reduce Motion stills a slide.
@@ -129,6 +132,22 @@ enum CrestMotion {
     static let peekLinkMenuTransition: TimeInterval = 0.26
     /// Revealing one destination in the utility fan.
     static let utilityFanRevealTransition: TimeInterval = 0.3
+    /// The window crossfading into the Space manager, the window's own view
+    /// shrinking away as the Space manager grows in, and back.
+    static let spaceManagerCrossfadeTransition: TimeInterval = 0.35
+    /// A Space's settings fading from beside its card.
+    static let spaceManagerGatherTransition: TimeInterval = 0.12
+    /// The Space manager's cards sliding in from the window's trailing edge.
+    static let spaceBoardDealTransition: TimeInterval = 0.55
+    /// How long after the card before it each of the Space manager's cards
+    /// starts to slide in.
+    static let spaceBoardDealStagger: TimeInterval = 0.03
+    /// How long a Space's card takes to slide to the Space manager's first
+    /// place for its settings, as the other cards drop away below the board.
+    static let spaceManagerFocusTransition: TimeInterval = 0.45
+    /// How long the Space's settings wait to appear beside its card, until
+    /// the card is well on its way.
+    static let spaceManagerSettingsDelay: TimeInterval = 0.12
     /// One half of the reload feedback cycle.
     static let reloadFeedbackPhaseDuration: Duration = .milliseconds(120)
     /// SwiftUI animation APIs express the reload phase in seconds.
@@ -230,6 +249,10 @@ enum CrestMotion {
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
     }
+    static var spaceBoardDeal: Animation { .spring(duration: spaceBoardDealTransition, bounce: 0.12) }
+    static var spaceManagerCrossfade: Animation { .smooth(duration: spaceManagerCrossfadeTransition) }
+    static var spaceManagerGather: Animation { .easeOut(duration: spaceManagerGatherTransition) }
+    static var spaceManagerFocus: Animation { .spring(duration: spaceManagerFocusTransition, bounce: 0.1) }
     static var reloadTurnOut: Animation {
         .easeOut(duration: reloadFeedbackPhaseSeconds)
     }

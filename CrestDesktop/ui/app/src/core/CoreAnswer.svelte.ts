@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import {
     type AnswerOfQuery,
     type Change,
+    type ChangeResponder,
     isQueryRefreshedBy,
     type Query,
     type Rejection,
@@ -29,12 +30,14 @@ export class CoreAnswer<Q extends Query> {
 
     private readonly session: CoreConnection;
     private readonly buildQuestion: () => Q | null;
+    private readonly refreshScope: ChangeResponder<Q, boolean> | null;
     private readonly refreshCheck: AnswerRefreshCheck;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
     private answered = $state.raw<Q | null>(null);
     private pending = $state(false);
     private refused = $state.raw<Rejection | null>(null);
     private revision = $state(0);
+    private answerRevision = $state<number | null>(null);
     private askedQuestion: Q | null = null;
     private askedBytes: Uint8Array | null = null;
     private askedRevision = -1;
@@ -68,9 +71,11 @@ export class CoreAnswer<Q extends Query> {
         session: CoreConnection,
         buildQuestion: () => Q | null,
         prepared: PreparedAnswer<Q> | null = null,
+        refreshScope: ChangeResponder<Q, boolean> | null = null,
     ) {
         this.session = session;
         this.buildQuestion = buildQuestion;
+        this.refreshScope = refreshScope;
         this.refreshCheck = new AnswerRefreshCheck(session.core, session.shell === null);
         if (prepared) this.hold(prepared);
         $effect(() => this.observe());
@@ -86,6 +91,11 @@ export class CoreAnswer<Q extends Query> {
         return this.answered && this.sameBytes(this.encode(question), this.encode(this.answered)) ? this.latest : null;
     }
 
+    /** The answer for this question only while its latest request has succeeded and no refresh is due. */
+    public freshFor(question: Q): AnswerOfQuery<Q> | null {
+        return this.answerRevision === this.revision ? this.currentFor(question) : null;
+    }
+
     /** Re-asks the current question even when neither the core nor reactive inputs changed. */
     public refresh(): void {
         this.revision += 1;
@@ -98,6 +108,7 @@ export class CoreAnswer<Q extends Query> {
         this.askedQuestion = prepared.question;
         this.askedBytes = prepared.isStale ? null : this.encode(prepared.question);
         this.askedRevision = this.revision;
+        this.answerRevision = prepared.isStale ? null : this.revision;
     }
 
     private observe(): () => void {
@@ -128,7 +139,12 @@ export class CoreAnswer<Q extends Query> {
     private onBatch(changes: readonly Change[]): void {
         const question = this.askedQuestion;
         if (question === null) return;
-        if (changes.some((change) => isQueryRefreshedBy(question, change))) {
+        if (
+            changes.some(
+                (change) =>
+                    isQueryRefreshedBy(question, change) && this.refreshScope?.respond(change, question) !== false,
+            )
+        ) {
             this.refreshCheck.invalidate();
             this.refresh();
             return;
@@ -139,6 +155,7 @@ export class CoreAnswer<Q extends Query> {
 
     private ask(question: Q | null): void {
         const requestId = ++this.generation;
+        this.answerRevision = null;
         if (question === null) {
             this.latest = null;
             this.answered = null;
@@ -159,6 +176,7 @@ export class CoreAnswer<Q extends Query> {
         this.answered = question;
         this.refused = null;
         this.pending = false;
+        this.answerRevision = this.askedRevision;
     }
 
     private reject(requestId: number, error: unknown): void {

@@ -4,6 +4,7 @@ import { ShellPasswordAction, type ShellPasswordList, type ShellSavedLogin } fro
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { WindowNotices } from "../WindowNotices";
+import { PasswordFilesModel } from "./PasswordFilesModel.svelte";
 import { PasswordSort } from "./PasswordSort";
 
 // #region Types
@@ -26,7 +27,11 @@ export class PasswordSettingsModel {
     private selectedIds = $state.raw<ReadonlySet<string>>(new Set());
     public readonly space = $derived.by(() => this.pickedSpace ?? this.source.space);
     public list = $state.raw<ShellPasswordList | null>(null);
-    public busy = $state(false);
+    private managing = $state(false);
+    public readonly files: PasswordFilesModel;
+    public readonly busy = $derived.by(() => this.managing || this.files.busy);
+    public readonly spaceName = $derived.by(() => this.currentSpace?.settings.name ?? "");
+    public readonly ownedCount = $derived(this.list?.ownedCount ?? 0);
     public failed = $state(false);
     public search = $state("");
     public sort = $state(PasswordSort.name.id);
@@ -49,8 +54,10 @@ export class PasswordSettingsModel {
     public readonly available = $derived(this.list?.space === this.space && this.list.available && !this.locked);
     public readonly records = $derived(this.available ? (this.list?.records ?? []) : []);
     public readonly selected = $derived(this.records.filter((record) => this.selectedIds.has(record.id)));
+    public readonly canExportSelection = $derived(this.selected.some((record) => record.owner === this.space));
     public readonly single = $derived(this.selected.length === 1);
     public readonly canShowNotes = $derived(this.single && this.selected[0]?.hasNotes === true);
+    public readonly canShowCode = $derived(this.single && this.selected[0]?.hasCode === true);
     public readonly unlockLabel = SettingsLabel.unlockSpace.text;
     public readonly unlockFailure = $derived.by(() => this.access.useAccessFailure(this.session, this.space));
     public readonly verifying = $derived.by(() => this.access.useIsVerifying(this.session, this.space));
@@ -67,12 +74,17 @@ export class PasswordSettingsModel {
     public constructor(session: Session, source: PasswordSettingsSource) {
         this.session = session;
         this.source = source;
+        this.files = new PasswordFilesModel(session, this, () => this.refresh());
         $effect(() => this.load());
     }
 
     // #endregion
 
     // #region Actions - Inventory
+
+    private refresh(): void {
+        this.revision += 1;
+    }
 
     private load(): () => void {
         const { session, space, search, sort, concern, revision, currentSpace } = this;
@@ -167,7 +179,7 @@ export class PasswordSettingsModel {
         if (this.busy || !this.available || (!empty && records.length === 0)) return;
         const shell = this.session.shell;
         if (!shell) return;
-        this.busy = true;
+        this.managing = true;
         void shell
             .managePasswords(action, {
                 space: this.space,
@@ -185,8 +197,8 @@ export class PasswordSettingsModel {
                 },
             )
             .finally(() => {
-                this.busy = false;
-                this.revision += 1;
+                this.managing = false;
+                this.refresh();
             });
     }
 

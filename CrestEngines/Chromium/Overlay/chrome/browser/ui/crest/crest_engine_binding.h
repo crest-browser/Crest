@@ -141,8 +141,8 @@ class EngineBinding {
   void Offer(content::WebContents* contents, const std::string& window, const std::string& space, bool foreground);
   // A person's click on a link with a modifier key or the middle button in
   // `contents`, which Chromium verified: the core decides whether it opens a
-  // tab in front or behind, which `params` then asks of the engine, or Peek,
-  // for which the link is staged. Answers whether the binding took the link.
+  // tab in front or behind, Peek, or a routed Space. Answers whether the
+  // binding took the link.
   bool FollowModifiedLink(content::WebContents* contents, content::OpenURLParams& params);
   // Holds `navigation`, the first of a window a link opened without an
   // opener from the page it was in, as target="_blank" does, before its
@@ -151,18 +151,14 @@ class EngineBinding {
   // whether it held it.
   bool HoldsWindowLink(content::NavigationHandle& navigation, base::OnceClosure resume);
   // A person's plain click on the link `navigation` follows in its page:
-  // answers whether it opens Peek instead, as the core decides for a link
-  // leaving a saved tab's site, which the platform then hears, with the link
-  // staged for the Peek's first load.
-  bool KeepsLinkForPeek(content::NavigationHandle& navigation);
+  // answers whether the core opens it in Peek or a routed Space.
+  bool InterceptsLink(content::NavigationHandle& navigation);
   // A person's plain click on a link that opens in a window of its own, such
   // as one with target="_blank", whose WebContents the engine made for
-  // `navigation`: answers whether it opens Peek instead, as the core decides
-  // for the page the link was in. The window is then withheld from the core
-  // and closes.
-  bool KeepsWindowLinkForPeek(content::NavigationHandle& navigation);
-  // Whether `contents` is a window whose link opened in Peek, which the core
-  // is never offered.
+  // `navigation`: answers whether the core opens it in Peek or a routed
+  // Space. The engine's window is then withheld from the core and closes.
+  bool InterceptsWindowLink(content::NavigationHandle& navigation);
+  // Whether the link's window closes before the core can adopt it.
   bool Withholds(content::WebContents* contents) const;
   // The throttle that asks, for each plain click on a link in a page.
   static std::unique_ptr<content::NavigationThrottle> LinkThrottle(content::NavigationThrottleRegistry& registry);
@@ -349,6 +345,9 @@ class EngineBinding {
   // document the link was in; a link staged for it is dropped otherwise.
   void PresentPeekSoon(const EnginePage& page, engine::PeekRequested request);
   void PresentPeek(const std::string& page, uint64_t revision, uint64_t generation, engine::PeekRequested request);
+  // Lets the core route the clicked address after the engine's navigation policy returns.
+  void ReportRoutedLinkSoon(const EnginePage& page, std::string url, const engine::LinkNavigationAnswer& answer);
+  void ReportRoutedLink(const std::string& page, uint64_t revision, uint64_t generation, engine::InternalLinkFollowed event);
   // Drops the links followed in `page`, which is going.
   void DropStagedLinksFrom(const std::string& page);
   // Closes a withheld window once its Browser holds it; one not in a Browser

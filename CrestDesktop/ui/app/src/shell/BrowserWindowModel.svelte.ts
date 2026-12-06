@@ -175,11 +175,6 @@ export class BrowserWindowModel implements CardHost {
         return this.projection.opening;
     }
 
-    /** Pages whose cards have asked for their first navigation. */
-    public get loading(): CardHost["loading"] {
-        return this.projection.loading;
-    }
-
     /** Whether a newly entered Space is opening its Start Page. */
     public get entering(): CardHost["entering"] {
         return this.projection.enteringSpace;
@@ -260,6 +255,15 @@ export class BrowserWindowModel implements CardHost {
         const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
         const utilities = new UtilityPresentation(opened);
         const windowSettings = new WindowSettings(opened, contents);
+        $effect(() => {
+            const shell = this.session.shell;
+            if (!shell) return;
+            shell.onReplaceEngineAutofillPage = (page, empty) =>
+                void windowSettings.replaceEngineAutofillPage(page, empty);
+            return () => {
+                shell.onReplaceEngineAutofillPage = undefined;
+            };
+        });
         const windowPeek = new WindowPeek(opened, contents);
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);

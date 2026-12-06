@@ -38,6 +38,7 @@
 #include "ui/base/emoji/emoji_panel_helper.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/color/color_provider_manager.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
 #include "ui/views/widget/widget.h"
@@ -766,7 +767,16 @@ content::KeyboardEventProcessingResult CrestBrowserWindow::PreHandleKeyboardEven
 // The page let the key go, so the command it is bound to runs, as the Mac's
 // menu bar runs it then.
 bool CrestBrowserWindow::HandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
-  return crest::DesktopHost::Get().OfferKey(browser_, event, crest::KeyStage::kLetGo);
+  if (crest::DesktopHost::Get().OfferKey(browser_, event, crest::KeyStage::kLetGo)) return true;
+  // F7 belongs to the engine when the document has focus. Crest's interface
+  // has its own keyboard delegate and does not offer the notice.
+  if (event.GetType() != input::NativeWebKeyboardEvent::Type::kRawKeyDown ||
+      event.windows_key_code != ui::VKEY_F7 ||
+      (event.GetModifiers() & (blink::WebInputEvent::kKeyModifiers | blink::WebInputEvent::kIsAutoRepeat)) != 0) {
+    return false;
+  }
+  ShowCaretBrowsingDialog();
+  return true;
 }
 
 std::unique_ptr<FindBar> CrestBrowserWindow::CreateFindBar() {

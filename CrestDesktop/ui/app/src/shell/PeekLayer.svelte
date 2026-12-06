@@ -13,6 +13,7 @@
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
+    import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
     import PageLoadingCover from "./PageLoadingCover.svelte";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
     import { SurfaceFocus } from "./SurfaceFocus";
@@ -24,6 +25,7 @@
         EmbeddedPageSurfaces.shared,
     );
     const space = $derived(model.space);
+    const swipe = $derived(props.session.historySwipes.forPage(props.peek.pageId));
     const commands = untrack(() => WindowCommands.of(props.session)?.context);
     const stackEntrance = model.motion.enter;
     const stackExit = model.motion.leave;
@@ -36,10 +38,14 @@
         class:page-frame-fullscreen={model.isFullscreen}
         type="application/x-chromium-surface-embed"
         data-content-id={model.content}
+        data-allow-pinch-zoom=""
         tabindex={0}
         aria-label={SettingsSection.peek.title}
         style:opacity={model.canReveal ? 1 : 0}
     />
+    {#if swipe}
+        <PageHistorySwipeIndicator feedback={swipe} />
+    {/if}
 {/snippet}
 
 <div

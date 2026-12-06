@@ -13,7 +13,7 @@ export interface CoreReply {
 export interface CoreTransport {
     create(fingerprint: Uint8Array, configuration: Uint8Array): Promise<CoreReply>;
     dispatch(intent: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
-    query(query: Uint8Array): Promise<CoreReply>;
+    query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply>;
     drain(): Promise<CoreReply>;
     endTurn(): Promise<CoreReply>;
     registerEngine(fingerprint: Uint8Array, registration: Uint8Array): Promise<CoreReply>;

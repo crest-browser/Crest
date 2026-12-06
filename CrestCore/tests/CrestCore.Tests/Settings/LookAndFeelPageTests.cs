@@ -113,7 +113,8 @@ public sealed partial class BrowserContractsTests {
             ]),
             (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
             (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
+                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
+                SettingsItem.CleansCopiedLinks
             ]),
             (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
             (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
@@ -124,7 +125,10 @@ public sealed partial class BrowserContractsTests {
         ], SettingsPage(device, SettingsDestination.LookAndFeel));
         AssertLayout([
             (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
-            (SettingsSection.Window, [SettingsItem.WindowBorderWidth, SettingsItem.DarkSpaceDimming, SettingsItem.SidebarRevealWidth]),
+            (SettingsSection.Window, [
+                SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone, SettingsItem.DarkSpaceDimming,
+                SettingsItem.SidebarRevealWidth
+            ]),
             (SettingsSection.TabsAndPins, [
                 SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
                 SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,

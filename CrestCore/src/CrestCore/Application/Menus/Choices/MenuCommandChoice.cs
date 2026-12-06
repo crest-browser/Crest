@@ -22,7 +22,7 @@ public sealed record MenuCommandChoice(ShortcutCommand Command) : MenuChoice {
         var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines, platform))?.Keys;
         var run = CommandExecution.Create(app, context, new ChangeFeed());
         var choice = new MenuCommandChoice(command);
-        if (command.PageToggle(platform, context.PageFacts) is { } toggle) {
+        if (command.PageToggle(platform, context.PageFacts, run.ShownPage?.Page) is { } toggle) {
             return new MenuToggleRow(new MenuLiteralTitle(toggle.ActionTitle), new SymbolMenuIcon(toggle.Symbol),
                 choice, toggle.IsActive, toggle.CanRun && run.Allows(command), keys);
         }

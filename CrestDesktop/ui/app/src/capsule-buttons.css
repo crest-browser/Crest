@@ -1,0 +1,71 @@
+/* CrestButtonSurface's primary and secondary pills. Each surface sets its own control size. */
+:is(.crest-capsule-button, .setup-button) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 100vmax;
+    transition:
+        background-color var(--capsule-motion, var(--crest-control-state-motion)),
+        scale var(--capsule-motion, var(--crest-control-state-motion));
+}
+
+:is(.crest-capsule-button, .setup-button):active:not(:disabled) {
+    scale: 0.975;
+}
+
+:is(.crest-capsule-button, .setup-button).primary {
+    --button-action: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+    --button-fill: 92%;
+    background: color-mix(in srgb, var(--button-action) var(--button-fill), transparent);
+    box-shadow: var(--capsule-elevation, var(--crest-elevation-control));
+    color: white;
+}
+
+:is(.crest-capsule-button, .setup-button).primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: var(--capsule-rim, var(--crest-layout-hairline));
+    border-radius: inherit;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.3), transparent 50%);
+    mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+}
+
+:is(.crest-capsule-button, .setup-button).primary:hover:not(:disabled) {
+    --button-fill: 100%;
+}
+
+:is(.crest-capsule-button, .setup-button).primary:active:not(:disabled) {
+    --button-fill: 78%;
+}
+
+:is(.crest-capsule-button, .setup-button).secondary {
+    --button-fill: 7%;
+    background: color-mix(in srgb, var(--button-quiet-ink, currentColor) var(--button-fill), transparent);
+    box-shadow: inset 0 0 0 var(--capsule-rim, var(--crest-layout-hairline))
+        color-mix(in srgb, var(--button-quiet-ink, currentColor) 8%, transparent);
+}
+
+:is(.crest-capsule-button, .setup-button).secondary:hover:not(:disabled) {
+    --button-fill: 11%;
+}
+
+:is(.crest-capsule-button, .setup-button).secondary:active:not(:disabled) {
+    --button-fill: 16%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.crest-capsule-button, .setup-button) {
+        transition: none;
+    }
+
+    :is(.crest-capsule-button, .setup-button):active:not(:disabled) {
+        scale: none;
+    }
+}

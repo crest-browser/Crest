@@ -324,7 +324,11 @@
                 >
                     {#each view.pinnedTabs as tab (tab.id)}
                         {#if view.gapAt(TabPlacement.pinned, null, tab.id)}
-                            <div class="pin-gap" aria-hidden="true"></div>
+                            <div
+                                class="pin-gap"
+                                aria-hidden="true"
+                                {@attach (element) => model.input.drag.measurePinGap(element)}
+                            ></div>
                         {/if}
                         {@const pageId = pagesByTab.get(tab.id) ?? null}
                         {@const loaded = view.isTabLoaded(tab.id)}
@@ -349,13 +353,17 @@
                             onauxclick={(event) => model.pinnedAuxClick(tab, event)}
                             oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
                             {...PreviewState.shared.rowEvents(tab.id)}
-                            title={model.tileTitle(tab)}
+                            title={view.showsLocked ? undefined : model.tileTitle(tab)}
                         >
                             <PinnedTileFace {session} {tab} {pageId} />
                         </div>
                     {/each}
                     {#if view.gapAt(TabPlacement.pinned, null, null)}
-                        <div class="pin-gap" aria-hidden="true"></div>
+                        <div
+                            class="pin-gap"
+                            aria-hidden="true"
+                            {@attach (element) => model.input.drag.measurePinGap(element)}
+                        ></div>
                     {/if}
                 </PinnedGrid>
             {/if}

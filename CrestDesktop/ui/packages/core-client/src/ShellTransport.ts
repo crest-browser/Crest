@@ -17,10 +17,13 @@ import type {
     ShellFileFilter,
     ShellFrame,
     ShellHello,
+    ShellHistorySwipe,
     ShellLinkBounds,
     ShellLinkPull,
     ShellLoginOffer,
     ShellPasswordFilter,
+    ShellPasswordImportPreview,
+    ShellPasswordImportResult,
     ShellPasswordList,
     ShellPasswordSelection,
     ShellSavedFile,
@@ -37,6 +40,7 @@ import { ShellRequest } from "./ShellRequest";
 import { type ShellUpdateInstall, ShellUpdateOutcome } from "./ShellUpdateOutcome";
 import { type ShellWindowAction, ShellWindowCommand } from "./ShellWindowCommand";
 import { ShellWindowKind } from "./ShellWindowKind";
+import type { ShellWindowMaterial } from "./ShellWindowMaterial";
 
 // #region Types
 
@@ -54,6 +58,9 @@ interface HelloPayload {
     readonly defersBrowser?: boolean;
     readonly wheelPhases?: boolean;
     readonly passwordManagement?: boolean;
+    readonly passwordFiles?: boolean;
+    readonly addresses?: boolean;
+    readonly paymentCards?: boolean;
     readonly kind?: string;
     readonly quick?: string;
     readonly blank?: ShellBlankWindow;
@@ -115,13 +122,32 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** Redacted login prompts for this window. */
     private passwordManagementAvailable = false;
+    private passwordFilesAvailable = false;
+    private addressesAvailable = false;
+    private paymentCardsAvailable = false;
+
+    /** Whether the host can open the protected Payment Cards page in this window. */
+    public get supportsPaymentCards(): boolean {
+        return this.paymentCardsAvailable;
+    }
+
+    /** Whether the host can open the protected Addresses editor in this window. */
+    public get supportsAddresses(): boolean {
+        return this.addressesAvailable;
+    }
 
     /** Whether this isolated native host can open password management. */
     public get supportsPasswordManagement(): boolean {
         return this.passwordManagementAvailable;
     }
 
+    /** Whether the native host owns verified password-file actions. */
+    public get supportsPasswordFiles(): boolean {
+        return this.passwordFilesAvailable;
+    }
+
     public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
+    public onReplaceEngineAutofillPage: ((page: string, empty: boolean) => void) | undefined;
     public onLoginKey: ((action: string) => void) | undefined;
 
     /** The batch a wake drained: what the core changed on its own. */
@@ -135,8 +161,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
 
     /** A page's engine reports the factor it shows. */
     public onLinkPull?: (report: ShellLinkPull) => void;
+    /** A history swipe was offered by the page surface. */
+    public onHistorySwipe?: (report: ShellHistorySwipe) => void;
 
     public onPageZoom?: (pageId: string, factor: number) => void;
+    public onPageZoomStep?: (pageId: string, zoomIn: boolean) => void;
     public onSidePanelsChanged?: () => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
@@ -249,6 +278,9 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const payload = this.channel.decodeJson<HelloPayload>(reply.bytes);
         this.passwordManagementAvailable = payload.passwordManagement === true;
+        this.passwordFilesAvailable = payload.passwordFiles === true;
+        this.addressesAvailable = payload.addresses === true;
+        this.paymentCardsAvailable = payload.paymentCards === true;
         if (payload.frame) this.setFrame(payload.frame);
         return {
             ...payload,
@@ -291,8 +323,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Sends an encoded query to the browser-process core. */
-    public query(query: Uint8Array): Promise<CoreReply> {
-        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query));
+    public query(query: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.query, this.channel.encodeBytes(query), signal);
     }
 
     /** The shell drains the core itself on every wake and sends the batch. */
@@ -377,9 +409,72 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return true;
     }
 
+    /** Lets the native picker and verification flow produce a redacted review for this Space. */
+    public async importPasswords(space: string, signal: AbortSignal): Promise<ShellPasswordImportPreview | null> {
+        const reply = await this.channel.callOne(ShellRequest.importPasswords, space, signal);
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.importPasswords.name);
+        return this.channel.decodeJson<ShellPasswordImportPreview>(reply.bytes);
+    }
+
+    /** Exports selected revisions or the entire selected Space through the native host. */
+    public async exportPasswords(selection: ShellPasswordSelection): Promise<boolean> {
+        const reply = await this.channel.callMany(ShellRequest.exportPasswords, [
+            selection.space,
+            JSON.stringify(selection),
+        ]);
+        if (reply.status === CoreStatus.empty) return false;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.exportPasswords.name);
+        return true;
+    }
+
+    /** Shows the account's passwords in the protected native panel. */
+    public async comparePasswordImport(review: string, account: number, signal: AbortSignal): Promise<void> {
+        const reply = await this.channel.callMany(
+            ShellRequest.comparePasswordImport,
+            [review, String(account)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.comparePasswordImport.name);
+    }
+
+    /** Applies the reviewed file's selected rows after native verification. */
+    public async commitPasswordImport(
+        review: string,
+        rows: readonly number[],
+        signal: AbortSignal,
+    ): Promise<ShellPasswordImportResult | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.commitPasswordImport,
+            [review, JSON.stringify(rows)],
+            signal,
+        );
+        if (reply.status === CoreStatus.empty) return null;
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.commitPasswordImport.name);
+        return this.channel.decodeJson<ShellPasswordImportResult>(reply.bytes);
+    }
+
+    /** Drops the native review and any pending file operation for this document. */
+    public async cancelPasswordImport(): Promise<void> {
+        await this.channel.call(ShellRequest.cancelPasswordImport);
+    }
+
     /** Chooses a redacted offer by handle, or dismisses it. */
     public async answerLogin(choice: string | null): Promise<boolean> {
         const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Payment Cards page. The shell handles all card entry and verification. */
+    public async managePaymentCards(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.managePaymentCards);
+        return ReplyStatus.from(reply.status).isOk;
+    }
+
+    /** Opens the native Addresses page without exchanging any address fields. */
+    public async manageAddresses(): Promise<boolean> {
+        const reply = await this.channel.call(ShellRequest.manageAddresses);
         return ReplyStatus.from(reply.status).isOk;
     }
 
@@ -397,6 +492,12 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public async inspectorSurface(pageId: string, signal: AbortSignal): Promise<string> {
         const reply = await this.channel.callOne(ShellRequest.inspectorSurface, pageId, signal);
         return this.channel.decodeText(reply.bytes);
+    }
+
+    /** Supplies the core's device-wide spelling preference before the first pages open. */
+    public async configurePageSpelling(enabled: boolean): Promise<void> {
+        const reply = await this.channel.callOne(ShellRequest.configurePageSpelling, enabled);
+        if (!ReplyStatus.from(reply.status).isOk) throw new Error("Crest could not configure page spelling.");
     }
 
     /** Reads a live page's factor and starts receiving its future engine zoom changes. */
@@ -692,6 +793,20 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.copy, text);
     }
 
+    /** Captures the interface's failure view, bounded in the window's viewport coordinates. */
+    public async captureFailure(pageId: string, bounds: DOMRectReadOnly): Promise<Uint8Array> {
+        const request = ShellRequest.captureFailure;
+        const reply = await this.channel.callMany(request, [
+            pageId,
+            String(Math.ceil(bounds.left)),
+            String(Math.ceil(bounds.top)),
+            String(Math.floor(bounds.right)),
+            String(Math.floor(bounds.bottom)),
+        ]);
+        ReplyStatus.from(reply.status).verifyOk(reply, request.name);
+        return reply.bytes;
+    }
+
     /** Writes PNG bytes to the system clipboard from the privileged WebUI. */
     public async copyImage(image: Promise<Uint8Array>): Promise<void> {
         const png = "image/png";
@@ -800,6 +915,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
     }
 
+    /** Asks the shell to draw the window's backdrop when the system can. */
+    public async setWindowMaterial(backdrop: ShellWindowMaterial, dark: boolean): Promise<void> {
+        await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.material.name,
+            backdrop.name,
+            dark ? "dark" : "light",
+        ]);
+    }
+
     public async setLinkPullPreference(enabled: boolean): Promise<void> {
         await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.linkPullPreference.name, String(enabled));
     }
@@ -892,6 +1016,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         const command = ShellWindowCommand.showDeferredBrowser.name;
         const reply = await this.channel.callTwo(ShellRequest.window, command, "");
         ReplyStatus.from(reply.status).verifyOk(reply, command);
+    }
+
+    /** Begins keeping the native frame after the ordinary browser window has opened. */
+    public async browserReady(): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.browserReady.name, "");
     }
 
     /** Makes this launch's first window the saved window `window`. */
@@ -1055,12 +1184,21 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         this.onLinkPull?.(report);
     }
 
+    /** Delivers a history swipe to the window that embeds its source. */
+    public deliverHistorySwipe(report: ShellHistorySwipe): void {
+        this.onHistorySwipe?.(report);
+    }
+
     public deliverSidePanelsChanged(): void {
         this.onSidePanelsChanged?.();
     }
 
     public deliverPageZoom(pageId: string, factor: number): void {
         this.onPageZoom?.(pageId, factor);
+    }
+
+    public deliverPageZoomStep(pageId: string, zoomIn: boolean): void {
+        this.onPageZoomStep?.(pageId, zoomIn);
     }
 
     /** Forwards an unavailable-feature notification from the shell. */
@@ -1139,6 +1277,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Receives a redacted offer already authorized for this window by the host. */
     public deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void {
         this.onLoginOffer?.(page, zoom, offer);
+    }
+
+    public deliverReplaceEngineAutofillPage(page: string, empty: boolean): void {
+        this.onReplaceEngineAutofillPage?.(page, empty);
     }
 
     public deliverLoginKey(action: string): void {

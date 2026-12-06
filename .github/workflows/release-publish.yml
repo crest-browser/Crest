@@ -1,4 +1,4 @@
-name: Sign and publish macOS release
+name: Publish platform releases
 
 # Publish macOS release calls this inside the crest-macos-release queue once
 # its event may publish: a Stable tag, the Nightly schedule, a manual dispatch,
@@ -34,7 +34,11 @@ jobs:
       release_title: ${{ steps.release.outputs.release_title }}
       should_publish: ${{ steps.release.outputs.should_publish }}
       source_sha: ${{ steps.release.outputs.source_sha }}
-      windows_changed: ${{ steps.release.outputs.windows_changed }}
+      mac: ${{ steps.release.outputs.mac }}
+      mac_build: ${{ steps.mac_build.outputs.build }}
+      windows: ${{ steps.release.outputs.windows }}
+      windows_previous_commit: ${{ steps.release.outputs.windows_previous_commit }}
+      ios: ${{ steps.release.outputs.ios }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
@@ -46,6 +50,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_CHANNEL: ${{ inputs.channel }}
+          WINDOWS_ENABLED: ${{ vars.CREST_WINDOWS_RELEASES }}
+          IOS_ENABLED: ${{ vars.CREST_IOS_RELEASES }}
         run: |
           set -euo pipefail
 
@@ -75,26 +81,6 @@ jobs:
           source_sha="$(git rev-parse HEAD)"
           short_sha="$(git rev-parse --short=7 "$source_sha")"
           retry_github git fetch origin updates
-          # Reruns and delayed runs must also outrank completed publications.
-          build_number="$(
-            python3 Scripts/next-release-build-number.py \
-              --git-ref FETCH_HEAD \
-              --minimum "$build_number"
-          )"
-
-          # Windows publishes a commit only when what Windows ships changed
-          # since the build its feed offers; a manual run always publishes.
-          windows_feed="$RUNNER_TEMP/crest-published-appcast-development-windows.xml"
-          if git cat-file -e "FETCH_HEAD:appcast-development-windows.xml" 2>/dev/null; then
-            git show "FETCH_HEAD:appcast-development-windows.xml" > "$windows_feed"
-          fi
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            windows_changed=true
-          else
-            windows_changed="$(python3 Scripts/ci-changed-areas.py --windows-release "$windows_feed")"
-            windows_changed="${windows_changed#windows=}"
-          fi
-          printf 'Windows release: %s\n' "$windows_changed" >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             channel=stable
@@ -121,24 +107,6 @@ jobs:
             marketing_version="$(python3 Scripts/crest_version.py)"
           fi
 
-          # Crest refuses an update that isn't newer than the one it runs, so
-          # the version must be above everything the channel offers, unless
-          # this commit is the one it already publishes.
-          if [[ "$channel" == "development" ]]; then
-            channel_appcast=appcast-development.xml
-          else
-            channel_appcast=appcast.xml
-          fi
-          if git cat-file -e "FETCH_HEAD:${channel_appcast}" 2>/dev/null; then
-            git show "FETCH_HEAD:${channel_appcast}" > "$RUNNER_TEMP/crest-published-${channel_appcast}"
-            python3 Scripts/resolve-published-release.py \
-              --appcast "$RUNNER_TEMP/crest-published-${channel_appcast}" \
-              --channel "$channel" \
-              --require-newer "$marketing_version" \
-              --source-sha "$source_sha" \
-              >> "$GITHUB_STEP_SUMMARY"
-          fi
-
           if [[ "$channel" == "stable" ]]; then
             expected_tag="v${marketing_version}"
             if [[ "$GITHUB_REF_TYPE" != "tag" || "$GITHUB_REF_NAME" != "$expected_tag" ]]; then
@@ -147,79 +115,141 @@ jobs:
               exit 1
             fi
             release_tag="$expected_tag"
-            release_title="Crest Stable ${marketing_version}"
             asset_base="Crest-${marketing_version}"
-          elif [[ "$channel" == "nightly" ]]; then
-            release_tag="nightly-${marketing_version}-${release_date}-${build_number}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            release_title="Crest Nightly ${marketing_version} · ${release_date} · Build ${build_number}"
-            asset_base="Crest-${marketing_version}-nightly-${release_date}-${short_sha}"
           else
-            release_tag="development-${marketing_version}-${release_date}-${build_number}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-            release_title="Crest Development ${marketing_version} · ${release_date} · Build ${build_number}"
-            asset_base="Crest-${marketing_version}-development-${release_date}-${short_sha}"
+            release_tag="${channel}-${marketing_version}-${release_date}-{build}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+            asset_base="Crest-${marketing_version}-${channel}-${release_date}-${short_sha}"
           fi
 
-          previous_commit=""
-          previous_tag=""
-          release_note_state_filename="release-note-publication.json"
-          previous_release_note_state="$RUNNER_TEMP/${release_note_state_filename}"
-          release_note_state_arguments=(
-            marker
-            --channel "$channel"
-          )
-          if git cat-file -e "FETCH_HEAD:${release_note_state_filename}" 2>/dev/null; then
-            git show "FETCH_HEAD:${release_note_state_filename}" \
-              > "$previous_release_note_state"
-            release_note_state_arguments+=(--state "$previous_release_note_state")
-          fi
-          release_note_marker="$(
-            python3 Scripts/release_note_publication.py \
-              "${release_note_state_arguments[@]}"
-          )"
-
-          if [[ "$channel" == "stable" ]]; then
-            releases="$(
-              retry_github gh api --paginate --slurp \
-                "repos/${GITHUB_REPOSITORY}/releases?per_page=100"
-            )"
-            previous_tag="$(
-              jq -r '[.[][] | select(.draft == false and .prerelease == false)][0].tag_name // empty' \
-                <<< "$releases"
-            )"
-          else
-            if [[ "$channel" == "development" ]]; then
-              appcast_filename="appcast-development.xml"
-            else
-              appcast_filename="appcast.xml"
+          # Both decisions use one snapshot of the signed feeds. A release
+          # cancelled before its feed push leaves its changes pending, and a
+          # Mac-only publication cannot clear pending Windows changes.
+          updates_ref="$(git rev-parse FETCH_HEAD)"
+          read_feed() {
+            local filename="$1"
+            if git cat-file -e "${updates_ref}:${filename}" 2>/dev/null; then
+              git show "${updates_ref}:${filename}" > "$RUNNER_TEMP/$filename"
             fi
-            previous_appcast="$RUNNER_TEMP/crest-previous-${appcast_filename}"
-            if git cat-file -e "FETCH_HEAD:${appcast_filename}" 2>/dev/null; then
-              git show "FETCH_HEAD:${appcast_filename}" > "$previous_appcast"
-              published_commit_prefix="$(
-                python3 Scripts/resolve-published-release.py \
-                  --appcast "$previous_appcast" \
-                  --channel "$channel"
-              )"
-              if [[ -n "$published_commit_prefix" ]]; then
-                previous_commit="$(
-                  git rev-parse "${published_commit_prefix}^{commit}"
-                )"
+          }
+          mac_feed=appcast.xml
+          if [[ "$channel" == "development" ]]; then
+            mac_feed=appcast-development.xml
+          fi
+          windows_feed=appcast-development-windows.xml
+          read_feed "$mac_feed"
+          read_feed "$windows_feed"
+
+          published_commit() {
+            local platform="$1" feed="$2" prefix
+            if [[ -f "$RUNNER_TEMP/$feed" ]]; then
+              prefix="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+                --channel "$channel" --platform "$platform")" || return 1
+              if [[ -n "$prefix" ]]; then
+                git rev-parse --verify "${prefix}^{commit}" 2>/dev/null || true
+              fi
+            fi
+          }
+          affected() {
+            local previous="$1" impact="$2" areas
+            if [[ "$channel" == "stable" || "$GITHUB_EVENT_NAME" == "workflow_dispatch" || -z "$previous" ]]; then
+              echo true
+            elif git merge-base --is-ancestor "$source_sha" "$previous"; then
+              # A rerun or a delayed run must not replace a shipped descendant.
+              echo false
+            else
+              areas="$(python3 Scripts/ci-changed-areas.py --release --base "$previous")" || return 1
+              if grep -qx "${impact}=true" <<< "$areas"; then echo true; else echo false; fi
+            fi
+          }
+          require_newer() {
+            local platform="$1" feed="$2"
+            if [[ -f "$RUNNER_TEMP/$feed" ]]; then
+              python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+                --channel "$channel" --platform "$platform" --require-newer "$marketing_version" \
+                --source-sha "$source_sha" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          previous_commit="$(published_commit mac "$mac_feed")"
+          mac="$(affected "$previous_commit" mac)"
+          windows=false
+          windows_previous_commit=""
+          if [[ "$channel" == "development" && "${WINDOWS_ENABLED:-}" == "true" ]]; then
+            windows_previous_commit="$(published_commit windows "$windows_feed")"
+            windows="$(affected "$windows_previous_commit" desktop)"
+          fi
+
+          release_note_marker=""
+          if [[ "$mac" == "true" ]]; then
+            # Stable recovery may need to record a legacy public installer's
+            # build even when the feeds have since moved beyond that release.
+            if [[ "$channel" != stable ]]; then require_newer mac "$mac_feed"; fi
+            release_note_state_filename="release-note-publication.json"
+            read_feed "$release_note_state_filename"
+            release_note_marker="$(python3 Scripts/release_note_publication.py marker \
+              --channel "$channel" --state "$RUNNER_TEMP/$release_note_state_filename")"
+            if [[ "$channel" == "stable" ]]; then
+              previous_tag=""
+              if [[ -f "$RUNNER_TEMP/$mac_feed" ]]; then
+                previous_tag="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$mac_feed" \
+                  --channel stable --published-tag)"
+              fi
+              if [[ -z "$previous_tag" ]]; then
+                releases="$(retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
+                previous_tag="$(jq -r --arg tag "$release_tag" \
+                  '[.[][] | select(.draft == false and .prerelease == false and .tag_name != $tag)][0].tag_name // empty' \
+                  <<< "$releases")"
+              fi
+              if [[ -n "$previous_tag" ]]; then
+                retry_github git fetch origin "refs/tags/${previous_tag}:refs/tags/${previous_tag}"
+                previous_commit="$(git rev-parse "${previous_tag}^{commit}")"
               fi
             fi
           fi
-
-          if [[ -z "$previous_commit" && -n "$previous_tag" ]]; then
-            retry_github git fetch --force origin \
-              "refs/tags/${previous_tag}:refs/tags/${previous_tag}"
-            previous_commit="$(git rev-parse "${previous_tag}^{commit}")"
+          if [[ "$windows" == "true" ]]; then
+            require_newer windows "$windows_feed"
           fi
 
-          should_publish=true
-          if [[ "$channel" == "nightly" && "$previous_commit" == "$source_sha" ]]; then
-            should_publish=false
-            printf 'Nightly %s already publishes %s; skipping an unchanged build.\n' \
-              "$release_tag" "$short_sha" >> "$GITHUB_STEP_SUMMARY"
+          # Every channel sends the iPhone and iPad app to TestFlight when it
+          # changed since the build the updates branch records, so TestFlight
+          # keeps up with Development as the Mac does. Development and Nightly
+          # builds go to Crest Internal alone, which needs no Beta App Review;
+          # only Stable builds go to the external testers. A publication in
+          # which only the iOS app changed runs no Mac or Windows job, so it
+          # creates no GitHub release and leaves the appcasts alone.
+          ios=false
+          if [[ "${IOS_ENABLED:-}" == "true" ]]; then
+            testflight_record=testflight.json
+            read_feed "$testflight_record"
+            ios_previous_commit=""
+            if [[ -f "$RUNNER_TEMP/$testflight_record" ]]; then
+              ios_previous_commit="$(jq -r '.commit // empty' "$RUNNER_TEMP/$testflight_record")"
+              ios_previous_commit="$(git rev-parse --verify --quiet "${ios_previous_commit}^{commit}" || true)"
+            fi
+            ios="$(affected "$ios_previous_commit" ios)"
           fi
+
+          should_publish=false
+          if [[ "$mac" == "true" || "$windows" == "true" || "$ios" == "true" ]]; then
+            should_publish=true
+            releases_file="$RUNNER_TEMP/crest-public-releases.json"
+            retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
+            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" \
+              --minimum "$build_number" --reserve-for "$release_tag" --releases "$releases_file")"
+          else
+            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" --minimum "$build_number")"
+          fi
+          release_tag="${release_tag/\{build\}/$build_number}"
+          case "$channel" in
+            stable) release_title="Crest Stable $marketing_version" ;;
+            nightly) release_title="Crest Nightly $marketing_version" ;;
+            development) release_title="Crest Development $marketing_version" ;;
+          esac
+          if [[ "$channel" != stable ]]; then
+            release_title+=" · ${release_date} · Build ${build_number}"
+          fi
+          printf '%s publication for %s: Mac=%s, Windows=%s, iOS=%s\n' \
+            "$channel" "$short_sha" "$mac" "$windows" "$ios" >> "$GITHUB_STEP_SUMMARY"
 
           {
             printf 'asset_base=%s\n' "$asset_base"
@@ -232,8 +262,50 @@ jobs:
             printf 'release_title=%s\n' "$release_title"
             printf 'should_publish=%s\n' "$should_publish"
             printf 'source_sha=%s\n' "$source_sha"
-            printf 'windows_changed=%s\n' "$windows_changed"
+            printf 'mac=%s\n' "$mac"
+            printf 'windows=%s\n' "$windows"
+            printf 'windows_previous_commit=%s\n' "$windows_previous_commit"
+            printf 'ios=%s\n' "$ios"
           } >> "$GITHUB_OUTPUT"
+
+      # As the Mac release's installer step decides: it signs a new build only
+      # when a feed still lacks this release and the release is not yet public.
+      # A public release has its installer recovered, and a Stable recovery
+      # (build 0) recovers or stops, so neither waits for a build. When unsure,
+      # it builds.
+      - name: Decide whether the Mac release needs a new build
+        id: mac_build
+        if: steps.release.outputs.mac == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ASSET_BASE: ${{ steps.release.outputs.asset_base }}
+          RELEASE_BUILD_NUMBER: ${{ steps.release.outputs.build_number }}
+          RELEASE_CHANNEL: ${{ steps.release.outputs.channel }}
+          RELEASE_MARKETING_VERSION: ${{ steps.release.outputs.marketing_version }}
+          RELEASE_TAG: ${{ steps.release.outputs.release_tag }}
+          SOURCE_SHA: ${{ steps.release.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          build=true
+          if [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+            build=false
+          else
+            expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
+            pending=unknown
+            if git fetch origin updates; then
+              pending="$(python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+                --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" \
+                --build "$RELEASE_BUILD_NUMBER")" || pending=unknown
+            fi
+            draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft \
+              2>/dev/null)" || draft=""
+            if [[ -z "$pending" || "$draft" == false ]]; then
+              build=false
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          printf 'Mac release needs a new build: %s\n' "$build" >> "$GITHUB_STEP_SUMMARY"
 
   validate:
     name: Validate release source
@@ -245,43 +317,195 @@ jobs:
       pull-requests: read
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
-      skip_apple_builds: true
+      validate_desktop: ${{ needs.preflight.outputs.windows == 'true' }}
 
   engine:
     name: Prepare Chromium engine
-    needs: preflight
-    if: needs.preflight.outputs.should_publish == 'true'
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.mac == 'true'
     uses: ./.github/workflows/chromium-engine.yml
     permissions:
       contents: write
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
 
+  # Compiles Crest's interface and core while validation runs. It holds no
+  # signing secrets and publishes nothing; the release job signs its products
+  # only once validation has passed. When preflight finds the release needs no
+  # new build, this job finishes without building and the release goes ahead.
+  # On Blacksmith's larger Mac the build takes under a third of the time;
+  # signing stays on GitHub's runner.
+  build:
+    name: Build for Mac
+    needs: preflight
+    if: needs.preflight.outputs.mac == 'true'
+    runs-on: blacksmith-6vcpu-macos-27
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    outputs:
+      products_digest: ${{ steps.build.outputs.products_digest }}
+    env:
+      SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+      RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+      RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.preflight.outputs.mac_build == 'true'
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-apple-build
+        if: needs.preflight.outputs.mac_build == 'true'
+
+      - name: Build Crest's interface and core
+        id: build
+        if: needs.preflight.outputs.mac_build == 'true'
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+
+          products="$RUNNER_TEMP/crest-mac-products"
+          derived_data="$RUNNER_TEMP/crest-release-derived-data"
+          built="$derived_data/Build/Products/Release"
+          mkdir -p "$products"
+
+          # The native core ships beside the framework, which links against
+          # that same library instead of building its own.
+          CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py --output "$products/core"
+          for arch in arm64 x86_64; do lipo "$products/core/CrestCore.Native.dylib" -verify_arch "$arch"; done
+          xcodebuild build \
+            -project Crest.xcodeproj \
+            -scheme CrestChromiumUIProduct \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$derived_data" \
+            MARKETING_VERSION="$RELEASE_MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER" \
+            CREST_CORE_LIBRARY_DIR="$products/core" \
+            CODE_SIGNING_ALLOWED=NO
+          test -d "$built/CrestChromiumUIProduct.framework"
+
+          # Crest's own target in Release expands the build settings its
+          # entitlements name; the release job adds what the profile decides.
+          xcodebuild -showBuildSettings \
+            -project Crest.xcodeproj \
+            -target Crest \
+            -configuration Release \
+            -json > "$products/crest-build-settings.json"
+          ditto -c -k --keepParent "$built/CrestChromiumUIProduct.framework.dSYM" \
+            "$products/CrestChromiumUIProduct.framework.dSYM.zip"
+
+          # Everything the packager takes from the build, in one archive whose
+          # digest the release job checks before it signs anything.
+          archive="$RUNNER_TEMP/crest-mac-products.tar"
+          tar -cf "$archive" \
+            -C "$built" CrestChromiumUIProduct.framework Sparkle.framework CrestDockTilePlugin.docktileplugin crest-browser \
+            -C "$products" core/CrestCore.Native.dylib CrestChromiumUIProduct.framework.dSYM.zip crest-build-settings.json
+          print "products_digest=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.preflight.outputs.mac_build == 'true'
+        with:
+          name: crest-mac-products
+          path: ${{ runner.temp }}/crest-mac-products.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+      - name: Remove generated build data
+        if: always()
+        run: |
+          find \
+            "$RUNNER_TEMP/crest-mac-products" \
+            "$RUNNER_TEMP/crest-mac-products.tar" \
+            "$RUNNER_TEMP/crest-release-derived-data" \
+            -depth -delete 2>/dev/null || true
+
   release:
-    name: Sign, notarize, and publish
-    needs: [preflight, validate, engine]
-    if: needs.preflight.outputs.should_publish == 'true'
+    name: Sign, notarize, and publish for Mac
+    needs: [preflight, validate, engine, build]
+    if: needs.preflight.outputs.mac == 'true'
     runs-on: xcode-27
-    timeout-minutes: 180
+    timeout-minutes: 120
     environment: production
+    env:
+      SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+      RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}
+      RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+      RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
 
-      - name: Ensure build tools are available
+      - name: Resolve the Mac installer and check its feed
+        id: installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
+          RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
         run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          command -v rg >/dev/null || brew install ripgrep
-          Scripts/control-plane/install-dotnet.sh
+          set -euo pipefail
+          git fetch origin updates
+          expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
+          pending_feeds() {
+            python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+              --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" --build "$1"
+          }
+          if [[ "$RELEASE_BUILD_NUMBER" != 0 ]]; then
+            pending="$(pending_feeds "$RELEASE_BUILD_NUMBER")"
+            if [[ -z "$pending" ]]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          recovered="$(python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
+            --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
+            --output "$RUNNER_TEMP/crest-release/publish")"
+          if [[ -n "$recovered" ]]; then
+            if [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+              releases_file="$RUNNER_TEMP/crest-public-releases.json"
+              gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
+              python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum 1 \
+                --reserve-for "$RELEASE_TAG" --releases "$releases_file" --adopt "$recovered" >/dev/null
+              git fetch origin updates
+            else
+              test "$recovered" = "$RELEASE_BUILD_NUMBER"
+            fi
+            echo "recovered=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
+            echo "Could not recover the original Stable installer for $RELEASE_TAG." >&2
+            exit 1
+          fi
+          build_number="${recovered:-$RELEASE_BUILD_NUMBER}"
+          pending="$(pending_feeds "$build_number")"
+          if [[ -z "$recovered" && -n "$pending" && "$pending" != *$'\n'* ]]; then
+            echo "The original installer is required to repair $pending." >&2
+            exit 1
+          fi
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          if [[ -n "$pending" ]]; then echo publish=true; else echo publish=false; fi >> "$GITHUB_OUTPUT"
 
-      - name: Prepare release source
-        run: Scripts/bootstrap.sh
+      - name: Receive the Mac build
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: crest-mac-products
+          path: ${{ runner.temp }}/crest-mac-products
 
-      - name: Build, sign, and notarize
+      - name: Sign and notarize
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
+          PRODUCTS_DIGEST: ${{ needs.build.outputs.products_digest }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY_BASE64 }}
@@ -305,8 +529,7 @@ jobs:
           fi
 
           release_root="$RUNNER_TEMP/crest-release"
-          archive_path="$release_root/Crest.xcarchive"
-          export_path="$release_root/export"
+          products="$RUNNER_TEMP/crest-mac-products"
           publish_path="$release_root/publish"
           installer_name="Installer-${RELEASE_ASSET_BASE}.dmg"
           checksum_name="Checksum-${RELEASE_ASSET_BASE}.dmg.sha256"
@@ -315,8 +538,6 @@ jobs:
           api_key_path="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8"
           p12_path="$RUNNER_TEMP/developer-id-application.p12"
           profile_path="$RUNNER_TEMP/crest-developer-id.provisionprofile"
-          installed_profile_directory="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          installed_profile_path="$installed_profile_directory/${GITHUB_RUN_ID}-crest.provisionprofile"
           keychain_password="$(openssl rand -hex 24)"
           original_keychain="$(security default-keychain -d user | tr -d '"')"
 
@@ -327,10 +548,13 @@ jobs:
               "$api_key_path" \
               "$p12_path" \
               "$profile_path" \
-              "$installed_profile_path" \
               -delete 2>/dev/null || true
           }
           trap cleanup_signing EXIT INT TERM HUP
+
+          # Only the build this run made: the archive whose digest its job recorded.
+          print -r -- "${PRODUCTS_DIGEST}  $products/crest-mac-products.tar" | shasum -a 256 -c -
+          tar -xf "$products/crest-mac-products.tar" -C "$products"
 
           mkdir -p "$release_root" "$publish_path"
           print -r -- "$DEVELOPER_ID_APPLICATION_P12_BASE64" | base64 -D > "$p12_path"
@@ -342,8 +566,6 @@ jobs:
           profile_plist="$release_root/developer-id-profile.plist"
           security cms -D -i "$profile_path" > "$profile_plist"
           test "$(plutil -extract Name raw "$profile_plist")" = "Crest Developer ID"
-          mkdir -p "$installed_profile_directory"
-          cp "$profile_path" "$installed_profile_path"
 
           security create-keychain -p "$keychain_password" "$keychain_path"
           security set-keychain-settings -lut 21600 "$keychain_path"
@@ -398,49 +620,24 @@ jobs:
             spctl --assess --type open --context context:primary-signature --verbose=4 "$image"
           }
 
-          # --- Entitlements: Xcode's Developer ID export of the WebKit
-          # composition resolves the entitlements Crest is signed with. That
-          # app only supplies them; it is not published. ---
-          xcodebuild archive \
-            -project Crest.xcodeproj \
-            -scheme Crest \
-            -configuration Release \
-            -destination 'generic/platform=macOS' \
-            -archivePath "$archive_path" \
-            -derivedDataPath "$RUNNER_TEMP/crest-release-derived-data" \
-            MARKETING_VERSION="$RELEASE_MARKETING_VERSION" \
-            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER" \
-            CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" \
-            DEVELOPMENT_TEAM="$team_id" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Developer ID Application" \
-            CREST_PROVISIONING_PROFILE_SPECIFIER="Crest Developer ID"
-
-          xcodebuild -exportArchive \
-            -archivePath "$archive_path" \
-            -exportPath "$export_path" \
-            -exportOptionsPlist Config/DeveloperIDExportOptions.plist
-
-          app_path="$export_path/Crest.app"
-          test -d "$app_path"
-          codesign --verify --deep --strict --verbose=2 "$app_path"
-          test "$(defaults read "$app_path/Contents/Info" CFBundleIdentifier)" = "com.pauldavis.crest"
-          test "$(defaults read "$app_path/Contents/Info" CrestDefaultUpdateChannel)" = "$RELEASE_CHANNEL"
-          # The Mac app is universal.
-          for arch in arm64 x86_64; do lipo "$app_path/Contents/MacOS/Crest" -verify_arch "$arch"; done
-
-          exported_entitlements="$release_root/exported-entitlements.plist"
-          codesign -d --entitlements :- "$app_path" \
-            > "$exported_entitlements" 2>/dev/null
-          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.application-identifier' "$exported_entitlements")" \
+          # --- Entitlements: Crest's own target's entitlements, resolved as
+          # Xcode resolves them for a Developer ID export, against the profile
+          # and certificate that sign the app. ---
+          product_entitlements="$release_root/product-entitlements.plist"
+          python3 Scripts/resolve-release-entitlements.py \
+            --build-settings "$products/crest-build-settings.json" \
+            --provisioning-profile "$profile_path" \
+            --signing-identity "$identity_hash" \
+            --output "$product_entitlements"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.application-identifier' "$product_entitlements")" \
             = "$team_id.com.pauldavis.crest"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.aps-environment' "$exported_entitlements")" \
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.aps-environment' "$product_entitlements")" \
             = "production"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-identifiers:0' "$exported_entitlements")" \
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-identifiers:0' "$product_entitlements")" \
             = "iCloud.com.pauldavis.crest"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :keychain-access-groups:0' "$exported_entitlements")" \
+          test "$(/usr/libexec/PlistBuddy -c 'Print :keychain-access-groups:0' "$product_entitlements")" \
             = "$team_id.com.pauldavis.crest"
-          if /usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$exported_entitlements" >/dev/null 2>&1; then
+          if /usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$product_entitlements" >/dev/null 2>&1; then
             print -u2 "The product entitlements must not enable the app sandbox; it would strand installed data."
             exit 1
           fi
@@ -466,20 +663,10 @@ jobs:
           ditto -x -k "$engine_root/$engine_asset" "$engine_root"
           test -d "$engine_root/Chromium.app"
 
-          # The native core the UI framework links against, then the framework.
-          CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py --output "$release_root/core"
-          core_library="$release_root/core/CrestCore.Native.dylib"
+          # The native core and Crest's interface from the build job.
+          core_library="$products/core/CrestCore.Native.dylib"
           for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
-          xcodebuild build \
-            -project Crest.xcodeproj \
-            -scheme CrestChromiumUIProduct \
-            -configuration Release \
-            -destination 'generic/platform=macOS' \
-            -derivedDataPath "$RUNNER_TEMP/crest-release-derived-data" \
-            MARKETING_VERSION="$RELEASE_MARKETING_VERSION" \
-            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER" \
-            CODE_SIGNING_ALLOWED=NO
-          ui_framework="$RUNNER_TEMP/crest-release-derived-data/Build/Products/Release/CrestChromiumUIProduct.framework"
+          ui_framework="$products/CrestChromiumUIProduct.framework"
           test -d "$ui_framework"
 
           mkdir -p "$release_root/chromium"
@@ -490,7 +677,7 @@ jobs:
             --distribution \
             --ui "$ui_framework" \
             --core "$core_library" \
-            --entitlements "$exported_entitlements" \
+            --entitlements "$product_entitlements" \
             --provisioning-profile "$profile_path" \
             --signing-identity "$identity_hash" \
             --output "$chromium_app"
@@ -507,9 +694,7 @@ jobs:
           test "$(defaults read "$chromium_app/Contents/Info" CFBundleVersion)" = "$RELEASE_BUILD_NUMBER"
 
           package_disk_image "$chromium_app" "$publish_path/$installer_name" "Crest" chromium
-          ditto -c -k --keepParent \
-            "$ui_framework.dSYM" \
-            "$publish_path/$symbols_name"
+          mv "$products/CrestChromiumUIProduct.framework.dSYM.zip" "$publish_path/$symbols_name"
 
           (
             cd "$publish_path"
@@ -517,14 +702,17 @@ jobs:
           )
 
       - name: Attest release disk image
+        if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/crest-release/publish/Installer-${{ needs.preflight.outputs.asset_base }}.dmg
 
       - name: Create GitHub Release
+        if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
+          RECOVERED: ${{ steps.installer.outputs.recovered }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
           RELEASE_NOTE_MARKER: ${{ needs.preflight.outputs.release_note_marker }}
@@ -536,40 +724,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          ensure_prerelease() {
-            local attempt delay
-            delay=2
-            for attempt in 1 2 3 4 5 6; do
-              if gh release view \
-                  "$RELEASE_TAG" \
-                  --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                return 0
-              fi
-              if gh release create \
-                  "$RELEASE_TAG" \
-                  --repo "$GITHUB_REPOSITORY" \
-                  --target "$SOURCE_SHA" \
-                  --title "$RELEASE_TITLE" \
-                  --notes-file "$release_notes" \
-                  --prerelease \
-                  --latest=false; then
-                return 0
-              fi
-              if [[ "$attempt" == 6 ]]; then
-                return 1
-              fi
-              print -u2 \
-                "Unable to confirm the release; retrying in ${delay} seconds."
-              sleep "$delay"
-              delay=$((delay * 2))
-            done
-          }
-
           publish_path="$RUNNER_TEMP/crest-release/publish"
           release_notes="$RUNNER_TEMP/crest-release/release-notes.md"
           installer_name="Installer-${RELEASE_ASSET_BASE}.dmg"
-          checksum_name="Checksum-${RELEASE_ASSET_BASE}.dmg.sha256"
-          symbols_name="Debug-Symbols-${RELEASE_ASSET_BASE}.dSYM.zip"
 
           release_note_arguments=(
             --repository "$GITHUB_REPOSITORY"
@@ -588,38 +745,20 @@ jobs:
             "${release_note_arguments[@]}" \
             > "$release_notes"
 
-          installer_asset="$publish_path/$installer_name"
-          checksum_asset="$publish_path/$checksum_name"
-          symbols_asset="$publish_path/$symbols_name"
+          if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          if [[ "$RELEASE_CHANNEL" != "stable" ]]; then
-            ensure_prerelease
-            python3 Scripts/reconcile-release-assets.py \
-              --repository "$GITHUB_REPOSITORY" \
-              --release-tag "$RELEASE_TAG" \
-              --asset "$installer_asset" \
-              --asset "$checksum_asset" \
-              --asset "$symbols_asset"
-          else
-            release_arguments=(
-              "$RELEASE_TAG"
-              "$installer_asset"
-              "$checksum_asset"
-              "$symbols_asset"
-              --title "$RELEASE_TITLE"
-              --notes-file "$release_notes"
-              --verify-tag
-              --latest
-            )
-            gh release create "${release_arguments[@]}"
-          fi
+          python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
+            --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
+            --output "$publish_path" --publish-notes "$release_notes" --title "$RELEASE_TITLE"
 
       - name: Publish signed Sparkle appcast
+        if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
-          RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
+          RELEASE_BUILD_NUMBER: ${{ steps.installer.outputs.build_number }}
           RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
@@ -660,7 +799,9 @@ jobs:
             appcast_filename=appcast.xml
             webkit_appcast_filename=appcast-webkit.xml
           fi
-          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
+          if [[ "$RELEASE_CHANNEL" == "stable" || "$RELEASE_CHANNEL" == "nightly" ]]; then
+            # Stable and Nightly share these feeds. Sparkle's retention limit
+            # applies to every channel in the file, including other channels.
             maximum_versions=0
           else
             maximum_versions=1
@@ -674,18 +815,25 @@ jobs:
             | shasum -a 256 -c -
           tar -xf "$sparkle_root/Sparkle-${sparkle_version}.tar.xz" -C "$sparkle_root"
 
-          retry_github git fetch origin updates
+          expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}"
+          check_feeds() {
+            GIT_DIR="$updates_checkout/.git" python3 Scripts/release_appcasts.py --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
+              --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" \
+              --url "$expected_url" --build "$RELEASE_BUILD_NUMBER" "$@"
+          }
           # Each composition reads its own signed feed. A WebKit-only copy of
           # Crest reads the -webkit feed, which offers the same Crest installer
           # so that copy updates into the dual-engine app.
           generate_feed() {
-            local appcast="$1" installer="$2" source="$3"
-            mkdir -p "$source"
-            if git cat-file -e "FETCH_HEAD:${appcast}" 2>/dev/null; then
-              git show "FETCH_HEAD:${appcast}" > "$source/${appcast}"
+            local appcast="$1" source="$2"
+            mkdir -p "$source" || return 1
+            if [[ -f "$updates_checkout/$appcast" ]]; then
+              cp "$updates_checkout/$appcast" "$source/$appcast" || return 1
+            else
+              rm -f "$source/$appcast" || return 1
             fi
-            cp "$release_root/publish/$installer" "$source/$installer"
-            cp "$release_root/release-notes.md" "$source/${installer%.dmg}.md"
+            cp "$release_root/publish/$installer_name" "$source/$installer_name" || return 1
+            cp "$release_root/release-notes.md" "$source/${installer_name%.dmg}.md" || return 1
             local -a appcast_arguments=(
               --ed-key-file -
               --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/"
@@ -699,15 +847,10 @@ jobs:
               appcast_arguments+=(--channel "$RELEASE_CHANNEL")
             fi
             print -r -- "$SPARKLE_EDDSA_PRIVATE_KEY" \
-              | "$sparkle_root/bin/generate_appcast" "${appcast_arguments[@]}" "$source"
-            local expected="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer}"
-            if ! rg --fixed-strings "url=\"${expected}\"" "$source/${appcast}"; then
-              print -u2 "The generated ${appcast} does not point to its release asset."
-              exit 1
-            fi
+              | "$sparkle_root/bin/generate_appcast" "${appcast_arguments[@]}" "$source" || return 1
+            check_feeds --generated "$source/$appcast" || return 1
+            cp "$source/$appcast" "$updates_checkout/$appcast"
           }
-          generate_feed "$appcast_filename" "$installer_name" "$feed_source"
-          generate_feed "$webkit_appcast_filename" "$installer_name" "$feed_source-webkit"
 
           git -C "$updates_checkout" init --initial-branch=updates
           git -C "$updates_checkout" remote add origin \
@@ -716,55 +859,80 @@ jobs:
           git -C "$updates_checkout" config \
             "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
           unset authorization_header
-          retry_github git -C "$updates_checkout" fetch --depth=1 origin updates
-          git -C "$updates_checkout" checkout -B updates FETCH_HEAD
-          cp \
-            "$feed_source/${appcast_filename}" \
-            "$updates_checkout/${appcast_filename}"
-          cp "$feed_source-webkit/${webkit_appcast_filename}" "$updates_checkout/${webkit_appcast_filename}"
-          printf '%s\n' \
-            '# Crest software updates' \
-            '' \
-            'This branch is written by the production release workflow. Its signed stable, nightly, and development appcasts point only to notarized assets in GitHub Releases.' \
-            > "$updates_checkout/README.md"
-          python3 Scripts/release_note_publication.py advance \
-            --state "$updates_checkout/$release_note_state_filename" \
-            --channel "$RELEASE_CHANNEL" \
-            --output "$updates_checkout/$release_note_state_filename"
-          git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename"
           git -C "$updates_checkout" config user.name "github-actions[bot]"
           git -C "$updates_checkout" config user.email \
             "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C "$updates_checkout" commit \
-            -m "chore(updates): publish ${RELEASE_TAG}"
-          retry_github git -C "$updates_checkout" push origin HEAD:updates
+          publish() {
+            retry_github git -C "$updates_checkout" fetch --depth=1 origin updates || return 1
+            git -C "$updates_checkout" checkout --force -B updates FETCH_HEAD || return 1
+            local revision missing feed source
+            revision="$(git -C "$updates_checkout" rev-parse HEAD)" || return 1
+            # The publication clone owns the snapshot read by every check.
+            missing="$(check_feeds)" || return 1
+            if [[ -z "$missing" ]]; then return 0; fi
+            for feed in "${(@f)missing}"; do
+              source="$feed_source"
+              if [[ "$feed" == "$webkit_appcast_filename" ]]; then source="$feed_source-webkit"; fi
+              generate_feed "$feed" "$source" || return 1
+            done
+            printf '%s\n' \
+              '# Crest software updates' \
+              '' \
+              'The production release workflow writes the signed Mac and Windows appcasts on this branch. Their installers are published in GitHub Releases.' \
+              > "$updates_checkout/README.md" || return 1
+            python3 Scripts/release_note_publication.py advance \
+              --state "$updates_checkout/$release_note_state_filename" \
+              --channel "$RELEASE_CHANNEL" \
+              --output "$updates_checkout/$release_note_state_filename" || return 1
+            git -C "$updates_checkout" add "$appcast_filename" "$webkit_appcast_filename" README.md "$release_note_state_filename" || return 1
+            git -C "$updates_checkout" commit -m "chore(updates): publish ${RELEASE_TAG}" || return 1
+            git -C "$updates_checkout" push origin HEAD:updates
+          }
+          # A concurrent Windows or Experimental publication can move updates.
+          for attempt in 1 2 3; do
+            if publish; then exit 0; fi
+            sleep $((attempt * 5))
+          done
+          exit 1
 
       - name: Remove generated release data
         if: always()
         run: |
           find \
             "$RUNNER_TEMP/crest-release" \
-            "$RUNNER_TEMP/crest-release-derived-data" \
+            "$RUNNER_TEMP/crest-mac-products" \
             "$RUNNER_TEMP/crest-appcast-source" \
             "$RUNNER_TEMP/crest-appcast-source-webkit" \
             "$RUNNER_TEMP/crest-updates-branch" \
             "$RUNNER_TEMP/Sparkle-2.9.6" \
             -depth -delete 2>/dev/null || true
 
-  # Crest for Windows joins the same release once the Mac app published it,
-  # with its own feed beside the Mac's on the updates branch. It waits for
-  # the repository variable until Windows builds ship.
   windows:
     name: Publish for Windows
-    needs: [preflight, release]
-    if: >-
-      needs.preflight.outputs.should_publish == 'true' && needs.preflight.outputs.channel == 'development'
-      && needs.preflight.outputs.windows_changed == 'true' && vars.CREST_WINDOWS_RELEASES == 'true'
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.windows == 'true'
     uses: ./.github/workflows/windows-release.yml
     secrets: inherit
     with:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       build_number: ${{ needs.preflight.outputs.build_number }}
       marketing_version: ${{ needs.preflight.outputs.marketing_version }}
-      release_tag: ${{ needs.preflight.outputs.release_tag }}
+      release_tag: windows-${{ needs.preflight.outputs.release_tag }}
       asset_base: ${{ needs.preflight.outputs.asset_base }}
+      previous_commit: ${{ needs.preflight.outputs.windows_previous_commit }}
+
+  ios:
+    name: Publish for iPhone and iPad
+    needs: [preflight, validate]
+    if: needs.preflight.outputs.ios == 'true'
+    uses: ./.github/workflows/ios-release.yml
+    secrets: inherit
+    permissions:
+      contents: write
+    with:
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+      build_number: ${{ needs.preflight.outputs.build_number }}
+      marketing_version: ${{ needs.preflight.outputs.marketing_version }}
+      # Development and Nightly builds go to Crest Internal alone; Stable
+      # builds also go to the external testers, after Beta App Review.
+      external: ${{ needs.preflight.outputs.channel == 'stable' }}

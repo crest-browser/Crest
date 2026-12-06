@@ -1,3 +1,5 @@
+using CrestCore.Domain;
+
 namespace CrestCore.Contracts;
 
 #region Types
@@ -50,7 +52,7 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
         ArgumentNullException.ThrowIfNull(edit);
         var route = ExistingRoute(edit.RouteId);
         int supplied = (edit.IsEnabled is null ? 0 : 1) + (edit.Match is null ? 0 : 1) + (edit.Pattern is null ? 0 : 1)
-            + (edit.DestinationSpaceId is null ? 0 : 1);
+            + (edit.DestinationSpaceId is null ? 0 : 1) + (edit.IncludesInternalLinks is null ? 0 : 1);
         if (supplied != 1 || edit.DestinationSpaceId == Guid.Empty) throw new Rejected(new InvalidLinkRouteEdit(edit.RouteId));
         if (edit.Pattern is { Length: > EditLinkRoute.MaximumPatternLength })
             throw new Rejected(new LinkPatternTooLong(EditLinkRoute.MaximumPatternLength));
@@ -58,7 +60,8 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
             IsEnabled = edit.IsEnabled ?? route.IsEnabled,
             Match = edit.Match ?? route.Match,
             Pattern = edit.Pattern ?? route.Pattern,
-            DestinationSpaceId = edit.DestinationSpaceId ?? route.DestinationSpaceId
+            DestinationSpaceId = edit.DestinationSpaceId ?? route.DestinationSpaceId,
+            IncludesInternalLinks = edit.IncludesInternalLinks ?? route.IncludesInternalLinks
         };
         return this with { Routes = [.. Routes.Select(candidate => candidate.Id == edit.RouteId ? edited : candidate)] };
     }
@@ -134,13 +137,20 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
     /// destination.
     internal LinkRoutingDecision Route(string url, LinkRoutingContext context) {
         ArgumentNullException.ThrowIfNull(context);
-        var route = Routes.FirstOrDefault(candidate => candidate.IsEnabled
-            && context.IsAvailable(candidate.DestinationSpaceId) && candidate.Matches(url));
+        var route = MatchingRoute(url, context.IsAvailable, includesInternalLinks: false);
         if (route is not null) return new(false, route.DestinationSpaceId);
         var remembered = RememberedSite.SiteOf(url) is { } site ? RememberedSites.FirstOrDefault(entry => entry.Site == site)?.SpaceId : null;
         var destination = Destination;
         return new(destination.OpensQuickWindow, destination.Space(this, remembered, context));
     }
+
+    /// The first matching opt-in rule for a web link followed within Crest.
+    internal Guid? RouteInternal(string url, Func<Guid, bool> isAvailable) =>
+        new WebAddress(url).Origin is not null ? MatchingRoute(url, isAvailable, includesInternalLinks: true)?.DestinationSpaceId : null;
+
+    private LinkRoute? MatchingRoute(string url, Func<Guid, bool> isAvailable, bool includesInternalLinks) =>
+        Routes.FirstOrDefault(candidate => candidate.IsEnabled && (!includesInternalLinks || candidate.IncludesInternalLinks)
+            && isAvailable(candidate.DestinationSpaceId) && candidate.Matches(url));
 
     #endregion
 

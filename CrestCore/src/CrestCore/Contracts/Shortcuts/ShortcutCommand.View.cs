@@ -50,9 +50,12 @@ public sealed partial class ShortcutCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth,
         supportedOn: platform => platform.SupportsDeveloperToolbar,
         actsOnPage: true,
-        pageToggle: (_, page) => page is null ? null : new(
-            page.IsDeveloperModeEnabled ? "Hide Developer Toolbar" : "Show Developer Toolbar",
-            "macbook.and.iphone", page.IsDeveloperModeEnabled, page.HasDocument),
+        pageToggle: (platform, facts, page) => {
+            if (facts is null) return null;
+            bool canShow = facts.HasDocument || (platform.Pages.SupportsFailureCapture && page?.Live.Failure is not null);
+            return new(facts.IsDeveloperModeEnabled ? "Hide Developer Toolbar" : "Show Developer Toolbar",
+                "macbook.and.iphone", facts.IsDeveloperModeEnabled, canShow);
+        },
         perform: run => {
             if (run.ShownPage is { } page) run.Request(new ToggleDeveloperToolbar(page.Id));
         });

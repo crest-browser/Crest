@@ -63,6 +63,8 @@ internal sealed class DevicePart {
             "CREATE TABLE IF NOT EXISTS device_link_behavior (name TEXT PRIMARY KEY, is_on INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_link_route (id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, match TEXT NOT NULL, "
                 + "pattern TEXT NOT NULL, space TEXT NOT NULL, position INTEGER NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_link_internal_consent (id TEXT PRIMARY KEY, enabled INTEGER NOT NULL, "
+                + "match TEXT NOT NULL, pattern TEXT NOT NULL, space TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_link_site (site TEXT PRIMARY KEY, space TEXT NOT NULL, position INTEGER NOT NULL)"
         ],
         (records, other) => records.Links.Equals(other.Links),

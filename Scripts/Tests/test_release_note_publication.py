@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -82,12 +83,12 @@ class ReleaseNotePublicationTests(unittest.TestCase):
         self.assertEqual(advanced.channels["stable"], "stable-boundary")
 
     def test_state_rejects_a_cursor_that_is_not_in_the_catalog(self) -> None:
-        with self.assertRaisesRegex(ValueError, "missing-entry"):
-            self.publication.parse_publication_state(
-                self.state_contents(development="missing-entry"),
-                "state",
-                self.catalog(),
-            )
+        for channel in (None, "development"):
+            with self.subTest(channel=channel), self.assertRaisesRegex(ValueError, "missing-entry"):
+                self.publication.parse_publication_state(
+                    self.state_contents(development="missing-entry"), "state", self.catalog(),
+                    active_channel=channel,
+                )
 
     def test_windows_history_uses_published_installers_and_filters_notes(self) -> None:
         exporter = load_script_module("export_release_history", "export-release-history.py")
@@ -111,6 +112,7 @@ class ReleaseNotePublicationTests(unittest.TestCase):
             git("add", ".")
             git("commit", "-m", "Add release notes")
             git("tag", "development-0.1.3-2024-01-03-3")
+            git("tag", "windows-development-0.1.2-2024-01-02-2-r1.1")
             self.assertEqual([], exporter.release_history(repository)["platforms"]["windows"]["channels"]["development"])
 
             git("switch", "-c", "updates")
@@ -139,6 +141,47 @@ class ReleaseNotePublicationTests(unittest.TestCase):
             )
             self.assertEqual(["shared-change", "windows-change"], [note["id"] for note in windows["notes"]["0.1.1"]])
             self.assertEqual(["0.1.3"], [release["version"] for release in history["mac"]["channels"]["development"]])
+
+
+    def test_testflight_history_lists_recorded_uploads_after_the_versions_before_them(self) -> None:
+        exporter = load_script_module("export_release_history", "export-release-history.py")
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = pathlib.Path(temporary)
+
+            def git(*arguments: str, date: str = "2024-01-01T12:00:00Z") -> None:
+                environment = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "PATH": os.environ["PATH"]}
+                subprocess.run(["git", *arguments], cwd=repository, check=True, capture_output=True, env=environment)
+
+            git("init", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            notes = repository / "Documentation/ReleaseNotes/0.1"
+            notes.mkdir(parents=True)
+            for patch, platforms in [(1, ["ios"]), (2, ["ios"]), (3, ["ios"]), (4, ["mac"]), (5, ["ios"])]:
+                (notes / f"0.1.{patch}.json").write_text(json.dumps({"entries": [
+                    {"id": f"change-{patch}", "category": "new", "message": f"Change {patch}", "platforms": platforms},
+                ]}))
+            git("add", ".")
+            git("commit", "-m", "Add release notes")
+
+            git("switch", "-c", "updates")
+            record = repository / "testflight.json"
+            # Each upload replaces the record; 0.1.5 hasn't been uploaded yet.
+            for patch, build, day in [(2, 1002, "02"), (4, 1004, "04")]:
+                record.write_text(json.dumps({"schemaVersion": 1, "commit": "0" * 40, "version": f"0.1.{patch}",
+                                              "build": build}))
+                git("add", record.name)
+                git("commit", "-m", f"Record 0.1.{patch}", date=f"2024-01-{day}T12:00:00Z")
+            git("update-ref", "refs/remotes/origin/updates", "HEAD")
+            git("switch", "main")
+
+            testflight = exporter.release_history(repository)["platforms"]["ios"]["channels"]["testflight"]
+            # Versions before the first recorded upload stand in for the
+            # uploads made before the record began.
+            self.assertEqual(
+                [("0.1.4", "2024-01-04", ["0.1.4", "0.1.3"]), ("0.1.2", "2024-01-02", ["0.1.2"]), ("0.1.1", None, ["0.1.1"])],
+                [(release["version"], release["date"], release["covers"]) for release in testflight],
+            )
 
 
 if __name__ == "__main__":

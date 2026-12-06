@@ -1,8 +1,8 @@
 name: Publish update feeds
 
-# Installed Macs read their appcasts from the updates branch: older builds
-# through raw.githubusercontent.com, newer ones through updates.crestbrowser.com,
-# which is this repository's Pages site. The release workflows push the feeds
+# Installed builds read appcasts from the updates branch through
+# updates.crestbrowser.com or, for older builds, raw.githubusercontent.com.
+# The release workflows push the feeds
 # with the workflow token, and such pushes never start a Pages build, so this
 # republishes the branch after each release run.
 on:

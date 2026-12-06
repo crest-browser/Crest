@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../CrestCore/CrestCore.csproj" />
+    <InternalsVisibleTo Include="CrestCore.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- The session file uses the system SQLite: the library every Apple

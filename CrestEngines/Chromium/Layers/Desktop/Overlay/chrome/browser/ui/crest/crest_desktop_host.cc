@@ -11,6 +11,7 @@
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/containers/adapters.h"
+#include "base/containers/span.h"
 #include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -22,10 +23,12 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
+#include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/uuid.h"
@@ -41,6 +44,9 @@
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_manager_observer.h"
+#include "chrome/browser/spellchecker/spellcheck_service.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
@@ -60,24 +66,34 @@
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/input_event_source.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
+#include "components/spellcheck/browser/pref_names.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/crest_link_pull.h"
+#include "content/public/browser/crest_surface_history_swipe.h"  // nogncheck
+#include "content/public/browser/crest_surface_wheel_zoom.h"  // nogncheck
 #include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/global_request_id.h"
 #include "content/public/browser/surface_embed_connector.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/media_player_id.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -89,6 +105,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_host_observer.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
@@ -108,16 +125,25 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/codec/png_codec.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
+#include "url/scheme_host_port.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
+#include "base/i18n/win/preferred_languages.h"
 #include <windows.h>
 
+#include "chrome/browser/ui/crest/crest_desktop_http_authentication.h"
+#include "chrome/browser/ui/crest/crest_engine_prompts.h"
+#include "chrome/browser/ui/crest/crest_profile_root.h"
 #include "chrome/browser/win/jumplist_updater.h"
 #include "chrome/install_static/install_util.h"
+#include "net/base/auth.h"
+#include "net/cert/cert_status_flags.h"
+#include "net/ssl/ssl_info.h"
 #include "ui/display/win/screen_win.h"
 #endif
 
@@ -153,8 +179,23 @@ constexpr char kCosmeticHandler[] = "crestCosmetics";
 constexpr char kFirstPaintHandler[] = "crestFirstPaint";
 constexpr char kLoginHandler[] = "crestCredentials";
 constexpr char kLoginSwitch[] = "crest-develop-login-vault";
+#if BUILDFLAG(IS_WIN)
+// An older development core can boot a clean profile with the vault off.
+// An inaccessible path or any SQLite sidecar still needs a maintenance core.
+bool HasNoLoginVault(const base::FilePath& root) {
+  for (const auto* name : {L"login-vault.sqlite", L"login-vault.sqlite-journal",
+                           L"login-vault.sqlite-wal", L"login-vault.sqlite-shm"}) {
+    if (::GetFileAttributesW(root.Append(name).value().c_str()) != INVALID_FILE_ATTRIBUTES ||
+        ::GetLastError() != ERROR_FILE_NOT_FOUND) {
+      return false;
+    }
+  }
+  return true;
+}
+#endif
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
+constexpr auto kCardVerificationLifetime = base::Seconds(60);
 constexpr size_t kMaximumCosmeticAnswer = 4 * 1024 * 1024;
 constexpr int64_t kMaximumFilterDownloadBytes = 15 * 1024 * 1024;  // FilterLibrary.MaximumListBytes
 
@@ -743,9 +784,19 @@ const char* CloseReasonName(CloseReason reason) {
 // embeds its surface in whichever card row the interface is showing.
 class DesktopHost::SidePanel final : public extensions::ExtensionView,
                                      public extensions::ExtensionHostObserver,
+                                     public extensions::SidePanelService::Observer,
                                      public content::WebContentsObserver {
  public:
+  static GURL ResolveURL(extensions::SidePanelService& service,
+                         const extensions::Extension& extension,
+                         content::WebContents& opener) {
+    const auto options = service.GetOptions(extension, sessions::SessionTabHelper::IdForTab(&opener).id());
+    if (!options.path || options.path->empty() || options.enabled == false) return {};
+    return extension.ResolveExtensionURL(*options.path);
+  }
+
   SidePanel(content::WebContents* opener,
+            extensions::SidePanelService& service,
             std::unique_ptr<extensions::ExtensionViewHost> host,
             std::string extension,
             std::string title,
@@ -763,6 +814,7 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
         [](base::WeakPtr<SidePanel> panel, extensions::ExtensionHost*) {
           if (panel) panel->PostDismissal();
         }, weak_factory_.GetWeakPtr()));
+    observation_.Observe(&service);
     host_->CreateRendererSoon();
   }
 
@@ -772,6 +824,9 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
 
   const std::string& extension() const { return extension_; }
   bool is_dismissing() const { return dismissing_; }
+  bool Shows(const GURL& url) const {
+    return !dismissing_ && host_ && host_->initial_url() == url;
+  }
 
   base::Value Describe(const std::string& page) const {
     return base::Value(base::DictValue()
@@ -798,6 +853,20 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   void OnExtensionHostDestroyed(extensions::ExtensionHost* host) override {
     DCHECK_EQ(host_.get(), host);
     host_.release();
+    PostDismissal();
+  }
+
+  void OnPanelOptionsChanged(const extensions::ExtensionId& extension,
+                             const extensions::api::side_panel::PanelOptions&) override {
+    if (extension != extension_ || !host_ || !host_->extension() || !web_contents()) return;
+    // A default-path change may leave this tab's override intact.
+    if (!Shows(ResolveURL(*observation_.GetSource(), *host_->extension(), *web_contents()))) {
+      PostDismissal();
+    }
+  }
+
+  void OnSidePanelServiceShutdown() override {
+    observation_.Reset();
     PostDismissal();
   }
 
@@ -829,6 +898,8 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   base::RepeatingClosure dismissed_;
   const std::string content_id_;
   bool dismissing_ = false;
+  base::ScopedObservation<extensions::SidePanelService, extensions::SidePanelService::Observer>
+      observation_{this};
   base::WeakPtrFactory<SidePanel> weak_factory_{this};
 };
 
@@ -986,6 +1057,50 @@ class DesktopHost::FilterUpdater {
   base::WeakPtrFactory<FilterUpdater> weak_factory_{this};
 };
 
+// The core supplies this once, before the first pages open. Every Space
+// uses the same device preference and the private window inherits it from
+// its original profile. Dictionaries follow the system's language list.
+class DesktopHost::PageSpelling final : public ProfileManagerObserver {
+ public:
+  explicit PageSpelling(bool enabled) : enabled_(enabled) {
+#if BUILDFLAG(IS_WIN)
+    for (const auto& tag : base::i18n::GetUserPreferredUILanguageList()) {
+      std::string language =
+          SpellcheckService::GetSupportedAcceptLanguageCode(std::string(tag.tag_string()));
+      if (!language.empty() && !dictionaries_.contains(language)) {
+        dictionaries_.Append(std::move(language));
+      }
+    }
+#endif
+    auto* manager = g_browser_process->profile_manager();
+    observation_.Observe(manager);
+    for (Profile* profile : manager->GetLoadedProfiles()) {
+      OnProfileAdded(profile);
+    }
+  }
+
+  void OnProfileAdded(Profile* profile) override {
+    if (!profile->IsRegularProfile()) return;
+    PrefService* prefs = profile->GetPrefs();
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckUseSpellingService, false);
+#if BUILDFLAG(IS_WIN)
+    if (!dictionaries_.empty()) {
+      prefs->SetList(spellcheck::prefs::kSpellCheckDictionaries, dictionaries_.Clone());
+    }
+#endif
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckEnable, enabled_);
+  }
+
+  void OnProfileManagerDestroying() override { observation_.Reset(); }
+
+ private:
+  const bool enabled_;
+#if BUILDFLAG(IS_WIN)
+  base::ListValue dictionaries_;
+#endif
+  base::ScopedObservation<ProfileManager, ProfileManagerObserver> observation_{this};
+};
+
 // static
 DesktopHost& DesktopHost::Get() {
   static base::NoDestructor<DesktopHost> host;
@@ -1032,13 +1147,14 @@ void DesktopHost::Start(Browser* bootstrap) {
   pages.present_to(pages.context, &DesktopHost::Present, this);
 #if BUILDFLAG(IS_WIN)
   const auto* command = base::CommandLine::ForCurrentProcess();
-  const auto profile = command->GetSwitchValuePath(switches::kUserDataDir);
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  profile_root_ = WindowsProfileRoot();
   if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
       command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
       !command->HasSwitch("remote-allow-origins") &&
-      !command->HasSwitch("remote-debugging-pipe") && profile.IsAbsolute() &&
-      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1") {
-    login_test_root_ = profile;
+      !command->HasSwitch("remote-debugging-pipe") && isolated &&
+      !profile_root_.empty()) {
     login_source_ = core_->BridgeSource("credentials");
   }
 #endif
@@ -1334,8 +1450,12 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
 
 void DesktopHost::FrameStateChanged(DesktopFrame* frame, const base::DictValue& state) {
   if (DesktopBridge* bridge = BridgeFor(frame)) {
-    if (!state.FindBool("active").value_or(false)) {
-      ClearLogin(frame->window(), bridge, LoginLifecycle::kClear);
+    if (state.FindBool("active").value_or(false)) {
+      DeliverVerifiedCard(frame->window(), bridge);
+    } else {
+      const auto login = login_windows_.find(frame->window());
+      if (login == login_windows_.end() || !login->second.card_fill_choice)
+        ClearLogin(frame->window(), bridge, LoginLifecycle::kClear);
     }
     bridge->WindowState(state);
   }
@@ -1399,7 +1519,6 @@ bool DesktopHost::OpenJumpTask(std::string command) {
     if (started_) OpenWindow();
     return started_;
   }
-  // Chromium can replay a startup switch for each of its saved profiles.
   // One pending task opens one Quick Window when Crest's interface is ready.
   pending_quick_window_ = true;
   if (!started_) return false;
@@ -1462,29 +1581,24 @@ bool DesktopHost::OfferJumpTasks(const base::ListValue& choices) {
 }
 
 bool DesktopHost::OpenLaunch(std::vector<std::string> urls) {
+  // Crest closing its windows to quit has nowhere to open them.
+  if (quitting_) return true;
+  const bool opens_addresses = !urls.empty();
 #if BUILDFLAG(IS_WIN)
   // Each launch carrying links has its own source or clears the previous one.
   // Record it before showing a Crest frame can change the foreground window.
-  if (!urls.empty() && !quitting_) launch_source_ = ForeignForegroundWindow();
+  if (opens_addresses) launch_source_ = ForeignForegroundWindow();
 #endif
-  if (!started_) {
-    // The first launch: the window it is about to open takes them.
-    launch_opens_.insert(launch_opens_.end(), urls.begin(), urls.end());
-    return false;
-  }
-  // Crest closing its windows to quit has nowhere to open them.
-  if (quitting_) return true;
-  const bool routing = HasDeferredBrowser();
-  for (auto& url : urls) {
-    if (!routing || !std::ranges::contains(launch_opens_, url)) launch_opens_.push_back(std::move(url));
-  }
+  for (auto& url : urls) launch_opens_.push_back(std::move(url));
+  // The first launch: the window it is about to open takes them.
+  if (!started_) return false;
   DesktopFrame* frame = BrowsingFrameInUse();
   if (!frame) {
     if (launch_opens_.empty()) OpenWindow();
     else DeferBrowserForLaunch();
     return true;
   }
-  if (urls.empty()) {
+  if (!opens_addresses) {
     // Launching Crest again while it runs brings it forward, as Windows
     // browsers come forward.
     BringForward(frame);
@@ -1755,7 +1869,7 @@ void DesktopHost::RequestExternalApplication(
 
   auto* bridge = BridgeShowing(source);
   auto* page = EngineBinding::Get().PageFor(source);
-  if (!bridge || !page) return;
+  if (!bridge || !bridge->IsJavascriptAllowed() || !page) return;
   const auto pending = external_applications_.find(bridge);
   if (pending != external_applications_.end() && pending->second.page == page->key() &&
       pending->second.navigation == page->navigation_revision() &&
@@ -1816,16 +1930,52 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
+#if BUILDFLAG(IS_WIN)
+  if (profile_root_.empty()) {
+    LOG(ERROR) << "The requested Crest profile does not match the effective profile";
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+  const bool needs_vault_registration = core_->HasLoginVaultRegistration() ||
+      IsInstalledProduct() || LoginDevelopmentEnabled() ||
+      !HasNoLoginVault(profile_root_);
+#endif
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
   if (reply.status != CREST_OK) return reply;
+#if BUILDFLAG(IS_WIN)
+  // Space deletions resume before the first window needs credential access,
+  // including on launches with the development vault disabled.
+  if (needs_vault_registration && !core_->RegisterLoginVault(app_, profile_root_)) {
+    LOG(ERROR) << "The native core could not register the host vault root";
+    core_->Destroy(std::exchange(app_, 0));
+    return {CREST_INTERNAL_ERROR, {}};
+  }
+#endif
   if (!core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled())) {
     LOG(ERROR) << "The native core could not enable host filter downloads";
     core_->Destroy(std::exchange(app_, 0));
     return {CREST_INTERNAL_ERROR, {}};
   }
+#if BUILDFLAG(IS_WIN)
+  // Only the newly loaded device store gives us the entire launch inventory.
+  // A stack of native frames can be missing windows still waiting to reopen.
+  if (const auto windows = core_->SavedWindowsForLaunch(app_)) {
+    std::vector<std::string> ids;
+    ids.reserve(windows->size());
+    for (const auto& window : *windows) ids.push_back(GuidText(window));
+    DesktopFrame::PruneBrowserPlacements(interface_profile_.get(), ids);
+  }
+#endif
   filter_updater_ = std::make_unique<FilterUpdater>(*this);
   core_->SetWake(app_, &DesktopHost::Wake, this);
   return reply;
+}
+
+bool DesktopHost::RetainsBrowserPlacement(const std::string& window) const {
+  if (!app_) return true;
+  const auto windows = core_->SavedWindowsForLaunch(app_);
+  return !windows || std::ranges::any_of(*windows, [&window](const auto& id) {
+    return GuidText(id) == window;
+  });
 }
 
 CoreReply DesktopHost::Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent) {
@@ -1878,6 +2028,10 @@ CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   return core_->Query(app_, query);
 }
 
+void DesktopHost::ConfigurePageSpelling(bool enabled) {
+  if (!page_spelling_) page_spelling_ = std::make_unique<PageSpelling>(enabled);
+}
+
 void DesktopHost::CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished) {
   if (!filter_updater_) {
     std::move(finished).Run(CREST_INVALID_HANDLE);
@@ -1896,7 +2050,7 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
     // no credential bridge in any document.
     auto* frame = FrameInUse();
     const auto window = frame ? ParseGuid(frame->window()) : std::nullopt;
-    const uint64_t login = window ? core_->OpenLogin(app_, *window, login_test_root_) : 0;
+    const uint64_t login = window ? core_->OpenLogin(app_, *window, profile_root_) : 0;
     if (login) {
       login_windows_[frame->window()].handle = login;
     } else {
@@ -2058,6 +2212,54 @@ void DesktopHost::PresentPageOutput(const engine::Guid& page_id,
   const bool current = page && page->navigation_generation() == request.navigation &&
       CanReadPageOutput(*page);
   sender->Presentation(current ? bytes : engine::Encode(refused));
+}
+
+void DesktopHost::CaptureFailure(base::WeakPtr<DesktopBridge> sender,
+                                 const std::string& page_id,
+                                 const gfx::Rect& area,
+                                 base::OnceCallback<void(CoreReply)> done) {
+  auto* contents = sender ? sender->web_contents() : nullptr;
+  auto* frame = contents ? FrameForContents(contents) : nullptr;
+  auto* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  auto* page = frame && !frame->finishing() ? PageOwnedBy(sender.get(), page_id) : nullptr;
+  // This is a composite of the interface. In vault development mode the same
+  // surface can show a credential prompt or a page that has received a fill.
+  if (LoginDevelopmentEnabled() || !page || !view || !view->IsSurfaceAvailableForCopy() ||
+      area.IsEmpty() || !gfx::Rect(view->GetViewBounds().size()).Contains(area)) {
+    std::move(done).Run({CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  view->CopyFromSurface(
+      area, gfx::Size(), base::Seconds(2),
+      base::BindPostTaskToCurrentDefault(base::BindOnce(
+          [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+             uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+             const content::CopyFromSurfaceResult& result) {
+            if (!sender) return;
+            if (!result.has_value() || result->bitmap.drawsNothing()) {
+              std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+              return;
+            }
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+                base::BindOnce(
+                    [](const SkBitmap& bitmap) { return gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, false); },
+                    result->bitmap),
+                base::BindOnce(
+                    [](DesktopHost* host, base::WeakPtr<DesktopBridge> sender, std::string page_id,
+                       uint64_t navigation, base::OnceCallback<void(CoreReply)> done,
+                       std::optional<std::vector<uint8_t>> png) {
+                      if (!sender) return;
+                      auto* page = host->PageOwnedBy(sender.get(), page_id);
+                      if (!page || page->navigation_generation() != navigation || !png) {
+                        std::move(done).Run({CREST_INTERNAL_ERROR, {}});
+                        return;
+                      }
+                      std::move(done).Run({CREST_OK, std::move(*png)});
+                    },
+                    base::Unretained(host), std::move(sender), std::move(page_id), navigation, std::move(done)));
+          },
+          base::Unretained(this), std::move(sender), page_id, page->navigation_generation(), std::move(done))));
 }
 
 std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
@@ -2249,6 +2451,300 @@ bool DesktopHost::CanOpenInspector(const DesktopBridge* sender,
   return BridgeShowing(&contents) == sender && !HasFilledLogin(contents);
 }
 
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+class DesktopAuthenticationPrompt final : public content::LoginDelegate {
+ public:
+  explicit DesktopAuthenticationPrompt(base::OnceClosure cancelled)
+      : cancelled_(std::move(cancelled)) {}
+
+ private:
+  base::ScopedClosureRunner cancelled_;
+};
+
+}  // namespace
+
+// The prompt belongs to one live URLLoader challenge. Saving waits for both
+// the private network verdict and the commit of that same request.
+class DesktopHttpAuthentication final
+    : public content::WebContentsUserData<DesktopHttpAuthentication>,
+      public content::WebContentsObserver {
+ public:
+  ~DesktopHttpAuthentication() override { Clear(); }
+
+  static std::unique_ptr<content::LoginDelegate> Present(
+      content::WebContents& contents, const net::AuthChallengeInfo& question,
+      const content::GlobalRequestID& request, const GURL& url, bool first_attempt,
+      content::LoginDelegate::QuerySecureTransport* query,
+      content::LoginDelegate::SubmitWithProof* submit,
+      content::LoginDelegate::LoginAuthRequiredCallback reply) {
+    const auto method = EnginePrompts::SchemeOf(question);
+    if (!DesktopHost::Get().LoginDevelopmentEnabled() || question.is_proxy ||
+        !method || question.challenger != url::SchemeHostPort(url) ||
+        !EngineBinding::Get().PageFor(&contents)) {
+      return nullptr;
+    }
+
+    CreateForWebContents(&contents);
+    auto* auth = FromWebContents(&contents);
+    auth->Clear();
+    auth->request_ = request;
+    auth->url_ = url;
+    auth->presentation_deadline_ = base::TimeTicks::Now() + base::Seconds(2);
+    auth->reply_ = std::move(reply);
+    auth->submit_ = std::move(*submit);
+    const auto weak = auth->weak_.GetWeakPtr();
+    std::move(*query).Run(base::BindOnce(&DesktopHttpAuthentication::Ask, weak,
+                                        question, *method, !first_attempt));
+    return std::make_unique<DesktopAuthenticationPrompt>(
+        base::BindOnce(&DesktopHttpAuthentication::DelegateClosed, weak));
+  }
+
+ private:
+  friend class content::WebContentsUserData<DesktopHttpAuthentication>;
+  explicit DesktopHttpAuthentication(content::WebContents* contents)
+      : content::WebContentsUserData<DesktopHttpAuthentication>(*contents),
+        content::WebContentsObserver(contents) {}
+
+  content::WebContents& Contents() { return GetWebContents(); }
+
+  void DidStartNavigation(content::NavigationHandle* navigation) override {
+    if (navigation->IsInPrimaryMainFrame() && !navigation->IsSameDocument()) Clear();
+  }
+
+  void DidFinishNavigation(content::NavigationHandle* navigation) override {
+    if (!waiting_for_proof_ || !navigation->IsInPrimaryMainFrame() ||
+        navigation->IsSameDocument() || !navigation->HasCommitted() ||
+        !navigation->GetResponseHeaders() ||
+        navigation->GetGlobalRequestID() != request_) {
+      return;
+    }
+    const auto& ssl = navigation->GetSSLInfo();
+    const int status = navigation->GetResponseHeaders()->response_code();
+    if (navigation->IsErrorPage() || navigation->GetURL() != url_ ||
+        navigation->GetRedirectChain().size() != 1 || navigation->WasResponseCached() ||
+        status < 200 || status >= 300 || !ssl || !ssl->cert ||
+        net::IsCertStatusError(ssl->cert_status)) {
+      Clear();
+      return;
+    }
+    committed_ = true;
+    MaybeSave();
+  }
+
+  bool HasPrivatePromptChannel() {
+    return !content::DevToolsAgentHost::IsDebuggerAttached(&Contents()) &&
+        !DevToolsWindow::GetInstanceForInspectedWebContents(&Contents());
+  }
+
+  DesktopFrame* Frame() {
+    if (Contents().GetVisibility() != content::Visibility::VISIBLE || !HasPrivatePromptChannel()) {
+      return nullptr;
+    }
+    auto* frame = DesktopHost::Get().FrameShowing(&Contents());
+    return frame && !frame->finishing() && (window_.empty() || frame->window() == window_)
+        ? frame : nullptr;
+  }
+
+  DesktopFrame* VaultFrame(bool require_active) {
+    auto& host = DesktopHost::Get();
+    auto* page = EngineBinding::Get().PageFor(&Contents());
+    return page && Frame() ? host.LoginFrame(*page, host.BridgeShowing(&Contents()), require_active) : nullptr;
+  }
+
+  void Ask(const net::AuthChallengeInfo& question, engine::AuthenticationScheme method,
+           bool retry, bool secure, bool can_prove) {
+    auto* frame = Frame();
+    if (!frame && WaitForPresentation(question, method, retry, secure, can_prove)) return;
+    if (!frame || !frame->widget()->IsActive()) {
+      Clear();
+      return;
+    }
+    window_ = frame->window();
+    const GURL origin = question.challenger.GetURL();
+    std::optional<std::string> saving_space;
+    auto& host = DesktopHost::Get();
+    if (can_prove && host.core_->HasHttpAuthentication() && VaultFrame(true)) {
+      auto* page = EngineBinding::Get().PageFor(&Contents());
+      page_ = page->id();
+      auto& window = host.login_windows_[window_];
+      if (!window.handle) {
+        if (const auto id = ParseGuid(window_)) {
+          window.handle = host.core_->OpenLogin(host.app_, *id, host.profile_root_);
+        }
+      }
+      login_ = window.handle;
+      if (login_) {
+        engine::WireWriter context;
+        engine::Write(context, page_);
+        engine::Write(context, origin.GetScheme());
+        engine::Write(context, origin.HostNoBrackets());
+        engine::Write(context, static_cast<int32_t>(question.challenger.port()));
+        engine::Write(context, static_cast<int32_t>(method));
+        engine::Write(context, question.realm);
+        engine::Write(context, retry);
+        std::optional<net::AuthCredentials> stored;
+        saving_space = host.core_->BeginHttpAuthentication(
+            login_, context.Take(), &stored,
+            [](void* target, const uint8_t* user, size_t user_length,
+               const uint8_t* password, size_t password_length) -> crest_status_t {
+              auto* credentials = static_cast<std::optional<net::AuthCredentials>*>(target);
+              auto username = base::UTF8ToUTF16(user_length
+                  ? std::string_view(reinterpret_cast<const char*>(user), user_length) : std::string_view());
+              auto secret = base::UTF8ToUTF16(std::string_view(reinterpret_cast<const char*>(password), password_length));
+              credentials->emplace(username, secret);
+              ::SecureZeroMemory(secret.data(), secret.size() * sizeof(char16_t));
+              return CREST_OK;
+            });
+        if (stored) {
+          SendWithProof(*stored);
+          return;
+        }
+      }
+    }
+    dialog_ = ShowHttpAuthenticationPanel(
+        frame->widget(), base::UTF8ToUTF16(question.challenger.Serialize()),
+        base::UTF8ToUTF16(question.realm.substr(0, 1024)), secure, retry,
+        saving_space ? base::UTF8ToUTF16(*saving_space) : std::u16string(),
+        base::BindOnce(&DesktopHttpAuthentication::Answer, weak_.GetWeakPtr(), saving_space.has_value()));
+  }
+
+  bool WaitForPresentation(const net::AuthChallengeInfo& question, engine::AuthenticationScheme method,
+                           bool retry, bool secure, bool can_prove) {
+    if (base::TimeTicks::Now() >= presentation_deadline_ || !HasPrivatePromptChannel()) return false;
+    auto* page = EngineBinding::Get().PageFor(&Contents());
+    auto* frame = page ? DesktopHost::Get().FrameFor(page->window()) : nullptr;
+    if (!frame || frame->finishing() || !frame->widget()->IsActive() ||
+        (!window_.empty() && frame->window() != window_)) {
+      return false;
+    }
+    // A fast first response can ask for credentials before the interface has
+    // attached the page. Keep this challenge pending while its owner presents
+    // it. Ask rechecks the actual visible page before opening the vault.
+    window_ = frame->window();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(&DesktopHttpAuthentication::Ask, weak_.GetWeakPtr(),
+                                  question, method, retry, secure, can_prove),
+        base::Milliseconds(50));
+    return true;
+  }
+
+  void Answer(bool allows_saving, bool answered, std::u16string username, std::u16string password, bool save) {
+    const bool current = answered && Frame() && (!login_ || VaultFrame(false));
+    std::optional<net::AuthCredentials> credentials;
+    if (current) credentials.emplace(username, password);
+    ::SecureZeroMemory(password.data(), password.size() * sizeof(char16_t));
+    // Let the dialog's native callback unwind before sending the answer or
+    // dismissing the prompt.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&DesktopHttpAuthentication::SendAnswer, weak_.GetWeakPtr(),
+                                  allows_saving && save, std::move(credentials)));
+  }
+
+  void SendAnswer(bool save, std::optional<net::AuthCredentials> credentials) {
+    if (!credentials || !Frame() || (login_ && !VaultFrame(false))) {
+      Clear();
+      return;
+    }
+    if (save) {
+      std::string username;
+      std::string secret;
+      const auto& user = credentials->username();
+      const auto& password = credentials->password();
+      const bool supported = base::UTF16ToUTF8(user.data(), user.size(), &username) &&
+          username.find(':') == std::string::npos &&
+          base::UTF16ToUTF8(password.data(), password.size(), &secret);
+      if (supported) {
+        DesktopHost::Get().core_->SubmitHttpAuthentication(login_, page_, username, secret);
+      }
+      ::SecureZeroMemory(secret.data(), secret.size());
+      if (supported) {
+        SendWithProof(*credentials);
+        return;
+      }
+    }
+    auto reply = std::move(reply_);
+    Clear();
+    std::move(reply).Run(credentials);
+  }
+
+  void SendWithProof(const net::AuthCredentials& credentials) {
+    reply_.Reset();
+    waiting_for_proof_ = true;
+    expiry_.Start(FROM_HERE, kLoginOfferLifetime,
+                  base::BindOnce(&DesktopHttpAuthentication::Clear, weak_.GetWeakPtr(), false));
+    std::move(submit_).Run(credentials, base::BindOnce(
+        &DesktopHttpAuthentication::OnProof, weak_.GetWeakPtr()));
+  }
+
+  void OnProof(bool accepted) {
+    if (!accepted) {
+      Clear();
+      return;
+    }
+    verified_ = true;
+    MaybeSave();
+  }
+
+  void MaybeSave() {
+    if (verified_ && committed_) {
+      Clear(VaultFrame(true) && Contents().GetLastCommittedURL() == url_);
+    }
+  }
+
+  void DelegateClosed() {
+    if (!verified_) Clear();
+  }
+
+  void Clear(bool succeeded = false) {
+    weak_.InvalidateWeakPtrs();
+    expiry_.Stop();
+    dialog_.RunAndReset();
+    auto reply = std::move(reply_);
+    submit_.Reset();
+    waiting_for_proof_ = false;
+    committed_ = false;
+    verified_ = false;
+    window_.clear();
+    if (const uint64_t login = std::exchange(login_, 0)) {
+      if (auto* core = DesktopHost::Get().core_.get()) {
+        core->FinishHttpAuthentication(login, page_, succeeded);
+      }
+    }
+    if (reply) std::move(reply).Run(std::nullopt);
+  }
+
+  GURL url_;
+  content::GlobalRequestID request_;
+  base::TimeTicks presentation_deadline_;
+  std::string window_;
+  content::LoginDelegate::LoginAuthRequiredCallback reply_;
+  content::LoginDelegate::SubmitWithProof submit_;
+  base::ScopedClosureRunner dialog_;
+  base::OneShotTimer expiry_;
+  engine::Guid page_{};
+  uint64_t login_ = 0;
+  bool waiting_for_proof_ = false;
+  bool committed_ = false;
+  bool verified_ = false;
+  base::WeakPtrFactory<DesktopHttpAuthentication> weak_{this};
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+
+WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopHttpAuthentication);
+
+std::unique_ptr<content::LoginDelegate> PresentDesktopHttpAuthentication(
+    content::WebContents& contents, const net::AuthChallengeInfo& question,
+    const content::GlobalRequestID& request, const GURL& url, bool first_attempt,
+    content::LoginDelegate::QuerySecureTransport* query,
+    content::LoginDelegate::SubmitWithProof* submit,
+    content::LoginDelegate::LoginAuthRequiredCallback reply) {
+  return DesktopHttpAuthentication::Present(contents, question, request, url, first_attempt,
+                                            query, submit, std::move(reply));
+}
+#endif
+
 void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   if (!LoginDevelopmentEnabled() || !app_ || page.is_private() ||
       !page.web_contents() || !frame || frame->kind() != WindowKind::kBrowser ||
@@ -2261,7 +2757,7 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   }
   auto& session = login_windows_[frame->window()];
   if (!session.handle) {
-    session.handle = core_->OpenLogin(app_, *window, login_test_root_);
+    session.handle = core_->OpenLogin(app_, *window, profile_root_);
   }
   if (!session.handle || login_pages_.contains(page.key())) {
     return;
@@ -2284,7 +2780,8 @@ void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
 }
 
 DesktopFrame* DesktopHost::LoginFrame(const EnginePage& page,
-                                      DesktopBridge* sender) const {
+                                      DesktopBridge* sender,
+                                      bool require_active) const {
   auto* contents = page.web_contents();
   if (!sender || !sender->IsJavascriptAllowed() || !contents ||
       page.is_private() ||
@@ -2299,7 +2796,7 @@ DesktopFrame* DesktopHost::LoginFrame(const EnginePage& page,
   }
   auto* frame = FrameShowing(contents);
   if (!frame || frame->kind() != WindowKind::kBrowser ||
-      !frame->widget()->IsActive()) {
+      (require_active && !frame->widget()->IsActive())) {
     return nullptr;
   }
   auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
@@ -2318,7 +2815,7 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     return;
   }
   auto* sender = BridgeShowing(page->web_contents());
-  auto* frame = LoginFrame(*page, sender);
+  auto* frame = LoginFrame(*page, sender, /*require_active=*/false);
   if (!frame || !MatchesMainDocument(page->web_contents(), report.frame)) {
     UpdateLoginPage(page->id(), LoginLifecycle::kClear);
     return;
@@ -2328,6 +2825,11 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     return;
   }
   auto& login = session->second;
+  if (!frame->widget()->IsActive()) {
+    if (!login.card_fill_choice || login.page != page->id())
+      UpdateLoginPage(page->id(), LoginLifecycle::kClear);
+    return;
+  }
   if (login.page != engine::Guid{} && login.page != page->id()) {
     ClearLogin(sender, LoginLifecycle::kClear);
   }
@@ -2382,10 +2884,28 @@ void DesktopHost::PresentLogin(DesktopBridge* sender,
   }
   login.frame = frame;
   login.navigation = page.navigation_generation();
-  const bool keeps_offer = login.has_offer && login.offer_revision == revision;
+  const bool keeps_offer = login.has_offer && redacted != "null" && login.offer_revision == revision;
   login.offer_revision = revision;
   login.has_offer = redacted != "null";
+  const auto offer = base::JSONReader::ReadDict(redacted, base::JSON_PARSE_RFC);
+  login.address_offer = offer && offer->FindBool("isAddress").value_or(false);
+  login.card_offer = offer && offer->FindBool("isCard").value_or(false);
+  login.address_save.reset();
+  login.card_save.reset();
+  if ((login.address_offer || login.card_offer) && login.held_form.empty()) {
+    if (const auto* choices = offer->FindList("choices"); choices && !choices->empty()) {
+      if (const auto* primary = choices->front().GetIfDict()) {
+        if (const auto* handle = primary->FindString("handle")) {
+          auto& save = login.card_offer ? login.card_save : login.address_save;
+          save = ParseGuid(*handle);
+        }
+      }
+    }
+  }
   if (!keeps_offer) {
+    login.card_fill_choice.reset();
+    login.card_verified = false;
+    login.cancel_card_verification.RunAndReset();
     login.choice_input = base::TimeTicks();
   }
   if (!login.has_offer || deferred) {
@@ -2393,12 +2913,38 @@ void DesktopHost::PresentLogin(DesktopBridge* sender,
   } else if (!keeps_offer) {
     login.expiry.Start(
         FROM_HERE, kLoginOfferLifetime,
-        base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
-                       page.id(), LoginLifecycle::kClear));
+        base::BindOnce(&DesktopHost::ExpireLoginOffer, base::Unretained(this), page.id()));
   }
   const double zoom = blink::ZoomLevelToZoomFactor(
       content::HostZoomMap::GetZoomLevel(page.web_contents()));
   sender->LoginOffer(page.key(), zoom, redacted);
+}
+
+void DesktopHost::ExpireLoginOffer(const engine::Guid& page_id) {
+  auto* page = EngineBinding::Get().Find(GuidText(page_id));
+  auto* sender = page && page->web_contents() ? BridgeShowing(page->web_contents()) : nullptr;
+  if (page && sender && LoginFrame(*page, sender)) {
+    const auto session = login_windows_.find(sender->Window());
+    if (session != login_windows_.end()) {
+      auto& login = session->second;
+      if ((login.card_save || login.address_save) && login.page == page_id &&
+          page->navigation_generation() == login.navigation &&
+          MatchesMainDocument(page->web_contents(), login.frame)) {
+        const auto reply = core_->ReportLogin(
+            login.handle, LoginContext(page_id, login.frame, false), {});
+        if (reply.status != CREST_EMPTY) {
+          PresentLogin(sender, *page, login.frame, reply);
+        } else {
+          // The core's candidate timer can settle just after the host timer.
+          login.expiry.Start(
+              FROM_HERE, base::Milliseconds(50),
+              base::BindOnce(&DesktopHost::ExpireLoginOffer, base::Unretained(this), page_id));
+        }
+        return;
+      }
+    }
+  }
+  UpdateLoginPage(page_id, LoginLifecycle::kClear);
 }
 
 void DesktopHost::ObserveLoginInput(DesktopBridge* sender,
@@ -2443,6 +2989,13 @@ void DesktopHost::ClearLogin(const std::string& window,
     sender->LoginOffer(GuidText(login.page), 1.0, "null");
   }
   login.has_offer = false;
+  login.card_offer = false;
+  login.card_save.reset();
+  login.card_fill_choice.reset();
+  login.card_verified = false;
+  login.cancel_card_verification.RunAndReset();
+  login.address_offer = false;
+  login.address_save.reset();
   login.validating_save = false;
   login.choice_input = base::TimeTicks();
   login.expiry.Stop();
@@ -2495,6 +3048,82 @@ bool DesktopHost::LoginManagementEnabled() const {
   return LoginDevelopmentEnabled() && core_ && core_->HasLoginManagement();
 }
 
+bool DesktopHost::CardsEnabled() const {
+#if BUILDFLAG(IS_WIN)
+  return LoginManagementEnabled() && core_->HasCards();
+#else
+  return false;
+#endif
+}
+
+CoreReply DesktopHost::ManageCards(DesktopBridge* sender) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!CardsEnabled() || !frame || BridgeFor(frame) != sender || !frame->widget()->IsActive())
+    return {CREST_EMPTY, {}};
+  const auto login = LoginManagementSession(window);
+  if (!login) return {CREST_EMPTY, {}};
+  ShowCardPanel(frame->widget(), core_.get(), base::BindRepeating(
+      [](DesktopHost* host, const std::string& window, uint64_t login) -> uint64_t {
+        return host->LoginManagementSession(window) == login ? login : 0;
+      }, base::Unretained(this), window, login));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
+}
+
+bool DesktopHost::AddressesEnabled() const {
+#if BUILDFLAG(IS_WIN)
+  return LoginManagementEnabled() && core_->HasAddresses();
+#else
+  return false;
+#endif
+}
+
+CoreReply DesktopHost::ManageAddresses(DesktopBridge* sender) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!AddressesEnabled() || !frame || BridgeFor(frame) != sender || !frame->widget()->IsActive())
+    return {CREST_EMPTY, {}};
+  const auto login = LoginManagementSession(window);
+  if (!login) return {CREST_EMPTY, {}};
+  ShowAddressPanel(frame->widget(), core_.get(), base::BindRepeating(
+      [](DesktopHost* host, const std::string& window, uint64_t login) -> uint64_t {
+        return host->LoginManagementSession(window) == login ? login : 0;
+      }, base::Unretained(this), window, login));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
+}
+
+bool DesktopHost::LoginFilesEnabled() const {
+  return LoginManagementEnabled() && core_->HasLoginFiles();
+}
+
+CoreLibrary* DesktopHost::LoginFileAccess(DesktopBridge* sender, uint64_t* session, bool require_active) {
+  if (!LoginFilesEnabled()) return nullptr;
+  auto* frame = FrameFor(sender->Window());
+  if (!frame || BridgeFor(frame) != sender || (require_active && !frame->widget()->IsActive()))
+    return nullptr;
+  *session = LoginManagementSession(sender->Window());
+  return *session ? core_.get() : nullptr;
+}
+
+void DesktopHost::ReplaceEngineAutofillPage(content::WebContents* contents) {
+  auto* page = EngineBinding::Get().PageFor(contents);
+  if (!page || page->is_private()) return;
+  auto* frame = FrameFor(page->window());
+  if (!frame || frame->kind() != WindowKind::kBrowser) return;
+  if (auto* bridge = BridgeFor(frame)) {
+    const auto& previous = contents->GetLastCommittedURL();
+    bridge->ReplaceEngineAutofillPage(page->key(), previous.is_empty() || previous.IsAboutBlank());
+  }
+}
+
 uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   const auto* frame = FrameFor(window);
   if (!LoginManagementEnabled() || !app_ || !frame || frame->finishing() ||
@@ -2504,7 +3133,7 @@ uint64_t DesktopHost::LoginManagementSession(const std::string& window) {
   auto& login = login_windows_[window];
   if (!login.handle) {
     const auto id = ParseGuid(window);
-    if (id) login.handle = core_->OpenLogin(app_, *id, login_test_root_);
+    if (id) login.handle = core_->OpenLogin(app_, *id, profile_root_);
   }
   return login.handle;
 }
@@ -2579,7 +3208,7 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
     return {CREST_EMPTY, {}};
   }
   auto& login = session->second;
-  if (login.validating_save) {
+  if (login.validating_save || login.card_fill_choice) {
     return {CREST_EMPTY, {}};
   }
   const auto id = ParseGuid(choice);
@@ -2593,7 +3222,8 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   if (!FreshLoginInput(std::exchange(login.choice_input, base::TimeTicks()))) {
     return {CREST_EMPTY, {}};
   }
-  if (login.held_form.empty()) {
+  if (login.card_offer && !login.held_form.empty()) return VerifyCardFill(sender, *id);
+  if (login.held_form.empty() && !login.address_offer && !login.card_offer) {
     login.validating_save = EvaluateLogin(
         *page, login.frame,
         "return globalThis.__crestCredentialBridge?.canSaveVisibleLogin() ?? false;",
@@ -2607,8 +3237,57 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   return {DeliverLogin(sender, *id), {}};
 }
 
+CoreReply DesktopHost::VerifyCardFill(DesktopBridge* sender, const engine::Guid& choice) {
+#if BUILDFLAG(IS_WIN)
+  const auto window = sender->Window();
+  auto* frame = FrameFor(window);
+  if (!frame || !frame->widget()->IsActive()) return {CREST_EMPTY, {}};
+  auto& login = login_windows_.at(window);
+  login.card_fill_choice = choice;
+  login.expiry.Start(
+      FROM_HERE, kCardVerificationLifetime,
+      base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
+                     login.page, LoginLifecycle::kClear));
+  login.cancel_card_verification = VerifyPasswordFile(
+      frame->widget(), u"Authenticate to fill your payment card.",
+      base::BindOnce(&DesktopHost::CardVerificationFinished, base::Unretained(this), window, login.offer_revision));
+  return {CREST_OK, {}};
+#else
+  return {CREST_EMPTY, {}};
+#endif
+}
+
+void DesktopHost::CardVerificationFinished(const std::string& window, uint64_t revision, bool verified) {
+  const auto session = login_windows_.find(window);
+  if (session == login_windows_.end()) return;
+  auto& login = session->second;
+  if (!login.card_fill_choice || login.offer_revision != revision) return;
+  auto* frame = FrameFor(window);
+  auto* sender = frame ? BridgeFor(frame) : nullptr;
+  if (!verified || !sender) {
+    login.card_fill_choice.reset();
+    login.cancel_card_verification.RunAndReset();
+    if (!sender || !frame->widget()->IsActive()) ClearLogin(window, sender, LoginLifecycle::kClear);
+    return;
+  }
+  login.card_verified = true;
+  if (frame->widget()->IsActive()) DeliverVerifiedCard(window, sender);
+}
+
+void DesktopHost::DeliverVerifiedCard(const std::string& window, DesktopBridge* sender) {
+  const auto session = login_windows_.find(window);
+  if (session == login_windows_.end()) return;
+  auto& login = session->second;
+  if (!login.card_verified || !login.card_fill_choice) return;
+  const auto choice = *std::exchange(login.card_fill_choice, std::nullopt);
+  login.card_verified = false;
+  login.cancel_card_verification.RunAndReset();
+  DeliverLogin(sender, choice, /*card_verified=*/true);
+}
+
 crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
-                                         const engine::Guid& choice) {
+                                         const engine::Guid& choice,
+                                         bool card_verified) {
   auto& login = login_windows_.at(sender->Window());
   auto* page = EngineBinding::Get().Find(GuidText(login.page));
   if (!page || !LoginFrame(*page, sender) ||
@@ -2622,12 +3301,16 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
     raw_ptr<EnginePage> page;
     const engine::ContentFrame& frame;
   } delivery{this, page, login.frame};
+  const bool saves_address = login.address_save == choice;
+  const bool saves_card = login.card_save == choice;
   const auto status = core_->ChooseLogin(
       login.handle, LoginContext(page->id(), login.frame, true), choice, &delivery,
       [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
          int32_t user_index, const uint8_t* user, size_t user_size,
          int32_t secret_index, const uint8_t* secret, size_t secret_size,
-         const int32_t* generated_fields, size_t generated_count) -> crest_status_t {
+         const int32_t* generated_fields, size_t generated_count,
+         const uint8_t* id, const uint8_t* owner, int64_t revision,
+         int32_t fills_code) -> crest_status_t {
         auto& target = *static_cast<Delivery*>(context);
         base::ListValue arguments;
         arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
@@ -2645,30 +3328,61 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
           }
         }
         arguments.Append(std::move(generated));
+        arguments.Append(fills_code != 0);
+        std::optional<LoginFillRevision> fill_revision;
+        if (id && owner && revision > 0) {
+          fill_revision = LoginFillRevision{.id = {}, .owner = {}, .revision = revision};
+          base::span(fill_revision->id).copy_from(UNSAFE_BUFFERS(base::span(id, 16u)));
+          base::span(fill_revision->owner).copy_from(UNSAFE_BUFFERS(base::span(owner, 16u)));
+        }
         const bool accepted = target.host->EvaluateLogin(
             *target.page, target.frame,
             "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
-                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
+                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;",
+            std::nullopt, fill_revision);
         if (accepted) {
           FilledLoginDocument::CreateForCurrentDocument(
               target.page->web_contents()->GetPrimaryMainFrame());
         }
         return accepted ? CREST_OK : CREST_INVALID_STATE;
-      });
+      },
+      [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
+         int32_t focused, const uint8_t* plan, size_t plan_size) -> crest_status_t {
+        auto& target = *static_cast<Delivery*>(context);
+        const std::string_view form_id(reinterpret_cast<const char*>(form), form_size);
+        const std::string_view values(reinterpret_cast<const char*>(plan), plan_size);
+        const bool accepted = target.host->EvaluateLogin(
+            *target.page, target.frame,
+            "return globalThis.__crestCredentialBridge?.fillVisibleAddress(" +
+                JsonArgument(base::Value(form_id)) + "," + base::NumberToString(reading) + "," +
+                base::NumberToString(focused) + "," + std::string(values) + ") ?? false;",
+            std::nullopt);
+        if (accepted) {
+          FilledLoginDocument::CreateForCurrentDocument(
+              target.page->web_contents()->GetPrimaryMainFrame());
+        }
+        return accepted ? CREST_OK : CREST_INVALID_STATE;
+      }, card_verified);
   login.validating_save = false;
   if (status != CREST_OK) {
+    if (saves_address) sender->Notice("Crest couldn’t save this.", "confirmation");
+    if (saves_card) sender->Notice("Crest couldn’t save that card.", "confirmation");
+    if (card_verified) sender->Notice("Crest couldn’t fill that card. Select it again.", "confirmation");
     ClearLogin(sender, LoginLifecycle::kClear);
     return status;
   }
   PresentLogin(sender, *page, login.frame, core_->ReportLogin(
       login.handle, LoginContext(page->id(), login.frame, false), {}));
+  if (saves_address) sender->Notice("Address saved", "confirmation");
+  if (saves_card) sender->Notice("Card saved", "confirmation");
   return status;
 }
 
 bool DesktopHost::EvaluateLogin(EnginePage& page,
                                 const engine::ContentFrame& frame,
                                 std::string source,
-                                std::optional<engine::Guid> save_choice) {
+                                std::optional<engine::Guid> save_choice,
+                                std::optional<LoginFillRevision> fill_revision) {
   const auto* owner = LoginFrame(page, BridgeShowing(page.web_contents()));
   if (!owner || !MatchesMainDocument(page.web_contents(), frame)) {
     return false;
@@ -2687,8 +3401,9 @@ bool DesktopHost::EvaluateLogin(EnginePage& page,
 #endif
   if (accepted) {
     login_replies_.emplace(
-        *evaluation, LoginEvaluation{owner->window(), page.id(), frame.id,
-                                     page.navigation_generation(), save_choice});
+        *evaluation, LoginEvaluation{owner->window(), page.id(), frame,
+                                     page.navigation_generation(), save_choice,
+                                     fill_revision});
   }
   return accepted;
 }
@@ -2705,18 +3420,30 @@ void DesktopHost::SettleLogin(const engine::ContentScriptEvaluated& result) {
   if (!sender || result.page_id != evaluation.page) {
     return;
   }
+  const auto session = login_windows_.find(evaluation.window);
   if (!evaluation.save_choice) {
-    if (result.json != "true") {
+    auto* page = EngineBinding::Get().Find(GuidText(evaluation.page));
+    if (!page || !LoginFrame(*page, sender) ||
+        page->navigation_generation() != evaluation.navigation ||
+        !MatchesMainDocument(page->web_contents(), evaluation.frame)) {
+      return;
+    }
+    if (result.json == "true") {
+      if (evaluation.fill_revision && session != login_windows_.end()) {
+        core_->ConfirmLoginFill(session->second.handle,
+                                LoginContext(evaluation.page, evaluation.frame, false),
+                                *evaluation.fill_revision);
+      }
+    } else {
       sender->Notice("The form changed before Crest could fill it.", "confirmation");
     }
     return;
   }
-  const auto session = login_windows_.find(evaluation.window);
   if (session == login_windows_.end() || !session->second.validating_save) {
     return;
   }
   const auto& current = session->second;
-  if (current.page != evaluation.page || current.frame.id != evaluation.document ||
+  if (current.page != evaluation.page || current.frame.id != evaluation.frame.id ||
       current.navigation != evaluation.navigation || result.json != "true") {
     ClearLogin(sender, LoginLifecycle::kClear);
     return;
@@ -2751,6 +3478,23 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   }
   DesktopPeekSource::CreateForWebContents(contents);
   DesktopPictureInPicture::CreateForWebContents(contents);
+  content::SetCrestSurfaceHistorySwipe(
+      contents, base::BindRepeating([](content::WebContents* source,
+                                      float progress, bool complete) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->HistorySwipe(page->key(), progress, complete);
+        }
+      }));
+  content::SetCrestSurfaceWheelZoom(
+      contents, base::BindRepeating([](content::WebContents* source, bool zoom_in) {
+        auto* bridge = DesktopHost::Get().BridgeShowing(source);
+        auto* page = EngineBinding::Get().PageFor(source);
+        if (bridge && page) {
+          bridge->RunPageZoomStep(page->key(), zoom_in);
+        }
+      }));
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
     surface_embed::SurfaceEmbedHandle::CreateForWebContents(contents);
@@ -2983,7 +3727,7 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
     auto* frame = FrameFor(window);
     auto* bridge = frame ? BridgeFor(frame) : nullptr;
     auto* page = EngineBinding::Get().Find(GuidText(login.page));
-    if (!page || !LoginFrame(*page, bridge)) {
+    if (!page || !LoginFrame(*page, bridge, /*require_active=*/!login.card_fill_choice)) {
       ClearLogin(window, bridge, LoginLifecycle::kClear);
     } else if (page->navigation_generation() == login.navigation) {
       PresentLogin(bridge, *page, login.frame, core_->ReportLogin(
@@ -3090,25 +3834,19 @@ bool DesktopHost::OpenSidePanel(DesktopBridge* sender,
   auto* browser = EngineBinding::Get().Browsers().Holding(contents);
   const auto* extension = browser ? EngineExtensions::SidePanelExtension(contents, extension_id) : nullptr;
   if (!extension) return false;
-  const auto tab_id = sessions::SessionTabHelper::IdForTab(contents).id();
   auto* service = extensions::SidePanelService::Get(browser->GetProfile());
-  const auto options = service->GetOptions(*extension, tab_id);
-  if (!options.path || options.path->empty() || options.enabled == false) return false;
-  const GURL url = extension->ResolveExtensionURL(*options.path);
+  const GURL url = SidePanel::ResolveURL(*service, *extension, *contents);
   if (!url.is_valid() || url.host() != extension_id) return false;
 
   const auto existing = side_panels_.find(page->key());
-  if (existing != side_panels_.end() && !existing->second->is_dismissing() &&
-      existing->second->extension() == extension_id) {
-    return true;
-  }
+  if (existing != side_panels_.end() && existing->second->Shows(url)) return true;
   auto* tab = browser->tab_strip_model()->GetTabForWebContents(contents);
   if (!tab) return false;
   // Resolve the backing Browser through its tab, which may move to a new window.
   auto host = extensions::ExtensionViewHostFactory::CreateSidePanelHost(*extension, url, nullptr, tab);
   if (!host) return false;
   side_panels_[page->key()] = std::make_unique<SidePanel>(
-      contents, std::move(host), extension_id, extension->name(),
+      contents, *service, std::move(host), extension_id, extension->name(),
       base::BindRepeating(&DesktopHost::DismissSidePanel, base::Unretained(this), page->key()));
   SidePanelChanged(*page);
   return true;
@@ -3181,6 +3919,32 @@ bool IsInstalledProduct() {
   return installed;
 }
 
+#if BUILDFLAG(IS_WIN)
+base::FilePath WindowsProfileRoot() {
+  if (!chrome::GetInvalidSpecifiedUserDataDir().empty()) return {};
+  const auto& command = *base::CommandLine::ForCurrentProcess();
+  const bool isolated =
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1";
+  const auto effective = base::PathService::CheckedGet(chrome::DIR_USER_DATA);
+  if (!command.HasSwitch(switches::kUserDataDir))
+    return IsInstalledProduct() && !isolated ? effective : base::FilePath();
+
+  const auto requested = command.GetSwitchValuePath(switches::kUserDataDir);
+  if (requested.empty() || (isolated && !requested.IsAbsolute())) return {};
+  // Relative development paths were supported before vault maintenance.
+  // Canonical paths distinguish an explicit request from a policy override,
+  // including when the command-line directory is a junction.
+  base::FilePath requested_root, effective_root;
+  if (!base::NormalizeFilePath(base::MakeAbsoluteFilePath(requested).StripTrailingSeparators(),
+                               &requested_root) ||
+      !base::NormalizeFilePath(effective.StripTrailingSeparators(), &effective_root) ||
+      requested_root != effective_root) {
+    return {};
+  }
+  return effective_root;
+}
+#endif
+
 bool IsEnabled() {
   static const bool enabled = IsInstalledProduct() || base::CommandLine::ForCurrentProcess()->HasSwitch(kHostSwitch);
   return enabled;
@@ -3188,11 +3952,8 @@ bool IsEnabled() {
 
 bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, const base::FilePath& cur_dir) {
   DesktopHost& host = DesktopHost::Get();
-  // Profile restore can start with a copy that omits the launch's addresses.
-  // Crest's first frame belongs to the process launch, not that profile.
-  const auto& launch = host.started() ? command_line : *base::CommandLine::ForCurrentProcess();
 #if BUILDFLAG(IS_WIN)
-  auto task = launch.GetSwitchValueASCII(kJumpTaskSwitch);
+  auto task = command_line.GetSwitchValueASCII(kJumpTaskSwitch);
   if (IsJumpTask(task)) return host.OpenJumpTask(std::move(task));
 #endif
   // Chromium reads the links and documents as it reads its own launches:
@@ -3200,14 +3961,66 @@ bool OpenFromLaunch(Profile* profile, const base::CommandLine& command_line, con
   // against the folder the launch ran in. A tab only an unregistered direct
   // launch scheme would bring is no launch of Crest's.
   std::vector<std::string> urls;
-  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(launch, cur_dir, profile)) {
+  for (const StartupTab& tab : StartupTabProviderImpl().GetCommandLineTabs(command_line, cur_dir, profile)) {
     if (tab.url.is_valid() && !tab.is_untrusted_launch) urls.push_back(tab.url.spec());
   }
   return host.OpenLaunch(std::move(urls));
 }
 
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+// These engine URLs belong to Crest's Space-scoped Passwords settings, as in
+// BrowserPage on the Mac. Diagnostic pages likewise stay out of Crest.
+class EngineAutofillPageThrottle final : public content::NavigationThrottle {
+ public:
+  explicit EngineAutofillPageThrottle(content::NavigationThrottleRegistry& registry)
+      : NavigationThrottle(registry) {}
+
+  const char* GetNameForLogging() override { return "CrestEngineAutofillPageThrottle"; }
+  ThrottleCheckResult WillStartRequest() override { return CheckDestination(); }
+  ThrottleCheckResult WillRedirectRequest() override { return CheckDestination(); }
+
+ private:
+  static bool IsManagerPage(const GURL& url) {
+    if (url.host() == password_manager::kChromeUIPasswordManagerHost) return true;
+    if (url.host() != chrome::kChromeUISettingsHost) return false;
+    const auto section = url.path().substr(0, url.path().find('/', 1));
+    return section == "/passwords" || section == "/autofill" ||
+           section == "/payments" || section == "/addresses" ||
+           section == "/contactInfo" || section == "/passkeys" ||
+           section == "/enhancedAutofill" || section == "/identityDocs" ||
+           section == "/travel" || section == "/shopping";
+  }
+
+  ThrottleCheckResult CheckDestination() {
+    auto* navigation = navigation_handle();
+    const auto& url = navigation->GetURL();
+    if (!url.SchemeIs(content::kChromeUIScheme)) return PROCEED;
+    if (url.host() == chrome::kChromeUIAutofillInternalsHost ||
+        url.host() == chrome::kChromeUIAutofillMlInternalsHost ||
+        url.host() == chrome::kChromeUIPasswordManagerInternalsHost) {
+      return CANCEL_AND_IGNORE;
+    }
+    if (!IsManagerPage(url)) return PROCEED;
+
+    if (navigation->IsInPrimaryMainFrame())
+      DesktopHost::Get().ReplaceEngineAutofillPage(navigation->GetWebContents());
+    // The current document stays in place, like going back from the manager
+    // on the Mac, and the engine's manager never commits to the card.
+    return CANCEL_AND_IGNORE;
+  }
+};
+
+}  // namespace
+#endif
+
 void AddNavigationThrottle(content::NavigationThrottleRegistry& registry) {
-  if (IsEnabled()) registry.AddThrottle(EngineBinding::LinkThrottle(registry));
+  if (!IsEnabled()) return;
+#if BUILDFLAG(IS_WIN)
+  registry.AddThrottle(std::make_unique<EngineAutofillPageThrottle>(registry));
+#endif
+  registry.AddThrottle(EngineBinding::LinkThrottle(registry));
 }
 
 // A page the core asked whether it may close answers the core.

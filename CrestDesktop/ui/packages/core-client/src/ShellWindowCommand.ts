@@ -27,9 +27,11 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly deferredLaunch = new ShellWindowCommand("deferredLaunch");
     public static readonly finishDeferredLaunch = new ShellWindowCommand("finishDeferredLaunch");
     public static readonly showDeferredBrowser = new ShellWindowCommand("showDeferredBrowser");
+    public static readonly browserReady = new ShellWindowCommand("browserReady");
     public static readonly focus = new ShellWindowCommand("focus");
     /** Opens a blank window over a disposable workspace that borrows a Space and its profile. */
     public static readonly openBlank = new ShellWindowCommand("blank");
+    public static readonly material = new ShellWindowCommand("windowMaterial");
     public static readonly linkPullPreference = new ShellWindowCommand("linkPullPreference");
     public static readonly locateTabDrop = new ShellWindowCommand("locateTabDrop");
     public static readonly openTabDrop = new ShellWindowCommand("openTabDrop");
@@ -68,8 +70,10 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.deferredLaunch,
         ShellWindowCommand.finishDeferredLaunch,
         ShellWindowCommand.showDeferredBrowser,
+        ShellWindowCommand.browserReady,
         ShellWindowCommand.focus,
         ShellWindowCommand.openBlank,
+        ShellWindowCommand.material,
         ShellWindowCommand.linkPullPreference,
         ShellWindowCommand.locateTabDrop,
         ShellWindowCommand.openTabDrop,

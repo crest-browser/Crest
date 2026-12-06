@@ -21,7 +21,7 @@ namespace CrestCore.Application;
 ///
 /// The writer lock is never taken while the session gate is held, and changes
 /// are announced only after every storage lock is released.
-internal sealed class SessionStorage : IDisposable {
+internal sealed partial class SessionStorage : IDisposable {
     #region Types
 
     /// The newest value of one kind the file was handed and has not written.
@@ -103,7 +103,7 @@ internal sealed class SessionStorage : IDisposable {
     public string Directory { get; }
 
     /// What the device store held when the file was opened.
-    public DeviceRecords Device { get; }
+    public DeviceRecords? Device { get; }
 
     /// The cloud transport's state the device store held when the file was
     /// opened, or null while it held none.
@@ -135,12 +135,13 @@ internal sealed class SessionStorage : IDisposable {
 
     #region Constructors
 
-    private SessionStorage(string directory, SqliteConnection connection, Dictionary<string, byte[]> parts,
+    private SessionStorage(string directory, SqliteConnection connection, Dictionary<string, byte[]> parts, SessionState? session,
         NativeSyncJournal? journal, DeviceRecords? device, CloudTransportRecord? cloudTransport, Action<Change> announce) {
         Directory = directory;
         this.connection = connection;
         written = parts;
-        Device = device ?? DeviceRecords.Empty;
+        writtenSession = session;
+        Device = device;
         CloudTransport = cloudTransport;
         writtenDevice = device;
         writtenJournal = journal;
@@ -174,7 +175,7 @@ internal sealed class SessionStorage : IDisposable {
                 });
                 var parts = ReadAll(connection);
                 loaded = validated is { } earlier && SameParts(earlier.Parts, parts) ? earlier.Session : StoredSession.Decode(parts);
-                return new(directory, connection, parts, loaded.Journal, ReadDevice(connection), ReadCloudTransport(connection),
+                return new(directory, connection, parts, loaded.Session, loaded.Journal, ReadDevice(connection), ReadCloudTransport(connection),
                     announce);
             } catch {
                 connection.Dispose();
@@ -474,6 +475,7 @@ internal sealed class SessionStorage : IDisposable {
                 AddIfChanged(puts, part, checkpoint.History(space.Id));
             }
             removals.AddRange(written.Keys.Where(name => new StoragePart(name).IsHistory && !retained.Contains(name)));
+            WriteVaultDeletionReceipts(session, puts, removals);
         }
         if (journal is not null && !ReferenceEquals(journal, writtenJournal)) AddIfChanged(puts, StoragePart.Journal, journal.Read());
         if (puts.Count > 0 || removals.Count > 0) {
@@ -484,7 +486,10 @@ internal sealed class SessionStorage : IDisposable {
             foreach (var (part, data) in puts) written[part] = data;
             foreach (var part in removals) written.Remove(part);
         }
-        if (session is not null) writtenSession = session;
+        if (session is not null) {
+            ForgetCompletedVaultDeletions(session);
+            writtenSession = session;
+        }
         if (journal is not null) writtenJournal = journal;
     }
 

@@ -212,11 +212,11 @@ private struct BrowserSidebarTabRowAppearance: ViewModifier {
 /// A selected row reads as its selected tab style draws it: ink on Crest's
 /// white paper on every Space, or on the device's material, the label color
 /// in the scheme its material color gives it. Any other row keeps the
-/// Space's ink.
+/// Space's ink. The Library's chips read the same way.
 ///
 /// Both states set the same modifiers, so selecting a row changes values
 /// rather than the row's structure.
-private struct BrowserSelectedTabRowAppearance: ViewModifier {
+struct BrowserSelectedTabRowAppearance: ViewModifier {
     let isSelected: Bool
 
     @Environment(\.colorScheme) private var colorScheme

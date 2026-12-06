@@ -25,6 +25,8 @@ internal sealed class LoginPageForm(CredentialFormFacts facts, CredentialOrigin 
         return new(username, decision.Form.CurrentPassword ?? -1);
     }
 
+    internal OneTimeCodeFields? CodeFields() => HasFocusedField() ? Decide().CodeFields : null;
+
     internal LoginGenerationFields? GenerationFields() {
         var focused = facts.FocusedField;
         if (!HasFocusedField()) return null;

@@ -677,6 +677,26 @@ public sealed partial class BrowserContractsTests {
     /// last. Its standard rows ask the window to do what they say; the Mac,
     /// whose menu bar holds them, gets none and ignores one sent anyway.
     [Fact]
+    public void EditablePageSpellingMenuSharesTheDevicePreference() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine());
+        fixture.Device.Send(new ShowTab(fixture.Window, fixture.Space, fixture.Shown));
+        var query = new PageContentMenu(fixture.Window, fixture.Page, LinkUrl: null, SelectionText: null,
+            IsMainFrame: true, CanCheckSpelling: true);
+
+        MenuToggleRow Spelling() => Assert.IsType<MenuToggleRow>(
+            Assert.Single(Assert.Single(fixture.Device.Query(query).Trailing.OfType<MenuSubmenuRow>()).Items));
+
+        var off = Spelling();
+        Assert.False(off.IsChecked);
+        fixture.Choose(off.Choice);
+
+        Assert.True(fixture.Device.Query(new AppPreferencesOf(fixture.Workspace)).ChecksSpelling);
+        Assert.True(Spelling().IsChecked);
+        Assert.DoesNotContain(fixture.Device.Query(query with { CanCheckSpelling = false }).Trailing,
+            row => row is MenuSubmenuRow);
+    }
+
+    [Fact]
     public void AppMenuFoldsTheMenuBarIntoOneMenuOnAPlatformWithoutOne() {
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
             var rows = windows.Answer(new AppMenu(windows.Window, windows.Page, IsFullScreen: true, IsMaximized: true)).Rows;

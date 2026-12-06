@@ -21,6 +21,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
     private GenerationRequest? generation;
     private Submission? submission;
     private RememberedUsername? rememberedUsername;
+    private (Guid PageId, Guid LoginId)? lastFilled;
     private Timer? expiry;
     private bool disposed;
 
@@ -45,14 +46,23 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
             var reading = new LoginPageForm(facts, scope.Origin, Seconds(now));
             if (reading.GenerationFields() is { } targets)
                 return OfferGeneration(context, form, scope, targets, now, out offer);
-            if (reading.FillFields() is not { } fields) return LoginVaultStatus.NoOffer;
+            var codeFields = reading.CodeFields();
+            var fields = codeFields is null ? reading.FillFields() : new LoginFillFields(null, -1, CodeFields: codeFields);
+            if (fields is null) return LoginVaultStatus.NoOffer;
             var ownerOrder = scope.Owners.Select((owner, index) => (owner, index)).ToDictionary(item => item.owner, item => item.index);
             var accounts = new SortedSet<LoginVaultEntry>(
-                Comparer<LoginVaultEntry>.Create((first, second) => CompareAccounts(first, second, ownerOrder)));
+                Comparer<LoginVaultEntry>.Create((first, second) => {
+                    if (codeFields is not null && lastFilled is { } last && last.PageId == context.PageId) {
+                        int preferred = (second.Version.Id == last.LoginId).CompareTo(first.Version.Id == last.LoginId);
+                        if (preferred != 0) return preferred;
+                    }
+                    return CompareAccounts(first, second, ownerOrder);
+                }));
             var status = vault.Visit(scope.Owners, entry => {
-                if (accounts.Count == CredentialRecord.MaximumRecords && accounts.Max is { } last
+                if (codeFields is null && accounts.Count == CredentialRecord.MaximumRecords && accounts.Max is { } last
                     && ownerOrder[entry.Version.Owner] > ownerOrder[last.Version.Owner]) return false;
-                if (entry.Descriptor is { } descriptor && descriptor.Fills(scope.Origin)) {
+                if (entry.Descriptor is { } descriptor && descriptor.Fills(scope.Origin)
+                    && (codeFields is null || CodeSetup(descriptor) is { } setup && CodeFits(setup, codeFields, facts))) {
                     accounts.Add(entry);
                     if (accounts.Count > CredentialRecord.MaximumRecords && accounts.Max is { } excess) accounts.Remove(excess);
                 }
@@ -71,7 +81,10 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 suggestions.Add(new(handle, descriptor.DisplayName ?? scope.Origin.Spelling, AccountHint(descriptor.Username)));
             }
             fill = new(scope, context.PageId, context.Frame.Id, form, fields, choices, now);
-            offer = new(scope.Origin.Spelling, suggestions.AsReadOnly()) { SpaceLabel = scope.SpaceLabel };
+            offer = new(scope.Origin.Spelling, suggestions.AsReadOnly()) {
+                SpaceLabel = scope.SpaceLabel,
+                FillsCode = codeFields is not null,
+            };
             return LoginVaultStatus.Success;
         }
     }
@@ -86,7 +99,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
     internal LoginVaultStatus Fill(LoginPageContext context, LoginFormTarget form, CredentialFormFacts facts, Guid handle,
         LoginFillSink deliver, CancellationToken cancellation = default) {
         lock (app.Gate) {
-            if (generation is not null) return Generate(context, form, facts, handle, deliver);
+            if (generation is not null) return Generate(context, form, facts, handle, deliver, cancellation);
             var request = fill;
             fill = null;
             var now = app.Clock.Now;
@@ -94,17 +107,54 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
                 || request.DocumentId != context.Frame.Id || request.Form != form || now < request.OfferedAt
                 || now - request.OfferedAt > FillLifetime || !request.Choices.TryGetValue(handle, out var version)
                 || Scope(context, CredentialUse.Fill) is not { } scope || !request.Scope.SameAssignment(scope)
-                || new LoginPageForm(facts, scope.Origin, Seconds(now)).FillFields() != request.Fields)
+                || !MatchesFillFields(request.Fields, new LoginPageForm(facts, scope.Origin, Seconds(now))))
                 return LoginVaultStatus.StaleRevision;
             return vault.Read(version, (descriptor, password) => {
                 cancellation.ThrowIfCancellationRequested();
                 if (!descriptor.Fills(scope.Origin)) return LoginVaultStatus.NoOffer;
+                if (request.Fields.CodeFields is { } fields) {
+                    if (CodeSetup(descriptor) is not { } setup || !CodeFits(setup, fields, facts)) return LoginVaultStatus.NoOffer;
+                    var plan = fields.Spread(setup.ReadingAt(Seconds(app.Clock.Now)).Code);
+                    Span<byte> code = stackalloc byte[setup.Digits];
+                    int offset = 0;
+                    foreach (var entry in plan.Entries)
+                        offset += System.Text.Encoding.ASCII.GetBytes(entry.Text, code[offset..]);
+                    try {
+                        return deliver(context, form, request.Fields, "", code, null);
+                    } finally {
+                        CryptographicOperations.ZeroMemory(code);
+                    }
+                }
                 bool usernameStep = request.Fields.Password < 0;
-                var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password);
+                var status = deliver(context, form, request.Fields, descriptor.Username, usernameStep ? [] : password, version);
                 if (status == LoginVaultStatus.Success && usernameStep)
                     rememberedUsername = new(scope, context.PageId, descriptor.Username, new(scope.Origin, scope.Origin, Seconds(now)));
                 return status;
             }, cancellation);
+        }
+    }
+
+    private static OneTimeCodeSetup? CodeSetup(LoginVaultDescriptor descriptor) =>
+        descriptor.OneTimeCodeLink is { } link ? OneTimeCodeSetup.Read(link).Setup : null;
+
+    private static bool CodeFits(OneTimeCodeSetup setup, OneTimeCodeFields fields, CredentialFormFacts facts) =>
+        fields.Fields.Count == 1
+            ? (facts.Fields[fields.Fields[0]].MaxLength ?? int.MaxValue) >= setup.Digits
+            : fields.Fields.Count == setup.Digits;
+
+    private static bool MatchesFillFields(LoginFillFields original, LoginPageForm current) =>
+        original.CodeFields is { } fields
+            ? current.CodeFields()?.Fields.SequenceEqual(fields.Fields) == true
+            : current.FillFields() == original;
+
+    /// Records use only after the host confirms the login reached the same live document.
+    internal LoginVaultStatus ConfirmFill(LoginPageContext context, LoginVaultRevision version) {
+        lock (app.Gate) {
+            if (Scope(context, CredentialUse.Fill) is not { } scope || !scope.Owners.Contains(version.Owner))
+                return LoginVaultStatus.StaleRevision;
+            var status = vault.RecordFill(version, scope.Origin, Seconds(app.Clock.Now));
+            if (status == LoginVaultStatus.Success) lastFilled = (context.PageId, version.Id);
+            return status;
         }
     }
 
@@ -387,6 +437,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
         lock (app.Gate) {
             DismissFill();
             rememberedUsername = null;
+            lastFilled = null;
             ClearSubmission();
         }
     }
@@ -396,6 +447,7 @@ internal sealed partial class LoginPageSession(CrestApp app, LoginVault vault, G
             disposed = true;
             DismissFill();
             rememberedUsername = null;
+            lastFilled = null;
             ClearSubmission();
         }
     }

@@ -6,7 +6,7 @@ import {
     FindInPage,
     type PageLiveState,
 } from "@crest/contracts";
-import { CoreFailure, CoreRejection, type CrestCore } from "@crest/core-client";
+import { CoreRejection, type CrestCore, ShellRequestNotSent } from "@crest/core-client";
 
 // #region Types
 
@@ -34,6 +34,10 @@ export class PageFindSession {
     private generation: number;
     private deadline: ReturnType<typeof setTimeout> | null;
     private queued: Completion | null;
+    private clearing: Promise<void> | null;
+    /** Clear requests whose zero-match presentation has not reached this window. */
+    private pendingClearReports = 0;
+    private needsClear: boolean;
     private describing: boolean;
     private lastQuery: string;
 
@@ -70,6 +74,8 @@ export class PageFindSession {
         this.generation = 0;
         this.deadline = null;
         this.queued = null;
+        this.clearing = null;
+        this.needsClear = false;
         this.describing = false;
         this.lastQuery = $state("");
         this.presented = $state(false);
@@ -103,8 +109,10 @@ export class PageFindSession {
 
     /** Clears the highlight and invalidates results from before the close. */
     public dismiss(): void {
-        this.reset();
-        void this.request(this.generation, "", false);
+        // A page moved here can still show a search from its previous window.
+        this.needsClear ||= this.presented;
+        this.closeBar();
+        if (this.needsClear) this.clear();
     }
 
     /** Starts typing or stepping locally, and asks the engine to search. */
@@ -114,21 +122,52 @@ export class PageFindSession {
         this.query = query;
         if (query.length) this.lastQuery = query;
         this.reading = { status: query.length ? FindBarStatus.searching : FindBarStatus.idle, count: null };
-        if (query.length) {
-            this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
+        if (!query.length) {
+            this.clear();
+            return;
         }
-        void this.request(generation, query, backwards);
+        void this.requestSearch(generation, query, backwards);
     }
 
-    private async request(generation: number, query: string, backwards: boolean): Promise<void> {
+    private clear(): void {
+        this.clearing ??= this.clearHighlights();
+    }
+
+    private async clearHighlights(): Promise<void> {
+        let generation: number;
+        do {
+            generation = this.generation;
+            const signal = AbortSignal.timeout(PageFindSession.timeout);
+            this.pendingClearReports++;
+            const accepted = await this.request("", false, signal);
+            if (accepted) this.needsClear = false;
+            if (accepted === false) this.consumeClearReport();
+            // A second dismissal during a failed clear still needs its turn.
+            // A new query will replace the highlights, and a handed-off page belongs to its new window.
+        } while (this.needsClear && this.query.length === 0 && this.generation !== generation);
+        this.clearing = null;
+    }
+
+    private async requestSearch(generation: number, query: string, backwards: boolean): Promise<void> {
+        // Order the commands and drop searches retired while waiting. Native
+        // result presentations travel separately from command replies.
+        if (this.clearing) await this.clearing;
+        if (generation !== this.generation) return;
+        this.needsClear = true;
+        this.deadline = setTimeout(() => this.unavailable(generation), PageFindSession.timeout);
+        if (!(await this.request(query, backwards, AbortSignal.timeout(PageFindSession.timeout))))
+            this.unavailable(generation);
+    }
+
+    private async request(query: string, backwards: boolean, signal: AbortSignal): Promise<boolean | null> {
         try {
-            const started = await this.core.request(
+            return await this.core.request(
                 FindInPage({ pageId: this.pageId, query, backwards, caseSensitive: false }),
+                signal,
             );
-            if (!started && query.length) this.unavailable(generation);
         } catch (error) {
-            if (!(error instanceof CoreFailure || error instanceof CoreRejection)) throw error;
-            if (query.length) this.unavailable(generation);
+            // Only a request handed to the browser can still produce a late result.
+            return error instanceof ShellRequestNotSent ? false : null;
         }
     }
 
@@ -138,9 +177,21 @@ export class PageFindSession {
 
     /** Describes the final report for the current search, one question per page at a time. */
     public finished(report: FindFinished): void {
-        if (this.reading.status !== FindBarStatus.searching) return;
+        // Chromium sends one zero for each clear, in engine report order. Its
+        // reply can time out while that zero is still on the way to this window.
+        if (report.matches === 0 && this.consumeClearReport()) return;
+        if (this.clearing || this.reading.status !== FindBarStatus.searching) return;
+        // A result with matches belongs to a search. Earlier clears whose
+        // reports were lost can no longer contribute a result on this stream.
+        this.pendingClearReports = 0;
         this.queued = { generation: this.generation, report };
         void this.describe();
+    }
+
+    private consumeClearReport(): boolean {
+        if (this.pendingClearReports === 0) return false;
+        this.pendingClearReports--;
+        return true;
     }
 
     private async describe(): Promise<void> {
@@ -181,11 +232,17 @@ export class PageFindSession {
             live.url !== this.document || (live.pendingUrl !== null && live.pendingUrl !== this.pendingDocument);
         this.document = live.url;
         this.pendingDocument = live.pendingUrl;
-        if (navigated) this.reset();
+        if (navigated) this.dismiss();
     }
 
-    /** Drops the active reading when the page navigates or leaves this window. */
+    /** Drops local state when the page leaves this window. */
     public reset(): void {
+        this.needsClear = false;
+        this.pendingClearReports = 0;
+        this.closeBar();
+    }
+
+    private closeBar(): void {
         this.invalidate();
         this.presented = false;
         this.query = "";

@@ -9,6 +9,9 @@ import Foundation
 struct BrowserSidebarDrop {
     let landing: SidebarLandingPlace
     var destination: SpaceModel? = nil
+    /// The other Space whose list the lift lands in, which the window lays out
+    /// beside the lift's own and never follows it to.
+    var receivingSpace: SpaceModel? = nil
     /// Whether the lift leaves the Space it was lifted in, so a selection it
     /// carried is let go rather than kept selected where it landed.
     var leavesSpace = false
@@ -18,11 +21,12 @@ struct BrowserSidebarDrop {
 struct BrowserSidebarReorderTarget: Equatable, Sendable {
     // MARK: - Types
 
-    /// An insertion into an ordered section.
+    /// An insertion into an ordered section of `space`'s sidebar.
     struct Insertion: Equatable, Sendable {
         let section: BrowserSidebarReorderSection
         let beforeID: BrowserSidebarReorderItemID?
         let index: Int
+        let space: BrowserSpaceRuntimeAssignment
     }
 
     /// An insertion into the split-view cards shown for a Space.
@@ -39,7 +43,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
 
         private enum Identity: Equatable, Sendable {
             case insert(Insertion)
-            case intoFolder(UUID)
+            case intoFolder(UUID, BrowserSpaceRuntimeAssignment)
             case createCurrentFolder(UUID)
             case space(BrowserSpaceRuntimeAssignment)
             case splitInsert(SplitInsertion)
@@ -67,27 +71,35 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
 
         // MARK: - Actions - Factories
 
-        /// Insert into an ordered section before `beforeID` (`nil` appends).
-        /// `index` is the resolved slot, used to displace neighbours.
+        /// Insert into an ordered section of `space`'s sidebar before
+        /// `beforeID` (`nil` appends). `index` is the resolved slot, used to
+        /// displace neighbours. A section of another Space than the lift's
+        /// moves the lift there, and the window stays where it is.
         static func insert(
             section: BrowserSidebarReorderSection,
             beforeID: BrowserSidebarReorderItemID?,
-            index: Int
+            index: Int,
+            space: BrowserSpaceRuntimeAssignment
         ) -> Self {
-            let insertion = Insertion(section: section, beforeID: beforeID, index: index)
+            let insertion = Insertion(section: section, beforeID: beforeID, index: index, space: space)
             return Self(
                 identity: .insert(insertion),
                 insertion: insertion,
                 splitInsertion: nil,
                 landingZone: nil,
                 resolveVerdict: { plan, targets in
-                    plan.verdict(onList: section.list(in: targets))
+                    plan.verdict(onList: section.list(in: targets, spaceID: space.spaceID))
                 },
-                resolveDrop: { _, space, _ in
-                    let (placement, folderID) = section.list(in: space)
+                resolveDrop: { _, lifted, browser in
+                    guard let receiving = receivingSpace(space, liftedIn: lifted, of: browser) else { return nil }
+                    let (placement, folderID) = section.list(in: receiving)
+                    let crosses = receiving.id != lifted.id
                     return BrowserSidebarDrop(
                         landing: .sidebarListGap(
-                            SidebarListGap(section: placement, folderID: folderID, beforeRowID: beforeID?.rowID))
+                            SidebarListGap(
+                                section: placement, folderID: folderID, beforeRowID: beforeID?.rowID,
+                                spaceID: crosses ? receiving.id : nil)),
+                        receivingSpace: crosses ? receiving : nil, leavesSpace: crosses
                     )
                 },
                 resolvePreviewShape: { _ in section.restingPreviewShape },
@@ -100,21 +112,27 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
             )
         }
 
-        /// Land inside a collapsed folder.
-        static func intoFolder(_ folderID: UUID) -> Self {
+        /// Land inside a collapsed folder of `space`'s sidebar.
+        static func intoFolder(_ folderID: UUID, space: BrowserSpaceRuntimeAssignment) -> Self {
             Self(
-                identity: .intoFolder(folderID),
+                identity: .intoFolder(folderID, space),
                 insertion: nil,
                 splitInsertion: nil,
                 landingZone: .folder(folderID),
                 resolveVerdict: { plan, targets in
-                    plan.verdict(onList: targets.lists.first { $0.folderID == folderID })
+                    plan.verdict(onList: targets.lists.first { $0.spaceID == space.spaceID && $0.folderID == folderID })
                 },
-                resolveDrop: { _, space, _ in
-                    guard let folder = space.folders.model(folderID) else { return nil }
+                resolveDrop: { _, lifted, browser in
+                    guard let receiving = receivingSpace(space, liftedIn: lifted, of: browser),
+                        let folder = receiving.folders.model(folderID)
+                    else { return nil }
+                    let crosses = receiving.id != lifted.id
                     return BrowserSidebarDrop(
                         landing: .sidebarListGap(
-                            SidebarListGap(section: folder.location, folderID: folderID, beforeRowID: nil))
+                            SidebarListGap(
+                                section: folder.location, folderID: folderID, beforeRowID: nil,
+                                spaceID: crosses ? receiving.id : nil)),
+                        receivingSpace: crosses ? receiving : nil, leavesSpace: crosses
                     )
                 },
                 resolvePreviewShape: { _ in .row },
@@ -199,6 +217,19 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolvePreviewShape: { _ in .webpageCard },
                 resolveLandingFrame: { _, _, _ in nil }
             )
+        }
+
+        /// The Space `assignment` names, the lift's own or another the
+        /// window lays out beside it, while it keeps that profile.
+        @MainActor
+        private static func receivingSpace(
+            _ assignment: BrowserSpaceRuntimeAssignment, liftedIn lifted: SpaceModel, of browser: BrowserStore
+        ) -> SpaceModel? {
+            if assignment.spaceID == lifted.id { return lifted }
+            guard let space = browser.spaceModel(matching: assignment), browser.presentsSpace(space.id) else {
+                return nil
+            }
+            return space
         }
 
         // MARK: - Actions - Verdicts

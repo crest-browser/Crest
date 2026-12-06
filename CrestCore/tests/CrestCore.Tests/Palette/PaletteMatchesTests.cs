@@ -95,6 +95,31 @@ public sealed partial class BrowserContractsTests {
         }).Field);
     }
 
+    [Fact]
+    public void EnteringASearchProviderOffersItsHomeUntilTypingAQuery() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var tab = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "g")).Tab.WithoutCompletion);
+        Assert.Equal(BuiltInSearchProvider.Google, tab.Provider.BuiltIn);
+        var entered = Matching(origin, tab.Text) with { Narrowing = new PaletteProviderFilter(tab.Provider.Name) };
+
+        var home = device.Query(entered);
+        var move = Assert.IsType<PaletteCommitMove>(Assert.Single(Ranked(home)).Primary.Move);
+        Assert.Equal("https://www.google.com/", Assert.IsType<PaletteAddressTarget>(move.Commit.Target).Address);
+        Assert.Null(home.SuggestionAddress);
+        device.Send(move.Commit);
+        Assert.Equal("https://www.google.com/", device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
+
+        var typed = device.Query(entered with {
+            Origin = origin with { TabId = device.Tab(window, space) },
+            Text = "fresh coffee"
+        });
+        var search = Assert.IsType<PaletteCommitMove>(Ranked(typed)[0].Primary.Move);
+        Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
+    }
+
     /// Local aliases may rename and find entries, but cannot offer an unavailable command.
     [Fact]
     public void LocalizedPaletteAliasesUseTheOfferedCatalog() {
@@ -245,6 +270,72 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(shown, device.Tab(window, space));
         var history = device.Query(Matching(origin, "parl") with { AllowsCompletion = false });
         Assert.DoesNotContain(Ranked(history), row => row.Row.Reason == PaletteReason.Learned);
+    }
+
+    [Fact]
+    public void NewTabPaletteCanOpenAnAddressWhileAnotherWindowHostsTheSourcePage() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var host = device.Open(space, (space, shown));
+        var page = device.ShowPage(host, space, shown, PageSnapshot.Blank);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, page, PaletteSurface.NewTab);
+        var question = Matching(origin, "destination.example");
+
+        var result = Ranked(device.Query(question))[0];
+        var move = Assert.IsType<PaletteCommitMove>(result.Primary.Move);
+        device.Send(move.Commit);
+
+        Assert.Equal(shown, device.Tab(host, space));
+        var opened = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(tab => tab.Id == device.Tab(window, space));
+        Assert.Equal("https://destination.example", opened.Url);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
+    }
+
+    [Fact]
+    public void LocationPaletteNavigatesTheSelectedTabAfterItsPageChanges() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var original = device.ShowPage(window, space, shown, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
+        var row = Ranked(device.Query(Matching(origin, "destination.example")))[0];
+        var move = Assert.IsType<PaletteCommitMove>(row.Primary.Move);
+
+        device.Send(new ReleasePage(original, KeepsState: false));
+        var host = device.Open(space, (space, shown));
+        var replacement = device.ShowPage(host, space, shown, PageSnapshot.Blank);
+        device.Send(move.Commit);
+
+        Assert.Equal(new LoadPage(replacement, "https://destination.example"), binding.Commands[^1]);
+        Assert.Equal(shown, device.Tab(window, space));
+        Assert.Single(device.Authority.Current.ViewedSpace(space)!.Tabs);
+    }
+
+    /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does.
+    [Fact]
+    public void StartPagePaletteLoadsInThePageKeptBehindItsStartPage() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, window, space, start, OutsideSplits: true));
+        var blank = device.ShowPage(window, space, start, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, start, null, PaletteSurface.Embedded);
+        var row = Ranked(device.Query(Matching(origin, "destination.example")))[0];
+        var move = Assert.IsType<PaletteCommitMove>(row.Primary.Move);
+
+        device.Send(move.Commit);
+
+        Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
+        Assert.Equal(start, device.Tab(window, space));
     }
 
     /// History and its learned picks disappear together when the displayed row is forgotten.

@@ -49,7 +49,6 @@ final class BrowserMacApplication {
     /// Follows the system's memory pressure for every window's pages; nil in
     /// an isolated launch, which leaves its pages alone.
     let memoryPressure: BrowserMemoryPressureMonitor?
-    let systemNowPlaying: BrowserSystemNowPlayingCoordinator?
     let startupBehavior: StartupBehavior
     /// The window that opens on `startupBehavior`: the frontmost of the
     /// windows the launch opened, or none when setup handed the launch the
@@ -177,12 +176,9 @@ final class BrowserMacApplication {
         // An isolated launch keeps its engine session state behind the same
         // boundary as Crest's browser-session and sync owners.
         let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
+        // The engines publish to macOS Now Playing and handle its commands.
+        // Crest observes their sessions for its own media controls.
         let mediaSessions = BrowserMediaSessionStore()
-        let systemNowPlaying =
-            presentsInstalledApplicationUI
-            ? BrowserSystemNowPlayingCoordinator(store: mediaSessions)
-            : nil
-        systemNowPlaying?.start()
         let isolatedSoftwareUpdateFeed =
             launchEnvironment.isolatedSoftwareUpdateFeedURL
         let updatePreferences =
@@ -330,7 +326,6 @@ final class BrowserMacApplication {
             }
             return await downloadDialogs.approveDownload(asked, spaceName: spaceName, dismissal: dismissal)
         }
-        self.systemNowPlaying = systemNowPlaying
         self.startupBehavior = startupBehavior
         self.launchEnvironment = launchEnvironment.coreEnvironment
         memoryPressure =
@@ -356,7 +351,7 @@ final class BrowserMacApplication {
     ) -> BrowserSettingsTabContent {
         BrowserSettingsTabContent { [self] runtime in
             BrowserSettingsView(
-                browser: browser.profileSettingsBrowser, pages: pages, cloudSync: cloudSync,
+                browser: browser.profileSettingsBrowser, window: browser, pages: pages, cloudSync: cloudSync,
                 spaceAccess: spaceAccess, dataDeleter: pagePoolRegistry, shortcuts: shortcuts,
                 spaceSettingsPresentation: presentation ?? spaceSettingsPresentation,
                 usesLiveSidebar: !browser.isTemporaryWorkspace,

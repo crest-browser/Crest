@@ -50,6 +50,9 @@ internal sealed class PageRules {
     /// Whether the developer toolbar offers full-page image capture.
     internal bool SupportsFullPageCapture { get; }
 
+    /// Whether the platform can capture the navigation failure view it draws over the page.
+    internal bool SupportsFailureCapture { get; }
+
     #endregion
 
     #region Constructors
@@ -66,7 +69,8 @@ internal sealed class PageRules {
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
         bool opensInspectorNetworkPanel,
-        bool supportsFullPageCapture) {
+        bool supportsFullPageCapture,
+        bool supportsFailureCapture) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
@@ -78,6 +82,7 @@ internal sealed class PageRules {
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
         SupportsFullPageCapture = supportsFullPageCapture;
+        SupportsFailureCapture = supportsFailureCapture;
     }
 
     #endregion

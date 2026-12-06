@@ -10,13 +10,16 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/cancelable_task_tracker.h"
 #include "base/values.h"
 #include "chrome/browser/ui/crest/crest_core_library.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_observer.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/web_ui_message_handler.h"
 #include "content/public/browser/webui_config.h"
@@ -159,7 +162,8 @@ class CrestDesktopUI : public content::WebUIController {
 // shows the session's folder ("showSavedFiles").
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
-                      public content::RenderWidgetHostObserver {
+                      public content::RenderWidgetHostObserver,
+                      public content::WebContentsObserver {
  public:
   DesktopBridge();
   DesktopBridge(const DesktopBridge&) = delete;
@@ -192,6 +196,9 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);
   void RunCommand(const std::string& command);
+  void RunPageZoomStep(const std::string& page, bool zoom_in);
+  void ReplaceEngineAutofillPage(const std::string& page, bool empty);
+  void HistorySwipe(const std::string& page, float progress, bool complete);
   void PageKept(const std::string& command);
   // The window was asked to close, for `reason` (CloseReasonName); `stack`
   // is the windows' identities, front first, and `pages` the pages it shows.
@@ -218,6 +225,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void RegisterMessages() override;
   void OnJavascriptAllowed() override;
   void OnJavascriptDisallowed() override;
+  void PrimaryPageWillBeDeactivated(content::Page&) override;
 
   // content::RenderWidgetHost::InputEventObserver:
   void OnInputEvent(const content::RenderWidgetHost& host,
@@ -249,6 +257,17 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // `description` names, then writes them there whole. Answered later as
   // {"saved", "path"}: the path written, or with nothing saved, null when the
   // person cancelled and the chosen path when the write failed.
+  void BeginPasswordFile(base::Value id, const std::string& space, std::string selection, bool importing);
+  CoreLibrary* CurrentPasswordFile(const engine::Guid& space,
+                                   const engine::Guid& profile,
+                                   bool importing,
+                                   uint64_t* session);
+  void ChoosePasswordFile(const engine::Guid& space, const engine::Guid& profile,
+                          std::string name, std::string selection, bool importing);
+  void CommitPasswordImport(base::Value id, const std::string& review, std::string rows);
+  void ComparePasswordImport(base::Value id, const std::string& review, const std::string& account);
+  void CancelPasswordFile(bool document_closing = false);
+  void EndPasswordFile(const CoreReply& reply);
   void SaveFile(base::Value id,
                 const std::string& suggested,
                 const std::string& description,
@@ -356,6 +375,22 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
   bool password_action_pending_ = false;
+  // The native password panel can finish after its interface has reloaded.
+  base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
+  // Invalidated when the current interface document can no longer receive replies.
+  enum class PasswordFilePhase { kIdle, kWorking, kPicking, kCancellingPicker, kWritingExport };
+  PasswordFilePhase password_file_phase_ = PasswordFilePhase::kIdle;
+  std::optional<base::Value> password_file_request_;
+  std::vector<base::Value> password_file_cancellations_;
+  struct PasswordImport {
+    engine::Guid space;
+    engine::Guid review;
+  };
+  std::optional<PasswordImport> password_import_;
+  base::ScopedClosureRunner password_import_panel_;
+  base::ScopedClosureRunner password_file_verification_;
+  base::CancelableTaskTracker password_file_tasks_;
+  base::WeakPtrFactory<DesktopBridge> password_file_factory_{this};
   base::WeakPtrFactory<DesktopBridge> weak_factory_{this};
 };
 

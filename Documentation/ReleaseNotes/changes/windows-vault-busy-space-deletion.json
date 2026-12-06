@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-vault-busy-space-deletion",
+      "category": "fixed",
+      "message": "Windows keeps a Space in place when its credential vault is temporarily unavailable, so you can retry deleting it.",
+      "platforms": ["windows"]
+    }
+  ]
+}

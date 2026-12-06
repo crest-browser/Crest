@@ -156,10 +156,10 @@ export class CrestCore {
      * rejects as a CoreRejection for the caller to handle; an answer that
      * cannot be read is reported here, as an UnreadableReply naming the query.
      */
-    public async query<Q extends Query>(question: Q): Promise<AnswerOfQuery<Q>> {
+    public async query<Q extends Query>(question: Q, signal?: AbortSignal): Promise<AnswerOfQuery<Q>> {
         const writer = new WireWriter();
         writeQuery(writer, question);
-        const reply = await this.transport.query(writer.toBytes());
+        const reply = await this.transport.query(writer.toBytes(), signal);
         ReplyStatus.from(reply.status).verify(reply, question.$kind);
         return UnreadableReply.read(question.$kind, reply.bytes, (reader) => readQueryAnswer(question, reader));
     }

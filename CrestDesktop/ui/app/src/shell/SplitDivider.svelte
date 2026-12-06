@@ -3,6 +3,7 @@
 
     import type { Timing } from "../animation/MotionTypes";
     import { Presence } from "../animation/Presence";
+    import type { ColumnPlacement } from "./ColumnPlacement.svelte";
     import { RowMotion } from "./RowMotion";
     import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
     import { SplitDividerModel } from "./SplitDividerModel.svelte";
@@ -15,12 +16,16 @@
      * resize each.
      */
     let {
+        entryKey,
+        placement,
         index,
         interactive,
         shows,
         draft,
         transition,
     }: {
+        entryKey: string;
+        placement: ColumnPlacement;
         index: number;
         interactive: boolean;
         shows: boolean;
@@ -46,6 +51,8 @@
 
 <div
     class="split-divider"
+    data-column-entry={entryKey}
+    {@attach (element) => placement.attach(element)}
     in:Presence.transition={{ pose: { opacity: 0 }, timing: transition }}
     out:RowMotion.liftOut={model.leaving()}
 >

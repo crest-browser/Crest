@@ -87,7 +87,12 @@ public sealed partial class Palette {
     /// typed, then the suggestions fetched from the provider, each a search
     /// with it, where it offers them.
     private PaletteAnswer ProviderSearching(SearchProvider entered, PaletteQuery query, PaletteRankingInput question) {
-        if (context.Catalog.Named(entered.Name) is not { } provider || query.IsEmpty) return Answered([]);
+        if (context.Catalog.Named(entered.Name) is not { } provider) return Answered([]);
+        if (query.IsEmpty) {
+            var home = new SearchTemplate(provider.SearchTemplate).Home;
+            return home is null ? Answered([]) : Answered([new(PaletteSection.Intent,
+                [PaletteRow.Of(PaletteRowKind.OpenAddress, provider.Title, home, provider: provider, address: home)])]);
+        }
         var row = PaletteRow.Of(PaletteRowKind.Search, query.Text, provider.Kind.RowTitle(provider.Title), provider: provider,
             address: provider.Search(query.Text));
         List<PaletteGroup> groups = [new(PaletteSection.Intent, [row])];

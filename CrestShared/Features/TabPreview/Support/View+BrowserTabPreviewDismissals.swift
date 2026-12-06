@@ -10,8 +10,13 @@ extension View {
         _ preview: BrowserTabPreviewState, browser: BrowserStore, spaceAccess: BrowserSpaceAccessController,
         pictures: BrowserTabPictures
     ) -> some View {
-        onChange(of: browser.shownSpace?.id) { preview.dismiss() }
-            .onChange(of: browser.shownSpace.map(spaceAccess.isLocked) ?? false) { _, isLocked in
+        let isLocked = browser.shownSpace.map(spaceAccess.isLocked) ?? false
+        return opacity(isLocked ? 0 : 1)
+            .accessibilityHidden(isLocked)
+            .allowsHitTesting(!isLocked)
+            .animation(nil, value: isLocked)
+            .onChange(of: browser.shownSpace?.id) { preview.dismiss() }
+            .onChange(of: isLocked) { _, isLocked in
                 if isLocked { preview.dismiss() }
             }
             .onAppear {

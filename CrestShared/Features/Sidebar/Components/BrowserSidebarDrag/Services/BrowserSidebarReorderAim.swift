@@ -1,11 +1,14 @@
 import CoreGraphics
 import Foundation
 
-/// One lift aimed at the sidebar: the pointer against the lift's projected rows
-/// and the visible drop zones, which together say where it would land.
+/// One lift aimed at the sidebar: the pointer against the projected rows and
+/// the visible drop zones of the Space whose column it is over, its own or
+/// another laid out beside it, which together say where it would land.
 @MainActor
 struct BrowserSidebarReorderAim {
     let lift: BrowserSidebarReorderState.Lift
+    /// The Space the lift is aimed at, whose `rows` and zones it reads.
+    let space: BrowserSpaceRuntimeAssignment
     let pointer: CGPoint
     let insertionPoint: CGPoint
     let layout: BrowserSidebarReorderLayout
@@ -38,13 +41,14 @@ struct BrowserSidebarReorderAim {
     func insertionTarget(in section: BrowserSidebarReorderSection)
         -> BrowserSidebarReorderTarget?
     {
-        if section == lift.section, let parentID = rows[lift.item.id]?.row.parentItemID,
+        if section == lift.section, space == lift.item.spaceAssignment,
+            let parentID = rows[lift.item.id]?.row.parentItemID,
             let parent = rows[parentID]?.row, layout.frame(for: parent)?.contains(pointer) == true
         {
             return nil
         }
         let ordered = section.rows(
-            from: rows.values.map(\.row).filter { $0.space == lift.item.spaceAssignment && $0.parentItemID == nil }
+            from: rows.values.map(\.row).filter { $0.space == space && $0.parentItemID == nil }
                 .compactMap {
                     row in
                     let frame: CGRect?
@@ -63,12 +67,14 @@ struct BrowserSidebarReorderAim {
         let anchor = BrowserSidebarReorderRow.insertionAnchor(
             index: index, orderedRows: candidates, excluding: lift.item.id)
         return BrowserSidebarReorderTarget(
-            kind: .insert(section: section, beforeID: anchor, index: index))
+            kind: .insert(section: section, beforeID: anchor, index: index, space: space))
     }
 
     /// Horizontal movement admits deeper folder sections; vertical motion stays among siblings.
     private func allowsNesting(in zone: BrowserSidebarReorderZone) -> Bool {
-        guard case .folder = lift.item, let section = zone.target.section else { return true }
+        guard case .folder = lift.item, space == lift.item.spaceAssignment, let section = zone.target.section else {
+            return true
+        }
         let startX = layout.sourceFrame.minX + lift.grabOffset.width
         let extraDepth = max(0, Int((pointer.x - startX) / BrowserFolderLayout.contentIndent))
         return folderDepth(of: section) <= folderDepth(of: lift.section) + extraDepth

@@ -22,6 +22,7 @@ import {
     OpenPrivateWindowWorkspace,
     OpenWindow,
     OpenWorkspace,
+    PageSpellingAtLaunch,
     RestoreSearchCatalog,
     ShowStartPage,
     SiteContentBlockingChanged,
@@ -322,6 +323,7 @@ export class BrowserBoot {
               : (development?.open(core) ?? this.openWorkspace(core, workspaceKind)));
         const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
+        if (shell) await shell.configurePageSpelling(await core.query(PageSpellingAtLaunch()));
         const installedBuild =
             shell && (launches || role.isInWindowStack) ? await shell.updateSettings().catch(() => null) : null;
         // Only a session this launch had to create meets first-run Setup: Windows
@@ -403,6 +405,7 @@ export class BrowserBoot {
                     restoresTabs: saved,
                 }),
             );
+            if (saved) await shell.browserReady();
             const comparison =
                 !shell &&
                 (import.meta.env.DEV || this.isComparisonBuild) &&
@@ -530,7 +533,10 @@ export class BrowserBoot {
                 restoresTabs: true,
             }),
         );
-        if (session.shell) await BrowserBoot.reopenLaunchWindows(session.shell, held.plan);
+        if (session.shell) {
+            await session.shell.browserReady();
+            await BrowserBoot.reopenLaunchWindows(session.shell, held.plan);
+        }
         session.setup.current = null;
     }
 

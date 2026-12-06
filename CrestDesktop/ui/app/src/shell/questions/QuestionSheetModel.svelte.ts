@@ -24,7 +24,8 @@ export class QuestionSheetModel {
     // #region Static Variables
 
     /** What can take the focus in a sheet. */
-    private static readonly focusable = "button, input, select, textarea, [tabindex]:not([tabindex='-1'])";
+    private static readonly focusable =
+        "button, input, select, textarea, [tabindex]:not([tabindex='-1']), .sheet-messages";
 
     /** Each sheet's ids, which its title and message are named by. */
     private static shown = 0;
@@ -264,7 +265,10 @@ export class QuestionSheetModel {
         const sheet = this.sheet;
         if (!sheet) return [];
         return [...sheet.querySelectorAll<HTMLElement>(QuestionSheetModel.focusable)].filter(
-            (control) => !control.matches(":disabled") && control.getClientRects().length > 0,
+            (control) =>
+                !control.matches(":disabled") &&
+                control.getClientRects().length > 0 &&
+                (!control.matches(".sheet-messages") || control.scrollHeight > control.clientHeight),
         );
     }
 

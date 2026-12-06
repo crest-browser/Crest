@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-library",
+      "category": "new",
+      "message": "The Library shows a Space’s history, archived tabs and downloads on one timeline, in rows or in a grid that previews each file, opened from the Library button at the top of the sidebar.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "space-manager",
+      "category": "new",
+      "message": "The Space manager is its own place for every Space, laid out as cards across the whole window, opened from the Library, from Settings or with Option-Command-S. The window crossfades into it as the cards slide in, and its options set how fast they slide, or have them in place from the start. Its bar holds New Space and Done. Drag a card by its grabber to put your Spaces in a new order: a Space’s Sub-Spaces lie on a card of their own under it and move with it, a Sub-Space stays with its group unless you pull it out, and a Space dropped among a group’s cards joins that group. Drag tabs, pinned tabs and folders to any place on any Space’s card just as you would in the sidebar. Each card’s gear opens the Space’s settings beside it, its trash deletes the Space once you confirm, and Control-clicking its foot offers everything Settings does for the Space. A locked Space’s card stays blurred until you unlock it.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-toggle-beside-window-buttons",
+      "category": "improved",
+      "message": "The sidebar button sits beside the window’s buttons and steps aside when the sidebar is narrow.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "timeline-day-headings",
+      "category": "improved",
+      "message": "History, Archive and Downloads name each day of the past week and set its date beside it.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "space-switch-slides-at-once",
+      "category": "improved",
+      "message": "Choosing a Space in the switcher, with a keyboard shortcut or with a mouse’s side buttons slides to it at once, and choices made in quick succession keep sliding instead of snapping.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "space-switch-colors-follow-slide",
+      "category": "improved",
+      "message": "The window’s colors, the address field and the sidebar’s controls change with a Space switch as it slides, with no flash of light between two dark Spaces.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "space-switch-native-tabs-smooth",
+      "category": "fixed",
+      "message": "Switching to a Space that shows Settings no longer stutters: Settings stays ready while you’re in another Space.",
+      "platforms": ["mac"]
+    }
+  ]
+}

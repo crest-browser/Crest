@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-sidebar-update-card",
+      "category": "fixed",
+      "message": "Software update buttons in the Windows sidebar line up, and the download progress bar spans the card.",
+      "platforms": ["windows"]
+    }
+  ]
+}

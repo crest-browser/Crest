@@ -14,7 +14,6 @@ import {
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
 import { PageExportFormat } from "../PageExportFormat";
-import { PageExports } from "../PageExports";
 import { DeveloperCaptures } from "./DeveloperCaptures";
 import type { DeveloperPageModel } from "./DeveloperPageModel.svelte";
 import { DeveloperPageState } from "./DeveloperPageState.svelte";
@@ -129,10 +128,11 @@ export class DeveloperTools extends EnginePresentationResponder {
     // #region Actions - Images
 
     public async copyFullPage(pageId: string): Promise<void> {
-        const { core, shell } = this.session;
-        if (!shell?.canCopyImage || !this.shown.get(pageId)?.isCurrent) return;
+        const { shell } = this.session;
+        const page = this.shown.get(pageId);
+        if (!shell?.canCopyImage || !page?.isCurrent) return;
         try {
-            await shell.copyImage(PageExports.shared.export(core, pageId, PageExportFormat.png.exportFormat));
+            await shell.copyImage(page.fullPageImage());
             WindowNotices.shared.post({ message: "Full Page Capture Copied", symbol: "camera" });
         } catch {
             WindowNotices.shared.postFailure("Couldn’t Capture Full Page");
@@ -143,11 +143,12 @@ export class DeveloperTools extends EnginePresentationResponder {
         const { core, shell } = this.session;
         const { pageId, width } = action;
         const page = core.state.pages.get(pageId);
-        if (!shell || !page || !this.shown.get(pageId)?.isCurrent) return;
+        const shown = this.shown.get(pageId);
+        if (!shell || !page || !shown?.isCurrent) return;
         const format = PageExportFormat.png;
         const name = format.suggestedName(page.live);
         try {
-            const pageImage = await PageExports.shared.export(core, pageId, format.exportFormat, width);
+            const pageImage = await shown.fullPageImage(width);
             const portrait = await PortraitCapture.frame(pageImage, width);
             if (!this.shown.get(pageId)?.isCurrent) return;
             const saved = await shell.saveFile(name, format.description, format.pathExtension, portrait);

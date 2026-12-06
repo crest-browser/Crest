@@ -69,10 +69,42 @@ internal sealed partial class Device {
                 .FirstOrDefault(candidate => candidate.Id == tabId)
             : null;
         bool focuses = preferences.FocusesNewTabs || page is { TabId: null, Transient.OpensNewTabsInFront: true };
-        return new(LinkNavigationDecision.For(question.Url, gesture.UserActivated, gesture.TopLevel, peek, newTab,
+        var decision = LinkNavigationDecision.For(question.Url, gesture.UserActivated, gesture.TopLevel, peek, newTab,
             gesture.Modifiers.HasFlag(ShortcutModifiers.Shift), focuses, hasContext: tab is not null, tab?.Placement,
-            tab?.SavedAddress, preferences.OpensPeekAutomatically));
+            tab?.SavedAddress, preferences.OpensPeekAutomatically);
+        // Only Chromium's click handling verifies input for a cross-Space navigation.
+        if (question.VerifiedLinkClick && decision != LinkNavigationDecision.PeekModifier && gesture.UserActivated && gesture.TopLevel
+            && question.Url is { } url && page is not null && page.Engine.Kind == EngineKind.Chromium
+            && InternalLinkDestination(page, url) is { } destination)
+            return new(decision == LinkNavigationDecision.BackgroundTab
+                ? LinkNavigationDecision.RouteToBackgroundSpace : LinkNavigationDecision.RouteToSpace,
+                new InternalLinkRoute(page.WindowId, page.SpaceId, destination));
+        return new(decision);
     }
+
+    /// Where a click in a window's live Space routes, if an opted-in rule applies.
+    internal Guid? InternalLinkDestination(Page page, string url) =>
+        page.Phase.HoldsEnginePage && Showing(page.WindowId, null) is { } source && source.WorkspaceId == page.WorkspaceId
+        && source.SpaceId == page.SpaceId
+        && Attached(page.WorkspaceId) is { } workspace ? InternalLinkDestination(workspace, page.SpaceId, url) : null;
+
+    /// Matches routes within the source's workspace. An internal route cannot open or unlock another workspace.
+    internal Guid? InternalLinkDestination(NativeSessionAuthority workspace, Guid sourceSpaceId, string url) {
+        if (workspace.Kind != WorkspaceKind.Persistent) return null;
+        var session = workspace.Current;
+        bool IsAvailable(Guid id) => Available(session, id) is { } space && !workspace.IsLocked(space);
+        if (!IsAvailable(sourceSpaceId)) return null;
+        LinkPreferences preferences;
+        lock (gate) preferences = links;
+        var destination = preferences.RouteInternal(url, id => Available(session, id) is { } space && !workspace.IsLocked(space)
+            && (id == sourceSpaceId || space.Tabs.Count < BrowserTabCollection.MaximumTabs));
+        return destination != sourceSpaceId ? destination : null;
+    }
+
+    /// Opens an internal route as a fresh navigation in the destination Space's browsing profile.
+    internal static void OpenRoutedLink(CrestApp app, ChangeFeed changes, Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId,
+        string url, bool foreground) => new OpenTab(workspaceId, windowId, spaceId, tabId, new TabContent(url, View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: foreground, PlacesAsNewTab: true).Commit(app, changes);
 
     #endregion
 }

@@ -54,7 +54,7 @@ struct BrowserWindowAddressBar: View {
         .padding(.trailing, insets.trailing + Self.horizontalPadding)
         .frame(maxWidth: .infinity)
         .frame(height: BrowserPageBarMetrics.topSectionHeight)
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpacePagerColorScheme(spaces: model.browser.availableSpaces, shown: space))
         .modifier(SpaceForegroundBlend(spaces: model.browser.availableSpaces, selectedSpaceID: space.id))
         .blur(radius: isLocked ? BrowserSidebarMetrics.lockedSpaceBlurRadius : 0)
         .redacted(reason: isLocked ? .placeholder : [])

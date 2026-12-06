@@ -164,7 +164,28 @@
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #endif
  #include "chrome/browser/app_mode/app_mode_utils.h"
-@@ -1532,7 +1532,7 @@
+@@ -818,7 +818,10 @@
+   // kNotificationLaunchId switch is used, always use `profile` which contains
+   // the profile id extracted from the notification launch id.
+   bool was_windows_notification_launch = false;
++  bool crest_owns_restore = false;
+ #if BUILDFLAG(IS_WIN)
++  // Crest restores its own windows and Spaces from one bootstrap profile.
++  crest_owns_restore = crest::IsEnabled();
+   was_windows_notification_launch =
+       command_line.HasSwitch(switches::kNotificationLaunchId);
+ #endif  // BUILDFLAG(IS_WIN)
+@@ -851,7 +854,8 @@
+   //   `profile` is the last used incognito profile. Restoring it will create a
+   //   browser window for the corresponding original profile.
+   // - All of the last opened profiles fail to initialize.
+-  if (last_opened_profiles.empty() || was_windows_notification_launch) {
++  if (last_opened_profiles.empty() || was_windows_notification_launch ||
++      crest_owns_restore) {
+     if (CanOpenProfileOnStartup(profile_info)) {
+       Profile* profile_to_open = profile->IsGuestSession()
+                                      ? profile->GetPrimaryOTRProfile(
+@@ -1532,7 +1536,7 @@
    } else  // NOLINT
  #endif
    {
@@ -173,7 +194,7 @@
      // Crest's shell decides which window a launch brings forward. The last
      // used profile's Browser has no window, so activating it would raise the
      // Crest window standing in for it, over the one the launch opened.
-@@ -1678,7 +1678,7 @@
+@@ -1678,7 +1682,7 @@
      bool ignore_profile_picker) {
    ProfileManager* profile_manager = g_browser_process->profile_manager();
    const base::FilePath& user_data_dir = profile_manager->user_data_dir();
@@ -362,15 +383,31 @@
    if (delegate->ShouldDropCurrentRequestIfCannotShowQuietly() &&
 --- a/chrome/browser/profiles/profile.cc
 +++ b/chrome/browser/profiles/profile.cc
-@@ -121,7 +121,7 @@
+@@ -50,3 +50,7 @@
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "ash/constants/ash_features.h"
+ #include "ash/constants/ash_pref_names.h"
+@@ -121,11 +125,11 @@
      : profile_id_(profile_id) {}
  
  bool Profile::OTRProfileID::AllowsBrowserWindows() const {
 -#if BUILDFLAG(IS_MAC)
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-   // Crest private workspaces retain independent OTR contexts under the source
-   // Space's profile instead of sharing Chromium's primary incognito context.
-   if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") &&
+-  // Crest private workspaces retain independent OTR contexts under the source
+-  // Space's profile instead of sharing Chromium's primary incognito context.
+-  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") &&
+-      base::StartsWith(profile_id_, "Crest::Private::", base::CompareCase::SENSITIVE)) {
++  // Crest gives each private workspace its own off-the-record profile.
++  if (crest::IsEnabled() &&
++      base::StartsWith(profile_id_, "Crest::Private::",
++                       base::CompareCase::SENSITIVE)) {
+     return true;
+   }
+ #endif
 --- a/chrome/browser/ui/unload_controller.cc
 +++ b/chrome/browser/ui/unload_controller.cc
 @@ -4,7 +4,7 @@

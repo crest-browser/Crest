@@ -17,8 +17,7 @@ struct BrowserUtilityListRow: View {
                 } label: {
                     BrowserUtilityListRowLabel(
                         title: archived.tab.shownTitle,
-                        subtitle: archiveSubtitle(archived),
-                        subtitleStyle: CrestStatusTone(archived.reason.tone).map { AnyShapeStyle($0.color) }
+                        subtitle: archiveSubtitle(archived)
                     ) {
                         TabFaviconView(
                             subject: BrowserTabFaviconSubject(
@@ -44,7 +43,10 @@ struct BrowserUtilityListRow: View {
                         title: entry.title,
                         subtitle: historySubtitle(entry)
                     ) {
-                        Image(systemName: "globe")
+                        TabFaviconView(
+                            subject: BrowserTabFaviconSubject(visit: entry),
+                            profileID: assignment.profileID
+                        )
                     } trailing: {
                         Image(systemName: "arrow.up.forward")
                             .foregroundStyle(.tertiary)
@@ -65,12 +67,15 @@ struct BrowserUtilityListRow: View {
             }
         }
         .crestHoverSurface(
-            cornerRadius: CrestRadius.compact
+            cornerRadius: BrowserSidebarMetrics.layerCornerRadius()
         )
     }
 
+    /// Why the tab was archived, in the row's own ink so it reads on every
+    /// Space's colors, after a mark in the reason's tone.
     private func archiveSubtitle(_ archived: ArchivedTabState) -> Text {
-        let icon = Image(systemName: archived.reason.symbol)
+        let mark = Image(systemName: archived.reason.symbol)
+        let icon = CrestStatusTone(archived.reason.tone).map { Text(mark).foregroundStyle($0.color) } ?? Text(mark)
         let status = Text(archived.reason.title)
         if let host = archived.tab.url.flatMap(URL.init(string:))?.host() {
             return Text("\(icon) \(status) · \(host)")
@@ -80,11 +85,15 @@ struct BrowserUtilityListRow: View {
 
     private func historySubtitle(_ entry: HistoryEntryState) -> Text {
         let host = URL(string: entry.url)?.host() ?? entry.url
-        guard entry.visitCount > 1 else { return Text(host) }
+        guard entry.visitCount > 1 else { return Text(verbatim: host) }
+        // A resolved string, so a host such as www.example.com reads as text
+        // rather than a link the way a Markdown resource would draw it.
         return Text(
-            BrowserUtilityPresentation.historyVisits(
-                host: host,
-                count: entry.visitCount
+            String(
+                localized: BrowserUtilityPresentation.historyVisits(
+                    host: host,
+                    count: entry.visitCount
+                )
             )
         )
     }
@@ -108,7 +117,9 @@ private struct BrowserUtilityDownloadRow: View {
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
-                .browserDownloadFileDrag(download)
+                .browserDownloadFilePickUp(download, style: .row) {
+                    perform(.open(download.id, primaryDestination))
+                }
                 .accessibilityLabel(Text(primaryDestination.title))
                 .accessibilityValue(Text(verbatim: accessibilitySummary))
             } else {
@@ -131,7 +142,9 @@ private struct BrowserUtilityDownloadRow: View {
     }
 
     private var label: some View {
-        BrowserDownloadRowLabel(download: download)
+        BrowserDownloadRowLabel(
+            download: download,
+            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture())
     }
 
     private var primaryDestination: BrowserUtilityDownloadDestination? {
@@ -197,18 +210,18 @@ private struct BrowserUtilityDownloadRow: View {
 
 }
 
-private struct BrowserDownloadRowLabel: View {
+/// A download's row as the Library lists it: the file's picture, its name,
+/// and where its transfer stands.
+struct BrowserDownloadRowLabel<Picture: View>: View {
     let download: DownloadState
+    let picture: Picture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var availableWidth: CGFloat = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            BrowserDownloadStatusIcon(item: download)
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 28, height: 28)
+        HStack(alignment: .center, spacing: BrowserUtilityListMetrics.iconSpacing) {
+            picture
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -221,7 +234,8 @@ private struct BrowserDownloadRowLabel: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, CrestSpacing.extraSmall)
+        .padding(.leading, BrowserUtilityListMetrics.contentInset)
+        .padding(.trailing, CrestSpacing.extraSmall)
         .padding(.vertical, CrestSpacing.small)
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { proxy in

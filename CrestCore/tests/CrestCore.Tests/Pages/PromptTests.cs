@@ -39,30 +39,41 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new SettlePermission(second, Grants: false, Remembers: true), binding.Commands[^1]);
     }
 
-    [Fact]
-    public void ACredentialPassesToTheEngineAndIsNeverKeptPublishedOrSaved() {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACredentialPassesToTheEngineAndIsNeverKeptPublishedOrSaved(bool opensNativeVault) {
         const string secret = "correct-horse-7f3a9c";
         using var directory = new StorageDirectory();
         var fixture = SavedSession();
         var published = new List<Change>();
         var binding = new RecordingEngine();
-        using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
+        var platform = opensNativeVault ? DevicePlatform.Windows : DevicePlatform.Desktop;
+        var storage = opensNativeVault ? Path.Combine(directory.Path, "Crest") : directory.Path;
+        using (var app = new CrestApp(new AppConfiguration(storage, platform))) {
             published.AddRange(app.Send(Adoption(fixture.Document["session"]!.AsObject())));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
             published.AddRange(opened);
-            var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
+            var engineKind = opensNativeVault ? EngineKind.Chromium : EngineKind.WebKit;
+            var engine = app.RegisterEngine(new EngineRegistration(engineKind, EngineCapability.Required, IsDefault: true),
                 binding.Run);
             var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
             published.AddRange(app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true)));
             published.AddRange(app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window)));
             app.Report(engine, new PageCreated(page));
+            var hosted = opensNativeVault ? app.OpenHostedLogins(window, directory.Path) : default;
+            using var hostedPage = hosted.Page;
+            using var hostedAuthentication = hosted.HttpAuthentication;
             app.Report(engine, new AuthenticationChallenged(prompt, page,
                 new("https://intranet.example/", "intranet.example", 443, "Staff", AuthenticationScheme.Digest, IsProxy: false,
                     PreviousFailures: 1)));
-            published.AddRange(app.Drain());
+            var prompts = app.Drain();
+            Assert.Contains(prompts, change => change is AuthenticationAsked asked && asked.PromptId == prompt);
+            published.AddRange(prompts);
 
             var credential = new AuthenticationCredential("paul", secret);
-            published.AddRange(app.Send(new AnswerAuthentication(prompt, credential)));
+            var answer = new AnswerAuthentication(prompt, credential);
+            published.AddRange(opensNativeVault ? app.Send(new AnswerWindowPrompt(window, answer)) : app.Send(answer));
             Assert.Equal(new SettleAuthentication(prompt, credential), binding.Commands[^1]);
             Assert.DoesNotContain(secret, binding.Commands[^1].ToString());
             published.AddRange(app.Drain());

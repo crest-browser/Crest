@@ -12,7 +12,15 @@
      * `BrowserNavigationFailureView`. Another Space's passing card draws it
      * still.
      */
-    let { subject, passive }: { subject: PageFailureSubject; passive: boolean } = $props();
+    let {
+        subject,
+        passive,
+        element = $bindable(),
+    }: {
+        subject: PageFailureSubject;
+        passive: boolean;
+        element?: HTMLElement;
+    } = $props();
 
     const model = new PageFailureModel({
         get subject() {
@@ -23,6 +31,7 @@
 
 <div
     class="page-failure"
+    bind:this={element}
     data-testid="navigation-failure"
     inert={passive}
     out:Presence.transition|global={model.handoffMotion(passive)}

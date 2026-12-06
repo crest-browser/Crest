@@ -41,6 +41,9 @@ internal sealed class Window {
     /// Whether the window keeps its record in the device store.
     public bool Saved { get; }
     public Guid ShownSpaceId { get; private set; }
+    /// Whether the window lays every Space it can show out over its pages, as
+    /// the Space manager does. Kept in memory only.
+    public bool ShowsSpaceManager { get; private set; }
 
     /// The tab the window shows in each Space it has shown.
     public IEnumerable<ShownTab> ShownTabs => tabs.Select(entry => new ShownTab(entry.Key, entry.Value));
@@ -109,7 +112,7 @@ internal sealed class Window {
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
-            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))]);
+            cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))], ShowsSpaceManager);
     }
 
     /// What the window shows over `session`, as commands judge availability.
@@ -169,7 +172,7 @@ internal sealed class Window {
     /// A copy a command reads while the device keeps editing the window.
     public Window Snapshot() => new(Id, WorkspaceId, Saved, ShownSpaceId, new(tabs), new(shares),
         recent.ToDictionary(entry => entry.Key, entry => new List<Guid>(entry.Value)), [.. unseen], [.. departed],
-        new(openers), [.. unvisited]);
+        new(openers), [.. unvisited]) { ShowsSpaceManager = ShowsSpaceManager };
 
     #endregion
 
@@ -177,6 +180,19 @@ internal sealed class Window {
 
     /// The tab the window shows in a Space, or null when it shows none there.
     public Guid? Tab(Guid spaceId) => tabs.GetValueOrDefault(spaceId);
+
+    /// Whether the window lays out `spaceId`'s sidebar for a person to work
+    /// in over `session`: the Space it shows, or, while it shows the Space
+    /// manager, every Space it can show, side by side.
+    public bool Presents(SessionState session, Guid spaceId) {
+        ArgumentNullException.ThrowIfNull(session);
+        if (spaceId == ShownSpaceId) return true;
+        return ShowsSpaceManager && Showable(session).Any(space => space.Id == spaceId);
+    }
+
+    /// Lays every Space the window can show out over its pages, or takes them
+    /// away, leaving what the window shows as it is.
+    public void PresentSpaceManager(bool shows) => ShowsSpaceManager = shows;
 
     /// The tabs the window showed in `space`, as the items a person switches
     /// between, the shown one first and then the rest most recent first, up to

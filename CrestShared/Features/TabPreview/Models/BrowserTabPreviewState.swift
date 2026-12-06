@@ -147,6 +147,7 @@ final class BrowserTabPreviewState {
     /// A finger held `target`'s row: its card shows at once, in place of any
     /// other, and stays until dismissed.
     func hold(_ target: BrowserTabPreviewTarget) {
+        guard target.canShowContents else { return }
         waiting?.cancel()
         resting = nil
         aimOrigin = nil
@@ -286,6 +287,10 @@ final class BrowserTabPreviewState {
                     awaitingPointerSince = nil
                     wait = delay
                 } else {
+                    guard resting.canShowContents else {
+                        dismiss()
+                        return
+                    }
                     shown = resting
                     return
                 }

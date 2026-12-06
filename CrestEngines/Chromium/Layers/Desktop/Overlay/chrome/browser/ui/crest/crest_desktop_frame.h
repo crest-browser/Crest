@@ -37,6 +37,9 @@ class DesktopClientView;
 class EnginePage;
 enum class WindowKind;
 
+// The backdrop the window asks the system to draw under the interface.
+enum class WindowMaterial { kMica, kAcrylic };
+
 // One Crest window on the platforms whose interface Chromium draws: a widget
 // whose whole client area is Crest's interface, which embeds the window's
 // pages itself. The interface draws the title bar too: the system keeps the
@@ -84,6 +87,9 @@ class DesktopFrame : public views::WidgetDelegate,
   // The size a window of `kind` opens at, and the smallest it may be.
   static gfx::Size SizeFor(WindowKind kind);
   static gfx::Size MinimumSizeFor(WindowKind kind);
+  // Removes obsolete Crest entries once the core has loaded its saved windows.
+  static void PruneBrowserPlacements(Profile* profile,
+                                     const std::vector<std::string>& windows);
 
   const std::string& window() const { return window_; }
   WindowKind kind() const { return kind_; }
@@ -126,6 +132,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const std::vector<std::string>& released_profiles() const { return released_profiles_; }
   // Becomes the saved window `window`, which a launch reopens.
   void Adopt(std::string window);
+  // Begins keeping placement once the core has opened this ordinary window.
+  void RestoreBrowserPlacement();
   views::Widget* widget() const { return widget_.get(); }
   // The view the interface draws in, which its coordinates are relative to.
   views::WebView* web_view() const { return web_view_; }
@@ -149,6 +157,8 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // The maximize button in interface coordinates, empty when hidden.
   void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // Presents a system backdrop where the OS and its settings allow it.
+  void SetWindowMaterial(WindowMaterial material, bool dark);
   // The aggregate of all active downloads, with no percentage when unknown.
   void SetDownloadProgress(bool transferring, std::optional<int> progress);
   // Closes the window now that the interface has told the core.
@@ -169,6 +179,7 @@ class DesktopFrame : public views::WidgetDelegate,
   void OnWidgetClosing(views::Widget* widget) override;
   void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   void OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) override;
+  void OnWidgetShowStateChanged(views::Widget* widget) override;
 
   // A link pull is claimed only for a native press in a page this frame shows.
   void SetLinkPullPreference(bool enabled) { pulls_links_ = enabled; }
@@ -222,6 +233,7 @@ class DesktopFrame : public views::WidgetDelegate,
   // after kCloseTimeout if the interface never answers.
   void CloseRequested(views::Widget::ClosedReason reason);
   void InterceptClose();
+  void SaveBrowserPlacement();
   // Tells the interface when what State() answers changed.
   void ReportState();
   // Loads the interface again, for the window this frame is now, when its
@@ -232,6 +244,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const WindowKind kind_;
   bool launches_;
   bool defers_browser_ = false;
+  bool keeps_placement_ = false;
+  bool was_maximized_ = false;
   const std::string quick_request_;
   std::string borrowed_space_;
   std::string borrowed_profile_;
