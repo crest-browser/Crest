@@ -1,6 +1,24 @@
 import Foundation
 import SwiftUI
 
+// MARK: - Types
+
+/// Whether a Library list waits for the rows of the view it shows, for the
+/// shell to cover it while they are prepared.
+struct BrowserUtilityListLoadingKey: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether the shell covers a Library list while its rows are prepared,
+    /// so the list shows no progress of its own beneath the cover.
+    @Entry var browserUtilityListLoadingIsCovered = false
+}
+
 /// A Space's utility list, as the core answers for it. The core sorts,
 /// filters, searches and heads the list in a background task, so a long
 /// history never holds up the main thread; until the first answer for the
@@ -43,6 +61,7 @@ struct BrowserUtilityListContent: View {
         )
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
+        .preference(key: BrowserUtilityListLoadingKey.self, value: shownRequest == nil)
         .task(id: request) {
             await load(request)
         }

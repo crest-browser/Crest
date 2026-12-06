@@ -11,6 +11,12 @@
       "category": "fixed",
       "message": "On iPad, swiping between Spaces while History, Archive or Downloads is open brings in the next Space's list with it instead of a blank page.",
       "platforms": ["ios"]
+    },
+    {
+      "id": "mobile-library-lists-shimmer-while-loading",
+      "category": "improved",
+      "message": "On iPhone and iPad, a long History, Archive or Downloads list shows a soft shimmer passing down it while it loads, in place of a spinner.",
+      "platforms": ["ios"]
     }
   ]
 }

@@ -18,7 +18,9 @@ struct MobileUtilityList: View {
         if let space {
             BrowserUtilityListContent(
                 surface: surface, space: space, browser: browser, downloads: downloads, searchText: searchText,
-                filter: .everything, actions: actions, favicons: favicons)
+                filter: .everything, actions: actions, favicons: favicons
+            )
+            .modifier(MobileUtilityListLoadingCover())
         } else {
             ContentUnavailableView {
                 Label {

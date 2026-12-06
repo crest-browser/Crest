@@ -24,6 +24,7 @@ struct MobileBrowserSidebarSpaceContent: View {
                     configuration.context.dismissUtilityOnBlankSpace,
                 favicons: configuration.context.browser.core.state.favicons
             )
+            .modifier(MobileUtilityListLoadingCover())
         } else {
             MobileBrowserSpacePage(
                 space: space,
