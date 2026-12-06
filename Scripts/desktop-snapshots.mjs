@@ -2852,7 +2852,8 @@ class SceneCatalog {
             new Scene("picker-sweep-color-keyboard", light, async (page) => {
                 const first = `${color} .color-swatch:first-child`;
                 await page.evaluate(`document.querySelector("${first}").focus()`);
-                await page.press(KeySpec.tab);
+                // The swatches are one radio group: the arrows move between them, Tab leaves it.
+                await page.press(KeySpec.arrowRight);
                 await active(page, `${color} .color-swatch:nth-child(2)`);
             }),
             new Scene("picker-sweep-color-chosen", light, async (page) => {
@@ -6714,11 +6715,19 @@ class SceneCatalog {
             await viewport(page, 900);
             await this.restartInterface(page, []);
         };
-        const active = (page, action) => page.callSnapshot(`(snapshot) => {
-            const current = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
-            if (!current) throw new Error("Expected the fixture page.");
-            return (${action})(snapshot, current.id, current.spaceId, current.tabId);
-        }`);
+        // The tab shows before the core records its page's address, so the page is awaited first.
+        const active = async (page, action) => {
+            await page.waitForCondition(
+                `globalThis.crestSessionSnapshotFixture.pages().some((candidate) => candidate.live.url === ${JSON.stringify(url)})`,
+                10_000,
+                "the fixture page in the core",
+            );
+            return page.callSnapshot(`(snapshot) => {
+                const current = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
+                if (!current) throw new Error("Expected the fixture page.");
+                return (${action})(snapshot, current.id, current.spaceId, current.tabId);
+            }`);
+        };
         const scrollTo = (page, selector) => page.evaluate(
             `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "nearest" })`,
         );
@@ -10902,11 +10911,15 @@ class SceneCatalog {
                     list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) / 2);
                     list.dispatchEvent(new Event("scroll"));
                 })()`);
+                // The list's own scrollbar shows where it stands; the bubble keeps away while it scrolls.
                 await settled(
                     page,
-                    `Boolean(document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-scroll-indicator.shows')) &&
-                        !document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows')`,
-                    "scroll indicator visible mid-list",
+                    `(() => {
+                        const list = document.querySelector('.space-page:not([aria-hidden], .space-board *) .tab-list');
+                        return list.scrollTop > 0 && list.scrollTop + list.clientHeight < list.scrollHeight - 1 &&
+                            !document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows');
+                    })()`,
+                    "bubble hidden while the list scrolls mid-list",
                 );
             }),
 
@@ -10923,9 +10936,8 @@ class SceneCatalog {
                 await delay(750);
                 await settled(
                     page,
-                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-scroll-indicator.shows') &&
-                        !document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows')`,
-                    "scroll affordances hidden at end",
+                    `!document.querySelector('.space-page:not([aria-hidden], .space-board *) .sidebar-more-tabs.shows')`,
+                    "Show more tabs bubble hidden at end",
                 );
             }),
 
@@ -11083,7 +11095,7 @@ class SceneCatalog {
                     ${JSON.stringify(tabId(1))}, "https://alpha.crest.test/next")`);
                 await settled(
                     page,
-                    `Boolean(document.querySelector(".address-field.loading"))`,
+                    `Boolean(document.querySelector('.address-field .address-summary[aria-busy="true"]'))`,
                     "page card loading state",
                 );
             }),
@@ -11185,11 +11197,6 @@ class SceneCatalog {
                     5000,
                     "window focused and motion enabled",
                 );
-                await page.evaluate(`(() => {
-                    window.__c2OrigPerfNow = performance.now.bind(performance);
-                    window.__c2FrozenNow = window.__c2OrigPerfNow();
-                    performance.now = () => window.__c2FrozenNow;
-                })()`);
                 await page.evaluate(`(async () => {
                     const session = globalThis.crestSessionSnapshotFixture;
                     const win = session.window();
@@ -11205,17 +11212,12 @@ class SceneCatalog {
                     return true;
                 })()`);
                 await page.waitForSelector(".flying-file", 5000);
-                // Complete the 140 ms appearance tween, let the flying tween start on the next microtask/frame,
-                // then freeze at 100 ms delay + 390 ms (50% progress along the arc).
-                await page.evaluate(`(async () => {
-                    const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
-                    await raf();
-                    window.__c2FrozenNow += 150;
-                    await raf();
-                    await raf();
-                    window.__c2FrozenNow += 490;
-                    await raf();
-                    await raf();
+                // Hold the flight halfway along its arc: the 140 ms appearance, the 100 ms delay, then 390 of its 780 ms.
+                await page.evaluate(`(() => {
+                    for (const animation of document.querySelector(".flying-file").getAnimations()) {
+                        animation.pause();
+                        animation.currentTime = 630;
+                    }
                 })()`);
                 await page.waitUntilIdle();
             }),
@@ -11258,11 +11260,7 @@ class SceneCatalog {
 
             new Scene("c2-window-controls-hover-light", ColorScheme.light, async (page) => {
                 await page.evaluate(`(() => {
-                    if (window.__c2OrigPerfNow) {
-                        performance.now = window.__c2OrigPerfNow;
-                        delete window.__c2OrigPerfNow;
-                        delete window.__c2FrozenNow;
-                    }
+                    for (const animation of document.querySelector(".flying-file")?.getAnimations() ?? []) animation.finish();
                 })()`);
                 await switchScheme(page, ColorScheme.light);
                 await settled(page, `!document.querySelector(".flying-file")`, "download flight landed");
@@ -12181,10 +12179,6 @@ class SceneCatalog {
         const paletteInput = '[role="dialog"][aria-label="Command Palette"] input';
         const focus = (page, selector) =>
             page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
-        const pageFocused = (page) =>
-            page.waitForCondition(
-                `document.activeElement?.matches(${JSON.stringify(frame)})`, 5000, "shown page focused",
-            );
         const docked = (page) => page.waitForSelector(".browser-window.sidebar-docked");
         const collapsed = (page) => page.waitForSelector(".browser-window.sidebar-collapsed");
         const keysFrom = (name, arrange, target) => [
@@ -12211,7 +12205,10 @@ class SceneCatalog {
             }),
             new Scene(`window-location-closed-from-${name}`, light, async (page) => {
                 await this.dismissPalette(page);
-                await pageFocused(page);
+                // The palette hands the keys back to what it was opened from.
+                await page.waitForCondition(
+                    `document.activeElement?.matches(${JSON.stringify(target)})`, 5000, `focus back on ${name}`,
+                );
                 if (name === "text") {
                     await focus(page, search);
                     await this.dismissFindBar(page);
@@ -12243,7 +12240,11 @@ class SceneCatalog {
                 await page.waitForSelector(".browser-window.sidebar-floating");
             }),
             new Scene("window-sidebar-dismissed-over-page", light, async (page) => {
-                await page.pointAt('document.querySelector(".sidebar-retreat-zone")', "page outside the sidebar");
+                // The page row catches the first move past the floating card, over the embedded page.
+                await page.pointAt(
+                    'document.querySelector(".space-content-page:not([aria-hidden]) > .page-columns")',
+                    "page outside the sidebar",
+                );
                 await collapsed(page);
             }),
             new Scene("window-sidebar-restored", light, async (page) => {
