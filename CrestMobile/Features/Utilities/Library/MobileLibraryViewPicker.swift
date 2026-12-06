@@ -55,10 +55,10 @@ struct MobileLibraryViewPicker: View {
         } label: {
             Group {
                 if showsTitle {
-                    Text(title(of: view))
+                    Text(Self.title(of: view))
                 } else {
                     Image(systemName: view.systemImage)
-                        .accessibilityLabel(Text(title(of: view)))
+                        .accessibilityLabel(Text(Self.title(of: view)))
                 }
             }
             .font(.callout)
@@ -78,8 +78,9 @@ struct MobileLibraryViewPicker: View {
         .accessibilityIdentifier("library-view-\(view.name)")
     }
 
-    /// The Library itself reads "All" here, beside its lists, as on the Mac.
-    private func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
+    /// The Library itself reads "All" beside its lists, as on the Mac: here
+    /// and in the Library button's menu.
+    static func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
         view == .library ? "All" : view.title
     }
 }

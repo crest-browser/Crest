@@ -6,9 +6,11 @@ import SwiftUI
 ///
 /// A badge counts finished downloads nobody has looked at, with a ring for
 /// those still running, and it bounces as a download lands. Held, it lists
-/// the Library's views and opens the one chosen, as a bar's back button
-/// lists history: a menu with a primary action, since a bar item would turn
-/// a context menu into the menu a tap opens.
+/// the Library's views in its picker's order and opens the one chosen, as a
+/// bar's back button lists history: a menu with a primary action, since a
+/// bar item would turn a context menu into the menu a tap opens. All leads
+/// the list, so a bar that folds the button into its overflow menu, where
+/// only the list is left, still opens the Library on everything.
 struct MobileSpaceLibraryButton: View {
     // MARK: - Variables
 
@@ -17,7 +19,7 @@ struct MobileSpaceLibraryButton: View {
     let newDownloads: [DownloadState]
     let badgeColor: Color
     let toggle: () -> Void
-    /// Opens the Library on one of its lists.
+    /// Opens the Library on one of its views.
     let open: (BrowserUtilitySurface) -> Void
     /// Reports where the button lies, so a finished download flies to it.
     let recordFrame: (CGRect) -> Void
@@ -27,9 +29,9 @@ struct MobileSpaceLibraryButton: View {
     var body: some View {
         Menu {
             Group {
-                ForEach(BrowserUtilitySurface.all) { surface in
-                    Button(String(localized: surface.title), systemImage: surface.systemImage) {
-                        open(surface)
+                ForEach(BrowserUtilitySurface.libraryViews) { view in
+                    Button(String(localized: MobileLibraryViewPicker.title(of: view)), systemImage: view.systemImage) {
+                        open(view)
                     }
                 }
             }
