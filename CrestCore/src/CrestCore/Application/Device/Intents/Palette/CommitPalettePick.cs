@@ -78,11 +78,12 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
             // the Start Page up until the engine reports where the load landed.
             if (!Origin.Surface.RequiresStartPage || shown.WindowId != Origin.WindowId || shown.SpaceId != Origin.SpaceId)
                 throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
-            new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address).Commit(app, context.Changes);
+            new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { HoldsAddress = true }.Commit(app, context.Changes);
             LoadInPage(shown, target, context);
             return;
         }
-        new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { ReplacesUnhostedPage = true }.Commit(app, context.Changes);
+        new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { ReplacesUnhostedPage = true, HoldsAddress = true }
+            .Commit(app, context.Changes);
         ArmFallback(target, context, tabId);
     }
 
