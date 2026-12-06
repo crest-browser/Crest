@@ -56,6 +56,7 @@ export class ShellRequest {
     public static readonly showDownload = new ShellRequest("showDownload");
     public static readonly downloadPicture = new ShellRequest("downloadPicture");
     public static readonly dragDownloadFile = new ShellRequest("dragDownloadFile");
+    public static readonly downloadFilesPresent = new ShellRequest("downloadFilesPresent");
     public static readonly finishExternalApplication = new ShellRequest("finishExternalApplication");
     public static readonly launchOpens = new ShellRequest("launchOpens");
     public static readonly windowOpens = new ShellRequest("windowOpens");
@@ -133,6 +134,7 @@ export class ShellRequest {
         ShellRequest.showDownload,
         ShellRequest.downloadPicture,
         ShellRequest.dragDownloadFile,
+        ShellRequest.downloadFilesPresent,
         ShellRequest.finishExternalApplication,
         ShellRequest.launchOpens,
         ShellRequest.windowOpens,

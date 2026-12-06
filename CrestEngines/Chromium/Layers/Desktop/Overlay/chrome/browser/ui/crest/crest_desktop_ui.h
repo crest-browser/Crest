@@ -168,8 +168,9 @@ class CrestDesktopUI : public content::WebUIController {
 // shows the session's folder ("showSavedFiles"). A finished download's row
 // or tile pictures its file as the system draws it ("downloadPicture"), and
 // a drag carries the file itself out of the window, copied wherever it is
-// put down ("dragDownloadFile"). Each names the download by identity, which
-// the shell resolves to its file through the core.
+// put down ("dragDownloadFile"). The Library button piles up only files still
+// where they finished ("downloadFilesPresent"). Each names downloads by
+// identity, which the shell resolves to their files through the core.
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
                       public content::RenderWidgetHostObserver,
@@ -320,6 +321,11 @@ class DesktopBridge : public content::WebUIMessageHandler,
                          gfx::Vector2dF grip,
                          float scale,
                          SkBitmap picture);
+  // Answers {"present"}: those of the downloads `arguments` names after the
+  // op whose files are still where the core recorded they finished, as the
+  // Mac's DownloadState.finishedFileURL looks, so the Library button piles up
+  // only files still there.
+  void DownloadFilesPresent(base::Value id, const base::ListValue& arguments);
   // Answers how the last install went (DesktopUpdates::InstallReport), as
   // {"result": "none" | "installed" | "failed"}, a failure with
   // {"fromVersion", "log"}.

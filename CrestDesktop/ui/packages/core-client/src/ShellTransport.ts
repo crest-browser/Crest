@@ -94,6 +94,10 @@ interface FileDropPayload {
     readonly y?: number;
 }
 
+interface FilesPresentPayload {
+    readonly present?: readonly string[];
+}
+
 interface ClipboardTextPayload {
     readonly text?: string;
 }
@@ -917,6 +921,24 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         if (!ReplyStatus.from(reply.status).isOk) return null;
         const { handedOn, x, y } = this.channel.decodeJson<FileDropPayload>(reply.bytes);
         return { handedOn: handedOn === true, x: x ?? lift.pointerX, y: y ?? lift.pointerY };
+    }
+
+    /**
+     * Which of the downloads `downloadIds` still have their finished file
+     * where it was saved, as the Mac's `DownloadState.finishedFileURL` looks
+     * on disk: a file moved or deleted since, or a download that has not
+     * finished or was never saved, has none. The shell finds each file
+     * through the core, by the download's identity alone. Null where the
+     * shell cannot tell.
+     */
+    public async downloadFilesPresent(
+        downloadIds: readonly string[],
+        signal?: AbortSignal,
+    ): Promise<ReadonlySet<string> | null> {
+        const reply = await this.channel.callMany(ShellRequest.downloadFilesPresent, downloadIds, signal);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { present } = this.channel.decodeJson<FilesPresentPayload>(reply.bytes);
+        return present ? new Set(present) : null;
     }
 
     /**

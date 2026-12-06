@@ -61,6 +61,17 @@ export class Downloads {
         return this.session.shell?.dragDownloadFile(downloadId, lift) ?? Promise.resolve(null);
     }
 
+    /**
+     * Which of the downloads `downloadIds` still have their finished file
+     * where it was saved (`ShellTransport.downloadFilesPresent`). Every one
+     * does without a shell, or where the shell cannot tell, as in the
+     * browser's development host.
+     */
+    public async presentFiles(downloadIds: readonly string[], signal?: AbortSignal): Promise<ReadonlySet<string>> {
+        const present = await (this.session.shell?.downloadFilesPresent(downloadIds, signal) ?? Promise.resolve(null));
+        return present ?? new Set(downloadIds);
+    }
+
     // #endregion
 
     // #region Actions - Intents

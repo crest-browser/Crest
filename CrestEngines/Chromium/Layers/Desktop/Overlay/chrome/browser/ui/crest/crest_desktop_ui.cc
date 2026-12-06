@@ -755,6 +755,10 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     DragDownloadFile(arguments[0].Clone(), arguments);
     return;
   }
+  if (op == "downloadFilesPresent") {
+    DownloadFilesPresent(arguments[0].Clone(), arguments);
+    return;
+  }
   static constexpr std::pair<std::string_view, ReaderModeAction> kReaderActions[] = {
       {"probeReaderMode", ReaderModeAction::kProbe},
       {"showReaderMode", ReaderModeAction::kShow},
@@ -1584,6 +1588,45 @@ void DesktopBridge::CarryDownloadFile(base::Value id,
   answer.Set("x", point.x());
   answer.Set("y", point.y());
   Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+}
+
+void DesktopBridge::DownloadFilesPresent(base::Value id, const base::ListValue& arguments) {
+  // The Library button piles up three files; this allows any list it shows.
+  constexpr size_t kMaximumFiles = 64;
+  constexpr size_t kFirstDownload = 2;
+  if (arguments.size() < kFirstDownload || arguments.size() - kFirstDownload > kMaximumFiles) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  std::vector<std::pair<std::string, base::FilePath>> files;
+  for (size_t index = kFirstDownload; index < arguments.size(); ++index) {
+    const std::string download = StringAt(arguments, index);
+    if (!base::Uuid::ParseCaseInsensitive(download).is_valid()) {
+      Reply(id, {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    // Only where the core says the file is: never a path the interface names.
+    files.emplace_back(download, DownloadPath(DesktopHost::Get().DownloadFile(download)));
+  }
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(
+          [](std::vector<std::pair<std::string, base::FilePath>> files) {
+            base::ListValue present;
+            for (const auto& [download, file] : files) {
+              if (!file.empty() && base::PathExists(file) && !base::DirectoryExists(file)) present.Append(download);
+            }
+            return present;
+          },
+          std::move(files)),
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::ListValue present) {
+            if (!bridge) return;
+            base::DictValue answer;
+            answer.Set("present", std::move(present));
+            bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+          },
+          weak_factory_.GetWeakPtr(), std::move(id)));
 }
 
 void DesktopBridge::ReadClipboardText(base::Value id) {

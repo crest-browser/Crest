@@ -23,6 +23,7 @@ import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { BadgeAppearance } from "./BadgeAppearance";
+import { DownloadFilesOnDisk } from "./DownloadFilesOnDisk.svelte";
 import type { DownloadHand } from "./DownloadPickUp.svelte";
 import { DownloadThumbnailStyle } from "./DownloadThumbnailStyle";
 import { LibraryCornerRows } from "./LibraryCornerRows";
@@ -58,7 +59,9 @@ interface PileMoment {
  * it: the shown Space's new files it piles up over the button, newest first,
  * the downloads its list shows, the piled files first, as the core picks
  * them (`DownloadBadgeState`), and the badge counting the new downloads the
- * pile does not show. A locked Space offers none, so its badge counts them all.
+ * pile does not show. A file moved or deleted since it finished never lies on
+ * the pile (`DownloadFilesOnDisk`). A locked Space offers none, so its badge
+ * counts them all.
  *
  * Opening a file from the corner, or handing it on, marks that file alone as
  * seen (`AcknowledgeDownload`), so the next new file comes to the top of the
@@ -70,6 +73,9 @@ interface PileMoment {
  */
 export class LibraryCornerState {
     // #region Static Variables
+
+    /** The most the badge counts, as the core caps it. */
+    private static readonly maximumBadgeCount = 99;
 
     /** How large a piled file lies: nearly as large as the button it lies on, so a photo or a page reads at a glance. */
     private static readonly pileSize = 28;
@@ -106,6 +112,7 @@ export class LibraryCornerState {
     private readonly menus: CoreMenuPresenter;
     private readonly source: LibraryCornerSource;
     private readonly rowsAnswer: CoreAnswer<UtilityList>;
+    private readonly filesOnDisk: DownloadFilesOnDisk;
     private readonly placeElements = new Map<string, HTMLElement>();
     private readonly pictureElements = new Map<string, HTMLElement>();
     private layer: HTMLElement | null = null;
@@ -127,9 +134,13 @@ export class LibraryCornerState {
         return space !== null && SpaceAccess.shared.isLocked(this.session.core, space);
     });
 
-    private readonly stackedIds: readonly string[] = $derived.by(() =>
+    /** The new files the core would pile up, newest first. */
+    private readonly unseenIds: readonly string[] = $derived.by(() =>
         this.isLocked ? [] : (this.presentation.badge?.stackedIds ?? []),
     );
+
+    /** The new files on the pile: those still where they were saved. */
+    private readonly stackedIds: readonly string[] = $derived.by(() => this.filesOnDisk.present(this.unseenIds));
 
     private readonly listedIds: readonly string[] = $derived.by(() =>
         this.isLocked ? [] : (this.presentation.badge?.listedIds ?? []),
@@ -238,14 +249,17 @@ export class LibraryCornerState {
     }
 
     /**
-     * How many new downloads the badge counts: those the pile does not show,
-     * as the pile is itself the sign of the files in it (`libraryBadgeCount`),
-     * or all of them with no pile.
+     * How many new downloads the badge counts, as the Mac's
+     * `BrowserSidebarLibraryCorner.unpiledCount(of:)`: every one the pile does
+     * not show, a file gone from disk among them, as the pile is itself the
+     * sign of the files in it, or all of them with no pile.
      */
     public get badgeCount(): number {
         const badge = this.badge;
         if (!badge) return 0;
-        return this.hasPile ? badge.libraryBadgeCount : badge.displayedCount;
+        const piled = this.stackedIds.length;
+        if (piled === 0) return badge.displayedCount;
+        return Math.min(LibraryCornerState.maximumBadgeCount, Math.max(0, badge.newCount - piled));
     }
 
     /** The running downloads' finished fraction, which rings the badge, or null while it cannot be known. */
@@ -287,6 +301,19 @@ export class LibraryCornerState {
         this.menus = menus;
         this.source = source;
         this.rowsAnswer = new CoreAnswer(session, () => this.rowsQuestion());
+        const unseen = (): readonly string[] => this.unseenIds;
+        const flyout = this.flyout;
+        this.filesOnDisk = new DownloadFilesOnDisk({
+            get downloads() {
+                return source.downloads;
+            },
+            get ids() {
+                return unseen();
+            },
+            get isAttended() {
+                return flyout.isOnButton;
+            },
+        });
     }
 
     // #endregion
