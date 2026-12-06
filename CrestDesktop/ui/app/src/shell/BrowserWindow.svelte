@@ -171,6 +171,7 @@
                 {shell}
                 edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
+                appMenuOpen={layout.borderlessWindow && model.appMenu.isOpen}
             >
                 <Sidebar
                     {session}

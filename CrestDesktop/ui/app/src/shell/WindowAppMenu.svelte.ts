@@ -1,5 +1,3 @@
-import { tick } from "svelte";
-
 import { AppMenu, SetupLabel } from "@crest/contracts";
 
 import { SpecialKey } from "../core/SpecialKey";
@@ -31,7 +29,7 @@ export class WindowAppMenu {
     private readonly presenter: CoreMenuPresenter;
     private readonly context: WindowCommandContext;
     private readonly editing: WindowEditing;
-    private readonly revealSidebar: () => void;
+    private readonly revealSidebar: () => Promise<boolean> | undefined;
 
     /** The button that opens the menu, while it is on screen. */
     public button = $state.raw<HTMLButtonElement | null>(null);
@@ -52,7 +50,7 @@ export class WindowAppMenu {
         presenter: CoreMenuPresenter,
         context: WindowCommandContext,
         editing: WindowEditing,
-        revealSidebar: () => void,
+        revealSidebar: () => Promise<boolean> | undefined,
     ) {
         this.session = session;
         this.presenter = presenter;
@@ -99,21 +97,22 @@ export class WindowAppMenu {
             return;
         }
         this.editing.remember();
-        this.revealSidebar();
-        await tick();
-        await this.open(true);
+        await this.open(true, true);
     }
 
-    private async open(highlightsFirst: boolean): Promise<void> {
-        const button = this.button;
-        if (!button || this.isOpen) return;
+    private async open(highlightsFirst: boolean, revealsSidebar = false): Promise<void> {
+        if (this.isOpen) return;
         const showing = new AbortController();
         this.showing = showing;
         this.isOpen = true;
-        const { windowId, pageId, pageFacts } = this.context.current();
-        const frame = this.session.shell?.frame;
-        const updates = SoftwareUpdates.shared;
         try {
+            const reveal = revealsSidebar && this.revealSidebar();
+            if (reveal && !(await reveal)) return;
+            const button = this.button;
+            if (!button?.isConnected || showing.signal.aborted) return;
+            const { windowId, pageId, pageFacts } = this.context.current();
+            const frame = this.session.shell?.frame;
+            const updates = SoftwareUpdates.shared;
             await this.presenter.showBelow(
                 button,
                 AppMenu({

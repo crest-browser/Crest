@@ -49,6 +49,8 @@ export interface SidebarSlotProps {
     edgeHost: HTMLElement | null;
     /** The window's menus, whose open menu keeps a floating sidebar out. */
     menuLayer: MenuLayer;
+    /** Holds the sidebar while the Crest menu is opening or visible. */
+    appMenuOpen?: boolean;
     children?: Snippet;
 }
 
@@ -151,6 +153,10 @@ export class SidebarSlotModel {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
+    private get menuHoldsSidebar(): boolean {
+        return !!this.props.appMenuOpen || this.props.menuLayer.isOpen;
+    }
+
     /** Whether moving off the float into a guest page can put the card away. */
     public get tracksRetreat(): boolean {
         return (
@@ -159,7 +165,7 @@ export class SidebarSlotModel {
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
             !PreviewState.shared.shown &&
-            !this.props.menuLayer.isOpen
+            !this.menuHoldsSidebar
         );
     }
 
@@ -199,7 +205,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.menuHoldsSidebar)
                 untrack(() => this.retreat());
         });
 
@@ -308,7 +314,7 @@ export class SidebarSlotModel {
             this.gestureHoldsSidebar ||
             this.props.shell?.frame.inMoveSizeLoop === true ||
             PreviewState.shared.shown !== null ||
-            this.props.menuLayer.isOpen ||
+            this.menuHoldsSidebar ||
             this.grip?.classList.contains("active") === true ||
             (active instanceof HTMLElement &&
                 !!this.slot?.contains(active) &&
@@ -401,6 +407,16 @@ export class SidebarSlotModel {
         clearTimeout(this.reveal);
         this.reveal = undefined;
         this.begin(SidebarMorphStep.reveal);
+    }
+
+    /** Waits for the final position, including any handoff between docking phases. */
+    public async revealForMenu(): Promise<boolean> {
+        this.revealNow();
+        while (this.running) {
+            const { flight } = this.running;
+            await flight.finished.catch(() => undefined);
+        }
+        return !!this.slot?.isConnected && !this.props.presentation.isCollapsed;
     }
 
     // #endregion
