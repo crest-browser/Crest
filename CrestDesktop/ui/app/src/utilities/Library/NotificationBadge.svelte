@@ -25,25 +25,31 @@
     } = $props();
 
     const appearance = $derived(new BadgeAppearance(usesDangerTint, accent, tone, progress));
+    let width = $state(0);
+    let height = $state(0);
+    const ring = $derived(BadgeAppearance.ring(width, height));
 </script>
 
 <span
     class="utility-badge"
     aria-hidden="true"
+    bind:clientWidth={width}
+    bind:clientHeight={height}
     style:background={appearance.background}
     style:color={appearance.foreground}
     in:Presence.transition|global={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
     out:Presence.transition={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
 >
-    {count}{#if appearance.progressDash}
-        <svg class="utility-badge-ring" viewBox="0 0 100 100" preserveAspectRatio="none">
+    {count}{#if appearance.progressDash && ring}
+        <!-- Drawn at the badge's own size, so the ring's corners stay concentric with the capsule's. -->
+        <svg class="utility-badge-ring" viewBox="0 0 {width} {height}" stroke-width={BadgeAppearance.ringStroke}>
             <rect
-                x="0.75"
-                y="0.75"
-                width="98.5"
-                height="98.5"
-                rx="49"
-                ry="49"
+                x={ring.inset}
+                y={ring.inset}
+                width={ring.width}
+                height={ring.height}
+                rx={ring.radius}
+                ry={ring.radius}
                 pathLength={100}
                 stroke-dasharray={appearance.progressDash}
             />

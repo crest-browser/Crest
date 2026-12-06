@@ -29,6 +29,16 @@ import { UtilityListModel } from "./UtilityListModel.svelte";
  * only the shown Space's own answer.
  */
 export class UtilityPresentation {
+    // #region Static Variables
+
+    /** What draws the Library: its search and its pane. */
+    private static readonly libraryParts = ".library-search, .library-pane";
+
+    /** What a Space page beside the shown one, or a pane sliding away, holds out of reach. */
+    private static readonly passingParts = "[inert], [aria-hidden='true']";
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -39,6 +49,11 @@ export class UtilityPresentation {
     private trigger = $state.raw<HTMLButtonElement | null>(null);
     private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
     private opening = 0;
+
+    /** The Library's views in the order its picker shows them, as the core ranks them. */
+    public readonly libraryViews: readonly UtilitySurface[] = [...UtilitySurface.all].sort(
+        (first, second) => first.libraryViewRank - second.libraryViewRank,
+    );
 
     /** Advances when a file reaches this window's Library button. */
     public downloadArrival = $state(0);
@@ -166,6 +181,9 @@ export class UtilityPresentation {
     public dismiss(): void {
         this.opening += 1;
         if (this.shown === null) return;
+        // The keyboard goes back to the button that opened it, rather than to nothing.
+        if (document.activeElement?.closest(UtilityPresentation.libraryParts))
+            this.trigger?.focus({ preventScroll: true });
         this.shown = null;
         this.prepared = null;
         this.startOver();
@@ -190,10 +208,12 @@ export class UtilityPresentation {
     /** Gives the open Library's search the keyboard, as Find does while it is open; answers whether one took it. */
     public focusSearch(): boolean {
         if (this.shown === null) return false;
-        const field = document.querySelector<HTMLInputElement>(".library-search-input");
+        const field = [...document.querySelectorAll<HTMLInputElement>(".library-search-input")].find(
+            (input) => !input.closest(UtilityPresentation.passingParts),
+        );
         field?.focus();
         field?.select();
-        return field !== null;
+        return field !== undefined;
     }
 
     /** Opens `surface` showing only what `filter` keeps. */

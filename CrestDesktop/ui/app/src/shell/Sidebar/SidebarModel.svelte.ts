@@ -24,7 +24,9 @@ import {
     TextFormat,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
+import { motion } from "@crest/design";
 
+import type { PresenceOptions } from "../../animation/MotionTypes";
 import { EmojiIcon } from "../../appearance/EmojiIcon";
 import { SpecialKey } from "../../core/SpecialKey";
 import { residentNativeTabs } from "../../native-tabs";
@@ -88,8 +90,11 @@ export class SidebarModel implements SidebarPageHost, SidebarPageOwner {
     /** The core's trailing and middle-click actions in this sidebar. */
     public readonly tabControls: SidebarTabControlsModel;
 
-    /** The window's utility lists presentation, or null in the practice sidebar. */
+    /** The window's Library, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
+
+    /** How the Library's search and the address field fade into each other's place, on the Space pager's motion. */
+    public readonly addressSwap: PresenceOptions = { pose: { opacity: 0 }, timing: motion.spaceSwipe };
 
     /** The window's sidebar and the practice's both offer a new tab. */
     public readonly opensNewTabs = true;

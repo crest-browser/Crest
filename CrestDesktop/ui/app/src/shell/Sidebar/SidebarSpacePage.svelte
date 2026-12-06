@@ -31,7 +31,8 @@
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import UtilityList from "../../utilities/UtilityList.svelte";
+    import LibraryPane from "../../utilities/Library/LibraryPane.svelte";
+    import LibrarySlide from "../../utilities/Library/LibrarySlide.svelte";
     import ChromeButton from "../ChromeButton.svelte";
     import { ChromeButtonPress } from "../ChromeButtonPress";
     import { PinnedExtensionStrip } from "../ExtensionActions";
@@ -348,11 +349,6 @@
         {/if}
     </div>
 {/snippet}
-<!-- An open utility list takes the shown Space's page: its pins, its header
-   and its tabs. Another Space's page a slide passes shows nothing. -->
-{#if view.showsUtilityList && host.utilities}
-    <UtilityList {session} presentation={host.utilities} {space} {downloads} menus={host.menus.presenter} />
-{/if}
 {#if view.showsLocked}
     <!-- A locked Space's page shows blurred and redacted, and takes nothing, as the Mac's. -->
     <div class="space-page-locked" inert aria-hidden="true" data-testid="space-page-locked">
@@ -360,7 +356,17 @@
     </div>
 {/if}
 {#if view.showsContent}
-    {@render content()}
+    <!-- The Library slides in over the page's pins, header and tabs, as the Mac's strip moves them. -->
+    <LibrarySlide opens={view.opensLibrary} {live}>
+        {#snippet tabs()}
+            {@render content()}
+        {/snippet}
+        {#snippet library()}
+            {#if host.utilities}
+                <LibraryPane {session} presentation={host.utilities} {space} {downloads} menus={host.menus.presenter} />
+            {/if}
+        {/snippet}
+    </LibrarySlide>
 {/if}
 
 <style>

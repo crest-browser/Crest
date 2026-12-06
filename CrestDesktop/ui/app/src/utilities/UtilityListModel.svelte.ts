@@ -1,10 +1,9 @@
 import { untrack } from "svelte";
 
 import {
+    type LibraryLayout,
     type SpaceState,
     type UtilityFilter,
-    UtilityFilterMenu,
-    UtilityLabel,
     UtilityList,
     type UtilityListAnswer,
     UtilitySurface,
@@ -18,17 +17,19 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import { LibraryTileView } from "./Library/LibraryTileView";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
 import { UtilityRowView } from "./UtilityRowView";
 import type { UtilityView } from "./UtilityView";
 
 /**
- * One Space's utility list in its sidebar page, matching the Mac's
+ * One Space's Library in its sidebar page, matching the Mac's
  * `BrowserSidebarUtilityCoordinator`: it asks the core's `UtilityList` for the
- * window's open list, search and filter, waits out typing before it searches,
- * asks again each minute so the time sections move on, acknowledges the
- * Space's downloads while Downloads shows them, and offers its filter menu.
+ * window's open view, search and filter, waits out typing before it searches,
+ * asks again each minute so the time sections move on, and acknowledges the
+ * Space's downloads while Downloads shows them. It lays the list out in rows
+ * or tiles, as the person chose for every window.
  */
 export class UtilityListModel {
     // #region Static Variables
@@ -42,6 +43,9 @@ export class UtilityListModel {
 
     /** The components that draw the list's rows. */
     public readonly rows: UtilityRowView;
+
+    /** The components that draw the list's rows as tiles. */
+    public readonly tiles: LibraryTileView;
     private readonly session: Session;
     private readonly presentation: UtilityPresentation;
     private readonly space: SpaceState;
@@ -74,14 +78,14 @@ export class UtilityListModel {
         return answer !== null ? this.answers.of(answer) : null;
     });
 
-    /** The filter the core applied, which it may have reset for this list. */
-    public get activeFilter(): UtilityFilter {
-        return this.currentAnswer?.filter ?? this.presentation.filter;
+    /** Whether the list lays its rows out as tiles, as the core keeps the person's choice. */
+    public get layout(): LibraryLayout {
+        return this.session.appearance.current.libraryLayout;
     }
 
-    /** The search field's clear button's label. */
-    public get clearSearchLabel(): string {
-        return UtilityLabel.clearSearch.text;
+    /** Whether the search heads the list, where the address bar stands over the page rather than in the sidebar. */
+    public get showsSearch(): boolean {
+        return this.session.appearance.current.addressBarPlacement.showsBarInPageCards;
     }
 
     /** The core's latest answer, while it is for the list shown, or else the one the list opened with. */
@@ -110,6 +114,7 @@ export class UtilityListModel {
         this.menus = menus;
         this.opened = presentation.surface ?? UtilitySurface.archive;
         this.rows = new UtilityRowView(session, space, downloads, menus);
+        this.tiles = new LibraryTileView(session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
         this.answer = new CoreAnswer(session, () => this.question());
         $effect(() => this.debounceSearch());
@@ -121,42 +126,10 @@ export class UtilityListModel {
 
     // #region Actions - Presentation
 
-    /** Moves the search toolbar in from the trailing edge of the sidebar. */
-    public fromEdge(node: Element): ReturnType<typeof Presence.transition> {
-        if (Timed.reducesMotion()) return { duration: 0 };
-        const travel = node.getBoundingClientRect().width * (node.matches(":dir(rtl)") ? -1 : 1);
-        return Presence.transition(node, { pose: { x: travel, opacity: 0 }, timing: motion.floatingPane });
-    }
-
+    /** Fades one view out as another takes its place. */
     public fade(node: Element): ReturnType<typeof Presence.transition> {
         if (Timed.reducesMotion()) return { duration: 0 };
         return Presence.transition(node, { pose: { opacity: 0 }, timing: motion.floatingPane });
-    }
-
-    // #endregion
-
-    // #region Actions - Toolbar
-
-    /** Escape clears a search before anything else hears it. */
-    public handleSearchKeydown(event: KeyboardEvent): void {
-        if (!KeyboardKey.escape.matches(event) || !this.presentation.hasSearchText) return;
-        event.preventDefault();
-        this.presentation.clearSearch();
-    }
-
-    /** Offers the list's filters below `button`, and Clear History where the list has it, as the core answers them. */
-    public openFilterMenu(button: HTMLButtonElement): void {
-        const { workspaceId, windowId } = this.session;
-        this.menus.openBelow(
-            button,
-            UtilityFilterMenu({
-                workspaceId,
-                windowId,
-                spaceId: this.space.id,
-                surface: this.surface,
-                filter: this.activeFilter,
-            }),
-        );
     }
 
     // #endregion

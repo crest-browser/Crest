@@ -1,11 +1,10 @@
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, DesignLayout, type SpaceTextTone, UtilitySurface } from "@crest/contracts";
+import { type BrandColor, type SpaceTextTone, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { PoseAnimation } from "../../animation/PoseAnimation";
 import { Timed } from "../../animation/Timed";
-import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { KeyboardKey } from "../../core/KeyboardKey";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
@@ -13,9 +12,9 @@ import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 /**
  * The Library button at the end of the sidebar's top strip, matching the
  * Mac's `BrowserSidebarLibraryButton`: it opens the shown Space's Library in
- * the sidebar or closes it, its symbol filled while it is open; a ring around
- * it shows running downloads' progress, a badge counts finished downloads
- * nobody has looked at, and it bounces as a download lands in it. Its menu,
+ * the sidebar or closes it, its symbol filled while it is open; a badge counts
+ * finished downloads nobody has looked at, and it bounces as a download lands
+ * in it. Its menu,
  * which the core answers (`LibraryMenu`), opens one of the Library's lists on
  * its own.
  */
@@ -50,21 +49,11 @@ export class LibraryButtonModel {
         return this.presentation.badge?.unseenAccessibilityValue || undefined;
     }
 
-    /** Whether a download is moving bytes, which rings the button. */
-    public get showsProgress(): boolean {
-        return this.presentation.badge?.isTransferring ?? false;
-    }
-
-    public get progress(): number | null {
-        return this.presentation.badge?.progress ?? null;
-    }
-
-    public get progressInk(): string {
-        return BrandColorStyle.css(this.badgeColor);
-    }
-
-    /** The ring's diameter; it draws at the ring's own two-point width, as the Mac's. */
-    public readonly progressDiameter = DesignLayout.sidebarPointerTarget;
+    /**
+     * The running downloads' progress the badge would ring itself with; none
+     * for now, until the ring's look is settled, so the badge stands plain.
+     */
+    public readonly badgeProgress: number | null = null;
 
     /** The symbol's stroke, heavier while the Library is open, where the Mac fills it. */
     public get symbolStrokeWidth(): number {

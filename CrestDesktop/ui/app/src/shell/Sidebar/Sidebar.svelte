@@ -46,9 +46,11 @@
 
     import { SidebarChromeLabel } from "@crest/contracts";
 
+    import { Presence } from "../../animation/Presence";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
     import LibraryButton from "../../utilities/Library/LibraryButton.svelte";
+    import LibrarySearch from "../../utilities/Library/LibrarySearch.svelte";
     import { ChromeBarTransition } from "../ChromeBarTransition";
     import ChromeButton from "../ChromeButton.svelte";
     import NavigationButtons from "../NavigationButtons.svelte";
@@ -159,17 +161,30 @@
             <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
         </div>
     {/if}
-    {#if !practice && addressInSidebar && !model.utilities?.surface}
-        <div class="address-area" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
-            <PageAddress
-                {session}
-                menus={model.menus.presenter}
-                {browsing}
-                {space}
-                worn={model.wornSpace}
-                {page}
-                tab={model.shownTab}
-            />
+    {#if !practice && addressInSidebar}
+        <div
+            class="address-area address-stack"
+            transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}
+        >
+            <!-- The Library's search takes the address field's place, as tall as it, so the pages under it
+             keep their place while they slide, as the Mac's sidebar chrome swaps them. -->
+            {#if model.utilities?.surface}
+                <div class="address-layer" transition:Presence.transition={model.addressSwap}>
+                    <LibrarySearch {session} presentation={model.utilities} menus={model.menus.presenter} {space} />
+                </div>
+            {:else}
+                <div class="address-layer" transition:Presence.transition={model.addressSwap}>
+                    <PageAddress
+                        {session}
+                        menus={model.menus.presenter}
+                        {browsing}
+                        {space}
+                        worn={model.wornSpace}
+                        {page}
+                        tab={model.shownTab}
+                    />
+                </div>
+            {/if}
         </div>
     {/if}
 

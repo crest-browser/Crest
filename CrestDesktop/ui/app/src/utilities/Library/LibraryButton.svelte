@@ -1,11 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { motion } from "@crest/design";
-
-    import { Presence } from "../../animation/Presence";
     import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
-    import ProgressRing from "../../shell/DownloadsPanel/ProgressRing.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { LibraryButtonModel } from "./LibraryButtonModel.svelte";
@@ -13,9 +9,9 @@
 
     /**
      * The Library button, as the Mac's BrowserSidebarLibraryButton: it opens
-     * the shown Space's Library in the sidebar or closes it, ringed while
-     * downloads run and badged while they finished unseen. Wherever the
-     * window's layout places it, it is this one control.
+     * the shown Space's Library in the sidebar or closes it, badged while
+     * downloads finished unseen. Wherever the window's layout places it, it
+     * is this one control.
      */
     let {
         presentation,
@@ -50,15 +46,6 @@
     onblur={() => button.handleBlur()}
     oncontextmenu={(event) => button.handleContextMenu(event)}
 >
-    {#if button.showsProgress}
-        <span
-            class="library-button-progress"
-            style:--download-progress-ink={button.progressInk}
-            transition:Presence.transition={{ pose: { opacity: 0 }, timing: motion.contentState }}
-        >
-            <ProgressRing value={button.progress} size={button.progressDiameter} />
-        </span>
-    {/if}
     <span class="library-button-symbol" {@attach (node) => button.attachBounce(node)}>
         <SymbolIcon name={button.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
     </span>
@@ -68,7 +55,7 @@
             usesDangerTint={button.badgeUsesDangerTint}
             accent={button.badgeColor}
             tone={button.badgeTone}
-            progress={null}
+            progress={button.badgeProgress}
         />
     {/if}
 </button>
