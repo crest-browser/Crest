@@ -24,7 +24,7 @@ struct BrowserFolderNestDropHighlight: View {
         func isTargeted(in state: BrowserSidebarReorderState) -> Bool {
             switch self {
             case .currentTab(let tabID):
-                state.resolvedTarget?.kind == .createCurrentFolder(tabID)
+                state.createFolderTargetTabID == tabID
             case .folder(let folderID):
                 state.isTargetedFolder(folderID)
                     && (state.lift?.item.showsFolderNestOutline ?? false)

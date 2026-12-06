@@ -120,6 +120,8 @@ final class BrowserSidebarReorderGeometry {
         [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: Set<UUID>]] = [:]
     /// Fixed-stride recycled tab runs, keyed by Space and run ID.
     @ObservationIgnored private var virtualRuns: [BrowserSpaceRuntimeAssignment: [UUID: VirtualRowRun]] = [:]
+    @ObservationIgnored private var cachedFrozenRows:
+        (space: BrowserSpaceRuntimeAssignment, revision: Int, rows: [BrowserSidebarReorderItemID: RegisteredRow])?
     @ObservationIgnored private(set) var scrollRegions: [UUID: CGRect] = [:]
     /// The live global origin of each scrolling list's content coordinate space.
     @ObservationIgnored private var scrollContentOrigins: [UUID: CGPoint] = [:]
@@ -165,6 +167,13 @@ final class BrowserSidebarReorderGeometry {
 
     /// `space`'s rows, by item, resolved into global coordinates.
     func rows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderItemID: RegisteredRow] {
+        if frozenScrollContentOrigins != nil,
+            let cached = cachedFrozenRows,
+            cached.space == space,
+            cached.revision == rowsRevision
+        {
+            return cached.rows
+        }
         var result = (rows[space] ?? [:]).mapValues(resolved)
         if let spaceRuns = virtualRuns[space] {
             for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
@@ -182,6 +191,9 @@ final class BrowserSidebarReorderGeometry {
                     )
                 }
             }
+        }
+        if frozenScrollContentOrigins != nil {
+            cachedFrozenRows = (space, rowsRevision, result)
         }
         return result
     }
@@ -268,11 +280,15 @@ final class BrowserSidebarReorderGeometry {
             }
         }
         frozenScrollContentOrigins = snapshot
+        cachedFrozenRows = nil
+        rowsRevision &+= 1
     }
 
     /// Releases snapshotted scroll origins when a lift ends.
     func unfreezeScrollOrigins() {
         frozenScrollContentOrigins = nil
+        cachedFrozenRows = nil
+        rowsRevision &+= 1
     }
 
     func register(scrollContentOrigin origin: CGPoint, for id: UUID) {
@@ -327,6 +343,7 @@ final class BrowserSidebarReorderGeometry {
     ) {
         guard virtualRuns[space]?[id]?.visibleIndices != visibleIndices else { return }
         virtualRuns[space]?[id]?.visibleIndices = visibleIndices
+        rowsRevision &+= 1
     }
 
     func removeVirtualRun(for id: UUID, in space: BrowserSpaceRuntimeAssignment) {

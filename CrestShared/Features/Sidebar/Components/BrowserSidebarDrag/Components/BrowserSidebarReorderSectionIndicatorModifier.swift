@@ -27,12 +27,17 @@ struct BrowserSidebarReorderSectionIndicatorModifier: ViewModifier {
     }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        guard !state.layout.isActive, !section.usesGridOrdering, let space else { return nil }
+        guard !state.isLayoutActive, !section.usesGridOrdering, let space else { return nil }
         return state.emptySectionIndicator(for: section, in: space)
     }
 
     private var emptySpace: CGFloat {
-        space.map { state.layout.emptySpace(for: section, in: $0) } ?? 0
+        guard state.isLayoutActive, let space else { return 0 }
+        let slot = state.sectionGapSlot(for: section, in: space)
+        if case .emptySection(section, space) = slot.gap?.anchor {
+            return slot.gapHeight
+        }
+        return 0
     }
 
     func body(content: Content) -> some View {

@@ -113,7 +113,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         let deferrals = defersDistantFolders && keptTabIDs == nil ? Self.deferredFolders(of: items) : []
         let rowStride = fixedTabRowStride
         let lazyStackRowStride =
-            sidebarInteraction?.sidebarReorderState.layout.isActive == true ? nil : rowStride
+            sidebarInteraction?.sidebarReorderState.isLayoutActive == true ? nil : rowStride
         VStack(spacing: 0) {
             ForEach(Run.runs(of: items)) { run in
                 if run.isLazy {
@@ -636,20 +636,36 @@ private struct BrowserSidebarRecycledTabRun: View {
     }
 
     private func dragProjection(in state: BrowserSidebarReorderState?) -> DragProjection {
-        guard let state, state.layout.isActive else { return .idle }
+        guard let state, state.isLayoutActive else { return .idle }
         let liftOwnerID = state.lift?.item.id
-        let gapAnchor = state.layout.gap?.anchor
+        let runSection: BrowserSidebarReorderSection? =
+            if let firstItem = items.first, case .tab(let firstTab) = firstItem.content {
+                .tabs(placement: firstTab.placement, folderID: firstTab.folderID)
+            } else {
+                nil
+            }
+        let gapSlot = runSection.map { state.sectionGapSlot(for: $0, in: spaceAssignment) }
+        let gapAnchor = gapSlot?.gap?.anchor
+        let gapHeight = gapSlot?.gapHeight ?? 0
+        let hasLiftedInRun: Bool = {
+            guard let lift = state.lift else { return false }
+            if lift.item.selection != nil { return true }
+            return lift.section == runSection && lift.item.spaceAssignment == spaceAssignment
+        }()
+        guard hasLiftedInRun || gapAnchor != nil else { return .idle }
         var liftedIndices: [Int] = []
         var liftOwnerIndex: Int?
         var gapAnchorIndex: Int?
         var gapInsertsBeforeAnchor = false
         for index in items.indices {
             let itemID = items[index].id
-            if state.isLifted(itemID) {
-                liftedIndices.append(index)
-            }
-            if itemID == liftOwnerID {
-                liftOwnerIndex = index
+            if hasLiftedInRun {
+                if state.isLifted(itemID) {
+                    liftedIndices.append(index)
+                }
+                if itemID == liftOwnerID {
+                    liftOwnerIndex = index
+                }
             }
             if let gapAnchor {
                 switch gapAnchor {
@@ -675,7 +691,7 @@ private struct BrowserSidebarRecycledTabRun: View {
             liftOwnerIndex: liftOwnerIndex,
             gapAnchorIndex: gapAnchorIndex,
             gapInsertsBeforeAnchor: gapInsertsBeforeAnchor,
-            gapHeight: state.layout.gapHeight
+            gapHeight: gapHeight
         )
     }
 }

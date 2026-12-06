@@ -43,6 +43,9 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private var hostingView: NSHostingView<BrowserDragPreviewWindowFloatingContent>?
     private var windowObservers: [NSObjectProtocol] = []
     private weak var sidebarReorder: BrowserSidebarReorderState?
+    private var pointerObserverID: UUID?
+    private var renderedSidebarPointer: CGPoint = .zero
+    private var liveSidebarPointer: CGPoint = .zero
     private var landingID: UUID?
     private var landingHandoff: CADisplayLink?
     private var landingFrames = 0
@@ -67,9 +70,18 @@ final class BrowserDragPreviewWindowHostView: NSView {
 
     func connect(_ reorder: BrowserSidebarReorderState?) {
         guard sidebarReorder !== reorder else { return }
+        if let pointerObserverID {
+            sidebarReorder?.removePointerObserver(pointerObserverID)
+            self.pointerObserverID = nil
+        }
         if sidebarReorder?.landingPresenter === self { sidebarReorder?.landingPresenter = nil }
         sidebarReorder = reorder
         reorder?.landingPresenter = self
+        if let reorder {
+            pointerObserverID = reorder.addPointerObserver { [weak self] pointer in
+                self?.sidebarPointerDidMove(pointer)
+            }
+        }
     }
 
     private func apply() {
@@ -97,12 +109,29 @@ final class BrowserDragPreviewWindowHostView: NSView {
         // the screen is, sits lower than asked. The canvas follows where the
         // panel is, or the preview would draw that far below the pointer.
         if let presentation {
+            let hadLayerTranslation =
+                hostingView?.layer.map { !CATransform3DIsIdentity($0.transform) } ?? false
             presentation.content = content
             presentation.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
+            if case .sidebarLift(let sidebar) = content {
+                renderedSidebarPointer = sidebar.lift.presentationPointer
+                liveSidebarPointer = renderedSidebarPointer
+            }
+            if hadLayerTranslation, let hostingView {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                hostingView.layoutSubtreeIfNeeded()
+                hostingView.layer?.transform = CATransform3DIdentity
+                CATransaction.commit()
+            }
         } else {
             let presentation = BrowserDragPreviewWindowPresentation(
                 content: content, canvasFrame: Self.canvasFrame(of: sourceFrame, in: panel.frame))
             self.presentation = presentation
+            if case .sidebarLift(let sidebar) = content {
+                renderedSidebarPointer = sidebar.lift.presentationPointer
+                liveSidebarPointer = renderedSidebarPointer
+            }
             let hostingView = NSHostingView(
                 rootView: BrowserDragPreviewWindowFloatingContent(presentation: presentation))
             let canvas = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
@@ -118,6 +147,54 @@ final class BrowserDragPreviewWindowHostView: NSView {
             hostingView?.layoutSubtreeIfNeeded()
             parent.addChildWindow(panel, ordered: .above)
             presentation?.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
+        }
+    }
+
+    /// Translates the floating sidebar preview directly on the GPU layer as
+    /// the pointer moves, avoiding per-pixel SwiftUI rebuilds and `NSPanel`
+    /// layouts while keeping full-window bounds expansion when dragging outside.
+    private func sidebarPointerDidMove(_ pointer: CGPoint) {
+        guard landingID == nil,
+            let panel,
+            let parent = window,
+            parent.isKeyWindow,
+            let hostingView,
+            let canvas = hostingView.superview,
+            let presentation,
+            case .sidebarLift(let shown) = presentation.content
+        else { return }
+        var updatedLift = shown.lift
+        updatedLift.pointer = pointer
+        let targetPointer = updatedLift.presentationPointer
+        liveSidebarPointer = targetPointer
+
+        let dx = targetPointer.x - renderedSidebarPointer.x
+        let dy = targetPointer.y - renderedSidebarPointer.y
+        let updatedContent = BrowserSidebarLiftPreviewContent(
+            subject: shown.subject,
+            favicons: shown.favicons,
+            lift: updatedLift,
+            reduceMotion: shown.reduceMotion,
+            selectedTabID: shown.selectedTabID,
+            loadedTabIDs: shown.loadedTabIDs
+        )
+        let sourceFrame = parent.convertToScreen(contentRect(of: parent))
+        let drawingBounds = updatedContent.drawingBounds
+        let previewFrame = CGRect(
+            x: sourceFrame.minX + drawingBounds.minX,
+            y: sourceFrame.maxY - drawingBounds.maxY,
+            width: drawingBounds.width,
+            height: drawingBounds.height
+        )
+        let requiredFrame = sourceFrame.union(previewFrame)
+        if panel.frame.contains(requiredFrame) {
+            let sign: CGFloat = canvas.isFlipped ? 1 : -1
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            hostingView.layer?.transform = CATransform3DMakeTranslation(dx, dy * sign, 0)
+            CATransaction.commit()
+        } else {
+            self.content = .sidebarLift(updatedContent)
         }
     }
 
@@ -172,6 +249,8 @@ final class BrowserDragPreviewWindowHostView: NSView {
         hostingView = nil
         presentation = nil
         self.panel = nil
+        renderedSidebarPointer = .zero
+        liveSidebarPointer = .zero
     }
 
     /// A window that closes, moves, or resizes mid-drag must not leave a preview
@@ -244,15 +323,25 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let sign: CGFloat = canvas.isFlipped ? 1 : -1
+        let translatedDX = liveSidebarPointer.x - renderedSidebarPointer.x
+        let translatedDY = liveSidebarPointer.y - renderedSidebarPointer.y
+        if translatedDX != 0 || translatedDY != 0 || !CATransform3DIsIdentity(layer.transform) {
+            layer.transform = CATransform3DIdentity
+            layer.position = CGPoint(
+                x: layer.position.x + translatedDX,
+                y: layer.position.y + translatedDY * sign
+            )
+            renderedSidebarPointer = liveSidebarPointer
+        }
         if !shown.reduceMotion {
-            let origin = shown.lift.presentationPointer
+            let origin = liveSidebarPointer
             let destination =
                 landing.joinsSurface
                 ? CGPoint(x: landing.frame.midX, y: landing.frame.midY)
                 : shown.subject.landedPointer(of: shown.lift, in: landing.frame, pinnedSize: shown.lift.pinnedTileSize)
             let canvasPoint = CGPoint(
                 x: presentation.canvasFrame.minX + origin.x, y: presentation.canvasFrame.minY + origin.y)
-            let sign: CGFloat = canvas.isFlipped ? 1 : -1
             let anchorY = canvas.isFlipped ? canvasPoint.y : canvas.bounds.height - canvasPoint.y
             let scale = landingScale(shown, in: landing)
             let end = CGPoint(

@@ -43,18 +43,57 @@ final class BrowserSidebarReorderState {
     /// A small buffer beyond the visible sidebar before a tab offers a split.
     static let sidebarExitBuffer: CGFloat = 24
 
+    /// Per-section gap state so dragging inside one section invalidates only
+    /// that section's recycled run instead of every folder in the Space.
+    @Observable
+    @MainActor
+    final class SectionGapSlot {
+        fileprivate(set) var gap: BrowserSidebarReorderLayout.Gap?
+        fileprivate(set) var gapHeight: CGFloat = 0
+    }
+
+    private struct SectionGapKey: Hashable {
+        let space: BrowserSpaceRuntimeAssignment
+        let section: BrowserSidebarReorderSection
+    }
+
     // MARK: - Variables
 
     private(set) var lift: Lift?
-    private(set) var pointer: CGPoint = .zero
-    private(set) var resolvedTarget: BrowserSidebarReorderTarget?
+    /// Updated at 120 Hz during a drag without invalidating SwiftUI views; the
+    /// floating preview window and edge autoscroll observe pointer moves
+    /// directly via `addPointerObserver`.
+    @ObservationIgnored private(set) var pointer: CGPoint = .zero
+    @ObservationIgnored private var pointerObservers: [UUID: @MainActor (CGPoint) -> Void] = [:]
+    private(set) var resolvedTarget: BrowserSidebarReorderTarget? {
+        didSet { syncTargetHighlights() }
+    }
+    /// Non-nil only while a drag hovers the page area for Split View insertion,
+    /// keeping `BrowserRootPageSurface` completely idle during sidebar drags.
+    private(set) var splitInsertionTarget: BrowserSidebarReorderTarget?
+    /// Folder currently targeted for dropping inside, or nil when reordering
+    /// between rows, so folder surfaces stay idle during row reordering.
+    private(set) var targetedFolderID: UUID?
+    /// Current tab currently targeted for creating a new folder, or nil when
+    /// reordering between rows, so tab outlines stay idle during reordering.
+    private(set) var createFolderTargetTabID: UUID?
     /// What the person is told of the target the lift is over when the core
     /// refuses it there, whatever the lift carries; releasing there commits
     /// nothing.
     private(set) var constraintMessage: String?
     var selectionRowsRevision: Int { geometry.selectionRowsRevision }
-    private(set) var layout = BrowserSidebarReorderLayout()
-    private var lastPreviewShape: BrowserTabDragPreviewShape?
+    private(set) var layout = BrowserSidebarReorderLayout() {
+        didSet { syncLayoutSlots(from: oldValue, to: layout) }
+    }
+    /// Flips only when a reorder layout starts or ends, letting virtual runs
+    /// avoid observing every gap movement across unrelated sections.
+    private(set) var isLayoutActive = false
+    @ObservationIgnored private var sectionGapSlots: [SectionGapKey: SectionGapSlot] = [:]
+    @ObservationIgnored private var activeGapKey: SectionGapKey?
+    /// Current preview shape, updated only when the preview actually morphs
+    /// (row <-> pinned tile <-> split card) rather than on every row crossed.
+    private(set) var previewShape: BrowserTabDragPreviewShape?
+    @ObservationIgnored private var lastPreviewShape: BrowserTabDragPreviewShape?
     private(set) var landingPreview: BrowserSidebarFloatingLift?
     @ObservationIgnored weak var landingPresenter: (any BrowserSidebarLandingPresenter)?
     @ObservationIgnored private var landingExpirationTask: Task<Void, Never>?
@@ -177,6 +216,86 @@ final class BrowserSidebarReorderState {
         lastPointerEvent = (eventTimestamp, released)
         if released { pointerContinuation = nil }
         continuation.update(point, released)
+    }
+
+    func addPointerObserver(_ observer: @escaping @MainActor (CGPoint) -> Void) -> UUID {
+        let id = UUID()
+        pointerObservers[id] = observer
+        return id
+    }
+
+    func removePointerObserver(_ id: UUID) {
+        pointerObservers[id] = nil
+    }
+
+    private func notifyPointerObservers() {
+        let current = pointer
+        for observer in pointerObservers.values {
+            observer(current)
+        }
+    }
+
+    func sectionGapSlot(
+        for section: BrowserSidebarReorderSection,
+        in space: BrowserSpaceRuntimeAssignment
+    ) -> SectionGapSlot {
+        let key = SectionGapKey(space: space, section: section)
+        if let existing = sectionGapSlots[key] {
+            return existing
+        }
+        let slot = SectionGapSlot()
+        if activeGapKey == key {
+            slot.gap = layout.gap
+            slot.gapHeight = layout.gapHeight
+        }
+        sectionGapSlots[key] = slot
+        return slot
+    }
+
+    private func syncTargetHighlights() {
+        let nextSplit: BrowserSidebarReorderTarget? =
+            resolvedTarget?.kind.splitInsertion != nil ? resolvedTarget : nil
+        if splitInsertionTarget != nextSplit {
+            splitInsertionTarget = nextSplit
+        }
+        let nextFolderID = resolvedTarget?.kind.targetedFolderID
+        if targetedFolderID != nextFolderID {
+            targetedFolderID = nextFolderID
+        }
+        let nextCreateTabID = resolvedTarget?.kind.createCurrentFolderTabID
+        if createFolderTargetTabID != nextCreateTabID {
+            createFolderTargetTabID = nextCreateTabID
+        }
+    }
+
+    private func syncLayoutSlots(from old: BrowserSidebarReorderLayout, to next: BrowserSidebarReorderLayout) {
+        if isLayoutActive != next.isActive {
+            isLayoutActive = next.isActive
+        }
+        let nextKey: SectionGapKey? =
+            next.isActive
+            ? next.gap.map { gap in
+                let space = resolvedTarget?.kind.insertion?.space ?? lift?.item.spaceAssignment
+                return space.map { SectionGapKey(space: $0, section: gap.section) }
+            } ?? nil
+            : nil
+        if let previousKey = activeGapKey, previousKey != nextKey, let previousSlot = sectionGapSlots[previousKey] {
+            if previousSlot.gap != nil || previousSlot.gapHeight != 0 {
+                previousSlot.gap = nil
+                previousSlot.gapHeight = 0
+            }
+        }
+        activeGapKey = nextKey
+        if let nextKey, let slot = sectionGapSlots[nextKey] {
+            if slot.gap != next.gap { slot.gap = next.gap }
+            if slot.gapHeight != next.gapHeight { slot.gapHeight = next.gapHeight }
+        }
+        if !next.isActive && !sectionGapSlots.isEmpty {
+            for slot in sectionGapSlots.values where slot.gap != nil || slot.gapHeight != 0 {
+                slot.gap = nil
+                slot.gapHeight = 0
+            }
+        }
     }
 
     func isLifted(_ id: BrowserSidebarReorderItemID) -> Bool {
@@ -568,6 +687,7 @@ final class BrowserSidebarReorderState {
         verticalDirection = 0
         aimedSpace = nil
         lastPreviewShape = nil
+        previewShape = nil
         self.pointer = pointer
         if let frame {
             layout = BrowserSidebarReorderLayout(
@@ -590,11 +710,16 @@ final class BrowserSidebarReorderState {
                     section: section, beforeID: candidates.dropFirst(index).first?.id, index: index,
                     space: item.spaceAssignment))
             refreshLayout()
-            lastPreviewShape = liftTargetShape
+            let shape = liftTargetShape
+            lastPreviewShape = shape
+            previewShape = shape
         } else {
             resolveTarget()
         }
         validateTarget()
+        let finalShape = liftTargetShape
+        if previewShape != finalShape { previewShape = finalShape }
+        notifyPointerObservers()
     }
 
     func folderPreviewRows(for item: BrowserSidebarReorderItem) -> [BrowserSidebarReorderRow] {
@@ -618,6 +743,7 @@ final class BrowserSidebarReorderState {
         if abs(delta) > 0.5 { verticalDirection = delta > 0 ? 1 : -1 }
         self.pointer = pointer
         resolveTarget()
+        notifyPointerObservers()
     }
 
     /// Captures the projected slot and keeps the art while the core places the lift.
@@ -676,6 +802,7 @@ final class BrowserSidebarReorderState {
             resolvedTarget = nil
             layout = BrowserSidebarReorderLayout()
             lastPreviewShape = nil
+            previewShape = nil
             hasEnteredSplitContent = false
             constraintMessage = nil
             aimedSpace = nil
@@ -702,6 +829,7 @@ final class BrowserSidebarReorderState {
         resolvedTarget = nil
         layout = BrowserSidebarReorderLayout()
         lastPreviewShape = nil
+        previewShape = nil
         hasEnteredSplitContent = false
         constraintMessage = nil
         aimedSpace = nil
@@ -745,7 +873,7 @@ final class BrowserSidebarReorderState {
     func incomingLiftReservationHeight(
         for section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment
     ) -> CGFloat {
-        guard !layout.isActive, let lift,
+        guard !isLayoutActive, let lift,
             lift.section != section || lift.item.spaceAssignment != space,
             let insertion = resolvedTarget?.kind.insertion, insertion.section == section, insertion.space == space,
             !section.flowsHorizontally
@@ -791,7 +919,7 @@ final class BrowserSidebarReorderState {
     }
 
     func isTargetedFolder(_ folderID: UUID) -> Bool {
-        resolvedTarget?.kind.landingZone == .folder(folderID)
+        targetedFolderID == folderID
     }
 
     // MARK: - Morphing
@@ -812,8 +940,10 @@ final class BrowserSidebarReorderState {
     var liftPreview: BrowserSidebarFloatingLift? {
         if let landingPreview { return landingPreview }
         guard let lift else { return nil }
-        let shape = liftTargetShape ?? .row
-        let pinned = targetSpace.flatMap(pinnedGeometry(in:))
+        let shape = previewShape ?? .row
+        let pinned =
+            shape == .pinnedTile || lift.section.usesGridOrdering
+            ? targetSpace.flatMap(pinnedGeometry(in:)) : nil
         var previewGrid = pinned?.layout
         if shape == .pinnedTile, previewGrid?.insertionIndex == nil { previewGrid?.insertionIndex = 0 }
         let pinnedSize =
@@ -931,6 +1061,8 @@ final class BrowserSidebarReorderState {
             validateTarget()
             if resolvedTarget != previousTarget { refreshLayout() }
             if resolvedTarget != nil { lastPreviewShape = liftTargetShape }
+            let nextShape = liftTargetShape
+            if previewShape != nextShape { previewShape = nextShape }
         }
         guard let lift else {
             resolvedTarget = nil
@@ -940,9 +1072,14 @@ final class BrowserSidebarReorderState {
             aimedSpace = column
         }
         let space = aimedSpace ?? lift.item.spaceAssignment
+        let zones = visibleZones(in: space)
+        if zones.isEmpty, let previousTarget {
+            resolvedTarget = previousTarget
+            return
+        }
         resolvedTarget = BrowserSidebarReorderAim(
             lift: lift, space: space, pointer: pointer, insertionPoint: insertionProbe(for: lift), layout: layout,
-            pinned: pinnedGeometry(in: space), zones: visibleZones(in: space), rows: geometry.rows(in: space),
+            pinned: pinnedGeometry(in: space), zones: zones, rows: geometry.rows(in: space),
             splitCards: Array(geometry.splitCards.values)
         ).target(previousTarget: previousTarget)
         if resolvedTarget?.kind.splitInsertion != nil { hasEnteredSplitContent = true }
