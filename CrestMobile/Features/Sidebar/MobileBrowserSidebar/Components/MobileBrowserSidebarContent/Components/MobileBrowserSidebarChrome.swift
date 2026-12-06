@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MobileBrowserSidebarChrome: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
+    @Environment(\.spacePagerPresentation) private var spacePagerPresentation
 
     let configuration: MobileBrowserSidebarContentConfiguration
 
@@ -13,7 +14,7 @@ struct MobileBrowserSidebarChrome: View {
                 browser: configuration.context.browser,
                 downloadCenter: configuration.context.pageAccess.downloadCenter,
                 capabilities: configuration.context.capabilities,
-                selectSpace: configuration.context.selectSpace
+                selectSpace: chooseSpace
             )
         }
         .modifier(
@@ -47,5 +48,12 @@ struct MobileBrowserSidebarChrome: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    /// A Space chosen in the switcher slides in before the window selects
+    /// it, so the slide doesn't wait for the window to lay the Space out.
+    private func chooseSpace(_ spaceID: UUID) {
+        guard spacePagerPresentation?.choose(spaceID) != true else { return }
+        configuration.context.selectSpace(spaceID)
     }
 }

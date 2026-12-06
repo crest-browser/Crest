@@ -3,30 +3,27 @@ import SwiftUI
 struct MobileBrowserSidebarSpaceContent: View {
     let configuration: MobileBrowserSidebarContentConfiguration
     let space: SpaceModel
-    let isSelected: Bool
 
     var body: some View {
         if configuration.utilityPresentationStyle == .inline,
             let utilitySurface = configuration.context.utilityPresentation.surface
         {
-            if isSelected {
-                BrowserUtilityListContent(
-                    surface: utilitySurface,
-                    space: space,
-                    browser: configuration.context.browser,
-                    downloads: configuration.context.pageAccess.downloadCenter
-                        .items(for: space.profileID),
-                    searchText: configuration.context.utilitySearchText
-                        .wrappedValue,
-                    filter: configuration.context.utilityFilter.wrappedValue,
-                    actions: configuration.context.utilityActions,
-                    dismissOnBlankSpace:
-                        configuration.context.dismissUtilityOnBlankSpace,
-                    favicons: configuration.context.browser.core.state.favicons
-                )
-            } else {
-                Color.clear
-            }
+            // A Space beside the shown one lists its own too, so a swipe
+            // between Spaces carries their lists as it carries their tabs.
+            BrowserUtilityListContent(
+                surface: utilitySurface,
+                space: space,
+                browser: configuration.context.browser,
+                downloads: configuration.context.pageAccess.downloadCenter
+                    .items(for: space.profileID),
+                searchText: configuration.context.utilitySearchText
+                    .wrappedValue,
+                filter: configuration.context.utilityFilter.wrappedValue,
+                actions: configuration.context.utilityActions,
+                dismissOnBlankSpace:
+                    configuration.context.dismissUtilityOnBlankSpace,
+                favicons: configuration.context.browser.core.state.favicons
+            )
         } else {
             MobileBrowserSpacePage(
                 space: space,
