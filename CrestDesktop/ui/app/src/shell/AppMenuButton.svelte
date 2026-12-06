@@ -5,8 +5,9 @@
     import type { WindowAppMenu } from "./WindowAppMenu.svelte";
 
     /**
-     * Crest's mark opens the window's application menu, the Windows
-     * counterpart to the Mac's menu bar.
+     * Crest's mark with a chevron at the window's top left, which opens the
+     * window's application menu, as Windows apps put theirs where the Mac's
+     * menu bar would be.
      */
     let { menu }: { menu: WindowAppMenu } = $props();
 </script>
