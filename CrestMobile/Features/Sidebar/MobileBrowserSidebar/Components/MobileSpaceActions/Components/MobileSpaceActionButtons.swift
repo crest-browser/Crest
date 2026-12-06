@@ -10,8 +10,10 @@ struct MobileSpaceActionButtons: View {
 
     var body: some View {
         privateBrowsingButton
-        archiveButton
-        if utilityPresentationStyle == .sheet {
+        if utilityPresentationStyle == .inline {
+            libraryButton
+        } else {
+            archiveButton
             downloadsButton
         }
         settingsButton
@@ -23,9 +25,12 @@ struct MobileSpaceActionButtons: View {
     func toolbarItems(placement: ToolbarItemPlacement) -> some ToolbarContent {
         ToolbarItem(placement: placement) { privateBrowsingButton }
             .collapsing(at: .privateBrowsing)
-        ToolbarItem(placement: placement) { archiveButton }
-            .collapsing(at: .commonLists)
-        if utilityPresentationStyle == .sheet {
+        if utilityPresentationStyle == .inline {
+            ToolbarItem(placement: placement) { libraryButton }
+                .collapsing(at: .commonLists)
+        } else {
+            ToolbarItem(placement: placement) { archiveButton }
+                .collapsing(at: .commonLists)
             ToolbarItem(placement: placement) { downloadsButton }
                 .collapsing(at: .downloads)
         }
@@ -41,17 +46,22 @@ struct MobileSpaceActionButtons: View {
         )
     }
 
-    private var archiveButton: some View {
-        MobileSpaceArchiveButton(
-            utilityPresentationStyle: utilityPresentationStyle,
-            archivedTabCount: browser.shownSpace?.archive.entries.count ?? 0,
-            commonListsAreExpanded: configuration.commonListsAreExpanded,
+    private var libraryButton: some View {
+        MobileSpaceLibraryButton(
+            isOpen: configuration.libraryIsOpen,
             downloads: downloads,
             newDownloads: newDownloads,
             badgeColor: downloadBadgeColor,
-            showArchive: configuration.showArchive,
-            toggleCommonLists: configuration.toggleCommonLists,
-            recordCommonListsTriggerFrame: configuration.recordCommonListsTriggerFrame
+            toggle: configuration.toggleLibrary,
+            open: configuration.openLibraryList,
+            recordFrame: configuration.recordLibraryButtonFrame
+        )
+    }
+
+    private var archiveButton: some View {
+        MobileSpaceArchiveButton(
+            archivedTabCount: browser.shownSpace?.archive.entries.count ?? 0,
+            showArchive: configuration.showArchive
         )
     }
 

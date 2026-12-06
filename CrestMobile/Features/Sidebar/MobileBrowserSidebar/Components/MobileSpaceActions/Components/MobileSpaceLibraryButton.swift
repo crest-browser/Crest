@@ -1,0 +1,68 @@
+import SwiftUI
+
+/// The Library button where the sidebar stands beside the page: opens the
+/// shown Space's Library in the sidebar, or closes it, as the Mac's does.
+///
+/// A badge counts finished downloads nobody has looked at, with a ring for
+/// those still running, and it bounces as a download lands. Held, it lists
+/// the Library's views and opens the one chosen, as a bar's back button
+/// lists history: a menu with a primary action, since a bar item would turn
+/// a context menu into the menu a tap opens.
+struct MobileSpaceLibraryButton: View {
+    // MARK: - Variables
+
+    let isOpen: Bool
+    let downloads: [DownloadState]
+    let newDownloads: [DownloadState]
+    let badgeColor: Color
+    let toggle: () -> Void
+    /// Opens the Library on one of its lists.
+    let open: (BrowserUtilitySurface) -> Void
+    /// Reports where the button lies, so a finished download flies to it.
+    let recordFrame: (CGRect) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Menu {
+            Group {
+                ForEach(BrowserUtilitySurface.all) { surface in
+                    Button(String(localized: surface.title), systemImage: surface.systemImage) {
+                        open(surface)
+                    }
+                }
+            }
+            .crestMenuActionLabelStyle()
+        } label: {
+            // On the label alone, so the menu's own symbols stay outlined.
+            MobileSpaceUtilityButtonLabel(title: "Library", systemImage: "books.vertical")
+                .symbolVariant(isOpen ? .fill : .none)
+        } primaryAction: {
+            toggle()
+        }
+        .menuStyle(.button)
+        .foregroundStyle(.primary)
+        .symbolEffect(.bounce, value: reduceMotion ? nil : newDownloads.first?.id)
+        .modifier(
+            MobileSpaceUtilityBadge(
+                count: newDownloads.count,
+                tint: badgeColor,
+                progress: downloads.notificationProgress
+            )
+        )
+        .accessibilityLabel(Text(BrowserUtilitySurface.library.title))
+        .accessibilityValue(accessibilityValue)
+        .accessibilityIdentifier("library-button")
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            recordFrame(frame)
+        }
+    }
+
+    private var accessibilityValue: String {
+        let state = isOpen ? String(localized: "Open") : String(localized: "Closed")
+        guard !newDownloads.isEmpty else { return state }
+        return String(localized: "\(state), \(newDownloads.count) new downloads")
+    }
+}

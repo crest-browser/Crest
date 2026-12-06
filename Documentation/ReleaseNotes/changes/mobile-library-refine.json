@@ -17,6 +17,18 @@
       "category": "improved",
       "message": "On iPhone and iPad, a long History, Archive or Downloads list shows a soft shimmer passing down it while it loads, in place of a spinner.",
       "platforms": ["ios"]
+    },
+    {
+      "id": "ipad-library-in-sidebar",
+      "category": "new",
+      "message": "On iPad, the Library button turns the sidebar into the Space's Library: Settings at the top, a row to pick All, History, Archive or Downloads, and one timeline below. Touch and hold the button to open one list directly.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "iphone-library-sheet",
+      "category": "new",
+      "message": "On iPhone, Archive, Downloads and Show History open one Library sheet, with Settings and the same row to move between All, History, Archive and Downloads.",
+      "platforms": ["ios"]
     }
   ]
 }

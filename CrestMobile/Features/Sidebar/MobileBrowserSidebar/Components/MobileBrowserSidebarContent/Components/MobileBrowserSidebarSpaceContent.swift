@@ -8,23 +8,37 @@ struct MobileBrowserSidebarSpaceContent: View {
         if configuration.utilityPresentationStyle == .inline,
             let utilitySurface = configuration.context.utilityPresentation.surface
         {
-            // A Space beside the shown one lists its own too, so a swipe
-            // between Spaces carries their lists as it carries their tabs.
-            BrowserUtilityListContent(
-                surface: utilitySurface,
-                space: space,
-                browser: configuration.context.browser,
-                downloads: configuration.context.pageAccess.downloadCenter
-                    .items(for: space.profileID),
-                searchText: configuration.context.utilitySearchText
-                    .wrappedValue,
-                filter: configuration.context.utilityFilter.wrappedValue,
-                actions: configuration.context.utilityActions,
-                dismissOnBlankSpace:
-                    configuration.context.dismissUtilityOnBlankSpace,
-                favicons: configuration.context.browser.core.state.favicons
-            )
-            .modifier(MobileUtilityListLoadingCover())
+            // The Space's Library in place of its tabs, as on the Mac. A Space
+            // beside the shown one draws its own too, so a swipe between
+            // Spaces carries their Libraries as it carries their tabs.
+            VStack(spacing: 0) {
+                MobileLibraryHeader(
+                    surface: utilitySurface,
+                    space: space,
+                    choose: configuration.context.utilityPresentation.present,
+                    open: { _ in showSettings() }
+                )
+                .padding(.horizontal, BrowserSidebarMetrics.layerInset)
+                .padding(.top, CrestSpacing.small)
+                .padding(.bottom, CrestSpacing.extraExtraSmall)
+
+                BrowserUtilityListContent(
+                    surface: utilitySurface,
+                    space: space,
+                    browser: configuration.context.browser,
+                    downloads: configuration.context.pageAccess.downloadCenter
+                        .items(for: space.profileID),
+                    searchText: configuration.context.utilitySearchText
+                        .wrappedValue,
+                    filter: configuration.context.utilityFilter.wrappedValue,
+                    actions: configuration.context.utilityActions,
+                    dismissOnBlankSpace:
+                        configuration.context.dismissUtilityOnBlankSpace,
+                    favicons: configuration.context.browser.core.state.favicons
+                )
+                .modifier(MobileUtilityListLoadingCover())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             MobileBrowserSpacePage(
                 space: space,

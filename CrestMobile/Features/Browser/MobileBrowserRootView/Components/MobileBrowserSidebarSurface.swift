@@ -140,7 +140,8 @@ struct MobileBrowserSidebarSurface: View {
             presentedSpaceSheet: $presentedSpaceSheet,
             selectedSpaceAssignment: selectedSpaceAssignment,
             selectTab: selectTab,
-            openURL: openURL
+            openURL: openURL,
+            openSettings: presentSettings
         )
     }
 
@@ -181,10 +182,10 @@ struct MobileBrowserSidebarSurface: View {
             showSettings: presentSettings,
             showArchive: { context.chromeActions.presentArchive?() },
             showDownloads: { context.chromeActions.presentDownloads?() },
-            commonListsAreExpanded: utilityPresentation.isSwitcherExpanded,
-            toggleCommonLists: context.toggleUtilitySwitcher,
-            recordCommonListsTriggerFrame:
-                utilityPresentation.recordTriggerFrame,
+            libraryIsOpen: utilityPresentation.surface != nil,
+            toggleLibrary: utilityPresentation.toggleLibrary,
+            openLibraryList: utilityPresentation.present,
+            recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
     }
