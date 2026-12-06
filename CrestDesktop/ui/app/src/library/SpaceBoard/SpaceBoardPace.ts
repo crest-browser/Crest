@@ -4,12 +4,13 @@ import type { Timing } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
 
 /**
- * How fast the Space manager's cards slide in, as the Mac's
- * `BrowserSpaceManagerPace`: the share of their full length the person chose
- * (`spaceManagerOpenLength`), or the system's fade where motion is reduced.
- * The window's crossfade into the Space manager runs at every pace. Its
- * timings run as CSS transitions, which, unlike `Timed.transition`, still
- * fade where motion is reduced, as the Mac's `reducedMotionFade` does.
+ * How fast the Space manager comes and goes, as the Mac's
+ * `BrowserSpaceManagerPace`: its cards' slide and the window's crossfade into
+ * it alike take the share of their full length the person chose
+ * (`spaceManagerOpenLength`), none at all at the quickest, or the system's
+ * fade where motion is reduced. Its timings run as CSS transitions, which,
+ * unlike `Timed.transition`, still fade where motion is reduced, as the Mac's
+ * `reducedMotionFade` does.
  */
 export class SpaceBoardPace {
     // #region Variables
@@ -24,9 +25,13 @@ export class SpaceBoardPace {
         return !this.reducesMotion && this.length <= 0;
     }
 
-    /** The crossfade between the window and the Space manager, a fade alone where motion is reduced. */
-    public get crossfade(): Timing {
-        return this.reducesMotion ? motion.reducedMotionFade : motion.spaceManagerCrossfade;
+    /**
+     * The crossfade between the window and the Space manager at this pace: a
+     * fade alone where motion is reduced, and none at the quickest, where the
+     * Space manager comes and goes at once.
+     */
+    public get crossfade(): Timing | null {
+        return this.paced(motion.spaceManagerCrossfade);
     }
 
     // #endregion
@@ -68,8 +73,9 @@ export class SpaceBoardPace {
         return properties.map((property) => `${property} ${duration}ms ${css} ${delay}ms`).join(", ");
     }
 
-    /** How long `timing` runs, its delay included, in milliseconds. */
-    public static length(timing: Timing): number {
+    /** How long `timing` runs, its delay included, in milliseconds: none for a change that jumps. */
+    public static length(timing: Timing | null): number {
+        if (!timing) return 0;
         const { duration, delay } = Timed.of(timing);
         return duration + delay;
     }

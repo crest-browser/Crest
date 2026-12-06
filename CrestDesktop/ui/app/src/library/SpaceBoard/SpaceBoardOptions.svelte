@@ -12,7 +12,8 @@
     /**
      * The Space manager's options button and its flyout, as the Mac's
      * `BrowserSpaceManagerOptionsButton`: "Animation", and a slider from
-     * Instant to Normal for how fast the cards slide in.
+     * Instant to Normal for how fast the Space manager comes and goes, its
+     * cards' slide and the window's crossfade into it alike.
      */
     let { session, state }: { session: Session; state: SpaceBoardState } = $props();
     const model = untrack(() => new SpaceBoardOptionsModel(session, state));

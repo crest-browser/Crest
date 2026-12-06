@@ -6,9 +6,10 @@ import type { SpaceBoardState } from "./SpaceBoardState.svelte";
 
 /**
  * The Space manager's own settings, in a flyout from its bar, as the Mac's
- * `BrowserSpaceManagerOptions`: how fast its cards slide in, from lying in
- * place from the start (Instant) to their full length (Normal), on the
- * device's `spaceManagerOpenLength`. The value the person holds shows at
+ * `BrowserSpaceManagerOptions`: how fast the Space manager comes and goes,
+ * its cards' slide and the window's crossfade into it alike, from at once
+ * (Instant) to their full length (Normal), on the device's
+ * `spaceManagerOpenLength`. The value the person holds shows at
  * once and is sent at most once a frame, the latest winning, as Settings'
  * sliders send theirs (`SettingsSlider`).
  */

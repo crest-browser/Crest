@@ -167,7 +167,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return this.source.menus;
     }
 
-    /** How fast the cards slide in. */
+    /** How fast the Space manager comes and goes, its cards' slide and its crossfade alike. */
     public get pace(): SpaceBoardPace {
         return this.state.pace;
     }
@@ -725,6 +725,8 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         if (!root || (!covers && this.receding.size === 0)) return;
         const timing = this.pace.crossfade;
         const scale = covers && !this.pace.reducesMotion ? entranceScale : 1;
+        // At the quickest pace the parts take their size at once.
+        const { duration, delay, css } = timing ? Timed.of(timing) : { duration: 0, delay: 0, css: "linear" };
         const window = root.getBoundingClientRect();
         const centre = { x: window.left + window.width / 2, y: window.top + window.height / 2 };
         for (const element of this.windowParts(root)) {
@@ -735,7 +737,6 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             const box = element.getBoundingClientRect();
             const origin = running?.origin ?? element.style.transformOrigin;
             element.style.transformOrigin = `${centre.x - box.left}px ${centre.y - box.top}px`;
-            const { duration, delay, css } = Timed.of(timing);
             const animation = element.animate([{ scale: `${Number.isNaN(from) ? 1 : from}` }, { scale: `${scale}` }], {
                 duration,
                 delay,

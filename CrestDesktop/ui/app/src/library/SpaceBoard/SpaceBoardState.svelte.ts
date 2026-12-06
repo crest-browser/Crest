@@ -89,7 +89,7 @@ export class SpaceBoardState {
         () => this.session.state.windows.get(this.session.windowId)?.showsSpaceManager ?? false,
     );
 
-    /** How fast the cards slide in, as the person chose in the options. */
+    /** How fast the Space manager comes and goes, as the person chose in the options. */
     public get pace(): SpaceBoardPace {
         return SpaceBoardPace.chosen(this.session.appearance.current.spaceManagerOpenLength);
     }
@@ -235,12 +235,17 @@ export class SpaceBoardState {
         });
     }
 
-    /** Runs `finish` once the crossfade has run its length. */
+    /** Runs `finish` once the crossfade has run its length, or at once where the pace has none. */
     private settleAfter(finish: () => void): void {
+        const crossfade = this.pace.crossfade;
+        if (!crossfade) {
+            finish();
+            return;
+        }
         this.settle = setTimeout(() => {
             this.settle = null;
             finish();
-        }, SpaceBoardPace.length(this.pace.crossfade));
+        }, SpaceBoardPace.length(crossfade));
     }
 
     private stopSettling(): void {
