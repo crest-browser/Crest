@@ -1,0 +1,48 @@
+{
+  "entries": [
+    {
+      "id": "desktop-library-timeline",
+      "category": "new",
+      "message": "The Library shows a Space’s history, archived tabs and downloads on one timeline in place of its tabs, in rows or in a grid, opened from the Library button in the corner of the Space switcher.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "desktop-space-manager",
+      "category": "new",
+      "message": "The Space manager lays every Space out as a card across the whole window, opened from the Library or from Settings’ Spaces row. Drag a card to put your Spaces in a new order, drag a tab onto another Space’s card to move it there, and open a Space’s settings beside its card. Its options set how fast it comes and goes, slide and crossfade alike.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "desktop-library-button-download-pile",
+      "category": "new",
+      "message": "New downloads pile up on the Library button, the newest on top, until you look at them, and a click opens the top file. Rest the pointer on the button and your latest downloads rise into a list, each one ready to open.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "desktop-downloads-badge-progress-ring",
+      "category": "improved",
+      "message": "The Library button’s badge counts only the new downloads its pile doesn’t already show, and a ring around it shows how far your downloads have come.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "desktop-library-downloads-whole-files",
+      "category": "improved",
+      "message": "Downloads in the Library show the whole file in its own shape, a text file as a page, instead of a square cut from it.",
+      "platforms": [
+        "windows"
+      ]
+    }
+  ]
+}
