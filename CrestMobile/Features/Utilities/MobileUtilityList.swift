@@ -13,12 +13,14 @@ struct MobileUtilityList: View {
     var searchText = ""
     let actions: BrowserUtilityListActions
     var favicons: FaviconAssets?
+    /// Whether the list draws rows or tiles.
+    var layout: LibraryLayout = .list
 
     var body: some View {
         if let space {
             BrowserUtilityListContent(
                 surface: surface, space: space, browser: browser, downloads: downloads, searchText: searchText,
-                filter: .everything, actions: actions, favicons: favicons
+                filter: .everything, actions: actions, favicons: favicons, layout: layout
             )
             .modifier(MobileUtilityListLoadingCover())
         } else {

@@ -34,7 +34,9 @@ struct MobileBrowserSidebarSpaceContent: View {
                     actions: configuration.context.utilityActions,
                     dismissOnBlankSpace:
                         configuration.context.dismissUtilityOnBlankSpace,
-                    favicons: configuration.context.browser.core.state.favicons
+                    favicons: configuration.context.browser.core.state.favicons,
+                    // Rows or tiles, as the search's switch has them.
+                    layout: BrowserDeviceAppearanceStore.shared.libraryLayout
                 )
                 .modifier(MobileUtilityListLoadingCover())
             }

@@ -29,6 +29,12 @@
       "category": "new",
       "message": "On iPhone, one Library button takes the place of Archive and Downloads and opens the Library as a sheet, with Settings and the same row to move between All, History, Archive and Downloads.",
       "platforms": ["ios"]
+    },
+    {
+      "id": "mobile-library-grid",
+      "category": "new",
+      "message": "On iPhone and iPad, the Library can show its pages and files as a grid of pictures as well as a list, with a switch beside its search, as on the Mac.",
+      "platforms": ["ios"]
     }
   ]
 }

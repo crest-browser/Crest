@@ -19,6 +19,7 @@ struct MobileLibrarySheet: View {
     let openSettings: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
     @State private var searchText = ""
     @State private var confirmsClear = false
@@ -52,7 +53,8 @@ struct MobileLibrarySheet: View {
                 }
                 MobileUtilityList(
                     surface: surface, space: space, browser: browser, downloads: downloads,
-                    searchText: searchText, actions: actions, favicons: browser.core.state.favicons)
+                    searchText: searchText, actions: actions, favicons: browser.core.state.favicons,
+                    layout: appearance.libraryLayout)
             }
             .navigationTitle("\(spaceName) Library")
             .navigationBarTitleDisplayMode(.inline)
@@ -88,6 +90,16 @@ struct MobileLibrarySheet: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button("Done", action: dismiss.callAsFunction)
+        }
+        // The search ends with the switch between rows and tiles, as a
+        // Space's search does on the Mac, and the two keep together at the
+        // bar's end where the search shrinks to a button.
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        DefaultToolbarItem(kind: .search, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            if space != nil {
+                BrowserUtilityListLayoutSwitch(layout: $appearance.libraryLayout, height: CrestLayout.touchHitTarget)
+            }
         }
     }
 
