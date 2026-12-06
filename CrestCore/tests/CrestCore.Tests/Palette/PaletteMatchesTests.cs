@@ -316,7 +316,8 @@ public sealed partial class BrowserContractsTests {
         Assert.Single(device.Authority.Current.ViewedSpace(space)!.Tabs);
     }
 
-    /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does.
+    /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does,
+    /// and the tab takes the address at once, so the window stops showing the Start Page before the load lands.
     [Fact]
     public void StartPagePaletteLoadsInThePageKeptBehindItsStartPage() {
         var shown = Guid.NewGuid();
@@ -336,6 +337,9 @@ public sealed partial class BrowserContractsTests {
 
         Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(start, device.Tab(window, space));
+        var tab = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start);
+        Assert.False(tab.IsStartPage);
+        Assert.Single(binding.Commands, command => command is LoadPage);
     }
 
     /// History and its learned picks disappear together when the displayed row is forgotten.
