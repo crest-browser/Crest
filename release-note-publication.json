@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "library-lists-fill-without-holding-up-the-window",
+    "development": "library-views-switch-at-once",
     "nightly": "meet-pip-stays-open-after-peek"
   }
 }
