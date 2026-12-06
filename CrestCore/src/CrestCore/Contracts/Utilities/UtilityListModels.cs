@@ -11,7 +11,8 @@ public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
 
 /// An archived tab in the Archive list or the Library, which restores the
 /// tab: its title, why it was archived and from where, in the reason's symbol
-/// and tone.
+/// and tone. As a Library tile it says why and at what time
+/// (`TileSubtitle`), as the Mac's `BrowserUtilityGridTile` does.
 public sealed record ArchiveUtilityRow(
     Guid Id,
     DateTimeOffset Date,
@@ -21,10 +22,12 @@ public sealed record ArchiveUtilityRow(
     StatusTone? SubtitleTone,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    ArchivedTabState ArchivedTab) : UtilityListRow(Id, Date);
+    ArchivedTabState ArchivedTab,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new
-/// tab: its title, and its host with how often it was visited.
+/// tab: its title, and its host with how often it was visited. As a Library
+/// tile it names its host and the time of the visit (`TileSubtitle`).
 public sealed record HistoryUtilityRow(
     Guid Id,
     DateTimeOffset Date,
@@ -32,14 +35,17 @@ public sealed record HistoryUtilityRow(
     UtilityText Subtitle,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    HistoryEntryState HistoryEntry) : UtilityListRow(Id, Date);
+    HistoryEntryState HistoryEntry,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 /// A download in the Downloads list or the Library, as its presentation
-/// shows it.
+/// shows it. As a Library tile a finished file gives its size and the time it
+/// started, and one still arriving where it stands (`TileSubtitle`).
 public sealed record DownloadUtilityRow(
     Guid Id,
     DateTimeOffset Date,
-    DownloadRowPresentation Presentation) : UtilityListRow(Id, Date);
+    DownloadRowPresentation Presentation,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 #endregion
 

@@ -38,7 +38,7 @@
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -4733,6 +4733,94 @@
+@@ -4733,6 +4733,98 @@
    }
  }
  
@@ -60,6 +60,10 @@
 +      "ui/crest/crest_core_library.h",
 +      "ui/crest/crest_desktop_default_browser.cc",
 +      "ui/crest/crest_desktop_default_browser.h",
++      "ui/crest/crest_desktop_file_drag.cc",
++      "ui/crest/crest_desktop_file_drag.h",
++      "ui/crest/crest_desktop_file_picture.cc",
++      "ui/crest/crest_desktop_file_picture.h",
 +      "ui/crest/crest_desktop_frame.cc",
 +      "ui/crest/crest_desktop_frame.h",
 +      "ui/crest/crest_desktop_host.cc",

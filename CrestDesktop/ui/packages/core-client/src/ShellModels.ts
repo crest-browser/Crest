@@ -136,6 +136,52 @@ export interface ShellFileFilter {
     readonly extensions: readonly string[];
 }
 
+/**
+ * The room a picture of a file fits in: `width` by `height` points, drawn at
+ * `scale` pixels to the point, the device's scale.
+ */
+export interface ShellPictureSize {
+    readonly width: number;
+    readonly height: number;
+    readonly scale: number;
+}
+
+/**
+ * A finished download's file as the system drew it, as the Mac's
+ * `BrowserDownloadThumbnail` asks Quick Look: `url`, a PNG `data:` address,
+ * and whether the picture shows the file's contents, its thumbnail, rather
+ * than only its icon.
+ */
+export interface ShellDownloadPicture {
+    readonly url: string;
+    readonly showsContents: boolean;
+}
+
+/**
+ * Where a finished download's picture lies in the window and where the
+ * pointer caught it, in the interface's points from the window's top left,
+ * for the shell to lift the file from there.
+ */
+export interface ShellFileLift {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly pointerX: number;
+    readonly pointerY: number;
+}
+
+/**
+ * How a file the shell carried with the pointer was put down: handed on to a
+ * folder, a page or an app, which copied it, or let go where nothing took it,
+ * at `x`, `y` in the window, from where its picture slides back.
+ */
+export interface ShellFileDrop {
+    readonly handedOn: boolean;
+    readonly x: number;
+    readonly y: number;
+}
+
 /** What the person chose in a Save As dialog the shell wrote a file for: the path written, or null with nothing saved. */
 export interface ShellSavedFile {
     readonly saved: boolean;

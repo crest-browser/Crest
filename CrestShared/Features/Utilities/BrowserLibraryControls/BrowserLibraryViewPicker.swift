@@ -57,10 +57,10 @@ struct BrowserLibraryViewPicker: View {
         } label: {
             Group {
                 if showsTitle {
-                    Text(Self.title(of: view))
+                    Text(title(of: view))
                 } else {
                     Image(systemName: view.systemImage)
-                        .accessibilityLabel(Text(Self.title(of: view)))
+                        .accessibilityLabel(Text(title(of: view)))
                 }
             }
             .font(.callout)
@@ -76,15 +76,15 @@ struct BrowserLibraryViewPicker: View {
                 isSelected: isSelected, accent: accent,
                 cornerRadius: style.cornerRadius(forHeight: style.segmentHeight))
         )
-        .help(Text(Self.title(of: view)))
+        .help(Text(title(of: view)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("library-view-\(view.name)")
     }
 
-    /// The Library itself reads "All" beside its lists: here and in the
-    /// Library button's menu.
-    static func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
-        view == .library ? "All" : view.title
+    /// The Library itself reads "All" beside its lists, as the core names
+    /// it.
+    private func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
+        view.libraryViewTitle
     }
 }
 

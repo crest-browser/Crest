@@ -31,7 +31,7 @@ struct MobileSpaceLibraryButton: View {
         Menu {
             Group {
                 ForEach(BrowserUtilitySurface.libraryViews) { view in
-                    Button(String(localized: BrowserLibraryViewPicker.title(of: view)), systemImage: view.systemImage) {
+                    Button(String(localized: view.libraryViewTitle), systemImage: view.systemImage) {
                         open(view)
                     }
                 }

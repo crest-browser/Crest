@@ -83,7 +83,20 @@ public sealed class DateTextStyle {
         includesWeekday: true,
         jsWeekday: "long");
 
-    public static IReadOnlyList<DateTextStyle> All { get; } = [MonthYear, MonthDay, MonthName, Year, Weekday];
+    /// The time of day alone, shortened: "4:05 PM".
+    public static readonly DateTextStyle Time = new(
+        name: "time",
+        includesYear: false,
+        month: DateMonthFormat.None,
+        includesDay: false,
+        includesTime: true,
+        jsYear: null,
+        jsMonth: null,
+        jsDay: null,
+        jsHour: "numeric",
+        jsMinute: "2-digit");
+
+    public static IReadOnlyList<DateTextStyle> All { get; } = [MonthYear, MonthDay, MonthName, Year, Weekday, Time];
 
     #endregion
 
