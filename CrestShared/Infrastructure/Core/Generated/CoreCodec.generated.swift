@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x72, 0x0c, 0x75, 0x57, 0x9b, 0xc7, 0x2f, 0x84, 0x44, 0xf4, 0x42, 0x0d, 0xde, 0x60, 0x23, 0x1b, 0x22, 0x83, 0xb7, 0xf2, 0x35, 0xe9, 0x83, 0x7e, 0x99, 0xf1, 0x9b, 0x5d, 0x9e, 0x82, 0x3e, 0x78
+        0x34, 0x70, 0xad, 0x52, 0xf3, 0x5e, 0xd7, 0xfc, 0xaf, 0x44, 0xbd, 0x7b, 0x9a, 0x1b, 0x66, 0xf5, 0x45, 0xa7, 0x93, 0xe5, 0x1c, 0xd4, 0xcd, 0x5d, 0x25, 0x05, 0xb1, 0x53, 0x6a, 0x6b, 0xec, 0xf4
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -41514,8 +41514,9 @@ extension UtilityList {
         let searchText = try reader.readString()
         let now = try reader.readDate()
         let localMidnight = try reader.readDate()
+        let nextLocalMidnight = try reader.readDate()
         let utcOffsetMinutes = try reader.readInt()
-        self.init(workspaceID: workspaceID, spaceID: spaceID, surface: surface, filter: filter, searchText: searchText, now: now, localMidnight: localMidnight, utcOffsetMinutes: utcOffsetMinutes)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, surface: surface, filter: filter, searchText: searchText, now: now, localMidnight: localMidnight, nextLocalMidnight: nextLocalMidnight, utcOffsetMinutes: utcOffsetMinutes)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -41531,6 +41532,7 @@ extension UtilityList {
         writer.writeString(searchText)
         writer.writeDate(now)
         writer.writeDate(localMidnight)
+        writer.writeDate(nextLocalMidnight)
         writer.writeInt(utcOffsetMinutes)
     }
 

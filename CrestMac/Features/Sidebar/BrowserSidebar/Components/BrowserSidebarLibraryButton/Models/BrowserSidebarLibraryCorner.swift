@@ -9,9 +9,15 @@ import Foundation
 /// of the pile.
 @MainActor
 struct BrowserSidebarLibraryCorner {
+    // MARK: - Static Variables
+
+    /// The most the badge counts, as the core caps it.
+    private static let maximumBadgeCount = 99
+
     // MARK: - Variables
 
-    /// The finished files nobody has looked at, newest first.
+    /// The finished files nobody has looked at that are still on disk, newest
+    /// first. A file moved or deleted since never lies on the pile.
     let stacked: [DownloadState]
     /// The downloads the button's list shows, nearest the button first: the
     /// piled files, then the newest others, whatever their phase.
@@ -36,8 +42,17 @@ struct BrowserSidebarLibraryCorner {
             return
         }
         assignment = BrowserSpaceRuntimeAssignment(space: space)
-        stacked = badge.stackedIDs.compactMap(downloadCenter.item)
+        stacked = badge.stackedIDs.compactMap(downloadCenter.item).filter { $0.finishedFileURL != nil }
         listed = badge.listedIDs.compactMap(downloadCenter.item)
+    }
+
+    // MARK: - Actions - Badge
+
+    /// How many of `badge`'s new downloads the badge counts beside the pile:
+    /// every one the pile doesn't show, a missing file among them.
+    func unpiledCount(of badge: DownloadBadgeState) -> Int {
+        guard !stacked.isEmpty else { return badge.displayedCount }
+        return min(Self.maximumBadgeCount, max(0, badge.newCount - stacked.count))
     }
 
     // MARK: - Actions - Files

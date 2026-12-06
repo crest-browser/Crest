@@ -54,8 +54,8 @@ The core owns the session, the device and the pages on every shipping target.
 On macOS the Chromium composition (`CrestChromiumUIProduct`, packaged by
 `package-chromium-host.py --product`) is the only desktop product, with
 WebKit registered beside it. The WebKit-only `Crest` target is not published;
-its Developer ID export supplies the product's resolved entitlements. `CrestMobile`
-runs WebKit on iPhone and iPad.
+its entitlements, resolved against the Developer ID profile, sign the product.
+`CrestMobile` runs WebKit on iPhone and iPad.
 
 Chromium's binding is portable C++ inside the engine, keeps Chromium's
 `Browser`s and reports to the core directly; its Mac shell only hosts page

@@ -426,9 +426,10 @@ gh workflow run experimental-release.yml --ref chromium-control-plane \
 The release resolves the branch to one commit. The reusable `Ensure Chromium
 engine` workflow checks for its published engine, including the full input key,
 archive, and checksum. If missing, it builds and publishes that engine on the
-Mac. An existing artifact skips the Mac entirely. The signing job then downloads
-that engine, verifies its checksum, builds Crest's native core and UI from the
-same commit, and signs and notarizes the installer. It publishes the
+Mac. An existing artifact skips the Mac entirely. Meanwhile a build job
+compiles Crest's native core and UI from the same commit, without signing
+secrets. The signing job then checks that build's digest, downloads the engine,
+verifies its checksum, and signs and notarizes the installer. It publishes the
 experimental feed and its `-webkit` twin, which offers the same installer.
 
 ## Scheduled upstream updates

@@ -14439,6 +14439,7 @@ struct UtilityList: Query, Equatable, Sendable {
     let searchText: String
     let now: Date
     let localMidnight: Date
+    let nextLocalMidnight: Date
     let utcOffsetMinutes: Int
 }
 

@@ -98,6 +98,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
@@ -243,6 +244,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: false,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: false,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: false,
             releasePagePlatform: "ios",
@@ -386,6 +388,7 @@ public sealed class DevicePlatform {
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
+            opensReleaseNotesAfterUpdate: true,
             resetsChannelWhenRepackaged: true,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "windows",
