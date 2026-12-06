@@ -215,9 +215,9 @@
                                     onDone={() => windowSidebar.answered()}
                                 />
                             {/if}
-                            <ArtworkCreditsSheet questions={spaceQuestions} />
-                            <!-- While the Space manager stands over the window, its questions and notices show over it. -->
+                            <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
+                                <ArtworkCreditsSheet questions={spaceQuestions} />
                                 <QuestionSheets questions={windowQuestions} />
                                 <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
                             {/if}

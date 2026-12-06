@@ -10,6 +10,7 @@
     import QuestionSheets from "../../shell/questions/QuestionSheets.svelte";
     import LiftPreview from "../../shell/Sidebar/LiftPreview.svelte";
     import SidebarDialogLayer from "../../shell/SidebarDialogs.svelte";
+    import ArtworkCreditsSheet from "../../spaces/ArtworkCreditsSheet.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import SpaceBoardCard from "./SpaceBoardCard.svelte";
     import { SpaceBoardMetrics } from "./SpaceBoardMetrics";
@@ -220,6 +221,7 @@
                     onDone={() => board.owner.answered()}
                 />
             {/if}
+            <ArtworkCreditsSheet questions={host.spaceQuestions} />
             <QuestionSheets questions={host.windowQuestions} />
             <Notices shell={host.session.shell ?? host.session.engine?.shellStandIn ?? null} core={host.session.core} />
         </div>
