@@ -6,28 +6,39 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.12.10</title>
-            <pubDate>Sat, 05 Dec 2026 23:03:41 +0000</pubDate>
+            <title>0.12.11</title>
+            <pubDate>Sun, 06 Dec 2026 03:27:56 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1863</sparkle:version>
-            <sparkle:shortVersionString>0.12.10</sparkle:shortVersionString>
+            <sparkle:version>1864</sparkle:version>
+            <sparkle:shortVersionString>0.12.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### Maintenance
+### New
 
-- Reliability and internal improvements.
+- New downloads pile up on the Library button, the newest on top, until you look at them. Click the top file to open it, or drag it to a folder, a page or another app; let go where nothing takes it and it slides back onto the pile. Rest the pointer on the button and your latest downloads rise into a list, each one ready to open or drag out.
+
+### Improved
+
+- The Library button sits in the corner of the Space switcher at the foot of the sidebar, leaving the strip at the top to the back, forward and reload buttons.
+- A Space’s name above its tabs is a step larger and bolder, and its crest lines up with the tabs below it and grows with your tab size.
+- The Library button’s badge counts only the new downloads its pile doesn’t already show.
+- A downloads badge shows how far your downloads have come as a ring around it, and an arrow while a download runs with nothing new to count.
+- Downloads in the Library show the whole file in its own shape and a little larger, a text file as a page, instead of a square cut from it.
+- Dragging a download out of the Library lifts the file’s own picture from where it lies, and slides it back if you let go where nothing takes it.
+- The Space manager’s speed option sets how fast the window crossfades into it as well as how fast its cards slide, so at its quickest the Space manager comes and goes at once.
+- A long History, Archive or Downloads list no longer holds up Crest as it opens. It fills in a moment later, and shows a spinner only if filling takes long enough to notice.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.12.10/) · [View all changes](https://github.com/crest-browser/Crest/compare/0c651ac8a34480fc4ec256b03e84c6bcc835181a...043f1fd4195b8b147099f168845580f844d2b04c) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.10-2026-12-05-1863-r863.1/Installer-Crest-0.12.10-development-2026-12-05-043f1fd.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.12.11/) · [View all changes](https://github.com/crest-browser/Crest/compare/043f1fd4195b8b147099f168845580f844d2b04c...7a7192af72dfef54a4055a27a881275b2e0d804d) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.11-2026-12-06-1864-r864.1/Installer-Crest-0.12.11-development-2026-12-06-7a7192a.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.10-2026-12-05-1863-r863.1/Installer-Crest-0.12.10-development-2026-12-05-043f1fd.dmg" length="425099765" type="application/octet-stream" sparkle:edSignature="LhEJ7soVOtABUgwfD69yF6Pcmu3Za0DAZH/sBi082fDe/iMU9+svjXr5hkVUjEhtU0G48UZTZUo/JgG6+dAaAw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.11-2026-12-06-1864-r864.1/Installer-Crest-0.12.11-development-2026-12-06-7a7192a.dmg" length="425293301" type="application/octet-stream" sparkle:edSignature="20Vc2OPTHxdA+SN6f6KT9un7J6ILhpIVAM8PdcJA3bMBGUD/gWOSx1P1GlMTKxUf8QwazgI0kjpysW7Wd+fwAw=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +100,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: oH85cycWAm8TJEOWXHikwrj/MhlCfBmWH0YKQI7yq/R2oBuF/pzsGl10RBwt6Gw8mUxC3pMYFU9TKFT2Tmg3DQ==
-length: 6771
+edSignature: LMpiKRfQmln86H0yENeHphtKAudmywbvyK1BLWQ1QgqN08E/d+LnwkWe0J6g9yttb/w0XJ8EywUIf714simPBQ==
+length: 8259
 -->
