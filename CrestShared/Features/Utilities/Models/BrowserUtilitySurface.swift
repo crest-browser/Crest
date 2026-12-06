@@ -20,42 +20,30 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
 
     // MARK: - Variables
 
-    static let archive = BrowserUtilitySurface(
-        kind: .archive,
-        core: .archive,
-        spaceSearchPrompt: { space in "Search \(space) Archive" }
-    )
-    static let history = BrowserUtilitySurface(
-        kind: .history,
-        core: .history,
-        spaceSearchPrompt: { space in "Search \(space) History" }
-    )
-    static let downloads = BrowserUtilitySurface(
-        kind: .downloads,
-        core: .downloads,
-        spaceSearchPrompt: { space in "Search \(space) Downloads" }
-    )
+    static let archive = BrowserUtilitySurface(kind: .archive, core: .archive)
+    static let history = BrowserUtilitySurface(kind: .history, core: .history)
+    static let downloads = BrowserUtilitySurface(kind: .downloads, core: .downloads)
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads.
     static let library = BrowserUtilitySurface(
         kind: .library,
         core: .library,
-        spaceSearchPrompt: { space in "Search \(space) Library" },
         sources: [archive, history, downloads]
     )
 
     /// The lists the switcher offers on their own, in its order.
     static let all = [archive, history, downloads]
 
-    /// The Library and then its lists, in the order its picker offers them.
-    static let libraryViews = [library, history, archive, downloads]
+    /// The Library and then its lists, in the order its picker offers them,
+    /// as the core ranks them.
+    static let libraryViews = [library, archive, history, downloads].sorted {
+        $0.core.libraryViewRank < $1.core.libraryViewRank
+    }
 
     let kind: Kind
     /// The core's surface, which answers what the list shows.
     let core: UtilitySurface
-
-    private let spaceSearchPrompt: @Sendable (String) -> LocalizedStringResource
 
     /// The other surfaces whose items this one lists, besides any of its own.
     private let sources: [BrowserUtilitySurface]
@@ -65,6 +53,9 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     var title: LocalizedStringResource { core.title }
     var systemImage: String { core.symbol }
     var searchPrompt: LocalizedStringResource { core.searchPrompt }
+    /// What the Library's picker calls this view: "All" for the Library
+    /// itself, beside its lists.
+    var libraryViewTitle: LocalizedStringResource { core.libraryViewTitle }
     var filterLabel: LocalizedStringResource { core.filterLabel }
 
     /// The filters the surface's menu offers, everything first.
@@ -75,15 +66,9 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
 
     // MARK: - Initializers
 
-    private init(
-        kind: Kind,
-        core: UtilitySurface,
-        spaceSearchPrompt: @escaping @Sendable (String) -> LocalizedStringResource,
-        sources: [BrowserUtilitySurface] = []
-    ) {
+    private init(kind: Kind, core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {
         self.kind = kind
         self.core = core
-        self.spaceSearchPrompt = spaceSearchPrompt
         self.sources = sources
     }
 
@@ -101,9 +86,9 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     // MARK: - Actions - Presentation
 
     /// The prompt of a search that names the Space it searches, beside that
-    /// Space's crest.
-    func searchPrompt(in spaceName: String) -> LocalizedStringResource {
-        spaceSearchPrompt(spaceName)
+    /// Space's crest, in the core's words.
+    func searchPrompt(in spaceName: String) -> String {
+        String(format: String(localized: core.spaceSearchPromptFormat), locale: .current, spaceName)
     }
 
     /// `filter` when this surface offers it, and otherwise the filter that

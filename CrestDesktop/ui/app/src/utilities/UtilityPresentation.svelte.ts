@@ -2,13 +2,13 @@ import {
     type BrandColor,
     DownloadBadge,
     type DownloadBadgeState,
+    LibraryMenu,
     type SpaceState,
     SpaceTextTone,
     SpaceWell,
     UtilityFilter,
     type UtilityList,
     UtilitySurface,
-    UtilitySurfaceMenu,
 } from "@crest/contracts";
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
@@ -16,42 +16,54 @@ import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
 import { UtilityListModel } from "./UtilityListModel.svelte";
-import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";
 
 /**
- * The utility lists' state a window's sidebar shares among its parts, as the
- * Mac's `BrowserUtilityPresentationState`: which list is open in place of the
- * shown Space's tabs, the search and the filter the window's Spaces share
- * while it is and that start over with each list, the list the Common Lists
- * button opens in each Space, the shown Space's downloads badge, and the
- * button the fan comes out of. A list is asked of the core before it opens
- * or takes another's place, so it appears whole, its toolbar and rows
- * together; the badge shows only the shown Space's own answer.
+ * The Library's state a window's sidebar shares among its parts, as the
+ * Mac's `BrowserUtilityPresentationState`: which of its views is open in
+ * place of the shown Space's tabs, the search and the filter the window's
+ * Spaces share while it is and that start over with each view, the shown
+ * Space's downloads badge, and the Library button, which a finished download
+ * flies to. A view is asked of the core before it opens or takes another's
+ * place, so it appears whole, its rows ready as it slides in; the badge shows
+ * only the shown Space's own answer.
  */
 export class UtilityPresentation {
+    // #region Static Variables
+
+    /** What draws the Library: its search and its pane. */
+    private static readonly libraryParts = ".library-search, .library-pane";
+
+    /** What a Space page beside the shown one, or a pane sliding away, holds out of reach. */
+    private static readonly passingParts = "[inert], [aria-hidden='true']";
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
-    private readonly choices = new UtilitySurfaceChoice();
     private readonly downloadBadge: CoreAnswer<DownloadBadge>;
     private shown = $state.raw<UtilitySurface | null>(null);
     private searched = $state("");
     private filtered = $state.raw<UtilityFilter>(UtilityFilter.everything);
     private trigger = $state.raw<HTMLButtonElement | null>(null);
-    private choiceRevision = $state(0);
     private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
     private opening = 0;
 
-    /** Advances when a file reaches this window's lists button. */
+    /** The Library's views in the order its picker shows them, as the core ranks them. */
+    public readonly libraryViews: readonly UtilitySurface[] = [...UtilitySurface.all].sort(
+        (first, second) => first.libraryViewRank - second.libraryViewRank,
+    );
+
+    /** Advances when a file reaches this window's Library button. */
     public downloadArrival = $state(0);
 
-    /** The list open in place of the Space's tabs, or null while its tabs show. */
+    /** The Library's view open in place of the Space's tabs, or null while its tabs show. */
     public get surface(): UtilitySurface | null {
         return this.shown;
     }
 
-    /** Whether a list is open, which expands the Common Lists button and its fan; switching lists leaves it be. */
-    public readonly isExpanded = $derived(this.shown !== null);
+    /** Whether the Library is open, which fills the Library button's symbol; switching views leaves it be. */
+    public readonly isOpen = $derived(this.shown !== null);
 
     /** What the open list searches for. */
     public get searchText(): string {
@@ -73,7 +85,7 @@ export class UtilityPresentation {
         return this.filtered;
     }
 
-    /** The Common Lists button while it is on screen, which the fan comes out of. */
+    /** The Library button while it is on screen, which a finished download flies to. */
     public get triggerButton(): HTMLButtonElement | null {
         return this.trigger;
     }
@@ -86,25 +98,13 @@ export class UtilityPresentation {
         return shownSpaceId ? (state.workspaces.get(this.session.workspaceId)?.spaces.get(shownSpaceId) ?? null) : null;
     }
 
-    /** The list the person chose for the shown Space from the button's menu, Archive at first. */
-    public get chosenSurface(): UtilitySurface {
-        void this.choiceRevision;
-        const space = this.space;
-        return space ? this.choices.forSpace(space.id) : UtilitySurface.archive;
-    }
-
-    /** The list a press of the Common Lists button opens: Downloads while downloads finished unseen, else the one chosen. */
-    public get openedSurface(): UtilitySurface {
-        return (this.badge?.newCount ?? 0) > 0 ? UtilitySurface.downloads : this.chosenSurface;
-    }
-
     /** The shown Space's downloads badge, once the core has answered for its profile. */
     public get badge(): DownloadBadgeState | null {
         const profileId = this.space?.profileId;
         return this.downloadBadge.answeredQuestion?.profileId === profileId ? this.downloadBadge.current : null;
     }
 
-    /** The colour the badge and the fan's open list wear: the first of the shown Space's Background, as the core draws it. */
+    /** The colour the badge and the download ring wear: the first of the shown Space's Background, as the core draws it. */
     public get badgeColor(): BrandColor {
         return this.space?.settings.paint.wells[SpaceWell.background.slot].picked.colors[0] ?? BrandColorStyle.indigo;
     }
@@ -170,53 +170,52 @@ export class UtilityPresentation {
         this.present(surface);
     }
 
-    /** Opens the list a press of the Common Lists button opens, or closes the one open. */
-    public toggleLists(): void {
+    /** Opens the Library, or closes whichever of its views is open, as the Mac's `toggleLibrary`. */
+    public toggleLibrary(): void {
         if (this.shown !== null) {
             this.dismiss();
             return;
         }
-        this.present(this.openedSurface);
+        this.present(UtilitySurface.library);
     }
 
     /** Closes the open list, so the Space's tabs show again. */
     public dismiss(): void {
         this.opening += 1;
         if (this.shown === null) return;
+        // The keyboard goes back to the button that opened it, rather than to nothing.
+        if (document.activeElement?.closest(UtilityPresentation.libraryParts))
+            this.trigger?.focus({ preventScroll: true });
         this.shown = null;
         this.prepared = null;
         this.startOver();
-    }
-
-    /** Makes `surface` the list the Common Lists button opens in the Space `spaceId`. */
-    public choose(spaceId: string, surface: UtilitySurface): void {
-        this.choices.choose(spaceId, surface);
-        this.choiceRevision += 1;
     }
 
     // #endregion
 
     // #region Actions - Menus
 
-    /** What the core is asked for the Common Lists button's menu in the shown Space, or null before it shows one. */
-    public surfaceMenu(): UtilitySurfaceMenu | null {
+    /** What the core is asked for the Library button's menu in the shown Space, or null before it shows one. */
+    public libraryMenu(): LibraryMenu | null {
         const space = this.space;
         if (!space) return null;
         const { workspaceId, windowId } = this.session;
-        return UtilitySurfaceMenu({ workspaceId, windowId, spaceId: space.id, chosen: this.chosenSurface });
+        return LibraryMenu({ workspaceId, windowId, spaceId: space.id });
     }
 
     // #endregion
 
     // #region Actions - Search
 
-    /** Gives the open list's search the keyboard, as Find does while a list is open; answers whether one took it. */
+    /** Gives the open Library's search the keyboard, as Find does while it is open; answers whether one took it. */
     public focusSearch(): boolean {
         if (this.shown === null) return false;
-        const field = document.querySelector<HTMLInputElement>(".utility-search-input");
+        const field = [...document.querySelectorAll<HTMLInputElement>(".library-search-input")].find(
+            (input) => !input.closest(UtilityPresentation.passingParts),
+        );
         field?.focus();
         field?.select();
-        return field !== null;
+        return field !== undefined;
     }
 
     /** Opens `surface` showing only what `filter` keeps. */
@@ -248,12 +247,12 @@ export class UtilityPresentation {
 
     // #region Actions - Trigger
 
-    /** A document reached the Common Lists control. */
+    /** A document reached the Library button. */
     public recordDownloadArrival(): void {
         this.downloadArrival++;
     }
 
-    /** Keeps `button` as the one the fan comes out of while it is on screen. */
+    /** Keeps `button` as the one a finished download flies to while it is on screen. */
     public attachTrigger(button: HTMLButtonElement): () => void {
         this.trigger = button;
         return () => {
@@ -270,7 +269,7 @@ export class UtilityPresentation {
         return space ? DownloadBadge({ profileId: space.profileId }) : null;
     }
 
-    /** A click on the page puts the list away, as the Mac's web content interaction does. */
+    /** A click on the page puts the Library away, as the Mac's web content interaction does. */
     private dismissOnPageFocus(): (() => void) | undefined {
         if (this.shown === null) return undefined;
         const dismiss = (event: FocusEvent): void => {

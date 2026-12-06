@@ -3,7 +3,7 @@
     {
       "id": "sidebar-history-long-lists",
       "category": "fixed",
-      "message": "Switching to or from History in the sidebar stays responsive with thousands of visits.",
+      "message": "Switching between Library views stays responsive with thousands of visits, in both rows and tiles.",
       "platforms": ["windows", "linux"]
     }
   ]

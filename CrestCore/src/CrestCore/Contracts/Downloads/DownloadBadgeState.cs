@@ -1,11 +1,11 @@
 namespace CrestCore.Contracts;
 
-/// What a Space's downloads badge and Common Lists button show, resolved from
-/// its profile's downloads: unseen count, aggregate transferring progress,
-/// danger tint, the Downloads destination's dynamic symbol, how many downloads
-/// there are, and the button's accessibility value open and closed. Matches
-/// the Mac's `Sequence+DownloadBadge`, `BrowserUtilityFanDestinationButton`
-/// and `BrowserSpaceSwitcherCommonListsButton`.
+/// What a Space's downloads badge and Library button show, resolved from its
+/// profile's downloads: unseen count, aggregate transferring progress, danger
+/// tint, the Downloads destination's dynamic symbol, how many downloads there
+/// are, and how many finished unseen, which the button adds to its
+/// accessibility value. Matches the Mac's `Sequence+DownloadBadge`,
+/// `BrowserUtilityFanDestinationButton` and `BrowserSidebarLibraryButton`.
 ///
 /// The Library button stacks the finished files nobody has looked at yet,
 /// `StackedIds`, the latest begun on top, in place of its icon. A pause over
@@ -28,8 +28,7 @@ public sealed record DownloadBadgeState(
     bool UsesDangerTint,
     string FanSymbol,
     UtilityText DownloadsCountLabel,
-    UtilityText ExpandedAccessibilityValue,
-    UtilityText CollapsedAccessibilityValue) {
+    UtilityText UnseenAccessibilityValue) {
     #region Static Variables
 
     private const int MaximumDisplayedCount = 99;
@@ -85,10 +84,7 @@ public sealed record DownloadBadgeState(
             UsesDangerTint: needsAttention,
             fanSymbol,
             new UtilityCountText(UtilityLabel.DownloadsCount, totalCount),
-            ExpandedAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma,
-                [new UtilityLabelText(UtilityLabel.Expanded), .. unseen]),
-            CollapsedAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma,
-                [new UtilityLabelText(UtilityLabel.Collapsed), .. unseen]));
+            UnseenAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma, unseen));
     }
 
     /// How far the transferring downloads are together, to the nearest

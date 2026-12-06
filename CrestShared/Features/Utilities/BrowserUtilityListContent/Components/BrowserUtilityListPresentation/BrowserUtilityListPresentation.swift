@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// A utility list in its state: loading until the core's answer for the
-/// Space arrives, then its rows or tiles, or why it is empty.
+/// Space arrives, then its rows or tiles, or why it is empty. Each list of
+/// the Space is drawn afresh rather than from another's rows, so a long one
+/// measures only the rows on screen, never every row it gains.
 struct BrowserUtilityListPresentation: View {
     /// The request `answer` was given for, or nil while the list loads.
     let presentationRequest: BrowserUtilityListRequest?
@@ -21,6 +23,7 @@ struct BrowserUtilityListPresentation: View {
                         actions: actions,
                         dismissOnBlankSpace: dismissOnBlankSpace
                     )
+                    .id(presentationRequest.listing)
                 } else {
                     BrowserUtilityListSectionList(
                         sections: visibleSections,
@@ -28,6 +31,7 @@ struct BrowserUtilityListPresentation: View {
                         actions: actions,
                         dismissOnBlankSpace: dismissOnBlankSpace
                     )
+                    .id(presentationRequest.listing)
                 }
             } else if let empty = answer.empty {
                 BrowserUtilityListEmptyState(empty: empty, dismiss: dismissOnBlankSpace)

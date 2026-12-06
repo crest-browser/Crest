@@ -25,6 +25,16 @@ struct BrowserUtilityDownloadPreparationIdentity: Equatable, Sendable {
     }
 }
 
+/// Which of a Space's lists a request shows: its view, filter and search.
+/// A list's rows change in place as what it lists changes, but another
+/// list's rows never turn into its own: each list is drawn afresh, so a long
+/// one never measures every row it gains on its way in.
+struct BrowserUtilityListing: Hashable, Sendable {
+    let surface: BrowserUtilitySurface
+    let filter: UtilityFilter
+    let searchText: String
+}
+
 /// What a utility list asks the core for, and the Space's contents the answer
 /// depends on, so the list asks again whenever one of them changes.
 struct BrowserUtilityListRequest: Equatable, Sendable {
@@ -68,5 +78,16 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         as other: BrowserUtilityListRequest
     ) -> Bool {
         assignment == other.assignment
+    }
+
+    /// Which of its Space's lists this request shows.
+    var listing: BrowserUtilityListing {
+        BrowserUtilityListing(surface: surface, filter: filter, searchText: searchText)
+    }
+
+    /// Whether `other` shows the same view of the same Space under the same
+    /// filter, whatever it searches for.
+    func showsSameView(as other: BrowserUtilityListRequest) -> Bool {
+        assignment == other.assignment && surface == other.surface && filter == other.filter
     }
 }
