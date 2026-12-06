@@ -419,20 +419,16 @@ private struct BrowserSidebarRecycledTabRun: View {
         let assignment = resolved.assignment
 
         let gapY = projection.gapYOffset(rowStride: rowStride)
-        let dragAnimation = CrestMotion.dragSource.unlessReducingMotion(reduceMotion)
+        let dragAnimation = CrestMotion.dragReorder.unlessReducingMotion(reduceMotion)
 
         ZStack(alignment: .top) {
-            ZStack(alignment: .top) {
-                if let gapY {
-                    BrowserSidebarReorderGap(height: projection.gapHeight)
-                        .environment(\.sidebarLayerDepth, items.first?.depth ?? 0)
-                        .offset(y: gapY)
-                        .transition(.opacity)
-                        .animation(dragAnimation, value: gapY)
-                        .animation(dragAnimation, value: projection.gapHeight)
-                }
-            }
-            .animation(dragAnimation, value: gapY != nil)
+            BrowserSidebarReorderGap(height: gapY != nil ? projection.gapHeight : 0)
+                .environment(\.sidebarLayerDepth, items.first?.depth ?? 0)
+                .offset(y: gapY ?? 0)
+                .opacity(gapY != nil ? 1 : 0)
+                .animation(dragAnimation, value: gapY)
+                .animation(dragAnimation, value: projection.gapHeight)
+                .animation(dragAnimation, value: gapY != nil)
             ForEach(0..<effectivePool, id: \.self) { slot in
                 if let itemIndex = assignment.slots[slot] {
                     let baseY = CGFloat(itemIndex) * rowStride
@@ -722,7 +718,7 @@ private struct BrowserSidebarRecycledTabSlot: View, @MainActor Equatable {
                 .environment(\.sidebarLayerDepth, item.depth)
                 .offset(y: dragShift)
                 .animation(
-                    animatesShift ? CrestMotion.dragSource.unlessReducingMotion(reduceMotion) : nil,
+                    animatesShift ? CrestMotion.dragReorder.unlessReducingMotion(reduceMotion) : nil,
                     value: dragShift
                 )
                 .transaction(value: item.id) { transaction in

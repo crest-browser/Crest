@@ -100,7 +100,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
         // during the commit and while its layer travels to the slot.
         guard landingID == nil else { return }
         guard let content, let parent = window, parent.isKeyWindow else {
-            teardownPreviewOnly()
+            hidePreviewOnly()
             return
         }
         let sourceFrame = parent.convertToScreen(contentRect(of: parent))
@@ -130,8 +130,10 @@ final class BrowserDragPreviewWindowHostView: NSView {
         // the screen is, sits lower than asked. The canvas follows where the
         // panel is, or the preview would draw that far below the pointer.
         if let presentation {
-            let hadLayerTranslation =
-                hostingView?.layer.map { !CATransform3DIsIdentity($0.transform) } ?? false
+            let needsLayerReset =
+                hostingView?.layer.map {
+                    !CATransform3DIsIdentity($0.transform) || $0.opacity != 1 || $0.animationKeys() != nil
+                } ?? false
             presentation.content = content
             presentation.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
             if case .sidebarLift(let sidebar) = content {
@@ -139,11 +141,15 @@ final class BrowserDragPreviewWindowHostView: NSView {
                 renderedDrawingBounds = drawingBounds
                 liveSidebarPointer = renderedSidebarPointer
             }
-            if hadLayerTranslation, let hostingView {
+            if let hostingView {
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
-                hostingView.layoutSubtreeIfNeeded()
-                hostingView.layer?.transform = CATransform3DIdentity
+                if needsLayerReset || panel.parent !== parent {
+                    resetHostingLayer(hostingView)
+                }
+                if needsLayerReset {
+                    hostingView.layoutSubtreeIfNeeded()
+                }
                 CATransaction.commit()
             }
         } else {
@@ -170,6 +176,20 @@ final class BrowserDragPreviewWindowHostView: NSView {
             hostingView?.layoutSubtreeIfNeeded()
             parent.addChildWindow(panel, ordered: .above)
             presentation?.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
+        }
+    }
+
+    private func resetHostingLayer(_ hostingView: NSView) {
+        guard let layer = hostingView.layer else { return }
+        layer.removeAllAnimations()
+        layer.transform = CATransform3DIdentity
+        layer.opacity = 1
+        if let canvas = hostingView.superview {
+            hostingView.frame = canvas.bounds
+            layer.position = CGPoint(
+                x: canvas.bounds.minX + canvas.bounds.width * layer.anchorPoint.x,
+                y: canvas.bounds.minY + canvas.bounds.height * layer.anchorPoint.y
+            )
         }
     }
 
@@ -259,22 +279,37 @@ final class BrowserDragPreviewWindowHostView: NSView {
         return panel
     }
 
-    private func teardownPreviewOnly() {
+    /// Orders the warm preview panel out between drags without destroying its
+    /// `NSPanel` and `NSHostingView`, eliminating pickup hitch on subsequent drags.
+    private func hidePreviewOnly() {
         landingHandoff?.invalidate()
         landingHandoff = nil
         let ended = landingID
         landingID = nil
         if let ended { sidebarReorder?.finishLanding(ended) }
+        renderedSidebarPointer = .zero
+        renderedDrawingBounds = .zero
+        liveSidebarPointer = .zero
+        lastRequestedPanelFrame = .zero
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
+        presentation?.content = nil
+        if let hostingView {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            resetHostingLayer(hostingView)
+            CATransaction.commit()
+        }
+    }
+
+    private func teardownPreviewOnly() {
+        hidePreviewOnly()
+        guard let panel else { return }
         panel.contentView = nil
         hostingView = nil
         presentation = nil
         self.panel = nil
-        renderedSidebarPointer = .zero
-        renderedDrawingBounds = .zero
-        liveSidebarPointer = .zero
         lastRequestedPanelFrame = .zero
     }
 
@@ -342,9 +377,9 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
 
         landingReady = false
         landingFrames = 0
-        let duration = shown.reduceMotion ? CrestMotion.dismissalTransition : CrestMotion.dragSourceTransition
-        let timing = CAMediaTimingFunction(controlPoints: 0.16, 0.72, 0.28, 1)
+        let timing = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
         var animations: [CAAnimation] = []
+        var travelDistance: CGFloat = 0
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -365,6 +400,7 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
                 landing.joinsSurface
                 ? CGPoint(x: landing.frame.midX, y: landing.frame.midY)
                 : shown.subject.landedPointer(of: shown.lift, in: landing.frame, pinnedSize: shown.lift.pinnedTileSize)
+            travelDistance = hypot(destination.x - origin.x, destination.y - origin.y)
             let canvasPoint = CGPoint(
                 x: presentation.canvasFrame.minX + origin.x, y: presentation.canvasFrame.minY + origin.y)
             let anchorY = canvas.isFlipped ? canvasPoint.y : canvas.bounds.height - canvasPoint.y
@@ -387,6 +423,15 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
             animations.append(transform)
             layer.transform = targetTransform
         }
+        // Scale landing duration by actual travel distance so dropping a tab
+        // directly into its open gap snaps crisply (~75 ms) without a sluggish
+        // 150 ms tail, while longer throws still glide smoothly (up to 120 ms).
+        let duration: TimeInterval =
+            if shown.reduceMotion {
+                0.08
+            } else {
+                0.075 + min(1, Double(travelDistance) / 140.0) * 0.045
+            }
         if shown.reduceMotion || landing.joinsSurface {
             let opacity = CABasicAnimation(keyPath: "opacity")
             opacity.fromValue = layer.opacity
@@ -438,7 +483,7 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     func removeLanding(_ id: UUID) {
         guard landingID == id else { return }
         if case .sidebarLift? = content { content = nil }
-        teardownPreviewOnly()
+        hidePreviewOnly()
         apply()
     }
 
@@ -457,9 +502,8 @@ extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     @objc private func advanceLandingHandoff(_ link: CADisplayLink) {
         guard let id = landingID else { return }
         landingFrames += 1
-        // Give the laid-out row a display turn before taking its cover away.
-        // A row outside the visible band may never report its geometry.
-        if (landingReady && landingFrames >= 2) || landingFrames >= 6 {
+        // Give the revealed row one display turn before ordering the cover out.
+        if (landingReady && landingFrames >= 1) || landingFrames >= 2 {
             sidebarReorder?.finishLanding(id)
         }
     }

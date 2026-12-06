@@ -29,7 +29,7 @@ final class BrowserSidebarReorderState {
     // MARK: - Static Variables
 
     /// How long a row ignores its own activation after being dropped.
-    static let activationSuppression: Duration = .milliseconds(250)
+    static let activationSuppression: Duration = .milliseconds(100)
 
     /// Backstop for a provider query that never starts or completes a native drag.
     static let stagedLiftExpiration = BrowserTabDragState.sessionExpiration
@@ -127,7 +127,7 @@ final class BrowserSidebarReorderState {
     @ObservationIgnored private var insertionOrder: InsertionOrder?
 
     func landingRevealID(for item: BrowserSidebarReorderItem) -> UUID? {
-        guard let landing = landingPreview?.landing, landing.isRevealing,
+        guard let landing = landingPreview?.landing,
             receivesLanding(item)
         else { return nil }
         return landing.id

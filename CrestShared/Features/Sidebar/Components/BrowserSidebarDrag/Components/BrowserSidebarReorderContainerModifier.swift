@@ -232,21 +232,25 @@ extension EnvironmentValues {
 }
 
 /// Measures a row only while a drop landing is waiting to reveal it, keeping
-/// idle and scrolling rows free of an extra `onGeometryChange` observer.
+/// idle and scrolling rows free of an extra `onGeometryChange` observer while
+/// preserving `content`'s structural view identity across reveal and handoff.
 private struct BrowserSidebarLandingReadinessObserver: ViewModifier {
     let landingRevealID: UUID?
     let state: BrowserSidebarReorderState
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if let landingRevealID {
-            content.onGeometryChange(for: UUID?.self) { proxy in
-                proxy.size.height > 0 ? landingRevealID : nil
-            } action: { id in
-                if let id { state.landingRowIsReady(id) }
+        content
+            .background {
+                if let landingRevealID {
+                    Color.clear
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .onGeometryChange(for: UUID?.self) { proxy in
+                            proxy.size.height > 0 ? landingRevealID : nil
+                        } action: { id in
+                            if let id { state.landingRowIsReady(id) }
+                        }
+                }
             }
-        } else {
-            content
-        }
     }
 }
