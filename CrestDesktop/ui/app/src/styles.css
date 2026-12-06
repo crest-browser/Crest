@@ -3664,8 +3664,10 @@ button.settings-icon-button:hover {
     --site-control-row-radius: calc(var(--crest-radius-control) - var(--site-control-card-inset));
 }
 
+/* SiteControlsHeightLimit: as tall as the root, up to the room the window has, its cards scrolling to the rest. */
 .site-control-frame {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     max-height: var(--site-control-max-height, calc(100dvh - 2 * var(--crest-space-small)));
     border-radius: inherit;
     overflow: hidden;
