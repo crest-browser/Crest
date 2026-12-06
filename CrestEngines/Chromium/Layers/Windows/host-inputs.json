@@ -16,8 +16,8 @@
     "before": "baa2c9ce38d626713b279b5216028efdd772f8e0f22cf2f8db469f0ee08329a9"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "2cc9355d5903c76ee8da84ecde2be41a051d9a2d8576915ecbb6c6c54abb3be6",
-    "before": "0073613f270718925e6cb631983c37fb11276763f039e8f5a1a24effbaa8cd7b"
+    "after": "637a003be01eb3cedabcfd23aed0f7601f9af75ffd867253cc1e6daf4d2db529",
+    "before": "45c6558b95ebcd52e2d19dab826a7ca074efaea46ee97612e075be6e44cd6c70"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
     "after": "870bf3845b36e7ca91c36cd003733bcd13144c4e3e4adaa29f908256d42400eb",

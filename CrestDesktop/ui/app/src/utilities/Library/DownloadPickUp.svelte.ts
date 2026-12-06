@@ -45,10 +45,11 @@ interface Press {
  * wherever it is put down. Put down where nothing takes it, the picture
  * slides back into its place and the place fills again (`DownloadCarrier`).
  *
- * Where the shell carries no file, as in development, the picture travels
- * only within the window and comes back when let go. A download without a
- * finished file is not picked up at all. Secondary clicks pass through to
- * the element's menu.
+ * The window never takes the file it carries itself: let go over it, the
+ * file was not handed on and slides back. Where the shell carries no file,
+ * as in development, the picture travels only within the window and comes
+ * back when let go. A download without a finished file is not picked up at
+ * all. Secondary clicks pass through to the element's menu.
  */
 export class DownloadPickUp {
     // #region Static Variables
@@ -57,6 +58,9 @@ export class DownloadPickUp {
     private static readonly liftDistance = 3;
 
     private static readonly primaryButton = 0;
+
+    /** What the window hears of a file dragged over it, which it refuses while it carries the file itself. */
+    private static readonly dragEvents = ["dragenter", "dragover", "drop"] as const;
 
     // #endregion
 
@@ -178,14 +182,17 @@ export class DownloadPickUp {
         this.carrier = carrier;
         this.carried = true;
         hand?.lift();
-        const drop = await (downloads?.dragFile(downloadId, {
-            x: origin.left,
-            y: origin.top,
-            width: origin.width,
-            height: origin.height,
-            pointerX: press.x,
-            pointerY: press.y,
-        }) ?? Promise.resolve(null));
+        const refusing = this.refuseDrops();
+        const drop = await (
+            downloads?.dragFile(downloadId, {
+                x: origin.left,
+                y: origin.top,
+                width: origin.width,
+                height: origin.height,
+                pointerX: press.x,
+                pointerY: press.y,
+            }) ?? Promise.resolve(null)
+        ).finally(() => refusing.abort());
         if (drop === null) {
             // The shell carries no file: the picture travels within the window, and comes back when let go.
             carrier.moveTo(this.pointerX - this.gripX, this.pointerY - this.gripY);
@@ -223,6 +230,25 @@ export class DownloadPickUp {
     private stopFollowing(): void {
         this.following?.abort();
         this.following = null;
+    }
+
+    /**
+     * Refuses the file to the window while the shell carries it, until the
+     * returned controller aborts, so the window neither takes it nor opens
+     * it in its own place.
+     */
+    private refuseDrops(): AbortController {
+        const refusing = new AbortController();
+        for (const type of DownloadPickUp.dragEvents) {
+            addEventListener(type, (event) => this.refuse(event), { capture: true, signal: refusing.signal });
+        }
+        return refusing;
+    }
+
+    private refuse(event: DragEvent): void {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
     }
 
     private swallow(event: MouseEvent): void {

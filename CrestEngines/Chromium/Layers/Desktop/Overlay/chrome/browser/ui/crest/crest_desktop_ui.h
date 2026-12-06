@@ -28,6 +28,12 @@
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/view_tracker.h"
 
+class SkBitmap;
+
+namespace gfx {
+class Vector2dF;
+}
+
 namespace net {
 struct RedirectInfo;
 }
@@ -160,9 +166,10 @@ class CrestDesktopUI : public content::WebUIController {
 // ("sessionRecovery"), restores it ("restoreSession", with the fingerprint
 // and the encoded AppConfiguration, as crest_app_restore takes them) and
 // shows the session's folder ("showSavedFiles"). A finished download's row
-// or tile pictures its file as the system draws it ("downloadPicture", by the
-// download's identity, which the shell resolves to its file through the
-// core).
+// or tile pictures its file as the system draws it ("downloadPicture"), and
+// a drag carries the file itself out of the window, copied wherever it is
+// put down ("dragDownloadFile"). Each names the download by identity, which
+// the shell resolves to its file through the core.
 class DesktopBridge : public content::WebUIMessageHandler,
                       public content::RenderWidgetHost::InputEventObserver,
                       public content::RenderWidgetHostObserver,
@@ -293,6 +300,26 @@ class DesktopBridge : public content::WebUIMessageHandler,
                            const std::string& width,
                            const std::string& height,
                            const std::string& scale);
+  // Carries the file the download named in `arguments` finished in out with
+  // the pointer (CarryFile), copied wherever it is put down. Its picture is
+  // the file's as DrawFilePicture draws it, at the size of its place in the
+  // interface, under the pointer where the press caught it: `arguments` are
+  // [id, op, download, x, y, width, height, pointerX, pointerY], the place
+  // and the press in the interface's CSS pixels. Answers {"handedOn", "x",
+  // "y"} once the file is put down: whether a drop target took it, and where
+  // the pointer let it go, in the interface's CSS pixels. Answers CREST_EMPTY
+  // when it carries nothing: the core holds no finished, saved download of
+  // that identity, its file is gone, the system draws no picture of it, as
+  // on Linux, the press that lifted it is over, or a file is already on its
+  // way.
+  void DragDownloadFile(base::Value id, const base::ListValue& arguments);
+  // Begins the drag DragDownloadFile asked for once `picture` is drawn, at
+  // `scale` pixels to the point, held `grip` DIPs from its top left.
+  void CarryDownloadFile(base::Value id,
+                         base::FilePath file,
+                         gfx::Vector2dF grip,
+                         float scale,
+                         SkBitmap picture);
   // Answers how the last install went (DesktopUpdates::InstallReport), as
   // {"result": "none" | "installed" | "failed"}, a failure with
   // {"fromVersion", "log"}.
@@ -389,6 +416,9 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::map<int, Fetch> fetches_;
   int next_fetch_ = 0;
   bool password_action_pending_ = false;
+  // Whether a download's file is on its way out with the pointer, from the
+  // call that lifts it until it is put down.
+  bool carries_file_ = false;
   // The native password panel can finish after its interface has reloaded.
   base::WeakPtrFactory<DesktopBridge> lifetime_factory_{this};
   // Invalidated when the current interface document can no longer receive replies.
