@@ -31,6 +31,9 @@ struct SpaceSidebarUtilityContent: View {
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     var body: some View {
         VStack(spacing: 0) {
             if showsSearch {
@@ -71,7 +74,10 @@ struct SpaceSidebarUtilityContent: View {
                 favicons: favicons,
                 layout: appearance.libraryLayout
             )
-            .environment(\.browserUtilityListLoadingIsCovered, true)
+            // The cover's shimmer stands for the list's spinner, unless
+            // Reduce Motion or Reduce Transparency stills it; then the
+            // spinner stays.
+            .environment(\.browserUtilityListLoadingIsCovered, !reduceMotion && !reduceTransparency)
             .overlayPreferenceValue(BrowserUtilityListLoadingKey.self) { isLoading in
                 SpaceSidebarLibraryLoadingCover(isLoading: isLoading, spaceID: space.id)
             }

@@ -34,5 +34,9 @@ struct SpaceSidebarLibraryLoadingCover: NSViewRepresentable {
             reduceTransparency: reduceTransparency
         )
         view.present(isLoading ? .waiting : .painted, loadID: spaceID, appearance: appearance, progress: 0)
+        // The shimmer speaks for the list while it runs; where the person's
+        // settings still it, the list's own spinner speaks instead.
+        view.setLoadingAccessibilityLabel(
+            isLoading && appearance.allowsDissolve ? String(localized: "Loading…") : nil)
     }
 }
