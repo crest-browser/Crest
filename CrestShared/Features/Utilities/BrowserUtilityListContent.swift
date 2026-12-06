@@ -12,6 +12,11 @@ struct BrowserUtilityListContent: View {
     /// How long typing rests before the list asks the core for a new search.
     private static let searchDebounce = Duration.milliseconds(60)
 
+    /// How long an offscreen Space waits before asking the core for a surface
+    /// change, so rapid clicks between Library tabs spend zero work on Spaces
+    /// outside the viewport.
+    private static let offscreenDeferral = Duration.milliseconds(250)
+
     // MARK: - Variables
 
     let surface: BrowserUtilitySurface
@@ -29,13 +34,20 @@ struct BrowserUtilityListContent: View {
     var layout: LibraryLayout = .list
 
     @Environment(\.browserSpaceContentIsLocked) private var isLocked
+    @Environment(\.sidebarSpaceIsSelected) private var isSpaceSelected
     @State private var loadedRequest: BrowserUtilityListRequest?
     @State private var answer: BrowserUtilityListAnswer?
 
+    private var isVisibleSpace: Bool {
+        isSpaceSelected ?? true
+    }
+
     var body: some View {
         let currentRequest = request
-        let cached = BrowserUtilityListCache.shared.answer(
-            for: currentRequest, workspaceID: browser.family.workspaceID)
+        let cached =
+            isVisibleSpace
+            ? BrowserUtilityListCache.shared.answer(for: currentRequest, workspaceID: browser.family.workspaceID)
+            : nil
         let displayedRequest = cached != nil ? currentRequest : shownRequest(for: currentRequest)
         let displayedAnswer = cached ?? answer
         BrowserUtilityListPresentation(
@@ -48,9 +60,14 @@ struct BrowserUtilityListContent: View {
         )
         .environment(\.browserFavicons, favicons)
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.list(surface))
-        .task(id: currentRequest) {
-            await load(currentRequest)
+        .task(id: LoadTrigger(request: currentRequest, isVisibleSpace: isVisibleSpace)) {
+            await load(currentRequest, isVisibleSpace: isVisibleSpace)
         }
+    }
+
+    private struct LoadTrigger: Equatable {
+        let request: BrowserUtilityListRequest
+        let isVisibleSpace: Bool
     }
 
     private var request: BrowserUtilityListRequest {
@@ -78,11 +95,15 @@ struct BrowserUtilityListContent: View {
     /// Asks the core for `request`'s list away from the main thread and shows
     /// it, then asks again each time the answer says time alone changes it.
     @MainActor
-    private func load(_ request: BrowserUtilityListRequest) async {
+    private func load(_ request: BrowserUtilityListRequest, isVisibleSpace: Bool) async {
+        if !isVisibleSpace {
+            try? await Task.sleep(for: Self.offscreenDeferral)
+            guard !Task.isCancelled else { return }
+        }
         let workspaceID = browser.family.workspaceID
         let core = browser.core
         if let cached = BrowserUtilityListCache.shared.answer(for: request, workspaceID: workspaceID) {
-            if loadedRequest != request || answer == nil {
+            if !isVisibleSpace && (loadedRequest != request || answer == nil) {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
@@ -90,7 +111,9 @@ struct BrowserUtilityListContent: View {
                     loadedRequest = request
                 }
             }
-            prewarmSiblingSurface(for: request, workspaceID: workspaceID, core: core)
+            if isVisibleSpace {
+                prewarmRemainingSurfaces(for: request, workspaceID: workspaceID, core: core)
+            }
             guard let refreshesAt = cached.refreshesAt else { return }
             do {
                 try await Task.sleep(for: .seconds(max(refreshesAt.timeIntervalSinceNow, 0.1)))
@@ -102,8 +125,9 @@ struct BrowserUtilityListContent: View {
             try? await Task.sleep(for: Self.searchDebounce)
             guard !Task.isCancelled else { return }
         }
+        let priority: TaskPriority = isVisibleSpace ? .userInitiated : .utility
         while !Task.isCancelled {
-            let loading = Task.detached(priority: .userInitiated) {
+            let loading = Task.detached(priority: priority) {
                 BrowserUtilityListAnswer.load(request, workspaceID: workspaceID, from: core)
             }
             let loaded = await withTaskCancellationHandler {
@@ -120,7 +144,9 @@ struct BrowserUtilityListContent: View {
                 answer = loaded
                 loadedRequest = request
             }
-            prewarmSiblingSurface(for: request, workspaceID: workspaceID, core: core)
+            if isVisibleSpace {
+                prewarmRemainingSurfaces(for: request, workspaceID: workspaceID, core: core)
+            }
 
             guard let refreshesAt = loaded.refreshesAt else { return }
             do {
@@ -131,38 +157,39 @@ struct BrowserUtilityListContent: View {
         }
     }
 
-    /// Gently prewarms the most common sibling tab (`History` when on `All`,
-    /// or `All` when on `History`) at utility priority so even the very first
-    /// surface switch hits the cache synchronously.
+    /// Gently prewarms the remaining Library views for the visible Space in a
+    /// single low-priority background task so clicking between `All`,
+    /// `History`, `Archive`, and `Downloads` hits the cache synchronously.
     @MainActor
-    private func prewarmSiblingSurface(
+    private func prewarmRemainingSurfaces(
         for request: BrowserUtilityListRequest,
         workspaceID: UUID,
         core: CrestCore
     ) {
         guard request.isUnlocked, request.searchText.isEmpty, request.filter == .everything else { return }
-        let siblingSurface: BrowserUtilitySurface
-        switch request.surface {
-        case .library: siblingSurface = .history
-        case .history: siblingSurface = .library
-        default: return
+        let orderedSurfaces: [BrowserUtilitySurface] = [.history, .library, .archive, .downloads]
+        var pending: [BrowserUtilityListRequest] = []
+        for candidate in orderedSurfaces where candidate != request.surface {
+            let candidateRequest = BrowserUtilityListRequest(
+                surface: candidate,
+                space: space,
+                downloads: downloads,
+                searchText: "",
+                filter: .everything,
+                isUnlocked: true
+            )
+            if BrowserUtilityListCache.shared.beginPrewarm(for: candidateRequest, workspaceID: workspaceID) {
+                pending.append(candidateRequest)
+            }
         }
-        let siblingRequest = BrowserUtilityListRequest(
-            surface: siblingSurface,
-            space: space,
-            downloads: downloads,
-            searchText: "",
-            filter: .everything,
-            isUnlocked: true
-        )
-        guard BrowserUtilityListCache.shared.beginPrewarm(for: siblingRequest, workspaceID: workspaceID) else {
-            return
-        }
+        guard !pending.isEmpty else { return }
         Task.detached(priority: .utility) {
-            let loaded = BrowserUtilityListAnswer.load(siblingRequest, workspaceID: workspaceID, from: core)
-            await MainActor.run {
-                BrowserUtilityListCache.shared.finishPrewarm(
-                    loaded, for: siblingRequest, workspaceID: workspaceID)
+            for pendingRequest in pending {
+                let loaded = BrowserUtilityListAnswer.load(pendingRequest, workspaceID: workspaceID, from: core)
+                await MainActor.run {
+                    BrowserUtilityListCache.shared.finishPrewarm(
+                        loaded, for: pendingRequest, workspaceID: workspaceID)
+                }
             }
         }
     }
@@ -182,7 +209,7 @@ private final class BrowserUtilityListCache {
     }
 
     static let shared = BrowserUtilityListCache()
-    private static let capacity = 12
+    private static let capacity = 24
 
     private var entries: [Entry] = []
     private var inFlightPrewarms: [(workspaceID: UUID, request: BrowserUtilityListRequest)] = []

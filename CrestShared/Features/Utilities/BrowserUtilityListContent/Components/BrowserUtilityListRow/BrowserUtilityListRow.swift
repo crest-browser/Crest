@@ -9,66 +9,91 @@ struct BrowserUtilityListRow: View {
 
     var body: some View {
         // List can gather row identities without resolving every row's branch.
+        // Archive and history rows share one structural view tree so recycling
+        // or switching All <-> History <-> Archive updates labels in place
+        // without tearing down and recreating 24 row subtrees.
         VStack(alignment: .leading, spacing: 0) {
-            switch item {
-            case .archive(let archived):
-                Button {
-                    actions.restoreArchivedTab(archived.tab.id, assignment)
-                } label: {
-                    BrowserUtilityListRowLabel(
-                        title: archived.tab.shownTitle,
-                        subtitle: archiveSubtitle(archived)
-                    ) {
-                        TabFaviconView(
-                            subject: BrowserTabFaviconSubject(
-                                tab: archived.tab, image: favicons?.icon(of: archived.tab.id)),
-                            profileID: assignment.profileID
-                        )
-                    } trailing: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Restore \(archived.tab.shownTitle)")
-                .accessibilityIdentifier(
-                    BrowserTabAccessibilityID.archivedRow(archived.tab.id)
-                )
-
-            case .history(let entry):
-                Button {
-                    actions.openHistoryEntry(entry, assignment)
-                } label: {
-                    BrowserUtilityListRowLabel(
-                        title: entry.title,
-                        subtitle: historySubtitle(entry)
-                    ) {
-                        TabFaviconView(
-                            subject: BrowserTabFaviconSubject(visit: entry),
-                            profileID: assignment.profileID
-                        )
-                    } trailing: {
-                        Image(systemName: "arrow.up.forward")
-                            .foregroundStyle(.tertiary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open \(entry.title)")
-                .accessibilityIdentifier(
-                    BrowserUtilityAccessibilityID.historyRow(entry.id)
-                )
-
-            case .download(let download):
+            if case .download(let download) = item {
                 BrowserUtilityDownloadRow(
                     download: download,
                     assignment: assignment,
                     actions: actions
                 )
+            } else if let page = PageRowItem(item) {
+                pageRow(for: page)
             }
         }
         .crestHoverSurface(
             cornerRadius: BrowserSidebarMetrics.layerCornerRadius()
         )
+    }
+
+    private enum PageRowItem {
+        case archive(ArchivedTabState)
+        case history(HistoryEntryState)
+
+        init?(_ item: BrowserUtilityListItem) {
+            switch item {
+            case .archive(let archived): self = .archive(archived)
+            case .history(let entry): self = .history(entry)
+            case .download: return nil
+            }
+        }
+    }
+
+    private func pageRow(for page: PageRowItem) -> some View {
+        let title: String
+        let subtitle: Text
+        let favicon: BrowserTabFaviconSubject
+        let trailingSymbol: String
+        let trailingStyle: AnyShapeStyle
+        let accessibilityLabel: String
+        let accessibilityID: String
+        switch page {
+        case .archive(let archived):
+            title = archived.tab.shownTitle
+            subtitle = archiveSubtitle(archived)
+            favicon = BrowserTabFaviconSubject(
+                tab: archived.tab,
+                image: favicons?.icon(of: archived.tab.id)
+            )
+            trailingSymbol = "arrow.uturn.backward"
+            trailingStyle = AnyShapeStyle(.secondary)
+            accessibilityLabel = "Restore \(archived.tab.shownTitle)"
+            accessibilityID = BrowserTabAccessibilityID.archivedRow(archived.tab.id)
+        case .history(let entry):
+            title = entry.title
+            subtitle = historySubtitle(entry)
+            favicon = BrowserTabFaviconSubject(visit: entry)
+            trailingSymbol = "arrow.up.forward"
+            trailingStyle = AnyShapeStyle(.tertiary)
+            accessibilityLabel = "Open \(entry.title)"
+            accessibilityID = BrowserUtilityAccessibilityID.historyRow(entry.id)
+        }
+        return Button {
+            switch page {
+            case .archive(let archived):
+                actions.restoreArchivedTab(archived.tab.id, assignment)
+            case .history(let entry):
+                actions.openHistoryEntry(entry, assignment)
+            }
+        } label: {
+            BrowserUtilityListRowLabel(
+                title: title,
+                subtitle: subtitle
+            ) {
+                TabFaviconView(
+                    subject: favicon,
+                    profileID: assignment.profileID
+                )
+            } trailing: {
+                Image(systemName: trailingSymbol)
+                    .foregroundStyle(trailingStyle)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityIdentifier(accessibilityID)
     }
 
     /// Why the tab was archived, in the row's own ink so it reads on every
@@ -77,14 +102,14 @@ struct BrowserUtilityListRow: View {
         let mark = Image(systemName: archived.reason.symbol)
         let icon = CrestStatusTone(archived.reason.tone).map { Text(mark).foregroundStyle($0.color) } ?? Text(mark)
         let status = Text(archived.reason.title)
-        if let host = archived.tab.url.flatMap(URL.init(string:))?.host() {
+        if let rawURL = archived.tab.url, let host = Self.fastHost(of: rawURL) {
             return Text("\(icon) \(status) · \(host)")
         }
         return Text("\(icon) \(status)")
     }
 
     private func historySubtitle(_ entry: HistoryEntryState) -> Text {
-        let host = URL(string: entry.url)?.host() ?? entry.url
+        let host = Self.fastHost(of: entry.url) ?? entry.url
         guard entry.visitCount > 1 else { return Text(verbatim: host) }
         // A resolved string, so a host such as www.example.com reads as text
         // rather than a link the way a Markdown resource would draw it.
@@ -96,6 +121,43 @@ struct BrowserUtilityListRow: View {
                 )
             )
         )
+    }
+
+    /// Extracts the host of a standard `http(s)` URL without constructing a
+    /// `Foundation.URL` on every row render, falling back for uncommon forms.
+    private static func fastHost(of rawURL: String) -> String? {
+        let utf8 = rawURL.utf8
+        guard let colon = utf8.firstIndex(of: UInt8(ascii: ":")) else {
+            return URL(string: rawURL)?.host()
+        }
+        let afterColon = utf8.index(after: colon)
+        guard afterColon < utf8.endIndex, utf8[afterColon] == UInt8(ascii: "/") else {
+            return URL(string: rawURL)?.host()
+        }
+        let afterFirstSlash = utf8.index(after: afterColon)
+        guard afterFirstSlash < utf8.endIndex, utf8[afterFirstSlash] == UInt8(ascii: "/") else {
+            return URL(string: rawURL)?.host()
+        }
+        let hostStart = utf8.index(after: afterFirstSlash)
+        guard hostStart < utf8.endIndex, utf8[hostStart] != UInt8(ascii: "[") else {
+            return URL(string: rawURL)?.host()
+        }
+        var cursor = hostStart
+        while cursor < utf8.endIndex {
+            let byte = utf8[cursor]
+            if byte == UInt8(ascii: "/") || byte == UInt8(ascii: "?") || byte == UInt8(ascii: "#") {
+                break
+            }
+            if byte == UInt8(ascii: "@") || byte == UInt8(ascii: "%") || byte >= 0x80 {
+                return URL(string: rawURL)?.host()
+            }
+            if byte == UInt8(ascii: ":") {
+                break
+            }
+            cursor = utf8.index(after: cursor)
+        }
+        guard cursor > hostStart else { return nil }
+        return String(rawURL[hostStart..<cursor])
     }
 
 }

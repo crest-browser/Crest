@@ -67,15 +67,14 @@ struct SpaceSidebarTabListScroll<Background: View, Content: View>: View {
             .onScrollPhaseChange { _, phase in
                 visibleBand.setGestureScrolling(phase != .idle && phase != .animating)
             }
-            .onScrollGeometryChange(for: CGRect.self) {
-                $0.visibleRect
+            .onScrollGeometryChange(for: CGRect.self) { geometry in
+                let rect = geometry.visibleRect
+                let step = BrowserSidebarVisibleBand.viewportQuantizationStep
+                let quantizedY = (rect.minY / step).rounded(.down) * step
+                let quantizedHeight = (rect.height / step).rounded(.up) * step
+                return CGRect(x: rect.minX, y: quantizedY, width: rect.width, height: quantizedHeight)
             } action: { _, rect in
                 visibleBand.follow(rect)
-                viewport.visibleOrigin = rect.origin
-                viewport.publishScrollContentOrigin(
-                    for: scrollRegionID,
-                    to: sidebarInteraction.sidebarReorderState
-                )
             }
             .onChange(of: sidebarInteraction.sidebarReorderState.hasLiftInFlight, initial: true) { _, isLifting in
                 visibleBand.hold(isLifting)
@@ -166,10 +165,26 @@ private final class BrowserSidebarScrollViewport {
 
     func publishScrollContentOrigin(for regionID: UUID, to state: BrowserSidebarReorderState) {
         guard !frame.isEmpty else { return }
-        state.register(
-            scrollContentOrigin: CGPoint(x: frame.minX - visibleOrigin.x, y: frame.minY - visibleOrigin.y),
-            for: regionID
-        )
+        if let origin = liveContentOrigin() {
+            state.register(scrollContentOrigin: origin, for: regionID)
+        } else {
+            state.register(
+                scrollContentOrigin: CGPoint(x: frame.minX - visibleOrigin.x, y: frame.minY - visibleOrigin.y),
+                for: regionID
+            )
+        }
+    }
+
+    func liveContentOrigin() -> CGPoint? {
+        guard !frame.isEmpty, let scrollView else { return nil }
+        let clipBounds = scrollView.contentView.bounds
+        let originY: CGFloat
+        if let documentView = scrollView.documentView, !documentView.isFlipped {
+            originY = max(0, documentView.bounds.maxY - clipBounds.maxY)
+        } else {
+            originY = clipBounds.origin.y
+        }
+        return CGPoint(x: frame.minX - clipBounds.origin.x, y: frame.minY - originY)
     }
 }
 
@@ -375,6 +390,14 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
         }
         let clipView = scrollView.contentView
         scrollViewport?.scrollView = scrollView
+        if let scrollViewport {
+            reorderState?.register(
+                scrollContentOriginProvider: { [weak scrollViewport] in
+                    scrollViewport?.liveContentOrigin()
+                },
+                for: regionID
+            )
+        }
         wheelScroll.attach(to: scrollView)
         if connectedClipView !== clipView {
             stopObservingBounds()
@@ -465,6 +488,7 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
         autoscrollClock.stop()
         wheelScroll.detach()
         visibleBand?.setWheelScrolling(false)
+        reorderState?.register(scrollContentOriginProvider: nil, for: regionID)
         stopObservingBounds()
         connectedClipView = nil
     }

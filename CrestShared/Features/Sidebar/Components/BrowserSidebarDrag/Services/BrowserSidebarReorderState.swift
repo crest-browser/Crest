@@ -263,6 +263,10 @@ final class BrowserSidebarReorderState {
         geometry.register(scrollContentOrigin: origin, for: id)
     }
 
+    func register(scrollContentOriginProvider provider: (@MainActor () -> CGPoint?)?, for id: UUID) {
+        geometry.register(scrollContentOriginProvider: provider, for: id)
+    }
+
     /// Where the scroll viewport `id` names shows its rows, the part of them
     /// a click can reach.
     func scrollRegionFrame(for id: UUID) -> CGRect? { geometry.scrollRegions[id] }

@@ -123,6 +123,9 @@ final class BrowserSidebarReorderGeometry {
     @ObservationIgnored private(set) var scrollRegions: [UUID: CGRect] = [:]
     /// The live global origin of each scrolling list's content coordinate space.
     @ObservationIgnored private var scrollContentOrigins: [UUID: CGPoint] = [:]
+    /// On-demand live content-origin readers backed by the host scroll view,
+    /// avoiding per-scroll-frame dictionary writes during smooth scrolling.
+    @ObservationIgnored private var scrollContentOriginProviders: [UUID: @MainActor () -> CGPoint?] = [:]
     /// Scroll content origins snapshotted while a lift is in flight, shifted
     /// uniformly by `scrollableContentDidMove(in:by:)`.
     @ObservationIgnored private var frozenScrollContentOrigins: [UUID: CGPoint]?
@@ -258,7 +261,13 @@ final class BrowserSidebarReorderGeometry {
     /// Snapshots scroll content origins at the start of a lift so rows stay
     /// frozen in global space unless `scrollableContentDidMove` advances them.
     func freezeScrollOrigins() {
-        frozenScrollContentOrigins = scrollContentOrigins
+        var snapshot = scrollContentOrigins
+        for (id, provider) in scrollContentOriginProviders {
+            if let live = provider() {
+                snapshot[id] = live
+            }
+        }
+        frozenScrollContentOrigins = snapshot
     }
 
     /// Releases snapshotted scroll origins when a lift ends.
@@ -268,6 +277,10 @@ final class BrowserSidebarReorderGeometry {
 
     func register(scrollContentOrigin origin: CGPoint, for id: UUID) {
         scrollContentOrigins[id] = origin
+    }
+
+    func register(scrollContentOriginProvider provider: (@MainActor () -> CGPoint?)?, for id: UUID) {
+        scrollContentOriginProviders[id] = provider
     }
 
     /// Forgets `owner`'s registration of the item. When it was the one in
@@ -595,6 +608,7 @@ final class BrowserSidebarReorderGeometry {
     func removeScrollRegion(for id: UUID) {
         scrollRegions[id] = nil
         scrollContentOrigins[id] = nil
+        scrollContentOriginProviders[id] = nil
         frozenScrollContentOrigins?[id] = nil
         var removedRows: [UUID] = []
         var removedReplacements: [UUID] = []
@@ -703,11 +717,17 @@ final class BrowserSidebarReorderGeometry {
 
     private func contentOrigin(for scrollRegionID: UUID?, isContentRelative: Bool) -> CGPoint {
         guard isContentRelative, let scrollRegionID else { return .zero }
-        return frozenScrollContentOrigins?[scrollRegionID] ?? scrollContentOrigins[scrollRegionID] ?? .zero
+        if let frozen = frozenScrollContentOrigins?[scrollRegionID] {
+            return frozen
+        }
+        return liveContentOrigin(for: scrollRegionID, isContentRelative: true)
     }
 
     private func liveContentOrigin(for scrollRegionID: UUID?, isContentRelative: Bool) -> CGPoint {
         guard isContentRelative, let scrollRegionID else { return .zero }
+        if let live = scrollContentOriginProviders[scrollRegionID]?() {
+            return live
+        }
         return scrollContentOrigins[scrollRegionID] ?? .zero
     }
 

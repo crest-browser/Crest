@@ -68,10 +68,12 @@ struct BrowserSidebarListRows<Trailing: View>: View {
     /// could be on screen.
     private static var deferredFolderDistance: Int { 40 }
 
-    /// Minimum tab count in a fixed-height lazy run before switching from a
-    /// `LazyVStack` to a fixed-pool recycled run, eliminating per-row view
-    /// creation and teardown during fast flicks and long jumps.
-    private static var recycledRunMinimumCount: Int { 20 }
+    /// Minimum tab count in a fixed-height run before using
+    /// `BrowserSidebarRecycledTabRun`, which supplies virtual row geometry
+    /// (one observer per run instead of per row) and eliminates `LazyVStack`
+    /// per-scroll-frame placement passes. Small runs (`<= defaultPoolCapacity`)
+    /// stay eagerly mounted without observing scroll viewport changes.
+    private static var recycledRunMinimumCount: Int { 1 }
 
     // MARK: - Variables
 
@@ -125,6 +127,12 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                             context: context,
                             visibleBand: visibleBand
                         )
+                    } else if run.items.count <= Self.recycledRunMinimumCount {
+                        VStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
+                            .frame(
+                                height: lazyStackRowStride.map { CGFloat(run.items.count) * $0 },
+                                alignment: .top
+                            )
                     } else {
                         LazyVStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                             .frame(
@@ -357,8 +365,8 @@ private struct BrowserSidebarRecycledTabRun: View {
         }
     }
 
-    private static let overscanRows = 8
-    private static let defaultPoolCapacity = 40
+    private static let overscanRows = 4
+    private static let defaultPoolCapacity = 28
 
     let items: [BrowserSidebarListItem]
     let itemIDs: [BrowserSidebarReorderItemID]
@@ -378,26 +386,37 @@ private struct BrowserSidebarRecycledTabRun: View {
     }
 
     var body: some View {
-        let visibleRange = visibleBand.viewport.visibleRange ?? 0...900
+        let needsRecycling = items.count > Self.defaultPoolCapacity
         let reorderState = sidebarInteraction?.sidebarReorderState
         let isDragging = reorderState?.isDragging == true
         let projection = dragProjection(in: reorderState)
         let totalHeight = projection.totalHeight(itemCount: items.count, rowStride: rowStride)
-        let viewportHeight = max(rowStride, visibleRange.upperBound - visibleRange.lowerBound)
-        let neededPool = Int(ceil(viewportHeight / rowStride)) + Self.overscanRows * 2
-        let effectivePool = isDragging ? poolCapacity : max(poolCapacity, neededPool)
-
-        let localMinY = visibleRange.lowerBound - runFrame.minY
-        let localMaxY = visibleRange.upperBound - runFrame.minY
-        let overscanHeight = CGFloat(Self.overscanRows) * rowStride
-        let isNearViewport = localMaxY >= -overscanHeight && localMinY <= totalHeight + overscanHeight
-
-        let assignment = slotAssignments(
-            poolSize: effectivePool,
-            localMinY: localMinY,
-            isNearViewport: isNearViewport,
-            projection: projection
-        )
+        let resolved: (effectivePool: Int, assignment: (slots: [Int?], overflow: Int?, visibleRange: Range<Int>)) = {
+            if needsRecycling {
+                let visibleRange = visibleBand.viewport.visibleRange ?? 0...900
+                let viewportHeight = max(rowStride, visibleRange.upperBound - visibleRange.lowerBound)
+                let neededPool = Int(ceil(viewportHeight / rowStride)) + Self.overscanRows * 2
+                let pool = isDragging ? poolCapacity : max(poolCapacity, neededPool)
+                let localMinY = visibleRange.lowerBound - runFrame.minY
+                let localMaxY = visibleRange.upperBound - runFrame.minY
+                let overscanHeight = CGFloat(Self.overscanRows) * rowStride
+                let isNearViewport = localMaxY >= -overscanHeight && localMinY <= totalHeight + overscanHeight
+                return (
+                    pool,
+                    slotAssignments(
+                        poolSize: pool,
+                        localMinY: localMinY,
+                        isNearViewport: isNearViewport,
+                        projection: projection
+                    )
+                )
+            }
+            // Small folder runs fit entirely inside one pool and never recycle,
+            // so skip subscribing to `visibleBand.viewport` during scrolling.
+            return (items.count, eagerSlotAssignments(projection: projection))
+        }()
+        let effectivePool = resolved.effectivePool
+        let assignment = resolved.assignment
 
         let gapY = projection.gapYOffset(rowStride: rowStride)
         let dragAnimation = CrestMotion.dragSource.unlessReducingMotion(reduceMotion)
@@ -473,7 +492,7 @@ private struct BrowserSidebarRecycledTabRun: View {
             registerVirtualRun(frame: runFrame, visibleRange: assignment.visibleRange)
         }
         .onChange(of: effectivePool) { _, next in
-            if next > poolCapacity {
+            if needsRecycling, next > poolCapacity {
                 poolCapacity = next
             }
         }
@@ -513,6 +532,20 @@ private struct BrowserSidebarRecycledTabRun: View {
         )
     }
 
+    private func eagerSlotAssignments(
+        projection: DragProjection
+    ) -> (slots: [Int?], overflow: Int?, visibleRange: Range<Int>) {
+        guard !items.isEmpty else { return ([], nil, 0..<0) }
+        var slots = [Int?](repeating: nil, count: items.count)
+        for index in items.indices {
+            if projection.isActive, projection.liftedSet.contains(index), index != projection.liftOwnerIndex {
+                continue
+            }
+            slots[index] = index
+        }
+        return (slots, nil, 0..<items.count)
+    }
+
     private func slotAssignments(
         poolSize: Int,
         localMinY: CGFloat,
@@ -526,15 +559,20 @@ private struct BrowserSidebarRecycledTabRun: View {
         if let liftOwnerIndex, let pinnedSlot {
             slots[pinnedSlot] = liftOwnerIndex
         }
-        guard isNearViewport, !items.isEmpty else {
+        guard !items.isEmpty else {
             return (slots, overflow, 0..<0)
         }
         let windowCount = min(items.count, poolSize)
-        let firstVisible = projection.firstVisibleItemIndex(
-            at: localMinY,
-            itemCount: items.count,
-            rowStride: rowStride
-        )
+        // Keep the top `windowCount` slots pre-mounted even while the run lies
+        // below the viewport so scrolling from folders into a long tab run
+        // never stalls for ~100 ms instantiating all slots in a single frame.
+        let firstVisible =
+            isNearViewport
+            ? projection.firstVisibleItemIndex(
+                at: localMinY,
+                itemCount: items.count,
+                rowStride: rowStride
+            ) : 0
         if !projection.isActive || projection.liftedSet.isEmpty {
             let idealStart = firstVisible - Self.overscanRows
             let maxStart = max(0, items.count - windowCount)

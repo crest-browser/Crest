@@ -17,6 +17,14 @@ enum BrowserUtilityListItem: Identifiable, Equatable, Sendable {
         if case .download = self { true } else { false }
     }
 
+    var isActivelyDownloading: Bool {
+        if case .download(let download) = self {
+            download.phase == .downloading
+        } else {
+            false
+        }
+    }
+
     // MARK: - Initializers
 
     /// The item a row of the core's answer lists.
@@ -106,6 +114,121 @@ enum BrowserUtilityListWindow {
             }
         }
         return (sliced, false)
+    }
+}
+
+/// Compact O(sections) index mapping a sectioned utility list onto a continuous
+/// vertical timeline without copying or flattening thousands of items.
+struct BrowserUtilityListTimeline {
+    struct SectionSpan {
+        let sectionIndex: Int
+        let startIndex: Int
+        let itemCount: Int
+        let startY: CGFloat
+        let itemsStartY: CGFloat
+        let endY: CGFloat
+
+        var endIndex: Int { startIndex + 1 + itemCount }
+    }
+
+    enum Entry {
+        case heading(title: String, caption: String)
+        case item(BrowserUtilityListItem)
+    }
+
+    struct ResolvedEntry {
+        let y: CGFloat
+        let height: CGFloat
+        let entry: Entry
+    }
+
+    let sections: [BrowserUtilityListSection]
+    let spans: [SectionSpan]
+    let totalCount: Int
+    let totalHeight: CGFloat
+    let headingHeight: CGFloat
+    let rowHeight: CGFloat
+
+    init(sections: [BrowserUtilityListSection], headingHeight: CGFloat, rowHeight: CGFloat) {
+        self.sections = sections
+        self.headingHeight = headingHeight
+        self.rowHeight = rowHeight
+        var spans: [SectionSpan] = []
+        spans.reserveCapacity(sections.count)
+        var y: CGFloat = 0
+        var flatIndex = 0
+        for (sectionIndex, section) in sections.enumerated() {
+            let startY = y
+            let itemsStartY = startY + headingHeight
+            let endY = itemsStartY + CGFloat(section.items.count) * rowHeight
+            spans.append(
+                SectionSpan(
+                    sectionIndex: sectionIndex,
+                    startIndex: flatIndex,
+                    itemCount: section.items.count,
+                    startY: startY,
+                    itemsStartY: itemsStartY,
+                    endY: endY
+                )
+            )
+            y = endY
+            flatIndex += 1 + section.items.count
+        }
+        self.spans = spans
+        self.totalCount = flatIndex
+        self.totalHeight = y
+    }
+
+    /// The first flat index intersecting `y`, found in O(log sections).
+    func firstIndex(at y: CGFloat) -> Int {
+        guard !spans.isEmpty, y > 0 else { return 0 }
+        var low = 0
+        var high = spans.count - 1
+        while low < high {
+            let mid = low + (high - low) / 2
+            if spans[mid].endY <= y {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        let span = spans[low]
+        if y < span.itemsStartY {
+            return span.startIndex
+        }
+        let itemOffset = min(span.itemCount, max(0, Int((y - span.itemsStartY) / rowHeight)))
+        return min(totalCount, span.startIndex + 1 + itemOffset)
+    }
+
+    /// Resolves the geometry and content for `flatIndex` in O(log sections).
+    func entry(at flatIndex: Int) -> ResolvedEntry? {
+        guard flatIndex >= 0, flatIndex < totalCount, !spans.isEmpty else { return nil }
+        var low = 0
+        var high = spans.count - 1
+        while low < high {
+            let mid = low + (high - low) / 2
+            if spans[mid].endIndex <= flatIndex {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        let span = spans[low]
+        let section = sections[span.sectionIndex]
+        if flatIndex == span.startIndex {
+            return ResolvedEntry(
+                y: span.startY,
+                height: headingHeight,
+                entry: .heading(title: section.title, caption: section.caption)
+            )
+        }
+        let itemOffset = flatIndex - span.startIndex - 1
+        guard itemOffset >= 0, itemOffset < section.items.count else { return nil }
+        return ResolvedEntry(
+            y: span.itemsStartY + CGFloat(itemOffset) * rowHeight,
+            height: rowHeight,
+            entry: .item(section.items[itemOffset])
+        )
     }
 }
 

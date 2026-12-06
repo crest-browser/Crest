@@ -11,7 +11,81 @@ struct BrowserUtilityListPresentation: View {
     let dismissOnBlankSpace: (() -> Void)?
     var layout: LibraryLayout = .list
 
+    #if os(macOS)
+        @State private var retainedList = RetainedListSnapshot()
+
+        private final class RetainedListSnapshot {
+            var surface: BrowserUtilitySurface = .library
+            var sections: [BrowserUtilityListSection] = []
+        }
+    #endif
+
     var body: some View {
+        #if os(macOS)
+            if layout == .list {
+                macListBody
+            } else {
+                standardBody
+            }
+        #else
+            standardBody
+        #endif
+    }
+
+    #if os(macOS)
+        /// Keeps the recycled list container mounted across empty surfaces
+        /// (such as an empty Downloads tab) so clicking `All` -> `Downloads` ->
+        /// `History` never tears down and recreates the host `NSScrollView`.
+        @ViewBuilder
+        private var macListBody: some View {
+            if let presentationRequest, let answer {
+                let sections = visibleSections(for: presentationRequest, answer: answer)
+                let retained = updatedRetention(
+                    surface: presentationRequest.surface,
+                    sections: sections
+                )
+                ZStack {
+                    if !retained.sections.isEmpty {
+                        BrowserUtilityListSectionList(
+                            surface: retained.surface,
+                            sections: retained.sections,
+                            assignment: presentationRequest.assignment,
+                            actions: actions,
+                            dismissOnBlankSpace: dismissOnBlankSpace
+                        )
+                        .opacity(sections.isEmpty ? 0 : 1)
+                        .allowsHitTesting(!sections.isEmpty)
+                        .accessibilityHidden(sections.isEmpty)
+                    }
+
+                    if sections.isEmpty {
+                        if let empty = answer.empty {
+                            BrowserUtilityListEmptyState(empty: empty, dismiss: dismissOnBlankSpace)
+                        } else {
+                            BrowserUtilityListBlankState(dismiss: dismissOnBlankSpace)
+                        }
+                    }
+                }
+            } else {
+                BrowserUtilityListBlankState(dismiss: dismissOnBlankSpace)
+            }
+        }
+
+        private func updatedRetention(
+            surface: BrowserUtilitySurface,
+            sections: [BrowserUtilityListSection]
+        ) -> (surface: BrowserUtilitySurface, sections: [BrowserUtilityListSection]) {
+            if !sections.isEmpty {
+                retainedList.surface = surface
+                retainedList.sections = sections
+                return (surface, sections)
+            }
+            return (retainedList.surface, retainedList.sections)
+        }
+    #endif
+
+    @ViewBuilder
+    private var standardBody: some View {
         if let presentationRequest, let answer {
             let sections = visibleSections(for: presentationRequest, answer: answer)
             if !sections.isEmpty {
