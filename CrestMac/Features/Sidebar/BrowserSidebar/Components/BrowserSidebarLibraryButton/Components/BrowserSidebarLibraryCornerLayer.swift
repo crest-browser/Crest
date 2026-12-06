@@ -74,7 +74,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
         let space = context.browser.shownSpace
         let downloadCenter = context.pageAccess.downloadCenter
         let state = space.flatMap { downloadCenter.badge(for: $0.profileID) }
-        let newCount = (offered.stacked.isEmpty ? state?.displayedCount : state?.libraryBadgeCount) ?? 0
+        let newCount = state.map(offered.unpiledCount) ?? 0
         let downloads = space.map { downloadCenter.items(for: $0.profileID) } ?? []
         let isTransferring = downloads.contains { $0.phase.isTransferring }
         if newCount > 0 || isTransferring {

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x5e, 0x89, 0x73, 0x63, 0x9b, 0xa6, 0x8f, 0x2d, 0x83, 0x3b, 0x7e, 0x53, 0x73, 0xa5, 0xc5, 0xf3, 0xae, 0xef, 0xb3, 0xcd, 0xf9, 0xc9, 0x8f, 0xc7, 0x34, 0xe2, 0xcd, 0x81, 0x7e, 0x94, 0x56, 0x24);
+export const fingerprint = Uint8Array.of(0xca, 0xce, 0x00, 0xa0, 0xbf, 0xdd, 0xf1, 0x56, 0x89, 0x65, 0x1b, 0xde, 0x36, 0x37, 0x03, 0xd1, 0x90, 0x68, 0x81, 0x24, 0xab, 0x92, 0x2f, 0x9b, 0x74, 0x28, 0x85, 0xc1, 0x5e, 0x00, 0xdc, 0x07);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
 
@@ -26625,6 +26625,7 @@ export interface UtilityList {
     readonly searchText: string;
     readonly now: Date;
     readonly localMidnight: Date;
+    readonly nextLocalMidnight: Date;
     readonly utcOffsetMinutes: number;
 }
 export function UtilityList(fields: Omit<UtilityList, "$kind">): UtilityList {
@@ -58336,8 +58337,9 @@ export function readUtilityList(reader: WireReader): UtilityList {
     const searchText = reader.readString();
     const now = reader.readDate();
     const localMidnight = reader.readDate();
+    const nextLocalMidnight = reader.readDate();
     const utcOffsetMinutes = reader.readInt32();
-    return { $kind: "UtilityList", workspaceId, spaceId, surface, filter, searchText, now, localMidnight, utcOffsetMinutes };
+    return { $kind: "UtilityList", workspaceId, spaceId, surface, filter, searchText, now, localMidnight, nextLocalMidnight, utcOffsetMinutes };
 }
 export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
     writer.writeGuid(value.workspaceId);
@@ -58352,6 +58354,7 @@ export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
     writer.writeString(value.searchText);
     writer.writeDate(value.now);
     writer.writeDate(value.localMidnight);
+    writer.writeDate(value.nextLocalMidnight);
     writer.writeInt32(value.utcOffsetMinutes);
 }
 

@@ -190,6 +190,8 @@ export class UtilityListModel {
     ): UtilityList {
         const now = new Date();
         const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        // The calendar's next day, which a daylight saving change makes 23 or 25 hours away.
+        const nextLocalMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         return UtilityList({
             workspaceId: session.workspaceId,
             spaceId,
@@ -198,6 +200,7 @@ export class UtilityListModel {
             searchText,
             now,
             localMidnight,
+            nextLocalMidnight,
             utcOffsetMinutes: -now.getTimezoneOffset(),
         });
     }

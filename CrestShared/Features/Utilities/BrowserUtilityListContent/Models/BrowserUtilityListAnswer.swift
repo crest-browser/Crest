@@ -51,10 +51,13 @@ struct BrowserUtilityListAnswer: Sendable {
         guard request.isUnlocked else { return BrowserUtilityListAnswer(withholding: request.surface) }
         let now = Date()
         let calendar = Calendar.autoupdatingCurrent
+        let midnight = calendar.startOfDay(for: now)
+        // The calendar's next day, which a daylight saving change makes 23 or 25 hours away.
+        let nextMidnight = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
         let query = UtilityList(
             workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface.core,
             filter: request.filter, searchText: request.searchText, now: now,
-            localMidnight: calendar.startOfDay(for: now),
+            localMidnight: midnight, nextLocalMidnight: nextMidnight,
             utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60)
         // A Space the workspace no longer holds lists nothing.
         guard let answer = try? core.query(query) else { return BrowserUtilityListAnswer(withholding: request.surface) }

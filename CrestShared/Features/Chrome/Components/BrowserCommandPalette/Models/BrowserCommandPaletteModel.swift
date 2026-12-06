@@ -302,8 +302,11 @@ final class BrowserCommandPaletteModel {
     /// Shift-Tab moves to the row before.
     func pressBacktab() { moveSelection(by: -1) }
 
-    /// Return runs the selected row, once the answer to what was typed arrived.
+    /// Return runs the selected row, once the answer to what was typed
+    /// arrived. While the palette can no longer act for its window, Return
+    /// says so instead.
     func pressReturn(modifiers: EventModifiers = []) {
+        guard canAct else { return refuseUnavailable() }
         let mask = ShortcutModifiers(paletteModifiers: modifiers)
         waitForAnswer { [weak self] in self?.activateSelectedResult(modifiers: mask) }
     }
@@ -476,7 +479,11 @@ final class BrowserCommandPaletteModel {
         activate(item, modifiers: heldModifiers)
     }
 
+    /// Runs `item` while its rows answer what was typed; a row from an
+    /// earlier answer, or one picked mid-composition, does nothing. A row the
+    /// palette can no longer act on says so.
     private func activate(_ item: BrowserCommandPaletteItem, modifiers: ShortcutModifiers) {
+        guard canAct else { return refuseUnavailable() }
         guard isCurrent, items.indices.contains(item.index), items[item.index] == item else { return }
         choice(for: item, modifiers: modifiers).move.perform(on: self)
     }
@@ -524,6 +531,34 @@ final class BrowserCommandPaletteModel {
 
     func waitForPendingResults() async {
         await answerTask?.value
+    }
+
+    // MARK: - Actions - Refusals
+
+    /// Whether a pick can run at all: the palette is open and still speaks for
+    /// what its window shows.
+    private var canAct: Bool {
+        !isClosed && isCompletionSourceAvailable
+    }
+
+    /// Tells the person, at the top of the window, that what they picked did
+    /// not open, and notes `reason` in the palette's log.
+    private func refuse(_ reason: String) {
+        logRefusal(reason)
+        BrowserNoticeCenter.shared.post(.pickRefused, for: browser.windowID)
+    }
+
+    /// Refuses a pick the palette cannot act on now because it no longer
+    /// speaks for what its window shows. One that arrives after the palette
+    /// closed, as a second Return after a pick does, is only logged: nothing
+    /// it offered is left to open.
+    private func refuseUnavailable() {
+        guard !isClosed else { return logRefusal("closed") }
+        refuse("sourceUnavailable")
+    }
+
+    private func logRefusal(_ reason: String) {
+        DiagnosticLog.palette.notice("Refused a pick from the \(origin?.surface.name ?? "palette") palette: \(reason)")
     }
 
     // MARK: - Actions - Activation
@@ -787,6 +822,7 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
 
     func paletteCommitMove(_ value: PaletteCommitMove) {
         let commit = value.commit
+        guard canAct else { return refuseUnavailable() }
         guard commit.origin == origin, isCurrent else { return }
         if origin?.surface == .detached {
             guard takeDetachedPick(commit.target) else { return }
@@ -801,7 +837,12 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     private func sendPick(_ commit: CommitPalettePick) -> Bool {
-        guard (try? browser.core.send(commit)) != nil else { return false }
+        do {
+            try browser.core.send(commit)
+        } catch {
+            refuse(DiagnosticLog.describe(error))
+            return false
+        }
         didCommit()
         dismiss()
         return true

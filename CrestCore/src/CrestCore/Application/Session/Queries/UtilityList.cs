@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
 
 /// What a Space's Archive, History, Downloads or Library list shows for
 /// `Surface`, filtered by `Filter` and searched with `SearchText` against the
-/// person's local calendar (`Now`, `LocalMidnight`, `UtcOffsetMinutes`),
+/// person's local calendar (`Now`, `LocalMidnight`, `NextLocalMidnight`,
+/// `UtcOffsetMinutes`),
 /// newest first and grouped by time section. History and the Library include
 /// the Space group's shared history. A locked Space or one pending deletion
 /// yields an empty answer. Refused with `UnknownSpace` for a Space the
@@ -30,6 +31,7 @@ public sealed record UtilityList(
     string SearchText,
     DateTimeOffset Now,
     DateTimeOffset LocalMidnight,
+    DateTimeOffset NextLocalMidnight,
     int UtcOffsetMinutes) : Query<UtilityListAnswer> {
     #region Variables
 
@@ -46,7 +48,7 @@ public sealed record UtilityList(
 
         var activeFilter = Surface.NormalizeFilter(Filter);
         string trimmed = SearchText.Trim();
-        var calendar = new UtilityCalendar(Now, LocalMidnight, UtcOffsetMinutes);
+        var calendar = new UtilityCalendar(Now, LocalMidnight, NextLocalMidnight, UtcOffsetMinutes);
 
         UtilityListContext context;
         lock (app.Gate) {

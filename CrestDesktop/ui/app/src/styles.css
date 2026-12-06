@@ -5237,6 +5237,12 @@ embed.page-frame {
     color: var(--fg-secondary);
 }
 
+/* BrowserUtilityRunningHead's caption: the section's date beside its name. */
+.utility-section-caption {
+    margin-left: 8px;
+    font-weight: 400;
+}
+
 /* BrowserUtilityListRow: 2 above and below, 8 either side, the label 4 and 8
    inside the hover surface. */
 .utility-row,

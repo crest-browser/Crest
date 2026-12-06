@@ -233,6 +233,8 @@ final class BrowserDeviceAppearanceStore {
     static let legacyBorderlessKey = "crest.sidebar.collapsed.fullscreen.mobile"
     static let fullscreenRevealKey = "crest.appearance.sidebar-fullscreen-reveal"
     static let shortcutRevealKey = "crest.appearance.sidebar-space-shortcut-reveal"
+    /// Where the Library's layout was kept before the core kept it.
+    static let legacyLibraryLayoutKey = "crest.library.layout"
     static let maximumCornerRadius: Double = 40
     /// How long the choices stay still before the store writes them out.
     static let settleDelay = Duration.milliseconds(300)
@@ -630,6 +632,19 @@ final class BrowserDeviceAppearanceStore {
             guard let self, self.core === core else { return }
             self.project(appearance)
         }
+        adoptLegacyLibraryLayout(into: core)
+    }
+
+    /// Brings a Library layout chosen before the core kept it into the core
+    /// once, even where the core already holds the appearance, then forgets
+    /// the old copy.
+    private func adoptLegacyLibraryLayout(into core: CrestCore) {
+        guard let name = defaults.string(forKey: Self.legacyLibraryLayoutKey) else { return }
+        if let layout = LibraryLayout.named(name), layout != core.state.deviceAppearance.libraryLayout {
+            _ = try? core.send(ChooseLibraryLayout(layout: layout))
+            project(core.state.deviceAppearance)
+        }
+        defaults.removeObject(forKey: Self.legacyLibraryLayoutKey)
     }
 
     private var hasLegacyChoices: Bool {
