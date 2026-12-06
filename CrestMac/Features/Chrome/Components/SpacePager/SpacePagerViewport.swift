@@ -1098,7 +1098,9 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         copy.compositingFilter = layer.compositingFilter
         copy.backgroundFilters = layer.backgroundFilters
         let sublayers = (layer.sublayers ?? []).filter { !$0.isHidden }
-        let splits = sublayers.contains(where: needsOwnCopy)
+        let splits = sublayers.contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
         let shown = splits ? layer.bounds.intersection(visible) : area
         if !shown.isEmpty {
             // Whole pixels, so the image is never stretched.
@@ -1167,20 +1169,27 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     }
 
     /// Where `layer` and the shown layers beneath it draw, in its own
-    /// coordinates.
+    /// coordinates. Respects `masksToBounds` so clipped scroll containers do
+    /// not walk hundreds of offscreen row sublayers on every Space switch.
     private static func extent(of layer: CALayer) -> CGRect {
-        (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
+        if layer.masksToBounds { return layer.bounds }
+        return (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
             $0.union(layer.convert(extent(of: $1), from: $1))
         }
     }
 
-    /// Whether `layer` or a shown layer beneath it needs a copy of its own:
-    /// one that filters, or one of a material's.
-    private static func needsOwnCopy(_ layer: CALayer) -> Bool {
-        guard !layer.isHidden else { return false }
-        return !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
+    /// Whether `layer` or a shown layer beneath it within `visible` needs a
+    /// copy of its own: one that filters, or one of a material's.
+    private static func needsOwnCopy(_ layer: CALayer, inside visible: CGRect) -> Bool {
+        guard !layer.isHidden, !extent(of: layer).intersection(visible).isEmpty else { return false }
+        if !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
             || !(layer.backgroundFilters ?? []).isEmpty || isMaterial(layer)
-            || (layer.sublayers ?? []).contains(where: needsOwnCopy)
+        {
+            return true
+        }
+        return (layer.sublayers ?? []).contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
     }
 
     /// Whether `layer`'s own coordinates run down the screen: they do when an

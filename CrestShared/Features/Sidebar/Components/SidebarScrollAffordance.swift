@@ -58,7 +58,7 @@ struct SidebarScrollAffordance: ViewModifier {
     var reveal: SidebarScrollReveal? = nil
     /// Called once the affordance took `reveal`, whether or not it moved.
     var didTakeReveal: () -> Void = {}
-    @State private var activity = SidebarScrollActivity()
+    @State private var activity = SidebarScrollActivity(tracksBarMetrics: Self.drawsIndicator)
     @State private var position = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -191,12 +191,20 @@ private final class SidebarScrollActivity {
     private static let revealTopMargin: CGFloat = 8
     private static let revealBottomMargin: CGFloat = CrestLayout.minimumHitTarget
 
+    @ObservationIgnored private let tracksBarMetrics: Bool
     @ObservationIgnored var contentHeight: CGFloat = 0 {
         didSet { updateHasMoreBelow() }
     }
     private(set) var hasMoreBelow = false
-    private(set) var metrics = SidebarScrollMetrics()
+    /// Kept outside `@Observable` so shells using AppKit's native scroll bar
+    /// incur zero Observation registrar notifications per scroll frame.
+    @ObservationIgnored private(set) var metrics = SidebarScrollMetrics()
+    private(set) var barMetrics = SidebarScrollMetrics()
     private(set) var showsIndicator = false
+
+    init(tracksBarMetrics: Bool) {
+        self.tracksBarMetrics = tracksBarMetrics
+    }
     @ObservationIgnored private var isScrolling = false
     @ObservationIgnored private var isPersonScrolling = false
     @ObservationIgnored private var idleTask: Task<Void, Never>?
@@ -250,6 +258,7 @@ private final class SidebarScrollActivity {
             abs(value.offset - metrics.offset) > 0.5
             && value.viewportHeight == metrics.viewportHeight && value.contentHeight == metrics.contentHeight
         metrics = value
+        if tracksBarMetrics { barMetrics = value }
         updateHasMoreBelow()
         // Discrete mouse wheels and programmatic drag autoscrolling may move
         // without a native gesture phase. They use the same idle deadline.
@@ -379,7 +388,7 @@ private struct SidebarScrollIndicatorBar: View {
     var body: some View {
         GeometryReader { geometry in
             let track = max(0, geometry.size.height - 8)
-            let metrics = activity.metrics
+            let metrics = activity.barMetrics
             let height = min(track, max(24, track * metrics.viewportHeight / max(1, metrics.contentHeight)))
             let fraction = min(1, max(0, metrics.offset / max(1, metrics.maximumOffset)))
             Capsule()

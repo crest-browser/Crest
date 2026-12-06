@@ -56,10 +56,10 @@ final class BrowserSidebarVisibleBand {
     /// The content's own coordinates, in which frames don't move as it scrolls.
     static let contentSpace = NamedCoordinateSpace.named("browser-sidebar-scroll-content")
 
-    /// Step size for `viewport.visibleRange`, aligned to one row so smooth
-    /// scrolling updates at most one recycled slot per frame instead of
-    /// batching multiple row updates onto a single 120 Hz frame.
-    private static let viewportQuantizationStep: CGFloat = 42
+    /// Step size for `viewport.visibleRange`, paired with the recycled run's
+    /// 8-row overscan so most 120 Hz scroll frames stay pure AppKit layer
+    /// translation while keeping 5+ rows pre-rendered ahead of the viewport.
+    private static let viewportQuantizationStep: CGFloat = 108
 
     /// How far below the screen, in screens, a drawn folder may be before it
     /// is let go, and how near a block must come to be drawn again. The gap

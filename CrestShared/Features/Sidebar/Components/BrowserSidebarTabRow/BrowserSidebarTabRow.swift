@@ -30,7 +30,10 @@ struct BrowserSidebarTabRow: View {
         let interaction = self.interaction
         let statusSource = BrowserTabStatusSource(
             tabID: tab.id, context: context, canAct: { configuration.isCurrentAndUnlocked })
-        let statusMarks = BrowserTabStatus.marks(of: statusSource)
+        let statusMarks =
+            configuration.isLoaded
+            ? BrowserTabStatus.marks(of: statusSource)
+            : BrowserTabStatus.unloadedMarks(of: statusSource)
         BrowserSidebarTabRowContent(
             configuration: configuration,
             interaction: interaction
@@ -55,7 +58,7 @@ struct BrowserSidebarTabRow: View {
             // pointer never left it, so nothing would say it is there again.
             if recycledRowOffset == nil {
                 visibleBand?.cancelDeferredHover(owner: hoverOwner)
-                isHovering = false
+                if isHovering { isHovering = false }
             }
             guard renameRequest != assignment else { return }
             cancelTitleEditing()
@@ -65,7 +68,7 @@ struct BrowserSidebarTabRow: View {
             // A recycled row that moves elsewhere in its run has left the
             // pointer behind.
             visibleBand?.cancelDeferredHover(owner: hoverOwner)
-            isHovering = false
+            if isHovering { isHovering = false }
         }
         .onDisappear {
             visibleBand?.cancelDeferredHover(owner: hoverOwner)
