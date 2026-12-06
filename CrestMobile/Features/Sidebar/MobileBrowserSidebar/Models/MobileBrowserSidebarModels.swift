@@ -52,8 +52,6 @@ struct MobileBrowserSidebarPresentationConfiguration {
 
 struct MobileSpaceActionsConfiguration {
     let showSettings: () -> Void
-    let showArchive: () -> Void
-    let showDownloads: () -> Void
     let libraryIsOpen: Bool
     let toggleLibrary: () -> Void
     /// Opens the Library on one of its lists.

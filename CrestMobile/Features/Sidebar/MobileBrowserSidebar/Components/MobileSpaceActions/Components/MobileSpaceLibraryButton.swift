@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The Library button where the sidebar stands beside the page: opens the
-/// shown Space's Library in the sidebar, or closes it, as the Mac's does.
+/// The Library button: opens the shown Space's Library on all it keeps, or
+/// closes it, as the Mac's does. Beside the page the Library takes the
+/// sidebar's place; where the sidebar is the screen it comes up as a sheet.
 ///
 /// A badge counts finished downloads nobody has looked at, with a ring for
 /// those still running, and it bounces as a download lands. Held, it lists

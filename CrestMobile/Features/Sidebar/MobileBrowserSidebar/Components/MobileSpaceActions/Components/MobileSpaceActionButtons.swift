@@ -5,17 +5,11 @@ import SwiftUI
 struct MobileSpaceActionButtons: View {
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
-    let utilityPresentationStyle: MobileBrowserSidebarUtilityPresentationStyle
     let configuration: MobileSpaceActionsConfiguration
 
     var body: some View {
         privateBrowsingButton
-        if utilityPresentationStyle == .inline {
-            libraryButton
-        } else {
-            archiveButton
-            downloadsButton
-        }
+        libraryButton
         settingsButton
     }
 
@@ -25,15 +19,8 @@ struct MobileSpaceActionButtons: View {
     func toolbarItems(placement: ToolbarItemPlacement) -> some ToolbarContent {
         ToolbarItem(placement: placement) { privateBrowsingButton }
             .collapsing(at: .privateBrowsing)
-        if utilityPresentationStyle == .inline {
-            ToolbarItem(placement: placement) { libraryButton }
-                .collapsing(at: .commonLists)
-        } else {
-            ToolbarItem(placement: placement) { archiveButton }
-                .collapsing(at: .commonLists)
-            ToolbarItem(placement: placement) { downloadsButton }
-                .collapsing(at: .downloads)
-        }
+        ToolbarItem(placement: placement) { libraryButton }
+            .collapsing(at: .library)
         ToolbarItem(placement: placement) { settingsButton }
             .collapsing(at: .settings)
     }
@@ -55,22 +42,6 @@ struct MobileSpaceActionButtons: View {
             toggle: configuration.toggleLibrary,
             open: configuration.openLibraryList,
             recordFrame: configuration.recordLibraryButtonFrame
-        )
-    }
-
-    private var archiveButton: some View {
-        MobileSpaceArchiveButton(
-            archivedTabCount: browser.shownSpace?.archive.entries.count ?? 0,
-            showArchive: configuration.showArchive
-        )
-    }
-
-    private var downloadsButton: some View {
-        MobileSpaceDownloadsButton(
-            downloads: downloads,
-            newDownloads: newDownloads,
-            badgeColor: downloadBadgeColor,
-            action: configuration.showDownloads
         )
     }
 
