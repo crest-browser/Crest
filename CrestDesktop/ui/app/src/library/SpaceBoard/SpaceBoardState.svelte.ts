@@ -145,13 +145,15 @@ export class SpaceBoardState {
      * Takes Escape while the Space manager shows, as the Mac's keys do,
      * closing what it opened last: a field that has the keys, the options
      * flyout, a menu or a question (`busy`) keeps its own, and so does a
-     * sheet over a Space's settings, which closes alone as a Mac sheet does.
+     * sheet over a Space's settings, which closes alone as a Mac sheet does:
+     * a modal dialog, or a sheet such as Artwork Credits that holds the keys.
      */
     public escape(event: KeyboardEvent, busy: boolean): void {
         if (!this.isPresented || busy || this.showsOptions || event.isComposing) return;
         if (SpecialKey.pressedBy(event) !== SpecialKey.escape) return;
         if (document.querySelector("dialog:modal")) return;
         const target = event.target;
+        if (target instanceof HTMLElement && target.closest("[aria-modal='true']")) return;
         if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select")))
             return;
         event.preventDefault();
