@@ -7,8 +7,8 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// A read model that starts after the app hears what it missed: the engines
-/// and the shortcuts they offer, the search catalog, where each Space's
-/// downloads go (which a desktop window reads for its Settings and for each
+/// and the shortcuts they offer, the search catalog, the order of Site
+/// Controls' extensions, where each Space's downloads go (which a desktop window reads for its Settings and for each
 /// download, and which the core publishes only as they change), every page
 /// open now (so a
 /// window whose interface loads again shows the pages its engine still holds),
@@ -23,6 +23,7 @@ public sealed partial class BrowserContractsTests {
         var folder = new SpaceDownloadPreferences(space, AsksWhereToSave: true, new DownloadFolder("Reports", [1, 2, 3]));
         app.Send(new SetSpaceDownloads(folder));
         app.Send(new SetDefaultPageZoom(1.25));
+        app.Send(new ArrangeSiteControlExtensions(["b", "a"]));
 
         // An engine report asks whether to keep a download it warned about.
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.AwaitingApproval,
@@ -37,15 +38,16 @@ public sealed partial class BrowserContractsTests {
             binding => binding.Command == ShortcutCommand.NewTab && binding.Keys is not null);
         Assert.NotEmpty(Assert.IsType<SearchCatalogChanged>(caught[2]).Providers);
         Assert.Equal(1.25, Assert.IsType<PagePreferencesChanged>(caught[3]).Preferences.DefaultZoom);
-        Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[4]).Spaces));
-        Assert.Equal(page, Assert.IsType<PageOpened>(caught[5]).Page.Id);
-        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(6));
+        Assert.Equal(["b", "a"], Assert.IsType<SiteControlExtensionOrderChanged>(caught[4]).Order.ExtensionIds);
+        Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[5]).Spaces));
+        Assert.Equal(page, Assert.IsType<PageOpened>(caught[6]).Page.Id);
+        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(7));
 
         // Once the person answers, the question no longer waits; the download stays.
         app.Send(new AnswerDownloadApproval(approval.PromptId, Approved: false));
         caught = app.Query(new CatchUp()).Changes;
         Assert.DoesNotContain(caught, change => change is DownloadApprovalAsked);
-        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(6))).Download.Id);
+        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(7))).Download.Id);
     }
 
     [Fact]

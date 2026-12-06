@@ -9,9 +9,10 @@
     const strip = $derived(model.strip);
 </script>
 
+<!-- The Mac's SiteControlsActionTile: only the action's symbol, since the
+     person chose it, with its title and keys as the pointer's help. -->
 {#snippet face(item: SiteControlActionReading)}
-    <SymbolIcon name={item.symbol} role={glyphs.row} />
-    <span class="title">{item.shortTitle}</span>
+    <SymbolIcon name={item.symbol} role={glyphs.paletteIntent} />
 {/snippet}
 
 <div class="action-strip" data-site-strip>
@@ -59,15 +60,12 @@
 <style>
     .action-strip {
         display: flex;
-        gap: var(--crest-space-small);
+        gap: var(--site-control-gap);
     }
 
     .tile {
         position: relative;
-        flex-direction: column;
         height: var(--crest-layout-site-controls-action-height);
-        gap: var(--crest-space-extraExtraSmall);
-        padding-inline: var(--crest-space-extraExtraSmall);
         font: var(--crest-type-metadata);
         touch-action: none;
     }
@@ -85,17 +83,12 @@
         opacity: 0;
     }
 
-    .title {
-        overflow: hidden;
-        max-width: 100%;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-
     .rank {
         position: absolute;
-        inset-inline-start: var(--crest-space-extraSmall);
-        inset-block-start: var(--crest-space-extraExtraSmall);
+        inset-inline-start: calc(var(--crest-space-small) - 1px);
+        inset-block-start: calc(var(--crest-space-extraSmall) + 1px);
+        font: var(--crest-type-badge);
+        font-variant-numeric: tabular-nums;
     }
 
     @media (forced-colors: active) {

@@ -1,18 +1,21 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type ExtensionAction, ExtensionActionLabel, SiteControlLabel, type SpaceState } from "@crest/contracts";
+    import type { ExtensionAction, SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
-    import { SiteExtensions } from "./SiteExtensions";
+    import { SiteExtensionDrag } from "./SiteExtensionDrag.svelte";
+    import { type SiteExtensionInstall, SiteExtensions } from "./SiteExtensions.svelte";
 
     /**
-     * The Mac's BrowserSiteExtensionsSection in Site Controls: every action the
-     * page offers, four to a row, each running on a click, with a pin that shows
-     * on hover; and the way to manage extensions.
+     * The Mac's BrowserSiteExtensionsSection in Site Controls: every extension
+     * that acts on the page, four to a row in as many rows as they need, in the
+     * order the person left them. A click runs one; a drag moves it along the
+     * grid; its pin shows on hover. A Chrome Web Store page adds a tile that
+     * installs its extension.
      */
     let {
         session,
@@ -21,10 +24,8 @@
         pageId,
         pageKey,
         prepared,
-        hasInstall,
-        expanded = false,
+        install,
         onRun,
-        onManage,
     }: {
         session: Session;
         /** The window's menus, which an action's own opens on. */
@@ -33,14 +34,12 @@
         pageId: string;
         pageKey: string;
         prepared: readonly ExtensionAction[];
-        hasInstall: boolean;
-        expanded?: boolean;
+        install: SiteExtensionInstall | null;
         /** Puts Site Controls away before an action runs, so its popup opens over the page. */
         onRun: (run: () => void) => void;
-        onManage: () => void;
     } = $props();
 
-    const actions = untrack(
+    const extensions = untrack(
         () =>
             new SiteExtensions(
                 {
@@ -56,11 +55,8 @@
                     get pageKey() {
                         return pageKey;
                     },
-                    get expanded() {
-                        return expanded;
-                    },
-                    get hasInstall() {
-                        return hasInstall;
+                    get onRun() {
+                        return onRun;
                     },
                 },
                 session,
@@ -68,81 +64,100 @@
                 prepared,
             ),
     );
+    const drag = extensions.drag;
+    const { reflow } = SiteExtensionDrag;
 </script>
 
-<div class="site-extensions">
-    <div class="site-extensions-header">
-        <span>{SiteControlLabel.extensions.text}</span>
-        <button
-            type="button"
-            data-site-page={expanded ? undefined : SiteControlLabel.extensions.name}
-            class="site-extensions-manage"
-            aria-label={SiteControlLabel.manageExtensions.text}
-            title={SiteControlLabel.manageExtensions.text}
-            onclick={onManage}
-        >
-            <SymbolIcon name="plus" size={11} strokeWidth={2.5} />
-        </button>
-    </div>
-    {#if actions.isEmpty}
-        <span class="site-extensions-empty">
-            <SymbolIcon name="puzzlepiece.extension" size={12} />
-            {SiteControlLabel.noExtensionActions.text}
-        </span>
-    {/if}
-    {#if actions.shown.length > 0}
-        <div class="site-extensions-grid">
-            {#each actions.shown as action (action.id)}
-                {@const pin = actions.pinTitle(action)}
-                <div class="site-extension">
-                    <button
-                        type="button"
-                        class={["site-extension-action", !action.enabled && "unavailable"]}
-                        aria-label={action.name}
-                        title={action.name}
-                        onclick={(event) => onRun(actions.anchored(action, event.currentTarget))}
-                        oncontextmenu={(event) => actions.menu(event, action)}
-                    >
-                        <ActionArtwork {action} size={17} />
-                    </button>
-                    <button
-                        type="button"
-                        class={["site-extension-pin", action.pinned && "pinned"]}
-                        aria-label={pin}
-                        title={pin}
-                        onclick={() => void actions.pin(action)}
-                    >
-                        <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
-                    </button>
-                </div>
-            {/each}
-            {#if actions.hasMore}
+{#if extensions.ordered.length || install}
+    <div class={["site-extensions-grid", drag.isDragging && "dragging"]} data-site-extensions>
+        {#each extensions.shown as action (action.id)}
+            {@const pin = extensions.pinTitle(action)}
+            <div class={["site-extension", drag.carries(action.id) && "gap"]} animate:reflow>
                 <button
                     type="button"
-                    class="site-extension-action site-extension-overflow"
-                    aria-label={ExtensionActionLabel.allExtensions.text}
-                    title={ExtensionActionLabel.allExtensions.text}
-                    onclick={onManage}
+                    class={["site-extension-action", !action.enabled && "unavailable"]}
+                    aria-label={action.name}
+                    title={action.name}
+                    onpointerdown={(event) => drag.begin(event, action.id, extensions.order)}
+                    onclick={(event) => extensions.run(event, action)}
+                    oncontextmenu={(event) => extensions.menu(event, action)}
                 >
-                    <SymbolIcon name="ellipsis" size={17} />
-                    <span aria-hidden="true">+{actions.moreCount}</span>
+                    <ActionArtwork {action} size={18} />
                 </button>
-            {/if}
-        </div>
-    {/if}
-</div>
+                <button
+                    type="button"
+                    class={["site-extension-pin", action.pinned && "pinned"]}
+                    aria-label={pin}
+                    title={pin}
+                    onclick={() => void extensions.pin(action)}
+                >
+                    <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
+                </button>
+            </div>
+        {/each}
+        {#if install}
+            <button
+                type="button"
+                class="site-extension-action"
+                aria-label={install.title}
+                title={install.title}
+                onclick={install.run}
+            >
+                <SymbolIcon name="plus.app" size={16} />
+            </button>
+        {/if}
+        {#if extensions.preview}
+            <div
+                class="site-extension-action lift"
+                aria-hidden="true"
+                style:width={drag.previewWidth}
+                style:transform={drag.previewTransform}
+            >
+                <ActionArtwork action={extensions.preview} size={18} />
+            </div>
+        {/if}
+    </div>
+{/if}
 
 <style>
-    .site-extension-overflow {
+    .site-extensions-grid {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--site-control-gap);
+    }
+
+    .site-extension {
         position: relative;
     }
 
-    .site-extension-overflow span {
+    .site-extension .site-extension-action {
+        touch-action: none;
+    }
+
+    /* The place a lifted tile would land in, as the Mac's gap. */
+    .gap > * {
+        visibility: hidden;
+    }
+
+    .gap {
+        border-radius: var(--crest-radius-control);
+        background: color-mix(in srgb, var(--site-tile) 50%, transparent);
+    }
+
+    .dragging .site-extension-pin {
+        display: none;
+    }
+
+    .lift {
         position: absolute;
-        inset-block-start: 2px;
-        inset-inline-end: 4px;
-        color: var(--prompt-ink-secondary);
-        font-size: 10px;
-        font-weight: 700;
+        inset: 0 auto auto 0;
+        z-index: 2;
+        pointer-events: none;
+        scale: 1.05;
+        background: linear-gradient(var(--site-tile), var(--site-tile)), var(--prompt-surface);
+        box-shadow:
+            0 0 0 1px var(--prompt-border),
+            var(--crest-elevation-lifted);
     }
 </style>
