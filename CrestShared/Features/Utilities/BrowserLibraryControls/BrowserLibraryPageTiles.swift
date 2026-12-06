@@ -1,19 +1,24 @@
 import SwiftUI
 
-/// The Library's pages, as tiles under its search: each opens somewhere of
-/// its own, as the mark at its end says, the Space manager over the window or
-/// a tab, and the Library stays open beside it. They stand
-/// apart from the row that picks what the Library lists, since each is a
-/// place to go rather than a filter. A sidebar too narrow for the names shows
+/// The Library's pages, as tiles above the row that picks what it lists:
+/// each opens somewhere of its own, as the mark at its end says, and the
+/// Library stays where it is. They stand apart from that row, since each is
+/// a place to go rather than a filter. They are drawn at the size the
+/// shell's input calls for, and a Library too narrow for the names shows
 /// their symbols.
-struct SpaceSidebarLibraryPageTiles: View {
+struct BrowserLibraryPageTiles: View {
     // MARK: - Variables
 
+    /// The pages this shell's Library offers, in its order.
+    let pages: [BrowserLibraryPage]
     let open: (BrowserLibraryPage) -> Void
 
-    /// The Space picker's compact track, as tall as the address field.
+    @Environment(\.browserInteractionCapabilities) private var capabilities
+
+    /// The Space picker's track for this shell, with corners as round as
+    /// the tabs'.
     private var style: CrestSpaceIconPickerStyle {
-        CrestSpaceIconPickerStyle.compact.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
+        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
     }
 
     var body: some View {
@@ -30,7 +35,7 @@ struct SpaceSidebarLibraryPageTiles: View {
 
     private func tiles(showsTitles: Bool, style: CrestSpaceIconPickerStyle) -> some View {
         HStack(spacing: CrestSpacing.extraSmall) {
-            ForEach(BrowserLibraryPage.all) { page in
+            ForEach(pages) { page in
                 tile(page, showsTitle: showsTitles, style: style)
             }
         }
@@ -71,3 +76,24 @@ struct SpaceSidebarLibraryPageTiles: View {
         .accessibilityIdentifier("library-page-\(page.name)")
     }
 }
+
+#if DEBUG
+    #Preview("Pointer, every page") {
+        BrowserLibraryPageTiles(pages: BrowserLibraryPage.all) { _ in }
+            .frame(width: 280)
+            .padding()
+    }
+
+    #Preview("Touch, Settings") {
+        BrowserLibraryPageTiles(pages: [.settings]) { _ in }
+            .environment(\.browserInteractionCapabilities, BrowserInteractionCapabilities(supportsTouch: true))
+            .frame(width: 370)
+            .padding()
+    }
+
+    #Preview("Narrow, symbols") {
+        BrowserLibraryPageTiles(pages: BrowserLibraryPage.all) { _ in }
+            .frame(width: 120)
+            .padding()
+    }
+#endif

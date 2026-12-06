@@ -3,6 +3,14 @@ import SwiftUI
 /// What heads a Space's Library on iPhone and iPad, as on the Mac: the pages
 /// it opens, then the row that picks what it lists.
 struct MobileLibraryHeader: View {
+    // MARK: - Static Variables
+
+    /// The pages the Library offers on iPhone and iPad: Settings, since the
+    /// Space manager is the Mac's.
+    private static let pages = [BrowserLibraryPage.settings]
+
+    // MARK: - Variables
+
     let surface: BrowserUtilitySurface
     let space: SpaceModel
     /// Shows another of the Library's views in its place.
@@ -12,8 +20,8 @@ struct MobileLibraryHeader: View {
 
     var body: some View {
         VStack(spacing: CrestSpacing.small) {
-            MobileLibraryPageTiles(open: open)
-            MobileLibraryViewPicker(surface: surface, accent: tabAccent, choose: choose)
+            BrowserLibraryPageTiles(pages: Self.pages, open: open)
+            BrowserLibraryViewPicker(surface: surface, accent: tabAccent, choose: choose)
         }
     }
 

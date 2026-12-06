@@ -31,7 +31,7 @@ struct MobileSpaceLibraryButton: View {
         Menu {
             Group {
                 ForEach(BrowserUtilitySurface.libraryViews) { view in
-                    Button(String(localized: MobileLibraryViewPicker.title(of: view)), systemImage: view.systemImage) {
+                    Button(String(localized: BrowserLibraryViewPicker.title(of: view)), systemImage: view.systemImage) {
                         open(view)
                     }
                 }
@@ -71,3 +71,27 @@ struct MobileSpaceLibraryButton: View {
         return String(localized: "\(state), \(newDownloads.count) new downloads")
     }
 }
+
+#if DEBUG
+    #Preview("Download badge") {
+        @Previewable @State var isOpen = false
+        let fixture = BrowserUtilityListPreviewFixture.self
+        // New and running, seen and running, and a failure nobody has seen.
+        let states: [(downloads: [DownloadState], new: [DownloadState])] = [
+            ([fixture.activeDownload, fixture.finishedDownload], [fixture.finishedDownload]),
+            ([fixture.activeDownload], []),
+            ([fixture.failedDownload], [fixture.failedDownload]),
+        ]
+        HStack(spacing: CrestSpacing.large) {
+            ForEach(states.indices, id: \.self) { index in
+                let state = states[index]
+                MobileSpaceLibraryButton(
+                    isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
+                    badgeColor: state.downloads.badgeTint(otherwise: SpaceBranding.fallbackColor.color),
+                    toggle: { isOpen.toggle() }, open: { _ in }, recordFrame: { _ in }
+                )
+            }
+        }
+        .padding()
+    }
+#endif

@@ -1,22 +1,26 @@
 import SwiftUI
 
-/// The row under the Library's search that picks what it lists: everything
-/// on one timeline, or one of its lists on its own. It is drawn as the Space
-/// picker is, in the same well with the same concentric corners, which follow
-/// the person's corner setting, and the chosen view lies on what their
-/// selected tab style draws. A sidebar too narrow for the names shows their
-/// symbols.
-struct SpaceSidebarLibraryViewPicker: View {
+/// The row in a Space's Library that picks what it lists: everything on one
+/// timeline, or one of its lists on its own. It is drawn as the Space picker
+/// is, at the size the shell's input calls for, in the same well with the
+/// same concentric corners, which follow the person's corner setting, and
+/// the chosen view lies on what their selected tab style draws. A row too
+/// narrow for the names shows their symbols.
+struct BrowserLibraryViewPicker: View {
     // MARK: - Variables
 
     let surface: BrowserUtilitySurface
+    /// The colour the Space's tabs wear, which the chosen view lies on.
+    let accent: Color
     let choose: (BrowserUtilitySurface) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
-    /// The Space picker's compact track, as tall as the address field.
+    /// The Space picker's track for this shell, with corners as round as
+    /// the tabs'.
     private var style: CrestSpaceIconPickerStyle {
-        CrestSpaceIconPickerStyle.compact.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
+        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
     }
 
     var body: some View {
@@ -32,7 +36,7 @@ struct SpaceSidebarLibraryViewPicker: View {
     // MARK: - Actions - Drawing
 
     private func track(showsTitles: Bool, style: CrestSpaceIconPickerStyle) -> some View {
-        SpaceSidebarLibraryViewSegments {
+        BrowserLibraryViewSegments {
             ForEach(BrowserUtilitySurface.libraryViews) { view in
                 segment(view, showsTitle: showsTitles, style: style)
             }
@@ -53,10 +57,10 @@ struct SpaceSidebarLibraryViewPicker: View {
         } label: {
             Group {
                 if showsTitle {
-                    Text(title(of: view))
+                    Text(Self.title(of: view))
                 } else {
                     Image(systemName: view.systemImage)
-                        .accessibilityLabel(Text(title(of: view)))
+                        .accessibilityLabel(Text(Self.title(of: view)))
                 }
             }
             .font(.callout)
@@ -68,16 +72,18 @@ struct SpaceSidebarLibraryViewPicker: View {
             .frame(height: style.segmentHeight)
         }
         .buttonStyle(
-            SpaceSidebarLibraryViewSegmentStyle(
-                isSelected: isSelected, cornerRadius: style.cornerRadius(forHeight: style.segmentHeight))
+            BrowserLibraryViewSegmentStyle(
+                isSelected: isSelected, accent: accent,
+                cornerRadius: style.cornerRadius(forHeight: style.segmentHeight))
         )
-        .help(Text(title(of: view)))
+        .help(Text(Self.title(of: view)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("library-view-\(view.name)")
     }
 
-    /// The Library itself reads "All" here, beside its lists.
-    private func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
+    /// The Library itself reads "All" beside its lists: here and in the
+    /// Library button's menu.
+    static func title(of view: BrowserUtilitySurface) -> LocalizedStringResource {
         view == .library ? "All" : view.title
     }
 }
@@ -87,7 +93,7 @@ struct SpaceSidebarLibraryViewPicker: View {
 /// share the width equally as the Space picker's crests do. It asks for room
 /// for every name in full, so the picker falls back to symbols before a name
 /// is cut.
-private struct SpaceSidebarLibraryViewSegments: Layout {
+private struct BrowserLibraryViewSegments: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         return CGSize(
@@ -110,27 +116,28 @@ private struct SpaceSidebarLibraryViewSegments: Layout {
 }
 
 /// A segment of the Library's picker, drawn as a tab of the sidebar is in the
-/// segment's own corners: under the pointer it takes the tab's hover, and
-/// chosen, it lies on what the person's selected tab style draws, with its
-/// text in that style's ink.
-private struct SpaceSidebarLibraryViewSegmentStyle: ButtonStyle {
+/// segment's own corners: under the pointer or pressed it takes the tab's
+/// highlight, and chosen, it lies on what the person's selected tab style
+/// draws, with its text in that style's ink.
+private struct BrowserLibraryViewSegmentStyle: ButtonStyle {
     let isSelected: Bool
+    let accent: Color
     let cornerRadius: CGFloat
 
     func makeBody(configuration: Configuration) -> some View {
-        SpaceSidebarLibraryViewSegment(
+        BrowserLibraryViewSegment(
             label: configuration.label, isSelected: isSelected, isPressed: configuration.isPressed,
-            cornerRadius: cornerRadius)
+            accent: accent, cornerRadius: cornerRadius)
     }
 }
 
-private struct SpaceSidebarLibraryViewSegment<Label: View>: View {
+private struct BrowserLibraryViewSegment<Label: View>: View {
     let label: Label
     let isSelected: Bool
     let isPressed: Bool
+    let accent: Color
     let cornerRadius: CGFloat
 
-    @Environment(\.sidebarSpacePresentation) private var presentation
     @State private var isHovering = false
 
     var body: some View {
@@ -149,10 +156,28 @@ private struct SpaceSidebarLibraryViewSegment<Label: View>: View {
             .modifier(BrowserSelectedTabRowAppearance(isSelected: isSelected))
             .onHover { isHovering = $0 }
     }
-
-    /// The accent the Space's tabs wear.
-    private var accent: Color {
-        (BrowserDeviceAppearanceStore.shared.tabs.color ?? presentation?.branding.primaryColor
-            ?? SpaceBranding.fallbackColor).color
-    }
 }
+
+#if DEBUG
+    #Preview("Pointer") {
+        @Previewable @State var surface = BrowserUtilitySurface.library
+        BrowserLibraryViewPicker(surface: surface, accent: SpaceBranding.fallbackColor.color) { surface = $0 }
+            .frame(width: 280)
+            .padding()
+    }
+
+    #Preview("Touch") {
+        @Previewable @State var surface = BrowserUtilitySurface.history
+        BrowserLibraryViewPicker(surface: surface, accent: SpaceBranding.fallbackColor.color) { surface = $0 }
+            .environment(\.browserInteractionCapabilities, BrowserInteractionCapabilities(supportsTouch: true))
+            .frame(width: 370)
+            .padding()
+    }
+
+    #Preview("Narrow, symbols") {
+        @Previewable @State var surface = BrowserUtilitySurface.downloads
+        BrowserLibraryViewPicker(surface: surface, accent: SpaceBranding.fallbackColor.color) { surface = $0 }
+            .frame(width: 180)
+            .padding()
+    }
+#endif
