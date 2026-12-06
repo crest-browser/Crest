@@ -30,6 +30,12 @@ import SwiftUI
 /// that, SwiftUI hands the answer down, and this view puts a window around it.
 @MainActor
 final class BrowserDragPreviewWindowHostView: NSView {
+    /// Generous padding around the browser window so dragging a sidebar tab
+    /// near the left, top, or bottom edges never triggers `panel.setFrame` or
+    /// synchronous SwiftUI relayouts while the pointer moves.
+    private static let panelOverhangX: CGFloat = 360
+    private static let panelOverhangY: CGFloat = 200
+
     /// What to draw, or `nil` to take the window down.
     var content: BrowserDragPreviewWindowContent? {
         didSet {
@@ -45,7 +51,12 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private weak var sidebarReorder: BrowserSidebarReorderState?
     private var pointerObserverID: UUID?
     private var renderedSidebarPointer: CGPoint = .zero
+    private var renderedDrawingBounds: CGRect = .zero
     private var liveSidebarPointer: CGPoint = .zero
+    /// The unclamped panel frame last requested from AppKit. Comparing against
+    /// this instead of `panel.frame` avoids infinite `setFrame` loops when
+    /// AppKit clamps the panel's top edge below the menu bar on tall windows.
+    private var lastRequestedPanelFrame: CGRect = .zero
     private var landingID: UUID?
     private var landingHandoff: CADisplayLink?
     private var landingFrames = 0
@@ -98,11 +109,21 @@ final class BrowserDragPreviewWindowHostView: NSView {
             x: sourceFrame.minX + drawingBounds.minX,
             y: sourceFrame.maxY - drawingBounds.maxY,
             width: drawingBounds.width, height: drawingBounds.height)
-        let frame = sourceFrame.union(previewFrame)
-        let panel = panel ?? makePanel(for: parent)
+        let paddedSource = sourceFrame.insetBy(dx: -Self.panelOverhangX, dy: -Self.panelOverhangY)
+        let desiredFrame = paddedSource.union(previewFrame)
+        let existingPanel = self.panel
+        // Grow monotonically during a drag rather than shrinking/resizing on
+        // every pointer step near a window edge.
+        let frame =
+            existingPanel != nil && !lastRequestedPanelFrame.isEmpty
+            ? lastRequestedPanelFrame.union(desiredFrame) : desiredFrame
+        let panel = existingPanel ?? makePanel(for: parent, frame: frame)
         panel.appearance = parent.effectiveAppearance
-        if panel.frame != frame {
-            panel.setFrame(frame, display: false)
+        if lastRequestedPanelFrame != frame {
+            lastRequestedPanelFrame = frame
+            if panel.frame != frame {
+                panel.setFrame(frame, display: false)
+            }
         }
         // AppKit keeps a window's top edge below the menu bar, so a panel
         // asked to reach above it, as one around a pinned tab near the top of
@@ -115,6 +136,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
             presentation.canvasFrame = Self.canvasFrame(of: sourceFrame, in: panel.frame)
             if case .sidebarLift(let sidebar) = content {
                 renderedSidebarPointer = sidebar.lift.presentationPointer
+                renderedDrawingBounds = drawingBounds
                 liveSidebarPointer = renderedSidebarPointer
             }
             if hadLayerTranslation, let hostingView {
@@ -130,6 +152,7 @@ final class BrowserDragPreviewWindowHostView: NSView {
             self.presentation = presentation
             if case .sidebarLift(let sidebar) = content {
                 renderedSidebarPointer = sidebar.lift.presentationPointer
+                renderedDrawingBounds = drawingBounds
                 liveSidebarPointer = renderedSidebarPointer
             }
             let hostingView = NSHostingView(
@@ -170,30 +193,30 @@ final class BrowserDragPreviewWindowHostView: NSView {
 
         let dx = targetPointer.x - renderedSidebarPointer.x
         let dy = targetPointer.y - renderedSidebarPointer.y
-        let updatedContent = BrowserSidebarLiftPreviewContent(
-            subject: shown.subject,
-            favicons: shown.favicons,
-            lift: updatedLift,
-            reduceMotion: shown.reduceMotion,
-            selectedTabID: shown.selectedTabID,
-            loadedTabIDs: shown.loadedTabIDs
-        )
         let sourceFrame = parent.convertToScreen(contentRect(of: parent))
-        let drawingBounds = updatedContent.drawingBounds
+        let drawingBounds = renderedDrawingBounds.offsetBy(dx: dx, dy: dy)
         let previewFrame = CGRect(
             x: sourceFrame.minX + drawingBounds.minX,
             y: sourceFrame.maxY - drawingBounds.maxY,
             width: drawingBounds.width,
             height: drawingBounds.height
         )
-        let requiredFrame = sourceFrame.union(previewFrame)
-        if panel.frame.contains(requiredFrame) {
+        let coverageFrame = lastRequestedPanelFrame.isEmpty ? panel.frame : lastRequestedPanelFrame
+        if coverageFrame.contains(previewFrame) {
             let sign: CGFloat = canvas.isFlipped ? 1 : -1
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             hostingView.layer?.transform = CATransform3DMakeTranslation(dx, dy * sign, 0)
             CATransaction.commit()
         } else {
+            let updatedContent = BrowserSidebarLiftPreviewContent(
+                subject: shown.subject,
+                favicons: shown.favicons,
+                lift: updatedLift,
+                reduceMotion: shown.reduceMotion,
+                selectedTabID: shown.selectedTabID,
+                loadedTabIDs: shown.loadedTabIDs
+            )
             self.content = .sidebarLift(updatedContent)
         }
     }
@@ -215,9 +238,9 @@ final class BrowserDragPreviewWindowHostView: NSView {
         parent.contentView?.frame ?? CGRect(origin: .zero, size: parent.frame.size)
     }
 
-    private func makePanel(for parent: NSWindow) -> NSPanel {
+    private func makePanel(for parent: NSWindow, frame: CGRect) -> NSPanel {
         let panel = NSPanel(
-            contentRect: contentRect(of: parent),
+            contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -250,7 +273,9 @@ final class BrowserDragPreviewWindowHostView: NSView {
         presentation = nil
         self.panel = nil
         renderedSidebarPointer = .zero
+        renderedDrawingBounds = .zero
         liveSidebarPointer = .zero
+        lastRequestedPanelFrame = .zero
     }
 
     /// A window that closes, moves, or resizes mid-drag must not leave a preview

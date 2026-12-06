@@ -48,19 +48,19 @@ struct BrowserSidebarReorderAim {
             return nil
         }
         let ordered = section.rows(
-            from: rows.values.map(\.row).filter { $0.space == space && $0.parentItemID == nil }
-                .compactMap {
-                    row in
-                    let frame: CGRect?
-                    if row.usesGridOrdering, let pinned {
-                        frame = pinned.layout.frame(for: .tab(row.id), in: pinned.frame)
-                    } else {
-                        frame = layout.frame(for: row)
-                    }
-                    guard let frame else { return nil }
-                    return BrowserSidebarReorderRow(
-                        id: row.id, space: row.space, section: row.section, frame: frame)
-                })
+            from: rows.values.compactMap { registration in
+                let row = registration.row
+                guard row.space == space, row.parentItemID == nil, row.section == section else { return nil }
+                let frame: CGRect?
+                if row.usesGridOrdering, let pinned {
+                    frame = pinned.layout.frame(for: .tab(row.id), in: pinned.frame)
+                } else {
+                    frame = layout.frame(for: row)
+                }
+                guard let frame else { return nil }
+                return BrowserSidebarReorderRow(
+                    id: row.id, space: row.space, section: row.section, frame: frame)
+            })
         let candidates = ordered.filter { !lift.item.selectionRowIDs.contains($0.id) }
         let index = BrowserSidebarReorderRow.insertionIndex(
             at: insertionPoint, orderedRows: candidates, excluding: lift.item.id)

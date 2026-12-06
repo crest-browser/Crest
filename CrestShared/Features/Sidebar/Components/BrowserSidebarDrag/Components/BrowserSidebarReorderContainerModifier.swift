@@ -38,9 +38,14 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
             ? nil : state.indicator(for: item.id, in: item.spaceAssignment)
     }
 
-    private var topSpace: CGFloat { isEnabled && !usesVirtualRowGeometry ? state.layout.topSpace(for: item.id) : 0 }
+    private var topSpace: CGFloat {
+        guard isEnabled, !usesVirtualRowGeometry, state.isLayoutActive else { return 0 }
+        return state.rowGapSlot(for: item.id).topSpace
+    }
+
     private var bottomSpace: CGFloat {
-        isEnabled && !usesVirtualRowGeometry ? state.layout.bottomSpace(for: item.id) : 0
+        guard isEnabled, !usesVirtualRowGeometry, state.isLayoutActive else { return 0 }
+        return state.rowGapSlot(for: item.id).bottomSpace
     }
     private var hidesSource: Bool { isEnabled && state.hidesSource(item) }
 
@@ -119,7 +124,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
                     value: ReorderGapAnimationState(
                         topSpace: topGap,
                         bottomSpace: bottomGap,
-                        liftedHeight: isLifted ? state.layout.height : 0
+                        liftedHeight: isLifted ? state.activeLiftHeight : 0
                     )
                 )
                 .animation(
