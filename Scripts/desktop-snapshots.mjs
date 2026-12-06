@@ -2367,7 +2367,8 @@ class SceneCatalog {
                 );
                 await page.waitUntilIdle();
                 const restored = await page.evaluate(`${fixture}.read()`);
-                if (restored.byIntent.OpenPage !== 1 || restored.byIntent.Navigate !== 1) {
+                // The core opens the tab's saved page in one step; the fixture's own OpenTab showed the tab.
+                if (restored.byIntent.RestoreTabPage !== 1 || restored.byIntent.OpenPage || restored.byIntent.Navigate) {
                     throw new Error(`Restoring one tab required ${JSON.stringify(restored.byIntent)}.`);
                 }
 
@@ -12233,6 +12234,9 @@ class SceneCatalog {
             new Scene("window-sidebar-hidden-from-sidebar", light, async (page) => {
                 await focus(page, sidebarButton);
                 await page.press(KeySpec.ctrlS);
+                // The keys in the sidebar hold its card out until they leave it for the page.
+                await page.waitForSelector(".browser-window.sidebar-floating");
+                await focus(page, frame);
                 await collapsed(page);
             }),
             new Scene("window-sidebar-floats-over-page", light, async (page) => {
@@ -12240,11 +12244,13 @@ class SceneCatalog {
                 await page.waitForSelector(".browser-window.sidebar-floating");
             }),
             new Scene("window-sidebar-dismissed-over-page", light, async (page) => {
-                // The page row catches the first move past the floating card, over the embedded page.
-                await page.pointAt(
-                    'document.querySelector(".space-content-page:not([aria-hidden]) > .page-columns")',
-                    "page outside the sidebar",
-                );
+                // A hosted page's row catches the first move past the floating card over its embedded page;
+                // the dev page is an iframe, which keeps its moves, so the move goes where the row would send it.
+                await page.evaluate(`(() => {
+                    const card = document.querySelector(".sidebar-slot").getBoundingClientRect();
+                    const x = Math.min(innerWidth - 10, card.right + 80);
+                    document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: innerHeight / 2, bubbles: true }));
+                })()`);
                 await collapsed(page);
             }),
             new Scene("window-sidebar-restored", light, async (page) => {
