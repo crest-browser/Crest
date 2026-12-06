@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "windows-host-download-file-pictures",
+    "development": "site-controls-every-extension",
     "nightly": "meet-pip-stays-open-after-peek"
   }
 }
