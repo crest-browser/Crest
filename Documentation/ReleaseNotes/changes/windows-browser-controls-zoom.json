@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-browser-controls-zoom",
+      "category": "fixed",
+      "message": "Pinching over browser controls keeps them at their normal size.",
+      "platforms": ["windows"]
+    }
+  ]
+}
