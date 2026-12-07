@@ -50,6 +50,9 @@ struct MobileSiteControlsContent: View {
             .padding(.top, usesSheet ? CrestSpacing.small : 0)
             .presentationDetents(usesSheet ? [.medium, .large] : [.large])
             .presentationDragIndicator(usesSheet ? .visible : .hidden)
+            // A swipe over the controls scrolls them rather than resizing
+            // the sheet, which its grabber still does.
+            .presentationContentInteraction(.scrolls)
             .presentationCompactAdaptation(.sheet)
             .accessibilityIdentifier("browser-site-controls-popover")
             // What waits for Site Controls to go away, such as the share

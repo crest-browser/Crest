@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xbb, 0xa4, 0x5e, 0x65, 0xd2, 0xd3, 0x87, 0x5b, 0x9c, 0x24, 0xf8, 0xb8, 0xff, 0x40, 0x6b, 0x20, 0x9d, 0x7f, 0x30, 0x4d, 0x82, 0xac, 0x1d, 0x7c, 0x6f, 0xba, 0xf7, 0x2c, 0xf5, 0xa2, 0xa8, 0xd6
+        0x51, 0xf7, 0x56, 0x86, 0x47, 0xbb, 0xe0, 0xfc, 0xe6, 0x27, 0xce, 0x28, 0xbc, 0x68, 0x3e, 0xb5, 0xd5, 0x5d, 0x7e, 0x46, 0x6f, 0xc0, 0x0f, 0xcd, 0x10, 0x5b, 0x74, 0x3e, 0x58, 0xe5, 0x01, 0xb4
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -35625,33 +35625,12 @@ extension SiteControlActionSection {
     }
 }
 
-extension SiteControlBlockingBadge {
-    init(from reader: inout WireReader) throws(WireError) {
-        let title = try reader.readString()
-        let symbol = try reader.readString()
-        let isActive = try reader.readBool()
-        self.init(title: title, symbol: symbol, isActive: isActive)
-    }
-
-    func encode(into writer: inout WireWriter) {
-        writer.writeString(title)
-        writer.writeString(symbol)
-        writer.writeBool(isActive)
-    }
-}
-
 extension SiteControlBlockingPage {
     init(from reader: inout WireReader) throws(WireError) {
         let link = try SiteControlPageLink(from: &reader)
         let detail = try reader.readString()
         let level = try reader.readString()
-        let badgesCount = try reader.readCount()
-        var badges: [SiteControlBlockingBadge] = []
-        badges.reserveCapacity(badgesCount)
-        for _ in 0..<badgesCount {
-            let badgesElement = try SiteControlBlockingBadge(from: &reader)
-            badges.append(badgesElement)
-        }
+        let state = try reader.readString()
         let actionsCount = try reader.readCount()
         var actions: [SiteControlActionReading] = []
         actions.reserveCapacity(actionsCount)
@@ -35659,17 +35638,14 @@ extension SiteControlBlockingPage {
             let actionsElement = try SiteControlActionReading(from: &reader)
             actions.append(actionsElement)
         }
-        self.init(link: link, detail: detail, level: level, badges: badges, actions: actions)
+        self.init(link: link, detail: detail, level: level, state: state, actions: actions)
     }
 
     func encode(into writer: inout WireWriter) {
         link.encode(into: &writer)
         writer.writeString(detail)
         writer.writeString(level)
-        writer.writeCount(badges.count)
-        for element0 in badges {
-            element0.encode(into: &writer)
-        }
+        writer.writeString(state)
         writer.writeCount(actions.count)
         for element0 in actions {
             element0.encode(into: &writer)
@@ -35823,13 +35799,6 @@ extension SiteControlNavigation {
         } else {
             connection = nil
         }
-        let extensions: SiteControlPageLink?
-        if try reader.readPresence() {
-            let extensionsValue = try SiteControlPageLink(from: &reader)
-            extensions = extensionsValue
-        } else {
-            extensions = nil
-        }
         let blocking: SiteControlBlockingPage?
         if try reader.readPresence() {
             let blockingValue = try SiteControlBlockingPage(from: &reader)
@@ -35853,7 +35822,7 @@ extension SiteControlNavigation {
         }
         let downloads = try SiteControlDownloads(from: &reader)
         let actionList = try SiteControlActionList(from: &reader)
-        self.init(space: space, connection: connection, extensions: extensions, blocking: blocking, zoom: zoom, rootPages: rootPages, downloads: downloads, actionList: actionList)
+        self.init(space: space, connection: connection, blocking: blocking, zoom: zoom, rootPages: rootPages, downloads: downloads, actionList: actionList)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -35864,12 +35833,6 @@ extension SiteControlNavigation {
             writer.writePresence(false)
         }
         if let present0 = connection {
-            writer.writePresence(true)
-            present0.encode(into: &writer)
-        } else {
-            writer.writePresence(false)
-        }
-        if let present0 = extensions {
             writer.writePresence(true)
             present0.encode(into: &writer)
         } else {
@@ -47822,7 +47785,7 @@ extension SiteControlLabel {
         case Self.extensions.tag:
             return String(localized: "Extensions")
         case Self.manageExtensions.tag:
-            return String(localized: "Manage Extensions")
+            return String(localized: "Manage Extensions…")
         case Self.noExtensionActions.tag:
             return String(localized: "No extension actions for this page")
         case Self.pinExtension.tag:
@@ -47883,6 +47846,14 @@ extension SiteControlLabel {
             return String(localized: "Hidden by you")
         case Self.done.tag:
             return String(localized: "Done")
+        case Self.offForSite.tag:
+            return String(localized: "Off for this site")
+        case Self.offInSpace.tag:
+            return String(localized: "Off in this Space")
+        case Self.onThisPage.tag:
+            return String(localized: "On this page")
+        case Self.pinnedToToolbar.tag:
+            return String(localized: "Pinned to the toolbar")
         default:
             throw WireError.malformed("SiteControlLabel \(name) has no plain text")
         }
@@ -47922,6 +47893,8 @@ extension SiteControlLabel {
             return String(localized: "\(argument) allowed")
         case Self.blocked.tag:
             return String(localized: "\(argument) blocked")
+        case Self.options.tag:
+            return String(localized: "\(argument) Options")
         default:
             throw WireError.malformed("SiteControlLabel \(name) does not take a text argument")
         }

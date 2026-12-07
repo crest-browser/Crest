@@ -24,6 +24,7 @@ import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import type { SiteExtensionInstall } from "../ExtensionActions";
 import { PopoverEdge } from "../pickers/PopoverEdge";
 import { PopoverModel } from "../pickers/PopoverModel.svelte";
 import { type PopoverArrow, PopoverSide } from "../pickers/PopoverSide";
@@ -93,9 +94,7 @@ export class SiteControlPanelModel {
         const page = this.page;
         if (!nav || !page) return null;
         return (
-            [nav.connection, nav.extensions, nav.blocking?.link, ...nav.rootPages].find(
-                (link) => link?.title === page.label,
-            ) ?? null
+            [nav.connection, nav.blocking?.link, ...nav.rootPages].find((link) => link?.title === page.label) ?? null
         );
     }
 
@@ -158,6 +157,12 @@ export class SiteControlPanelModel {
         return Boolean(this.source.session.shell && this.content?.showsExtensions);
     }
 
+    /** The extension a Chrome Web Store page lists, with the core's title for installing it. */
+    public readonly extensionInstall = $derived.by<SiteExtensionInstall | null>(() => {
+        const offer = this.content?.install;
+        return offer ? { title: offer.title, run: () => this.actions.install(offer) } : null;
+    });
+
     // #endregion
 
     // #region Constructors
@@ -188,13 +193,10 @@ export class SiteControlPanelModel {
         return this.editing ? SiteControlLabel.editActions.text : link.title.text;
     }
 
-    public manageExtensions(expanded: boolean): void {
-        if (expanded) {
-            this.actions.manage();
-            return;
-        }
-        const link = this.content?.navigation.extensions;
-        if (link) this.open(link);
+    /** Switches blocking for the page's site, as the Ads and trackers tile and its page's switch do. */
+    public toggleBlocking(): void {
+        const content = this.content;
+        if (content?.blocking) void this.actions.block(content.blocking, content.target);
     }
 
     /** Opens a page on the navigation spring, remembering the root control for Back. */
