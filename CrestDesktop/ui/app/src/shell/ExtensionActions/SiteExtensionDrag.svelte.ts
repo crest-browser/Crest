@@ -6,15 +6,17 @@ import { SpecialKey } from "../../core/SpecialKey";
 
 // #region Types
 
-/** A tile the person pressed: its extension, the grid's geometry then, and where the pointer holds it. */
+/** A tile the person pressed: its extension, the grid's spacing, and where the pointer holds it. */
 interface ExtensionLift {
     readonly pointer: number;
-    /** The grid, which holds the pointer once the tile lifts: Svelte moves the tile itself as it passes others. */
+    /**
+     * The grid, which holds the pointer once the tile lifts: Svelte moves the tile itself as it passes others.
+     * Its position is read as the tile moves, since the cards can scroll under a held tile.
+     */
     readonly surface: HTMLElement;
     readonly tracking: AbortController;
     readonly id: string;
     readonly order: readonly string[];
-    readonly grid: DOMRect;
     readonly tile: DOMRect;
     readonly columnGap: number;
     readonly rowGap: number;
@@ -69,6 +71,9 @@ export class SiteExtensionDrag {
     private y = $state(0);
     private landed = $state.raw<LandedOrder | null>(null);
     private suppressClick = false;
+    /** Where the pointer last held a lifted tile, to keep it there when the cards scroll. */
+    private pointerX = 0;
+    private pointerY = 0;
 
     /** The order to show tiles in: the one a drop just left, until the core publishes another. */
     public get ranking(): readonly string[] {
@@ -91,19 +96,28 @@ export class SiteExtensionDrag {
         return this.lift ? `${this.lift.tile.width}px` : undefined;
     }
 
-    /** Where the lifted tile stands over the grid, under the pointer where it holds it. */
-    public get previewTransform(): string {
-        return `translate(${this.x}px, ${this.y}px)`;
+    /**
+     * Where the lifted tile stands over the grid, under the pointer where it
+     * holds it: a `translate`, which applies outside the tile's lift scale, so
+     * the scale never stretches the offset.
+     */
+    public get previewTranslate(): string {
+        return `${this.x}px ${this.y}px`;
     }
 
     // #endregion
 
     // #region Constructors
 
-    /** Lays tiles out `columns` to a row, in the order `source` keeps. */
+    /**
+     * Lays tiles out `columns` to a row, in the order `source` keeps. A drag
+     * ends with the component that made it, so a panel that closes mid-drag
+     * keeps no order.
+     */
     public constructor(columns: number, source: ExtensionOrderSource) {
         this.columns = columns;
         this.source = source;
+        $effect(() => () => this.cancel());
     }
 
     // #endregion
@@ -147,7 +161,6 @@ export class SiteExtensionDrag {
             tracking,
             id,
             order,
-            grid: grid.getBoundingClientRect(),
             tile,
             columnGap: Number.parseFloat(style.columnGap) || 0,
             rowGap: Number.parseFloat(style.rowGap) || 0,
@@ -164,6 +177,8 @@ export class SiteExtensionDrag {
         window.addEventListener("pointerup", (release) => this.finish(release), options);
         window.addEventListener("pointercancel", (cancel) => this.cancel(cancel), options);
         window.addEventListener("keydown", (key) => this.cancelFromKey(key), options);
+        // A scroll reaches a capturing listener from any element: the cards moving under a held tile.
+        window.addEventListener("scroll", () => this.follow(), options);
         // Only the window's own blur: a press moves focus, and an element's blur reaches a capturing listener.
         window.addEventListener("blur", () => this.cancel(), { signal: tracking.signal });
     }
@@ -179,11 +194,25 @@ export class SiteExtensionDrag {
             return;
         if (!this.lifted) lift.surface.setPointerCapture(lift.pointer);
         this.lifted = true;
-        const centerX = event.clientX - lift.grabX - lift.grid.left;
-        const centerY = event.clientY - lift.grabY - lift.grid.top;
+        this.pointerX = event.clientX;
+        this.pointerY = event.clientY;
+        this.place(lift);
+    }
+
+    /** Keeps a lifted tile under the pointer, and its place under the tile, as the cards scroll. */
+    private follow(): void {
+        const lift = this.lift;
+        if (lift && this.lifted) this.place(lift);
+    }
+
+    /** Stands the lifted tile where the pointer holds it over the grid as it is now. */
+    private place(lift: ExtensionLift): void {
+        const grid = lift.surface.getBoundingClientRect();
+        const centerX = this.pointerX - lift.grabX - grid.left;
+        const centerY = this.pointerY - lift.grabY - grid.top;
         this.x = centerX - lift.tile.width / 2;
         this.y = centerY - lift.tile.height / 2;
-        const along = lift.rtl ? lift.grid.width - centerX : centerX;
+        const along = lift.rtl ? grid.width - centerX : centerX;
         const column = Math.min(Math.max(Math.floor(along / (lift.tile.width + lift.columnGap)), 0), this.columns - 1);
         const row = Math.max(Math.floor(centerY / (lift.tile.height + lift.rowGap)), 0);
         this.index = Math.min(Math.max(row * this.columns + column, 0), lift.order.length - 1);

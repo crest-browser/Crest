@@ -111,7 +111,7 @@
                 class="site-extension-action lift"
                 aria-hidden="true"
                 style:width={drag.previewWidth}
-                style:transform={drag.previewTransform}
+                style:translate={drag.previewTranslate}
             >
                 <ActionArtwork action={extensions.preview} size={18} />
             </div>
