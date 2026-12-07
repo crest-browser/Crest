@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 /// The sidebar's tab list, on every shell: the saved run, the seam below it, and
@@ -39,6 +40,7 @@ private struct BrowserCurrentTabsSeam: View {
     let context: BrowserSidebarListContext
     let isSavedTabsExpanded: Bool
     let showsClearAction: Bool
+    @Environment(\.browserSidebarTabListHover) private var tabListHover
 
     var body: some View {
         let sidebar = context.space.sidebar
@@ -47,7 +49,7 @@ private struct BrowserCurrentTabsSeam: View {
             capabilities: context.capabilities,
             hasSavedTabsEndBand: isSavedTabsExpanded
                 && (context.capabilities.reservesReorderSectionZones || !sidebar.section(.saved).holdsTabRows),
-            showsClearAction: showsClearAction,
+            showsClearAction: showsClearAction || tabListHover?.isHovering == true,
             canClearOthers: canClearAll && context.window.canClearOthers(in: context.space.id),
             canClearAll: canClearAll,
             clearOthers: { _ = context.tabActions.clearCurrentTabs(keepingShownTab: true) },
@@ -93,4 +95,17 @@ extension BrowserSidebarTabList: @MainActor Equatable {
         lhs.context == rhs.context && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
             && lhs.showsClearAction == rhs.showsClearAction
     }
+}
+
+/// Observable leaf box for pointer hover over the scrolling tab list, read
+/// only by the current-tabs seam so hover entry/exit never invalidates the
+/// enclosing Space column or list sections.
+@Observable
+@MainActor
+final class BrowserSidebarTabListHover {
+    var isHovering = false
+}
+
+extension EnvironmentValues {
+    @Entry var browserSidebarTabListHover: BrowserSidebarTabListHover? = nil
 }

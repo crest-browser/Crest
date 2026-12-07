@@ -32,7 +32,6 @@
         let space: SpaceModel
         let url: URL?
         let dismiss: () -> Void
-        let openPage: () -> Void
 
         /// Whether Site Controls show the engine's extensions for `page`: it
         /// runs in Chromium.
@@ -40,8 +39,7 @@
 
         var body: some View {
             if let native = page.chromiumPage {
-                ChromiumExtensionControls(
-                    page: native, space: space, url: url, dismiss: dismiss, openPage: openPage)
+                ChromiumExtensionControls(page: native, space: space, url: url, dismiss: dismiss)
             }
         }
     }

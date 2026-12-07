@@ -31,7 +31,9 @@ struct BrowserSidebarUtilityCoordinator {
     }
 
     func acknowledgeDownloads(ifPresented surface: BrowserUtilitySurface?) {
-        guard surface == .downloads, let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
+        guard surface?.reads(.downloads) == true, let space = browser.shownSpace, !spaceAccess.isLocked(space) else {
+            return
+        }
         downloadCenter.acknowledgeItems(for: space.profileID)
     }
 

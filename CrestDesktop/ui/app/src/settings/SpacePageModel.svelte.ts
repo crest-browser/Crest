@@ -2,6 +2,7 @@ import type { Attachment } from "svelte/attachments";
 
 import {
     MenuLabel,
+    PaletteLabel,
     PromptLabel,
     SetSpaceIdentity,
     SettingsLabel,
@@ -15,20 +16,42 @@ import {
 } from "@crest/contracts";
 
 import { KeyboardKey } from "../core/KeyboardKey";
-import type { Session } from "../Session";
+import type { Session, SessionCatalogs } from "../Session";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import type { Choice } from "./controls";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
+import type { SettingsNavigation } from "./SettingsNavigation.svelte";
 import { SettingsPageModel } from "./SettingsPageModel.svelte";
-import type { SettingsViewModel } from "./SettingsViewModel.svelte";
 import { WindowSettings } from "./WindowSettings";
 
 // #region Types
 
+/**
+ * Where a Space's page of Settings stands: a Settings tab
+ * (`SettingsViewModel`), or the Space manager beside a Space's card
+ * (`SpaceBoardSettingsModel`), as the Mac's `BrowserSettingsSpacePage` takes
+ * its tab state and `openSpace` from either.
+ */
+export interface SpacePageSettings {
+    readonly source: {
+        readonly session: Session;
+        readonly menus: CoreMenuPresenter;
+        readonly spaces: readonly SpaceState[];
+    };
+    readonly navigation: SettingsNavigation;
+    readonly tabs: SessionCatalogs["settings"]["spaceTabs"];
+    readonly scrolls: Map<string, number>;
+    /** Shows another Space's page in this one's place. */
+    showSpace(spaceId: string): void;
+}
+
 /** The Settings tab and the Space whose page it draws. */
 export interface SpacePageSource {
-    readonly settings: SettingsViewModel;
+    readonly settings: SpacePageSettings;
     readonly space: SpaceState;
+    /** Closes the page, as the Space manager's does with a button beside its actions; Settings' has none. */
+    readonly onClose?: () => void;
 }
 
 // #endregion
@@ -54,6 +77,14 @@ export class SpacePageModel {
 
     /** What the name field shows where the Space has no name. */
     public readonly untitled = SetupLabel.untitledSpace.text;
+
+    /** The close button's name, where the page stands beside a card of the Space manager. */
+    public readonly closeText = PaletteLabel.close.text;
+
+    /** Closes the page, where it stands beside a card of the Space manager, or null in Settings. */
+    public get close(): (() => void) | null {
+        return this.source.onClose ?? null;
+    }
 
     /** The window sharing the Space's core. */
     public get session(): Session {
@@ -147,12 +178,12 @@ export class SpacePageModel {
     );
 
     /** The prepared navigation answer for the selected tab. */
-    public get navigation(): SettingsViewModel["navigation"] {
+    public get navigation(): SettingsNavigation {
         return this.source.settings.navigation;
     }
 
     /** The menu layer the Space page opens on. */
-    public get menus(): SettingsViewModel["source"]["menus"] {
+    public get menus(): CoreMenuPresenter {
         return this.source.settings.source.menus;
     }
 

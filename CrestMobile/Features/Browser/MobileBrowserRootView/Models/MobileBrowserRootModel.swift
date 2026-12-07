@@ -86,8 +86,10 @@ extension MobileBrowserRootModel {
         hasPreparedBrowser = true
         // Pages opened while the rules compiled were built without them.
         await pages.reconcileContentBlocking()
-        // After an update, the first window opens the release's notes in
-        // place of the launch's new tab, in the Space that tab would open in.
+        // Release notes the core marks due open in place of the launch's new
+        // tab, in the Space that tab would open in. On iPhone and iPad it
+        // marks none after an update, since the App Store and TestFlight say
+        // what changed (`UpdateRules.OpensReleaseNotesAfterUpdate`).
         if let releasePage = await BrowserReleasePage.dueAtLaunch(in: browser) {
             if startupBehavior.opensNewTab { _ = showDefaultSpaceForNewTab() }
             openURL(releasePage.url)
@@ -140,7 +142,9 @@ extension MobileBrowserRootModel {
     func sceneDidChange(to phase: ScenePhase) {
         isSceneActive = phase == .active
         guard isSceneActive else { return }
-        BrowserNoticeCenter.shared.register(pages.notices) { [weak self] in self?.isSceneActive == true }
+        BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
+            self?.isSceneActive == true
+        }
     }
 }
 

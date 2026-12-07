@@ -15,63 +15,172 @@ struct SpaceSidebarContent: View {
     let createSpace: (() -> Void)?
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
-    @Binding var utilityFilter: BrowserUtilityListFilter
+    @Binding var utilityFilter: UtilityFilter
     let utilityDownloads: [DownloadState]
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
     let clearHistory: () -> Void
+    let chooseUtilitySurface: (BrowserUtilitySurface) -> Void
+    let openLibraryPage: (BrowserLibraryPage) -> Void
     var utilitySearchFocusRequest = 0
     var consumeUtilitySearchFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
+    /// How far the strip has moved from the tabs to the Library: 0 shows the
+    /// tabs, 1 the Library.
+    @State private var libraryProgress: CGFloat = 0
+    /// The Library the strip holds, kept while it slides away.
+    @State private var shownSurface: BrowserUtilitySurface?
+    /// Whether the strip holds the tabs, which it lets go once the Library
+    /// covers them.
+    @State private var holdsBrowsing = true
+    /// The slide that waits for the pane it brings in to appear, true toward
+    /// the Library: a pane moves only once it stands at its starting place.
+    @State private var pendingSlide: Bool?
+    /// Whether the page has laid its strip out once. Until then the strip
+    /// holds only the pane the Space shows, so a page built while the
+    /// Library is open, as a Space slides in, builds no tabs it would hide.
+    @State private var isStripSettled = false
+
+    private var stripProgress: CGFloat {
+        isStripSettled ? libraryProgress : utilitySurface == nil ? 0 : 1
+    }
+
+    private var stripHoldsBrowsing: Bool {
+        isStripSettled ? holdsBrowsing : utilitySurface == nil
+    }
+
+    private var stripSurface: BrowserUtilitySurface? {
+        isStripSettled ? (utilitySurface ?? shownSurface) : utilitySurface
+    }
 
     var body: some View {
+        // The tabs and the Library lie side by side on one strip that slides
+        // as the Space pager moves pages: the Library in from the far edge,
+        // the tabs out toward the near one.
+        SpaceSidebarStrip(progress: stripProgress) {
+            if stripHoldsBrowsing {
+                browsingContent
+                    .layoutValue(key: SpaceSidebarStripLane.self, value: 0)
+                    .onAppear(perform: startPendingSlide)
+            }
+            if let stripSurface {
+                utilityContent(stripSurface)
+                    .layoutValue(key: SpaceSidebarStripLane.self, value: 1)
+                    .onAppear(perform: startPendingSlide)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear(perform: settleStrip)
+        .onChange(of: utilitySurface) { previous, surface in
+            let opens = previous == nil && surface != nil
+            let closes = previous != nil && surface == nil
+            // The pane the strip slides toward, if the strip still holds it.
+            let holdsDestination = opens ? shownSurface != nil : holdsBrowsing
+            if let surface { shownSurface = surface }
+            guard opens || closes else { return }
+            // A Space beside the shown one is not in view to slide: it lies
+            // where its lists stand, ready for a swipe to it.
+            guard browser.selectedSpaceID == space.id else {
+                pendingSlide = nil
+                settleStrip()
+                return
+            }
+            // The utility surface replaces every browsing input host.
+            if opens { sidebarInteraction.cancel() }
+            if holdsDestination {
+                slideStrip(toLibrary: opens)
+            } else {
+                holdsBrowsing = true
+                pendingSlide = opens
+            }
+        }
+    }
+
+    private var browsingContent: some View {
         VStack(spacing: 0) {
             // With the address bar on top, the page cards' bars carry the
-            // pinned extensions instead.
-            if utilitySurface == nil, !browser.isDeleting(space.id), !addressBarPlacement.showsBarInPageCards {
+            // pinned extensions instead. They act on the page the window
+            // shows, so a page standing for another Space leaves them out.
+            if !actsAsShown, !browser.isDeleting(space.id), !addressBarPlacement.showsBarInPageCards {
                 BrowserEngineSidebarAccessory(space: space, browser: browser, pages: pages)
                     // Above the pinned tabs, so the selected pin's glow slides under it.
                     .zIndex(1)
             }
-            Group {
-                if let utilitySurface {
-                    SpaceSidebarUtilityContent(
-                        surface: utilitySurface,
-                        space: space,
-                        favicons: browser.core.state.favicons,
-                        searchText: $utilitySearchText,
-                        filter: $utilityFilter,
-                        commandSurfaceNamespace: commandSurfaceNamespace,
-                        downloads: utilityDownloads,
-                        actions: utilityActions,
-                        dismissOnBlankSpace: dismissUtilityOnBlankSpace,
-                        clearHistory: clearHistory,
-                        searchFocusRequest: utilitySearchFocusRequest,
-                        consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
-                    )
-                } else {
-                    SpaceSidebarBrowsingContent(
-                        space: space,
-                        browser: browser,
-                        pages: pages,
-                        spaceAccess: spaceAccess,
-                        capabilities: capabilities,
-                        isSavedTabsExpanded: savedTabsExpansionBinding,
-                        toggleSavedTabs: toggleSavedTabs,
-                        openNewTab: openNewTab,
-                        beginCreatingFolder: beginCreatingFolder,
-                        showHistory: showHistory,
-                        tabPromotionNamespace: tabPromotionNamespace,
-                        editSpace: editSpace,
-                        createSpace: createSpace
-                    )
-                }
-            }
+            SpaceSidebarBrowsingContent(
+                space: space,
+                browser: browser,
+                pages: pages,
+                spaceAccess: spaceAccess,
+                capabilities: capabilities,
+                isSavedTabsExpanded: savedTabsExpansionBinding,
+                toggleSavedTabs: toggleSavedTabs,
+                openNewTab: openNewTab,
+                beginCreatingFolder: beginCreatingFolder,
+                showHistory: showHistory,
+                tabPromotionNamespace: tabPromotionNamespace,
+                editSpace: editSpace,
+                createSpace: createSpace
+            )
         }
-        .onChange(of: utilitySurface != nil) { _, isPresented in
-            // The utility surface replaces every browsing input host.
-            if isPresented { sidebarInteraction.cancel() }
+        .allowsHitTesting(utilitySurface == nil)
+    }
+
+    private func utilityContent(_ surface: BrowserUtilitySurface) -> some View {
+        SpaceSidebarUtilityContent(
+            surface: surface,
+            space: space,
+            browser: browser,
+            favicons: browser.core.state.favicons,
+            searchText: $utilitySearchText,
+            filter: $utilityFilter,
+            commandSurfaceNamespace: commandSurfaceNamespace,
+            downloads: utilityDownloads,
+            actions: utilityActions,
+            dismissOnBlankSpace: dismissUtilityOnBlankSpace,
+            clearHistory: clearHistory,
+            chooseSurface: chooseUtilitySurface,
+            openPage: openLibraryPage,
+            showsSearch: addressBarPlacement.showsBarInPageCards,
+            searchFocusRequest: utilitySearchFocusRequest,
+            consumeSearchFocusRequest: consumeUtilitySearchFocusRequest
+        )
+        .allowsHitTesting(utilitySurface != nil)
+    }
+
+    // MARK: - Actions - Sliding
+
+    /// Lays the strip where the Space's lists stand, without moving it.
+    private func settleStrip() {
+        isStripSettled = true
+        shownSurface = utilitySurface
+        libraryProgress = utilitySurface == nil ? 0 : 1
+        holdsBrowsing = utilitySurface == nil
+    }
+
+    /// Starts the slide that waited for its pane to appear.
+    private func startPendingSlide() {
+        guard let toLibrary = pendingSlide else { return }
+        pendingSlide = nil
+        slideStrip(toLibrary: toLibrary)
+    }
+
+    /// Slides the strip to the Library or back to the tabs, holding both
+    /// while it moves and letting go of the one it leaves once it is still.
+    private func slideStrip(toLibrary: Bool) {
+        let destination: CGFloat = toLibrary ? 1 : 0
+        holdsBrowsing = true
+        withAnimation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion)) {
+            libraryProgress = destination
+        } completion: {
+            // A slide the other way may have begun since.
+            guard libraryProgress == destination else { return }
+            if toLibrary {
+                holdsBrowsing = false
+            } else {
+                shownSurface = nil
+            }
         }
     }
 
@@ -101,9 +210,7 @@ struct SpaceSidebarContent: View {
     }
 
     private func toggleSavedTabs() {
-        guard
-            let liveSpace = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess)
-        else { return }
+        guard let liveSpace = actingSpace else { return }
         browser.setSavedTabsExpanded(!liveSpace.settings.isSavedTabsExpanded, matching: assignment)
     }
 
@@ -112,6 +219,47 @@ struct SpaceSidebarContent: View {
     }
 
     private var isCurrentAndUnlocked: Bool {
-        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+        actingSpace != nil
     }
+
+    /// The Space this page acts on: the one the window shows, or the page's
+    /// own when it stands for it as if shown.
+    private var actingSpace: SpaceModel? {
+        actsAsShown
+            ? browser.unlockedSpace(matching: assignment, accessController: spaceAccess)
+            : browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess)
+    }
+}
+
+/// Lays the sidebar's tabs and Library side by side, each as wide as the
+/// strip, `progress` of the way from the tabs to the Library. It places the
+/// panes from this pass's bounds, so the list's own scroll view moves with
+/// them frame by frame and no measured width feeds back into the layout.
+private struct SpaceSidebarStrip: Layout {
+    nonisolated var progress: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let lane = subview[SpaceSidebarStripLane.self]
+            subview.place(
+                at: CGPoint(x: bounds.minX + (lane - progress) * bounds.width, y: bounds.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(bounds.size)
+            )
+        }
+    }
+}
+
+/// A pane's place on the sidebar's strip: 0 for the tabs, 1 for the Library.
+private struct SpaceSidebarStripLane: LayoutValueKey {
+    static let defaultValue: CGFloat = 0
 }

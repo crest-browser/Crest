@@ -3,10 +3,11 @@ import QuartzCore
 
 /// The initial page backdrop, its one shimmer pass, and the real progress
 /// hairline. Core Animation interpolates presentation between engine updates.
+/// A list that waits for its rows wears the same cover, its shimmer passing
+/// down the list until they arrive.
 final class BrowserPageLoadingCoverView: NSView {
     // MARK: - Static Variables
 
-    private static let cueDelay: Duration = .milliseconds(180)
     private static let shimmerDuration: TimeInterval = 1.32
     private static let progressHeight: CGFloat = 2
     private static let textureWidth = 256
@@ -28,6 +29,44 @@ final class BrowserPageLoadingCoverView: NSView {
         let reduceTransparency: Bool
 
         var allowsDissolve: Bool { !reduceMotion && !reduceTransparency }
+        /// Whether the backdrop hides what lies under the cover, as a page's
+        /// does; a list's lets its Space's colours show through.
+        var isOpaque: Bool { canvas.alpha >= 1 }
+    }
+
+    /// The way the shimmer passes over the cover, how often, and how soon.
+    struct Sweep: Equatable {
+        /// A page's: one pass across while it opens, once the load runs long
+        /// enough to notice.
+        static let across = Sweep(
+            isVertical: false, repeats: false, cueDelay: CrestMotion.loadingCueDelay, startingPhase: 0)
+        /// A list's: down the list, again and again until its rows arrive,
+        /// from the moment it is covered, with the shimmer already at its top
+        /// edge; the list waits out the delay itself before it asks for the
+        /// cover.
+        static let down = Sweep(isVertical: true, repeats: true, cueDelay: .zero, startingPhase: 0.3)
+
+        let isVertical: Bool
+        let repeats: Bool
+        /// How long the cover waits before its shimmer and progress show.
+        let cueDelay: Duration
+        /// How far into its first pass the shimmer starts, as a share of the
+        /// pass: at its start, out of sight, or partway, as it comes in.
+        let startingPhase: Double
+
+        /// The key path the pass moves the shimmer along.
+        var translationKeyPath: String { isVertical ? "transform.translation.y" : "transform.translation.x" }
+
+        /// The shimmer strip in track units: twice as long as the pane along
+        /// the pass, as wide as it across.
+        var stripBounds: CGRect {
+            CGRect(x: 0, y: 0, width: isVertical ? 1 : 2, height: isVertical ? 2 : 1)
+        }
+
+        /// The strip moved `offset` track units along the pass.
+        func translation(_ offset: CGFloat) -> CATransform3D {
+            CATransform3DMakeTranslation(isVertical ? 0 : offset, isVertical ? offset : 0, 0)
+        }
     }
 
     // MARK: - Variables
@@ -37,8 +76,9 @@ final class BrowserPageLoadingCoverView: NSView {
     private let shimmerTrack = CALayer()
     private let shimmerLayer = CALayer()
     private let progressLayer = CALayer()
+    private let sweep: Sweep
     private var cueTask: Task<Void, Never>?
-    private var pageID: UUID?
+    private var loadID: UUID?
     private var generation = 0
     private var phase = Phase.idle
     private var coverAppearance: Appearance?
@@ -50,8 +90,9 @@ final class BrowserPageLoadingCoverView: NSView {
 
     // MARK: - Initializers
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(sweep: Sweep = .across) {
+        self.sweep = sweep
+        super.init(frame: .zero)
         layer = clipLayer
         wantsLayer = true
         clipLayer.masksToBounds = true
@@ -61,12 +102,12 @@ final class BrowserPageLoadingCoverView: NSView {
         canvasLayer.isOpaque = true
         canvasLayer.addSublayer(shimmerTrack)
         shimmerTrack.addSublayer(shimmerLayer)
-        // The track maps one horizontal unit to the pane's width. The pass
-        // stays the same fraction across the pane even when it resizes.
+        // The track maps one unit to the pane's width and height. The pass
+        // stays the same fraction of the pane even when it resizes.
         shimmerTrack.anchorPoint = .zero
         shimmerTrack.bounds = CGRect(x: 0, y: 0, width: 1, height: 1)
         shimmerLayer.anchorPoint = .zero
-        shimmerLayer.bounds = CGRect(x: 0, y: 0, width: 2, height: 1)
+        shimmerLayer.bounds = sweep.stripBounds
         shimmerLayer.contentsGravity = .resize
         shimmerLayer.isOpaque = true
         progressLayer.anchorPoint = .zero
@@ -79,18 +120,19 @@ final class BrowserPageLoadingCoverView: NSView {
 
     // MARK: - Actions - Presentation
 
-    func present(_ phase: Phase, pageID: UUID, appearance: Appearance, progress: CGFloat) {
+    /// Shows `phase` of the load `loadID` names: a page, or a list's rows.
+    func present(_ phase: Phase, loadID: UUID, appearance: Appearance, progress: CGFloat) {
         guard
-            self.pageID != pageID || self.phase != phase || coverAppearance != appearance
+            self.loadID != loadID || self.phase != phase || coverAppearance != appearance
                 || self.progress != progress
         else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
 
-        if self.pageID != pageID {
+        if self.loadID != loadID {
             reset()
-            self.pageID = pageID
+            self.loadID = loadID
         }
         updateAppearance(appearance)
         let progressChanged = self.progress != progress
@@ -120,7 +162,7 @@ final class BrowserPageLoadingCoverView: NSView {
     func reset() {
         cancelCue()
         phase = .idle
-        pageID = nil
+        loadID = nil
         hideCover()
     }
 
@@ -133,9 +175,11 @@ final class BrowserPageLoadingCoverView: NSView {
     private func waitForPaint() {
         hideCover()
         canvasLayer.opacity = 1
+        guard sweep.cueDelay > .zero else { return showCue() }
         let generation = generation
+        let cueDelay = sweep.cueDelay
         cueTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.cueDelay)
+            try? await Task.sleep(for: cueDelay)
             guard !Task.isCancelled, let self, self.generation == generation else { return }
             self.showCue()
         }
@@ -150,17 +194,19 @@ final class BrowserPageLoadingCoverView: NSView {
         updateProgress(animated: false)
         progressLayer.opacity = 1
         guard let appearance = coverAppearance, appearance.allowsDissolve,
-            let texture = Self.makeShimmerTexture(appearance: appearance)
+            let texture = Self.makeShimmerTexture(appearance: appearance, sweep: sweep)
         else { return }
 
         shimmerLayer.contents = texture
         shimmerLayer.opacity = 1
-        shimmerLayer.transform = CATransform3DMakeTranslation(1, 0, 0)
-        let pass = CABasicAnimation(keyPath: "transform.translation.x")
+        shimmerLayer.transform = sweep.translation(1)
+        let pass = CABasicAnimation(keyPath: sweep.translationKeyPath)
         pass.fromValue = -2
         pass.toValue = 1
         pass.duration = Self.shimmerDuration
         pass.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pass.timeOffset = Self.shimmerDuration * sweep.startingPhase
+        if sweep.repeats { pass.repeatCount = .infinity }
         shimmerLayer.add(pass, forKey: "shimmer")
     }
 
@@ -203,6 +249,8 @@ final class BrowserPageLoadingCoverView: NSView {
         let previous = coverAppearance
         coverAppearance = appearance
         canvasLayer.backgroundColor = appearance.canvas
+        canvasLayer.isOpaque = appearance.isOpaque
+        shimmerLayer.isOpaque = appearance.isOpaque
         progressLayer.backgroundColor = appearance.accent
         if appearance.reduceMotion { progressLayer.removeAnimation(forKey: "progress") }
 
@@ -215,7 +263,7 @@ final class BrowserPageLoadingCoverView: NSView {
             shimmerLayer.animation(forKey: "shimmer") != nil || canvasLayer.animation(forKey: "reveal") != nil,
             previous?.canvas != appearance.canvas || previous?.shimmer != appearance.shimmer
         {
-            shimmerLayer.contents = Self.makeShimmerTexture(appearance: appearance)
+            shimmerLayer.contents = Self.makeShimmerTexture(appearance: appearance, sweep: sweep)
         }
     }
 
@@ -247,23 +295,26 @@ final class BrowserPageLoadingCoverView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    private static func makeShimmerTexture(appearance: Appearance) -> CGImage? {
+    private static func makeShimmerTexture(appearance: Appearance, sweep: Sweep) -> CGImage? {
         let color = appearance.shimmer
         let stops: [CGFloat] = [0, 0.10, 0.50, 0.88, 1, 0.88, 0.50, 0.10, 0]
         let colors = stops.map { color.copy(alpha: color.alpha * $0) ?? color } as CFArray
         let positions: [CGFloat] = [0, 0.12, 0.28, 0.41, 0.50, 0.59, 0.72, 0.88, 1]
+        let size = sweep.isVertical ? CGSize(width: 1, height: textureWidth) : CGSize(width: textureWidth, height: 1)
+        let alpha = appearance.isOpaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast
         guard let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: positions),
             let bitmap = CGContext(
-                data: nil, width: textureWidth, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
-                space: colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: colorSpace, bitmapInfo: alpha.rawValue
             )
         else { return nil }
-        // Both ends match the flat backdrop. The compositor can move the
-        // opaque strip over it without blending a pane-sized translucent layer.
+        // Both ends match the flat backdrop. Over an opaque one the
+        // compositor can move the strip without blending a pane-sized
+        // translucent layer; over a clear one the strip is the only paint.
         bitmap.setFillColor(appearance.canvas)
-        bitmap.fill(CGRect(x: 0, y: 0, width: textureWidth, height: 1))
-        bitmap.drawLinearGradient(
-            gradient, start: .zero, end: CGPoint(x: textureWidth, y: 0), options: [])
+        bitmap.fill(CGRect(origin: .zero, size: size))
+        let end = CGPoint(x: sweep.isVertical ? 0 : size.width, y: sweep.isVertical ? size.height : 0)
+        bitmap.drawLinearGradient(gradient, start: .zero, end: end, options: [])
         return bitmap.makeImage()
     }
 }

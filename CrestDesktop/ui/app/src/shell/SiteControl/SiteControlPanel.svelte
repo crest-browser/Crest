@@ -43,7 +43,12 @@
         style:--site-control-left={model.leftOffset}
         style:--site-control-top={model.topOffset}
         style:--site-control-width="{model.preferredWidth}px"
+        style:--site-control-max-height={model.maxHeight}
         style:transform-origin={arrow?.origin}
+        style:border-top-left-radius={arrow?.corners.topLeft}
+        style:border-top-right-radius={arrow?.corners.topRight}
+        style:border-bottom-left-radius={arrow?.corners.bottomLeft}
+        style:border-bottom-right-radius={arrow?.corners.bottomRight}
         transition:Presence.surface|global={model.presence}
     >
         {#if arrow}

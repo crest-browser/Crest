@@ -104,10 +104,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             )
     }
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: surfaceCornerRadius, style: .continuous)
-    }
-
     private var cardSurface: some View {
         content
             // The column's own layout settles at once when the sidebar
@@ -119,52 +115,16 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             .geometryGroup()
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background {
-                if usesFloatingCardAppearance {
+            .modifier(
+                BrowserSidebarCardSurface(
+                    isFloating: usesFloatingCardAppearance,
+                    showsShadow: !reduceTransparency && presentation.showsSidebar
+                ) {
                     SpaceBackdropBlend(spaces: spaces, selectedSpace: space) {
                         BrowserFloatingSidebarCardBackground(space: $0)
                     }
                 }
-            }
-            // A docked sidebar's list runs on under the bottom safe area, into
-            // the display's corner, as the page beside it does; a floating
-            // card clips directly to its rounded shape without an offscreen
-            // compositingGroup pass. Keeping one structural clip identity avoids
-            // tearing down the native Space pager when toggling docked/floating.
-            #if os(macOS)
-                .clipShape(shape)
-            #else
-                .mask {
-                    shape.ignoresSafeArea(.container, edges: usesFloatingCardAppearance ? [] : .bottom)
-                }
-            #endif
-            .background {
-                if usesFloatingCardAppearance, !reduceTransparency, presentation.showsSidebar {
-                    shape
-                        .fill(Self.shadowBackingColor)
-                        .crestElevation(.floatingSidebar, scale: 1)
-                        .allowsHitTesting(false)
-                }
-            }
-            .overlay {
-                if usesFloatingCardAppearance {
-                    shape
-                        .strokeBorder(
-                            .primary.opacity(BrowserRootMetrics.floatingSidebarBorderOpacity),
-                            lineWidth: BrowserRootMetrics.floatingSidebarBorderWidth
-                        )
-                        .allowsHitTesting(false)
-                }
-            }
-            .contentShape(.interaction, shape)
-    }
-
-    private static var shadowBackingColor: Color {
-        #if os(macOS)
-            CrestColor.windowBackground
-        #else
-            Color(uiColor: .secondarySystemBackground)
-        #endif
+            )
     }
 
     private var usesFloatingCardAppearance: Bool {
@@ -185,12 +145,6 @@ struct BrowserRootSidebarSurfaceLayer<Content: View>: View {
             BrowserDeviceAppearanceStore.shared.addressBarPlacement.showsBarInPageCards
         else { return surfaceInset }
         return BrowserPageBarMetrics.topSectionHeight
-    }
-
-    private var surfaceCornerRadius: CGFloat {
-        usesFloatingCardAppearance
-            ? BrowserSidebarPresentation.floatingCardCornerRadius
-            : 0
     }
 
     private var surfaceRegionWidth: CGFloat {

@@ -190,7 +190,6 @@ button {
    value gives), and only what can be pressed in it says so. */
 .page-row-overlay,
 .space-content-overlay,
-.utility-fan,
 .download-flights,
 .tab-preview-layer {
     -webkit-app-region: initial;
@@ -260,7 +259,8 @@ button {
 .quick-window.reads-light,
 .space-page.reads-light,
 .space-content-page.reads-light,
-.look-preview-window.reads-light {
+.look-preview-window.reads-light,
+.space-board-card.reads-light {
     /* The Mac's primary colour over the Space's look: white text, or black. */
     --primary-rgb: 255 255 255;
     --fg: rgb(255 255 255 / 0.94);
@@ -284,7 +284,8 @@ button {
 .quick-window.reads-dark,
 .space-page.reads-dark,
 .space-content-page.reads-dark,
-.look-preview-window.reads-dark {
+.look-preview-window.reads-dark,
+.space-board-card.reads-dark {
     --primary-rgb: 0 0 0;
     --fg: rgb(23 34 56 / 0.94);
     --fg-secondary: rgb(var(--primary-rgb) / var(--crest-space-secondary-opacity));
@@ -361,7 +362,7 @@ button {
     backdrop-filter: var(--window-material-filter);
 }
 
-.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active) .row-selection {
+.main-chrome:not(.paper-selection) :is(.tab-row:is(.selected, :active), .library-view-segment.selected) .row-selection {
     background: linear-gradient(var(--selected-tab-fill, var(--surface-selected)) 0 0), var(--window-material-fill);
 }
 
@@ -1561,7 +1562,8 @@ button {
     .sheet-button,
     .permission-button,
     .permission-dismiss,
-    .utility-filter,
+    .library-view-segment,
+    .utility-row,
     .row-close,
     .pinned-tile,
     .sidebar-row
@@ -1605,7 +1607,7 @@ button {
     }
 }
 
-:where(.sidebar-row, .pinned-tile) {
+:where(.sidebar-row, .pinned-tile, .library-view-segment) {
     --crest-control-fill: var(--row-hover-tint, rgb(var(--primary-rgb)));
 }
 
@@ -1938,9 +1940,12 @@ button.settings-icon-button:hover {
     /* The Space's first row starts half a row's separation below it, as a
      Mac row keeps half its separation on either side, not the page's gap. */
     margin-bottom: -7px;
-    /* The Mac's 8 before the crest; its borderless menu button ends its
-     ellipsis 2 from the edge, where a 24-point control would end 4 in. */
-    padding: 0 2px 0 8px;
+    /* The crest centres on the tab rows' icon column: a row's 9 before its
+     icon, less the 2 a 22 crest reaches past an 18 icon at the person's tab
+     size. The Mac's borderless menu button ends its ellipsis 2 from the
+     edge, where a 24-point control would end 4 in. */
+    --space-header-crest-overhang: calc(2px * var(--tab-content-scale, 1));
+    padding: 0 2px 0 calc(9px - var(--space-header-crest-overhang));
     border-radius: var(--crest-radius-compact);
 }
 
@@ -1957,7 +1962,8 @@ button.settings-icon-button:hover {
     height: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
+    /* The name starts where the tab rows' titles do, 9 after their icon. */
+    gap: calc(9px - var(--space-header-crest-overhang, 2px));
     padding: 0;
     border: 0;
     border-radius: inherit;
@@ -1972,12 +1978,17 @@ button.settings-icon-button:hover {
     min-width: 8px;
 }
 
+/* The crest grows with the person's tab size, as the tab rows' icons do. */
 .space-header-identity {
     display: grid;
     place-items: center;
     flex: none;
-    width: 20px;
-    height: 20px;
+    width: calc(22px * var(--tab-content-scale, 1));
+    height: calc(22px * var(--tab-content-scale, 1));
+}
+
+.space-header-crest {
+    zoom: var(--tab-content-scale, 1);
 }
 
 .space-header-identity > * {
@@ -2011,13 +2022,15 @@ button.settings-icon-button:hover {
     }
 }
 
-/* The Mac's callout in semibold. Its capitals centre in the header, as SF
-   sets them; Segoe's line box would set them a point low. The padding keeps
-   room for descenders and accents inside the clip. */
+/* The Space's name as a heading over its tabs, as the Mac's: a step larger
+   than their titles, semibold, and grown with the person's tab size. Its
+   capitals centre in the header, as SF sets them; Segoe's line box would set
+   them a point low. The padding keeps room for descenders and accents inside
+   the clip. */
 .space-name {
     min-width: 0;
     overflow: hidden;
-    font-size: 12px;
+    font-size: calc((var(--crest-type-body-size) + 1px) * var(--tab-content-scale, 1));
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -2062,7 +2075,6 @@ button.settings-icon-button:hover {
     .symbol-grid,
     .context-menu,
     .palette-results,
-    .utility-sections,
     .site-control-scroll,
     .folder-preview-list
 ) {
@@ -2359,7 +2371,7 @@ button.settings-icon-button:hover {
 }
 
 /* CrestPaperSheet lets the resting surface show through the selected paper. */
-.paper-selection .tab-row:is(.selected, :active) {
+.paper-selection :is(.tab-row:is(.selected, :active), .library-view-segment.selected) {
     --fg: var(--crest-ink);
     --fg-secondary: color-mix(in srgb, var(--crest-ink) calc(var(--crest-space-secondary-opacity) * 100%), transparent);
 }
@@ -3540,6 +3552,19 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
+/* The sidebar's address field and the Library's search stand in one place, so
+   one fades over the other while they swap, as the Mac's sidebar chrome does. */
+.address-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.address-stack > .address-layer {
+    grid-area: 1 / 1;
+    place-self: stretch;
+    min-width: 0;
+}
+
 .permission-prompt {
     position: absolute;
     top: calc(100% + 10px);
@@ -3629,7 +3654,7 @@ button.settings-icon-button:hover {
 
 .site-control-frame {
     display: grid;
-    max-height: calc(100dvh - 2 * var(--crest-space-small));
+    max-height: var(--site-control-max-height, calc(100dvh - 2 * var(--crest-space-small)));
     border-radius: inherit;
     overflow: hidden;
 }
@@ -5013,38 +5038,45 @@ embed.page-frame {
     grid-area: 1 / 1;
 }
 
-/* The Common Lists button, as the Mac's: the list it opens, badged while
-   downloads finished unseen. */
-.common-lists-button {
+/* BrowserSidebarLibraryButton: a 30-point chrome button in the Space
+   switcher's 32-point outer corner, badged while downloads finished unseen. */
+.library-button {
+    /* Anything drawn inside it, its hover surface first, takes this corner
+       less its inset, so the two stay concentric. */
+    --library-button-radius: var(--crest-radius-compact);
     position: relative;
     overflow: visible;
+    border-radius: var(--library-button-radius);
 }
 
-.common-lists-symbol {
+.space-strip-utilities .chrome-button.library-button {
+    width: var(--crest-layout-sidebar-navigation-target);
+    height: var(--crest-layout-sidebar-navigation-target);
+    margin: calc((32px - var(--crest-layout-sidebar-navigation-target)) / 2);
+}
+
+.library-button-symbol {
     display: grid;
     place-items: center;
 }
 
-.common-lists-progress {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-}
-
-/* BrowserUtilityNotificationBadge: at least 16 each way, 4 in from its ends,
-   raised 4 off the top trailing corner, ringed with a live download's progress. */
+/* BrowserUtilityNotificationBadge: a capsule at least 16 each way, 4 in from
+   its ends, raised 4 off the top trailing corner. Its progress ring stands
+   outside it (BadgeAppearance.ring): its track the subtle border, its arc in
+   the badge's colour with round caps, eased as loading progress is, and a
+   quarter arc going round once a second while the size is unknown. */
 .utility-badge {
+    --utility-badge-size: 16px;
     position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
+    top: calc(-1 * var(--crest-space-extraSmall));
+    inset-inline-end: calc(-1 * var(--crest-space-extraSmall));
+    min-width: var(--utility-badge-size);
+    height: var(--utility-badge-size);
+    box-sizing: border-box;
+    padding: 0 var(--crest-space-extraSmall);
     display: grid;
     place-items: center;
-    border-radius: 8px;
+    border-radius: calc(var(--utility-badge-size) / 2);
     font: var(--crest-type-badge);
     font-variant-numeric: var(--crest-type-badge-digits);
     z-index: 1;
@@ -5052,272 +5084,39 @@ embed.page-frame {
 
 .utility-badge-ring {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
     overflow: visible;
     fill: none;
-    stroke: rgb(var(--primary-rgb) / 0.72);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
+    pointer-events: none;
 }
 
-.utility-badge-ring > rect {
+.utility-badge-track {
+    stroke: var(--surface-border);
+}
+
+.utility-badge-arc {
+    stroke-linecap: round;
     transition: stroke-dasharray var(--crest-loading-progress);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .utility-badge-ring > rect {
-        transition: none;
+.utility-badge-arc.turning {
+    stroke-dasharray: 25 75;
+    animation: utility-badge-turn 1s linear infinite;
+}
+
+@keyframes utility-badge-turn {
+    to {
+        stroke-dashoffset: -100;
     }
 }
 
-/* The archive, history and downloads destinations fanned out beside the
-   sidebar: 44-point glass circles, the list on show prominent in the
-   Space's colour. */
-.utility-fan {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    pointer-events: none;
-}
+@media (prefers-reduced-motion: reduce) {
+    .utility-badge-arc {
+        transition: none;
+    }
 
-.utility-fan-button {
-    position: absolute;
-    inset: 0 auto auto 0;
-    width: var(--crest-layout-utility-fan-button);
-    height: var(--crest-layout-utility-fan-button);
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: 50%;
-    opacity: 0;
-    pointer-events: auto;
-    color: var(--crest-display-ink);
-    background: light-dark(var(--crest-material-thin-light), var(--crest-material-thin-dark));
-    box-shadow:
-        0 0 0 0.5px var(--crest-divider),
-        var(--crest-elevation-lifted);
-    backdrop-filter: var(--crest-material-thin-filter);
-    -webkit-app-region: no-drag;
-}
-
-.utility-fan-button:focus-visible {
-    outline: var(--crest-layout-focus-ring) solid Highlight;
-}
-
-.utility-fan-button.selected {
-    color: white;
-    box-shadow:
-        inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
-        0 6px 18px rgb(0 0 0 / 0.22);
-}
-
-/* A Space's utility list in place of its tabs: the search toolbar where the
-   address field stood, then the list grouped by when. */
-.utility-list {
-    position: absolute;
-    inset: 0 var(--crest-space-small);
-    display: flex;
-    flex-direction: column;
-    pointer-events: none;
-}
-
-.utility-toolbar:not([inert]),
-.utility-body:not([inert]) {
-    pointer-events: auto;
-}
-
-.utility-bodies {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-}
-
-.utility-body {
-    grid-area: 1 / 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
-.utility-toolbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-bottom: 4px;
-}
-
-/* The field stands in for the address field: 36 tall, the sidebar's layer
-   radius (14 at the default setting), 9 in from either end. */
-.utility-search {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    height: 36px;
-    padding: 0 9px;
-    border-radius: 14px;
-    background: var(--field);
-    box-shadow: inset 0 0 0 1px var(--surface-border);
-    color: var(--fg);
-}
-
-.utility-search-glyph {
-    flex: none;
-    color: var(--fg-secondary);
-}
-
-.utility-search-input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: none;
-    background: none;
-    color: var(--fg);
-    font: 13px var(--crest-font-system);
-}
-
-.utility-search-input::placeholder {
-    color: var(--fg-secondary);
-}
-
-.utility-search-clear {
-    flex: none;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: rgb(var(--primary-rgb) / 0.3);
-}
-
-.utility-filter {
-    flex: none;
-    width: 44px;
-    height: 36px;
-    display: grid;
-    place-items: center;
-    border: 0;
-    border-radius: var(--crest-radius-control);
-    background: none;
-    color: var(--fg);
-}
-
-.utility-sections {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin: 0 -8px;
-}
-
-.utility-section-title {
-    margin: 0;
-    padding: 8px 16px 4px;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--fg-secondary);
-}
-
-/* BrowserUtilityListRow: 2 above and below, 8 either side, the label 4 and 8
-   inside the hover surface. */
-.utility-row,
-.utility-row-download {
-    width: calc(100% - 16px);
-    margin: 2px 8px;
-}
-
-.utility-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 4px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--fg);
-    text-align: start;
-    transition: background 100ms ease-in-out;
-}
-
-.utility-row:hover {
-    background: rgb(var(--primary-rgb) / 0.08);
-}
-
-.utility-row-icon {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    color: var(--fg-secondary);
-}
-
-.utility-row-text {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.utility-row-title,
-.utility-row-subtitle {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.utility-row-title {
-    font-size: 13px;
-}
-
-.utility-row-subtitle {
-    font-size: 10px;
-    color: var(--fg-secondary);
-}
-
-.utility-row-subtitle > svg {
-    vertical-align: -1px;
-}
-
-.utility-row-trailing {
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: var(--fg-secondary);
-}
-
-.utility-row-trailing.tertiary {
-    color: rgb(var(--primary-rgb) / 0.3);
-}
-
-/* ContentUnavailableView: the symbol, the title and what to do, centred. */
-.utility-empty {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 24px 16px;
-    text-align: center;
-    color: var(--fg-secondary);
-    font: var(--crest-type-body);
-}
-
-.utility-empty > svg {
-    margin-bottom: 6px;
-}
-
-.utility-empty strong {
-    color: var(--fg);
-    font: var(--crest-type-display-page);
+    .utility-badge-arc.turning {
+        animation: none;
+    }
 }
 
 /* The system colours an archive reason wears, as the sidebar's scheme reads them. */
@@ -5753,6 +5552,17 @@ embed.page-frame {
         --access-secondary: rgb(255 255 255 / 0.55);
         --access-button: rgb(255 255 255 / 0.1);
     }
+}
+
+/* BrowserSpaceAccessView's contentOverlay: over a locked Space's card of the
+   Space manager, in the card's corners, on a surface its blurred page shows
+   through, as the Mac's surface layer. */
+.space-access.overlay {
+    z-index: 2;
+    border-radius: inherit;
+    background:
+        linear-gradient(var(--access-tint), var(--access-tint)),
+        color-mix(in srgb, var(--access-surface) 72%, transparent);
 }
 
 .space-access-content {

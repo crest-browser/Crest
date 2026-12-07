@@ -17,6 +17,7 @@ import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { SpacePager } from "../spaces/SpacePager";
+import { SpacePagerHeading } from "../spaces/SpacePagerHeading.svelte";
 import { CardSnapHold } from "./CardSnapHold";
 import { PageFullscreen } from "./PageFullscreen";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -63,6 +64,9 @@ export class WindowChromeLayout {
     private presentedBefore: boolean;
 
     private readonly pageGlides = new Map<HTMLElement, PageGlide>();
+
+    /** The Space the window's pager is on its way to, whose look the window's chrome takes as a slide sets off. */
+    private readonly heading = SpacePagerHeading.shared;
 
     /** The sidebar's morph between the dock, floating card and reveal edge. */
     public readonly sidebarMorph: WindowSidebar["morph"];
@@ -181,6 +185,9 @@ export class WindowChromeLayout {
                 get spaces() {
                     return (source.session.coreVersion, source.spaces);
                 },
+                get keepsAccent() {
+                    return layout.customAccent !== undefined;
+                },
             },
             opened.paints,
         );
@@ -215,15 +222,37 @@ export class WindowChromeLayout {
 
     // #region Actions - Window chrome
 
-    /** Applies the Space's foreground tone and current frame and sidebar placement. */
+    /**
+     * Applies the foreground tone of the Space the chrome wears over `space`,
+     * the one the core shows, and the current frame and sidebar placement.
+     */
     public windowClass(space: SpaceState): string {
         const { shell, paints } = this.source.session;
-        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
-    /** Takes the device's chosen accent, or the Space's own when no override is set. */
+    /** Takes the device's chosen accent, or, with no override, that of the Space the chrome wears over `space`. */
     public chromeAccent(space: SpaceState): string {
+        return this.customAccent ?? BrandColorStyle.css(this.worn(space).settings.paint.primary);
+    }
+
+    /**
+     * Takes the device's chosen accent, or, with no override, `space`'s own,
+     * whatever Space the chrome wears: a Space manager card's rows take their
+     * own Space's accent, as the Mac's cards do.
+     */
+    public spaceAccent(space: SpaceState): string {
         return this.customAccent ?? BrandColorStyle.css(space.settings.paint.primary);
+    }
+
+    /**
+     * The Space the window's chrome wears over `space`, the one the core
+     * shows, as the Mac's SpacePagerColorScheme: the one the Space pager is on
+     * its way to, so the chrome turns as a slide sets off rather than once the
+     * core shows the Space it landed on.
+     */
+    private worn(space: SpaceState): SpaceState {
+        return this.heading.worn(space, this.source.spaces);
     }
 
     /** Shows the dock toggle only on the leading card while the sidebar is away from its dock. */

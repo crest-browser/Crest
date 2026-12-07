@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
@@ -133,6 +134,28 @@ public static unsafe partial class Exports {
             ContractCodec.WriteRejection(writer, rejected.Rejection);
             *output = Allocate(writer.WrittenSpan);
             return CoreStatus.Rejected;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// The file of the finished download `download`, an identity in text, as
+    /// UTF-8: the path or file address the core recorded for it, or nothing
+    /// when the core holds no such download, or it has not finished or was
+    /// never saved. The desktop host reads a download's file only through
+    /// this, never from a path its interface names.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_download_file_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopDownloadFile(ulong app, byte* download, CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (download == null) return CoreStatus.InvalidArgument;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        try {
+            if (!Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)download), "D", out var downloadId))
+                return CoreStatus.InvalidArgument;
+            var file = crest.FinishedDownloadFile(downloadId);
+            *output = Allocate(file is null ? [] : Encoding.UTF8.GetBytes(file));
+            return CoreStatus.Ok;
         } catch {
             return CoreStatus.InternalError;
         }

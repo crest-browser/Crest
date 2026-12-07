@@ -93,8 +93,6 @@ if [[ ! "$build_number" =~ '^[0-9]+([.][0-9]+)*$' ]]; then
 fi
 
 release_root="$(mktemp -d "${TMPDIR%/}/crest-local-release.XXXXXX")"
-archive_path="$release_root/Crest.xcarchive"
-export_path="$release_root/export"
 built_application_path="$release_root/product/Crest.app"
 previous_application_path="$release_root/Crest.previous.app"
 installation_staging_path="/Applications/.Crest-local-install-${$}.app"
@@ -109,12 +107,9 @@ cleanup() {
     && -e "$previous_application_path" ]]; then
     mv "$previous_application_path" "$application_path" 2>/dev/null || true
   fi
-  # Unregister the intermediate apps, including the WebKit copy the archive
-  # leaves in Derived Data, so LaunchServices only resolves Crest to the
-  # installed app.
-  for intermediate in "$export_path/Crest.app" "$built_application_path" "$previous_application_path" \
-    "$archive_path/Products/Applications/Crest.app" \
-    "$derived_data_path/Build/Intermediates.noindex/ArchiveIntermediates/Crest/InstallationBuildProductsLocation/Applications/Crest.app"; do
+  # Unregister the intermediate apps so LaunchServices only resolves Crest to
+  # the installed app.
+  for intermediate in "$built_application_path" "$previous_application_path"; do
     [[ -e "$intermediate" ]] && "$lsregister" -u "$intermediate" >/dev/null 2>&1 || true
   done
   find "$release_root" -depth -delete 2>/dev/null || true
@@ -165,43 +160,36 @@ fi
 
 print "Building Crest Release ($build_number) with production services and $engine_label..."
 
-# --- Entitlements: Xcode's Developer ID export of the WebKit composition
-# resolves the entitlements Crest is signed with, as in the release. ---
-xcodebuild archive \
-  -quiet \
+# --- Entitlements: Crest's own target's entitlements, resolved as Xcode
+# resolves them for a Developer ID export, against the profile and
+# certificate that sign the app, as in the release. Resolved before the
+# builds, so a profile that cannot sign Crest stops the install early. ---
+build_settings="$release_root/crest-build-settings.json"
+xcodebuild -showBuildSettings \
   -project Crest.xcodeproj \
-  -scheme Crest \
+  -target Crest \
   -configuration Release \
-  -destination 'generic/platform=macOS' \
-  -archivePath "$archive_path" \
-  -derivedDataPath "$derived_data_path" \
-  CURRENT_PROJECT_VERSION="$build_number" \
-  CREST_DEFAULT_UPDATE_CHANNEL=development \
-  DEVELOPMENT_TEAM="$team_id" \
-  CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="$signing_identity" \
-  CREST_PROVISIONING_PROFILE_SPECIFIER="$provisioning_profile"
-
-xcodebuild -exportArchive \
-  -quiet \
-  -archivePath "$archive_path" \
-  -exportPath "$export_path" \
-  -exportOptionsPlist Config/DeveloperIDExportOptions.plist
-
-[[ -d "$export_path/Crest.app" ]]
-exported_entitlements="$release_root/exported-entitlements.plist"
-codesign -d --entitlements :- "$export_path/Crest.app" \
-  > "$exported_entitlements" 2>/dev/null
-[[ "$(/usr/libexec/PlistBuddy -c \
-  'Print :com.apple.developer.icloud-container-environment' \
-  "$exported_entitlements")" == "Production" ]]
-if /usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$exported_entitlements" >/dev/null 2>&1; then
+  -json > "$build_settings"
+product_entitlements="$release_root/product-entitlements.plist"
+python3 Scripts/resolve-release-entitlements.py \
+  --build-settings "$build_settings" \
+  --provisioning-profile "$profile_path" \
+  --signing-identity "$signing_identity_hash" \
+  --output "$product_entitlements"
+entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$product_entitlements"; }
+[[ "$(entitlement com.apple.application-identifier)" == "$team_id.com.pauldavis.crest" ]]
+[[ "$(entitlement com.apple.developer.aps-environment)" == "production" ]]
+[[ "$(entitlement com.apple.developer.icloud-container-environment)" == "Production" ]]
+[[ "$(entitlement com.apple.developer.icloud-container-identifiers:0)" == "iCloud.com.pauldavis.crest" ]]
+[[ "$(entitlement keychain-access-groups:0)" == "$team_id.com.pauldavis.crest" ]]
+if entitlement com.apple.security.app-sandbox >/dev/null 2>&1; then
   print -u2 "The product entitlements must not enable the app sandbox; it would strand installed data."
   exit 1
 fi
 
 # --- Crest: the native core and interface framework, packaged with the
-# engine. ---
+# engine. The framework links against the core that ships beside it instead
+# of building its own. ---
 CREST_DOTNET="$dotnet" python3 Scripts/control-plane/mac_core.py >/dev/null
 core_library="$PWD/CrestCore/artifacts/mac-core/CrestCore.Native.dylib"
 for arch in arm64 x86_64; do lipo "$core_library" -verify_arch "$arch"; done
@@ -214,6 +202,7 @@ xcodebuild build \
   -destination 'generic/platform=macOS' \
   -derivedDataPath "$derived_data_path" \
   CURRENT_PROJECT_VERSION="$build_number" \
+  CREST_CORE_LIBRARY_DIR="${core_library:h}" \
   CODE_SIGNING_ALLOWED=NO
 ui_framework="$derived_data_path/Build/Products/Release/CrestChromiumUIProduct.framework"
 [[ -d "$ui_framework" ]]
@@ -233,7 +222,7 @@ CREST_DEFAULT_UPDATE_CHANNEL=development python3 Scripts/control-plane/package-c
   --distribution \
   --ui "$ui_framework" \
   --core "$core_library" \
-  --entitlements "$exported_entitlements" \
+  --entitlements "$product_entitlements" \
   --provisioning-profile "$profile_path" \
   --signing-identity "$signing_identity_hash" \
   --output "$built_application_path"

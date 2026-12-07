@@ -282,6 +282,10 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply HandoffPage(DesktopBridge* sender, const std::string& page, const std::string& source,
                         const std::string& destination);
   CoreReply Query(const std::vector<uint8_t>& query);
+  // The file the download `download` finished in, as the core recorded it
+  // (a path or a file address), or empty while the core holds no finished,
+  // saved download of that identity.
+  std::string DownloadFile(const std::string& download);
   void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
   // Applies the core's launch preference before a window opens pages.
   void ConfigurePageSpelling(bool enabled);
