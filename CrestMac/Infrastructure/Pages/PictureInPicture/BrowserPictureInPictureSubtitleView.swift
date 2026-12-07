@@ -28,6 +28,15 @@ final class BrowserPictureInPictureSubtitleView: NSView {
     /// A text field would paint translucent colours twice and fill its whole
     /// frame with the text background, so the band draws the text itself.
     private final class Band: NSView {
+        // MARK: - Static Variables
+
+        /// How the band both measures and draws its text. Measuring with the
+        /// same options as drawing keeps room for the ellipsis on a cut-off
+        /// last line.
+        private static let drawingOptions: NSString.DrawingOptions = [
+            .usesLineFragmentOrigin, .truncatesLastVisibleLine,
+        ]
+
         // MARK: - Variables
 
         /// The room the band keeps round its text on each side.
@@ -65,7 +74,7 @@ final class BrowserPictureInPictureSubtitleView: NSView {
             let room = CGSize(
                 width: max(0, available.width - padding.width * 2),
                 height: max(0, available.height - padding.height * 2))
-            let fit = text.boundingRect(with: room, options: .usesLineFragmentOrigin)
+            let fit = text.boundingRect(with: room, options: Self.drawingOptions)
             return CGSize(
                 width: min(available.width, ceil(fit.width) + padding.width * 2),
                 height: min(available.height, ceil(fit.height) + padding.height * 2))
@@ -76,7 +85,7 @@ final class BrowserPictureInPictureSubtitleView: NSView {
         override func draw(_ dirtyRect: NSRect) {
             let rect = bounds.insetBy(dx: padding.width, dy: padding.height)
             guard !rect.isEmpty else { return }
-            text.draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            text.draw(with: rect, options: Self.drawingOptions)
         }
     }
 
