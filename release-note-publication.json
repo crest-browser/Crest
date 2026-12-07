@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "space-manager-opens-without-crashing",
+    "development": "picture-in-picture-keeps-keyboard-with-app",
     "nightly": "site-controls-every-extension"
   }
 }
