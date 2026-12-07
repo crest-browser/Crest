@@ -17,6 +17,64 @@ namespace CrestCore.Tests;
 /// to their exact shortcut and search only their site, and what the palette
 /// remembers survives the device store.
 public sealed partial class BrowserContractsTests {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PaletteKeepsAnExactOpenTabTitleAheadOfPrefixesBeforeCappingResults(bool blendsResults) {
+        var shown = Guid.NewGuid();
+        var exact = Guid.NewGuid();
+        var newerExact = Guid.NewGuid();
+        var prefixes = Enumerable.Range(70, 10).Select(number => Guid.NewGuid()).ToArray();
+        var saved = Enumerable.Range(1, PaletteSection.Saved.Limit)
+            .Select(number => (Id: Guid.NewGuid(), Title: $"Link 7 reference {number}", Path: $"reference-{number}"))
+            .ToArray();
+        double now = (DateTimeOffset.UtcNow - StoredSessionCodec.ReferenceEpoch).TotalSeconds;
+        JsonObject FreshTab(Guid id, string title, string path) {
+            var tab = OpenTab(id, title, $"https://links.example/{path}");
+            tab["lastActivatedAt"] = now;
+            return tab;
+        }
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            .. prefixes.Select((id, index) => FreshTab(id, $"Link {79 - index}", $"{79 - index}")),
+            OpenTab(exact, "Link 7", "https://links.example/7"),
+            FreshTab(newerExact, "Link 7", "newer"),
+            .. saved.Select(entry => {
+                var tab = FreshTab(entry.Id, entry.Title, entry.Path);
+                tab["placement"] = "saved";
+                tab["savedURL"] = $"https://links.example/{entry.Path}";
+                return tab;
+            })
+        ], [.. saved.Select(entry => ($"https://links.example/{entry.Path}", entry.Title, 40, 2.0, 0.0))]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var layout = blendsResults ? PaletteLayout.Blended : PaletteLayout.Sections;
+        var section = blendsResults ? PaletteSection.Results : PaletteSection.Tabs;
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with {
+            Palette = PalettePreferences.Default with { Layout = layout }
+        }));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewTab);
+        var question = Matching(origin, "link 7");
+        var frame = device.Query(question);
+        var results = Assert.Single(frame.Groups, group => group.Section == section).Rows;
+        var tabs = results.Where(row => row.Row.Kind == PaletteRowKind.Tab).ToArray();
+
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        int tabCount = PaletteSection.Tabs.Limit;
+        if (blendsResults) {
+            Assert.Equal(PaletteSection.Results.Limit, results.Count);
+            Assert.Equal(saved.Select(entry => entry.Id), results.Take(saved.Length).Select(row => row.Row.TabId!.Value));
+            tabCount = PaletteSection.Results.Limit - saved.Length;
+        }
+        Assert.Equal([newerExact, exact, .. prefixes.Take(tabCount - 2)], tabs.Select(row => row.Row.TabId!.Value));
+        var scoped = device.Query(question with { Narrowing = new PaletteScopeFilter(PaletteScope.Tabs) });
+        Assert.Equal([newerExact, exact, .. prefixes], Ranked(scoped).Select(row => row.Row.TabId!.Value));
+        var pick = Assert.IsType<PaletteCommitMove>(tabs[1].Primary.Move).Commit;
+        Assert.Equal(exact, Assert.IsType<PaletteTabTarget>(pick.Target).TabId);
+        device.Send(pick);
+        Assert.Equal(exact, device.Tab(window, space));
+    }
+
     [Fact]
     public void APrivateWindowRemembersNothing() {
         var (session, space) = PaletteSession([], ("https://news.example.org/today", "Today", 1, 2, 1));
