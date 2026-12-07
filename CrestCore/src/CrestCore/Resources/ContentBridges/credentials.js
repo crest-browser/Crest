@@ -53,7 +53,7 @@
   };
 
   const isVisible = (element) => {
-    if (!isControl(element) || element.disabled || element.hidden) return false;
+    if (!isControl(element) || element.disabled) return false;
     const rect = element.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) return false;
     const style = getComputedStyle(element);
