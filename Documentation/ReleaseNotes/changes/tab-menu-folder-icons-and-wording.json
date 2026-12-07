@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tab-menu-existing-folder-icons",
+      "category": "fixed",
+      "message": "Existing folders show their icons under Save in Folder and Move to Folder in the tab, folder and selection menus.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}
