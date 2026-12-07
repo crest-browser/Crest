@@ -10,6 +10,12 @@
       "id": "selection-menu-singular-wording",
       "category": "fixed",
       "message": "With one tab selected, the selection menu reads Duplicate Tab and Unload Page."
+    },
+    {
+      "id": "ios-refused-selection-action-notice",
+      "category": "fixed",
+      "message": "On iPhone and iPad, a selection action Crest can’t take shows a short notice explaining why, as it does on the Mac.",
+      "platforms": ["ios"]
     }
   ]
 }
