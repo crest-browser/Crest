@@ -4,7 +4,7 @@
       "id": "extension-popup-site-controls-order",
       "category": "fixed",
       "message": "Open Next Extension visits pinned popups in toolbar order, then follows your Site Controls order for the remaining popups.",
-      "platforms": ["windows", "linux"]
+      "platforms": ["mac", "windows", "linux"]
     }
   ]
 }
