@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "palette-recent-tabs-stay-current",
+    "development": "quit-during-download-asks-once",
     "nightly": "locked-space-link-notice"
   }
 }
