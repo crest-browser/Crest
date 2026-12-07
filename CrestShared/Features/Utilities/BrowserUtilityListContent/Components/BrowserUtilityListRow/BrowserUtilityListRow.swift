@@ -59,7 +59,7 @@ struct BrowserUtilityListRow: View {
             )
             trailingSymbol = "arrow.uturn.backward"
             trailingStyle = AnyShapeStyle(.secondary)
-            accessibilityLabel = "Restore \(archived.tab.shownTitle)"
+            accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")
             accessibilityID = BrowserTabAccessibilityID.archivedRow(archived.tab.id)
         case .history(let entry):
             title = entry.title
@@ -67,7 +67,7 @@ struct BrowserUtilityListRow: View {
             favicon = BrowserTabFaviconSubject(visit: entry)
             trailingSymbol = "arrow.up.forward"
             trailingStyle = AnyShapeStyle(.tertiary)
-            accessibilityLabel = "Open \(entry.title)"
+            accessibilityLabel = String(localized: "Open \(entry.title)")
             accessibilityID = BrowserUtilityAccessibilityID.historyRow(entry.id)
         }
         return Button {

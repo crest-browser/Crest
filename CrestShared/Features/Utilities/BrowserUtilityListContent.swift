@@ -143,7 +143,7 @@ struct BrowserUtilityListContent: View {
         let workspaceID = browser.family.workspaceID
         let core = browser.core
         if let cached = BrowserUtilityListCache.shared.answer(for: request, workspaceID: workspaceID) {
-            if !isVisibleSpace && (loadedRequest != request || answer == nil) {
+            if loadedRequest != request || answer == nil {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {

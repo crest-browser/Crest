@@ -17,6 +17,10 @@ protocol SpacePagerChooser: AnyObject {
     func finishSettling()
 }
 
+extension SpacePagerChooser {
+    func finishSettling() {}
+}
+
 extension EnvironmentValues {
     @Entry var spacePagerPresentation: SpacePagerPresentation? = nil
     /// Retained content can render before its Space owns input or focus.

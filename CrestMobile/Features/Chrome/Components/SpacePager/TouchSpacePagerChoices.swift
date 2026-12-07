@@ -20,4 +20,6 @@ final class TouchSpacePagerChoices: SpacePagerChooser {
     func slide(_ direction: AdjacentDirection) -> Bool {
         false
     }
+
+    func finishSettling() {}
 }
