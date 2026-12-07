@@ -229,6 +229,49 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnloadingATabReleasesItsPeek(bool usesSidebarControl) {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space);
+        var otherSpace = device.Authority.Current.Space(fixture.OtherSpace);
+        var sourceTab = usesSidebarControl ? fixture.Saved : fixture.Shown;
+        var opener = usesSidebarControl
+            ? device.ShowPage(window, space, sourceTab, PageSnapshot.Blank with { Url = "https://saved.example/" })
+            : fixture.Page;
+        var other = device.ShowPage(window, space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        var peek = Guid.NewGuid();
+        var otherPeek = Guid.NewGuid();
+        var quickWindow = Guid.NewGuid();
+        device.Send(new OpenPage(peek, workspace, space, TabId: null, window, TransientPresentation.Peek, opener));
+        device.Send(new OpenPage(otherPeek, workspace, space, TabId: null, window, TransientPresentation.Peek, other));
+        device.Send(new OpenPage(quickWindow, workspace, space, TabId: null, window, TransientPresentation.QuickWindow, opener));
+        device.Report(new PageCreated(peek));
+        device.Report(new PageCreated(otherPeek));
+        device.Report(new PageCreated(quickWindow));
+
+        device.Send(new ShowTab(window, space, sourceTab));
+        device.Send(new ShowTab(window, space, fixture.Pinned));
+        device.Send(new ShowTab(window, space, sourceTab));
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage);
+
+        var changes = fixture.Choose(usesSidebarControl
+            ? new SidebarTabActionChoice(workspace, space, sourceTab, SidebarTabAction.Unload, MiddleClick: false,
+                IsNativeResident: false)
+            : new TabMenuChoice(workspace, space, sourceTab, TabMenuAction.Unload));
+        if (usesSidebarControl) {
+            Assert.Contains(new CheckBeforeUnload(opener), binding.Commands);
+            changes = device.Report(new BeforeUnloadAnswered(opener, Proceeds: true));
+        }
+
+        Assert.Equal(new[] { opener, peek }.Order(), changes.OfType<PageRemoved>().Select(change => change.PageId).Order());
+        Assert.Contains(new ClosePage(peek, KeepsState: false), binding.Commands);
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == sourceTab);
+        Assert.Equal(otherSpace, device.Authority.Current.Space(fixture.OtherSpace));
+    }
+
     [Fact]
     public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
         using var windows = MenuFixture.Build(DevicePlatform.Windows);

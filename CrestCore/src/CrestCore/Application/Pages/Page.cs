@@ -44,6 +44,11 @@ internal sealed class Page {
     /// How the page presents while it has no tab, as it opened.
     public TransientPresentation? Transient { get; }
 
+    /// The tab whose unload releases this transient page until it is kept as a tab.
+    internal Guid? UnloadsWithTab => TabId is null && PromotionDestination is null ? sourceTabId : null;
+
+    private readonly Guid? sourceTabId;
+
     /// The desktop shell's handoff for this page, while the Quick Window
     /// owns it or is waiting for it. Shared read models handle adoption directly.
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
@@ -244,7 +249,7 @@ internal sealed class Page {
     #region Constructors
 
     public Page(Guid id, Engine engine, Guid profileId, Guid workspaceId, Guid spaceId, Guid? tabId, Guid windowId,
-        TransientPresentation? transient, bool openedByPage = false, Guid? openerTabId = null) {
+        TransientPresentation? transient, bool openedByPage = false, Guid? openerTabId = null, Guid? sourceTabId = null) {
         Id = id;
         Engine = engine;
         ProfileId = profileId;
@@ -255,6 +260,7 @@ internal sealed class Page {
         Transient = transient;
         OpenedByPage = openedByPage;
         OpenerTabId = openerTabId;
+        this.sourceTabId = transient?.UnloadsWithSourceTab == true ? sourceTabId : null;
     }
 
     #endregion

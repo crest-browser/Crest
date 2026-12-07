@@ -320,9 +320,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return elsewhere;
     }
 
-    /// Releases the page the issuing window put away unless another window
-    /// still shows that same engine page through the workspace.
+    /// Releases the issuing window's Peek for the tab, and releases the tab's
+    /// page unless another window still shows that page through the workspace.
     internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
+        foreach (var transient in open.Values.Where(candidate => candidate.WorkspaceId == putAway.WorkspaceId
+                     && candidate.WindowId == putAway.WindowId && candidate.SpaceId == putAway.SpaceId
+                     && candidate.UnloadsWithTab == putAway.TabId).ToArray())
+            new ReleasePage(transient.Id, KeepsState: false).Apply(this, turn);
+
         var page = PageShowing(putAway.WorkspaceId, putAway.WindowId, putAway.TabId);
         if (page is null) return;
         var otherWindows = device.WindowsShowingTab(putAway.WorkspaceId, putAway.TabId)
@@ -333,8 +338,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
         foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
-                     && page.TabId is { } tabId && tabIds.Contains(tabId)).ToArray())
-            new ReleasePage(page.Id, KeepsState: true).Apply(this, turn);
+                     && (page.TabId ?? page.UnloadsWithTab) is { } tabId && tabIds.Contains(tabId)).ToArray())
+            new ReleasePage(page.Id, KeepsState: page.TabId is not null).Apply(this, turn);
     }
 
     /// Releases pages whose tabs left the sidebar, preserving the history
