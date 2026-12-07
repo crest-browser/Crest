@@ -11,6 +11,15 @@ enum BrowserSettingsSpaceIntent: Equatable, Sendable {
     case rename
     /// A Space just made: name it, then pick where its crest starts.
     case newSpace
+    /// Open the page at the section a search result found.
+    case reveal(SettingsSearchTarget)
+
+    // MARK: - Variables
+
+    /// Whether the page puts the Space's name into editing on arrival.
+    var editsName: Bool {
+        self == .rename || self == .newSpace
+    }
 }
 
 extension SettingsSpaceTab: Identifiable {

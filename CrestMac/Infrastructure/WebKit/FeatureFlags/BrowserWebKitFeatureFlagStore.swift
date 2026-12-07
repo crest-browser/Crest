@@ -124,6 +124,12 @@ final class BrowserWebKitFeatureFlagStore {
         ] != nil
     }
 
+    /// The operating-system features the flags page offers the core: the
+    /// 120 frames a second choice, where WebKit has it.
+    var systemFeatures: [OperatingSystemFeature] {
+        canConfigureAllow120FPS ? [.highFrameRateFeatureFlag] : []
+    }
+
     /// Whether pages may draw faster than 60 frames a second, as the core
     /// keeps it, which the store applies as WebKit's 60 frames a second flag.
     var allows120FPS: Bool {

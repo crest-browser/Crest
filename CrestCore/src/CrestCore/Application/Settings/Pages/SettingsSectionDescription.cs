@@ -36,6 +36,16 @@ internal sealed class SettingsSectionDescription {
 
     #endregion
 
+    #region Actions - Search
+
+    /// The words that find the group wherever the device offers it: its
+    /// heading, its search words and its rows' titles, in English, as the
+    /// command palette's Settings pages read them.
+    internal IEnumerable<string?> SearchWords() =>
+        [section.Title, section.SearchTerms, .. rows.Select(row => row.Item.Title)];
+
+    #endregion
+
     #region Actions - Answering
 
     /// The group as `context` shows it, or null where it is not offered or

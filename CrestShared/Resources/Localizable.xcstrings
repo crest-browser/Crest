@@ -95,6 +95,9 @@
     "space manager arrange order move tabs folders between spaces board cards" : {
 
     },
+    "spelling spell check typing text editing" : {
+
+    },
     "%@ group" : {
 
     },
@@ -1954,6 +1957,9 @@
     "^[%lld Space](inflect: true) · ^[%lld tab](inflect: true)" : {
 
     },
+    "access camera microphone location notifications passkeys files folders downloads allow blocked repair" : {
+
+    },
     "⇧⌘← / → moves the focused card." : {
 
     },
@@ -2353,6 +2359,9 @@
     "ads trackers content blocking filter lists subscribe EasyList uBlock AdGuard my filters custom rules block element cookie notices strict balanced" : {
 
     },
+    "ads trackers content blocking level strict balanced off customized" : {
+
+    },
     "ads trackers privacy protection" : {
       "localizations" : {
         "ar" : {
@@ -2362,6 +2371,9 @@
           }
         }
       }
+    },
+    "agent Spaces allowed" : {
+
     },
     "Advanced" : {
       "localizations" : {
@@ -2416,6 +2428,9 @@
     "agents AI MCP model context protocol coding agents scripts automation Claude Codex Cursor command line terminal" : {
 
     },
+    "animation motion fine tuning" : {
+
+    },
     "Agents are turned off in Crest’s settings." : {
 
     },
@@ -2435,6 +2450,9 @@
 
     },
     "AI Assistants" : {
+
+    },
+    "AI MCP model context protocol coding agents automation Claude Codex Cursor" : {
 
     },
     "Albums" : {
@@ -2760,6 +2778,18 @@
 
     },
     "archived tabs" : {
+
+    },
+    "auto-archive remember Space site" : {
+
+    },
+    "autofill address" : {
+
+    },
+    "background tabs frame rate" : {
+
+    },
+    "badge replace icon audio" : {
 
     },
     "Archived Tabs" : {
@@ -3523,6 +3553,9 @@
     "cached images files empty delete remove" : {
 
     },
+    "camera microphone location notifications reset" : {
+
+    },
     "Calculator" : {
 
     },
@@ -3631,6 +3664,9 @@
 
     },
     "changed %@" : {
+
+    },
+    "choose Space privacy" : {
 
     },
     "Changed Only" : {
@@ -3936,6 +3972,9 @@
       "comment" : "The name of a browser engine. Keep the product name as it is."
     },
     "Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility" : {
+
+    },
+    "Chromium WebKit hybrid recommended browser engine" : {
 
     },
     "Chromium without Google’s data collection. Smooth browsing and extensions." : {
@@ -4292,6 +4331,9 @@
         }
       }
     },
+    "CloudKit sync status account upload download errors" : {
+
+    },
     "Code" : {
 
     },
@@ -4388,6 +4430,15 @@
           }
         }
       }
+    },
+    "command palette layout top hit open tabs match reasons blended" : {
+
+    },
+    "connect command line terminal setup" : {
+
+    },
+    "connected agents sessions activity disconnect" : {
+
     },
     "Command (⌘)" : {
 
@@ -4536,6 +4587,9 @@
         }
       }
     },
+    "cookies cache storage remove signed out" : {
+
+    },
     "Control your browsing data" : {
 
     },
@@ -4653,6 +4707,9 @@
         }
       }
     },
+    "corner radius spacing padding density pin layout rows accent" : {
+
+    },
     "Copy URL button" : {
 
     },
@@ -4752,6 +4809,9 @@
           }
         }
       }
+    },
+    "credit card autofill" : {
+
     },
     "Crescent" : {
       "extractionState" : "stale",
@@ -5239,6 +5299,9 @@
         }
       }
     },
+    "Crest Studio name icon emblem colors theme banner background pattern gradient accent intensity light dark" : {
+
+    },
     "crest studio name icon emblem colors theme banner background sidebar pattern gradient accent" : {
 
     },
@@ -5281,6 +5344,18 @@
       }
     },
     "crestbrowser.com" : {
+
+    },
+    "cross-site links pinned saved modifier animation preview" : {
+
+    },
+    "custom rules block element" : {
+
+    },
+    "default page zoom percentage scale" : {
+
+    },
+    "default search engine Google private windows suggestions Tab Space providers" : {
 
     },
     "Crimson" : {
@@ -5859,6 +5934,9 @@
         }
       }
     },
+    "diagnostics monitor pending records" : {
+
+    },
     "Developer URL" : {
 
     },
@@ -5965,6 +6043,9 @@
 
     },
     "Dock Sidebar" : {
+
+    },
+    "Dock alternate icon" : {
 
     },
     "Don’t Allow" : {
@@ -6108,6 +6189,12 @@
       }
     },
     "download records" : {
+
+    },
+    "downloads folder save location ask where to save" : {
+
+    },
+    "each Space history site permissions privacy" : {
 
     },
     "Download Records" : {
@@ -6575,6 +6662,9 @@
         }
       }
     },
+    "experimental" : {
+
+    },
     "Expanded" : {
       "localizations" : {
         "ar" : {
@@ -6735,6 +6825,9 @@
     "extensions add-ons Chrome Web Store install remove" : {
 
     },
+    "extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies" : {
+
+    },
     "Extensions can’t be changed in a private window." : {
 
     },
@@ -6756,6 +6849,9 @@
           }
         }
       }
+    },
+    "external apps open in Space default links" : {
+
     },
     "FairPlay protected video" : {
 
@@ -6780,6 +6876,24 @@
           }
         }
       }
+    },
+    "feedback Reddit GitHub issues report roadmap support community" : {
+
+    },
+    "filter lists EasyList EasyPrivacy" : {
+
+    },
+    "filter lists cookie notices annoyances" : {
+
+    },
+    "filter lists regional languages" : {
+
+    },
+    "floating sidebar narrow window" : {
+
+    },
+    "focus switch Shift Command-click middle-click move between Spaces position folder" : {
+
     },
     "FAVORITES" : {
       "comment" : "A section heading in a browser import review. Keep it uppercase."
@@ -7034,6 +7148,9 @@
       }
     },
     "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
+
+    },
+    "forget remove agents" : {
 
     },
     "Focus this card" : {
@@ -7446,6 +7563,9 @@
     "hide remove ads annoyance picker filter" : {
 
     },
+    "history cache time range" : {
+
+    },
     "Hide Sidebar" : {
       "localizations" : {
         "ar" : {
@@ -7497,6 +7617,9 @@
     "history entries" : {
 
     },
+    "history retention records archive downloads delete older" : {
+
+    },
     "History in other Spaces is not affected." : {
       "localizations" : {
         "ar" : {
@@ -7519,6 +7642,9 @@
           }
         }
       }
+    },
+    "hover preview tabs folders cards" : {
+
     },
     "Home" : {
       "localizations" : {
@@ -7913,6 +8039,9 @@
     "incognito private browsing open again" : {
 
     },
+    "keyboard keys commands rebind remap hotkeys" : {
+
+    },
     "Indigo" : {
 
     },
@@ -7974,6 +8103,9 @@
 
     },
     "iOS is blocking Crest from receiving a location, even when this site is allowed. Turn on Location for Crest in Settings. This request will continue when you return." : {
+
+    },
+    "import export backup bookmarks HTML another browser data" : {
 
     },
     "Iron" : {
@@ -8107,6 +8239,12 @@
           }
         }
       }
+    },
+    "languages download translate" : {
+
+    },
+    "launch restore when Crest opens" : {
+
     },
     "Keywords" : {
 
@@ -8382,6 +8520,9 @@
         }
       }
     },
+    "localhost local pages developer toolbar" : {
+
+    },
     "Live" : {
 
     },
@@ -8494,6 +8635,9 @@
 
     },
     "macOS will quarantine the completed file. Open it only if you trust its source." : {
+
+    },
+    "make Crest the default check again" : {
 
     },
     "Maestro" : {
@@ -9117,6 +9261,12 @@
       }
     },
     "next match search again" : {
+
+    },
+    "onboarding again" : {
+
+    },
+    "one line two lines site only accent outline editing copy URL" : {
 
     },
     "Next Space" : {
@@ -10005,6 +10155,9 @@
         }
       }
     },
+    "organize sort open tabs into groups by topic Apple Intelligence" : {
+
+    },
     "Option (⌥)" : {
 
     },
@@ -10124,6 +10277,15 @@
           }
         }
       }
+    },
+    "passkeys access" : {
+
+    },
+    "passwords autofill" : {
+
+    },
+    "passwords credentials autofill iCloud Keychain" : {
+
     },
     "Page Zoom" : {
       "localizations" : {
@@ -10467,6 +10629,15 @@
           }
         }
       }
+    },
+    "pinned saved close resume restore root URL favicon unload unloading return" : {
+
+    },
+    "pointer mouse focus" : {
+
+    },
+    "preview tabs folders cards" : {
+
     },
     "Permissions" : {
       "localizations" : {
@@ -11083,6 +11254,9 @@
     "qr code scan camera phone send link address" : {
 
     },
+    "quit confirm" : {
+
+    },
     "Quartered" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11260,6 +11434,12 @@
           }
         }
       }
+    },
+    "recent tabs switcher Control-Tab" : {
+
+    },
+    "reset appearance defaults" : {
+
     },
     "Reading browser data…" : {
       "localizations" : {
@@ -12163,6 +12343,9 @@
         }
       }
     },
+    "routes rules sites open in Space new route" : {
+
+    },
     "Ring" : {
       "extractionState" : "manual"
     },
@@ -12621,6 +12804,9 @@
     "screenshot snapshot region selection image clipboard" : {
 
     },
+    "scripts pages" : {
+
+    },
     "Scripts run with the page’s own access to the site." : {
 
     },
@@ -12694,10 +12880,25 @@
     "search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons" : {
 
     },
+    "search engine suggestions archive tabs cleanup" : {
+
+    },
     "Search engine names must be 64 characters or fewer." : {
 
     },
     "search engine suggestions archive tabs cleanup downloads folder save location delete Space" : {
+
+    },
+    "search sort import export select one-time codes authenticator two-factor" : {
+
+    },
+    "sections order reset results shown" : {
+
+    },
+    "separate pinned tabs group" : {
+
+    },
+    "settings pages scope filters calculator paste and go" : {
 
     },
     "Search engine templates may only use the standard HTTPS port." : {
@@ -13232,6 +13433,9 @@
         }
       }
     },
+    "sidebar dots" : {
+
+    },
     "Shortcut Actions" : {
 
     },
@@ -13558,6 +13762,15 @@
     "site data storage local session indexeddb service workers sign out delete remove" : {
 
     },
+    "site searches providers shortcuts keywords YouTube Wikipedia scopes add provider restore defaults" : {
+
+    },
+    "sites allowlist exceptions turn on blocking" : {
+
+    },
+    "sites before search complete addresses inline autocomplete learn clear learned choices" : {
+
+    },
     "Site only" : {
 
     },
@@ -13838,6 +14051,9 @@
         }
       }
     },
+    "Spaces tabs history passwords cookies website data" : {
+
+    },
     "Spaces, Essentials, pinned tabs, folders, open tabs, and colors" : {
       "comment" : "What importing from another browser brings. Keep product names as they are."
     },
@@ -13943,6 +14159,9 @@
           }
         }
       }
+    },
+    "subscribe custom filter lists address URL add list" : {
+
     },
     "Split View Color" : {
 
@@ -14694,6 +14913,9 @@
 
     },
     "temporary disposable unsynced window" : {
+
+    },
+    "theme accent color sidebar left right fullscreen interface" : {
 
     },
     "Tenné" : {
@@ -15592,6 +15814,12 @@
     "toggle recent switch tabs oldest back" : {
 
     },
+    "toolbar position layout" : {
+
+    },
+    "translate languages" : {
+
+    },
     "Toggle Sidebar" : {
       "localizations" : {
         "ar" : {
@@ -15626,6 +15854,9 @@
           }
         }
       }
+    },
+    "Touch ID Face ID password private protect" : {
+
     },
     "Touch and hold an action to drag it in, out and along the row, or choose a slot and then an action." : {
 
@@ -16185,6 +16416,12 @@
         }
       }
     },
+    "update now filter lists" : {
+
+    },
+    "updates update channel check for updates automatically download install Stable Nightly Development Experimental" : {
+
+    },
     "Up to %lld" : {
 
     },
@@ -16440,6 +16677,9 @@
     "used %@" : {
 
     },
+    "version build" : {
+
+    },
     "Used by %@" : {
       "comment" : "A tab's mark while an agent uses it."
     },
@@ -16472,6 +16712,9 @@
 
     },
     "version build updates changelog what's new feedback Reddit GitHub issues roadmap support community" : {
+
+    },
+    "video floating PiP" : {
 
     },
     "Version, updates, and support" : {
@@ -16570,6 +16813,15 @@
           }
         }
       }
+    },
+    "websites rules site engine protected video DRM compatibility" : {
+
+    },
+    "what's new changelog release notes" : {
+
+    },
+    "widgets Now Playing media cards" : {
+
     },
     "Wait for setup to finish reading or importing." : {
 

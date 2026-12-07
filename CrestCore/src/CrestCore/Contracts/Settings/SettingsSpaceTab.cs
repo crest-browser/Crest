@@ -15,7 +15,8 @@ public sealed class SettingsSpaceTab {
         name: "appearance",
         title: "Appearance",
         searchTerms: "crest studio name icon emblem colors theme banner background sidebar pattern gradient accent",
-        destination: SettingsDestination.Spaces);
+        destination: SettingsDestination.Spaces,
+        searchOutline: [new(SettingsSection.SpaceAppearance)]);
 
     public static readonly SettingsSpaceTab Browsing = new(
         name: "browsing",
@@ -67,13 +68,18 @@ public sealed class SettingsSpaceTab {
     /// still draws the tab itself.
     private readonly SettingsPageDescription? page;
 
+    /// The groups of a tab the platform still draws itself, which search
+    /// opens; empty for a tab the core describes.
+    private readonly IReadOnlyList<SettingsSectionOutline> searchOutline;
+
     #endregion
 
     #region Constructors
 
     private SettingsSpaceTab(string name, string title, string searchTerms,
         SettingsDestination? destination = null, EngineCapability? requiredCapability = null,
-        Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null) {
+        Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
+        IReadOnlyList<SettingsSectionOutline>? searchOutline = null) {
         Name = name;
         Title = title;
         SearchTerms = searchTerms;
@@ -81,6 +87,7 @@ public sealed class SettingsSpaceTab {
         RequiredCapability = requiredCapability;
         this.supportedOn = supportedOn ?? (platform => platform.ListsSpacesInSettings);
         this.page = page;
+        this.searchOutline = searchOutline ?? [];
     }
 
     #endregion
@@ -125,6 +132,19 @@ public sealed class SettingsSpaceTab {
         ArgumentNullException.ThrowIfNull(context);
         if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} tab of a Space's page.");
         return new(new SettingsSpaceTabTitleText(this), page.Offered(context));
+    }
+
+    /// The groups of the tab that Settings search opens for the Space
+    /// `context` holds, as the tab shows them now: those the core's page
+    /// offers, or those of its outline where the platform draws the tab.
+    internal IEnumerable<SettingsSearchEntry> SearchEntries(SettingsPageContext context) {
+        ArgumentNullException.ThrowIfNull(context);
+        var destination = Destination ?? SettingsDestination.Spaces;
+        return page is null
+            ? searchOutline.Select(outline => outline.SearchEntry(context.Platform, new(destination, outline.Section, this),
+                new SettingsSpaceTabTitleText(this))).OfType<SettingsSearchEntry>()
+            : page.Offered(context).Select(section => section.SearchEntry(new(destination, section.Section, this)))
+                .OfType<SettingsSearchEntry>();
     }
 
     #endregion

@@ -7,6 +7,8 @@ struct MobileBrowserRegularSettingsLayout: View {
     let dataDeleter: any BrowserSpaceDataDeleting
     @Binding var selection: BrowserSettingsDestination
     @Binding var searchText: String
+    let search: BrowserSettingsSearch
+    let openSection: (SettingsSearchTarget) -> Void
     let dismiss: (() -> Void)?
 
     var body: some View {
@@ -14,7 +16,9 @@ struct MobileBrowserRegularSettingsLayout: View {
             MobileBrowserSettingsDestinationList(
                 selection: $selection,
                 searchText: $searchText,
-                state: browser.core.state
+                state: browser.core.state,
+                search: search,
+                openSection: openSection
             )
             .navigationTitle("Settings")
         } detail: {

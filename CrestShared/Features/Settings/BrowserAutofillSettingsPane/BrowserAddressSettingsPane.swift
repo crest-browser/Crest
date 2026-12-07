@@ -56,6 +56,7 @@ struct BrowserAddressSettingsPane<Header: View>: View {
                 }
                 .accessibilityIdentifier("add-address")
             }
+            .browserSettingsSection(.addresses)
             if let errorMessage {
                 BrowserCredentialErrorSection(message: errorMessage)
             }

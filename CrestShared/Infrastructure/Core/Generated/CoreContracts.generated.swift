@@ -464,6 +464,15 @@ extension SettingsPageContent {
     }
 }
 
+extension SettingsSearchIndex {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .appPreferencesChanged, .deviceAppearanceChanged, .downloadPreferencesChanged, .enginesChanged, .filterListsChanged, .linkPreferencesChanged, .pagePreferencesChanged, .searchCatalogChanged, .shortcutsChanged, .siteContentBlockingChanged, .sitePermissionsChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
 extension SettingsSpaceTabContent {
     func isRefreshed(by change: Change) -> Bool {
         switch change {
@@ -12081,6 +12090,30 @@ struct SettingsRow: Sendable {
     let control: SettingsControl
     let note: String?
     let reset: SettingsCommit?
+}
+
+struct SettingsSearchEntry: Equatable, Sendable {
+    let target: SettingsSearchTarget
+    let title: String
+    let terms: [String]
+}
+
+struct SettingsSearchIndex: Query, Equatable, Sendable {
+    typealias Answer = SettingsSearchIndexAnswer
+
+    let workspaceID: UUID
+    let systemFeatures: [OperatingSystemFeature]
+    let spaceID: UUID?
+}
+
+struct SettingsSearchIndexAnswer: Equatable, Sendable {
+    let entries: [SettingsSearchEntry]
+}
+
+struct SettingsSearchTarget: Equatable, Sendable {
+    let destination: SettingsDestination
+    let section: SettingsSection
+    let spaceTab: SettingsSpaceTab?
 }
 
 struct SettingsSegmentedControl: Sendable {
@@ -37957,6 +37990,160 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let useRecommendedEngine = SettingsItem(
+        tag: 165,
+        name: "useRecommendedEngine",
+        title: LocalizedStringResource("Use Recommended"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addWebsiteRule = SettingsItem(
+        tag: 166,
+        name: "addWebsiteRule",
+        title: LocalizedStringResource("Add Website Rule…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let syncsWithICloud = SettingsItem(
+        tag: 167,
+        name: "syncsWithICloud",
+        title: LocalizedStringResource("Sync with iCloud"),
+        subtitle: nil,
+        accessibilityIdentifier: "icloud-sync-enabled"
+    )
+    static let iCloudAccount = SettingsItem(
+        tag: 168,
+        name: "iCloudAccount",
+        title: LocalizedStringResource("iCloud account"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let syncNow = SettingsItem(
+        tag: 169,
+        name: "syncNow",
+        title: LocalizedStringResource("Sync Now"),
+        subtitle: nil,
+        accessibilityIdentifier: "icloud-sync-now"
+    )
+    static let pullFromICloud = SettingsItem(
+        tag: 170,
+        name: "pullFromICloud",
+        title: LocalizedStringResource("Pull from iCloud…"),
+        subtitle: nil,
+        accessibilityIdentifier: "icloud-sync-pull"
+    )
+    static let syncsSpacesTabsAndHistory = SettingsItem(
+        tag: 171,
+        name: "syncsSpacesTabsAndHistory",
+        title: LocalizedStringResource("Spaces, tabs and history"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let syncsCookiesAndWebsiteData = SettingsItem(
+        tag: 172,
+        name: "syncsCookiesAndWebsiteData",
+        title: LocalizedStringResource("Cookies and website data"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let syncDiagnostics = SettingsItem(
+        tag: 173,
+        name: "syncDiagnostics",
+        title: LocalizedStringResource("Diagnostics"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let usesCrestPasswords = SettingsItem(
+        tag: 174,
+        name: "usesCrestPasswords",
+        title: LocalizedStringResource("Use Crest Passwords"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-crest-passwords-enabled"
+    )
+    static let syncsWithICloudKeychain = SettingsItem(
+        tag: 175,
+        name: "syncsWithICloudKeychain",
+        title: LocalizedStringResource("Sync with iCloud Keychain"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let offersCopyToPasswords = SettingsItem(
+        tag: 176,
+        name: "offersCopyToPasswords",
+        title: LocalizedStringResource("Offer a copy to Passwords"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let manageSavedPasswords = SettingsItem(
+        tag: 177,
+        name: "manageSavedPasswords",
+        title: LocalizedStringResource("Manage Saved Passwords…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addPassword = SettingsItem(
+        tag: 178,
+        name: "addPassword",
+        title: LocalizedStringResource("Add Password"),
+        subtitle: nil,
+        accessibilityIdentifier: "add-password"
+    )
+    static let importPasswords = SettingsItem(
+        tag: 179,
+        name: "importPasswords",
+        title: LocalizedStringResource("Import Passwords…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let exportPasswords = SettingsItem(
+        tag: 180,
+        name: "exportPasswords",
+        title: LocalizedStringResource("Export Passwords…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addAddress = SettingsItem(
+        tag: 181,
+        name: "addAddress",
+        title: LocalizedStringResource("Add Address"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addCard = SettingsItem(
+        tag: 182,
+        name: "addCard",
+        title: LocalizedStringResource("Add Card"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let allowsAgents = SettingsItem(
+        tag: 183,
+        name: "allowsAgents",
+        title: LocalizedStringResource("Allow agents to use Crest"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let copyAgentSetup = SettingsItem(
+        tag: 184,
+        name: "copyAgentSetup",
+        title: LocalizedStringResource("Copy Setup"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let agentsRunScripts = SettingsItem(
+        tag: 185,
+        name: "agentsRunScripts",
+        title: LocalizedStringResource("Let agents run scripts in pages"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let stopAllAgents = SettingsItem(
+        tag: 186,
+        name: "stopAllAgents",
+        title: LocalizedStringResource("Stop All Agents"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38123,7 +38310,29 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        useRecommendedEngine,
+        addWebsiteRule,
+        syncsWithICloud,
+        iCloudAccount,
+        syncNow,
+        pullFromICloud,
+        syncsSpacesTabsAndHistory,
+        syncsCookiesAndWebsiteData,
+        syncDiagnostics,
+        usesCrestPasswords,
+        syncsWithICloudKeychain,
+        offersCopyToPasswords,
+        manageSavedPasswords,
+        addPassword,
+        importPasswords,
+        exportPasswords,
+        addAddress,
+        addCard,
+        allowsAgents,
+        copyAgentSetup,
+        agentsRunScripts,
+        stopAllAgents
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -38878,189 +39087,538 @@ struct SettingsSection: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource? { facts.title }
+    var searchTerms: LocalizedStringResource? { facts.searchTerms }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: LocalizedStringResource?) {
+    private init(tag: Int, name: String, title: LocalizedStringResource?, searchTerms: LocalizedStringResource?) {
         self.tag = tag
-        facts = Facts(name: name, title: title)
+        facts = Facts(name: name, title: title, searchTerms: searchTerms)
     }
 
-    static let defaultBrowser = SettingsSection(tag: 0, name: "defaultBrowser", title: nil)
-    static let startup = SettingsSection(tag: 1, name: "startup", title: LocalizedStringResource("Startup"))
-    static let sidebar = SettingsSection(tag: 2, name: "sidebar", title: LocalizedStringResource("Sidebar"))
-    static let translation = SettingsSection(tag: 3, name: "translation", title: LocalizedStringResource("Translation"))
+    static let defaultBrowser = SettingsSection(
+        tag: 0,
+        name: "defaultBrowser",
+        title: nil,
+        searchTerms: LocalizedStringResource("make Crest the default check again")
+    )
+    static let startup = SettingsSection(
+        tag: 1,
+        name: "startup",
+        title: LocalizedStringResource("Startup"),
+        searchTerms: LocalizedStringResource("launch restore when Crest opens")
+    )
+    static let sidebar = SettingsSection(
+        tag: 2,
+        name: "sidebar",
+        title: LocalizedStringResource("Sidebar"),
+        searchTerms: LocalizedStringResource("floating sidebar narrow window")
+    )
+    static let translation = SettingsSection(
+        tag: 3,
+        name: "translation",
+        title: LocalizedStringResource("Translation"),
+        searchTerms: LocalizedStringResource("translate languages")
+    )
     static let translationLanguages = SettingsSection(
         tag: 4,
         name: "translationLanguages",
-        title: LocalizedStringResource("Translate automatically from")
+        title: LocalizedStringResource("Translate automatically from"),
+        searchTerms: LocalizedStringResource("languages download translate")
     )
-    static let webpages = SettingsSection(tag: 5, name: "webpages", title: LocalizedStringResource("Webpages"))
+    static let webpages = SettingsSection(
+        tag: 5,
+        name: "webpages",
+        title: LocalizedStringResource("Webpages"),
+        searchTerms: LocalizedStringResource("spelling spell check typing text editing")
+    )
     static let pictureInPicture = SettingsSection(
         tag: 6,
         name: "pictureInPicture",
-        title: LocalizedStringResource("Picture in Picture")
+        title: LocalizedStringResource("Picture in Picture"),
+        searchTerms: LocalizedStringResource("video floating PiP")
     )
-    static let developer = SettingsSection(tag: 7, name: "developer", title: LocalizedStringResource("Developer"))
-    static let quitting = SettingsSection(tag: 8, name: "quitting", title: LocalizedStringResource("Quitting"))
-    static let newTabs = SettingsSection(tag: 9, name: "newTabs", title: LocalizedStringResource("New tabs"))
+    static let developer = SettingsSection(
+        tag: 7,
+        name: "developer",
+        title: LocalizedStringResource("Developer"),
+        searchTerms: LocalizedStringResource("localhost local pages developer toolbar")
+    )
+    static let quitting = SettingsSection(
+        tag: 8,
+        name: "quitting",
+        title: LocalizedStringResource("Quitting"),
+        searchTerms: LocalizedStringResource("quit confirm")
+    )
+    static let newTabs = SettingsSection(
+        tag: 9,
+        name: "newTabs",
+        title: LocalizedStringResource("New tabs"),
+        searchTerms: LocalizedStringResource("focus switch Shift Command-click middle-click move between Spaces position folder")
+    )
     static let pinnedAndSavedTabs = SettingsSection(
         tag: 10,
         name: "pinnedAndSavedTabs",
-        title: LocalizedStringResource("Pinned and saved tabs")
+        title: LocalizedStringResource("Pinned and saved tabs"),
+        searchTerms: LocalizedStringResource("pinned saved close resume restore root URL favicon unload unloading return")
     )
-    static let splitView = SettingsSection(tag: 11, name: "splitView", title: LocalizedStringResource("Split View"))
-    static let switching = SettingsSection(tag: 12, name: "switching", title: LocalizedStringResource("Switching"))
-    static let tidy = SettingsSection(tag: 13, name: "tidy", title: LocalizedStringResource("Tidy"))
+    static let splitView = SettingsSection(
+        tag: 11,
+        name: "splitView",
+        title: LocalizedStringResource("Split View"),
+        searchTerms: LocalizedStringResource("pointer mouse focus")
+    )
+    static let switching = SettingsSection(
+        tag: 12,
+        name: "switching",
+        title: LocalizedStringResource("Switching"),
+        searchTerms: LocalizedStringResource("recent tabs switcher Control-Tab")
+    )
+    static let tidy = SettingsSection(
+        tag: 13,
+        name: "tidy",
+        title: LocalizedStringResource("Tidy"),
+        searchTerms: LocalizedStringResource("organize sort open tabs into groups by topic Apple Intelligence")
+    )
     static let sidebarWidgets = SettingsSection(
         tag: 14,
         name: "sidebarWidgets",
-        title: LocalizedStringResource("Sidebar widgets")
+        title: LocalizedStringResource("Sidebar widgets"),
+        searchTerms: LocalizedStringResource("widgets Now Playing media cards")
     )
     static let externalLinks = SettingsSection(
         tag: 15,
         name: "externalLinks",
-        title: LocalizedStringResource("Links from other apps")
+        title: LocalizedStringResource("Links from other apps"),
+        searchTerms: LocalizedStringResource("external apps open in Space default links")
     )
     static let quickWindow = SettingsSection(
         tag: 16,
         name: "quickWindow",
-        title: LocalizedStringResource("Quick Window")
+        title: LocalizedStringResource("Quick Window"),
+        searchTerms: LocalizedStringResource("auto-archive remember Space site")
     )
-    static let peek = SettingsSection(tag: 17, name: "peek", title: LocalizedStringResource("Peek"))
-    static let routing = SettingsSection(tag: 18, name: "routing", title: LocalizedStringResource("Routing"))
-    static let appIdentity = SettingsSection(tag: 19, name: "appIdentity", title: nil)
+    static let peek = SettingsSection(
+        tag: 17,
+        name: "peek",
+        title: LocalizedStringResource("Peek"),
+        searchTerms: LocalizedStringResource("cross-site links pinned saved modifier animation preview")
+    )
+    static let routing = SettingsSection(
+        tag: 18,
+        name: "routing",
+        title: LocalizedStringResource("Routing"),
+        searchTerms: LocalizedStringResource("routes rules sites open in Space new route")
+    )
+    static let appIdentity = SettingsSection(
+        tag: 19,
+        name: "appIdentity",
+        title: nil,
+        searchTerms: LocalizedStringResource("version build")
+    )
     static let softwareUpdates = SettingsSection(
         tag: 20,
         name: "softwareUpdates",
-        title: LocalizedStringResource("Software updates")
+        title: LocalizedStringResource("Software updates"),
+        searchTerms: LocalizedStringResource("updates update channel check for updates automatically download install Stable Nightly Development Experimental")
     )
-    static let releaseNotes = SettingsSection(tag: 21, name: "releaseNotes", title: nil)
+    static let releaseNotes = SettingsSection(
+        tag: 21,
+        name: "releaseNotes",
+        title: nil,
+        searchTerms: LocalizedStringResource("what's new changelog release notes")
+    )
     static let communityAndSupport = SettingsSection(
         tag: 22,
         name: "communityAndSupport",
-        title: LocalizedStringResource("Community and support")
+        title: LocalizedStringResource("Community and support"),
+        searchTerms: LocalizedStringResource("feedback Reddit GitHub issues report roadmap support community")
     )
-    static let setup = SettingsSection(tag: 23, name: "setup", title: LocalizedStringResource("Setup"))
-    static let featureFlags = SettingsSection(tag: 24, name: "featureFlags", title: nil)
+    static let setup = SettingsSection(
+        tag: 23,
+        name: "setup",
+        title: LocalizedStringResource("Setup"),
+        searchTerms: LocalizedStringResource("onboarding again")
+    )
+    static let featureFlags = SettingsSection(
+        tag: 24,
+        name: "featureFlags",
+        title: nil,
+        searchTerms: LocalizedStringResource("experimental")
+    )
     static let importAndExport = SettingsSection(
         tag: 25,
         name: "importAndExport",
-        title: LocalizedStringResource("Import and export")
+        title: LocalizedStringResource("Import and export"),
+        searchTerms: LocalizedStringResource("import export backup bookmarks HTML another browser data")
     )
-    static let search = SettingsSection(tag: 26, name: "search", title: LocalizedStringResource("Search"))
-    static let results = SettingsSection(tag: 27, name: "results", title: LocalizedStringResource("Results"))
+    static let search = SettingsSection(
+        tag: 26,
+        name: "search",
+        title: LocalizedStringResource("Search"),
+        searchTerms: LocalizedStringResource("default search engine Google private windows suggestions Tab Space providers")
+    )
+    static let results = SettingsSection(
+        tag: 27,
+        name: "results",
+        title: LocalizedStringResource("Results"),
+        searchTerms: LocalizedStringResource("command palette layout top hit open tabs match reasons blended")
+    )
     static let paletteSections = SettingsSection(
         tag: 28,
         name: "paletteSections",
-        title: LocalizedStringResource("Sections")
+        title: LocalizedStringResource("Sections"),
+        searchTerms: LocalizedStringResource("sections order reset results shown")
     )
-    static let alsoShow = SettingsSection(tag: 29, name: "alsoShow", title: LocalizedStringResource("Also show"))
-    static let typing = SettingsSection(tag: 30, name: "typing", title: LocalizedStringResource("Typing"))
-    static let searchProviders = SettingsSection(tag: 31, name: "searchProviders", title: nil)
-    static let contentBlockingLevel = SettingsSection(tag: 32, name: "contentBlockingLevel", title: nil)
+    static let alsoShow = SettingsSection(
+        tag: 29,
+        name: "alsoShow",
+        title: LocalizedStringResource("Also show"),
+        searchTerms: LocalizedStringResource("settings pages scope filters calculator paste and go")
+    )
+    static let typing = SettingsSection(
+        tag: 30,
+        name: "typing",
+        title: LocalizedStringResource("Typing"),
+        searchTerms: LocalizedStringResource("sites before search complete addresses inline autocomplete learn clear learned choices")
+    )
+    static let searchProviders = SettingsSection(
+        tag: 31,
+        name: "searchProviders",
+        title: nil,
+        searchTerms: LocalizedStringResource("site searches providers shortcuts keywords YouTube Wikipedia scopes add provider restore defaults")
+    )
+    static let contentBlockingLevel = SettingsSection(
+        tag: 32,
+        name: "contentBlockingLevel",
+        title: nil,
+        searchTerms: LocalizedStringResource("ads trackers content blocking level strict balanced off customized")
+    )
     static let adsAndTrackers = SettingsSection(
         tag: 33,
         name: "adsAndTrackers",
-        title: LocalizedStringResource("Ads and Trackers")
+        title: LocalizedStringResource("Ads and Trackers"),
+        searchTerms: LocalizedStringResource("filter lists EasyList EasyPrivacy")
     )
     static let regionalFilterLists = SettingsSection(
         tag: 34,
         name: "regionalFilterLists",
-        title: LocalizedStringResource("Regional")
+        title: LocalizedStringResource("Regional"),
+        searchTerms: LocalizedStringResource("filter lists regional languages")
     )
     static let annoyancesFilterLists = SettingsSection(
         tag: 35,
         name: "annoyancesFilterLists",
-        title: LocalizedStringResource("Annoyances")
+        title: LocalizedStringResource("Annoyances"),
+        searchTerms: LocalizedStringResource("filter lists cookie notices annoyances")
     )
-    static let filterListUpdates = SettingsSection(tag: 36, name: "filterListUpdates", title: nil)
+    static let filterListUpdates = SettingsSection(
+        tag: 36,
+        name: "filterListUpdates",
+        title: nil,
+        searchTerms: LocalizedStringResource("update now filter lists")
+    )
     static let customFilterLists = SettingsSection(
         tag: 37,
         name: "customFilterLists",
-        title: LocalizedStringResource("Your Lists")
+        title: LocalizedStringResource("Your Lists"),
+        searchTerms: LocalizedStringResource("subscribe custom filter lists address URL add list")
     )
     static let customFilters = SettingsSection(
         tag: 38,
         name: "customFilters",
-        title: LocalizedStringResource("My Filters")
+        title: LocalizedStringResource("My Filters"),
+        searchTerms: LocalizedStringResource("custom rules block element")
     )
     static let blockingSites = SettingsSection(
         tag: 39,
         name: "blockingSites",
-        title: LocalizedStringResource("Sites with Blocking Off")
+        title: LocalizedStringResource("Sites with Blocking Off"),
+        searchTerms: LocalizedStringResource("sites allowlist exceptions turn on blocking")
     )
-    static let shortcuts = SettingsSection(tag: 40, name: "shortcuts", title: nil)
+    static let shortcuts = SettingsSection(
+        tag: 40,
+        name: "shortcuts",
+        title: nil,
+        searchTerms: LocalizedStringResource("keyboard keys commands rebind remap hotkeys")
+    )
     static let performance = SettingsSection(
         tag: 41,
         name: "performance",
-        title: LocalizedStringResource("Performance")
+        title: LocalizedStringResource("Performance"),
+        searchTerms: LocalizedStringResource("background tabs frame rate")
     )
-    static let engineFeatureFlags = SettingsSection(tag: 42, name: "engineFeatureFlags", title: nil)
-    static let lookAndFeelPreview = SettingsSection(tag: 43, name: "lookAndFeelPreview", title: nil)
-    static let addressBar = SettingsSection(tag: 44, name: "addressBar", title: LocalizedStringResource("Address bar"))
-    static let spaceIcons = SettingsSection(tag: 45, name: "spaceIcons", title: LocalizedStringResource("Space icons"))
-    static let window = SettingsSection(tag: 46, name: "window", title: LocalizedStringResource("Window"))
+    static let engineFeatureFlags = SettingsSection(
+        tag: 42,
+        name: "engineFeatureFlags",
+        title: nil,
+        searchTerms: LocalizedStringResource("WebKit Chromium experimental preview testable developer stable runtime flags features")
+    )
+    static let lookAndFeelPreview = SettingsSection(tag: 43, name: "lookAndFeelPreview", title: nil, searchTerms: nil)
+    static let addressBar = SettingsSection(
+        tag: 44,
+        name: "addressBar",
+        title: LocalizedStringResource("Address bar"),
+        searchTerms: LocalizedStringResource("toolbar position layout")
+    )
+    static let spaceIcons = SettingsSection(
+        tag: 45,
+        name: "spaceIcons",
+        title: LocalizedStringResource("Space icons"),
+        searchTerms: LocalizedStringResource("sidebar dots")
+    )
+    static let window = SettingsSection(
+        tag: 46,
+        name: "window",
+        title: LocalizedStringResource("Window"),
+        searchTerms: LocalizedStringResource("theme accent color sidebar left right fullscreen interface")
+    )
     static let tabsAndPins = SettingsSection(
         tag: 47,
         name: "tabsAndPins",
-        title: LocalizedStringResource("Tabs and pins")
+        title: LocalizedStringResource("Tabs and pins"),
+        searchTerms: LocalizedStringResource("corner radius spacing padding density pin layout rows accent")
     )
-    static let tabStatus = SettingsSection(tag: 48, name: "tabStatus", title: LocalizedStringResource("Tab status"))
+    static let tabStatus = SettingsSection(
+        tag: 48,
+        name: "tabStatus",
+        title: LocalizedStringResource("Tab status"),
+        searchTerms: LocalizedStringResource("badge replace icon audio")
+    )
     static let addressField = SettingsSection(
         tag: 49,
         name: "addressField",
-        title: LocalizedStringResource("Address field")
+        title: LocalizedStringResource("Address field"),
+        searchTerms: LocalizedStringResource("one line two lines site only accent outline editing copy URL")
     )
-    static let folders = SettingsSection(tag: 50, name: "folders", title: LocalizedStringResource("Folders"))
-    static let groups = SettingsSection(tag: 51, name: "groups", title: LocalizedStringResource("Groups"))
+    static let folders = SettingsSection(
+        tag: 50,
+        name: "folders",
+        title: LocalizedStringResource("Folders"),
+        searchTerms: nil
+    )
+    static let groups = SettingsSection(
+        tag: 51,
+        name: "groups",
+        title: LocalizedStringResource("Groups"),
+        searchTerms: nil
+    )
     static let hoverPreviews = SettingsSection(
         tag: 52,
         name: "hoverPreviews",
-        title: LocalizedStringResource("Preview hover")
+        title: LocalizedStringResource("Preview hover"),
+        searchTerms: LocalizedStringResource("hover preview tabs folders cards")
     )
-    static let holdPreviews = SettingsSection(tag: 53, name: "holdPreviews", title: LocalizedStringResource("Previews"))
-    static let page = SettingsSection(tag: 54, name: "page", title: LocalizedStringResource("Page"))
-    static let appIcon = SettingsSection(tag: 55, name: "appIcon", title: LocalizedStringResource("App icon"))
-    static let moreCustomization = SettingsSection(tag: 56, name: "moreCustomization", title: nil)
-    static let lookAndFeelReset = SettingsSection(tag: 57, name: "lookAndFeelReset", title: nil)
+    static let holdPreviews = SettingsSection(
+        tag: 53,
+        name: "holdPreviews",
+        title: LocalizedStringResource("Previews"),
+        searchTerms: LocalizedStringResource("preview tabs folders cards")
+    )
+    static let page = SettingsSection(
+        tag: 54,
+        name: "page",
+        title: LocalizedStringResource("Page"),
+        searchTerms: LocalizedStringResource("default page zoom percentage scale")
+    )
+    static let appIcon = SettingsSection(
+        tag: 55,
+        name: "appIcon",
+        title: LocalizedStringResource("App icon"),
+        searchTerms: LocalizedStringResource("Dock alternate icon")
+    )
+    static let moreCustomization = SettingsSection(
+        tag: 56,
+        name: "moreCustomization",
+        title: nil,
+        searchTerms: LocalizedStringResource("animation motion fine tuning")
+    )
+    static let lookAndFeelReset = SettingsSection(
+        tag: 57,
+        name: "lookAndFeelReset",
+        title: nil,
+        searchTerms: LocalizedStringResource("reset appearance defaults")
+    )
     static let spaceBrowsing = SettingsSection(
         tag: 58,
         name: "spaceBrowsing",
-        title: LocalizedStringResource("Browsing")
+        title: LocalizedStringResource("Browsing"),
+        searchTerms: LocalizedStringResource("search engine suggestions archive tabs cleanup")
     )
-    static let spaceAutofill = SettingsSection(tag: 59, name: "spaceAutofill", title: nil)
-    static let spacePinnedTabs = SettingsSection(tag: 60, name: "spacePinnedTabs", title: nil)
+    static let spaceAutofill = SettingsSection(
+        tag: 59,
+        name: "spaceAutofill",
+        title: nil,
+        searchTerms: LocalizedStringResource("passwords autofill")
+    )
+    static let spacePinnedTabs = SettingsSection(
+        tag: 60,
+        name: "spacePinnedTabs",
+        title: nil,
+        searchTerms: LocalizedStringResource("separate pinned tabs group")
+    )
     static let spaceDownloads = SettingsSection(
         tag: 61,
         name: "spaceDownloads",
-        title: LocalizedStringResource("Downloads")
+        title: LocalizedStringResource("Downloads"),
+        searchTerms: LocalizedStringResource("downloads folder save location ask where to save")
     )
-    static let spaceLock = SettingsSection(tag: 62, name: "spaceLock", title: LocalizedStringResource("Lock"))
-    static let keep = SettingsSection(tag: 63, name: "keep", title: LocalizedStringResource("Keep"))
+    static let spaceLock = SettingsSection(
+        tag: 62,
+        name: "spaceLock",
+        title: LocalizedStringResource("Lock"),
+        searchTerms: LocalizedStringResource("Touch ID Face ID password private protect")
+    )
+    static let keep = SettingsSection(
+        tag: 63,
+        name: "keep",
+        title: LocalizedStringResource("Keep"),
+        searchTerms: LocalizedStringResource("history retention records archive downloads delete older")
+    )
     static let systemPermissions = SettingsSection(
         tag: 64,
         name: "systemPermissions",
-        title: LocalizedStringResource("System permissions")
+        title: LocalizedStringResource("System permissions"),
+        searchTerms: LocalizedStringResource("access camera microphone location notifications passkeys files folders downloads allow blocked repair")
     )
-    static let spacesPrivacy = SettingsSection(tag: 65, name: "spacesPrivacy", title: LocalizedStringResource("Spaces"))
-    static let chosenSpacePrivacy = SettingsSection(tag: 66, name: "chosenSpacePrivacy", title: nil)
-    static let spaceExtensions = SettingsSection(tag: 67, name: "spaceExtensions", title: nil)
+    static let spacesPrivacy = SettingsSection(
+        tag: 65,
+        name: "spacesPrivacy",
+        title: LocalizedStringResource("Spaces"),
+        searchTerms: LocalizedStringResource("each Space history site permissions privacy")
+    )
+    static let chosenSpacePrivacy = SettingsSection(
+        tag: 66,
+        name: "chosenSpacePrivacy",
+        title: nil,
+        searchTerms: LocalizedStringResource("choose Space privacy")
+    )
+    static let spaceExtensions = SettingsSection(
+        tag: 67,
+        name: "spaceExtensions",
+        title: nil,
+        searchTerms: LocalizedStringResource("extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies")
+    )
     static let sitePermissions = SettingsSection(
         tag: 68,
         name: "sitePermissions",
-        title: LocalizedStringResource("Site permissions")
+        title: LocalizedStringResource("Site permissions"),
+        searchTerms: LocalizedStringResource("camera microphone location notifications reset")
     )
     static let websiteData = SettingsSection(
         tag: 69,
         name: "websiteData",
-        title: LocalizedStringResource("Website data")
+        title: LocalizedStringResource("Website data"),
+        searchTerms: LocalizedStringResource("cookies cache storage remove signed out")
     )
     static let clearBrowsingData = SettingsSection(
         tag: 70,
         name: "clearBrowsingData",
-        title: LocalizedStringResource("Clear browsing data")
+        title: LocalizedStringResource("Clear browsing data"),
+        searchTerms: LocalizedStringResource("history cache time range")
     )
-    static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil)
+    static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil, searchTerms: nil)
+    static let defaultEngine = SettingsSection(
+        tag: 72,
+        name: "defaultEngine",
+        title: LocalizedStringResource("Default engine"),
+        searchTerms: LocalizedStringResource("Chromium WebKit hybrid recommended browser engine")
+    )
+    static let engineRules = SettingsSection(
+        tag: 73,
+        name: "engineRules",
+        title: LocalizedStringResource("Website rules"),
+        searchTerms: LocalizedStringResource("websites rules site engine protected video DRM compatibility")
+    )
+    static let iCloud = SettingsSection(
+        tag: 74,
+        name: "iCloud",
+        title: LocalizedStringResource("iCloud"),
+        searchTerms: LocalizedStringResource("CloudKit sync status account upload download errors")
+    )
+    static let syncScope = SettingsSection(
+        tag: 75,
+        name: "syncScope",
+        title: LocalizedStringResource("What syncs"),
+        searchTerms: LocalizedStringResource("Spaces tabs history passwords cookies website data")
+    )
+    static let syncDiagnostics = SettingsSection(
+        tag: 76,
+        name: "syncDiagnostics",
+        title: nil,
+        searchTerms: LocalizedStringResource("diagnostics monitor pending records")
+    )
+    static let crestPasswords = SettingsSection(
+        tag: 77,
+        name: "crestPasswords",
+        title: LocalizedStringResource("Crest Passwords"),
+        searchTerms: LocalizedStringResource("passwords credentials autofill iCloud Keychain")
+    )
+    static let savedPasswords = SettingsSection(
+        tag: 78,
+        name: "savedPasswords",
+        title: LocalizedStringResource("Saved passwords"),
+        searchTerms: LocalizedStringResource("search sort import export select one-time codes authenticator two-factor")
+    )
+    static let systemPasskeys = SettingsSection(
+        tag: 79,
+        name: "systemPasskeys",
+        title: LocalizedStringResource("System passkeys"),
+        searchTerms: LocalizedStringResource("passkeys access")
+    )
+    static let addresses = SettingsSection(
+        tag: 80,
+        name: "addresses",
+        title: LocalizedStringResource("Addresses"),
+        searchTerms: LocalizedStringResource("autofill address")
+    )
+    static let paymentCards = SettingsSection(
+        tag: 81,
+        name: "paymentCards",
+        title: LocalizedStringResource("Payment cards"),
+        searchTerms: LocalizedStringResource("credit card autofill")
+    )
+    static let agentAccess = SettingsSection(
+        tag: 82,
+        name: "agentAccess",
+        title: nil,
+        searchTerms: LocalizedStringResource("AI MCP model context protocol coding agents automation Claude Codex Cursor")
+    )
+    static let agentConnection = SettingsSection(
+        tag: 83,
+        name: "agentConnection",
+        title: LocalizedStringResource("Connect an Agent"),
+        searchTerms: LocalizedStringResource("connect command line terminal setup")
+    )
+    static let agentSpaces = SettingsSection(
+        tag: 84,
+        name: "agentSpaces",
+        title: LocalizedStringResource("Spaces"),
+        searchTerms: LocalizedStringResource("agent Spaces allowed")
+    )
+    static let agentScripts = SettingsSection(
+        tag: 85,
+        name: "agentScripts",
+        title: nil,
+        searchTerms: LocalizedStringResource("scripts pages")
+    )
+    static let agentSessions = SettingsSection(
+        tag: 86,
+        name: "agentSessions",
+        title: LocalizedStringResource("Connected"),
+        searchTerms: LocalizedStringResource("connected agents sessions activity disconnect")
+    )
+    static let allowedAgents = SettingsSection(
+        tag: 87,
+        name: "allowedAgents",
+        title: LocalizedStringResource("Allowed agents"),
+        searchTerms: LocalizedStringResource("forget remove agents")
+    )
+    static let spaceAppearance = SettingsSection(
+        tag: 88,
+        name: "spaceAppearance",
+        title: nil,
+        searchTerms: LocalizedStringResource("Crest Studio name icon emblem colors theme banner background pattern gradient accent intensity light dark")
+    )
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -39134,7 +39692,24 @@ struct SettingsSection: Hashable, Sendable {
         sitePermissions,
         websiteData,
         clearBrowsingData,
-        spaceGroupSharing
+        spaceGroupSharing,
+        defaultEngine,
+        engineRules,
+        iCloud,
+        syncScope,
+        syncDiagnostics,
+        crestPasswords,
+        savedPasswords,
+        systemPasskeys,
+        addresses,
+        paymentCards,
+        agentAccess,
+        agentConnection,
+        agentSpaces,
+        agentScripts,
+        agentSessions,
+        allowedAgents,
+        spaceAppearance
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -39152,10 +39727,12 @@ struct SettingsSection: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource?
+        let searchTerms: LocalizedStringResource?
 
-        init(name: String, title: LocalizedStringResource?) {
+        init(name: String, title: LocalizedStringResource?, searchTerms: LocalizedStringResource?) {
             self.name = name
             self.title = title
+            self.searchTerms = searchTerms
         }
     }
 }

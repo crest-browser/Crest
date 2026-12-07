@@ -43,6 +43,7 @@ struct BrowserEngineSettingsPane: View {
             } footer: {
                 CrestFormFootnote("Open pages keep their engine.")
             }
+            .browserSettingsSection(.defaultEngine)
             Section {
                 if preferences.rules.isEmpty {
                     Text("No website rules")
@@ -81,6 +82,7 @@ struct BrowserEngineSettingsPane: View {
             } footer: {
                 CrestFormFootnote("A rule for a site doesn’t include its subdomains.")
             }
+            .browserSettingsSection(.engineRules)
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }
         .sheet(item: $editing) { draft in

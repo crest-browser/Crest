@@ -7,6 +7,8 @@ struct MobileBrowserCompactSettingsLayout: View {
     let dataDeleter: any BrowserSpaceDataDeleting
     @Binding var searchText: String
     @Binding var path: [BrowserSettingsDestination]
+    let search: BrowserSettingsSearch
+    let openSection: (SettingsSearchTarget) -> Void
     let dismiss: (() -> Void)?
 
     @Environment(\.locale) private var locale
@@ -23,6 +25,17 @@ struct MobileBrowserCompactSettingsLayout: View {
                             MobileSettingsDestinationRow(destination: destination)
                         }
                         .accessibilityIdentifier(BrowserMobileAccessibilityID.settingsDestination(destination))
+                        ForEach(results.filter { $0.target.listingDestination == destination }, id: \.target) {
+                            result in
+                            Button {
+                                openSection(result.target)
+                            } label: {
+                                MobileSettingsSectionResultRow(result: result, destination: destination)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(
+                                "settings-result-\(result.target.destination.name)-\(result.target.section.name)")
+                        }
                     }
                 }
             }
@@ -49,7 +62,17 @@ struct MobileBrowserCompactSettingsLayout: View {
         BrowserSettingsDestination.visible(
             matching: searchText,
             locale: locale,
-            in: browser.core.state
+            in: browser.core.state,
+            sections: results
         )
+    }
+
+    /// The sections the search finds, once it is long enough to mean
+    /// something.
+    private var results: [SettingsSearchEntry] {
+        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return [] }
+        return search.sections(
+            matching: searchText, locale: locale,
+            in: BrowserSettingsSearchContext(state: browser.core.state, passwordLayout: .mobilePage))
     }
 }

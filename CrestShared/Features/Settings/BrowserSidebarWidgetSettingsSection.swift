@@ -17,6 +17,7 @@ struct BrowserSidebarWidgetSettingsSection: View {
                     )
                 }
             }
+            .browserSettingsDrawnSection()
         }
     }
 

@@ -84,9 +84,9 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
         widgetRuntime.map { BrowserSidebarWidgetSettingsSection(runtime: $0) }
     }
 
-    func linkRoutes() -> some View { linkRoutesView }
+    func linkRoutes() -> some View { linkRoutesView.map { $0.browserSettingsDrawnSection() } }
 
-    func appIdentity() -> some View { appIdentityView }
+    func appIdentity() -> some View { appIdentityView.map { $0.browserSettingsDrawnSection() } }
 
     func softwareUpdates() -> some View {
         #if os(macOS)
@@ -96,9 +96,9 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
         #endif
     }
 
-    func releaseNotes() -> some View { releaseNotesView }
+    func releaseNotes() -> some View { releaseNotesView.map { $0.browserSettingsDrawnSection() } }
 
-    func dataPortability() -> some View { dataPortabilityView }
+    func dataPortability() -> some View { dataPortabilityView.map { $0.browserSettingsDrawnSection() } }
 
     func paletteSections() -> some View { BrowserPaletteSectionsSettingsRows(preferences: .shared) }
 
@@ -113,34 +113,34 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     @ViewBuilder
     func filterListUpdates() -> some View {
         if let core = browser?.core {
-            BrowserFilterListUpdateSettingsSection(core: core).disabled(blockingIsOff)
+            BrowserFilterListUpdateSettingsSection(core: core).disabled(blockingIsOff).browserSettingsDrawnSection()
         }
     }
 
     @ViewBuilder
     func customFilterLists() -> some View {
         if let core = browser?.core {
-            BrowserCustomFilterListsSettingsSection(core: core).disabled(blockingIsOff)
+            BrowserCustomFilterListsSettingsSection(core: core).disabled(blockingIsOff).browserSettingsDrawnSection()
         }
     }
 
     @ViewBuilder
     func customFilters() -> some View {
         if let core = browser?.core {
-            BrowserCustomFiltersSettingsSection(core: core).disabled(blockingIsOff)
+            BrowserCustomFiltersSettingsSection(core: core).disabled(blockingIsOff).browserSettingsDrawnSection()
         }
     }
 
     @ViewBuilder
     func blockingSites() -> some View {
         if let core = browser?.core {
-            BrowserBlockingSitesSettingsSection(core: core).disabled(blockingIsOff)
+            BrowserBlockingSitesSettingsSection(core: core).disabled(blockingIsOff).browserSettingsDrawnSection()
         }
     }
 
     func shortcuts() -> some View {
         #if os(macOS)
-            shortcutsView
+            shortcutsView.map { $0.browserSettingsDrawnSection() }
         #else
             EmptyView()
         #endif
@@ -165,11 +165,11 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
         }
     }
 
-    func spaceLock() -> some View { spaceLockView }
+    func spaceLock() -> some View { spaceLockView.map { $0.browserSettingsDrawnSection() } }
 
     func systemPermissions() -> some View {
         #if os(macOS)
-            systemPermissionsView
+            systemPermissionsView.map { $0.browserSettingsDrawnSection() }
         #else
             EmptyView()
         #endif
@@ -179,16 +179,17 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
 
     func spaceExtensions() -> EmptyView { EmptyView() }
 
-    func savedSitePermissions() -> some View { savedSitePermissionsView }
+    func savedSitePermissions() -> some View { savedSitePermissionsView.map { $0.browserSettingsDrawnSection() } }
 
-    func websiteData() -> some View { websiteDataView }
+    func websiteData() -> some View { websiteDataView.map { $0.browserSettingsDrawnSection() } }
 
-    func clearBrowsingData() -> some View { clearBrowsingDataView }
+    func clearBrowsingData() -> some View { clearBrowsingDataView.map { $0.browserSettingsDrawnSection() } }
 
     @ViewBuilder
     private func filterLists(_ group: FilterListGroup) -> some View {
         if let core = browser?.core {
             BrowserFilterListGroupSettingsSection(core: core, group: group)
+                .browserSettingsDrawnSection()
         }
     }
 
@@ -273,17 +274,17 @@ protocol SettingsSurfaceDrawing {
 extension SettingsSurface {
     @MainActor @ViewBuilder func drawn<Drawer: SettingsSurfaceDrawing>(by drawer: Drawer) -> some View {
         switch visit(with: SettingsSurfaceDrawingMemberVisitor()) {
-        case .defaultBrowser: drawer.defaultBrowser()
-        case .translationLanguages: drawer.translationLanguages()
-        case .pictureInPicturePreview: drawer.pictureInPicturePreview()
-        case .tabTidying: drawer.tabTidying()
+        case .defaultBrowser: drawer.defaultBrowser().browserSettingsDrawnSection()
+        case .translationLanguages: drawer.translationLanguages().browserSettingsDrawnSection()
+        case .pictureInPicturePreview: drawer.pictureInPicturePreview().browserSettingsDrawnSection()
+        case .tabTidying: drawer.tabTidying().browserSettingsDrawnSection()
         case .sidebarWidgets: drawer.sidebarWidgets()
         case .linkRoutes: drawer.linkRoutes()
         case .appIdentity: drawer.appIdentity()
-        case .softwareUpdates: drawer.softwareUpdates()
+        case .softwareUpdates: drawer.softwareUpdates().browserSettingsDrawnSection()
         case .releaseNotes: drawer.releaseNotes()
         case .dataPortability: drawer.dataPortability()
-        case .paletteSections: drawer.paletteSections()
+        case .paletteSections: drawer.paletteSections().browserSettingsDrawnSection()
         case .searchProviders: drawer.searchProviders()
         case .adsAndTrackersFilterLists: drawer.adsAndTrackersFilterLists()
         case .regionalFilterLists: drawer.regionalFilterLists()
@@ -293,17 +294,17 @@ extension SettingsSurface {
         case .customFilters: drawer.customFilters()
         case .blockingSites: drawer.blockingSites()
         case .shortcuts: drawer.shortcuts()
-        case .engineFeatureFlags: drawer.engineFeatureFlags()
-        case .lookAndFeelPreview: drawer.lookAndFeelPreview()
-        case .addressBarPlacement: drawer.addressBarPlacement()
-        case .spaceIconDisplay: drawer.spaceIconDisplay()
-        case .appearanceAccent: drawer.appearanceAccent()
-        case .appIcon: drawer.appIcon()
-        case .downloadLocation: drawer.downloadLocation()
+        case .engineFeatureFlags: drawer.engineFeatureFlags().browserSettingsDrawnSection()
+        case .lookAndFeelPreview: drawer.lookAndFeelPreview().browserSettingsDrawnSection()
+        case .addressBarPlacement: drawer.addressBarPlacement().browserSettingsDrawnSection()
+        case .spaceIconDisplay: drawer.spaceIconDisplay().browserSettingsDrawnSection()
+        case .appearanceAccent: drawer.appearanceAccent().browserSettingsDrawnSection()
+        case .appIcon: drawer.appIcon().browserSettingsDrawnSection()
+        case .downloadLocation: drawer.downloadLocation().browserSettingsDrawnSection()
         case .spaceLock: drawer.spaceLock()
         case .systemPermissions: drawer.systemPermissions()
-        case .chosenSpacePrivacy: drawer.chosenSpacePrivacy()
-        case .spaceExtensions: drawer.spaceExtensions()
+        case .chosenSpacePrivacy: drawer.chosenSpacePrivacy().browserSettingsDrawnSection()
+        case .spaceExtensions: drawer.spaceExtensions().browserSettingsDrawnSection()
         case .savedSitePermissions: drawer.savedSitePermissions()
         case .websiteData: drawer.websiteData()
         case .clearBrowsingData: drawer.clearBrowsingData()

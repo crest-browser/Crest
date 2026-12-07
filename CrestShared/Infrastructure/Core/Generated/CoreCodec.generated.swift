@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x51, 0xf7, 0x56, 0x86, 0x47, 0xbb, 0xe0, 0xfc, 0xe6, 0x27, 0xce, 0x28, 0xbc, 0x68, 0x3e, 0xb5, 0xd5, 0x5d, 0x7e, 0x46, 0x6f, 0xc0, 0x0f, 0xcd, 0x10, 0x5b, 0x74, 0x3e, 0x58, 0xe5, 0x01, 0xb4
+        0xb6, 0x64, 0x6f, 0x3a, 0x34, 0x83, 0x90, 0xe3, 0xc3, 0x5f, 0x4a, 0x34, 0xf2, 0xb7, 0x0c, 0x24, 0xed, 0xc9, 0x85, 0x15, 0x10, 0xa9, 0x42, 0x39, 0xa5, 0x80, 0xc8, 0xf3, 0x13, 0xd9, 0x14, 0x70
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -561,56 +561,57 @@ enum CoreCodec {
         case 163: return try SelectionSearch(from: &reader)
         case 164: return try SettingsCatalog(from: &reader)
         case 165: return try SettingsPageContent(from: &reader)
-        case 166: return try SettingsSpaceTabContent(from: &reader)
-        case 167: return try SetupRoom(from: &reader)
-        case 168: return try SetupSpaceMenu(from: &reader)
-        case 169: return try SharesExtensionSidePanel(from: &reader)
-        case 170: return try ShortcutRowMenu(from: &reader)
-        case 171: return try ShouldOpenLinkPull(from: &reader)
-        case 172: return try SidebarBackgroundMenu(from: &reader)
-        case 173: return try SidebarTabControls(from: &reader)
-        case 174: return try SidebarWidgets(from: &reader)
-        case 175: return try SiteControlSlotMenu(from: &reader)
-        case 176: return try SiteControlSpaceMenu(from: &reader)
-        case 177: return try SiteControls(from: &reader)
-        case 178: return try SiteControlsPermissionMenu(from: &reader)
-        case 179: return try SiteDecision(from: &reader)
-        case 180: return try SitePermissionMenu(from: &reader)
-        case 181: return try SitePermissionRecordMenu(from: &reader)
-        case 182: return try SpaceDeletionQueue(from: &reader)
-        case 183: return try SpaceGroupCrestMenu(from: &reader)
-        case 184: return try SpaceHeaderMenu(from: &reader)
-        case 185: return try SpacePageMenu(from: &reader)
-        case 186: return try SpacePickerCrestMenu(from: &reader)
-        case 187: return try SpaceSearch(from: &reader)
-        case 188: return try SpaceSettingsMenu(from: &reader)
-        case 189: return try SplitGroupContextMenu(from: &reader)
-        case 190: return try SplitJoinCandidate(from: &reader)
-        case 191: return try SpreadOneTimeCode(from: &reader)
-        case 192: return try StandaloneQuickWindowSpace(from: &reader)
-        case 193: return try StoreListingExtension(from: &reader)
-        case 194: return try StrongPassword(from: &reader)
-        case 195: return try SwipeNeighbors(from: &reader)
-        case 196: return try SystemPasswordOffer(from: &reader)
-        case 197: return try SystemPasswordWriteThrough(from: &reader)
-        case 198: return try TabContextMenu(from: &reader)
-        case 199: return try TaskbarCommands(from: &reader)
-        case 200: return try TaskbarDownloads(from: &reader)
-        case 201: return try TranslationChoice(from: &reader)
-        case 202: return try UnavailableFeatureNotice(from: &reader)
-        case 203: return try UpdateChannels(from: &reader)
-        case 204: return try UpdateIsNewer(from: &reader)
-        case 205: return try UtilityFilterMenu(from: &reader)
-        case 206: return try UtilityList(from: &reader)
-        case 207: return try WearHouseCrest(from: &reader)
-        case 208: return try WebsiteDataMenu(from: &reader)
-        case 209: return try WebsiteDataRemoval(from: &reader)
-        case 210: return try WindowCatchUp(from: &reader)
-        case 211: return try WindowCloseQuits(from: &reader)
-        case 212: return try WindowPromptQueue(from: &reader)
-        case 213: return try WindowToReopen(from: &reader)
-        case 214: return try WorkspaceAllowsProtectedExport(from: &reader)
-        case 215: return try WriteCodeSetup(from: &reader)
+        case 166: return try SettingsSearchIndex(from: &reader)
+        case 167: return try SettingsSpaceTabContent(from: &reader)
+        case 168: return try SetupRoom(from: &reader)
+        case 169: return try SetupSpaceMenu(from: &reader)
+        case 170: return try SharesExtensionSidePanel(from: &reader)
+        case 171: return try ShortcutRowMenu(from: &reader)
+        case 172: return try ShouldOpenLinkPull(from: &reader)
+        case 173: return try SidebarBackgroundMenu(from: &reader)
+        case 174: return try SidebarTabControls(from: &reader)
+        case 175: return try SidebarWidgets(from: &reader)
+        case 176: return try SiteControlSlotMenu(from: &reader)
+        case 177: return try SiteControlSpaceMenu(from: &reader)
+        case 178: return try SiteControls(from: &reader)
+        case 179: return try SiteControlsPermissionMenu(from: &reader)
+        case 180: return try SiteDecision(from: &reader)
+        case 181: return try SitePermissionMenu(from: &reader)
+        case 182: return try SitePermissionRecordMenu(from: &reader)
+        case 183: return try SpaceDeletionQueue(from: &reader)
+        case 184: return try SpaceGroupCrestMenu(from: &reader)
+        case 185: return try SpaceHeaderMenu(from: &reader)
+        case 186: return try SpacePageMenu(from: &reader)
+        case 187: return try SpacePickerCrestMenu(from: &reader)
+        case 188: return try SpaceSearch(from: &reader)
+        case 189: return try SpaceSettingsMenu(from: &reader)
+        case 190: return try SplitGroupContextMenu(from: &reader)
+        case 191: return try SplitJoinCandidate(from: &reader)
+        case 192: return try SpreadOneTimeCode(from: &reader)
+        case 193: return try StandaloneQuickWindowSpace(from: &reader)
+        case 194: return try StoreListingExtension(from: &reader)
+        case 195: return try StrongPassword(from: &reader)
+        case 196: return try SwipeNeighbors(from: &reader)
+        case 197: return try SystemPasswordOffer(from: &reader)
+        case 198: return try SystemPasswordWriteThrough(from: &reader)
+        case 199: return try TabContextMenu(from: &reader)
+        case 200: return try TaskbarCommands(from: &reader)
+        case 201: return try TaskbarDownloads(from: &reader)
+        case 202: return try TranslationChoice(from: &reader)
+        case 203: return try UnavailableFeatureNotice(from: &reader)
+        case 204: return try UpdateChannels(from: &reader)
+        case 205: return try UpdateIsNewer(from: &reader)
+        case 206: return try UtilityFilterMenu(from: &reader)
+        case 207: return try UtilityList(from: &reader)
+        case 208: return try WearHouseCrest(from: &reader)
+        case 209: return try WebsiteDataMenu(from: &reader)
+        case 210: return try WebsiteDataRemoval(from: &reader)
+        case 211: return try WindowCatchUp(from: &reader)
+        case 212: return try WindowCloseQuits(from: &reader)
+        case 213: return try WindowPromptQueue(from: &reader)
+        case 214: return try WindowToReopen(from: &reader)
+        case 215: return try WorkspaceAllowsProtectedExport(from: &reader)
+        case 216: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -916,80 +917,82 @@ enum CoreCodec {
         case 33:
             return String(localized: try DataRetentionCategory(from: &reader).records)
         case 34:
-            return try SettingsSection(from: &reader).localizedPlainTitle()
+            return try SettingsSection(from: &reader).localizedPlainSearchTerms()
         case 35:
-            return String(localized: try SelectedTabStyle(from: &reader).title)
+            return try SettingsSection(from: &reader).localizedPlainTitle()
         case 36:
-            return String(localized: try SidebarSpacing(from: &reader).title)
+            return String(localized: try SelectedTabStyle(from: &reader).title)
         case 37:
+            return String(localized: try SidebarSpacing(from: &reader).title)
+        case 38:
             let value = try SpaceQuestionLabel(from: &reader)
             let argument = try reader.readString()
             let count = try reader.readInt()
             return try value.localizedText(argument: argument, count: count)
-        case 38:
+        case 39:
             let value = try SpaceQuestionLabel(from: &reader)
             let argument = try reader.readString()
             return try value.localizedText(argument: argument)
-        case 39:
+        case 40:
             let value = try SpaceQuestionLabel(from: &reader)
             let first = try reader.readString()
             let second = try reader.readString()
             return try value.localizedText(first: first, second: second)
-        case 40:
-            return try SpaceQuestionLabel(from: &reader).localizedPlainText()
         case 41:
-            return String(localized: try SettingsSpaceTab(from: &reader).title)
+            return try SpaceQuestionLabel(from: &reader).localizedPlainText()
         case 42:
-            return String(localized: try StartupBehavior(from: &reader).title)
+            return String(localized: try SettingsSpaceTab(from: &reader).title)
         case 43:
-            return String(localized: try SurfaceMaterial(from: &reader).title)
+            return String(localized: try StartupBehavior(from: &reader).title)
         case 44:
-            return String(localized: try SurfaceTone(from: &reader).title)
+            return String(localized: try SurfaceMaterial(from: &reader).title)
         case 45:
-            return String(localized: try TabBorderScope(from: &reader).title)
+            return String(localized: try SurfaceTone(from: &reader).title)
         case 46:
-            return String(localized: try TabStatusStyle(from: &reader).title)
+            return String(localized: try TabBorderScope(from: &reader).title)
         case 47:
-            return String(localized: try SiteControlAction(from: &reader).shortTitle)
+            return String(localized: try TabStatusStyle(from: &reader).title)
         case 48:
-            return String(localized: try SiteControlAction(from: &reader).title)
+            return String(localized: try SiteControlAction(from: &reader).shortTitle)
         case 49:
+            return String(localized: try SiteControlAction(from: &reader).title)
+        case 50:
             let value = try BrowsingDataCategory(from: &reader)
             return String(localized: value.clearSiteTitle ?? value.title)
-        case 50:
-            return String(localized: try SitePermissionDecision(from: &reader).title)
         case 51:
-            return try SiteControlLabel(from: &reader).localizedPlainText()
+            return String(localized: try SitePermissionDecision(from: &reader).title)
         case 52:
+            return try SiteControlLabel(from: &reader).localizedPlainText()
+        case 53:
             let value = try SiteControlLabel(from: &reader)
             let argument = try reader.readString()
             return try value.localizedText(argument: argument)
-        case 53:
+        case 54:
             let value = try SiteControlLabel(from: &reader)
             let argument = try decodeSettingsText(from: &reader, depth: depth + 1)
             return try value.localizedText(argument: argument)
-        case 54:
+        case 55:
             let value = try SiteControlLabel(from: &reader)
             let first = try decodeSettingsText(from: &reader, depth: depth + 1)
             let second = try decodeSettingsText(from: &reader, depth: depth + 1)
             return try value.localizedText(first: first, second: second)
-        case 55:
-            return String(localized: try SitePermission(from: &reader).askTitle)
         case 56:
-            return String(localized: try SitePermission(from: &reader).title)
+            return String(localized: try SitePermission(from: &reader).askTitle)
         case 57:
+            return String(localized: try SitePermission(from: &reader).title)
+        case 58:
             let value = try BlockedPopupStatus(from: &reader)
             return String(localized: value.retryGuidance ?? value.heading)
-        case 58:
-            return String(localized: try BlockedPopupStatus(from: &reader).heading)
         case 59:
+            return String(localized: try BlockedPopupStatus(from: &reader).heading)
+        case 60:
             let value = try BlockedPopupStatus(from: &reader)
             let argument = try reader.readString()
             return try value.localizedTriggerTitle(argument: argument)
-        case 60:
+        case 61:
             let value = try PageSecurity(from: &reader)
             return String(localized: value.detail ?? value.title)
-        case 61:
+        case 62:
             return String(localized: try PageSecurity(from: &reader).title)
         default:
             throw WireError.malformed("Unknown SettingsText tag \(tag)")
@@ -32800,6 +32803,105 @@ extension SettingsRow {
     }
 }
 
+extension SettingsSearchEntry {
+    init(from reader: inout WireReader) throws(WireError) {
+        let target = try SettingsSearchTarget(from: &reader)
+        let title = try CoreCodec.decodeSettingsText(from: &reader)
+        let termsCount = try reader.readCount()
+        var terms: [String] = []
+        terms.reserveCapacity(termsCount)
+        for _ in 0..<termsCount {
+            let termsElement = try CoreCodec.decodeSettingsText(from: &reader)
+            terms.append(termsElement)
+        }
+        self.init(target: target, title: title, terms: terms)
+    }
+}
+
+extension SettingsSearchIndex {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let systemFeaturesCount = try reader.readCount()
+        var systemFeatures: [OperatingSystemFeature] = []
+        systemFeatures.reserveCapacity(systemFeaturesCount)
+        for _ in 0..<systemFeaturesCount {
+            let systemFeaturesElement = try OperatingSystemFeature(from: &reader)
+            systemFeatures.append(systemFeaturesElement)
+        }
+        let spaceID: UUID?
+        if try reader.readPresence() {
+            let spaceIDValue = try reader.readUUID()
+            spaceID = spaceIDValue
+        } else {
+            spaceID = nil
+        }
+        self.init(workspaceID: workspaceID, systemFeatures: systemFeatures, spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeCount(systemFeatures.count)
+        for element0 in systemFeatures {
+            element0.encode(into: &writer)
+        }
+        if let present0 = spaceID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(166)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> SettingsSearchIndexAnswer {
+        let answer = try SettingsSearchIndexAnswer(from: &reader)
+        return answer
+    }
+}
+
+extension SettingsSearchIndexAnswer {
+    init(from reader: inout WireReader) throws(WireError) {
+        let entriesCount = try reader.readCount()
+        var entries: [SettingsSearchEntry] = []
+        entries.reserveCapacity(entriesCount)
+        for _ in 0..<entriesCount {
+            let entriesElement = try SettingsSearchEntry(from: &reader)
+            entries.append(entriesElement)
+        }
+        self.init(entries: entries)
+    }
+}
+
+extension SettingsSearchTarget {
+    init(from reader: inout WireReader) throws(WireError) {
+        let destination = try SettingsDestination(from: &reader)
+        let section = try SettingsSection(from: &reader)
+        let spaceTab: SettingsSpaceTab?
+        if try reader.readPresence() {
+            let spaceTabValue = try SettingsSpaceTab(from: &reader)
+            spaceTab = spaceTabValue
+        } else {
+            spaceTab = nil
+        }
+        self.init(destination: destination, section: section, spaceTab: spaceTab)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        destination.encode(into: &writer)
+        section.encode(into: &writer)
+        if let present0 = spaceTab {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
 extension SettingsSegmentedControl {
     init(from reader: inout WireReader) throws(WireError) {
         let optionsCount = try reader.readCount()
@@ -32876,7 +32978,7 @@ extension SettingsSpaceTabContent {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 
@@ -33670,7 +33772,7 @@ extension SetupRoom {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 
@@ -33717,7 +33819,7 @@ extension SetupSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 
@@ -34039,7 +34141,7 @@ extension SharesExtensionSidePanel {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(169)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 
@@ -34180,7 +34282,7 @@ extension ShortcutRowMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(170)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 
@@ -34229,7 +34331,7 @@ extension ShouldOpenLinkPull {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(171)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 
@@ -34711,7 +34813,7 @@ extension SidebarBackgroundMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(172)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 
@@ -35021,7 +35123,7 @@ extension SidebarTabControls {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(173)
+        writer.writeTag(174)
         encode(into: &writer)
     }
 
@@ -35373,7 +35475,7 @@ extension SidebarWidgets {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(174)
+        writer.writeTag(175)
         encode(into: &writer)
     }
 
@@ -35956,7 +36058,7 @@ extension SiteControlSlotMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(175)
+        writer.writeTag(176)
         encode(into: &writer)
     }
 
@@ -36016,7 +36118,7 @@ extension SiteControlSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(176)
+        writer.writeTag(177)
         encode(into: &writer)
     }
 
@@ -36132,7 +36234,7 @@ extension SiteControls {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(177)
+        writer.writeTag(178)
         encode(into: &writer)
     }
 
@@ -36208,7 +36310,7 @@ extension SiteControlsPermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(178)
+        writer.writeTag(179)
         encode(into: &writer)
     }
 
@@ -36275,7 +36377,7 @@ extension SiteDecision {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(179)
+        writer.writeTag(180)
         encode(into: &writer)
     }
 
@@ -36380,7 +36482,7 @@ extension SitePermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(180)
+        writer.writeTag(181)
         encode(into: &writer)
     }
 
@@ -36403,7 +36505,7 @@ extension SitePermissionRecordMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(181)
+        writer.writeTag(182)
         encode(into: &writer)
     }
 
@@ -37003,7 +37105,7 @@ extension SpaceDeletionQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(182)
+        writer.writeTag(183)
         encode(into: &writer)
     }
 
@@ -37217,7 +37319,7 @@ extension SpaceGroupCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(183)
+        writer.writeTag(184)
         encode(into: &writer)
     }
 
@@ -37246,7 +37348,7 @@ extension SpaceHeaderMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(184)
+        writer.writeTag(185)
         encode(into: &writer)
     }
 
@@ -37384,7 +37486,7 @@ extension SpacePageMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(185)
+        writer.writeTag(186)
         encode(into: &writer)
     }
 
@@ -37472,7 +37574,7 @@ extension SpacePickerCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(186)
+        writer.writeTag(187)
         encode(into: &writer)
     }
 
@@ -37506,7 +37608,7 @@ extension SpaceSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(187)
+        writer.writeTag(188)
         encode(into: &writer)
     }
 
@@ -37782,7 +37884,7 @@ extension SpaceSettingsMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(188)
+        writer.writeTag(189)
         encode(into: &writer)
     }
 
@@ -38115,7 +38217,7 @@ extension SplitGroupContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(189)
+        writer.writeTag(190)
         encode(into: &writer)
     }
 
@@ -38411,7 +38513,7 @@ extension SplitJoinCandidate {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(190)
+        writer.writeTag(191)
         encode(into: &writer)
     }
 
@@ -38526,7 +38628,7 @@ extension SpreadOneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(191)
+        writer.writeTag(192)
         encode(into: &writer)
     }
 
@@ -38653,7 +38755,7 @@ extension StandaloneQuickWindowSpace {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(192)
+        writer.writeTag(193)
         encode(into: &writer)
     }
 
@@ -38951,7 +39053,7 @@ extension StoreListingExtension {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(193)
+        writer.writeTag(194)
         encode(into: &writer)
     }
 
@@ -39049,7 +39151,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(194)
+        writer.writeTag(195)
         encode(into: &writer)
     }
 
@@ -39201,7 +39303,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(195)
+        writer.writeTag(196)
         encode(into: &writer)
     }
 
@@ -39351,7 +39453,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(196)
+        writer.writeTag(197)
         encode(into: &writer)
     }
 
@@ -39389,7 +39491,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(197)
+        writer.writeTag(198)
         encode(into: &writer)
     }
 
@@ -39562,7 +39664,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(198)
+        writer.writeTag(199)
         encode(into: &writer)
     }
 
@@ -40403,7 +40505,7 @@ extension TaskbarCommands {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(199)
+        writer.writeTag(200)
         encode(into: &writer)
     }
 
@@ -40452,7 +40554,7 @@ extension TaskbarDownloads {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(200)
+        writer.writeTag(201)
         encode(into: &writer)
     }
 
@@ -40790,7 +40892,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(201)
+        writer.writeTag(202)
         encode(into: &writer)
     }
 
@@ -40915,7 +41017,7 @@ extension UnavailableFeatureNotice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(202)
+        writer.writeTag(203)
         encode(into: &writer)
     }
 
@@ -41369,7 +41471,7 @@ extension UpdateChannels {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(203)
+        writer.writeTag(204)
         encode(into: &writer)
     }
 
@@ -41420,7 +41522,7 @@ extension UpdateIsNewer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(204)
+        writer.writeTag(205)
         encode(into: &writer)
     }
 
@@ -41493,7 +41595,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(205)
+        writer.writeTag(206)
         encode(into: &writer)
     }
 
@@ -41558,7 +41660,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(206)
+        writer.writeTag(207)
         encode(into: &writer)
     }
 
@@ -41671,7 +41773,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(207)
+        writer.writeTag(208)
         encode(into: &writer)
     }
 
@@ -41756,7 +41858,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(208)
+        writer.writeTag(209)
         encode(into: &writer)
     }
 
@@ -41805,7 +41907,7 @@ extension WebsiteDataRemoval {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(209)
+        writer.writeTag(210)
         encode(into: &writer)
     }
 
@@ -41852,7 +41954,7 @@ extension WindowCatchUp {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(210)
+        writer.writeTag(211)
         encode(into: &writer)
     }
 
@@ -41884,7 +41986,7 @@ extension WindowCloseQuits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(211)
+        writer.writeTag(212)
         encode(into: &writer)
     }
 
@@ -41984,7 +42086,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(212)
+        writer.writeTag(213)
         encode(into: &writer)
     }
 
@@ -42095,7 +42197,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(213)
+        writer.writeTag(214)
         encode(into: &writer)
     }
 
@@ -42116,7 +42218,7 @@ extension WorkspaceAllowsProtectedExport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(214)
+        writer.writeTag(215)
         encode(into: &writer)
     }
 
@@ -42211,7 +42313,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(215)
+        writer.writeTag(216)
         encode(into: &writer)
     }
 
@@ -47639,6 +47741,183 @@ extension SettingsLabel {
 }
 
 extension SettingsSection {
+    func localizedPlainSearchTerms() throws(WireError) -> String {
+        switch tag {
+        case Self.defaultBrowser.tag:
+            return String(localized: "make Crest the default check again")
+        case Self.startup.tag:
+            return String(localized: "launch restore when Crest opens")
+        case Self.sidebar.tag:
+            return String(localized: "floating sidebar narrow window")
+        case Self.translation.tag:
+            return String(localized: "translate languages")
+        case Self.translationLanguages.tag:
+            return String(localized: "languages download translate")
+        case Self.webpages.tag:
+            return String(localized: "spelling spell check typing text editing")
+        case Self.pictureInPicture.tag:
+            return String(localized: "video floating PiP")
+        case Self.developer.tag:
+            return String(localized: "localhost local pages developer toolbar")
+        case Self.quitting.tag:
+            return String(localized: "quit confirm")
+        case Self.newTabs.tag:
+            return String(localized: "focus switch Shift Command-click middle-click move between Spaces position folder")
+        case Self.pinnedAndSavedTabs.tag:
+            return String(localized: "pinned saved close resume restore root URL favicon unload unloading return")
+        case Self.splitView.tag:
+            return String(localized: "pointer mouse focus")
+        case Self.switching.tag:
+            return String(localized: "recent tabs switcher Control-Tab")
+        case Self.tidy.tag:
+            return String(localized: "organize sort open tabs into groups by topic Apple Intelligence")
+        case Self.sidebarWidgets.tag:
+            return String(localized: "widgets Now Playing media cards")
+        case Self.externalLinks.tag:
+            return String(localized: "external apps open in Space default links")
+        case Self.quickWindow.tag:
+            return String(localized: "auto-archive remember Space site")
+        case Self.peek.tag:
+            return String(localized: "cross-site links pinned saved modifier animation preview")
+        case Self.routing.tag:
+            return String(localized: "routes rules sites open in Space new route")
+        case Self.appIdentity.tag:
+            return String(localized: "version build")
+        case Self.softwareUpdates.tag:
+            return String(localized: "updates update channel check for updates automatically download install Stable Nightly Development Experimental")
+        case Self.releaseNotes.tag:
+            return String(localized: "what's new changelog release notes")
+        case Self.communityAndSupport.tag:
+            return String(localized: "feedback Reddit GitHub issues report roadmap support community")
+        case Self.setup.tag:
+            return String(localized: "onboarding again")
+        case Self.featureFlags.tag:
+            return String(localized: "experimental")
+        case Self.importAndExport.tag:
+            return String(localized: "import export backup bookmarks HTML another browser data")
+        case Self.search.tag:
+            return String(localized: "default search engine Google private windows suggestions Tab Space providers")
+        case Self.results.tag:
+            return String(localized: "command palette layout top hit open tabs match reasons blended")
+        case Self.paletteSections.tag:
+            return String(localized: "sections order reset results shown")
+        case Self.alsoShow.tag:
+            return String(localized: "settings pages scope filters calculator paste and go")
+        case Self.typing.tag:
+            return String(localized: "sites before search complete addresses inline autocomplete learn clear learned choices")
+        case Self.searchProviders.tag:
+            return String(localized: "site searches providers shortcuts keywords YouTube Wikipedia scopes add provider restore defaults")
+        case Self.contentBlockingLevel.tag:
+            return String(localized: "ads trackers content blocking level strict balanced off customized")
+        case Self.adsAndTrackers.tag:
+            return String(localized: "filter lists EasyList EasyPrivacy")
+        case Self.regionalFilterLists.tag:
+            return String(localized: "filter lists regional languages")
+        case Self.annoyancesFilterLists.tag:
+            return String(localized: "filter lists cookie notices annoyances")
+        case Self.filterListUpdates.tag:
+            return String(localized: "update now filter lists")
+        case Self.customFilterLists.tag:
+            return String(localized: "subscribe custom filter lists address URL add list")
+        case Self.customFilters.tag:
+            return String(localized: "custom rules block element")
+        case Self.blockingSites.tag:
+            return String(localized: "sites allowlist exceptions turn on blocking")
+        case Self.shortcuts.tag:
+            return String(localized: "keyboard keys commands rebind remap hotkeys")
+        case Self.performance.tag:
+            return String(localized: "background tabs frame rate")
+        case Self.engineFeatureFlags.tag:
+            return String(localized: "WebKit Chromium experimental preview testable developer stable runtime flags features")
+        case Self.addressBar.tag:
+            return String(localized: "toolbar position layout")
+        case Self.spaceIcons.tag:
+            return String(localized: "sidebar dots")
+        case Self.window.tag:
+            return String(localized: "theme accent color sidebar left right fullscreen interface")
+        case Self.tabsAndPins.tag:
+            return String(localized: "corner radius spacing padding density pin layout rows accent")
+        case Self.tabStatus.tag:
+            return String(localized: "badge replace icon audio")
+        case Self.addressField.tag:
+            return String(localized: "one line two lines site only accent outline editing copy URL")
+        case Self.hoverPreviews.tag:
+            return String(localized: "hover preview tabs folders cards")
+        case Self.holdPreviews.tag:
+            return String(localized: "preview tabs folders cards")
+        case Self.page.tag:
+            return String(localized: "default page zoom percentage scale")
+        case Self.appIcon.tag:
+            return String(localized: "Dock alternate icon")
+        case Self.moreCustomization.tag:
+            return String(localized: "animation motion fine tuning")
+        case Self.lookAndFeelReset.tag:
+            return String(localized: "reset appearance defaults")
+        case Self.spaceBrowsing.tag:
+            return String(localized: "search engine suggestions archive tabs cleanup")
+        case Self.spaceAutofill.tag:
+            return String(localized: "passwords autofill")
+        case Self.spacePinnedTabs.tag:
+            return String(localized: "separate pinned tabs group")
+        case Self.spaceDownloads.tag:
+            return String(localized: "downloads folder save location ask where to save")
+        case Self.spaceLock.tag:
+            return String(localized: "Touch ID Face ID password private protect")
+        case Self.keep.tag:
+            return String(localized: "history retention records archive downloads delete older")
+        case Self.systemPermissions.tag:
+            return String(localized: "access camera microphone location notifications passkeys files folders downloads allow blocked repair")
+        case Self.spacesPrivacy.tag:
+            return String(localized: "each Space history site permissions privacy")
+        case Self.chosenSpacePrivacy.tag:
+            return String(localized: "choose Space privacy")
+        case Self.spaceExtensions.tag:
+            return String(localized: "extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies")
+        case Self.sitePermissions.tag:
+            return String(localized: "camera microphone location notifications reset")
+        case Self.websiteData.tag:
+            return String(localized: "cookies cache storage remove signed out")
+        case Self.clearBrowsingData.tag:
+            return String(localized: "history cache time range")
+        case Self.defaultEngine.tag:
+            return String(localized: "Chromium WebKit hybrid recommended browser engine")
+        case Self.engineRules.tag:
+            return String(localized: "websites rules site engine protected video DRM compatibility")
+        case Self.iCloud.tag:
+            return String(localized: "CloudKit sync status account upload download errors")
+        case Self.syncScope.tag:
+            return String(localized: "Spaces tabs history passwords cookies website data")
+        case Self.syncDiagnostics.tag:
+            return String(localized: "diagnostics monitor pending records")
+        case Self.crestPasswords.tag:
+            return String(localized: "passwords credentials autofill iCloud Keychain")
+        case Self.savedPasswords.tag:
+            return String(localized: "search sort import export select one-time codes authenticator two-factor")
+        case Self.systemPasskeys.tag:
+            return String(localized: "passkeys access")
+        case Self.addresses.tag:
+            return String(localized: "autofill address")
+        case Self.paymentCards.tag:
+            return String(localized: "credit card autofill")
+        case Self.agentAccess.tag:
+            return String(localized: "AI MCP model context protocol coding agents automation Claude Codex Cursor")
+        case Self.agentConnection.tag:
+            return String(localized: "connect command line terminal setup")
+        case Self.agentSpaces.tag:
+            return String(localized: "agent Spaces allowed")
+        case Self.agentScripts.tag:
+            return String(localized: "scripts pages")
+        case Self.agentSessions.tag:
+            return String(localized: "connected agents sessions activity disconnect")
+        case Self.allowedAgents.tag:
+            return String(localized: "forget remove agents")
+        case Self.spaceAppearance.tag:
+            return String(localized: "Crest Studio name icon emblem colors theme banner background pattern gradient accent intensity light dark")
+        default:
+            throw WireError.malformed("SettingsSection \(name) has no plain searchTerms")
+        }
+    }
+
     func localizedPlainTitle() throws(WireError) -> String {
         switch tag {
         case Self.startup.tag:
@@ -47751,6 +48030,32 @@ extension SettingsSection {
             return String(localized: "Website data")
         case Self.clearBrowsingData.tag:
             return String(localized: "Clear browsing data")
+        case Self.defaultEngine.tag:
+            return String(localized: "Default engine")
+        case Self.engineRules.tag:
+            return String(localized: "Website rules")
+        case Self.iCloud.tag:
+            return String(localized: "iCloud")
+        case Self.syncScope.tag:
+            return String(localized: "What syncs")
+        case Self.crestPasswords.tag:
+            return String(localized: "Crest Passwords")
+        case Self.savedPasswords.tag:
+            return String(localized: "Saved passwords")
+        case Self.systemPasskeys.tag:
+            return String(localized: "System passkeys")
+        case Self.addresses.tag:
+            return String(localized: "Addresses")
+        case Self.paymentCards.tag:
+            return String(localized: "Payment cards")
+        case Self.agentConnection.tag:
+            return String(localized: "Connect an Agent")
+        case Self.agentSpaces.tag:
+            return String(localized: "Spaces")
+        case Self.agentSessions.tag:
+            return String(localized: "Connected")
+        case Self.allowedAgents.tag:
+            return String(localized: "Allowed agents")
         default:
             throw WireError.malformed("SettingsSection \(name) has no plain title")
         }

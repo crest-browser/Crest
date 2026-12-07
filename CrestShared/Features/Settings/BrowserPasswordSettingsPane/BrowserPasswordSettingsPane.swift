@@ -282,8 +282,11 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         CrestFormFootnote("iCloud Keychain and Passwords choices apply to this device only.")
                     }
                 }
+                .browserSettingsSection(.crestPasswords)
 
-                if layout.showsSavedPasswords {
+                if BrowserSettingsSectionPresence.savedPasswords.isShown(
+                    in: BrowserSettingsSearchContext(state: browser.core.state, passwordLayout: layout))
+                {
                     Section {
                         listBar(space: space)
                         healthChips
@@ -310,6 +313,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                             Text(passwordCountLabel).crestFormFootnote()
                         }
                     }
+                    .browserSettingsSection(.savedPasswords)
 
                     neverSavedSites(in: space)
                 }
@@ -318,6 +322,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                     Section("System passkeys") {
                         BrowserPasskeyAccessView()
                     }
+                    .browserSettingsSection(.systemPasskeys)
                 }
 
                 if let errorMessage = credentials.errorMessage {

@@ -17,6 +17,8 @@ struct BrowserAutofillSettingsPane: View {
 
     @State private var kind = BrowserAutofillKind.passwords
     @State private var pickedSpaceID: UUID?
+    @Environment(\.browserSettingsOpeningTarget) private var openingTarget
+    @Environment(\.browserSettingsSectionRequest) private var sectionRequest
 
     init(
         browser: BrowserStore, spaceAccess: BrowserSpaceAccessController, layout: BrowserPasswordSettingsLayout,
@@ -45,6 +47,14 @@ struct BrowserAutofillSettingsPane: View {
                     kind = .passwords
                 }
             }
+            // A search result shows the kind whose page draws its section. A
+            // locked Space shows its way in instead of its passwords, which
+            // answers a result for them.
+            .onChange(of: openingTarget, initial: true) { _, target in
+                guard let target, let shown = BrowserAutofillKind.drawing(target.section) else { return }
+                kind = shown
+                if shown.isPerSpace, isPickedSpaceLocked { sectionRequest?.arrive(at: target.section) }
+            }
     }
 
     @ViewBuilder
@@ -61,6 +71,11 @@ struct BrowserAutofillSettingsPane: View {
             ) { header }
             .importingFromAnotherBrowser(importFromAnotherBrowser)
         }
+    }
+
+    /// Whether the Space whose passwords show is locked.
+    private var isPickedSpaceLocked: Bool {
+        pickedSpaceID.flatMap { browser.spaceModel($0) }.map(spaceAccess.isLocked) ?? false
     }
 
     /// The Space whose passwords show, and what shows.

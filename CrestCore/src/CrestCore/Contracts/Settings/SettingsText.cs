@@ -19,7 +19,13 @@ public sealed record SettingsLiteralText(string Text) : SettingsText;
 public sealed record SettingsDestinationTitleText(SettingsDestination Destination) : SettingsText;
 
 /// A group's heading, `SettingsSection.Title`.
+[LocalizedSource(nameof(SettingsSection.Title))]
 public sealed record SettingsSectionTitleText(SettingsSection Section) : SettingsText;
+
+/// The words that find a group from the Settings search field,
+/// `SettingsSection.SearchTerms`.
+[LocalizedSource(nameof(SettingsSection.SearchTerms))]
+public sealed record SettingsSectionSearchTermsText(SettingsSection Section) : SettingsText;
 
 /// A row's title, `SettingsItem.Title`.
 [LocalizedSource(nameof(SettingsItem.Title))]

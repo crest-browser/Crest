@@ -71,39 +71,60 @@ struct BrowserSettingsCorePage: View {
                 && (!hidesSpaceLock || section.section != .spaceLock)
                 && (!hidesSpaceBrowsingLinks || ![.spaceAutofill, .spaceDownloads].contains(section.section))
         }
-        return ForEach(sections, id: \.section) { section in
+        return ForEach(sections, id: \.searchAnchor) { section in
             sectionView(section)
-                .id(section.section)
         }
     }
 
+    /// A section with its heading, or without one where it has none. The
+    /// choice is made around the `Section` rather than inside its header: a
+    /// scroll can't find a section by its `id` through an `if` in its header.
     @ViewBuilder
     private func sectionView(_ section: SettingsPageSection) -> some View {
         if let surface = BrowserSettingsSurfaceViews.wholeSection(section.section) {
             surface.drawn(by: surfaces)
+                .environment(\.browserSettingsDrawnSection, section.searchAnchor)
+        } else if let title = section.title {
+            Section {
+                rows(of: section)
+            } header: {
+                Text(title)
+            } footer: {
+                footer(of: section)
+            }
+            .browserSettingsSection(section.searchAnchor)
         } else {
             Section {
-                ForEach(section.rows, id: \.item) { row in
-                    BrowserSettingsControlView(
-                        row: row, presenter: presenter, surfaces: surfaces,
-                        openDestination: openDestination, openSpace: openSpace
-                    )
-                }
-                if section.section == .contentBlockingLevel, let error = surfaces.contentBlockingErrorDescription {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(CrestColor.warning)
-                }
-            } header: {
-                if let title = section.title { Text(title) }
+                rows(of: section)
             } footer: {
-                if let footer = section.footer {
-                    if section.section == .contentBlockingLevel {
-                        Text(footer)
-                    } else {
-                        Text(footer).crestFormFootnote()
-                    }
-                }
+                footer(of: section)
+            }
+            .browserSettingsSection(section.searchAnchor)
+        }
+    }
+
+    @ViewBuilder
+    private func rows(of section: SettingsPageSection) -> some View {
+        ForEach(section.rows, id: \.item) { row in
+            BrowserSettingsControlView(
+                row: row, presenter: presenter, surfaces: surfaces,
+                openDestination: openDestination, openSpace: openSpace
+            )
+        }
+        if section.section == .contentBlockingLevel, let error = surfaces.contentBlockingErrorDescription {
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(CrestColor.warning)
+        }
+    }
+
+    @ViewBuilder
+    private func footer(of section: SettingsPageSection) -> some View {
+        if let footer = section.footer {
+            if section.section == .contentBlockingLevel {
+                Text(footer)
+            } else {
+                Text(footer).crestFormFootnote()
             }
         }
     }

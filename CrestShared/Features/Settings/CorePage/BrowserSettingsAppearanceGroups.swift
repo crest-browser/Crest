@@ -42,18 +42,20 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        ForEach(primarySections, id: \.section) { section in
+        ForEach(primarySections, id: \.searchAnchor) { section in
             primaryGroup(section)
         }
         if showsMore {
-            ForEach(more.content?.sections ?? [], id: \.section) { section in
+            ForEach(more.content?.sections ?? [], id: \.foldedSearchAnchor) { section in
                 group(section, presenter: more)
+                    .browserSettingsSection(section.foldedSearchAnchor)
             }
         }
         if primary.content?.sections.contains(where: { $0.section == .lookAndFeelReset }) == true {
             BrowserPlatformLookAndFeelResetSection(resetAppearance: {
                 primary.send(ResetDeviceAppearance())
             })
+            .browserSettingsSection(.lookAndFeelReset)
         }
     }
 
@@ -80,15 +82,20 @@ struct BrowserSettingsAppearanceGroups: View {
         switch section.section {
         case .addressBar:
             BrowserPlatformAddressBarSettingsSection()
+                .browserSettingsSection(section.searchAnchor)
         case .spaceIcons:
             BrowserSpaceIconsAppearanceGroup()
                 .environment(\.browserAppearanceSettingFilter, .page)
+                .browserSettingsSection(section.searchAnchor)
         case .appIcon:
             BrowserPlatformAppIconSettingsSection()
+                .browserSettingsSection(section.searchAnchor)
         case .moreCustomization:
             BrowserMoreCustomizationHeader(isExpanded: $showsMore)
+                .browserSettingsSection(section.searchAnchor)
         default:
             group(section, presenter: primary)
+                .browserSettingsSection(section.searchAnchor)
         }
     }
 
