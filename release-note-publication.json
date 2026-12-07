@@ -3,6 +3,6 @@
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
     "development": "ios-refused-selection-action-notice",
-    "nightly": "site-controls-every-extension"
+    "nightly": "locked-space-link-notice"
   }
 }
