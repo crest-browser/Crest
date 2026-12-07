@@ -13,7 +13,7 @@ History, Archive, and Downloads are common browser surfaces, but every record re
 
 Open History with **Command-Y**, the menu, or the command palette. Search visits in the current Space and reopen a result. The command palette also includes relevant history matches while you type.
 
-To remove one page from History, right-click it, or touch and hold it on iPhone and iPad, and choose **Remove**. In the list layout on iPhone and iPad, you can also swipe it to the left. Every visit to that address goes, from the whole Sub-Space group when the Space is in one, and the command palette stops suggesting it. To remove everything, choose **Clear History** from the filter menu beside the search field.
+To remove one page from History, right-click it, or touch and hold it on iPhone and iPad, and choose **Remove**. In the list layout on iPhone and iPad, you can also swipe it to the left. Every visit to that address goes, from the whole Sub-Space group when the Space is in one, and the command palette stops suggesting it. To remove everything, choose **Clear History** from the filter menu beside the search field, or on iPhone tap **Clear** at the top of the Library.
 
 ## Archive
 
