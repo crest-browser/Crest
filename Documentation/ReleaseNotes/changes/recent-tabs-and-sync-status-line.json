@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sync-settings-status-separator",
+      "category": "fixed",
+      "message": "In Settings › Sync on iPhone and iPad, the line under Status runs the full width of the row.",
+      "platforms": ["ios"]
+    }
+  ]
+}
