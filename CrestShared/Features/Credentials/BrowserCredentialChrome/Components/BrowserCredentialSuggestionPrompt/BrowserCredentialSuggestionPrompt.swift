@@ -69,21 +69,14 @@ struct BrowserCredentialSuggestionPrompt: View {
         browser.spaceModel(port.spaceID)?.identity
     }
 
+    /// Fills the chosen login, or says why it didn't go in.
     private func fill(_ descriptor: CredentialDescriptor) {
         Task { @MainActor in
             do {
-                guard
-                    let credential = try await browser.credential(
-                        id: descriptor.id,
-                        in: port.spaceID
-                    )
-                else {
-                    fillErrorMessage = "That password is no longer available."
-                    return
-                }
+                let credential = try await browser.credentialToFill(id: descriptor.id, in: port.spaceID)
                 try await port.fill(credential, request.id)
             } catch {
-                fillErrorMessage = "The form changed before Crest could fill it."
+                fillErrorMessage = String(localized: BrowserCredentialFillError.message(for: error))
             }
         }
     }
