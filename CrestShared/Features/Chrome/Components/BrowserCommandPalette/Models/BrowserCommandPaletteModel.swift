@@ -507,6 +507,14 @@ final class BrowserCommandPaletteModel {
         requestAnswer()
     }
 
+    /// Asks again for the rows shown with nothing typed, as the tabs they
+    /// list change. A key waiting for an answer waits for this one, which
+    /// answers the same text.
+    func refreshRestingRows() {
+        guard !isClosed, isCompletionSourceAvailable, query.isEmpty else { return }
+        requestAnswer()
+    }
+
     func sourceBecameUnavailable() {
         guard !isClosed else { return }
         close()
