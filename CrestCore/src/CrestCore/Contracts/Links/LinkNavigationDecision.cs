@@ -8,13 +8,18 @@ public sealed class LinkNavigationDecision {
     #region Static Variables
 
     public static readonly LinkNavigationDecision Navigate = new(name: "navigate");
-    public static readonly LinkNavigationDecision PeekModifier = new(name: "peekModifier", opensPeek: true, stagesLink: true);
-    public static readonly LinkNavigationDecision PeekSavedSite = new(name: "peekSavedSite", opensPeek: true, protectsSavedSite: true,
-        stagesLink: true);
-    public static readonly LinkNavigationDecision BackgroundTab = new(name: "backgroundTab", opensTab: true);
-    public static readonly LinkNavigationDecision ForegroundTab = new(name: "foregroundTab", opensTab: true, selectsTab: true);
-    public static readonly LinkNavigationDecision RouteToSpace = new(name: "routeToSpace", selectsTab: true, routesToSpace: true);
-    public static readonly LinkNavigationDecision RouteToBackgroundSpace = new(name: "routeToBackgroundSpace", routesToSpace: true);
+    public static readonly LinkNavigationDecision PeekModifier = new(name: "peekModifier", outcome: LinkClickOutcome.Peek,
+        opensPeek: true, stagesLink: true);
+    public static readonly LinkNavigationDecision PeekSavedSite = new(name: "peekSavedSite", outcome: LinkClickOutcome.Peek,
+        opensPeek: true, protectsSavedSite: true, stagesLink: true);
+    public static readonly LinkNavigationDecision BackgroundTab = new(name: "backgroundTab",
+        outcome: LinkClickOutcome.BackgroundTab, opensTab: true);
+    public static readonly LinkNavigationDecision ForegroundTab = new(name: "foregroundTab", outcome: LinkClickOutcome.NewTab,
+        opensTab: true, selectsTab: true);
+    public static readonly LinkNavigationDecision RouteToSpace = new(name: "routeToSpace", outcome: LinkClickOutcome.NewTab,
+        selectsTab: true, routesToSpace: true);
+    public static readonly LinkNavigationDecision RouteToBackgroundSpace = new(name: "routeToBackgroundSpace",
+        outcome: LinkClickOutcome.BackgroundTab, routesToSpace: true);
 
     public static IReadOnlyList<LinkNavigationDecision> All { get; } =
         [Navigate, PeekModifier, PeekSavedSite, BackgroundTab, ForegroundTab, RouteToSpace, RouteToBackgroundSpace];
@@ -24,6 +29,9 @@ public sealed class LinkNavigationDecision {
     #region Variables
 
     public string Name { get; }
+
+    /// What the link opens in, or null when the engine follows it itself.
+    internal LinkClickOutcome? Outcome { get; }
 
     /// The link opens in Peek instead of the page.
     public bool OpensPeek { get; }
@@ -50,9 +58,10 @@ public sealed class LinkNavigationDecision {
 
     #region Constructors
 
-    private LinkNavigationDecision(string name, bool opensPeek = false, bool protectsSavedSite = false, bool opensTab = false,
-        bool selectsTab = false, bool stagesLink = false, bool routesToSpace = false) {
+    private LinkNavigationDecision(string name, LinkClickOutcome? outcome = null, bool opensPeek = false, bool protectsSavedSite = false,
+        bool opensTab = false, bool selectsTab = false, bool stagesLink = false, bool routesToSpace = false) {
         Name = name;
+        Outcome = outcome;
         OpensPeek = opensPeek;
         ProtectsSavedSite = protectsSavedSite;
         OpensTab = opensTab;

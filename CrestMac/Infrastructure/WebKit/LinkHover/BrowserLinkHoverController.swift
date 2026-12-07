@@ -3,12 +3,20 @@ import Observation
 import WebKit
 
 /// One transient preview per page. Neither the script handler nor event monitor
-/// owns the page, and only published text invalidates the SwiftUI overlay.
+/// owns the page, and only published text and held modifiers invalidate the
+/// SwiftUI overlay.
 @Observable
 @MainActor
 final class BrowserLinkHoverController {
+    // MARK: - Variables
+
     private(set) var destination: BrowserLinkHoverDestination?
     private(set) var isExpanded = false
+    private(set) var heldModifiers: ShortcutModifiers = []
+    /// Whether the link is in the main frame, since WebKit opens no Peek for a
+    /// link that loads in a subframe. Chromium's modified clicks always count
+    /// as top level, so its hovers keep the default.
+    @ObservationIgnored private(set) var isTopLevel = true
     /// The engine's page view; the preview only shows while the pointer is
     /// over it. WebKit pages also validate each report against the document.
     @ObservationIgnored private weak var contentView: NSView?
@@ -21,6 +29,20 @@ final class BrowserLinkHoverController {
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
     @ObservationIgnored private var isNavigating = false
     @ObservationIgnored private var retireSource: (() -> Void)?
+
+    private var canPresent: Bool {
+        guard !isNavigating, let contentView, let presentationHost,
+            contentView.superview === presentationHost, !contentView.isHiddenOrHasHiddenAncestor,
+            let window = contentView.window, window.isKeyWindow, NSApp.isActive,
+            window.attachedSheet == nil, !BrowserMenuTrackingMonitor.shared.isTracking,
+            let content = window.contentView
+        else { return false }
+        let point = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        guard let hit = content.hitTest(point) else { return false }
+        return hit === contentView || hit.isDescendant(of: contentView)
+    }
+
+    // MARK: - Initializers
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -38,6 +60,8 @@ final class BrowserLinkHoverController {
         if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
     }
 
+    // MARK: - Actions - Hosting
+
     func attach(to host: NSView) {
         guard presentationHost !== host else { return }
         detach()
@@ -46,11 +70,14 @@ final class BrowserLinkHoverController {
             matching: [
                 .mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
                 .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel, .keyDown,
+                .flagsChanged,
             ]
         ) { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if event.type != .mouseMoved || !self.canPresent {
+                if event.type == .flagsChanged {
+                    self.publish()
+                } else if event.type != .mouseMoved || !self.canPresent {
                     self.invalidate()
                 }
             }
@@ -72,6 +99,8 @@ final class BrowserLinkHoverController {
         if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
         windowObserver = nil
     }
+
+    // MARK: - Actions - Navigation
 
     func beginNavigation() {
         isNavigating = true
@@ -96,6 +125,8 @@ final class BrowserLinkHoverController {
         state.invalidate()
         publish()
     }
+
+    // MARK: - Actions - Reports
 
     func receive(_ message: WKScriptMessage) {
         guard message.webView === webView,
@@ -126,6 +157,7 @@ final class BrowserLinkHoverController {
         )
         publish()
         let frame = message.frameInfo
+        isTopLevel = frame.isMainFrame
         retireSource = { [weak webView] in
             webView?.callAsyncJavaScript(
                 "globalThis.__crestLinkHover?.retire(documentID, sequence);",
@@ -216,20 +248,12 @@ final class BrowserLinkHoverController {
         return result as? Bool == true
     }
 
-    private var canPresent: Bool {
-        guard !isNavigating, let contentView, let presentationHost,
-            contentView.superview === presentationHost, !contentView.isHiddenOrHasHiddenAncestor,
-            let window = contentView.window, window.isKeyWindow, NSApp.isActive,
-            window.attachedSheet == nil, !BrowserMenuTrackingMonitor.shared.isTracking,
-            let content = window.contentView
-        else { return false }
-        let point = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-        guard let hit = content.hitTest(point) else { return false }
-        return hit === contentView || hit.isDescendant(of: contentView)
-    }
+    // MARK: - Actions - Publishing
 
     private func publish() {
         if destination != state.destination { destination = state.destination }
         if isExpanded != state.isExpanded { isExpanded = state.isExpanded }
+        let held = ShortcutModifiers(NSEvent.modifierFlags)
+        if heldModifiers != held { heldModifiers = held }
     }
 }

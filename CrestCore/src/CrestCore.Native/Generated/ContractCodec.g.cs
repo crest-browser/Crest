@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x51, 0xf7, 0x56, 0x86, 0x47, 0xbb, 0xe0, 0xfc, 0xe6, 0x27, 0xce, 0x28, 0xbc, 0x68, 0x3e, 0xb5, 0xd5, 0x5d, 0x7e, 0x46, 0x6f, 0xc0, 0x0f, 0xcd, 0x10, 0x5b, 0x74, 0x3e, 0x58, 0xe5, 0x01, 0xb4
+        0x7e, 0xa2, 0x48, 0x1c, 0xee, 0xb0, 0x65, 0xbd, 0x97, 0x2d, 0x60, 0xd9, 0x70, 0xf7, 0x4e, 0xc8, 0xdd, 0xaa, 0xcf, 0x63, 0xde, 0x7c, 0x0c, 0x5c, 0x2d, 0x07, 0x4b, 0xfb, 0xe5, 0xd4, 0xb5, 0xf7
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -3445,135 +3445,136 @@ public static class ContractCodec {
             case 84: return ReadGetSiteContentBlocking(reader);
             case 85: return ReadHarmonizedFill(reader);
             case 86: return ReadHistoryAddresses(reader);
-            case 87: return ReadHttpAuthenticationChallengePlan(reader);
-            case 88: return ReadHttpAuthenticationSavePlan(reader);
-            case 89: return ReadImportPasswordDestinations(reader);
-            case 90: return ReadImportPreview(reader);
-            case 91: return ReadInstalledImportProfiles(reader);
-            case 92: return ReadInstalledImportSources(reader);
-            case 93: return ReadLanguagesMatching(reader);
-            case 94: return ReadLaunchIsolation(reader);
-            case 95: return ReadLaunchPlan(reader);
-            case 96: return ReadLaunchSetup(reader);
-            case 97: return ReadLaunchWindows(reader);
-            case 98: return ReadLibraryMenu(reader);
-            case 99: return ReadLinkToCopy(reader);
-            case 100: return ReadLocalDevelopmentAddress(reader);
-            case 101: return ReadLocalizedPaletteMatches(reader);
-            case 102: return ReadLockedSpaceMenu(reader);
-            case 103: return ReadLookChoices(reader);
-            case 104: return ReadLookPaint(reader);
-            case 105: return ReadLookTiles(reader);
-            case 106: return ReadMainMenuBar(reader);
-            case 107: return ReadMediaSessionOrder(reader);
-            case 108: return ReadMediaSessionReport(reader);
-            case 109: return ReadMostRecentCredential(reader);
-            case 110: return ReadNavigationHistoryMenu(reader);
-            case 111: return ReadNextExtensionPopup(reader);
-            case 112: return ReadNormalizeBranding(reader);
-            case 113: return ReadNotificationDisplayCheck(reader);
-            case 114: return ReadNotificationPermissionRequest(reader);
-            case 115: return ReadNumberedSelections(reader);
-            case 116: return ReadOneTimeCode(reader);
-            case 117: return ReadOpenedWindowSelection(reader);
-            case 118: return ReadPageBlocksElements(reader);
-            case 119: return ReadPageContentMenu(reader);
-            case 120: return ReadPageHistoryEntries(reader);
-            case 121: return ReadPageScriptlets(reader);
-            case 122: return ReadPageSiteControls(reader);
-            case 123: return ReadPageSpellingAtLaunch(reader);
-            case 124: return ReadPaletteLimiting(reader);
-            case 125: return ReadPaletteMatches(reader);
-            case 126: return ReadPaletteOffering(reader);
-            case 127: return ReadPaletteSectionMove(reader);
-            case 128: return ReadPaletteSectionOrder(reader);
-            case 129: return ReadParseCodeSetup(reader);
-            case 130: return ReadParseOpenSearchSuggestions(reader);
-            case 131: return ReadPasskeyAccess(reader);
-            case 132: return ReadPasswordHealth(reader);
-            case 133: return ReadPasswordImportPreview(reader);
-            case 134: return ReadPeekDestinationMenu(reader);
-            case 135: return ReadPendingSave(reader);
-            case 136: return ReadPendingUploads(reader);
-            case 137: return ReadPictureInPictureOnTabDeparture(reader);
-            case 138: return ReadPopupPresentation(reader);
-            case 139: return ReadPracticeLessons(reader);
-            case 140: return ReadPrepareSidebarLift(reader);
-            case 141: return ReadPreparedCopiedLink(reader);
-            case 142: return ReadPreparedPagePrompt(reader);
-            case 143: return ReadPresentPage(reader);
-            case 144: return ReadPresentPageLoading(reader);
-            case 145: return ReadProfileNotificationDisplayCheck(reader);
-            case 146: return ReadReadArchive(reader);
-            case 147: return ReadReadImport(reader);
-            case 148: return ReadReadInstalledImport(reader);
-            case 149: return ReadReaderModeBridge(reader);
-            case 150: return ReadRecentTabs(reader);
-            case 151: return ReadRecordsToUpload(reader);
-            case 152: return ReadReleaseNotesPage(reader);
-            case 153: return ReadResolveAddress(reader);
-            case 154: return ReadRouteExternalLink(reader);
-            case 155: return ReadRouteLocalDocument(reader);
-            case 156: return ReadSamePage(reader);
-            case 157: return ReadSavedSiteZoom(reader);
-            case 158: return ReadSchemeHandling(reader);
-            case 159: return ReadSearchProviderPreview(reader);
-            case 160: return ReadSecureOriginCheck(reader);
-            case 161: return ReadSelectionContextMenu(reader);
-            case 162: return ReadSelectionPreview(reader);
-            case 163: return ReadSelectionSearch(reader);
-            case 164: return ReadSettingsCatalog(reader);
-            case 165: return ReadSettingsPageContent(reader);
-            case 166: return ReadSettingsSpaceTabContent(reader);
-            case 167: return ReadSetupRoom(reader);
-            case 168: return ReadSetupSpaceMenu(reader);
-            case 169: return ReadSharesExtensionSidePanel(reader);
-            case 170: return ReadShortcutRowMenu(reader);
-            case 171: return ReadShouldOpenLinkPull(reader);
-            case 172: return ReadSidebarBackgroundMenu(reader);
-            case 173: return ReadSidebarTabControls(reader);
-            case 174: return ReadSidebarWidgets(reader);
-            case 175: return ReadSiteControlSlotMenu(reader);
-            case 176: return ReadSiteControlSpaceMenu(reader);
-            case 177: return ReadSiteControls(reader);
-            case 178: return ReadSiteControlsPermissionMenu(reader);
-            case 179: return ReadSiteDecision(reader);
-            case 180: return ReadSitePermissionMenu(reader);
-            case 181: return ReadSitePermissionRecordMenu(reader);
-            case 182: return ReadSpaceDeletionQueue(reader);
-            case 183: return ReadSpaceGroupCrestMenu(reader);
-            case 184: return ReadSpaceHeaderMenu(reader);
-            case 185: return ReadSpacePageMenu(reader);
-            case 186: return ReadSpacePickerCrestMenu(reader);
-            case 187: return ReadSpaceSearch(reader);
-            case 188: return ReadSpaceSettingsMenu(reader);
-            case 189: return ReadSplitGroupContextMenu(reader);
-            case 190: return ReadSplitJoinCandidate(reader);
-            case 191: return ReadSpreadOneTimeCode(reader);
-            case 192: return ReadStandaloneQuickWindowSpace(reader);
-            case 193: return ReadStoreListingExtension(reader);
-            case 194: return ReadStrongPassword(reader);
-            case 195: return ReadSwipeNeighbors(reader);
-            case 196: return ReadSystemPasswordOffer(reader);
-            case 197: return ReadSystemPasswordWriteThrough(reader);
-            case 198: return ReadTabContextMenu(reader);
-            case 199: return ReadTaskbarCommands(reader);
-            case 200: return ReadTaskbarDownloads(reader);
-            case 201: return ReadTranslationChoice(reader);
-            case 202: return ReadUnavailableFeatureNotice(reader);
-            case 203: return ReadUpdateChannels(reader);
-            case 204: return ReadUpdateIsNewer(reader);
-            case 205: return ReadUtilityFilterMenu(reader);
-            case 206: return ReadUtilityList(reader);
-            case 207: return ReadWearHouseCrest(reader);
-            case 208: return ReadWebsiteDataMenu(reader);
-            case 209: return ReadWebsiteDataRemoval(reader);
-            case 210: return ReadWindowCatchUp(reader);
-            case 211: return ReadWindowCloseQuits(reader);
-            case 212: return ReadWindowPromptQueue(reader);
-            case 213: return ReadWindowToReopen(reader);
-            case 214: return ReadWorkspaceAllowsProtectedExport(reader);
-            case 215: return ReadWriteCodeSetup(reader);
+            case 87: return ReadHoveredLinkClick(reader);
+            case 88: return ReadHttpAuthenticationChallengePlan(reader);
+            case 89: return ReadHttpAuthenticationSavePlan(reader);
+            case 90: return ReadImportPasswordDestinations(reader);
+            case 91: return ReadImportPreview(reader);
+            case 92: return ReadInstalledImportProfiles(reader);
+            case 93: return ReadInstalledImportSources(reader);
+            case 94: return ReadLanguagesMatching(reader);
+            case 95: return ReadLaunchIsolation(reader);
+            case 96: return ReadLaunchPlan(reader);
+            case 97: return ReadLaunchSetup(reader);
+            case 98: return ReadLaunchWindows(reader);
+            case 99: return ReadLibraryMenu(reader);
+            case 100: return ReadLinkToCopy(reader);
+            case 101: return ReadLocalDevelopmentAddress(reader);
+            case 102: return ReadLocalizedPaletteMatches(reader);
+            case 103: return ReadLockedSpaceMenu(reader);
+            case 104: return ReadLookChoices(reader);
+            case 105: return ReadLookPaint(reader);
+            case 106: return ReadLookTiles(reader);
+            case 107: return ReadMainMenuBar(reader);
+            case 108: return ReadMediaSessionOrder(reader);
+            case 109: return ReadMediaSessionReport(reader);
+            case 110: return ReadMostRecentCredential(reader);
+            case 111: return ReadNavigationHistoryMenu(reader);
+            case 112: return ReadNextExtensionPopup(reader);
+            case 113: return ReadNormalizeBranding(reader);
+            case 114: return ReadNotificationDisplayCheck(reader);
+            case 115: return ReadNotificationPermissionRequest(reader);
+            case 116: return ReadNumberedSelections(reader);
+            case 117: return ReadOneTimeCode(reader);
+            case 118: return ReadOpenedWindowSelection(reader);
+            case 119: return ReadPageBlocksElements(reader);
+            case 120: return ReadPageContentMenu(reader);
+            case 121: return ReadPageHistoryEntries(reader);
+            case 122: return ReadPageScriptlets(reader);
+            case 123: return ReadPageSiteControls(reader);
+            case 124: return ReadPageSpellingAtLaunch(reader);
+            case 125: return ReadPaletteLimiting(reader);
+            case 126: return ReadPaletteMatches(reader);
+            case 127: return ReadPaletteOffering(reader);
+            case 128: return ReadPaletteSectionMove(reader);
+            case 129: return ReadPaletteSectionOrder(reader);
+            case 130: return ReadParseCodeSetup(reader);
+            case 131: return ReadParseOpenSearchSuggestions(reader);
+            case 132: return ReadPasskeyAccess(reader);
+            case 133: return ReadPasswordHealth(reader);
+            case 134: return ReadPasswordImportPreview(reader);
+            case 135: return ReadPeekDestinationMenu(reader);
+            case 136: return ReadPendingSave(reader);
+            case 137: return ReadPendingUploads(reader);
+            case 138: return ReadPictureInPictureOnTabDeparture(reader);
+            case 139: return ReadPopupPresentation(reader);
+            case 140: return ReadPracticeLessons(reader);
+            case 141: return ReadPrepareSidebarLift(reader);
+            case 142: return ReadPreparedCopiedLink(reader);
+            case 143: return ReadPreparedPagePrompt(reader);
+            case 144: return ReadPresentPage(reader);
+            case 145: return ReadPresentPageLoading(reader);
+            case 146: return ReadProfileNotificationDisplayCheck(reader);
+            case 147: return ReadReadArchive(reader);
+            case 148: return ReadReadImport(reader);
+            case 149: return ReadReadInstalledImport(reader);
+            case 150: return ReadReaderModeBridge(reader);
+            case 151: return ReadRecentTabs(reader);
+            case 152: return ReadRecordsToUpload(reader);
+            case 153: return ReadReleaseNotesPage(reader);
+            case 154: return ReadResolveAddress(reader);
+            case 155: return ReadRouteExternalLink(reader);
+            case 156: return ReadRouteLocalDocument(reader);
+            case 157: return ReadSamePage(reader);
+            case 158: return ReadSavedSiteZoom(reader);
+            case 159: return ReadSchemeHandling(reader);
+            case 160: return ReadSearchProviderPreview(reader);
+            case 161: return ReadSecureOriginCheck(reader);
+            case 162: return ReadSelectionContextMenu(reader);
+            case 163: return ReadSelectionPreview(reader);
+            case 164: return ReadSelectionSearch(reader);
+            case 165: return ReadSettingsCatalog(reader);
+            case 166: return ReadSettingsPageContent(reader);
+            case 167: return ReadSettingsSpaceTabContent(reader);
+            case 168: return ReadSetupRoom(reader);
+            case 169: return ReadSetupSpaceMenu(reader);
+            case 170: return ReadSharesExtensionSidePanel(reader);
+            case 171: return ReadShortcutRowMenu(reader);
+            case 172: return ReadShouldOpenLinkPull(reader);
+            case 173: return ReadSidebarBackgroundMenu(reader);
+            case 174: return ReadSidebarTabControls(reader);
+            case 175: return ReadSidebarWidgets(reader);
+            case 176: return ReadSiteControlSlotMenu(reader);
+            case 177: return ReadSiteControlSpaceMenu(reader);
+            case 178: return ReadSiteControls(reader);
+            case 179: return ReadSiteControlsPermissionMenu(reader);
+            case 180: return ReadSiteDecision(reader);
+            case 181: return ReadSitePermissionMenu(reader);
+            case 182: return ReadSitePermissionRecordMenu(reader);
+            case 183: return ReadSpaceDeletionQueue(reader);
+            case 184: return ReadSpaceGroupCrestMenu(reader);
+            case 185: return ReadSpaceHeaderMenu(reader);
+            case 186: return ReadSpacePageMenu(reader);
+            case 187: return ReadSpacePickerCrestMenu(reader);
+            case 188: return ReadSpaceSearch(reader);
+            case 189: return ReadSpaceSettingsMenu(reader);
+            case 190: return ReadSplitGroupContextMenu(reader);
+            case 191: return ReadSplitJoinCandidate(reader);
+            case 192: return ReadSpreadOneTimeCode(reader);
+            case 193: return ReadStandaloneQuickWindowSpace(reader);
+            case 194: return ReadStoreListingExtension(reader);
+            case 195: return ReadStrongPassword(reader);
+            case 196: return ReadSwipeNeighbors(reader);
+            case 197: return ReadSystemPasswordOffer(reader);
+            case 198: return ReadSystemPasswordWriteThrough(reader);
+            case 199: return ReadTabContextMenu(reader);
+            case 200: return ReadTaskbarCommands(reader);
+            case 201: return ReadTaskbarDownloads(reader);
+            case 202: return ReadTranslationChoice(reader);
+            case 203: return ReadUnavailableFeatureNotice(reader);
+            case 204: return ReadUpdateChannels(reader);
+            case 205: return ReadUpdateIsNewer(reader);
+            case 206: return ReadUtilityFilterMenu(reader);
+            case 207: return ReadUtilityList(reader);
+            case 208: return ReadWearHouseCrest(reader);
+            case 209: return ReadWebsiteDataMenu(reader);
+            case 210: return ReadWebsiteDataRemoval(reader);
+            case 211: return ReadWindowCatchUp(reader);
+            case 212: return ReadWindowCloseQuits(reader);
+            case 213: return ReadWindowPromptQueue(reader);
+            case 214: return ReadWindowToReopen(reader);
+            case 215: return ReadWorkspaceAllowsProtectedExport(reader);
+            case 216: return ReadWriteCodeSetup(reader);
             default: throw new WireFormatException($"Unknown Query tag {tag}.");
         }
     }
@@ -3930,520 +3931,524 @@ public static class ContractCodec {
                 writer.WriteTag(86);
                 WriteHistoryAddresses(writer, member);
                 break;
-            case HttpAuthenticationChallengePlan member:
+            case HoveredLinkClick member:
                 writer.WriteTag(87);
+                WriteHoveredLinkClick(writer, member);
+                break;
+            case HttpAuthenticationChallengePlan member:
+                writer.WriteTag(88);
                 WriteHttpAuthenticationChallengePlan(writer, member);
                 break;
             case HttpAuthenticationSavePlan member:
-                writer.WriteTag(88);
+                writer.WriteTag(89);
                 WriteHttpAuthenticationSavePlan(writer, member);
                 break;
             case ImportPasswordDestinations member:
-                writer.WriteTag(89);
+                writer.WriteTag(90);
                 WriteImportPasswordDestinations(writer, member);
                 break;
             case ImportPreview member:
-                writer.WriteTag(90);
+                writer.WriteTag(91);
                 WriteImportPreview(writer, member);
                 break;
             case InstalledImportProfiles member:
-                writer.WriteTag(91);
+                writer.WriteTag(92);
                 WriteInstalledImportProfiles(writer, member);
                 break;
             case InstalledImportSources member:
-                writer.WriteTag(92);
+                writer.WriteTag(93);
                 WriteInstalledImportSources(writer, member);
                 break;
             case LanguagesMatching member:
-                writer.WriteTag(93);
+                writer.WriteTag(94);
                 WriteLanguagesMatching(writer, member);
                 break;
             case LaunchIsolation member:
-                writer.WriteTag(94);
+                writer.WriteTag(95);
                 WriteLaunchIsolation(writer, member);
                 break;
             case LaunchPlan member:
-                writer.WriteTag(95);
+                writer.WriteTag(96);
                 WriteLaunchPlan(writer, member);
                 break;
             case LaunchSetup member:
-                writer.WriteTag(96);
+                writer.WriteTag(97);
                 WriteLaunchSetup(writer, member);
                 break;
             case LaunchWindows member:
-                writer.WriteTag(97);
+                writer.WriteTag(98);
                 WriteLaunchWindows(writer, member);
                 break;
             case LibraryMenu member:
-                writer.WriteTag(98);
+                writer.WriteTag(99);
                 WriteLibraryMenu(writer, member);
                 break;
             case LinkToCopy member:
-                writer.WriteTag(99);
+                writer.WriteTag(100);
                 WriteLinkToCopy(writer, member);
                 break;
             case LocalDevelopmentAddress member:
-                writer.WriteTag(100);
+                writer.WriteTag(101);
                 WriteLocalDevelopmentAddress(writer, member);
                 break;
             case LocalizedPaletteMatches member:
-                writer.WriteTag(101);
+                writer.WriteTag(102);
                 WriteLocalizedPaletteMatches(writer, member);
                 break;
             case LockedSpaceMenu member:
-                writer.WriteTag(102);
+                writer.WriteTag(103);
                 WriteLockedSpaceMenu(writer, member);
                 break;
             case LookChoices member:
-                writer.WriteTag(103);
+                writer.WriteTag(104);
                 WriteLookChoices(writer, member);
                 break;
             case LookPaint member:
-                writer.WriteTag(104);
+                writer.WriteTag(105);
                 WriteLookPaint(writer, member);
                 break;
             case LookTiles member:
-                writer.WriteTag(105);
+                writer.WriteTag(106);
                 WriteLookTiles(writer, member);
                 break;
             case MainMenuBar member:
-                writer.WriteTag(106);
+                writer.WriteTag(107);
                 WriteMainMenuBar(writer, member);
                 break;
             case MediaSessionOrder member:
-                writer.WriteTag(107);
+                writer.WriteTag(108);
                 WriteMediaSessionOrder(writer, member);
                 break;
             case MediaSessionReport member:
-                writer.WriteTag(108);
+                writer.WriteTag(109);
                 WriteMediaSessionReport(writer, member);
                 break;
             case MostRecentCredential member:
-                writer.WriteTag(109);
+                writer.WriteTag(110);
                 WriteMostRecentCredential(writer, member);
                 break;
             case NavigationHistoryMenu member:
-                writer.WriteTag(110);
+                writer.WriteTag(111);
                 WriteNavigationHistoryMenu(writer, member);
                 break;
             case NextExtensionPopup member:
-                writer.WriteTag(111);
+                writer.WriteTag(112);
                 WriteNextExtensionPopup(writer, member);
                 break;
             case NormalizeBranding member:
-                writer.WriteTag(112);
+                writer.WriteTag(113);
                 WriteNormalizeBranding(writer, member);
                 break;
             case NotificationDisplayCheck member:
-                writer.WriteTag(113);
+                writer.WriteTag(114);
                 WriteNotificationDisplayCheck(writer, member);
                 break;
             case NotificationPermissionRequest member:
-                writer.WriteTag(114);
+                writer.WriteTag(115);
                 WriteNotificationPermissionRequest(writer, member);
                 break;
             case NumberedSelections member:
-                writer.WriteTag(115);
+                writer.WriteTag(116);
                 WriteNumberedSelections(writer, member);
                 break;
             case OneTimeCode member:
-                writer.WriteTag(116);
+                writer.WriteTag(117);
                 WriteOneTimeCode(writer, member);
                 break;
             case OpenedWindowSelection member:
-                writer.WriteTag(117);
+                writer.WriteTag(118);
                 WriteOpenedWindowSelection(writer, member);
                 break;
             case PageBlocksElements member:
-                writer.WriteTag(118);
+                writer.WriteTag(119);
                 WritePageBlocksElements(writer, member);
                 break;
             case PageContentMenu member:
-                writer.WriteTag(119);
+                writer.WriteTag(120);
                 WritePageContentMenu(writer, member);
                 break;
             case PageHistoryEntries member:
-                writer.WriteTag(120);
+                writer.WriteTag(121);
                 WritePageHistoryEntries(writer, member);
                 break;
             case PageScriptlets member:
-                writer.WriteTag(121);
+                writer.WriteTag(122);
                 WritePageScriptlets(writer, member);
                 break;
             case PageSiteControls member:
-                writer.WriteTag(122);
+                writer.WriteTag(123);
                 WritePageSiteControls(writer, member);
                 break;
             case PageSpellingAtLaunch member:
-                writer.WriteTag(123);
+                writer.WriteTag(124);
                 WritePageSpellingAtLaunch(writer, member);
                 break;
             case PaletteLimiting member:
-                writer.WriteTag(124);
+                writer.WriteTag(125);
                 WritePaletteLimiting(writer, member);
                 break;
             case PaletteMatches member:
-                writer.WriteTag(125);
+                writer.WriteTag(126);
                 WritePaletteMatches(writer, member);
                 break;
             case PaletteOffering member:
-                writer.WriteTag(126);
+                writer.WriteTag(127);
                 WritePaletteOffering(writer, member);
                 break;
             case PaletteSectionMove member:
-                writer.WriteTag(127);
+                writer.WriteTag(128);
                 WritePaletteSectionMove(writer, member);
                 break;
             case PaletteSectionOrder member:
-                writer.WriteTag(128);
+                writer.WriteTag(129);
                 WritePaletteSectionOrder(writer, member);
                 break;
             case ParseCodeSetup member:
-                writer.WriteTag(129);
+                writer.WriteTag(130);
                 WriteParseCodeSetup(writer, member);
                 break;
             case ParseOpenSearchSuggestions member:
-                writer.WriteTag(130);
+                writer.WriteTag(131);
                 WriteParseOpenSearchSuggestions(writer, member);
                 break;
             case PasskeyAccess member:
-                writer.WriteTag(131);
+                writer.WriteTag(132);
                 WritePasskeyAccess(writer, member);
                 break;
             case PasswordHealth member:
-                writer.WriteTag(132);
+                writer.WriteTag(133);
                 WritePasswordHealth(writer, member);
                 break;
             case PasswordImportPreview member:
-                writer.WriteTag(133);
+                writer.WriteTag(134);
                 WritePasswordImportPreview(writer, member);
                 break;
             case PeekDestinationMenu member:
-                writer.WriteTag(134);
+                writer.WriteTag(135);
                 WritePeekDestinationMenu(writer, member);
                 break;
             case PendingSave member:
-                writer.WriteTag(135);
+                writer.WriteTag(136);
                 WritePendingSave(writer, member);
                 break;
             case PendingUploads member:
-                writer.WriteTag(136);
+                writer.WriteTag(137);
                 WritePendingUploads(writer, member);
                 break;
             case PictureInPictureOnTabDeparture member:
-                writer.WriteTag(137);
+                writer.WriteTag(138);
                 WritePictureInPictureOnTabDeparture(writer, member);
                 break;
             case PopupPresentation member:
-                writer.WriteTag(138);
+                writer.WriteTag(139);
                 WritePopupPresentation(writer, member);
                 break;
             case PracticeLessons member:
-                writer.WriteTag(139);
+                writer.WriteTag(140);
                 WritePracticeLessons(writer, member);
                 break;
             case PrepareSidebarLift member:
-                writer.WriteTag(140);
+                writer.WriteTag(141);
                 WritePrepareSidebarLift(writer, member);
                 break;
             case PreparedCopiedLink member:
-                writer.WriteTag(141);
+                writer.WriteTag(142);
                 WritePreparedCopiedLink(writer, member);
                 break;
             case PreparedPagePrompt member:
-                writer.WriteTag(142);
+                writer.WriteTag(143);
                 WritePreparedPagePrompt(writer, member);
                 break;
             case PresentPage member:
-                writer.WriteTag(143);
+                writer.WriteTag(144);
                 WritePresentPage(writer, member);
                 break;
             case PresentPageLoading member:
-                writer.WriteTag(144);
+                writer.WriteTag(145);
                 WritePresentPageLoading(writer, member);
                 break;
             case ProfileNotificationDisplayCheck member:
-                writer.WriteTag(145);
+                writer.WriteTag(146);
                 WriteProfileNotificationDisplayCheck(writer, member);
                 break;
             case ReadArchive member:
-                writer.WriteTag(146);
+                writer.WriteTag(147);
                 WriteReadArchive(writer, member);
                 break;
             case ReadImport member:
-                writer.WriteTag(147);
+                writer.WriteTag(148);
                 WriteReadImport(writer, member);
                 break;
             case ReadInstalledImport member:
-                writer.WriteTag(148);
+                writer.WriteTag(149);
                 WriteReadInstalledImport(writer, member);
                 break;
             case ReaderModeBridge member:
-                writer.WriteTag(149);
+                writer.WriteTag(150);
                 WriteReaderModeBridge(writer, member);
                 break;
             case RecentTabs member:
-                writer.WriteTag(150);
+                writer.WriteTag(151);
                 WriteRecentTabs(writer, member);
                 break;
             case RecordsToUpload member:
-                writer.WriteTag(151);
+                writer.WriteTag(152);
                 WriteRecordsToUpload(writer, member);
                 break;
             case ReleaseNotesPage member:
-                writer.WriteTag(152);
+                writer.WriteTag(153);
                 WriteReleaseNotesPage(writer, member);
                 break;
             case ResolveAddress member:
-                writer.WriteTag(153);
+                writer.WriteTag(154);
                 WriteResolveAddress(writer, member);
                 break;
             case RouteExternalLink member:
-                writer.WriteTag(154);
+                writer.WriteTag(155);
                 WriteRouteExternalLink(writer, member);
                 break;
             case RouteLocalDocument member:
-                writer.WriteTag(155);
+                writer.WriteTag(156);
                 WriteRouteLocalDocument(writer, member);
                 break;
             case SamePage member:
-                writer.WriteTag(156);
+                writer.WriteTag(157);
                 WriteSamePage(writer, member);
                 break;
             case SavedSiteZoom member:
-                writer.WriteTag(157);
+                writer.WriteTag(158);
                 WriteSavedSiteZoom(writer, member);
                 break;
             case SchemeHandling member:
-                writer.WriteTag(158);
+                writer.WriteTag(159);
                 WriteSchemeHandling(writer, member);
                 break;
             case SearchProviderPreview member:
-                writer.WriteTag(159);
+                writer.WriteTag(160);
                 WriteSearchProviderPreview(writer, member);
                 break;
             case SecureOriginCheck member:
-                writer.WriteTag(160);
+                writer.WriteTag(161);
                 WriteSecureOriginCheck(writer, member);
                 break;
             case SelectionContextMenu member:
-                writer.WriteTag(161);
+                writer.WriteTag(162);
                 WriteSelectionContextMenu(writer, member);
                 break;
             case SelectionPreview member:
-                writer.WriteTag(162);
+                writer.WriteTag(163);
                 WriteSelectionPreview(writer, member);
                 break;
             case SelectionSearch member:
-                writer.WriteTag(163);
+                writer.WriteTag(164);
                 WriteSelectionSearch(writer, member);
                 break;
             case SettingsCatalog member:
-                writer.WriteTag(164);
+                writer.WriteTag(165);
                 WriteSettingsCatalog(writer, member);
                 break;
             case SettingsPageContent member:
-                writer.WriteTag(165);
+                writer.WriteTag(166);
                 WriteSettingsPageContent(writer, member);
                 break;
             case SettingsSpaceTabContent member:
-                writer.WriteTag(166);
+                writer.WriteTag(167);
                 WriteSettingsSpaceTabContent(writer, member);
                 break;
             case SetupRoom member:
-                writer.WriteTag(167);
+                writer.WriteTag(168);
                 WriteSetupRoom(writer, member);
                 break;
             case SetupSpaceMenu member:
-                writer.WriteTag(168);
+                writer.WriteTag(169);
                 WriteSetupSpaceMenu(writer, member);
                 break;
             case SharesExtensionSidePanel member:
-                writer.WriteTag(169);
+                writer.WriteTag(170);
                 WriteSharesExtensionSidePanel(writer, member);
                 break;
             case ShortcutRowMenu member:
-                writer.WriteTag(170);
+                writer.WriteTag(171);
                 WriteShortcutRowMenu(writer, member);
                 break;
             case ShouldOpenLinkPull member:
-                writer.WriteTag(171);
+                writer.WriteTag(172);
                 WriteShouldOpenLinkPull(writer, member);
                 break;
             case SidebarBackgroundMenu member:
-                writer.WriteTag(172);
+                writer.WriteTag(173);
                 WriteSidebarBackgroundMenu(writer, member);
                 break;
             case SidebarTabControls member:
-                writer.WriteTag(173);
+                writer.WriteTag(174);
                 WriteSidebarTabControls(writer, member);
                 break;
             case SidebarWidgets member:
-                writer.WriteTag(174);
+                writer.WriteTag(175);
                 WriteSidebarWidgets(writer, member);
                 break;
             case SiteControlSlotMenu member:
-                writer.WriteTag(175);
+                writer.WriteTag(176);
                 WriteSiteControlSlotMenu(writer, member);
                 break;
             case SiteControlSpaceMenu member:
-                writer.WriteTag(176);
+                writer.WriteTag(177);
                 WriteSiteControlSpaceMenu(writer, member);
                 break;
             case SiteControls member:
-                writer.WriteTag(177);
+                writer.WriteTag(178);
                 WriteSiteControls(writer, member);
                 break;
             case SiteControlsPermissionMenu member:
-                writer.WriteTag(178);
+                writer.WriteTag(179);
                 WriteSiteControlsPermissionMenu(writer, member);
                 break;
             case SiteDecision member:
-                writer.WriteTag(179);
+                writer.WriteTag(180);
                 WriteSiteDecision(writer, member);
                 break;
             case SitePermissionMenu member:
-                writer.WriteTag(180);
+                writer.WriteTag(181);
                 WriteSitePermissionMenu(writer, member);
                 break;
             case SitePermissionRecordMenu member:
-                writer.WriteTag(181);
+                writer.WriteTag(182);
                 WriteSitePermissionRecordMenu(writer, member);
                 break;
             case SpaceDeletionQueue member:
-                writer.WriteTag(182);
+                writer.WriteTag(183);
                 WriteSpaceDeletionQueue(writer, member);
                 break;
             case SpaceGroupCrestMenu member:
-                writer.WriteTag(183);
+                writer.WriteTag(184);
                 WriteSpaceGroupCrestMenu(writer, member);
                 break;
             case SpaceHeaderMenu member:
-                writer.WriteTag(184);
+                writer.WriteTag(185);
                 WriteSpaceHeaderMenu(writer, member);
                 break;
             case SpacePageMenu member:
-                writer.WriteTag(185);
+                writer.WriteTag(186);
                 WriteSpacePageMenu(writer, member);
                 break;
             case SpacePickerCrestMenu member:
-                writer.WriteTag(186);
+                writer.WriteTag(187);
                 WriteSpacePickerCrestMenu(writer, member);
                 break;
             case SpaceSearch member:
-                writer.WriteTag(187);
+                writer.WriteTag(188);
                 WriteSpaceSearch(writer, member);
                 break;
             case SpaceSettingsMenu member:
-                writer.WriteTag(188);
+                writer.WriteTag(189);
                 WriteSpaceSettingsMenu(writer, member);
                 break;
             case SplitGroupContextMenu member:
-                writer.WriteTag(189);
+                writer.WriteTag(190);
                 WriteSplitGroupContextMenu(writer, member);
                 break;
             case SplitJoinCandidate member:
-                writer.WriteTag(190);
+                writer.WriteTag(191);
                 WriteSplitJoinCandidate(writer, member);
                 break;
             case SpreadOneTimeCode member:
-                writer.WriteTag(191);
+                writer.WriteTag(192);
                 WriteSpreadOneTimeCode(writer, member);
                 break;
             case StandaloneQuickWindowSpace member:
-                writer.WriteTag(192);
+                writer.WriteTag(193);
                 WriteStandaloneQuickWindowSpace(writer, member);
                 break;
             case StoreListingExtension member:
-                writer.WriteTag(193);
+                writer.WriteTag(194);
                 WriteStoreListingExtension(writer, member);
                 break;
             case StrongPassword member:
-                writer.WriteTag(194);
+                writer.WriteTag(195);
                 WriteStrongPassword(writer, member);
                 break;
             case SwipeNeighbors member:
-                writer.WriteTag(195);
+                writer.WriteTag(196);
                 WriteSwipeNeighbors(writer, member);
                 break;
             case SystemPasswordOffer member:
-                writer.WriteTag(196);
+                writer.WriteTag(197);
                 WriteSystemPasswordOffer(writer, member);
                 break;
             case SystemPasswordWriteThrough member:
-                writer.WriteTag(197);
+                writer.WriteTag(198);
                 WriteSystemPasswordWriteThrough(writer, member);
                 break;
             case TabContextMenu member:
-                writer.WriteTag(198);
+                writer.WriteTag(199);
                 WriteTabContextMenu(writer, member);
                 break;
             case TaskbarCommands member:
-                writer.WriteTag(199);
+                writer.WriteTag(200);
                 WriteTaskbarCommands(writer, member);
                 break;
             case TaskbarDownloads member:
-                writer.WriteTag(200);
+                writer.WriteTag(201);
                 WriteTaskbarDownloads(writer, member);
                 break;
             case TranslationChoice member:
-                writer.WriteTag(201);
+                writer.WriteTag(202);
                 WriteTranslationChoice(writer, member);
                 break;
             case UnavailableFeatureNotice member:
-                writer.WriteTag(202);
+                writer.WriteTag(203);
                 WriteUnavailableFeatureNotice(writer, member);
                 break;
             case UpdateChannels member:
-                writer.WriteTag(203);
+                writer.WriteTag(204);
                 WriteUpdateChannels(writer, member);
                 break;
             case UpdateIsNewer member:
-                writer.WriteTag(204);
+                writer.WriteTag(205);
                 WriteUpdateIsNewer(writer, member);
                 break;
             case UtilityFilterMenu member:
-                writer.WriteTag(205);
+                writer.WriteTag(206);
                 WriteUtilityFilterMenu(writer, member);
                 break;
             case UtilityList member:
-                writer.WriteTag(206);
+                writer.WriteTag(207);
                 WriteUtilityList(writer, member);
                 break;
             case WearHouseCrest member:
-                writer.WriteTag(207);
+                writer.WriteTag(208);
                 WriteWearHouseCrest(writer, member);
                 break;
             case WebsiteDataMenu member:
-                writer.WriteTag(208);
+                writer.WriteTag(209);
                 WriteWebsiteDataMenu(writer, member);
                 break;
             case WebsiteDataRemoval member:
-                writer.WriteTag(209);
+                writer.WriteTag(210);
                 WriteWebsiteDataRemoval(writer, member);
                 break;
             case WindowCatchUp member:
-                writer.WriteTag(210);
+                writer.WriteTag(211);
                 WriteWindowCatchUp(writer, member);
                 break;
             case WindowCloseQuits member:
-                writer.WriteTag(211);
+                writer.WriteTag(212);
                 WriteWindowCloseQuits(writer, member);
                 break;
             case WindowPromptQueue member:
-                writer.WriteTag(212);
+                writer.WriteTag(213);
                 WriteWindowPromptQueue(writer, member);
                 break;
             case WindowToReopen member:
-                writer.WriteTag(213);
+                writer.WriteTag(214);
                 WriteWindowToReopen(writer, member);
                 break;
             case WorkspaceAllowsProtectedExport member:
-                writer.WriteTag(214);
+                writer.WriteTag(215);
                 WriteWorkspaceAllowsProtectedExport(writer, member);
                 break;
             case WriteCodeSetup member:
-                writer.WriteTag(215);
+                writer.WriteTag(216);
                 WriteWriteCodeSetup(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract Query.");
@@ -7022,10 +7027,10 @@ public static class ContractCodec {
         27 => 67108864,
         36 => 67108864,
         38 => 67108864,
-        89 => 67108864,
         90 => 67108864,
-        132 => 67108864,
+        91 => 67108864,
         133 => 67108864,
+        134 => 67108864,
         _ => 16777216
     };
 
@@ -7400,536 +7405,540 @@ public static class ContractCodec {
                 var answer86 = answers.Query(question);
                 WriteHistoryAddressList(writer, answer86);
                 break;
-            case HttpAuthenticationChallengePlan question:
+            case HoveredLinkClick question:
                 var answer87 = answers.Query(question);
-                WriteHttpAuthenticationDecision(writer, answer87);
+                WriteHoveredLinkClickAnswer(writer, answer87);
+                break;
+            case HttpAuthenticationChallengePlan question:
+                var answer88 = answers.Query(question);
+                WriteHttpAuthenticationDecision(writer, answer88);
                 break;
             case HttpAuthenticationSavePlan question:
-                var answer88 = answers.Query(question);
-                WriteHttpAuthenticationSaveDecision(writer, answer88);
+                var answer89 = answers.Query(question);
+                WriteHttpAuthenticationSaveDecision(writer, answer89);
                 break;
             case ImportPasswordDestinations question:
-                var answer89 = answers.Query(question);
-                WriteImportPasswordRoutes(writer, answer89);
+                var answer90 = answers.Query(question);
+                WriteImportPasswordRoutes(writer, answer90);
                 break;
             case ImportPreview question:
-                var answer90 = answers.Query(question);
-                WriteImportedWorkspace(writer, answer90);
+                var answer91 = answers.Query(question);
+                WriteImportedWorkspace(writer, answer91);
                 break;
             case InstalledImportProfiles question:
-                var answer91 = answers.Query(question);
-                writer.WriteCount(answer91.Count);
-                foreach (var itemAnswer91 in answer91) {
-                    WriteInstalledImportProfile(writer, itemAnswer91);
-                }
-                break;
-            case InstalledImportSources question:
                 var answer92 = answers.Query(question);
                 writer.WriteCount(answer92.Count);
                 foreach (var itemAnswer92 in answer92) {
-                    WriteImportSource(writer, itemAnswer92);
+                    WriteInstalledImportProfile(writer, itemAnswer92);
+                }
+                break;
+            case InstalledImportSources question:
+                var answer93 = answers.Query(question);
+                writer.WriteCount(answer93.Count);
+                foreach (var itemAnswer93 in answer93) {
+                    WriteImportSource(writer, itemAnswer93);
                 }
                 break;
             case LanguagesMatching question:
-                var answer93 = answers.Query(question);
-                WriteLanguageMatches(writer, answer93);
+                var answer94 = answers.Query(question);
+                WriteLanguageMatches(writer, answer94);
                 break;
             case LaunchIsolation question:
-                var answer94 = answers.Query(question);
-                WriteLaunchDecision(writer, answer94);
-                break;
-            case LaunchPlan question:
                 var answer95 = answers.Query(question);
                 WriteLaunchDecision(writer, answer95);
                 break;
-            case LaunchSetup question:
+            case LaunchPlan question:
                 var answer96 = answers.Query(question);
-                WriteLaunchSetupGate(writer, answer96);
+                WriteLaunchDecision(writer, answer96);
+                break;
+            case LaunchSetup question:
+                var answer97 = answers.Query(question);
+                WriteLaunchSetupGate(writer, answer97);
                 break;
             case LaunchWindows question:
-                var answer97 = answers.Query(question);
-                WriteLaunchWindowPlan(writer, answer97);
+                var answer98 = answers.Query(question);
+                WriteLaunchWindowPlan(writer, answer98);
                 break;
             case LibraryMenu question:
-                var answer98 = answers.Query(question);
-                WriteMenuAnswer(writer, answer98);
+                var answer99 = answers.Query(question);
+                WriteMenuAnswer(writer, answer99);
                 break;
             case LinkToCopy question:
-                var answer99 = answers.Query(question);
-                writer.WriteString(answer99);
+                var answer100 = answers.Query(question);
+                writer.WriteString(answer100);
                 break;
             case LocalDevelopmentAddress question:
-                var answer100 = answers.Query(question);
-                WriteDevelopmentAddressVerdict(writer, answer100);
+                var answer101 = answers.Query(question);
+                WriteDevelopmentAddressVerdict(writer, answer101);
                 break;
             case LocalizedPaletteMatches question:
-                var answer101 = answers.Query(question);
-                WritePaletteFrame(writer, answer101);
+                var answer102 = answers.Query(question);
+                WritePaletteFrame(writer, answer102);
                 break;
             case LockedSpaceMenu question:
-                var answer102 = answers.Query(question);
-                WriteMenuAnswer(writer, answer102);
+                var answer103 = answers.Query(question);
+                WriteMenuAnswer(writer, answer103);
                 break;
             case LookChoices question:
-                var answer103 = answers.Query(question);
-                WriteLookChoicesAnswer(writer, answer103);
+                var answer104 = answers.Query(question);
+                WriteLookChoicesAnswer(writer, answer104);
                 break;
             case LookPaint question:
-                var answer104 = answers.Query(question);
-                WriteSpacePaint(writer, answer104);
+                var answer105 = answers.Query(question);
+                WriteSpacePaint(writer, answer105);
                 break;
             case LookTiles question:
-                var answer105 = answers.Query(question);
-                WriteLookTilesAnswer(writer, answer105);
+                var answer106 = answers.Query(question);
+                WriteLookTilesAnswer(writer, answer106);
                 break;
             case MainMenuBar question:
-                var answer106 = answers.Query(question);
-                WriteMenuAnswer(writer, answer106);
+                var answer107 = answers.Query(question);
+                WriteMenuAnswer(writer, answer107);
                 break;
             case MediaSessionOrder question:
-                var answer107 = answers.Query(question);
-                WriteMediaSessionArbitration(writer, answer107);
+                var answer108 = answers.Query(question);
+                WriteMediaSessionArbitration(writer, answer108);
                 break;
             case MediaSessionReport question:
-                var answer108 = answers.Query(question);
-                WriteMediaSessionEventDecision(writer, answer108);
+                var answer109 = answers.Query(question);
+                WriteMediaSessionEventDecision(writer, answer109);
                 break;
             case MostRecentCredential question:
-                var answer109 = answers.Query(question);
-                WriteCredentialChoice(writer, answer109);
+                var answer110 = answers.Query(question);
+                WriteCredentialChoice(writer, answer110);
                 break;
             case NavigationHistoryMenu question:
-                var answer110 = answers.Query(question);
-                WriteMenuAnswer(writer, answer110);
+                var answer111 = answers.Query(question);
+                WriteMenuAnswer(writer, answer111);
                 break;
             case NextExtensionPopup question:
-                var answer111 = answers.Query(question);
-                WriteExtensionPopupStep(writer, answer111);
+                var answer112 = answers.Query(question);
+                WriteExtensionPopupStep(writer, answer112);
                 break;
             case NormalizeBranding question:
-                var answer112 = answers.Query(question);
-                WriteNormalizedBranding(writer, answer112);
+                var answer113 = answers.Query(question);
+                WriteNormalizedBranding(writer, answer113);
                 break;
             case NotificationDisplayCheck question:
-                var answer113 = answers.Query(question);
-                WriteNotificationDisplayVerdict(writer, answer113);
+                var answer114 = answers.Query(question);
+                WriteNotificationDisplayVerdict(writer, answer114);
                 break;
             case NotificationPermissionRequest question:
-                var answer114 = answers.Query(question);
-                WriteNotificationRequestAnswer(writer, answer114);
+                var answer115 = answers.Query(question);
+                WriteNotificationRequestAnswer(writer, answer115);
                 break;
             case NumberedSelections question:
-                var answer115 = answers.Query(question);
-                WriteNumberedSelectionList(writer, answer115);
+                var answer116 = answers.Query(question);
+                WriteNumberedSelectionList(writer, answer116);
                 break;
             case OneTimeCode question:
-                var answer116 = answers.Query(question);
-                WriteOneTimeCodeReading(writer, answer116);
+                var answer117 = answers.Query(question);
+                WriteOneTimeCodeReading(writer, answer117);
                 break;
             case OpenedWindowSelection question:
-                var answer117 = answers.Query(question);
-                WriteOpenedWindowSelected(writer, answer117);
+                var answer118 = answers.Query(question);
+                WriteOpenedWindowSelected(writer, answer118);
                 break;
             case PageBlocksElements question:
-                var answer118 = answers.Query(question);
-                writer.WriteBool(answer118);
+                var answer119 = answers.Query(question);
+                writer.WriteBool(answer119);
                 break;
             case PageContentMenu question:
-                var answer119 = answers.Query(question);
-                WritePageContentMenuAnswer(writer, answer119);
+                var answer120 = answers.Query(question);
+                WritePageContentMenuAnswer(writer, answer120);
                 break;
             case PageHistoryEntries question:
-                var answer120 = answers.Query(question);
-                WritePageHistoryList(writer, answer120);
+                var answer121 = answers.Query(question);
+                WritePageHistoryList(writer, answer121);
                 break;
             case PageScriptlets question:
-                var answer121 = answers.Query(question);
-                writer.WriteString(answer121);
+                var answer122 = answers.Query(question);
+                writer.WriteString(answer122);
                 break;
             case PageSiteControls question:
-                var answer122 = answers.Query(question);
-                WriteSiteControlsContent(writer, answer122);
+                var answer123 = answers.Query(question);
+                WriteSiteControlsContent(writer, answer123);
                 break;
             case PageSpellingAtLaunch question:
-                var answer123 = answers.Query(question);
-                writer.WriteBool(answer123);
+                var answer124 = answers.Query(question);
+                writer.WriteBool(answer124);
                 break;
             case PaletteLimiting question:
-                var answer124 = answers.Query(question);
-                WritePalettePreferences(writer, answer124);
+                var answer125 = answers.Query(question);
+                WritePalettePreferences(writer, answer125);
                 break;
             case PaletteMatches question:
-                var answer125 = answers.Query(question);
-                WritePaletteFrame(writer, answer125);
+                var answer126 = answers.Query(question);
+                WritePaletteFrame(writer, answer126);
                 break;
             case PaletteOffering question:
-                var answer126 = answers.Query(question);
-                WritePalettePreferences(writer, answer126);
-                break;
-            case PaletteSectionMove question:
                 var answer127 = answers.Query(question);
                 WritePalettePreferences(writer, answer127);
                 break;
-            case PaletteSectionOrder question:
+            case PaletteSectionMove question:
                 var answer128 = answers.Query(question);
                 WritePalettePreferences(writer, answer128);
                 break;
-            case ParseCodeSetup question:
+            case PaletteSectionOrder question:
                 var answer129 = answers.Query(question);
-                WriteParsedCodeSetup(writer, answer129);
+                WritePalettePreferences(writer, answer129);
+                break;
+            case ParseCodeSetup question:
+                var answer130 = answers.Query(question);
+                WriteParsedCodeSetup(writer, answer130);
                 break;
             case ParseOpenSearchSuggestions question:
-                var answer130 = answers.Query(question);
-                WritePaletteParsedSuggestions(writer, answer130);
+                var answer131 = answers.Query(question);
+                WritePaletteParsedSuggestions(writer, answer131);
                 break;
             case PasskeyAccess question:
-                var answer131 = answers.Query(question);
-                WritePasskeyAccessVerdict(writer, answer131);
+                var answer132 = answers.Query(question);
+                WritePasskeyAccessVerdict(writer, answer132);
                 break;
             case PasswordHealth question:
-                var answer132 = answers.Query(question);
-                WritePasswordHealthReport(writer, answer132);
+                var answer133 = answers.Query(question);
+                WritePasswordHealthReport(writer, answer133);
                 break;
             case PasswordImportPreview question:
-                var answer133 = answers.Query(question);
-                WriteCredentialImportPlan(writer, answer133);
+                var answer134 = answers.Query(question);
+                WriteCredentialImportPlan(writer, answer134);
                 break;
             case PeekDestinationMenu question:
-                var answer134 = answers.Query(question);
-                WriteMenuAnswer(writer, answer134);
+                var answer135 = answers.Query(question);
+                WriteMenuAnswer(writer, answer135);
                 break;
             case PendingSave question:
-                var answer135 = answers.Query(question);
-                WritePendingSaveRevision(writer, answer135);
+                var answer136 = answers.Query(question);
+                WritePendingSaveRevision(writer, answer136);
                 break;
             case PendingUploads question:
-                var answer136 = answers.Query(question);
-                WritePendingUploadList(writer, answer136);
+                var answer137 = answers.Query(question);
+                WritePendingUploadList(writer, answer137);
                 break;
             case PictureInPictureOnTabDeparture question:
-                var answer137 = answers.Query(question);
-                WritePictureInPictureCandidates(writer, answer137);
+                var answer138 = answers.Query(question);
+                WritePictureInPictureCandidates(writer, answer138);
                 break;
             case PopupPresentation question:
-                var answer138 = answers.Query(question);
-                WriteBlockedPopupNotice(writer, answer138);
+                var answer139 = answers.Query(question);
+                WriteBlockedPopupNotice(writer, answer139);
                 break;
             case PracticeLessons question:
-                var answer139 = answers.Query(question);
-                WritePracticeLessonProgress(writer, answer139);
+                var answer140 = answers.Query(question);
+                WritePracticeLessonProgress(writer, answer140);
                 break;
             case PrepareSidebarLift question:
-                var answer140 = answers.Query(question);
-                WritePreparedSidebarLift(writer, answer140);
+                var answer141 = answers.Query(question);
+                WritePreparedSidebarLift(writer, answer141);
                 break;
             case PreparedCopiedLink question:
-                var answer141 = answers.Query(question);
-                WriteCopiedLink(writer, answer141);
+                var answer142 = answers.Query(question);
+                WriteCopiedLink(writer, answer142);
                 break;
             case PreparedPagePrompt question:
-                var answer142 = answers.Query(question);
-                WritePromptSurface(writer, answer142);
+                var answer143 = answers.Query(question);
+                WritePromptSurface(writer, answer143);
                 break;
             case PresentPage question:
-                var answer143 = answers.Query(question);
-                WritePagePresented(writer, answer143);
+                var answer144 = answers.Query(question);
+                WritePagePresented(writer, answer144);
                 break;
             case PresentPageLoading question:
-                var answer144 = answers.Query(question);
-                WritePageLoadingPresented(writer, answer144);
+                var answer145 = answers.Query(question);
+                WritePageLoadingPresented(writer, answer145);
                 break;
             case ProfileNotificationDisplayCheck question:
-                var answer145 = answers.Query(question);
-                WriteNotificationDisplayVerdict(writer, answer145);
+                var answer146 = answers.Query(question);
+                WriteNotificationDisplayVerdict(writer, answer146);
                 break;
             case ReadArchive question:
-                var answer146 = answers.Query(question);
-                WriteImportedSpaces(writer, answer146);
-                break;
-            case ReadImport question:
                 var answer147 = answers.Query(question);
                 WriteImportedSpaces(writer, answer147);
                 break;
-            case ReadInstalledImport question:
+            case ReadImport question:
                 var answer148 = answers.Query(question);
                 WriteImportedSpaces(writer, answer148);
                 break;
-            case ReaderModeBridge question:
+            case ReadInstalledImport question:
                 var answer149 = answers.Query(question);
-                WriteReaderModeSteps(writer, answer149);
+                WriteImportedSpaces(writer, answer149);
+                break;
+            case ReaderModeBridge question:
+                var answer150 = answers.Query(question);
+                WriteReaderModeSteps(writer, answer150);
                 break;
             case RecentTabs question:
-                var answer150 = answers.Query(question);
-                WriteRecentTabList(writer, answer150);
+                var answer151 = answers.Query(question);
+                WriteRecentTabList(writer, answer151);
                 break;
             case RecordsToUpload question:
-                var answer151 = answers.Query(question);
-                WriteUploadBatch(writer, answer151);
+                var answer152 = answers.Query(question);
+                WriteUploadBatch(writer, answer152);
                 break;
             case ReleaseNotesPage question:
-                var answer152 = answers.Query(question);
-                writer.WriteString(answer152);
+                var answer153 = answers.Query(question);
+                writer.WriteString(answer153);
                 break;
             case ResolveAddress question:
-                var answer153 = answers.Query(question);
-                WriteResolvedAddress(writer, answer153);
+                var answer154 = answers.Query(question);
+                WriteResolvedAddress(writer, answer154);
                 break;
             case RouteExternalLink question:
-                var answer154 = answers.Query(question);
-                WriteExternalLinkPlacement(writer, answer154);
+                var answer155 = answers.Query(question);
+                WriteExternalLinkPlacement(writer, answer155);
                 break;
             case RouteLocalDocument question:
-                var answer155 = answers.Query(question);
-                WriteLocalDocumentPlacement(writer, answer155);
+                var answer156 = answers.Query(question);
+                WriteLocalDocumentPlacement(writer, answer156);
                 break;
             case SamePage question:
-                var answer156 = answers.Query(question);
-                WritePageMatch(writer, answer156);
+                var answer157 = answers.Query(question);
+                WritePageMatch(writer, answer157);
                 break;
             case SavedSiteZoom question:
-                var answer157 = answers.Query(question);
-                WriteSiteZoomPreference(writer, answer157);
+                var answer158 = answers.Query(question);
+                WriteSiteZoomPreference(writer, answer158);
                 break;
             case SchemeHandling question:
-                var answer158 = answers.Query(question);
-                WriteSchemeHandled(writer, answer158);
+                var answer159 = answers.Query(question);
+                WriteSchemeHandled(writer, answer159);
                 break;
             case SearchProviderPreview question:
-                var answer159 = answers.Query(question);
-                WriteSearchProvider(writer, answer159);
+                var answer160 = answers.Query(question);
+                WriteSearchProvider(writer, answer160);
                 break;
             case SecureOriginCheck question:
-                var answer160 = answers.Query(question);
-                WriteSecureOriginVerdict(writer, answer160);
+                var answer161 = answers.Query(question);
+                WriteSecureOriginVerdict(writer, answer161);
                 break;
             case SelectionContextMenu question:
-                var answer161 = answers.Query(question);
-                WriteMenuAnswer(writer, answer161);
+                var answer162 = answers.Query(question);
+                WriteMenuAnswer(writer, answer162);
                 break;
             case SelectionPreview question:
-                var answer162 = answers.Query(question);
-                WriteSelectedTabs(writer, answer162);
+                var answer163 = answers.Query(question);
+                WriteSelectedTabs(writer, answer163);
                 break;
             case SelectionSearch question:
-                var answer163 = answers.Query(question);
-                WriteSelectionSearchAnswer(writer, answer163);
+                var answer164 = answers.Query(question);
+                WriteSelectionSearchAnswer(writer, answer164);
                 break;
             case SettingsCatalog question:
-                var answer164 = answers.Query(question);
-                WriteSettingsCatalogAnswer(writer, answer164);
+                var answer165 = answers.Query(question);
+                WriteSettingsCatalogAnswer(writer, answer165);
                 break;
             case SettingsPageContent question:
-                var answer165 = answers.Query(question);
-                WriteSettingsPageContentAnswer(writer, answer165);
-                break;
-            case SettingsSpaceTabContent question:
                 var answer166 = answers.Query(question);
                 WriteSettingsPageContentAnswer(writer, answer166);
                 break;
-            case SetupRoom question:
+            case SettingsSpaceTabContent question:
                 var answer167 = answers.Query(question);
-                WriteSetupRoomPaint(writer, answer167);
+                WriteSettingsPageContentAnswer(writer, answer167);
+                break;
+            case SetupRoom question:
+                var answer168 = answers.Query(question);
+                WriteSetupRoomPaint(writer, answer168);
                 break;
             case SetupSpaceMenu question:
-                var answer168 = answers.Query(question);
-                WriteMenuAnswer(writer, answer168);
+                var answer169 = answers.Query(question);
+                WriteMenuAnswer(writer, answer169);
                 break;
             case SharesExtensionSidePanel question:
-                var answer169 = answers.Query(question);
-                writer.WriteBool(answer169);
+                var answer170 = answers.Query(question);
+                writer.WriteBool(answer170);
                 break;
             case ShortcutRowMenu question:
-                var answer170 = answers.Query(question);
-                WriteMenuAnswer(writer, answer170);
+                var answer171 = answers.Query(question);
+                WriteMenuAnswer(writer, answer171);
                 break;
             case ShouldOpenLinkPull question:
-                var answer171 = answers.Query(question);
-                writer.WriteBool(answer171);
+                var answer172 = answers.Query(question);
+                writer.WriteBool(answer172);
                 break;
             case SidebarBackgroundMenu question:
-                var answer172 = answers.Query(question);
-                WriteMenuAnswer(writer, answer172);
+                var answer173 = answers.Query(question);
+                WriteMenuAnswer(writer, answer173);
                 break;
             case SidebarTabControls question:
-                var answer173 = answers.Query(question);
-                writer.WriteCount(answer173.Count);
-                foreach (var itemAnswer173 in answer173) {
-                    WriteSidebarTabControl(writer, itemAnswer173);
+                var answer174 = answers.Query(question);
+                writer.WriteCount(answer174.Count);
+                foreach (var itemAnswer174 in answer174) {
+                    WriteSidebarTabControl(writer, itemAnswer174);
                 }
                 break;
             case SidebarWidgets question:
-                var answer174 = answers.Query(question);
-                WriteSidebarWidgetDeck(writer, answer174);
+                var answer175 = answers.Query(question);
+                WriteSidebarWidgetDeck(writer, answer175);
                 break;
             case SiteControlSlotMenu question:
-                var answer175 = answers.Query(question);
-                WriteMenuAnswer(writer, answer175);
-                break;
-            case SiteControlSpaceMenu question:
                 var answer176 = answers.Query(question);
                 WriteMenuAnswer(writer, answer176);
                 break;
-            case SiteControls question:
+            case SiteControlSpaceMenu question:
                 var answer177 = answers.Query(question);
-                WriteSiteControlsContent(writer, answer177);
+                WriteMenuAnswer(writer, answer177);
+                break;
+            case SiteControls question:
+                var answer178 = answers.Query(question);
+                WriteSiteControlsContent(writer, answer178);
                 break;
             case SiteControlsPermissionMenu question:
-                var answer178 = answers.Query(question);
-                WriteMenuAnswer(writer, answer178);
+                var answer179 = answers.Query(question);
+                WriteMenuAnswer(writer, answer179);
                 break;
             case SiteDecision question:
-                var answer179 = answers.Query(question);
-                WriteSitePermissionAnswer(writer, answer179);
+                var answer180 = answers.Query(question);
+                WriteSitePermissionAnswer(writer, answer180);
                 break;
             case SitePermissionMenu question:
-                var answer180 = answers.Query(question);
-                WriteMenuAnswer(writer, answer180);
-                break;
-            case SitePermissionRecordMenu question:
                 var answer181 = answers.Query(question);
                 WriteMenuAnswer(writer, answer181);
                 break;
-            case SpaceDeletionQueue question:
+            case SitePermissionRecordMenu question:
                 var answer182 = answers.Query(question);
-                writer.WriteCount(answer182.Count);
-                foreach (var itemAnswer182 in answer182) {
-                    WriteQueuedSpaceDeletion(writer, itemAnswer182);
+                WriteMenuAnswer(writer, answer182);
+                break;
+            case SpaceDeletionQueue question:
+                var answer183 = answers.Query(question);
+                writer.WriteCount(answer183.Count);
+                foreach (var itemAnswer183 in answer183) {
+                    WriteQueuedSpaceDeletion(writer, itemAnswer183);
                 }
                 break;
             case SpaceGroupCrestMenu question:
-                var answer183 = answers.Query(question);
-                WriteMenuAnswer(writer, answer183);
-                break;
-            case SpaceHeaderMenu question:
                 var answer184 = answers.Query(question);
                 WriteMenuAnswer(writer, answer184);
                 break;
-            case SpacePageMenu question:
+            case SpaceHeaderMenu question:
                 var answer185 = answers.Query(question);
                 WriteMenuAnswer(writer, answer185);
                 break;
-            case SpacePickerCrestMenu question:
+            case SpacePageMenu question:
                 var answer186 = answers.Query(question);
                 WriteMenuAnswer(writer, answer186);
                 break;
-            case SpaceSearch question:
+            case SpacePickerCrestMenu question:
                 var answer187 = answers.Query(question);
-                WriteSpaceSearchAnswer(writer, answer187);
+                WriteMenuAnswer(writer, answer187);
+                break;
+            case SpaceSearch question:
+                var answer188 = answers.Query(question);
+                WriteSpaceSearchAnswer(writer, answer188);
                 break;
             case SpaceSettingsMenu question:
-                var answer188 = answers.Query(question);
-                WriteMenuAnswer(writer, answer188);
-                break;
-            case SplitGroupContextMenu question:
                 var answer189 = answers.Query(question);
                 WriteMenuAnswer(writer, answer189);
                 break;
-            case SplitJoinCandidate question:
+            case SplitGroupContextMenu question:
                 var answer190 = answers.Query(question);
-                WriteSplitJoinCandidateTab(writer, answer190);
+                WriteMenuAnswer(writer, answer190);
+                break;
+            case SplitJoinCandidate question:
+                var answer191 = answers.Query(question);
+                WriteSplitJoinCandidateTab(writer, answer191);
                 break;
             case SpreadOneTimeCode question:
-                var answer191 = answers.Query(question);
-                WriteOneTimeCodeFill(writer, answer191);
+                var answer192 = answers.Query(question);
+                WriteOneTimeCodeFill(writer, answer192);
                 break;
             case StandaloneQuickWindowSpace question:
-                var answer192 = answers.Query(question);
-                WriteStandaloneQuickWindowDestination(writer, answer192);
+                var answer193 = answers.Query(question);
+                WriteStandaloneQuickWindowDestination(writer, answer193);
                 break;
             case StoreListingExtension question:
-                var answer193 = answers.Query(question);
-                WriteStoreListingMatch(writer, answer193);
+                var answer194 = answers.Query(question);
+                WriteStoreListingMatch(writer, answer194);
                 break;
             case StrongPassword question:
-                var answer194 = answers.Query(question);
-                WriteStrongPasswordRecipe(writer, answer194);
+                var answer195 = answers.Query(question);
+                WriteStrongPasswordRecipe(writer, answer195);
                 break;
             case SwipeNeighbors question:
-                var answer195 = answers.Query(question);
-                WriteSwipeNeighborTabs(writer, answer195);
+                var answer196 = answers.Query(question);
+                WriteSwipeNeighborTabs(writer, answer196);
                 break;
             case SystemPasswordOffer question:
-                var answer196 = answers.Query(question);
-                WriteSystemPasswordOfferDecision(writer, answer196);
+                var answer197 = answers.Query(question);
+                WriteSystemPasswordOfferDecision(writer, answer197);
                 break;
             case SystemPasswordWriteThrough question:
-                var answer197 = answers.Query(question);
-                WriteSystemPasswordWriteThroughSupport(writer, answer197);
+                var answer198 = answers.Query(question);
+                WriteSystemPasswordWriteThroughSupport(writer, answer198);
                 break;
             case TabContextMenu question:
-                var answer198 = answers.Query(question);
-                WriteMenuAnswer(writer, answer198);
+                var answer199 = answers.Query(question);
+                WriteMenuAnswer(writer, answer199);
                 break;
             case TaskbarCommands question:
-                var answer199 = answers.Query(question);
-                writer.WriteCount(answer199.Count);
-                foreach (var itemAnswer199 in answer199) {
-                    WriteDockMenuCommand(writer, itemAnswer199);
+                var answer200 = answers.Query(question);
+                writer.WriteCount(answer200.Count);
+                foreach (var itemAnswer200 in answer200) {
+                    WriteDockMenuCommand(writer, itemAnswer200);
                 }
                 break;
             case TaskbarDownloads question:
-                var answer200 = answers.Query(question);
-                WriteTaskbarDownloadProgress(writer, answer200);
+                var answer201 = answers.Query(question);
+                WriteTaskbarDownloadProgress(writer, answer201);
                 break;
             case TranslationChoice question:
-                var answer201 = answers.Query(question);
-                WriteTranslationDecision(writer, answer201);
+                var answer202 = answers.Query(question);
+                WriteTranslationDecision(writer, answer202);
                 break;
             case UnavailableFeatureNotice question:
-                var answer202 = answers.Query(question);
-                WriteChosenNotice(writer, answer202);
+                var answer203 = answers.Query(question);
+                WriteChosenNotice(writer, answer203);
                 break;
             case UpdateChannels question:
-                var answer203 = answers.Query(question);
-                WriteUpdateChannelSelection(writer, answer203);
+                var answer204 = answers.Query(question);
+                WriteUpdateChannelSelection(writer, answer204);
                 break;
             case UpdateIsNewer question:
-                var answer204 = answers.Query(question);
-                writer.WriteBool(answer204);
+                var answer205 = answers.Query(question);
+                writer.WriteBool(answer205);
                 break;
             case UtilityFilterMenu question:
-                var answer205 = answers.Query(question);
-                WriteMenuAnswer(writer, answer205);
+                var answer206 = answers.Query(question);
+                WriteMenuAnswer(writer, answer206);
                 break;
             case UtilityList question:
-                var answer206 = answers.Query(question);
-                WriteUtilityListAnswer(writer, answer206);
+                var answer207 = answers.Query(question);
+                WriteUtilityListAnswer(writer, answer207);
                 break;
             case WearHouseCrest question:
-                var answer207 = answers.Query(question);
-                WriteNormalizedBranding(writer, answer207);
+                var answer208 = answers.Query(question);
+                WriteNormalizedBranding(writer, answer208);
                 break;
             case WebsiteDataMenu question:
-                var answer208 = answers.Query(question);
-                WriteMenuAnswer(writer, answer208);
+                var answer209 = answers.Query(question);
+                WriteMenuAnswer(writer, answer209);
                 break;
             case WebsiteDataRemoval question:
-                var answer209 = answers.Query(question);
-                WriteSettingsConfirmedCommit(writer, answer209);
+                var answer210 = answers.Query(question);
+                WriteSettingsConfirmedCommit(writer, answer210);
                 break;
             case WindowCatchUp question:
-                var answer210 = answers.Query(question);
-                WriteCaughtUp(writer, answer210);
+                var answer211 = answers.Query(question);
+                WriteCaughtUp(writer, answer211);
                 break;
             case WindowCloseQuits question:
-                var answer211 = answers.Query(question);
-                writer.WriteBool(answer211);
+                var answer212 = answers.Query(question);
+                writer.WriteBool(answer212);
                 break;
             case WindowPromptQueue question:
-                var answer212 = answers.Query(question);
-                WriteWindowPromptAnswer(writer, answer212);
+                var answer213 = answers.Query(question);
+                WriteWindowPromptAnswer(writer, answer213);
                 break;
             case WindowToReopen question:
-                var answer213 = answers.Query(question);
-                WriteReopenedWindow(writer, answer213);
+                var answer214 = answers.Query(question);
+                WriteReopenedWindow(writer, answer214);
                 break;
             case WorkspaceAllowsProtectedExport question:
-                var answer214 = answers.Query(question);
-                writer.WriteBool(answer214);
+                var answer215 = answers.Query(question);
+                writer.WriteBool(answer215);
                 break;
             case WriteCodeSetup question:
-                var answer215 = answers.Query(question);
-                WriteCodeSetupLink(writer, answer215);
+                var answer216 = answers.Query(question);
+                WriteCodeSetupLink(writer, answer216);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(query), query.GetType().Name, "Not a contract Query.");
         }
@@ -18629,6 +18638,41 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         WriteSpaceHouse(writer, value.House);
         WriteSpacePaint(writer, value.Paint);
+    }
+
+    public static HoveredLinkClick ReadHoveredLinkClick(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new HoveredLinkClick(
+            reader.ReadGuid(),
+            reader.ReadString(),
+            reader.ReadBool(),
+            ReadShortcutModifiers(reader));
+    }
+
+    public static void WriteHoveredLinkClick(WireWriter writer, HoveredLinkClick value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.PageId);
+        writer.WriteString(value.Url);
+        writer.WriteBool(value.TopLevel);
+        WriteShortcutModifiers(writer, value.Modifiers);
+    }
+
+    public static HoveredLinkClickAnswer ReadHoveredLinkClickAnswer(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new HoveredLinkClickAnswer(
+            reader.ReadPresence() ? (LinkClickOutcome?)ReadLinkClickOutcome(reader) : null);
+    }
+
+    public static void WriteHoveredLinkClickAnswer(WireWriter writer, HoveredLinkClickAnswer value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.Outcome is { } presentOutcome) {
+            writer.WritePresence(true);
+            WriteLinkClickOutcome(writer, presentOutcome);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static HttpAuthenticationChallengePlan ReadHttpAuthenticationChallengePlan(WireReader reader) {
@@ -39641,6 +39685,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(LinkBehavior.All, value));
+    }
+
+    public static LinkClickOutcome ReadLinkClickOutcome(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return LinkClickOutcome.All[reader.ReadEnum(LinkClickOutcome.All.Count)];
+    }
+
+    public static void WriteLinkClickOutcome(WireWriter writer, LinkClickOutcome value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(LinkClickOutcome.All, value));
     }
 
     public static LinkNavigationDecision ReadLinkNavigationDecision(WireReader reader) {

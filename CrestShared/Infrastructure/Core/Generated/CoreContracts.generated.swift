@@ -7878,6 +7878,19 @@ struct HoverPage: PageRequest, Equatable, Sendable {
     let point: PagePoint
 }
 
+struct HoveredLinkClick: Query, Equatable, Sendable {
+    typealias Answer = HoveredLinkClickAnswer
+
+    let pageID: UUID
+    let url: String
+    let topLevel: Bool
+    let modifiers: ShortcutModifiers
+}
+
+struct HoveredLinkClickAnswer: Equatable, Sendable {
+    let outcome: LinkClickOutcome?
+}
+
 struct HttpAuthenticationChallengePlan: Query, Equatable, Sendable {
     typealias Answer = HttpAuthenticationDecision
 
@@ -29949,6 +29962,56 @@ struct LinkBehavior: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `LinkClickOutcome`. A member's wire tag is its index in `all`.
+struct LinkClickOutcome: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let peek = LinkClickOutcome(tag: 0, name: "peek", title: LocalizedStringResource("Peek"))
+    static let backgroundTab = LinkClickOutcome(
+        tag: 1,
+        name: "backgroundTab",
+        title: LocalizedStringResource("Background Tab")
+    )
+    static let newTab = LinkClickOutcome(tag: 2, name: "newTab", title: LocalizedStringResource("New Tab"))
+    static let quickWindow = LinkClickOutcome(
+        tag: 3,
+        name: "quickWindow",
+        title: LocalizedStringResource("Quick Window")
+    )
+
+    static let all: [LinkClickOutcome] = [peek, backgroundTab, newTab, quickWindow]
+
+    static func named(_ name: String?) -> LinkClickOutcome? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LinkClickOutcome, rhs: LinkClickOutcome) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
         }
     }
 }

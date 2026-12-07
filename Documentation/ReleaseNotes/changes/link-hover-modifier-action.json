@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "link-hover-modifier-action",
+      "category": "improved",
+      "platforms": ["mac"],
+      "message": "While you point at a link and hold Command, Option or Shift, the link preview says when a click will open a new tab, a background tab, Peek or a Quick Window. Thanks to János Mikó (@janosmiko)."
+    }
+  ]
+}

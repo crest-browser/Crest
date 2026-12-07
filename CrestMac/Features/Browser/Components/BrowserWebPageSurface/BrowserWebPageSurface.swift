@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BrowserWebPageSurface: View {
+    // MARK: - Variables
+
     let page: BrowserPage
     let browser: BrowserStore
     let pagePresentation: PagePresentation
@@ -40,6 +42,8 @@ struct BrowserWebPageSurface: View {
         page.committedNavigationCount > 0 && page.hasPaintedContent
     }
 
+    // MARK: - Actions - Presentation
+
     var body: some View {
         ZStack(alignment: .top) {
             BrowserPlatformWebView(
@@ -60,7 +64,7 @@ struct BrowserWebPageSurface: View {
 
             BrowserPageLoadingPresentation(page: page, revealsWebContent: revealsWebContent)
 
-            if let hover = page.linkHover { BrowserLinkHoverPreview(hover: hover) }
+            if let hover = page.linkHover { BrowserLinkHoverPreview(hover: hover, page: page.corePage) }
 
             if page.isFindPresented {
                 BrowserFindBar(
@@ -154,6 +158,8 @@ struct BrowserWebPageSurface: View {
             if leaving { openPasswordSettings() }
         }
     }
+
+    // MARK: - Actions - Page
 
     /// The questions the find bar asks, bound to this surface's page.
     private var findPort: BrowserFindPort {
