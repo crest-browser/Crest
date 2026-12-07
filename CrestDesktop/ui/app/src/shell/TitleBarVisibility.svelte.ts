@@ -128,10 +128,14 @@ export class TitleBarVisibility {
             this.pointer?.y ?? (frame.captionHovered ? (frame.captionPointerFractionY ?? -1) * innerHeight : -1);
         const inside =
             pointerY !== undefined && pointerY >= 0 && pointerY <= bounds.bottom + SidebarSlotModel.retreatMargin;
+        const panel = this.pointer
+            ? (document.elementFromPoint(this.pointer.x, this.pointer.y)?.closest(".site-control-panel:not([inert])") ?? null)
+            : null;
         if (
             frame.active &&
             (this.outside ||
                 inside ||
+                this.element.contains(panel) ||
                 this.focusInside ||
                 this.menuOpen() ||
                 frame.maximizeHovered ||
