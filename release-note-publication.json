@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "saved-login-fills-in-space-groups",
+    "development": "ios-refused-selection-action-notice",
     "nightly": "site-controls-every-extension"
   }
 }
