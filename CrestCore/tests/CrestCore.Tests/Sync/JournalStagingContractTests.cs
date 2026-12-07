@@ -167,6 +167,46 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
+    [InlineData("current")]
+    [InlineData("pinned")]
+    public void KeepingATabOnTheDeviceDeletesItsRecordFromTheOthersUntilItSyncsAgain(string placement) {
+        var session = OneSpaceSession();
+        var tab = FirstSpace(session)["tabs"]![0]!.AsObject();
+        tab["placement"] = placement;
+        var other = OneSpaceSession();
+        FirstSpace(other)["tabs"]![0]!["placement"] = placement;
+        var journal = new JournalUnderTest(Fixed(302));
+        var receiver = new JournalUnderTest(Fixed(304));
+        journal.Stage(session);
+        journal.MarkUploaded();
+        receiver.Merge(journal.Records);
+
+        tab["staysOnDevice"] = true;
+        journal.Stage(session, SyncDeletionReason.Superseded, at: 200);
+
+        var record = journal.Record(SyncRecordKind.Tab, Fixed(102))!;
+        Assert.Null(record["payload"]);
+        Assert.Equal("superseded", record["tombstone"]!["reason"]!.GetValue<string>());
+        Assert.Contains(Name(SyncRecordKind.Tab, Fixed(102)), journal.Pending);
+        string text = System.Text.Encoding.UTF8.GetString(journal.Journal.Read());
+        Assert.DoesNotContain("staysOnDevice", text, StringComparison.Ordinal);
+        // The device keeping the tab holds it through its own tombstone; the
+        // other drops it without archiving it.
+        Assert.Contains(Fixed(102), Ids(FirstSpace(journal.Materialize(session))["tabs"]));
+        receiver.Merge(journal.Records);
+        var dropped = FirstSpace(receiver.Materialize(other));
+        Assert.DoesNotContain(Fixed(102), Ids(dropped["tabs"]));
+        Assert.DoesNotContain(Fixed(102), ArchivedIds(dropped["archivedTabs"]));
+
+        tab.Remove("staysOnDevice");
+        journal.Stage(session, SyncDeletionReason.Superseded, at: 300);
+
+        Assert.Equal(placement, journal.Value(SyncRecordKind.Tab, Fixed(102))!["placement"]!.GetValue<string>());
+        receiver.Merge(journal.Records);
+        Assert.Contains(Fixed(102), Ids(FirstSpace(receiver.Materialize(other))["tabs"]));
+    }
+
+    [Theory]
     [InlineData("pinned")]
     [InlineData("saved")]
     public void AnOrdinaryArchiveNeverDeletesAPinnedOrSavedTab(string placement) {

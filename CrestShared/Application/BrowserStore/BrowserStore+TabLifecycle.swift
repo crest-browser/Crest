@@ -375,3 +375,17 @@ extension BrowserStore {
         )
     }
 }
+
+// MARK: - Sync
+
+extension BrowserStore {
+    @discardableResult
+    func keepTabOnDevice(
+        _ stays: Bool,
+        for id: UUID,
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) -> Bool {
+        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
+        return keepSessionTabOnDevice(stays, tabID: id, in: assignment.spaceID)
+    }
+}

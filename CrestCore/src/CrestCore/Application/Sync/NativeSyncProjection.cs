@@ -30,8 +30,10 @@ public static class NativeSyncProjection {
     internal static string? SavedUrl(JsonNode tab) => Text(tab[StoredSessionCodec.Key.SavedUrl])
         ?? (Placement(tab).IsDurable ? Text(tab[StoredSessionCodec.Key.Url]) : null);
 
-    internal static bool PortableTab(JsonNode tab) => SyncedAddress.IncludesTab(Text(tab[StoredSessionCodec.Key.Url]),
-        tab[StoredSessionCodec.Key.NativeContent] is not null, SavedUrl(tab));
+    /// Whether `tab`, a tab as the session stores it, syncs: the person did not
+    /// keep it on this device, and every device can take what it holds.
+    internal static bool PortableTab(JsonNode tab) => tab[StoredSessionCodec.Key.StaysOnDevice]?.GetValue<bool>() != true
+        && SyncedAddress.IncludesTab(Text(tab[StoredSessionCodec.Key.Url]), tab[StoredSessionCodec.Key.NativeContent] is not null, SavedUrl(tab));
 
     /// A stored archive record's reason as sync spells it. A reason this build
     /// does not know keeps its stored spelling.

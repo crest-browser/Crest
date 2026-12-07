@@ -8358,6 +8358,13 @@ struct KeepPageLoaded: Intent, SessionIntent, Equatable, Sendable {
     let keeps: Bool
 }
 
+struct KeepTabOnDevice: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let stays: Bool
+}
+
 struct KeepTabsLoaded: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -14020,6 +14027,7 @@ struct TabState: Equatable, Sendable, Identifiable {
     let savedTitle: String?
     let savedFaviconURL: String?
     let savedIconAccent: TabIconAccent?
+    let staysOnDevice: Bool
     let iconMode: TabIconMode
     let displayTitle: String
     let isAwayFromSavedAddress: Bool
@@ -14051,6 +14059,7 @@ struct TabState: Equatable, Sendable, Identifiable {
         var savedTitle: String?
         var savedFaviconURL: String?
         var savedIconAccent: TabIconAccent?
+        var staysOnDevice: Bool
     }
 
     /// The record's fields alone, as a platform sends it back.
@@ -14075,7 +14084,8 @@ struct TabState: Equatable, Sendable, Identifiable {
             keepsPageLoaded: keepsPageLoaded,
             savedTitle: savedTitle,
             savedFaviconURL: savedFaviconURL,
-            savedIconAccent: savedIconAccent
+            savedIconAccent: savedIconAccent,
+            staysOnDevice: staysOnDevice
         )
     }
 }
@@ -55053,6 +55063,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         access(keyPath: \.savedIconAccent)
         return savedIconAccentStorage
     }
+    var staysOnDevice: Bool {
+        access(keyPath: \.staysOnDevice)
+        return staysOnDeviceStorage
+    }
     var iconMode: TabIconMode {
         access(keyPath: \.iconMode)
         return iconModeStorage
@@ -55101,6 +55115,7 @@ final class TabStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var savedTitleStorage: String?
     @ObservationIgnored private var savedFaviconURLStorage: String?
     @ObservationIgnored private var savedIconAccentStorage: TabIconAccent?
+    @ObservationIgnored private var staysOnDeviceStorage: Bool
     @ObservationIgnored private var iconModeStorage: TabIconMode
     @ObservationIgnored private var displayTitleStorage: String
     @ObservationIgnored private var isAwayFromSavedAddressStorage: Bool
@@ -55131,6 +55146,7 @@ final class TabStateModel: ObservedModel, Identifiable {
             savedTitle: savedTitle,
             savedFaviconURL: savedFaviconURL,
             savedIconAccent: savedIconAccent,
+            staysOnDevice: staysOnDevice,
             iconMode: iconMode,
             displayTitle: displayTitle,
             isAwayFromSavedAddress: isAwayFromSavedAddress,
@@ -55162,6 +55178,7 @@ final class TabStateModel: ObservedModel, Identifiable {
         savedTitleStorage = value.savedTitle
         savedFaviconURLStorage = value.savedFaviconURL
         savedIconAccentStorage = value.savedIconAccent
+        staysOnDeviceStorage = value.staysOnDevice
         iconModeStorage = value.iconMode
         displayTitleStorage = value.displayTitle
         isAwayFromSavedAddressStorage = value.isAwayFromSavedAddress
@@ -55248,6 +55265,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         if savedIconAccentStorage != value.savedIconAccent {
             savedIconAccentStorage = value.savedIconAccent
             withMutation(keyPath: \.savedIconAccent) {}
+        }
+        if staysOnDeviceStorage != value.staysOnDevice {
+            staysOnDeviceStorage = value.staysOnDevice
+            withMutation(keyPath: \.staysOnDevice) {}
         }
         if iconModeStorage != value.iconMode {
             iconModeStorage = value.iconMode
