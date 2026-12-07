@@ -20,7 +20,7 @@
   const pending = { classes: [], ids: [], resources: [] };
   const procedural = [];
   const isTop = globalThis.top === globalThis;
-  const observerOptions = { childList: true, subtree: true };
+  const observerOptions = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "id", "src", "data"] };
   const observerSettle = 1000;
   let stopped = false, first = true, blocking = false, surveying = false, hasHidden = false, rescanQueued = false, observerPaused = false;
   let sendTimer = 0, proceduralTimer = 0, sweepTimer = 0, observerTimer = 0, sheet = null, observer = null, inserted = 0;
@@ -300,6 +300,7 @@
     if (stopped || !surveying || observer) return;
     observer = new MutationObserver(observed);
     observer.observe(document, observerOptions);
+    if (document.documentElement) { roots.push(document.documentElement); wake(); }
   }
 
   function scheduleObserver() {
