@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "instant-tab-drag-and-drop",
+    "development": "desktop-site-controls-every-extension",
     "nightly": "site-controls-every-extension"
   }
 }
