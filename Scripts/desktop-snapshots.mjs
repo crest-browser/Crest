@@ -3381,7 +3381,7 @@ class SceneCatalog {
                 // The site's permissions are a page of the panel, which its Permissions row opens.
                 const notifications = `document.querySelector('.site-control-panel .site-permission-choice[aria-label^="Notifications:"]')`;
                 if (!(await page.evaluate(`Boolean(${notifications})`))) {
-                    const row = `[...document.querySelectorAll('.site-control-panel button.row')].find((candidate) => candidate.textContent.trim().startsWith("Permissions"))`;
+                    const row = `[...document.querySelectorAll('.site-control-panel button.site-control-row')].find((candidate) => candidate.textContent.trim().startsWith("Permissions"))`;
                     await page.clickElement(row, "Permissions");
                 }
                 await page.waitForCondition(`Boolean(${notifications})`, 5000, "the Notifications permission");
@@ -6315,7 +6315,7 @@ class SceneCatalog {
     siteControlsAndNoticeScenes() {
         const host = OfflineFixtures.pages[0].host;
         const panel = ".site-control-panel";
-        const toggle = `${panel} .site-blocking-switch`;
+        const toggle = `${panel} .toggle-tile button[aria-label="Ads and trackers"]`;
         const notice = ".notices .notice";
         const settings = '.space-content-page.live [data-testid="settings"]';
         const text = (selector, expected) =>
@@ -6351,7 +6351,7 @@ class SceneCatalog {
         };
         const openRow = async (page, title) => {
             await toRoot(page);
-            const row = `[...document.querySelectorAll('${panel} button.row')].find((candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(title)}))`;
+            const row = `[...document.querySelectorAll('${panel} button.site-control-row')].find((candidate) => candidate.textContent.trim().startsWith(${JSON.stringify(title)}))`;
             await page.clickElement(row, title);
             await page.waitForSelector(back);
             await page.waitUntilIdle();
@@ -6383,11 +6383,11 @@ class SceneCatalog {
             }),
             ...this.promptScenePair("site-controls-blocking-on", panel, async (page) => {
                 await toRoot(page);
-                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+                await page.waitForSelector(`${toggle}[aria-pressed="true"]`);
             }),
             ...this.promptScenePair("site-controls-blocking-off", panel, async (page) => {
                 await page.clickSelector(toggle);
-                await page.waitForSelector(`${toggle}[aria-checked="false"]`);
+                await page.waitForSelector(`${toggle}[aria-pressed="false"]`);
             }),
             ...this.promptScenePair("notice-default-browser-unavailable", settings, async (page) => {
                 await closePanel(page);
@@ -6446,7 +6446,7 @@ class SceneCatalog {
         insecure.protocol = "http:";
         const panel = ".site-control-panel";
         const trigger = ".site-control-trigger";
-        const toggle = `${panel} .site-blocking-switch`;
+        const toggle = `${panel} .toggle-tile button[aria-label="Ads and trackers"]`;
         const camera = `${panel} .site-permission-choice[aria-label^="Camera:"]`;
         const popup = `${panel} .site-popup-notice`;
         const open = async (page) => {
@@ -6463,7 +6463,7 @@ class SceneCatalog {
         };
         const openPermissions = async (page) => {
             await toRoot(page);
-            await page.clickSelector(`${panel} button.row[data-site-page="permissions"]`);
+            await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
             await page.waitForSelector(camera);
             await page.waitUntilIdle();
         };
@@ -6485,7 +6485,7 @@ class SceneCatalog {
             }`);
         const changedBlocking = async (page, blocks, reloads) => {
             await page.clickSelector(toggle);
-            await page.waitForSelector(`${toggle}[aria-checked="${blocks}"]`);
+            await page.waitForSelector(`${toggle}[aria-pressed="${blocks}"]`);
             if ((await reloadCount(page)) !== reloads) {
                 throw new Error(`Expected ${reloads} reloads after changing blocking.`);
             }
@@ -6515,7 +6515,7 @@ class SceneCatalog {
             }),
             ...this.promptScenePair("site-controls-blocking-reloaded-off", panel, async (page) => {
                 await toRoot(page);
-                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+                await page.waitForSelector(`${toggle}[aria-pressed="true"]`);
                 await changedBlocking(page, false, 1);
             }),
             ...this.promptScenePair("site-controls-blocking-reloaded-on", panel, async (page) => {
@@ -6540,7 +6540,7 @@ class SceneCatalog {
                 await page.waitForSelector(".address-security:not([disabled])");
                 await open(page);
                 await openConnection(page);
-                await page.waitForSelector(`${panel} .site-security button.row`);
+                await page.waitForSelector(`${panel} .site-security button.site-control-row`);
             }),
             ...this.promptScenePair("site-controls-insecure", panel, async (page) => {
                 await close(page);
@@ -6599,8 +6599,8 @@ class SceneCatalog {
                 await this.openFixtureTab(page, url, host);
                 await page.clickSelector(trigger);
                 // The site's permissions are a page of the panel, which its Permissions row opens.
-                await page.waitForSelector(`${panel} button.row[data-site-page="permissions"]`);
-                await page.clickSelector(`${panel} button.row[data-site-page="permissions"]`);
+                await page.waitForSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
+                await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
                 await page.waitForSelector(`${panel} [aria-label="Camera: Ask"]`);
                 await page.clickSelector(`${panel} [aria-label="Camera: Ask"]`);
                 await page.waitForMenu();
@@ -6621,11 +6621,11 @@ class SceneCatalog {
                         total++;
                         const panel = document.querySelector(${JSON.stringify(panel)});
                         if (panel?.getClientRects().length) {
-                            // The panel's first page: its address, quick actions, blocking and the permissions' row with their summary.
+                            // The panel's first page: its address, quick actions, the blocking tile and the permissions' row with their summary.
                             if (panel.querySelector('.site-control-header .connection-link') &&
-                                panel.querySelector('.site-blocking-switch') &&
+                                panel.querySelector('.toggle-tile button[aria-label="Ads and trackers"]') &&
                                 panel.querySelector('.action-strip .site-control-action') &&
-                                panel.querySelector('button.row[data-site-page="permissions"] .value')) {
+                                panel.querySelector('button.site-control-row[data-site-page="permissions"] .value')) {
                                 complete++;
                                 if (getComputedStyle(panel).opacity === "1") settled++;
                             } else incomplete++;
@@ -6736,7 +6736,7 @@ class SceneCatalog {
         const openMenu = async (page, title) => {
             // The site's permissions are a page of the panel, which its Permissions row opens.
             if (!(await page.evaluate(`Boolean(document.querySelector('${row(title)}'))`))) {
-                await page.clickSelector(`${panel} button.row[data-site-page="permissions"]`);
+                await page.clickSelector(`${panel} button.site-control-row[data-site-page="permissions"]`);
                 await page.waitForSelector(row(title));
                 await page.waitUntilIdle();
             }
@@ -9371,10 +9371,11 @@ class SceneCatalog {
                 await page.waitForSelector(".site-control-trigger");
                 await page.waitUntilIdle();
                 await page.clickSelector(".site-control-trigger");
-                await page.waitForSelector(".site-control-panel .site-blocking-switch");
-                await page.clickSelector(".site-control-panel .site-blocking-switch");
+                const blocking = `.site-control-panel .toggle-tile button[aria-label="Ads and trackers"]`;
+                await page.waitForSelector(blocking);
+                await page.clickSelector(blocking);
                 await page.waitForCondition(
-                    `document.querySelector('.site-control-panel .site-blocking-switch')?.getAttribute("aria-checked") === "false"`,
+                    `document.querySelector('${blocking}')?.getAttribute("aria-pressed") === "false"`,
                     5000,
                     "site blocking turned off",
                 );

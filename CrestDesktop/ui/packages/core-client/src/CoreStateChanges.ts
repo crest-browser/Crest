@@ -43,6 +43,7 @@ import {
     type SidebarChanged,
     type SidebarList,
     type SiteContentBlockingChanged,
+    type SiteControlExtensionOrderChanged,
     type SitePermissionsChanged,
     type SiteZoomChanged,
     type SpaceLockChanged,
@@ -481,6 +482,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.blockingSites = change.sites;
     }
 
+    /** Replaces the order of extensions among Site Controls' tiles. */
+    public siteControlExtensionOrderChanged(change: SiteControlExtensionOrderChanged): void {
+        this.state.siteControlExtensionOrder = change.order;
+    }
+
     // #endregion
 
     // #region Actions - Setup
@@ -531,8 +537,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public releaseNotesDue(): void {}
     public saved(): void {}
     public sessionAdopted(): void {}
-    /** The Windows interface does not reorder Site Control extensions yet. */
-    public siteControlExtensionOrderChanged(): void {}
     /** The Windows interface does not offer Site Control top actions yet. */
     public siteControlTopActionsChanged(): void {}
     public spaceDeletionBegan(): void {}

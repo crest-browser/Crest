@@ -12767,17 +12767,11 @@ struct SiteControlActionSection: Equatable, Sendable {
     let actions: [SiteControlActionReading]
 }
 
-struct SiteControlBlockingBadge: Equatable, Sendable {
-    let title: String
-    let symbol: String
-    let isActive: Bool
-}
-
 struct SiteControlBlockingPage: Equatable, Sendable {
     let link: SiteControlPageLink
     let detail: String
     let level: String
-    let badges: [SiteControlBlockingBadge]
+    let state: String
     let actions: [SiteControlActionReading]
 }
 
@@ -12824,7 +12818,6 @@ struct SiteControlExtensionOrderChanged: CoreChange, Equatable, Sendable {
 struct SiteControlNavigation: Equatable, Sendable {
     let space: SiteControlSpace?
     let connection: SiteControlPageLink?
-    let extensions: SiteControlPageLink?
     let blocking: SiteControlBlockingPage?
     let zoom: SiteControlZoom?
     let rootPages: [SiteControlPageLink]
@@ -23630,7 +23623,7 @@ struct DesignLayout: Hashable, Sendable {
     static let pinnedAccentBorderWidth = DesignLayout(tag: 2, name: "pinnedAccentBorderWidth", points: 2)
     static let sidebarRowHeight = DesignLayout(tag: 3, name: "sidebarRowHeight", points: 40)
     static let tabPreviewWidth = DesignLayout(tag: 4, name: "tabPreviewWidth", points: 280)
-    static let siteControlsWidth = DesignLayout(tag: 5, name: "siteControlsWidth", points: 320)
+    static let siteControlsWidth = DesignLayout(tag: 5, name: "siteControlsWidth", points: 352)
     static let menuRowHeight = DesignLayout(tag: 6, name: "menuRowHeight", points: 28)
     static let addressFieldHeight = DesignLayout(tag: 7, name: "addressFieldHeight", points: 36)
     static let addressFieldInset = DesignLayout(tag: 8, name: "addressFieldInset", points: 9)
@@ -23699,9 +23692,9 @@ struct DesignLayout: Hashable, Sendable {
     static let peekDestinationWidth = DesignLayout(tag: 71, name: "peekDestinationWidth", points: 206)
     static let peekControlGap = DesignLayout(tag: 72, name: "peekControlGap", points: 10)
     static let peekCardRadius = DesignLayout(tag: 73, name: "peekCardRadius", points: 15)
-    static let siteControlsActionHeight = DesignLayout(tag: 74, name: "siteControlsActionHeight", points: 46)
-    static let siteControlsRowHeight = DesignLayout(tag: 75, name: "siteControlsRowHeight", points: 32)
-    static let siteControlsChipHeight = DesignLayout(tag: 76, name: "siteControlsChipHeight", points: 24)
+    static let siteControlsActionHeight = DesignLayout(tag: 74, name: "siteControlsActionHeight", points: 44)
+    static let siteControlsRowHeight = DesignLayout(tag: 75, name: "siteControlsRowHeight", points: 34)
+    static let siteControlsChipHeight = DesignLayout(tag: 76, name: "siteControlsChipHeight", points: 26)
     static let sidebarWidgetArtwork = DesignLayout(tag: 77, name: "sidebarWidgetArtwork", points: 50)
     static let sidebarWidgetBadge = DesignLayout(tag: 78, name: "sidebarWidgetBadge", points: 30)
     static let sidebarWidgetFavicon = DesignLayout(tag: 79, name: "sidebarWidgetFavicon", points: 22)
@@ -23714,6 +23707,9 @@ struct DesignLayout: Hashable, Sendable {
     static let sidePanelMinimum = DesignLayout(tag: 86, name: "sidePanelMinimum", points: 280)
     static let sidePanelMaximum = DesignLayout(tag: 87, name: "sidePanelMaximum", points: 600)
     static let sidePanelHeader = DesignLayout(tag: 88, name: "sidePanelHeader", points: 32)
+    static let siteControlsToggleHeight = DesignLayout(tag: 89, name: "siteControlsToggleHeight", points: 48)
+    static let siteControlsToggleSymbol = DesignLayout(tag: 90, name: "siteControlsToggleSymbol", points: 28)
+    static let siteControlsIcon = DesignLayout(tag: 91, name: "siteControlsIcon", points: 36)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -23804,7 +23800,10 @@ struct DesignLayout: Hashable, Sendable {
         sidePanelWidth,
         sidePanelMinimum,
         sidePanelMaximum,
-        sidePanelHeader
+        sidePanelHeader,
+        siteControlsToggleHeight,
+        siteControlsToggleSymbol,
+        siteControlsIcon
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -46000,7 +45999,7 @@ struct SiteControlLabel: Hashable, Sendable {
     static let manageExtensions = SiteControlLabel(
         tag: 17,
         name: "manageExtensions",
-        text: LocalizedStringResource("Manage Extensions")
+        text: LocalizedStringResource("Manage Extensions…")
     )
     static let noExtensionActions = SiteControlLabel(
         tag: 18,
@@ -46141,6 +46140,23 @@ struct SiteControlLabel: Hashable, Sendable {
     static let allowed = SiteControlLabel(tag: 58, name: "allowed", text: LocalizedStringResource("%@ allowed"))
     static let blocked = SiteControlLabel(tag: 59, name: "blocked", text: LocalizedStringResource("%@ blocked"))
     static let done = SiteControlLabel(tag: 60, name: "done", text: LocalizedStringResource("Done"))
+    static let offForSite = SiteControlLabel(
+        tag: 61,
+        name: "offForSite",
+        text: LocalizedStringResource("Off for this site")
+    )
+    static let offInSpace = SiteControlLabel(
+        tag: 62,
+        name: "offInSpace",
+        text: LocalizedStringResource("Off in this Space")
+    )
+    static let onThisPage = SiteControlLabel(tag: 63, name: "onThisPage", text: LocalizedStringResource("On this page"))
+    static let pinnedToToolbar = SiteControlLabel(
+        tag: 64,
+        name: "pinnedToToolbar",
+        text: LocalizedStringResource("Pinned to the toolbar")
+    )
+    static let options = SiteControlLabel(tag: 65, name: "options", text: LocalizedStringResource("%@ Options"))
 
     static let all: [SiteControlLabel] = [
         controls,
@@ -46203,7 +46219,12 @@ struct SiteControlLabel: Hashable, Sendable {
         allowedOn,
         allowed,
         blocked,
-        done
+        done,
+        offForSite,
+        offInSpace,
+        onThisPage,
+        pinnedToToolbar,
+        options
     ]
 
     static func named(_ name: String?) -> SiteControlLabel? {
