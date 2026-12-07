@@ -82,6 +82,8 @@ enum CrestMotion {
     static let colorPopTransition: TimeInterval = 0.3
     /// Applying or removing the persistent visual state of a drag source.
     static let dragSourceTransition: TimeInterval = 0.15
+    /// Shifting neighbouring sidebar rows and gaps to follow a live drag.
+    static let dragReorderTransition: TimeInterval = 0.11
     /// Aligning a programmatically selected item within a scrolling picker.
     static let scrollAlignmentTransition: TimeInterval = 0.2
     /// A mouse wheel's tick easing a list to where it scrolls. Ticks that come
@@ -90,7 +92,7 @@ enum CrestMotion {
     /// Handing visible content from the start page to a destination page.
     static let contentNavigationTransition: TimeInterval = 0.3
     /// Settling an interactive horizontal Space swipe.
-    static let spaceSwipeTransition: TimeInterval = 0.28
+    static let spaceSwipeTransition: TimeInterval = 0.20
     /// An address field's contents popping out as the field shows another
     /// Space.
     static let addressSwapOutTransition: TimeInterval = 0.1
@@ -204,6 +206,7 @@ enum CrestMotion {
     /// looks and marks it changes.
     static var styleChange: Animation { .easeInOut(duration: styleChangeTransition) }
     static var dragSource: Animation { .snappy(duration: dragSourceTransition) }
+    static var dragReorder: Animation { .snappy(duration: dragReorderTransition, extraBounce: 0) }
     static var scrollAlignment: Animation {
         .snappy(duration: scrollAlignmentTransition, extraBounce: 0)
     }

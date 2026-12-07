@@ -127,10 +127,24 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         if let transition, slides { resumeSlide(moving, along: transition, beganAt: began) }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        if snapshot?.phase == .settling {
+            presentation?.finishSettling()
+            let pointInSuperview =
+                superview?.convert(event.locationInWindow, from: nil)
+                ?? convert(event.locationInWindow, from: nil)
+            if let target = super.hitTest(pointInSuperview), target !== self {
+                target.mouseDown(with: event)
+                return
+            }
+        }
+        super.mouseDown(with: event)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard bounds.contains(convert(point, from: superview)),
-            snapshot?.phase == .idle, snapshot?.destinationID == selectedSpaceID
-        else { return nil }
+        guard bounds.contains(convert(point, from: superview)) else { return nil }
+        if snapshot?.phase == .settling { return self }
+        guard snapshot?.phase == .idle, snapshot?.destinationID == selectedSpaceID else { return nil }
         return super.hitTest(point)
     }
 

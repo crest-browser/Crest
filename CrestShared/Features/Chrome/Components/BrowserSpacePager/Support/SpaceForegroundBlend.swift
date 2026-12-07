@@ -21,6 +21,10 @@ struct SpaceForegroundBlend: ViewModifier {
     let brandings: [SpaceBranding]
     let accents: [Color]
     let selectedSpaceID: UUID?
+    /// Whether descendants read `spacePagerProgress` (only Space switcher dots
+    /// do). Leaving this false skips per-frame environment invalidation across
+    /// chrome and non-dot switchers during Space slides.
+    let publishesProgress: Bool
 
     @Environment(\.spacePagerPresentation) private var presentation
     @Environment(\.colorScheme) private var colorScheme
@@ -43,11 +47,12 @@ struct SpaceForegroundBlend: ViewModifier {
 
     // MARK: - Initializers
 
-    init(spaces: [SpaceModel], selectedSpaceID: UUID?) {
+    init(spaces: [SpaceModel], selectedSpaceID: UUID?, publishesProgress: Bool = false) {
         ids = spaces.map(\.id)
         brandings = spaces.map(\.settings.look)
         accents = brandings.map { $0.primaryColor.color }
         self.selectedSpaceID = selectedSpaceID
+        self.publishesProgress = publishesProgress
     }
 
     // MARK: - Actions - Presentation
@@ -55,22 +60,47 @@ struct SpaceForegroundBlend: ViewModifier {
     func body(content: Content) -> some View {
         let tones = tones
         let arrangement = arrangement
+        let hasUniformColors =
+            tones.dropFirst().allSatisfy { $0.white == tones.first?.white }
+            && brandings.dropFirst().allSatisfy { $0.primaryColor == brandings.first?.primaryColor }
+        let needsLiveBlend = publishesProgress || !hasUniformColors
+        let restingPosition = CGFloat(tones.firstIndex { $0.id == selectedSpaceID } ?? 0)
         content
             .modifier(
                 SpaceForegroundTone(
-                    position: foreground.position ?? CGFloat(tones.firstIndex { $0.id == selectedSpaceID } ?? 0),
+                    position: needsLiveBlend ? (foreground.position ?? restingPosition) : restingPosition,
                     tones: arrangement.map { tones[$0] }, accents: arrangement.map { accents[$0] },
-                    order: arrangement.map { ids[$0] })
+                    order: arrangement.map { ids[$0] },
+                    publishesProgress: publishesProgress)
             )
-            .onAppear { foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID) }
+            .onAppear {
+                if needsLiveBlend {
+                    foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                } else {
+                    foreground.disconnect()
+                }
+            }
+            .onChange(of: needsLiveBlend) { _, active in
+                if active {
+                    foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                } else {
+                    foreground.disconnect()
+                }
+            }
             .onChange(of: tones) { _, _ in
-                foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                if needsLiveBlend {
+                    foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                }
             }
             .onChange(of: selectedSpaceID) { _, _ in
-                foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                if needsLiveBlend {
+                    foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                }
             }
             .onChange(of: presentation.map(ObjectIdentifier.init)) { _, _ in
-                foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                if needsLiveBlend {
+                    foreground.connect(presentation, tones: tones, selectedSpaceID: selectedSpaceID)
+                }
             }
             .onDisappear { foreground.disconnect() }
     }
@@ -81,6 +111,7 @@ private struct SpaceForegroundTone: ViewModifier, Animatable {
     let tones: [SpaceForegroundPresentation.Tone]
     let accents: [Color]
     let order: [UUID]
+    let publishesProgress: Bool
 
     nonisolated var animatableData: CGFloat {
         get { position }
@@ -93,7 +124,10 @@ private struct SpaceForegroundTone: ViewModifier, Animatable {
             .foregroundStyle(foreground)
             .environment(\.spaceChromeForeground, foreground)
             .environment(\.spaceChromeAccent, accent)
-            .environment(\.spacePagerProgress, SpacePagerProgress(position: position, order: order))
+            .environment(
+                \.spacePagerProgress,
+                publishesProgress ? SpacePagerProgress(position: position, order: order) : nil
+            )
     }
 
     private var accent: Color? {

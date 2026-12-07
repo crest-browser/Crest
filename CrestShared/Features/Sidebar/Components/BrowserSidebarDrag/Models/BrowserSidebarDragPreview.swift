@@ -28,7 +28,7 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     let shape: BrowserTabDragPreviewShape
     let progress: CGFloat
     /// The pointer, in the global space frames are registered in.
-    let pointer: CGPoint
+    var pointer: CGPoint
     /// Where inside the row the pointer grabbed it.
     let grabOffset: CGSize
     /// The width the row form of the preview is drawn at.

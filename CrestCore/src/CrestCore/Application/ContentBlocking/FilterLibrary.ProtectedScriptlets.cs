@@ -67,6 +67,7 @@ internal sealed partial class FilterLibrary {
                 }
             }
             if (superseded) RebuildProtectedScriptlets(chosen);
+            else ReclaimCompilationMemory();
         }
     }
 

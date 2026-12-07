@@ -24,6 +24,7 @@ struct MobileBrowserDetailSurface: View {
     var transientBrowsing: BrowserTransientBrowsingCoordinator?
     var didPromoteTransientPage: () -> Void = {}
     var showHistory: () -> Void = {}
+    var showDownloads: () -> Void = {}
     /// The command palette that rises from the compact address bar, which a
     /// compact window shows there instead of over its page; nil where the bar
     /// edits in place.
@@ -56,6 +57,7 @@ struct MobileBrowserDetailSurface: View {
             transientBrowsing: transientBrowsing,
             didPromoteTransientPage: didPromoteTransientPage,
             showHistory: showHistory,
+            showDownloads: showDownloads,
             paletteMode: paletteMode,
             openLocation: openLocation
         )

@@ -1,3 +1,4 @@
+using System.Runtime;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -13,7 +14,10 @@ internal sealed partial class FilterLibrary {
     /// The content rule lists a page that blocks applies now. The first call
     /// finds the rules a previous launch converted, or starts converting.
     public ContentRuleListSet Rules() {
-        lock (gate) if (publishedKey is not null) return published;
+        lock (gate) {
+            rulesRequested = true;
+            if (publishedKey is not null) return published;
+        }
         Rebuild();
         lock (gate) return published;
     }
@@ -35,10 +39,12 @@ internal sealed partial class FilterLibrary {
         }
     }
 
-    /// Brings every output up to date with the lists: the content rules, and
-    /// the compiled filter.
+    /// Brings every output up to date with the lists: the content rules (once
+    /// an engine has asked for them), and the compiled filter.
     private void Rebuild() {
-        RebuildRules();
+        bool rebuildRules;
+        lock (gate) rebuildRules = rulesRequested;
+        if (rebuildRules) RebuildRules();
         RebuildEngine();
     }
 
@@ -128,6 +134,15 @@ internal sealed partial class FilterLibrary {
         }
         if (built is not null) announce(new ContentRuleListsChanged(built));
         if (again) RebuildRules();
+        else ReclaimCompilationMemory();
+    }
+
+    /// Reclaims large ephemeral buffers allocated while converting or compiling
+    /// filter lists so NativeAOT compacts the LOH and returns peak segments to
+    /// the OS from the background worker thread.
+    private static void ReclaimCompilationMemory() {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
     }
 
     /// Whether a converted rule hides elements rather than blocking a load.

@@ -45,6 +45,7 @@ final class BrowserOverlayScrollerProbeView: NSView {
 
     private weak var scrollView: NSScrollView?
     private var styleObservations: [NSKeyValueObservation] = []
+    private let wheelScroll = BrowserSidebarWheelScroll()
 
     /// The scroll view beside the probe, with its frame, if there is one yet.
     private var siblingScrollView: NSScrollView? {
@@ -90,6 +91,7 @@ final class BrowserOverlayScrollerProbeView: NSView {
         if scrollView == nil { scrollView = siblingScrollView }
         guard let scrollView else { return }
         Self.giveOverlayBar(to: scrollView)
+        wheelScroll.attach(to: scrollView)
         guard styleObservations.isEmpty else { return }
         styleObservations = [
             scrollView.observe(\.scrollerStyle) { scrollView, _ in
@@ -133,6 +135,7 @@ final class BrowserOverlayScrollerProbeView: NSView {
     // MARK: - Mutators
 
     private func stopObserving() {
+        wheelScroll.detach()
         for observation in styleObservations { observation.invalidate() }
         styleObservations = []
     }

@@ -43,6 +43,7 @@ import {
     type SidebarChanged,
     type SidebarList,
     type SiteContentBlockingChanged,
+    type SiteControlExtensionOrderChanged,
     type SitePermissionsChanged,
     type SiteZoomChanged,
     type SpaceLockChanged,
@@ -479,6 +480,11 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Replaces the list of sites with ad blocking turned off. */
     public siteContentBlockingChanged(change: SiteContentBlockingChanged): void {
         this.state.blockingSites = change.sites;
+    }
+
+    /** Replaces the order of extensions among Site Controls' tiles. */
+    public siteControlExtensionOrderChanged(change: SiteControlExtensionOrderChanged): void {
+        this.state.siteControlExtensionOrder = change.order;
     }
 
     // #endregion

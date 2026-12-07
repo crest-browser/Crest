@@ -26,9 +26,9 @@ struct SpaceSidebarBrowsingContent: View {
     let createSpace: (() -> Void)?
 
     /// The clear-current-tabs control appears while a pointer rests anywhere
-    /// over the list, so the state belongs to the whole scrolling region rather
-    /// than to the seam that draws it.
-    @State private var isHoveringTabList = false
+    /// over the list. Kept in an observable leaf box so pointer entry/exit
+    /// updates only the seam rather than rebuilding the whole Space column.
+    @State private var tabListHover = BrowserSidebarTabListHover()
 
     var body: some View {
         if let listContext {
@@ -103,12 +103,12 @@ struct SpaceSidebarBrowsingContent: View {
         } content: {
             BrowserSidebarTabList(
                 context: listContext,
-                showsClearAction: isHoveringTabList,
                 openNewTab: openNewTab
             )
             .equatable()
+            .environment(\.browserSidebarTabListHover, tabListHover)
         }
-        .onHover { isHoveringTabList = $0 }
+        .onHover { tabListHover.isHovering = $0 }
         .background {
             BrowserSidebarSelectionReconciler(
                 context: listContext, interaction: sidebarInteraction)

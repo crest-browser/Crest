@@ -161,4 +161,14 @@ struct BrowserTabStatus {
     static func marks(of tab: BrowserTabStatusSource) -> [BrowserTabStatusMark] {
         all.compactMap { $0.mark(tab) }
     }
+
+    /// Marks for an unloaded tab without a resident page: skips audio and
+    /// tab-sharing checks that require a live page while still checking
+    /// active agent sessions when any exist.
+    static func unloadedMarks(of tab: BrowserTabStatusSource) -> [BrowserTabStatusMark] {
+        #if os(macOS)
+            if let mark = agent.mark(tab) { return [mark] }
+        #endif
+        return []
+    }
 }

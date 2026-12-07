@@ -62,6 +62,14 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         let insertion: Insertion?
         let splitInsertion: SplitInsertion?
         let landingZone: BrowserSidebarReorderZone.Target?
+
+        var targetedFolderID: UUID? {
+            if case .intoFolder(let folderID, _) = identity { folderID } else { nil }
+        }
+
+        var createCurrentFolderTabID: UUID? {
+            if case .createCurrentFolder(let tabID) = identity { tabID } else { nil }
+        }
         private let resolveVerdict:
             @MainActor @Sendable (BrowserSidebarLiftPlan, DropTargetList) -> BrowserSidebarDropVerdict
         private let resolveDrop:

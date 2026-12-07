@@ -118,12 +118,33 @@ public sealed class UtilityTimeSection {
 
     #region Actions - Grouping
 
+    /// A compact bucket key identifying the time section `moment` falls into,
+    /// allowing `GroupByTime` to group thousands of entries without allocating
+    /// a heading or formatting a section ID for every entry.
+    internal static long BucketKey(DateTimeOffset moment, UtilityCalendar calendar) {
+        int daysAgo = calendar.DaysAgo(moment);
+        if (daysAgo < DaysInWeek) return daysAgo;
+        if (daysAgo < DaysBeforeMonths) return DaysInWeek + (daysAgo / DaysInWeek);
+        var local = calendar.LocalDateOf(moment);
+        return 100L + (local.Year * 12L) + local.Month;
+    }
+
     /// The time-section heading for `moment` under `calendar`.
     internal static UtilityTimeHeading Of(DateTimeOffset moment, UtilityCalendar calendar) {
         int daysAgo = calendar.DaysAgo(moment);
-        var section = All.First(candidate => candidate.matches(daysAgo));
+        var section = SectionFor(daysAgo);
         return section.describe(section, daysAgo, moment, calendar);
     }
+
+    private static UtilityTimeSection SectionFor(int daysAgo) => daysAgo switch {
+        0 => Today,
+        1 => Yesterday,
+        >= 2 and < DaysInWeek => DaysAgo,
+        >= DaysInWeek and < 2 * DaysInWeek => LastWeek,
+        >= 2 * DaysInWeek and < DaysBeforeMonths => WeeksAgo,
+        >= DaysBeforeMonths => Month,
+        _ => All.First(candidate => candidate.matches(daysAgo))
+    };
 
     /// A section of one local day, headed as `titled` names it from the
     /// section and that day's midday, with the day beside it.

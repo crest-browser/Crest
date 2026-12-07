@@ -52,7 +52,7 @@ struct SpaceSidebarContent: View {
     }
 
     private var stripSurface: BrowserUtilitySurface? {
-        isStripSettled ? shownSurface : utilitySurface
+        isStripSettled ? (utilitySurface ?? shownSurface) : utilitySurface
     }
 
     var body: some View {

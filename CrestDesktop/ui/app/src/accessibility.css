@@ -310,21 +310,18 @@
         color: LinkText;
     }
 
-    :is(
-        .outline,
-        .settings-divider,
-        .current-tabs-divider,
-        .context-menu-separator,
-        .site-control-divider,
-        .palette-divider
-    ) {
+    :is(.outline, .settings-divider, .current-tabs-divider, .context-menu-separator, .palette-divider) {
         border-color: CanvasText;
     }
 
     .context-menu-separator,
-    .site-control-divider,
     .palette-divider {
         border-top: 1px solid CanvasText;
+    }
+
+    .site-control-card {
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
     }
 
     [role="switch"] {

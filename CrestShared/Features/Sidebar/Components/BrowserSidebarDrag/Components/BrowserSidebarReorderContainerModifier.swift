@@ -29,95 +29,106 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     }
 
     private var displacement: CGSize {
-        !isEnabled || state.layout.isActive || section.usesGridOrdering
+        !isEnabled || state.isLayoutActive || section.usesGridOrdering
             ? .zero : state.displacement(for: item.id, in: item.spaceAssignment)
     }
 
     private var indicator: BrowserSidebarReorderIndicator? {
-        !isEnabled || state.layout.isActive || section.usesGridOrdering
+        !isEnabled || state.isLayoutActive || section.usesGridOrdering
             ? nil : state.indicator(for: item.id, in: item.spaceAssignment)
     }
 
-    private var topSpace: CGFloat { isEnabled && !usesVirtualRowGeometry ? state.layout.topSpace(for: item.id) : 0 }
+    private var topSpace: CGFloat {
+        guard isEnabled, !usesVirtualRowGeometry, state.isLayoutActive else { return 0 }
+        return state.rowGapSlot(for: item.id).topSpace
+    }
+
     private var bottomSpace: CGFloat {
-        isEnabled && !usesVirtualRowGeometry ? state.layout.bottomSpace(for: item.id) : 0
+        guard isEnabled, !usesVirtualRowGeometry, state.isLayoutActive else { return 0 }
+        return state.rowGapSlot(for: item.id).bottomSpace
     }
     private var hidesSource: Bool { isEnabled && state.hidesSource(item) }
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        let topGap = topSpace
-        let bottomGap = bottomSpace
-        let showsRowGaps = !usesVirtualRowGeometry && state.isDragging
-        let landingRevealID = isEnabled ? state.landingRevealID(for: item) : nil
-        let measured =
+        if usesVirtualRowGeometry {
+            // Virtual tab runs manage drag displacement, gaps, and collapsed
+            // lift height at the run level; skipping `state.layout` here avoids
+            // invalidating every mounted tab row each time the drag gap moves.
+            let landingRevealID = isEnabled ? state.landingRevealID(for: item) : nil
             content
-            // Keep the gesture's content alive at its lifted dimensions while
-            // its layout slot closes. Removing the view would cancel the drag.
-            .frame(
-                height: isLifted && state.layout.isActive && !section.usesGridOrdering
-                    ? state.frame(ofRow: item.id, in: item.spaceAssignment)?.height : nil,
-                alignment: .top
-            )
-            .frame(minHeight: state.landingHeight(for: item), alignment: .top)
-            .modifier(
-                BrowserSidebarReorderRowGeometryObserver(
-                    item: item,
-                    section: section,
-                    state: state,
-                    parentItemID: parentItemID,
-                    isEnabled: isEnabled,
-                    isLifted: isLifted,
-                    identity: identity,
-                    scrollRegionID: scrollRegionID,
-                    scrollContentSpace: scrollContentSpace,
-                    windowDrop: windowDrop,
-                    usesVirtualRowGeometry: usesVirtualRowGeometry
+                .frame(minHeight: state.landingHeight(for: item), alignment: .top)
+                .opacity(hidesSource ? 0 : 1)
+                .animation(nil, value: hidesSource)
+                .modifier(BrowserSidebarLandingReadinessObserver(landingRevealID: landingRevealID, state: state))
+        } else {
+            let topGap = topSpace
+            let bottomGap = bottomSpace
+            let landingRevealID = isEnabled ? state.landingRevealID(for: item) : nil
+            let measured =
+                content
+                // Keep the gesture's content alive at its lifted dimensions while
+                // its layout slot closes. Removing the view would cancel the drag.
+                .frame(
+                    height: isLifted && state.isLayoutActive && !section.usesGridOrdering
+                        ? state.frame(ofRow: item.id, in: item.spaceAssignment)?.height : nil,
+                    alignment: .top
                 )
-            )
-        measured
-            .offset(x: displacement.width, y: displacement.height)
-            .opacity(hidesSource ? 0 : 1)
-            .animation(nil, value: hidesSource)
-            .frame(
-                height: isLifted && state.layout.isActive && !section.usesGridOrdering ? 0 : nil, alignment: .top
-            )
-            .onGeometryChange(for: UUID?.self) { proxy in
-                proxy.size.height > 0 ? landingRevealID : nil
-            } action: { id in
-                if let id { state.landingRowIsReady(id) }
-            }
-            .overlay(alignment: indicatorAlignment) {
-                if let indicator {
-                    BrowserSidebarReorderIndicatorLine(indicator: indicator)
-                }
-            }
-            .padding(.top, topGap)
-            .padding(.bottom, bottomGap)
-            .overlay(alignment: .top) {
-                if showsRowGaps {
-                    BrowserSidebarReorderGap(height: topGap)
-                        .opacity(topGap > 0 ? 1 : 0)
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if showsRowGaps {
-                    BrowserSidebarReorderGap(height: bottomGap)
-                        .opacity(bottomGap > 0 ? 1 : 0)
-                }
-            }
-            // Layout capacity moves with the gap, across section boundaries.
-            .animation(
-                CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-                value: ReorderGapAnimationState(
-                    topSpace: topGap,
-                    bottomSpace: bottomGap,
-                    liftedHeight: isLifted ? state.layout.height : 0
+                .frame(minHeight: state.landingHeight(for: item), alignment: .top)
+                .modifier(
+                    BrowserSidebarReorderRowGeometryObserver(
+                        item: item,
+                        section: section,
+                        state: state,
+                        parentItemID: parentItemID,
+                        isEnabled: isEnabled,
+                        isLifted: isLifted,
+                        identity: identity,
+                        scrollRegionID: scrollRegionID,
+                        scrollContentSpace: scrollContentSpace,
+                        windowDrop: windowDrop,
+                        usesVirtualRowGeometry: usesVirtualRowGeometry
+                    )
                 )
-            )
-            .animation(
-                CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
-                value: displacement
-            )
+            measured
+                .offset(x: displacement.width, y: displacement.height)
+                .opacity(hidesSource ? 0 : 1)
+                .animation(nil, value: hidesSource)
+                .frame(
+                    height: isLifted && state.isLayoutActive && !section.usesGridOrdering ? 0 : nil, alignment: .top
+                )
+                .modifier(BrowserSidebarLandingReadinessObserver(landingRevealID: landingRevealID, state: state))
+                .overlay(alignment: indicatorAlignment) {
+                    if let indicator {
+                        BrowserSidebarReorderIndicatorLine(indicator: indicator)
+                    }
+                }
+                .padding(.top, topGap)
+                .padding(.bottom, bottomGap)
+                .overlay(alignment: .top) {
+                    if topGap > 0 {
+                        BrowserSidebarReorderGap(height: topGap)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if bottomGap > 0 {
+                        BrowserSidebarReorderGap(height: bottomGap)
+                    }
+                }
+                // Layout capacity moves with the gap, across section boundaries.
+                .animation(
+                    CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
+                    value: ReorderGapAnimationState(
+                        topSpace: topGap,
+                        bottomSpace: bottomGap,
+                        liftedHeight: isLifted ? state.activeLiftHeight : 0
+                    )
+                )
+                .animation(
+                    CrestMotion.dragSource.unlessReducingMotion(reduceMotion),
+                    value: displacement
+                )
+        }
     }
 
     private struct ReorderGapAnimationState: Equatable {
@@ -215,4 +226,28 @@ extension EnvironmentValues {
     /// True inside a recycled fixed-stride tab run whose container registers
     /// row frames and hit targets once for the run instead of per row.
     @Entry var browserSidebarUsesVirtualRowGeometry = false
+}
+
+/// Measures a row only while a drop landing is waiting to reveal it, keeping
+/// idle and scrolling rows free of an extra `onGeometryChange` observer while
+/// preserving `content`'s structural view identity across reveal and handoff.
+private struct BrowserSidebarLandingReadinessObserver: ViewModifier {
+    let landingRevealID: UUID?
+    let state: BrowserSidebarReorderState
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if let landingRevealID {
+                    Color.clear
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .onGeometryChange(for: UUID?.self) { proxy in
+                            proxy.size.height > 0 ? landingRevealID : nil
+                        } action: { id in
+                            if let id { state.landingRowIsReady(id) }
+                        }
+                }
+            }
+    }
 }

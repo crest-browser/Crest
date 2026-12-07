@@ -68,12 +68,9 @@ struct BrowserFolderOffscreenPlaceholder: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let band {
+        if let band, isEnabled, hasMinimumElementsToRelease {
             let shape = shape
-            let isLargeEnoughToRelease = shape.elements.count >= Self.minimumPlaceholderElementCount
-            let canLetGo =
-                isEnabled && isLargeEnoughToRelease && drawn != nil && !holdScope.isHeld && !isVoiceOverEnabled
-                && !isSwitchControlEnabled
+            let canLetGo = drawn != nil && !holdScope.isHeld && !isVoiceOverEnabled && !isSwitchControlEnabled
             let drawsPlaceholder = canLetGo && band.slot(for: folder.id).isPlaceholder && drawn?.shape == shape
             Group {
                 if drawsPlaceholder, let drawn {
@@ -110,6 +107,28 @@ struct BrowserFolderOffscreenPlaceholder: ViewModifier {
     }
 
     // MARK: - Actions - Reading
+
+    /// Fast early-exit check so typical folders under the placeholder threshold
+    /// avoid allocating `Shape` arrays or attaching geometry observers.
+    private var hasMinimumElementsToRelease: Bool {
+        let limit = Self.minimumPlaceholderElementCount
+        guard !folder.isCollapsed else { return false }
+        let space = context.space
+        var count = 1
+        func walk(_ list: SidebarListModel) -> Bool {
+            for row in list.rows {
+                count += 1
+                if count >= limit { return true }
+                if row.kind == .folder, let inner = space.folders.model(row.id), !inner.isCollapsed,
+                    walk(space.sidebar.inside(inner.id))
+                {
+                    return true
+                }
+            }
+            return false
+        }
+        return walk(space.sidebar.inside(folder.id))
+    }
 
     private var shape: Shape {
         let space = context.space

@@ -221,6 +221,31 @@ public sealed partial class BrowserContractsTests {
             (ws, w) => new DropIntoSplit(ws, w, f.Space, Picking(f.C5), f.C1, Index: 0));
     }
 
+    /// Reordering inside one Space stages behind once drags pause, while
+    /// dragging the last tab out of an open folder still stages its emptied
+    /// mark before returning.
+    [Fact]
+    public void ReorderingInsideOneSpaceStagesBehindUnlessAFolderEmpties() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var sync = Syncing(device.Authority);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        var beforeReorder = sync.Snapshot;
+
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C5),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)));
+        Assert.Same(beforeReorder, sync.Snapshot);
+
+        sync.Flush();
+        var afterReorder = sync.Snapshot;
+        Assert.NotSame(beforeReorder, afterReorder);
+
+        // Moving C3 out of Open empties that open folder, which upgrades to a synchronous stage.
+        device.Send(new PlaceSidebarLift(device.Workspace, window, f.Space, Picking(f.C3),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)));
+        Assert.NotSame(afterReorder, sync.Snapshot);
+    }
+
     /// A landing place refuses a gone row, a split slot whose tab the window no
     /// longer shows, a locked Space, or several pins to another Space, and
     /// leaves the session unchanged.

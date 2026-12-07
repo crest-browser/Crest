@@ -24,7 +24,9 @@ struct BrowserSidebarTabFaviconContent: View {
         .opacity(isReplaced ? 0 : 1)
         .browserTabResidency(isLoaded: isLoaded)
         .overlay(alignment: .bottomTrailing) {
-            TabEngineBadge(tabID: tab.id, scale: BrowserSidebarDensity(iconScale).contentScale)
+            if isLoaded {
+                TabEngineBadge(tabID: tab.id, scale: BrowserSidebarDensity(iconScale).contentScale)
+            }
         }
         .modifier(BrowserTabFaviconBoundsPreference(isEnabled: needsBounds))
         .modifier(BrowserSidebarTabFaviconColumn(slot: metrics.faviconSlot))

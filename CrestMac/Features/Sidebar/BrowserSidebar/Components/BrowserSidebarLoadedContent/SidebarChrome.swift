@@ -56,8 +56,7 @@ struct SidebarChrome: View {
             .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: showsBarInPageCards)
             .modifier(SpaceColorScheme(branding: worn(over: space).settings.look))
             .modifier(SpaceForegroundBlend(spaces: context.availableSpaces, selectedSpaceID: space.id))
-            .blur(radius: isLocked ? BrowserSidebarMetrics.lockedSpaceBlurRadius : 0)
-            .redacted(reason: isLocked ? .placeholder : [])
+            .modifier(SidebarChromeLockedEffect(isLocked: isLocked))
             .allowsHitTesting(!isLocked)
             .accessibilityHidden(isLocked)
             .onAppear { heading.connect(pagerPresentation) }
@@ -192,5 +191,22 @@ struct SidebarChrome: View {
     /// The Space the window shows, unless it is being deleted.
     private var selectedSpace: SpaceModel? {
         context.browser.shownSpace
+    }
+}
+
+/// Applies blur and redaction only while a Space is locked so unlocked chrome
+/// avoids an always-on filter wrapper.
+private struct SidebarChromeLockedEffect: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content
+                .blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+                .redacted(reason: .placeholder)
+        } else {
+            content
+        }
     }
 }

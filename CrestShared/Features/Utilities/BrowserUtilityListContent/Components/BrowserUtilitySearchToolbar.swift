@@ -58,9 +58,14 @@ struct BrowserUtilitySearchToolbar: View {
                     )
             #endif
 
-            // A Space's search holds its filter menu, as the address field
-            // holds its site's controls.
+            // A Space's search holds its layout switch and filter menu, as
+            // the address field holds its site's controls; any other search
+            // has them beside it.
             if space == nil {
+                if let layout {
+                    BrowserUtilityListLayoutSwitch(layout: layout)
+                        .foregroundStyle(.secondary)
+                }
                 BrowserUtilityFilterMenu(
                     surface: surface,
                     filter: $filter,
@@ -92,7 +97,7 @@ struct BrowserUtilitySearchToolbar: View {
                         }
                     }
                     .accessibilityHidden(true)
-                TextField(String(localized: prompt), text: $searchText)
+                TextField(prompt, text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.callout)
                     // Centred as the address is, on the field rather than
@@ -106,7 +111,7 @@ struct BrowserUtilitySearchToolbar: View {
                 }
                 HStack(spacing: metrics.accessorySpacing) {
                     if let layout {
-                        BrowserUtilityListLayoutSwitch(layout: layout)
+                        BrowserUtilityListLayoutSwitch(layout: layout, controlSize: Self.controlSize)
                     }
                     BrowserUtilityFilterMenu(
                         surface: surface,
@@ -123,7 +128,7 @@ struct BrowserUtilitySearchToolbar: View {
             CrestSearchField(
                 text: $searchText, isFocused: $isSearchFocused, height: BrowserChromeLayout.addressHeight
             ) {
-                TextField(String(localized: prompt), text: $searchText)
+                TextField(prompt, text: $searchText)
             }
         }
     }
@@ -135,8 +140,8 @@ struct BrowserUtilitySearchToolbar: View {
         return count * Self.controlSize.width + (count - 1) * Self.fieldMetrics.accessorySpacing
     }
 
-    private var prompt: LocalizedStringResource {
-        guard let space else { return surface.searchPrompt }
+    private var prompt: String {
+        guard let space else { return String(localized: surface.searchPrompt) }
         return surface.searchPrompt(in: space.name)
     }
 
