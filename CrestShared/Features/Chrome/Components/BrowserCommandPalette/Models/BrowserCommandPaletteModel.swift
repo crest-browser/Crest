@@ -184,7 +184,7 @@ final class BrowserCommandPaletteModel {
     private var isUnscoped: Bool { activeProvider == nil && activeScope == nil }
 
     /// The selected row's identity, which a fresh answer to the same text
-    /// keeps selected.
+    /// keeps selected, or moves to the row nearest its place when it is gone.
     private var selectedItemID: String? {
         items.indices.contains(selectedResultIndex) ? items[selectedResultIndex].id : nil
     }
@@ -733,9 +733,12 @@ final class BrowserCommandPaletteModel {
         items = groups.flatMap(\.items)
         forgetPointerMovement()
         completionProposal = answer.continuation
-        if let selected, let index = items.firstIndex(where: { $0.id == selected }) {
-            selectedResultIndex = index
-        } else if selected != nil || !items.indices.contains(selectedResultIndex) {
+        if let selected {
+            // The highlighted row stays highlighted. When it is gone, the row
+            // now nearest its place is, or none when no rows are left.
+            selectedResultIndex =
+                items.firstIndex { $0.id == selected } ?? min(selectedResultIndex, max(items.count - 1, 0))
+        } else if !items.indices.contains(selectedResultIndex) {
             selectedResultIndex = 0
         }
 
