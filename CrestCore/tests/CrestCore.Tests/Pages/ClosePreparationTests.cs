@@ -128,6 +128,33 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void FinishingTheLastDownloadWithdrawsTheQuitQuestionAndLetsThePersonAskAgain() {
+        var (app, engine, _, page, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var transfer = Transfer(ProfileOf(app, workspace, space), page, EngineDownloadState.Downloading);
+        var other = transfer with { DownloadId = "8" };
+        app.Report(engine, new EngineDownloadChanged(transfer));
+        app.Report(engine, new EngineDownloadChanged(other));
+        app.Drain();
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        app.Report(engine, new EngineDownloadChanged(transfer with { State = EngineDownloadState.Finished, Received = 100 }));
+        Assert.DoesNotContain(new PromptSettled(asked.PromptId), app.Drain());
+        app.Report(engine, new EngineDownloadChanged(other with { State = EngineDownloadState.Finished, Received = 100 }));
+        var completed = app.Drain();
+        Assert.Contains(new PromptSettled(asked.PromptId), completed);
+        Assert.Contains(new CloseReady(window, Allowed: false), completed);
+        Assert.NotNull(app.Pages.Hosted(page));
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Equal([new CloseReady(window, Allowed: true)], app.Drain());
+    }
+
+    [Fact]
     public void TabCloseAndClearWaitForPermissionAndOfferUndoOnlyAfterClearing() {
         var fixture = SavedSession();
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));

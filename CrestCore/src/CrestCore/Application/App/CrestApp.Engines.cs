@@ -85,6 +85,7 @@ public sealed partial class CrestApp {
         lock (gate) {
             var changes = new ChangeFeed();
             report.Route(this, engine, changes);
+            closePreparations.SettleExpiredDownloadQuestion(changes);
             foreach (var change in changes.Published) Announce(change);
         }
         WakeIfOwed();

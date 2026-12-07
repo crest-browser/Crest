@@ -205,6 +205,12 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         if (underway?.Awaiting == pageId) Finish(allowed: false, changes);
     }
 
+    /// The last live download ended while the person was still deciding.
+    /// Dismiss the expired question and leave Crest open until they ask to quit again.
+    internal void SettleExpiredDownloadQuestion(ChangeFeed changes) {
+        if (QuitPromptId is not null && downloads.LiveCount == 0) Finish(allowed: false, changes);
+    }
+
     #endregion
 
     #region Actions - Rules

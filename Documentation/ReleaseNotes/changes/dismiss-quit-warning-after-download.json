@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "dismiss-quit-warning-after-download",
+      "category": "fixed",
+      "message": "The quit warning closes when your last download finishes, so you can keep browsing or quit again.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}
