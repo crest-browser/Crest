@@ -92,6 +92,14 @@ struct BrowserPictureInPictureGestureTests {
         #expect(settled.minY == dropped.minY)
     }
 
+    @Test("A pointer a mouse moved during a swipe counts as moved; one left alone doesn't")
+    func pointerMoveIsNoticed() {
+        let start = CGPoint(x: 700, y: 500)
+        #expect(!Window.Swipe.pointerMoved(from: start, to: start))
+        #expect(!Window.Swipe.pointerMoved(from: start, to: CGPoint(x: 701, y: 501)))
+        #expect(Window.Swipe.pointerMoved(from: start, to: CGPoint(x: 740, y: 500)))
+    }
+
     @Test("Momentum after a swipe is held back until the next gesture or three seconds")
     func momentumGuard() {
         var guarded = Window.MomentumGuard(endedAt: 10)

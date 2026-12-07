@@ -153,13 +153,16 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private var drag: Drag?
     private var swipe: Swipe?
     private var momentumGuard: MomentumGuard?
-    /// Sees every scroll event and click Crest receives from a swipe's start
-    /// until its momentum is over.
+    /// Sees every scroll event, click and pointer move Crest receives from a
+    /// swipe's start until its momentum is over.
     private var gestureMonitor: Any?
     private var swipeIdleTimeout: Task<Void, Never>?
     /// Where the cursor sat on the window when a swipe hid it, until it is
     /// put back on that spot.
     private var cursorOffset: CGVector?
+    /// Where the pointer was on screen when a swipe hid the cursor, which
+    /// tells whether a mouse moved it since.
+    private var cursorLocation: CGPoint?
     private var cursorHidden = false
     private var destination: CGRect
     private var frameAnimation: FrameAnimation?
@@ -762,12 +765,14 @@ final class BrowserPictureInPictureWindow: NSPanel {
         if NSApp.isActive {
             let cursor = NSEvent.mouseLocation
             cursorOffset = CGVector(dx: cursor.x - frame.minX, dy: cursor.y - frame.minY)
+            cursorLocation = cursor
             if !cursorHidden {
                 cursorHidden = true
                 NSCursor.hide()
             }
         } else {
             cursorOffset = nil
+            cursorLocation = nil
         }
         installGestureMonitor()
         followSwipe(event)
@@ -850,24 +855,42 @@ final class BrowserPictureInPictureWindow: NSPanel {
         }
     }
 
-    /// Watches Crest's scroll events and clicks from a swipe's start. The
-    /// window slides out from under the still cursor, so the swipe's later
-    /// events and the momentum after it can reach whatever Crest shows there
-    /// instead. A click or scroll while the window is still moving gives the
-    /// cursor back where it is, and a click ends a swipe that lost its end.
-    /// It goes when the window rests after the momentum is over, and
-    /// otherwise removes itself on the first click or scroll after the
-    /// cursor is back and the momentum guard is over.
+    /// Watches Crest's scroll events, clicks and pointer moves from a
+    /// swipe's start. The window slides out from under the still cursor, so
+    /// the swipe's later events and the momentum after it can reach whatever
+    /// Crest shows there instead. A click, scroll or pointer move while the
+    /// window is still moving gives the cursor back where it is, and a click
+    /// ends a swipe that lost its end. It goes when the window rests after
+    /// the momentum is over, and otherwise removes itself on the first click,
+    /// scroll or pointer move after the cursor is back and the momentum guard
+    /// is over.
     private func installGestureMonitor() {
         guard gestureMonitor == nil else { return }
-        gestureMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .leftMouseDown, .rightMouseDown]) {
-            [weak self] event in
+        gestureMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [
+                .scrollWheel, .leftMouseDown, .rightMouseDown, .mouseMoved, .leftMouseDragged, .rightMouseDragged,
+            ]
+        ) { [weak self] event in
             guard let self else { return event }
             return monitorGesture(event)
         }
     }
 
     private func monitorGesture(_ event: NSEvent) -> NSEvent? {
+        if [.mouseMoved, .leftMouseDragged, .rightMouseDragged].contains(event.type) {
+            // A mouse moved the hidden cursor during the swipe or throw, so it
+            // shows where it is now rather than jumping back onto the window.
+            // macOS sends these moves only to some windows; the check at rest
+            // covers the rest.
+            if cursorHidden, let cursorLocation, Swipe.pointerMoved(from: cursorLocation, to: NSEvent.mouseLocation) {
+                showCursor(placingOnWindow: false)
+            }
+            if let momentumGuard, event.timestamp - momentumGuard.endedAt > MomentumGuard.span {
+                self.momentumGuard = nil
+            }
+            if !cursorHidden, swipe == nil, momentumGuard == nil { removeGestureMonitor() }
+            return event
+        }
         guard event.type == .scrollWheel else {
             // A click anywhere in Crest gives the cursor back where it is, and
             // ends a swipe that lost its end where the window stands.
@@ -917,9 +940,13 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     /// Shows the cursor a swipe hid, each hide balanced by one unhide. At
     /// rest it first goes to the spot of the window it was over when the
-    /// swipe started, as if it had travelled with the window.
+    /// swipe started, as if it had travelled with the window, unless a mouse
+    /// moved it meanwhile: then it shows where it is.
     private func showCursor(placingOnWindow: Bool) {
-        if placingOnWindow, let cursorOffset, let primary = NSScreen.screens.first {
+        if placingOnWindow, let cursorOffset, let cursorLocation,
+            !Swipe.pointerMoved(from: cursorLocation, to: NSEvent.mouseLocation),
+            let primary = NSScreen.screens.first
+        {
             let spot = CGPoint(
                 x: min(max(frame.minX + cursorOffset.dx, frame.minX), frame.maxX - 1),
                 y: min(max(frame.minY + cursorOffset.dy, frame.minY + 1), frame.maxY - 1))
@@ -929,6 +956,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             _ = CGAssociateMouseAndMouseCursorPosition(1)
         }
         cursorOffset = nil
+        cursorLocation = nil
         guard cursorHidden else { return }
         cursorHidden = false
         NSCursor.unhide()

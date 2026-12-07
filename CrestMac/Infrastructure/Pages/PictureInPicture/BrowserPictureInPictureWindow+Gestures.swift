@@ -67,6 +67,12 @@ extension BrowserPictureInPictureWindow {
     /// the momentum the system adds after the fingers lift: the throw comes
     /// from the fingers.
     struct Swipe {
+        // MARK: - Static Variables
+
+        /// How far the pointer may drift, in points, and still count as left
+        /// alone during a swipe.
+        private static let pointerTolerance: CGFloat = 2
+
         // MARK: - Types
 
         /// What one scroll event does to the swipe.
@@ -143,6 +149,15 @@ extension BrowserPictureInPictureWindow {
         /// mouse's rule, or nil when the swipe doesn't throw.
         func velocity(at time: TimeInterval) -> CGVector? {
             flick.velocity(at: PointerSample(location: location, time: time))
+        }
+
+        // MARK: - Actions - Pointer
+
+        /// Whether the pointer moved from where it was when the swipe started.
+        /// A two-finger scroll leaves the pointer still, so a move means a
+        /// mouse moved it, and the cursor then stays where the person put it.
+        static func pointerMoved(from start: CGPoint, to current: CGPoint) -> Bool {
+            hypot(current.x - start.x, current.y - start.y) > pointerTolerance
         }
     }
 

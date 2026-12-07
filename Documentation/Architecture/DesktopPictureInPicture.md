@@ -40,9 +40,9 @@ throw comes from the finger movement; the momentum the system sends after the
 fingers lift is held back from every Crest window for up to three seconds, or
 until the next gesture begins. While Crest is the active app, the cursor hides
 during a swipe and comes back on the same spot of the window once it rests; a
-click or a new scroll before then shows it where it is. One interaction moves
-the window at a time, and a swipe takes the window back from a throw in
-flight.
+click, a new scroll, or a mouse moving the pointer before then shows it where
+it is. One interaction moves the window at a time, and a swipe takes the
+window back from a throw in flight.
 
 The controls read playback from the same entry point. Each engine reports the
 video's position, rate, length and whether it is live to the presenter, as the
