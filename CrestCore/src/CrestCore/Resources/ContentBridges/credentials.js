@@ -168,28 +168,39 @@
     node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement;
 
   const formControlsForFocus = function* (form) {
-    const owned = Array.from(form.elements);
-    let nextOwned = 0;
-    const scopes = [Element.prototype.querySelectorAll.call(form, "*")[Symbol.iterator]()];
+    const owned = form.elements;
+    let ownedIndex = 0;
+    let nextOwned = owned.item(ownedIndex);
+    // Native controls associated from outside the form keep their place in
+    // document order. Inside the form, visit shadow fields at their host.
+    while (nextOwned && (nextOwned.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
+
+    const walkElements = (root) => document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    const scopes = [walkElements(form)];
     while (scopes.length) {
-      const { value: element, done } = scopes[scopes.length - 1].next();
-      if (done) {
+      const element = scopes[scopes.length - 1].nextNode();
+      if (!element) {
         scopes.pop();
         continue;
       }
-      if (scopes.length > 1 && isControl(element)) yield element;
-      const shadow = element.shadowRoot;
-      if (!shadow || element.hasAttribute("form") || focusRootFor(element) !== form) continue;
-      if (scopes.length === 1) {
-        // Keep native controls in document order, including controls outside
-        // the form with a form attribute. Place shadow fields at their host.
-        while (nextOwned < owned.length && (owned[nextOwned].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-          yield owned[nextOwned++];
-        }
+      if (element === nextOwned) {
+        yield nextOwned;
+        nextOwned = owned.item(++ownedIndex);
+      } else if (scopes.length > 1 && isControl(element)) {
+        yield element;
       }
-      scopes.push(shadow.querySelectorAll("*")[Symbol.iterator]());
+      const shadow = element.shadowRoot;
+      if (shadow && !element.hasAttribute("form") && focusRootFor(element) === form) {
+        scopes.push(walkElements(shadow));
+      }
     }
-    yield* owned.slice(nextOwned);
+    while (nextOwned) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
   };
 
   const inputFromEvent = (event) =>
