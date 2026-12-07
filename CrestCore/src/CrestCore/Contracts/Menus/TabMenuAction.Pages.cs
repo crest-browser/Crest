@@ -50,7 +50,7 @@ public sealed partial class TabMenuAction {
     public static readonly TabMenuAction Duplicate = Committing(name: "duplicate", MenuLabel.DuplicateTab,
         symbol: "plus.square.on.square",
         (subject, _) => new DuplicateTab(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Tab.Id, Placement: null,
-            Shows: true));
+            Shows: !subject.Scope.IsInactiveSpaceManagerCard));
 
     /// Archives an open tab.
     public static readonly TabMenuAction Close = Committing(name: "close", MenuLabel.CloseTab, symbol: "xmark",
