@@ -6,29 +6,41 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.12.25</title>
-            <pubDate>Mon, 07 Dec 2026 15:28:25 +0000</pubDate>
+            <title>0.12.32</title>
+            <pubDate>Mon, 07 Dec 2026 16:30:00 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1879</sparkle:version>
-            <sparkle:shortVersionString>0.12.25</sparkle:shortVersionString>
+            <sparkle:version>1886</sparkle:version>
+            <sparkle:shortVersionString>0.12.32</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
+### Improved
+
+- Searching in the Command Palette and recording browsing history are faster and use less memory.
+- Web pages and heavy web apps run faster with lighter built-in page scripts and quicker ad-blocking filter updates.
+- Reduced memory usage across open sessions, downloads, and memory-pressure relief, with faster session saves and sync.
+- Opening and closing the Space manager now crossfades cleanly without resizing live pages, with smoother card animations and less background work.
+- Opening Site Controls, QR codes, tab previews, downloads, and Passwords settings is faster and more responsive.
+
 ### Fixed
 
-- Picture in Picture's controls, dragging and resizing keep working with window managers that focus the window under the pointer.
-- Using Picture in Picture's controls from another app leaves the keyboard with that app.
+- Agents can read long console messages and other Chromium diagnostics even when Crest shortens the text.
+- The Now Playing card shows the correct Play or Pause button for a Picture in Picture video and controls that video.
+- The Now Playing card shows a single fallback line when a video has no media information.
+- When a video stops playing as you switch tabs, Picture in Picture can float another playing video from that tab.
+- Tabs opened with Command-click, Ctrl-click or middle-click in Chromium follow your new-tab position preference.
+- Closing a tab skips recently viewed tabs inside collapsed folders or a collapsed Saved section.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.12.25/) · [View all changes](https://github.com/crest-browser/Crest/compare/2ce27b2b50489bbd46b9ea05f11b3b20d25bf671...888af048956a7eee5ab8d5ec91e70462c4d4bfdc) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.25-2026-12-07-1879-r879.1/Installer-Crest-0.12.25-development-2026-12-07-888af04.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.12.32/) · [View all changes](https://github.com/crest-browser/Crest/compare/888af048956a7eee5ab8d5ec91e70462c4d4bfdc...ce0cb563dc07aba6758b42da60383e437f67b5f8) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.32-2026-12-07-1886-r886.1/Installer-Crest-0.12.32-development-2026-12-07-ce0cb56.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.25-2026-12-07-1879-r879.1/Installer-Crest-0.12.25-development-2026-12-07-888af04.dmg" length="425852917" type="application/octet-stream" sparkle:edSignature="LE6WGRIYUYis5pF07MPw70nVZuvTWtnfBAzElZN84K9nMGQP0bZgAOztppIw73omMUGWmIKIXBbxRkdrkFSZDA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.32-2026-12-07-1886-r886.1/Installer-Crest-0.12.32-development-2026-12-07-ce0cb56.dmg" length="426017269" type="application/octet-stream" sparkle:edSignature="AhrFSpPnwiSUwpMVAw3tTRNrCwp0A4vOuG8rWxdUZDFUC36GtKSAjOiqA5shbPYccw4MjxubZ2wd8Y1pwSjVDQ=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -90,6 +102,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ciYQGffXJ9GQyx2vy8/2qcjvr5sH8tnNEqwNp+ddzIWognflJwDnPUwLWPGesD1hYhvkfEWX5aa9bE5IiDGDBg==
-length: 6944
+edSignature: Mn2GnvKQdAT5FMdkDA4+NqXmPNtBGN9gQMK4p3NYT66G7eQnvl3U9yj8GHjM59h9Ldk47dJTiY2CI3PO58UxDA==
+length: 7978
 -->
