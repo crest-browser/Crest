@@ -8,8 +8,10 @@ namespace CrestCore.Application;
 /// time; the first that asks to stay ends the preparation not allowed. A page
 /// that goes meanwhile has nothing to ask, and one that shows another document
 /// after it agreed voids the answer. Quitting with downloads in progress then
-/// asks the person, and a quit allowed tells the device, whose windows then
-/// stay the ones the next launch reopens.
+/// asks the person; a quit they agree to stops the downloads and goes once
+/// their engines report them stopped, and one whose downloads all end while
+/// the person is asked has nothing left to ask. A quit allowed tells the
+/// device, whose windows then stay the ones the next launch reopens.
 internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads, DataDeletions deletions,
     IIdSource ids) {
     #region Types
@@ -29,6 +31,9 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         public Guid? Awaiting { get; set; }
         /// The question about downloads in progress, while it waits.
         public Guid? PromptId { get; set; }
+        /// The person chose to quit and stop the downloads in progress, and
+        /// the quit waits for their engines to stop them.
+        public bool StopsDownloads { get; set; }
     }
 
     #endregion
@@ -203,6 +208,33 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// close so an automatic recovery cannot make that document's choice.
     internal void PageStopped(Guid pageId, ChangeFeed changes) {
         if (underway?.Awaiting == pageId) Finish(allowed: false, changes);
+    }
+
+    #endregion
+
+    #region Actions - Downloads
+
+    /// The person chose to quit and stop the downloads in progress. Each is
+    /// stopped on its engine, and the quit goes once none is live, as the
+    /// engines report them stopped: an engine handed the quit while one of
+    /// its downloads still runs would ask about it again on its own.
+    internal void StopDownloads(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        var preparation = underway!;
+        if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
+        preparation.PromptId = null;
+        preparation.StopsDownloads = true;
+        engineDownloads.StopAll(changes, issue);
+        DownloadsChanged(changes);
+    }
+
+    /// The downloads changed. A quit that waits on them goes once none is
+    /// live: one stopping them as the last stops, and one still asking the
+    /// person as the last ends, since the question has nothing left to ask.
+    internal void DownloadsChanged(ChangeFeed changes) {
+        if (underway is not { Quits: true } preparation || (preparation.PromptId is null && !preparation.StopsDownloads)
+            || downloads.LiveCount > 0)
+            return;
+        Finish(allowed: true, changes);
     }
 
     #endregion

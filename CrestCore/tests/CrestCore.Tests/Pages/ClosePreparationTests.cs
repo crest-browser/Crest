@@ -127,6 +127,32 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new CloseReady(request, Allowed: false), answered);
     }
 
+    /// A quit the person agrees to stops the downloads in progress on their
+    /// engine, and goes only once the engine reports them stopped: an engine
+    /// handed the quit while a download still runs asks about it on its own.
+    [Fact]
+    public void QuittingWithDownloadsStopsThemOnTheirEngineBeforeTheQuitGoes() {
+        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        var running = Transfer(profile, page, EngineDownloadState.Downloading, received: 40);
+        app.Report(engine, new EngineDownloadChanged(running));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        var answered = app.Send(new AnswerQuitWithDownloads(asked.PromptId, Quits: true));
+        Assert.Contains(new PromptSettled(asked.PromptId), answered);
+        Assert.DoesNotContain(answered, change => change is CloseReady);
+        Assert.Equal(new CancelEngineDownload(profile, running.DownloadId), binding.Commands[^1]);
+
+        app.Report(engine, new EngineDownloadChanged(running with { State = EngineDownloadState.Canceled }));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
     [Fact]
     public void TabCloseAndClearWaitForPermissionAndOfferUndoOnlyAfterClearing() {
         var fixture = SavedSession();

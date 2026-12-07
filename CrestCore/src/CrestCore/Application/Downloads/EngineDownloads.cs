@@ -149,6 +149,23 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     #endregion
 
+    #region Actions - Quitting
+
+    /// Stops every live download, as the person agreed when they chose to
+    /// quit. One an engine runs is cancelled there, and its record ends when
+    /// the engine reports it stopped, as one the engine cancelled itself does;
+    /// a live record no engine runs any longer ends here.
+    internal void StopAll(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        foreach (var record in downloads.Ledger.Items.Where(item => item.Phase.IsLive).ToArray()) {
+            if (Tracking(record.Id) is { IsLive: true, IsBlocked: false } download)
+                issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
+            else
+                Record(new CancelDownload(record.Id, CanceledMessage), changes);
+        }
+    }
+
+    #endregion
+
     #region Actions - Routing
 
     /// The prompts waiting in `window`, each with its place among every
