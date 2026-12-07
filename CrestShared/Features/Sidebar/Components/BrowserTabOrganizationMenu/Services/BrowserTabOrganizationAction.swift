@@ -38,20 +38,6 @@ struct BrowserTabOrganizationAction {
     }
 
     @discardableResult
-    func close(
-        _ assignment: BrowserTabRuntimeAssignment,
-        expectedPlacement: TabPlacement
-    ) -> Bool {
-        guard !expectedPlacement.isDurable,
-            let spaceAssignment = liveSpaceAssignment(
-                for: assignment,
-                expectedPlacement: expectedPlacement
-            )
-        else { return false }
-        return browser.closeTab(assignment.tabID, matching: spaceAssignment)
-    }
-
-    @discardableResult
     func delete(
         _ assignment: BrowserTabRuntimeAssignment,
         expectedPlacement: TabPlacement
