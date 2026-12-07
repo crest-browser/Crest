@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "site-controls-sheet-scrolls",
+      "category": "fixed",
+      "message": "Swiping over Site Controls on iPhone scrolls to the controls further down, instead of sliding the sheet.",
+      "platforms": ["ios"]
+    }
+  ]
+}

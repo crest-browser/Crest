@@ -4,10 +4,10 @@ namespace CrestCore.Contracts;
 
 /// What a read model that starts after the app missed: the engines and the
 /// shortcuts they offer as the core last published them, the search catalog,
-/// the device's page preferences, where each Space's downloads go on this
-/// device, the open browsing windows, every page open now, every profile's
-/// downloads, and the questions still waiting on the person. A host whose
-/// views share one read model, as the
+/// the device's page preferences, the order of Site Controls' extensions,
+/// where each Space's downloads go on this device, the open browsing windows,
+/// every page open now, every profile's downloads, and the questions still
+/// waiting on the person. A host whose views share one read model, as the
 /// Mac's do, never asks. One whose windows each keep their own, as the desktop
 /// interface's do, asks once a window's read model has opened its workspace,
 /// and applies the answer as a batch: a window that opens late, or whose
@@ -23,12 +23,14 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
         ShortcutsChanged shortcuts;
         SearchCatalog catalog;
         PagePreferences pagePreferences;
+        SiteControlExtensionOrder extensionOrder;
         IReadOnlyList<SpaceDownloadPreferences> downloads;
         Change[] windows;
         lock (app.Device.Gate) {
             shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines, app.Device.Platform));
             catalog = app.Device.SearchCatalog;
             pagePreferences = app.Device.Pages;
+            extensionOrder = app.Device.SiteControlExtensionOrder;
             downloads = app.Device.Downloads;
             windows = [.. app.Device.PublishedWindows.Values
                 .Where(window => window.WorkspaceId == app.Device.PersistentWorkspace)
@@ -48,6 +50,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
             shortcuts,
             SearchCatalogChanged.Of(catalog),
             new PagePreferencesChanged(pagePreferences),
+            new SiteControlExtensionOrderChanged(extensionOrder),
             new DownloadPreferencesChanged(downloads),
             .. windows,
             .. pages,

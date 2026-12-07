@@ -1559,6 +1559,7 @@ button {
     .settings-segmented button,
     .settings-switch,
     .site-blocking-switch,
+    .site-control-options,
     .sheet-button,
     .permission-button,
     .permission-dismiss,
@@ -3647,13 +3648,26 @@ button.settings-icon-button:hover {
         rgb(255 255 255 / var(--crest-opacity-hover))
     );
     --site-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --site-accent-fill: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
     --site-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
     --site-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
     --site-danger: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
 }
 
+/* SiteControlsMetrics.popover: every card, tile and group of rows the same gap
+   apart and in the same corners, a row's hover surface just inside its card,
+   and text standing in as far on every card. */
+.site-control-panel {
+    --site-control-gap: calc(var(--crest-space-small) + var(--crest-space-extraExtraSmall));
+    --site-control-card-inset: var(--crest-space-extraSmall);
+    --site-control-card-padding: calc(var(--site-control-card-inset) + var(--crest-space-small));
+    --site-control-row-radius: calc(var(--crest-radius-control) - var(--site-control-card-inset));
+}
+
+/* SiteControlsHeightLimit: as tall as the root, up to the room the window has, its cards scrolling to the rest. */
 .site-control-frame {
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     max-height: var(--site-control-max-height, calc(100dvh - 2 * var(--crest-space-small)));
     border-radius: inherit;
     overflow: hidden;
@@ -3669,14 +3683,23 @@ button.settings-icon-button:hover {
 .site-control-scroll {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--crest-space-extraSmall) + var(--crest-space-extraExtraSmall));
+    gap: var(--site-control-gap);
     min-height: 0;
 }
 
 .site-control-content {
     grid-area: 1 / 1;
     min-width: 0;
-    padding: var(--crest-space-medium);
+    padding: var(--crest-space-large);
+}
+
+/* A page's title stands as far from its cards as its sections from each other. */
+.site-control-content.page {
+    gap: var(--crest-space-large);
+}
+
+.site-control-content.page .site-control-scroll {
+    gap: var(--crest-space-large);
 }
 
 .site-control-content.subpage {
@@ -3686,8 +3709,68 @@ button.settings-icon-button:hover {
 .site-control-scroll {
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    margin-inline: calc(-1 * var(--crest-space-medium));
-    padding-inline: var(--crest-space-medium);
+    margin-inline: calc(-1 * var(--crest-space-large));
+    padding-inline: var(--crest-space-large);
+}
+
+/* SiteControlsCard: Crest's card fill in the corners every card shares. */
+.site-control-card {
+    border-radius: var(--crest-radius-control);
+    background: var(--site-tile);
+}
+
+/* SiteControlsRowGroup: rows on one card, each hover surface just inside it. */
+.site-control-card.rows {
+    display: flex;
+    flex-direction: column;
+    padding: var(--site-control-card-inset);
+}
+
+/* SiteControlsRowButtonStyle: a row's surface reaches past its text, which
+   stands in line with the text of every other card. */
+.site-control-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    min-height: var(--crest-layout-site-controls-row-height);
+    min-width: 0;
+    width: 100%;
+    padding: var(--crest-space-extraExtraSmall) var(--crest-space-small);
+    border-radius: var(--site-control-row-radius);
+    text-align: start;
+    font: var(--crest-type-body);
+}
+
+button.site-control-row:hover:enabled {
+    background: var(--site-tile-hover);
+}
+
+button.site-control-row:disabled {
+    opacity: var(--crest-opacity-disabled);
+}
+
+/* SiteControlsPageSection: a caps label over its card, a footnote under it. */
+.site-control-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--crest-space-small);
+    margin: 0;
+}
+
+.site-control-caps {
+    margin: 0;
+    padding-inline: var(--site-control-card-padding);
+    color: light-dark(rgb(var(--crest-label-light)), rgb(var(--crest-label-dark)));
+    font: var(--crest-type-caps-label);
+    letter-spacing: var(--crest-type-caps-label-tracking);
+    text-transform: uppercase;
+}
+
+.site-control-footnote {
+    margin: 0;
+    padding-inline: var(--site-control-card-padding);
+    color: var(--prompt-ink-secondary);
+    font: var(--crest-type-note);
 }
 
 .site-control-content > :not(.site-control-scroll),
@@ -3711,17 +3794,12 @@ button.settings-icon-button:hover {
 }
 
 .site-control-title {
-    font: var(--crest-type-label);
+    font: var(--crest-type-display-section);
 }
 
 .site-control-host {
     font: var(--crest-type-metadata);
     color: var(--prompt-ink-secondary);
-}
-
-.site-control-actions {
-    display: flex;
-    gap: var(--crest-space-small);
 }
 
 /* The page's blocked pop-up, first in the panel, as the Mac's notice. */
@@ -3756,12 +3834,12 @@ button.settings-icon-button:hover {
 .site-control-action {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: var(--crest-layout-site-controls-action-height);
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    border-radius: var(--crest-radius-compact);
+    border-radius: var(--crest-radius-control);
     background: var(--site-tile);
     color: var(--prompt-ink);
     transition: background 100ms ease-in-out;
@@ -3772,25 +3850,11 @@ button.settings-icon-button:hover {
     background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
 }
 
-.site-control-action.labelled {
-    font: var(--crest-type-note);
-    white-space: nowrap;
-}
-
-.site-reader-status {
-    color: var(--prompt-ink-secondary);
-}
-
-.site-control-divider {
-    flex: none;
-    height: 1px;
-    background: var(--prompt-border);
-}
-
 .site-security {
     display: flex;
     flex-direction: column;
     gap: var(--crest-space-small);
+    padding: var(--site-control-card-padding);
     font: var(--crest-type-note);
 }
 
@@ -3835,13 +3899,6 @@ button.settings-icon-button:hover {
     color: var(--prompt-ink-secondary);
 }
 
-.site-permissions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--crest-space-medium);
-    font: var(--crest-type-metadata);
-}
-
 .site-permissions-toggle {
     display: flex;
     align-items: center;
@@ -3852,10 +3909,7 @@ button.settings-icon-button:hover {
 }
 
 .site-permission {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: var(--crest-space-small);
 }
 
 /* Whether the Space blocks ads and trackers on the site. */
@@ -3898,9 +3952,8 @@ button.settings-icon-button:hover {
 .site-permission-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--crest-space-small);
     min-width: 0;
-    font: var(--crest-type-metadata);
 }
 
 .site-permission-choice {
@@ -5442,62 +5495,20 @@ embed.page-frame {
     white-space: nowrap;
 }
 
-/* BrowserSiteExtensionsSection in Site Controls. */
-.site-extensions {
-    display: grid;
-    gap: 8px;
-}
-
-/* The Mac's Extensions heading: the headline over its caption-size rows. */
-.site-extensions-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--prompt-ink);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.site-extensions-manage {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--prompt-ink) 8%, transparent);
-    color: var(--prompt-ink);
-}
-
-.site-extensions-empty {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 10px;
-    color: var(--prompt-ink-secondary);
-}
-
-.site-extensions-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-}
-
-.site-extension {
-    position: relative;
-}
-
+/* BrowserSiteExtensionActionControl in Site Controls: a tile on the card fill. */
 .site-extension-action {
     display: grid;
     place-items: center;
     width: 100%;
-    height: 34px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--prompt-ink) 6%, transparent);
-    transition: background-color 100ms ease-in-out;
+    height: var(--crest-layout-site-controls-action-height);
+    border-radius: var(--crest-radius-control);
+    background: var(--site-tile);
+    color: var(--prompt-ink);
+    transition: background 100ms ease-in-out;
 }
 
 .site-extension-action:hover {
-    background: color-mix(in srgb, var(--prompt-ink) 11%, transparent);
+    background: linear-gradient(var(--site-tile-hover), var(--site-tile-hover)), var(--site-tile);
 }
 
 .site-extension-pin {
@@ -5522,7 +5533,7 @@ embed.page-frame {
 }
 
 .site-extension-pin.pinned {
-    color: var(--prompt-accent);
+    color: var(--site-accent);
 }
 
 /* BrowserSpaceAccessView over a locked Space's card: the surface, faintly in
