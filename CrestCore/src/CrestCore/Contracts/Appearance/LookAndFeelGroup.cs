@@ -10,8 +10,8 @@ public sealed class LookAndFeelGroup {
     #region Static Variables
 
     /// The window's frame, material and side, the accent tabs and the
-    /// address field wear, light or dark, and the sidebar's hover strip and
-    /// motion.
+    /// address field wear, light or dark, the sidebar's hover strip and
+    /// motion, and the side iPhone's and iPad's buttons stand on.
     public static readonly LookAndFeelGroup Window = new(name: "window",
         numbers: [
             AppearanceNumber.WindowBorderWidth, AppearanceNumber.DarkSpaceDimming, AppearanceNumber.SidebarRevealWidth,
@@ -19,7 +19,8 @@ public sealed class LookAndFeelGroup {
         ],
         switches: [
             AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.RevealsSidebarInFullScreen,
-            AppearanceSwitch.RevealsSidebarOnSpaceShortcut
+            AppearanceSwitch.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.LeftHandedLayout, AppearanceSwitch.LeftHandedPageBar,
+            AppearanceSwitch.LeftHandedAddressBarButtons, AppearanceSwitch.LeftHandedTabListButtons, AppearanceSwitch.LeftHandedSpacePicker
         ],
         choices: (appearance, standard) => AppearanceColor.All.Aggregate(
             appearance with { Mode = standard.Mode, SurfaceMaterial = standard.SurfaceMaterial, SurfaceTone = standard.SurfaceTone },

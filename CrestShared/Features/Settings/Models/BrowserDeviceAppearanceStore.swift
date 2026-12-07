@@ -335,6 +335,28 @@ final class BrowserDeviceAppearanceStore {
     var allowsFloatingSidebar: Bool {
         didSet { saveSoon() }
     }
+    /// Whether iPhone and iPad put the buttons a thumb reaches on the left,
+    /// in each area whose own choice below is on. Read it through
+    /// ``BrowserLeftHandedArea``, which also weighs the language's direction.
+    var leftHandedLayout: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether Left-handed layout moves the page's bar and the Start Page's.
+    var leftHandedPageBar: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether Left-handed layout moves the address bar's buttons.
+    var leftHandedAddressBarButtons: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether Left-handed layout moves the tab list's buttons.
+    var leftHandedTabListButtons: Bool {
+        didSet { saveSoon() }
+    }
+    /// Whether Left-handed layout moves Site Controls' Space picker.
+    var leftHandedSpacePicker: Bool {
+        didSet { saveSoon() }
+    }
     /// Whether a sidebar tab or pin the pointer rests on shows its preview
     /// card, where the window draws one.
     var previewsTabsOnHover: Bool {
@@ -521,6 +543,11 @@ final class BrowserDeviceAppearanceStore {
         // Never kept anywhere but the core, which brings in the person's choice.
         spaceManagerOpenLength = AppearanceNumber.spaceManagerOpenLength.standard
         libraryLayout = DeviceAppearance.default.libraryLayout
+        leftHandedLayout = DeviceAppearance.default.leftHandedLayout
+        leftHandedPageBar = DeviceAppearance.default.leftHandedPageBar
+        leftHandedAddressBarButtons = DeviceAppearance.default.leftHandedAddressBarButtons
+        leftHandedTabListButtons = DeviceAppearance.default.leftHandedTabListButtons
+        leftHandedSpacePicker = DeviceAppearance.default.leftHandedSpacePicker
         if defaults.object(forKey: Self.cornerRadiusKey) != nil {
             cornerRadius = defaults.double(forKey: Self.cornerRadiusKey)
         } else {
@@ -690,6 +717,11 @@ final class BrowserDeviceAppearanceStore {
         seed.showsPictureInPictureBorder = showsPictureInPictureBorder
         seed.usesSquarePictureInPictureCorners = usesSquarePictureInPictureCorners
         seed.allowsFloatingSidebar = allowsFloatingSidebar
+        seed.leftHandedLayout = leftHandedLayout
+        seed.leftHandedPageBar = leftHandedPageBar
+        seed.leftHandedAddressBarButtons = leftHandedAddressBarButtons
+        seed.leftHandedTabListButtons = leftHandedTabListButtons
+        seed.leftHandedSpacePicker = leftHandedSpacePicker
         seed.previewsTabsOnHover = previewsTabsOnHover
         seed.previewsFoldersOnHover = previewsFoldersOnHover
         seed.tabs.outlinesSelectedTabs = tabs.outlinesSelectedTabs
@@ -763,6 +795,11 @@ final class BrowserDeviceAppearanceStore {
         update(\.showsPictureInPictureBorder, appearance.showsPictureInPictureBorder)
         update(\.usesSquarePictureInPictureCorners, appearance.usesSquarePictureInPictureCorners)
         update(\.allowsFloatingSidebar, appearance.allowsFloatingSidebar)
+        update(\.leftHandedLayout, appearance.leftHandedLayout)
+        update(\.leftHandedPageBar, appearance.leftHandedPageBar)
+        update(\.leftHandedAddressBarButtons, appearance.leftHandedAddressBarButtons)
+        update(\.leftHandedTabListButtons, appearance.leftHandedTabListButtons)
+        update(\.leftHandedSpacePicker, appearance.leftHandedSpacePicker)
         update(\.previewsTabsOnHover, appearance.previewsTabsOnHover)
         update(\.previewsFoldersOnHover, appearance.previewsFoldersOnHover)
         update(\.tabs.outlinesSelectedTabs, appearance.tabs.outlinesSelectedTabs)
@@ -842,6 +879,13 @@ final class BrowserDeviceAppearanceStore {
             SetAppearanceSwitch(choice: .usesSquarePictureInPictureCorners, isOn: $0)
         }
         append(\.allowsFloatingSidebar) { SetAppearanceSwitch(choice: .allowsFloatingSidebar, isOn: $0) }
+        // The layout first: turning it on or off turns every area on, which
+        // the areas' own edits after it then change.
+        append(\.leftHandedLayout) { SetAppearanceSwitch(choice: .leftHandedLayout, isOn: $0) }
+        append(\.leftHandedPageBar) { SetAppearanceSwitch(choice: .leftHandedPageBar, isOn: $0) }
+        append(\.leftHandedAddressBarButtons) { SetAppearanceSwitch(choice: .leftHandedAddressBarButtons, isOn: $0) }
+        append(\.leftHandedTabListButtons) { SetAppearanceSwitch(choice: .leftHandedTabListButtons, isOn: $0) }
+        append(\.leftHandedSpacePicker) { SetAppearanceSwitch(choice: .leftHandedSpacePicker, isOn: $0) }
         append(\.previewsTabsOnHover) { SetAppearanceSwitch(choice: .previewsTabsOnHover, isOn: $0) }
         append(\.previewsFoldersOnHover) { SetAppearanceSwitch(choice: .previewsFoldersOnHover, isOn: $0) }
         append(\.tabs.outlinesSelectedTabs) { SetAppearanceSwitch(choice: .outlinesSelectedTabs, isOn: $0) }

@@ -6,6 +6,7 @@ struct MobileBrowserSidebarBottomChrome: View {
     private static let height: CGFloat = 60
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.layoutDirection) private var layoutDirection
     let configuration: MobileBrowserSidebarContentConfiguration
 
     private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }
@@ -96,44 +97,67 @@ struct MobileBrowserSidebarBottomChrome: View {
     }
 
     /// The sidebar toggle and New Tab in a capsule of their own at the
-    /// leading edge, and the Space's controls at the trailing edge. A sidebar
-    /// too narrow for both keeps every control in one capsule, toggle and New
-    /// Tab first, which narrows its buttons as the sidebar narrows further.
+    /// leading edge, and the Space's controls at the trailing edge, or the
+    /// other way round where Left-handed layout swaps them. A sidebar too
+    /// narrow for both keeps every control in one capsule, toggle and New Tab
+    /// at its outer end, which narrows its buttons as the sidebar narrows
+    /// further.
     @ViewBuilder
     private var controls: some View {
         if showsNewTab {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CrestSpacing.small) {
-                    leadingControls
-                    Spacer(minLength: 0)
-                    spaceActions { EmptyView() }
-                        .fixedSize(horizontal: true, vertical: false)
+                    if swapsForLeftHand {
+                        spaceActions()
+                            .fixedSize(horizontal: true, vertical: false)
+                        Spacer(minLength: 0)
+                        newTabControls
+                    } else {
+                        newTabControls
+                        Spacer(minLength: 0)
+                        spaceActions()
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
                 }
                 .padding(.horizontal, CrestSpacing.medium)
 
                 HStack(spacing: 0) {
-                    spaceActions { leadingButtons }
-                        .layoutPriority(1)
-                    Spacer(minLength: 0)
+                    if swapsForLeftHand {
+                        Spacer(minLength: 0)
+                    }
+                    spaceActions {
+                        if !swapsForLeftHand { newTabButtons }
+                    } trailing: {
+                        if swapsForLeftHand { newTabButtons }
+                    }
+                    .layoutPriority(1)
+                    if !swapsForLeftHand {
+                        Spacer(minLength: 0)
+                    }
                 }
                 .padding(.horizontal, 6)
             }
             .transition(.opacity)
         } else {
             HStack(spacing: 0) {
-                if configuration.showsSidebarToggle {
-                    leadingControls
+                if swapsForLeftHand {
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                if configuration.showsSidebarToggle {
+                    newTabControls
+                }
+                if !swapsForLeftHand {
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.horizontal, CrestSpacing.medium)
             .accessibilityHidden(!configuration.showsSidebarToggle)
         }
     }
 
-    private var leadingControls: some View {
+    private var newTabControls: some View {
         HStack(spacing: 0) {
-            leadingButtons
+            newTabButtons
         }
         .buttonStyle(MobileSpaceUtilityButtonLabel.capsuleButtonStyle)
         .controlSize(.large)
@@ -142,23 +166,44 @@ struct MobileBrowserSidebarBottomChrome: View {
         .fixedSize(horizontal: true, vertical: false)
     }
 
+    /// The sidebar toggle, then New Tab, or, where Left-handed layout swaps
+    /// the bar, New Tab and then the toggle at the bar's edge.
     @ViewBuilder
-    private var leadingButtons: some View {
-        if configuration.showsSidebarToggle {
-            sidebarToggle
-        }
-        if showsNewTab {
-            newTabButton
+    private var newTabButtons: some View {
+        if swapsForLeftHand {
+            if showsNewTab {
+                newTabButton
+            }
+            if configuration.showsSidebarToggle {
+                sidebarToggle
+            }
+        } else {
+            if configuration.showsSidebarToggle {
+                sidebarToggle
+            }
+            if showsNewTab {
+                newTabButton
+            }
         }
     }
 
-    private func spaceActions(@ViewBuilder leading: () -> some View) -> some View {
+    private func spaceActions(
+        @ViewBuilder leading: () -> some View = { EmptyView() },
+        @ViewBuilder trailing: () -> some View = { EmptyView() }
+    ) -> some View {
         MobileSpaceActions(
             browser: configuration.context.browser,
             pages: configuration.pages,
             configuration: configuration.spaceActionsConfiguration,
-            leading: leading
+            leading: leading,
+            trailing: trailing
         )
+    }
+
+    /// Whether Left-handed layout puts the Space's controls on the left and
+    /// New Tab and the sidebar toggle on the right.
+    private var swapsForLeftHand: Bool {
+        BrowserLeftHandedArea.tabListButtons.isSwapped(in: layoutDirection)
     }
 
     /// Whether the chrome only holds its reserved inset open, its controls

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "left-handed-layout-mobile",
+      "category": "new",
+      "message": "Turn on Left-handed layout in Appearance to move the buttons you reach with your thumb to the left: Tabs in the page's bar, Reload in the address bar, the tab list's Private Browsing, Library and Settings buttons, and the Space picker in Site Controls. Open Customize under it to keep any of these as they were. Thanks to HC (@hcbille).",
+      "platforms": ["ios"]
+    }
+  ]
+}

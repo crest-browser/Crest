@@ -153,13 +153,54 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Groups.TintsTitle,
         setting: (appearance, on) => appearance with { Groups = appearance.Groups with { TintsTitle = on } });
 
+    /// iPhone and iPad put the buttons of the areas below on the side a left
+    /// thumb reaches. Turning it on or off puts every area back on, so a
+    /// person always starts from the whole layout and keeps an area as it was
+    /// by turning that area off; setting it to what it already is changes
+    /// nothing.
+    public static readonly AppearanceSwitch LeftHandedLayout = new(name: "leftHandedLayout", standard: false,
+        isOn: appearance => appearance.LeftHandedLayout,
+        setting: (appearance, on) => on == appearance.LeftHandedLayout
+            ? appearance
+            : appearance with {
+                LeftHandedLayout = on,
+                LeftHandedPageBar = true,
+                LeftHandedAddressBarButtons = true,
+                LeftHandedTabListButtons = true,
+                LeftHandedSpacePicker = true
+            });
+
+    /// With Left-handed layout on, the page's bar and the Start Page's put
+    /// Tabs on the left and Back and Forward on the right.
+    public static readonly AppearanceSwitch LeftHandedPageBar = new(name: "leftHandedPageBar", standard: true,
+        isOn: appearance => appearance.LeftHandedPageBar, setting: (appearance, on) => appearance with { LeftHandedPageBar = on });
+
+    /// With Left-handed layout on, the address bar puts Reload on the left
+    /// and the page's menu on the right.
+    public static readonly AppearanceSwitch LeftHandedAddressBarButtons = new(name: "leftHandedAddressBarButtons", standard: true,
+        isOn: appearance => appearance.LeftHandedAddressBarButtons,
+        setting: (appearance, on) => appearance with { LeftHandedAddressBarButtons = on });
+
+    /// With Left-handed layout on, the tab list's bar puts the Space's
+    /// buttons on the left and New Tab on the right.
+    public static readonly AppearanceSwitch LeftHandedTabListButtons = new(name: "leftHandedTabListButtons", standard: true,
+        isOn: appearance => appearance.LeftHandedTabListButtons,
+        setting: (appearance, on) => appearance with { LeftHandedTabListButtons = on });
+
+    /// With Left-handed layout on, Site Controls put the Space picker on the
+    /// left and the page's site on the right.
+    public static readonly AppearanceSwitch LeftHandedSpacePicker = new(name: "leftHandedSpacePicker", standard: true,
+        isOn: appearance => appearance.LeftHandedSpacePicker,
+        setting: (appearance, on) => appearance with { LeftHandedSpacePicker = on });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle
+        GroupsShowBorders, GroupsTintTitle, LeftHandedLayout, LeftHandedPageBar, LeftHandedAddressBarButtons,
+        LeftHandedTabListButtons, LeftHandedSpacePicker
     ];
 
     #endregion

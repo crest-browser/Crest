@@ -159,6 +159,35 @@ public sealed partial class BrowserContractsTests {
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
 
+    /// Turning Left-handed layout on turns every area it moves on with it,
+    /// even one turned off before; an area turned off while it is on stays
+    /// off until the layout is turned off, which turns every area on again,
+    /// and Reset All puts them all back.
+    [Fact]
+    public void TurningLeftHandedLayoutOnTurnsEveryAreaOnWithIt() {
+        using var app = new CrestApp();
+        AppearanceSwitch[] areas = [
+            AppearanceSwitch.LeftHandedPageBar, AppearanceSwitch.LeftHandedAddressBarButtons, AppearanceSwitch.LeftHandedTabListButtons,
+            AppearanceSwitch.LeftHandedSpacePicker
+        ];
+        foreach (var area in areas) app.Send(new SetAppearanceSwitch(area, IsOn: false));
+
+        var on = Appearance(app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedLayout, IsOn: true)));
+        Assert.All(areas, area => Assert.True(area.IsOn(on)));
+
+        var kept = Appearance(app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedPageBar, IsOn: false)));
+        Assert.Equal(on with { LeftHandedPageBar = false }, kept);
+        var off = Appearance(app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedLayout, IsOn: false)));
+        Assert.False(AppearanceSwitch.LeftHandedLayout.IsOn(off));
+        Assert.All(areas, area => Assert.True(area.IsOn(off)));
+        Assert.DoesNotContain(app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedLayout, IsOn: false)),
+            change => change is DeviceAppearanceChanged);
+
+        app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedLayout, IsOn: true));
+        app.Send(new SetAppearanceSwitch(AppearanceSwitch.LeftHandedSpacePicker, IsOn: false));
+        Assert.Equal(DeviceAppearance.Default, Appearance(app.Send(new ResetDeviceAppearance())));
+    }
+
     [Fact]
     public void ResolvedTabContentScaleAndPinSpacingFollowTabSizeAndSidebarSpacing() {
         var standard = DeviceAppearance.Default;

@@ -32,13 +32,12 @@ struct MobileCompactPageToolbar: View {
     /// side toolbar, which leaves the address on its own over the page.
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         HStack(spacing: MobileBrowserChromeLayout.compactToolbarSpacing) {
             if !controlPlacement.movesControlsToToolbar {
-                GlassEffectContainer(spacing: 0) {
-                    MobilePageHistoryControls(pageActions: pageActions, showHistory: showHistory)
-                }
+                if swapsForLeftHand { tabsButton } else { historyControls }
             }
 
             MobileSplitBubbleBar(
@@ -75,14 +74,7 @@ struct MobileCompactPageToolbar: View {
             .modifier(MobileTabSwipeShake(hits: tabSwipe.boundaryHits))
 
             if !controlPlacement.movesControlsToToolbar {
-                GlassEffectContainer(spacing: 0) {
-                    MobileCompactIconButton(
-                        title: "Tabs",
-                        systemImage: "square.on.square",
-                        action: showTabViewer
-                    )
-                    .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
-                }
+                if swapsForLeftHand { historyControls } else { tabsButton }
             }
         }
         .labelStyle(.iconOnly)
@@ -105,6 +97,30 @@ struct MobileCompactPageToolbar: View {
             MobileTabSwipeGesture(
                 swipe: tabSwipe, isEnabled: canSwipeTabs && !isAddressEditing, neighbors: swipeNeighbors,
                 land: showSwipedTab))
+    }
+
+    /// Back, and Forward where the page can go forward, in one capsule.
+    private var historyControls: some View {
+        GlassEffectContainer(spacing: 0) {
+            MobilePageHistoryControls(pageActions: pageActions, showHistory: showHistory)
+        }
+    }
+
+    private var tabsButton: some View {
+        GlassEffectContainer(spacing: 0) {
+            MobileCompactIconButton(
+                title: "Tabs",
+                systemImage: "square.on.square",
+                action: showTabViewer
+            )
+            .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
+        }
+    }
+
+    /// Whether Left-handed layout puts Tabs on the left and Back and Forward
+    /// on the right.
+    private var swapsForLeftHand: Bool {
+        BrowserLeftHandedArea.pageBar.isSwapped(in: layoutDirection)
     }
 
     private func reloadOrStop() {

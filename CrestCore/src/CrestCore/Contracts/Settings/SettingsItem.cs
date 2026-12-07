@@ -324,6 +324,26 @@ public sealed class SettingsItem {
     public static readonly SettingsItem SidebarOnRight = new(name: "sidebarOnRight", title: "Sidebar on right",
         accessibilityIdentifier: "sidebar-on-right");
 
+    /// Whether iPhone and iPad put the buttons a thumb reaches on the left.
+    public static readonly SettingsItem LeftHandedLayout = new(name: "leftHandedLayout", title: "Left-handed layout",
+        accessibilityIdentifier: "left-handed-layout");
+
+    /// Whether Left-handed layout moves the page's bar.
+    public static readonly SettingsItem LeftHandedPageBar = new(name: "leftHandedPageBar", title: "Page bar",
+        accessibilityIdentifier: "left-handed-page-bar");
+
+    /// Whether Left-handed layout moves the address bar's buttons.
+    public static readonly SettingsItem LeftHandedAddressBarButtons = new(name: "leftHandedAddressBarButtons",
+        title: "Address bar buttons", accessibilityIdentifier: "left-handed-address-bar-buttons");
+
+    /// Whether Left-handed layout moves the tab list's buttons.
+    public static readonly SettingsItem LeftHandedTabListButtons = new(name: "leftHandedTabListButtons", title: "Tab list buttons",
+        accessibilityIdentifier: "left-handed-tab-list-buttons");
+
+    /// Whether Left-handed layout moves Site Controls' Space picker.
+    public static readonly SettingsItem LeftHandedSpacePicker = new(name: "leftHandedSpacePicker", title: "Space picker",
+        accessibilityIdentifier: "left-handed-space-picker");
+
     /// Whether tabs and the address field wear each Space's accent, and the color they wear instead.
     public static readonly SettingsItem FollowsSpaceAccent = new(name: "followsSpaceAccent", title: "Follow Space accent",
         accessibilityIdentifier: "follows-space-accent");
@@ -595,7 +615,8 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, LeftHandedLayout, LeftHandedPageBar,
+        LeftHandedAddressBarButtons, LeftHandedTabListButtons, LeftHandedSpacePicker
     ];
 
     #endregion

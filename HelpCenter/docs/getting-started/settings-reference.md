@@ -106,3 +106,16 @@ Choose **Rerun onboarding** to return to Welcome and go through setup again. Com
 ## iPhone and iPad
 
 iPhone and iPad keep their own Settings navigation, with the same **Tabs** and **Appearance** pages for the whole device. **Spaces** is a page of its own: choose a Space from its picker to customize it and set its browsing and cleanup choices. **Privacy** also has a Space picker for data retention, content blocking, and site permissions. **Passwords** lists Crest Passwords by Space; authenticate to reveal or export them, and choose whether eligible credentials sync with iCloud Keychain.
+
+### Left-handed layout
+
+On iPhone and iPad, **Appearance** has **Left-handed layout** under **Sidebar on right**. It moves the buttons you reach with your thumb to the other side:
+
+- **Page bar**: **Tabs** sits left of the address bar, and **Back** and **Forward** sit to its right. On the Start Page, **Tabs** sits at the left.
+- **Address bar buttons**: **Reload** and **Save Password** sit at the left of the address, and **Translate** and the page menu (**…**) at its right.
+- **Tab list buttons**: **Private Browsing**, **Library** and **Settings** sit at the left of the tab list's bar, and **New Tab** and the sidebar button at its right.
+- **Space picker**: Site Controls show the Space picker at the left and the site at the right.
+
+**Page bar** and **Address bar buttons** change only where the page's bar sits at the bottom of the screen: on iPhone held upright, and in narrow iPad windows.
+
+Open **Customize** under the switch to keep any of these areas as it was. Turning **Left-handed layout** on or off turns all four areas on again. In a language read right to left these buttons already stand on the left, so the setting changes nothing there. **Reset All** turns it off, and it stays on this device.
