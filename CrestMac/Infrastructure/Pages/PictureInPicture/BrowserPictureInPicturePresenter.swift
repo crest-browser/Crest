@@ -27,6 +27,15 @@ final class BrowserPictureInPicturePresenter {
         var report: BrowserPictureInPicturePlayback.Report?
     }
 
+    /// The Page Subtitles a page last reported, held where the map keeps it.
+    private final class SubtitleRecord: NSObject {
+        let text: BrowserPageSubtitleText
+
+        init(_ text: BrowserPageSubtitleText) {
+            self.text = text
+        }
+    }
+
     // MARK: - Static Variables
 
     private static let shared = BrowserPictureInPicturePresenter()
@@ -56,7 +65,7 @@ final class BrowserPictureInPicturePresenter {
     /// presentation binds to it after the report arrived. On WebKit, reports
     /// from several pages and the entry that names the floated page arrive in
     /// no fixed order.
-    private let subtitles = NSMapTable<BrowserPage, NSString>.weakToStrongObjects()
+    private let subtitles = NSMapTable<BrowserPage, SubtitleRecord>.weakToStrongObjects()
 
     private var delegateSelector: Selector { NSSelectorFromString("delegate") }
 
@@ -94,21 +103,21 @@ final class BrowserPictureInPicturePresenter {
         shared.active?.window.refreshVideoSurface()
     }
 
-    /// Shows `lines`, the Page Subtitles `page` reports, when its video is
+    /// Shows `text`, the Page Subtitles `page` reports, when its video is
     /// the one in the player. Another page's lines never reach the player.
     /// Lines are kept only while a player is open: Chromium can deliver a
     /// page's last report after the player closed, and those lines must not
     /// greet the next video that page floats.
-    static func showSubtitles(_ lines: String, from page: BrowserPage) {
+    static func showSubtitles(_ text: BrowserPageSubtitleText, from page: BrowserPage) {
         // A page's reports arrive in order, so one delivered while no player
         // is open supersedes the line the page had stored.
         guard shared.active != nil else {
             shared.subtitles.removeObject(forKey: page)
             return
         }
-        shared.subtitles.setObject(lines as NSString, forKey: page)
+        shared.subtitles.setObject(SubtitleRecord(text), forKey: page)
         guard page === floatedPage else { return }
-        shared.active?.window.subtitles.show(lines)
+        shared.active?.window.subtitles.show(text)
     }
 
     /// Forgets the Page Subtitles `page` reported, because its main frame
@@ -304,7 +313,7 @@ final class BrowserPictureInPicturePresenter {
 
     private func bindSource(_ page: BrowserPage?) {
         sourcePage = page
-        active?.window.subtitles.show(page.flatMap { subtitles.object(forKey: $0) as String? } ?? "")
+        active?.window.subtitles.show(page.flatMap { subtitles.object(forKey: $0)?.text } ?? .none)
         let space = page.flatMap {
             $0.host?.browser.spaceModel(
                 matching: BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID))
