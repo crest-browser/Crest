@@ -356,12 +356,19 @@ protocol BrowserNativePageSurfaceLifecycle: AnyObject {
     /// draws nothing for a few frames after it is shown again sets it, so a
     /// tab switch never shows the page's bare background in between.
     var holdsReplacedPageUntilDrawn: Bool { get }
+    /// Whether the page must keep rendering while no host shows it, as a page
+    /// whose video plays in Picture in Picture does. Its view then stays in
+    /// its window out of sight, and the view calls
+    /// `BrowserWebHostView.keepsRenderingOutOfSightDidChange(for:)` whenever
+    /// this changes.
+    var keepsRenderingOutOfSight: Bool { get }
 }
 
 extension BrowserNativePageSurfaceLifecycle {
     func presentationDidChange(in host: BrowserWebHostView) {}
     func presentationGeometryDidChange() {}
     var holdsReplacedPageUntilDrawn: Bool { false }
+    var keepsRenderingOutOfSight: Bool { false }
 }
 
 /// Shows a page's engine-owned view where SwiftUI placed this host.
@@ -378,6 +385,15 @@ extension BrowserNativePageSurfaceLifecycle {
 /// page again. A host the window does not draw gives the view to the newest
 /// one it does: the Spaces of a group each hold a host for a pinned tab they
 /// share, and its page shows in the one on screen, whichever claimed it last.
+/// A page that keeps rendering out of sight, as one whose video plays in
+/// Picture in Picture does, never stays in a host the window does not draw,
+/// as a Space it does not show, since WebKit stops drawing a page in a hidden
+/// view or out of a window. `reconcile` leaves it in the host showing it while
+/// the window draws that host and the host still claims it. Otherwise it puts
+/// it in the newest claim the window draws, or else keeps it in the window out
+/// of sight, even once no host claims it. It leaves its window only when that
+/// window closes, for an open window where a host still claims it, or else out
+/// of every window.
 ///
 /// A page view moving between hosts of one window never leaves the window,
 /// which would hide its page from its engine and take its focus: a page shown
@@ -401,16 +417,56 @@ final class BrowserWebHostView: NSView {
     /// replaced it: about 42 ms at 120 Hz, longer than the frames a page
     /// shown again takes to draw.
     private static let replacementHoldFrames = 5
-    /// Page views a dismantled host let go of, kept in their window out of
-    /// sight until a host there shows them, each with the number of its keep;
-    /// see `keep(_:in:)`.
-    private static let keptWebViews = NSMapTable<NSView, NSNumber>.weakToStrongObjects()
+    /// Page views kept in their window out of sight until a host there shows
+    /// them or they leave it; see `keep(_:in:waits:focusRestoration:)`.
+    private static let keptWebViews = NSMapTable<NSView, KeptWebView>.weakToStrongObjects()
     /// The number of keeps so far, which tells a keep's wait from a later one.
     private static var keepCount = 0
     /// How long a kept page view waits for a host before it leaves its
     /// window: longer than SwiftUI takes to make and place the host replacing
     /// a dismantled one, which can take several turns of the main queue.
     private static let keptWebViewWait = Duration.milliseconds(500)
+    /// Windows that started closing, where no page view is kept.
+    private static let closingWindows = NSHashTable<NSWindow>.weakObjects()
+    /// Notes each window as it starts closing, and takes the page views kept
+    /// out of sight in it out of the window.
+    private static let windowCloseObservation = NotificationCenter.default.addObserver(
+        forName: NSWindow.willCloseNotification, object: nil, queue: .main
+    ) { notification in
+        let window = notification.object as? NSWindow
+        MainActor.assumeIsolated { windowWillClose(window) }
+    }
+    /// Page views `reconcile` is moving, which AppKit's callbacks from that
+    /// move must not move again.
+    private static let reconcilingWebViews = NSHashTable<NSView>.weakObjects()
+
+    // MARK: - Types
+
+    /// One keep of a page view out of sight in its window.
+    @MainActor
+    private final class KeptWebView {
+        /// The number of this keep, which tells its wait from a later keep's.
+        let number: Int
+        /// The view the page view waits in, below the window's content.
+        let container: BrowserKeptWebViewContainer
+        /// Whether the page view waits `keptWebViewWait` for a host. A view
+        /// that keeps rendering out of sight stays without a time limit until
+        /// it stops rendering or a host shows it.
+        var waits: Bool
+        /// The focus of the host that let the view go, which the host showing
+        /// it next restores.
+        weak var focusRestoration: BrowserWebFocusRestorationController?
+
+        init(
+            number: Int, container: BrowserKeptWebViewContainer, waits: Bool,
+            focusRestoration: BrowserWebFocusRestorationController?
+        ) {
+            self.number = number
+            self.container = container
+            self.waits = waits
+            self.focusRestoration = focusRestoration
+        }
+    }
 
     // MARK: - Variables
 
@@ -499,7 +555,10 @@ final class BrowserWebHostView: NSView {
         let detachInterval = Self.lifecycleSignposter.beginInterval(
             "Detach Previous Page View"
         )
-        let replaced = replaceableWebView()
+        // A host in a window that doesn't draw it never shows a page that
+        // keeps rendering out of sight; `reconcile` places that page.
+        let showsHere = isDrawn || window == nil || !Self.keepsRenderingOutOfSight(webView)
+        let replaced = showsHere ? replaceableWebView() : nil
         if let replaced {
             letGo(keepingOnScreen: replaced)
         } else {
@@ -520,13 +579,22 @@ final class BrowserWebHostView: NSView {
             self.focusRestoration = focusRestoration
             return
         }
+        guard showsHere else {
+            self.focusRestoration = focusRestoration
+            Self.reconcile(webView, focusRestoration: focusRestoration)
+            return
+        }
         show(webView, focusRestoration: focusRestoration, below: replaced)
         if let replaced { holdUntilReplacementDraws(replaced) }
     }
 
     /// Lets go of the view this host claimed. When it was showing it, the view
     /// moves to the newest other host in its window that still claims it, or
-    /// else leaves the window.
+    /// else leaves the window. A page that keeps rendering out of sight, as
+    /// one whose video plays in Picture in Picture does, goes where
+    /// `reconcile` puts it instead, since WebKit stops drawing a page whose
+    /// view left its window and the page's script stops updating it, as
+    /// YouTube's captions do. Chromium keeps such a page painting on its own.
     func detach() {
         detach(keepingInWindow: false)
     }
@@ -534,8 +602,9 @@ final class BrowserWebHostView: NSView {
     /// SwiftUI took this host down. A view it showed stays in the window, out
     /// of sight, for the host SwiftUI puts in its place, which it makes and
     /// places only after it dismantles this one. A page its host kept off
-    /// screen leaves the window as it did: kept out of sight, it would count
-    /// as presented, and its engine would show it and give it focus.
+    /// screen leaves the window as it did, since kept out of sight it would
+    /// count as presented, and its engine would show it and give it focus,
+    /// unless the page keeps rendering out of sight, which `reconcile` places.
     func dismantle() {
         detach(keepingInWindow: true)
     }
@@ -554,12 +623,19 @@ final class BrowserWebHostView: NSView {
         takesUnheldKeyboard = false
         focusRestorationAttemptGeneration &+= 1
         guard showsHostedWebView else { return }
+        if Self.keepsRenderingOutOfSight(hostedWebView) {
+            // A dismantled host's view waits with its keyboard for a host
+            // the window draws to take its place, as one for the page shown
+            // full screen does.
+            Self.reconcile(hostedWebView, focusRestoration: focusRestoration, waits: keepingInWindow)
+            return
+        }
         (hostedWebView as? any BrowserNativePageSurfaceLifecycle)?.willDetach(from: self)
         let successor = Self.successor(for: hostedWebView, in: placement)
         if let successor, successor.window != nil || hostedWebView.window == nil {
             successor.show(hostedWebView, focusRestoration: focusRestoration)
         } else if let window = hostedWebView.window, presentation != .hidden, successor != nil || keepingInWindow {
-            Self.keep(hostedWebView, in: window)
+            Self.keep(hostedWebView, in: window, waits: true, focusRestoration: focusRestoration)
         } else {
             hostedWebView.removeFromSuperview()
         }
@@ -586,36 +662,94 @@ final class BrowserWebHostView: NSView {
 
     /// Keeps `webView`, which a host in `window` let go of, in the window out
     /// of sight, for a host there that has yet to show it: one waiting to join
-    /// the window, or one SwiftUI has yet to make. A view no host showed
-    /// within `keptWebViewWait` goes to the window's newest host still
-    /// claiming it, or else leaves the window.
-    private static func keep(_ webView: NSView, in window: NSWindow) {
-        guard let content = window.contentView, let frame = content.superview else {
+    /// the window, or one SwiftUI has yet to make. When `waits`, a view no host
+    /// showed within `keptWebViewWait` goes to the window's newest host still
+    /// claiming it, or else leaves the window. A view that keeps rendering out
+    /// of sight stays until it stops; see `keepsRenderingOutOfSightDidChange`.
+    private static func keep(
+        _ webView: NSView, in window: NSWindow, waits: Bool,
+        focusRestoration: BrowserWebFocusRestorationController?
+    ) {
+        guard !closingWindows.contains(window), let content = window.contentView, let frame = content.superview else {
             webView.removeFromSuperview()
             return
         }
         keepCount &+= 1
-        let keep = keepCount
-        keptWebViews.setObject(NSNumber(value: keep), forKey: webView)
+        let container = BrowserKeptWebViewContainer(frame: frame.bounds)
+        container.autoresizingMask = [.width, .height]
+        // A page view kept out of sight keeps its size as the window resizes,
+        // since WebKit treats a page with no width as hidden. A host showing
+        // it again sizes it to fit.
+        container.autoresizesSubviews = false
+        frame.addSubview(container, positioned: .below, relativeTo: content)
+        let kept = KeptWebView(
+            number: keepCount, container: container, waits: waits, focusRestoration: focusRestoration)
+        keptWebViews.setObject(kept, forKey: webView)
         webView.alphaValue = 0
-        frame.addSubview(webView, positioned: .below, relativeTo: content)
+        container.addSubview(webView)
+        guard waits else {
+            resignKeyboard(of: webView, in: window)
+            return
+        }
+        let keep = kept.number
         Task { @MainActor [weak webView] in
             try? await Task.sleep(for: keptWebViewWait)
-            guard let webView, keptWebViews.object(forKey: webView)?.intValue == keep else { return }
-            if let host = successor(for: webView, in: webView.window), host.window != nil {
-                host.show(webView, focusRestoration: nil)
-                if host.isPageActive { host.scheduleFocusRestoration() }
-            } else {
-                keptWebViews.removeObject(forKey: webView)
-                webView.removeFromSuperview()
-                webView.alphaValue = 1
-            }
+            guard let webView, keptWebViews.object(forKey: webView)?.number == keep else { return }
+            settleKeep(of: webView)
         }
     }
 
+    /// Ends the wait of a kept `webView`: the window's newest host still
+    /// claiming it shows it, or else it leaves the window. A page that keeps
+    /// rendering out of sight goes where `reconcile` puts it, and stays
+    /// parked if that is out of sight.
+    private static func settleKeep(of webView: NSView) {
+        guard let kept = keptWebViews.object(forKey: webView) else { return }
+        if keepsRenderingOutOfSight(webView) {
+            reconcile(webView)
+            guard keptWebViews.object(forKey: webView) === kept, let window = webView.window else { return }
+            kept.waits = false
+            resignKeyboard(of: webView, in: window)
+        } else if let host = successor(for: webView, in: webView.window), host.window != nil {
+            host.show(webView, focusRestoration: kept.focusRestoration)
+            if host.isPageActive { host.scheduleFocusRestoration() }
+        } else {
+            takeOutOfWindow(webView)
+        }
+    }
+
+    /// Takes the keyboard from a page view kept out of sight, as leaving the
+    /// window would, so the page shown in its place can take it.
+    private static func resignKeyboard(of webView: NSView, in window: NSWindow) {
+        guard let responder = window.firstResponder as? NSView,
+            responder === webView || responder.isDescendant(of: webView)
+        else { return }
+        window.makeFirstResponder(nil)
+    }
+
+    /// Takes a kept `webView` out of its window.
+    private static func takeOutOfWindow(_ webView: NSView) {
+        let container = webView.superview as? BrowserKeptWebViewContainer
+        webView.removeFromSuperview()
+        container?.removeFromSuperview()
+    }
+
+    /// Ends the keep of `webView` as it leaves `container`, however it leaves:
+    /// it shows again wherever it goes.
+    fileprivate static func endKeep(of webView: NSView, leaving container: BrowserKeptWebViewContainer) {
+        guard let kept = keptWebViews.object(forKey: webView), kept.container === container else { return }
+        keptWebViews.removeObject(forKey: webView)
+        webView.alphaValue = 1
+    }
+
     /// Moves `webView` from the host showing it, which the window no longer
-    /// draws, to the newest host claiming it that the window does draw.
+    /// draws, to the newest host claiming it that the window does draw. A
+    /// page that keeps rendering out of sight goes where `reconcile` puts it.
     private static func showWhereDrawn(_ webView: NSView) {
+        guard !keepsRenderingOutOfSight(webView) else {
+            reconcile(webView)
+            return
+        }
         guard let showing = webView.superview as? BrowserWebHostView, !showing.isDrawn,
             let host = successor(for: webView, in: showing.window ?? showing.lastWindow), host.isDrawn
         else { return }
@@ -623,6 +757,111 @@ final class BrowserWebHostView: NSView {
         (webView as? any BrowserNativePageSurfaceLifecycle)?.willDetach(from: showing)
         host.show(webView, focusRestoration: focusRestoration)
         if host.isPageActive { host.scheduleFocusRestoration() }
+    }
+
+    // MARK: - Actions - Rendering out of sight
+
+    /// Puts `webView`, whose page keeps rendering out of sight, where WebKit
+    /// keeps drawing it, since it stops drawing a page in a hidden view or out
+    /// of a window. The window is the one the view is in, or else the one of
+    /// the newest host claiming it, and never one that is closing.
+    /// - The host showing it keeps it while the window draws that host and
+    ///   it still claims it, so a newer claim coming into view never takes it.
+    /// - Otherwise the newest claim the window draws shows it, with the focus
+    ///   of the host or keep it comes from, so a newer claim keeps it.
+    /// - Otherwise a view kept out of sight stays kept, waiting or parked.
+    /// - Otherwise it is kept in the window out of sight, waiting with its
+    ///   keyboard for a host when `waits`, or else parked without it.
+    /// - With no window, it leaves a host that let it go, and otherwise
+    ///   stays until a host claiming it joins a window.
+    /// A view its engine moved elsewhere, as WebKit does for full screen,
+    /// stays there.
+    private static func reconcile(
+        _ webView: NSView, focusRestoration letGo: BrowserWebFocusRestorationController? = nil, waits: Bool = false
+    ) {
+        let showing = webView.superview as? BrowserWebHostView
+        let kept = keptWebViews.object(forKey: webView)
+        guard keepsRenderingOutOfSight(webView), !reconcilingWebViews.contains(webView),
+            showing != nil || kept != nil || webView.superview == nil
+        else { return }
+        // The host showing it keeps it while the window draws it and it still
+        // claims it, as a newer claim coming into view never takes it.
+        if let showing, showing.isDrawn, showing.hostedWebView === webView { return }
+        reconcilingWebViews.add(webView)
+        defer { reconcilingWebViews.remove(webView) }
+        let lifecycle = webView as? any BrowserNativePageSurfaceLifecycle
+        let window = openWindow(webView.window) ?? claimingWindow(for: webView)
+        let focusRestoration = letGo ?? showing?.focusRestoration ?? kept?.focusRestoration
+        if let window, let host = successor(for: webView, in: window), host.isDrawn {
+            guard host !== showing else { return }
+            if let showing { lifecycle?.willDetach(from: showing) }
+            host.show(webView, focusRestoration: focusRestoration)
+            if host.isPageActive { host.scheduleFocusRestoration() }
+        } else if kept != nil {
+            return
+        } else if let window {
+            if let showing { lifecycle?.willDetach(from: showing) }
+            keep(webView, in: window, waits: waits, focusRestoration: focusRestoration)
+        } else if let showing, showing.hostedWebView !== webView {
+            lifecycle?.willDetach(from: showing)
+            webView.removeFromSuperview()
+        }
+    }
+
+    /// The window of the newest host claiming `webView` that is in one, or
+    /// was, and is not closing.
+    private static func claimingWindow(for webView: NSView) -> NSWindow? {
+        claimants.allObjects
+            .filter { $0.hostedWebView === webView }
+            .sorted { $0.claim > $1.claim }
+            .lazy.compactMap { openWindow($0.window ?? $0.lastWindow) }
+            .first
+    }
+
+    /// `window`, unless it is closing.
+    private static func openWindow(_ window: NSWindow?) -> NSWindow? {
+        guard let window, !closingWindows.contains(window) else { return nil }
+        return window
+    }
+
+    /// Notes that `window` is closing, and takes the page views kept in it
+    /// out of it, to where `reconcile` puts each.
+    private static func windowWillClose(_ window: NSWindow?) {
+        guard let window else { return }
+        closingWindows.add(window)
+        let webViews = keptWebViews.keyEnumerator().allObjects.compactMap { $0 as? NSView }
+        for webView in webViews where keptWebViews.object(forKey: webView)?.container.window === window {
+            let focusRestoration = keptWebViews.object(forKey: webView)?.focusRestoration
+            takeOutOfWindow(webView)
+            reconcile(webView, focusRestoration: focusRestoration)
+        }
+    }
+
+    /// The page in `webView` started or stopped rendering out of sight. A page
+    /// that starts goes where `reconcile` puts it. A view parked out of sight
+    /// leaves its window once its page stops, unless a host there still
+    /// claims it, which shows it, even one the window doesn't draw, as it
+    /// showed the page before.
+    static func keepsRenderingOutOfSightDidChange(for webView: NSView) {
+        if keepsRenderingOutOfSight(webView) {
+            reconcile(webView)
+            return
+        }
+        guard let kept = keptWebViews.object(forKey: webView), !kept.waits,
+            webView.superview === kept.container, webView.window != nil
+        else { return }
+        settleKeep(of: webView)
+    }
+
+    /// Whether `view` is parked out of sight in its window while its page
+    /// keeps rendering there, which no host shows. A view still waiting for
+    /// a host after its host was dismantled is not parked.
+    static func isParkedOutOfSight(_ view: NSView) -> Bool {
+        keptWebViews.object(forKey: view).map { !$0.waits } ?? false
+    }
+
+    private static func keepsRenderingOutOfSight(_ webView: NSView) -> Bool {
+        (webView as? any BrowserNativePageSurfaceLifecycle)?.keepsRenderingOutOfSight == true
     }
 
     // MARK: - Actions - Replacement
@@ -691,6 +930,7 @@ final class BrowserWebHostView: NSView {
 
         // A view in this host's window, in another host or kept for one,
         // moves straight across without leaving the window.
+        let keptContainer = webView.superview as? BrowserKeptWebViewContainer
         if window == nil || webView.window !== window {
             let removeInterval = Self.lifecycleSignposter.beginInterval(
                 "Remove Page View From Parent"
@@ -701,11 +941,6 @@ final class BrowserWebHostView: NSView {
                 removeInterval
             )
         }
-        if Self.keptWebViews.object(forKey: webView) != nil {
-            Self.keptWebViews.removeObject(forKey: webView)
-            webView.alphaValue = 1
-        }
-
         // WebKit temporarily reparents rendering surfaces for features such as
         // the docked Web Inspector. Frame-based layout lets those surfaces keep
         // their geometry instead of inheriting constraints from the SwiftUI
@@ -728,6 +963,8 @@ final class BrowserWebHostView: NSView {
             "Add Page View Subview",
             addInterval
         )
+        // Its keep ended as it left its container, which goes now.
+        keptContainer?.removeFromSuperview()
         // A page coming on screen takes a keyboard nothing holds once it is
         // the window's page.
         takesUnheldKeyboard = true
@@ -940,8 +1177,16 @@ final class BrowserWebHostView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if let window { lastWindow = window }
+        if let window {
+            lastWindow = window
+            // Closing windows are noted from the first host in a window on.
+            _ = Self.windowCloseObservation
+        }
         if window != nil, awaitsWindow { showAwaitedWebView() }
+        // A host leaving its window, as an evicted Space's host does without
+        // being hidden first, or joining one under a hidden view, never keeps
+        // a page that renders out of sight.
+        if let hostedWebView { Self.reconcile(hostedWebView, focusRestoration: focusRestoration) }
         trackTitleBarPointer()
         watchWindow()
         guard isPageActive else { return }
@@ -950,13 +1195,16 @@ final class BrowserWebHostView: NSView {
 
     /// Shows the view this host claimed before it was in a window, now that
     /// it is in one, unless a newer claim shows it in any window: that host
-    /// keeps it until it lets go, as a stale update never takes it back.
+    /// keeps it until it lets go, as a stale update never takes it back. A
+    /// page that keeps rendering out of sight goes where `reconcile` puts it
+    /// while the window doesn't draw this host.
     private func showAwaitedWebView() {
         awaitsWindow = false
         guard let hostedWebView, hostedWebView.superview !== self else { return }
         if let showing = hostedWebView.superview as? BrowserWebHostView, showing.claim > claim, showing.isDrawn {
             return
         }
+        guard isDrawn || !Self.keepsRenderingOutOfSight(hostedWebView) else { return }
         show(hostedWebView, focusRestoration: focusRestoration)
     }
 
@@ -981,6 +1229,27 @@ final class BrowserWebHostView: NSView {
         }
         titleBarTracker.checkPointerSoon()
     }
+}
+
+/// Holds a page view kept in its window out of sight, below the window's
+/// content. Nothing in it takes a click or a key equivalent, and assistive
+/// technologies do not see it. The keep ends whenever the page view leaves,
+/// by any path, and the container then leaves the window.
+@MainActor
+private final class BrowserKeptWebViewContainer: NSView {
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        BrowserWebHostView.endKeep(of: subview, leaving: self)
+        // The page view is still inside, and would leave the window with the
+        // container now, so the container goes on the next turn. A path that
+        // ends the keep itself takes it away at once.
+        Task { @MainActor [weak self] in self?.removeFromSuperview() }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool { false }
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? { [] }
 }
 
 @MainActor

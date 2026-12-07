@@ -179,6 +179,38 @@
     try { handler.postMessage({ lines }); } catch (_) {}
   };
 
+  // The floated video's text tracks the bridge switched from showing to
+  // hidden.
+  const hiddenTracks = new Set();
+
+  // While the bridge reads its subtitles, the floated video shows none of
+  // its own text tracks, as the player would draw their cues too, under the
+  // bridge's lines. YouTube shows a track when its video floats on WebKit.
+  // Only a showing track is switched, so the change events the bridge's own
+  // switches fire find nothing left to do. A track the bridge hid that the
+  // site has since switched to another mode is no longer the bridge's to
+  // show again, even if the site hides it later.
+  const hideTracks = () => {
+    for (const track of hiddenTracks) {
+      if (track.mode !== "hidden") hiddenTracks.delete(track);
+    }
+    for (const track of video?.textTracks ?? []) {
+      if (track.mode !== "showing") continue;
+      track.mode = "hidden";
+      hiddenTracks.add(track);
+    }
+  };
+
+  // Shows again only the tracks the bridge hid that are still the video's
+  // and still hidden, as the site may have changed them since.
+  const restoreTracks = () => {
+    const tracks = Array.from(video?.textTracks ?? []);
+    for (const track of hiddenTracks) {
+      if (track.mode === "hidden" && tracks.includes(track)) track.mode = "showing";
+    }
+    hiddenTracks.clear();
+  };
+
   // On WebKit, the floated video leaves when its presentation mode changes
   // to any other mode.
   const presentationChanged = event => {
@@ -190,6 +222,9 @@
     observer = null;
     video?.removeEventListener("leavepictureinpicture", detach);
     video?.removeEventListener("webkitpresentationmodechanged", presentationChanged);
+    video?.textTracks.removeEventListener("change", hideTracks);
+    video?.textTracks.removeEventListener("addtrack", hideTracks);
+    restoreTracks();
     video = null;
     post([]);
   };
@@ -207,6 +242,10 @@
     // through the document, so hear it leave on the video, by either event.
     element.addEventListener("leavepictureinpicture", detach);
     element.addEventListener("webkitpresentationmodechanged", presentationChanged);
+    // The site may show a track at any time while the video floats.
+    element.textTracks.addEventListener("change", hideTracks);
+    element.textTracks.addEventListener("addtrack", hideTracks);
+    hideTracks();
     post(read());
   };
 

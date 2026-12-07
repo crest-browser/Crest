@@ -635,12 +635,15 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     private func tearDownEngine() {
         faviconSession?.stop()
         readerModeSession?.invalidate()
+        // Ending Picture in Picture first lets a page view kept out of sight
+        // for it settle into a host now, which attaches the link hover that
+        // the next line takes down for good.
+        pictureInPicture?.invalidate()
         linkHover?.detach()
         linkDrag?.detach()
         focusRestorationStorage?.invalidate()
         focusRestorationStorage = nil
         mediaSessionCoordinator?.prepareForRemoval()
-        pictureInPicture?.invalidate()
         sitePermissionSession.resetMediaGrants()
         webKitAdapter?.webKitPage.resetAutomaticDownloads()
         removeWebNotifications()

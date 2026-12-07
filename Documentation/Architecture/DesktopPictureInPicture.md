@@ -50,6 +50,9 @@ uses a typed implementation pointer, following Crest's existing inspector
 access pattern. The preference is enabled before constructing each page's
 WKWebView, including adopted popup configurations. Missing SPI fails closed.
 The iOS configuration property with a similar name is unavailable on macOS.
+A page that keeps rendering for PiP turns off occlusion detection through
+`-[WKWebView _setWindowOcclusionDetectionEnabled:]`, resolved the same way,
+and restores the earlier value when PiP ends.
 
 Crest's direct-distribution Mac app uses hardened runtime without App Sandbox.
 
@@ -137,8 +140,14 @@ value, with white where the style gives no colour. The accessibility value
 stays the plain text. They sit at 5.5% of the
 video's height and 9% of it above the video's bottom, as Chromium's host
 places Text-Track Subtitles. While the controls show, the subtitles rise clear of the
-timeline. YouTube gives its videos no showing text track, so the two kinds do
-not show together there.
+timeline. So that the two kinds never show together, the bridge switches each
+of the floated video's text tracks that is showing to hidden for as long as it
+reads that video's subtitles, and hides any track the site shows or adds
+meanwhile. YouTube shows a track when its video floats on WebKit, whose player
+would otherwise draw those cues as well; Chromium's host reads only showing
+tracks. When the video leaves Picture in Picture or the page hides, the bridge
+shows again the tracks it hid that are still the video's and that the site has
+not switched to another mode meanwhile, and never changes any other track.
 
 ## Ownership and tab transitions
 
@@ -217,8 +226,27 @@ presentation inline. Automatic cancellation never targets an unrelated
 manually entered session.
 
 An active or pending PiP presentation protects the source page from automatic
-unloading, including when playback is paused. The original WKWebView and
-media pipeline remain alive while its view is detached. Closing, explicitly
+unloading, including when playback is paused. While a WebKit page has a video
+in PiP, or is entering it, switching away from its tab or its Space keeps its
+WKWebView in the window, out of sight below the window's content, where it
+takes no clicks or keys and assistive technologies do not see it. One rule
+places the view: it stays in the host showing it while the window draws that
+host and the host still holds its page. Otherwise it shows in the newest host
+the window draws that holds the page, or else waits in the window out of
+sight, even after no tab holds it any more. It leaves the window only when the
+window closes, and then goes to another open window that holds the page, or
+else leaves every window. A Space the window does not show stays
+hidden with its page's host in it, so the view leaves that host rather than
+stay in a hidden view, which WebKit stops drawing; the host takes it back when
+its Space shows again, as does the host of a pinned tab in another Space of a
+group. The same holds for a Space's host the window drops without hiding it
+first. The page keeps rendering, as
+Chromium's hidden-but-painting page with a PiP video does, so scripts that draw
+on animation frames, such as a site's captions, keep updating. WebKit's window
+occlusion detection is off for that view meanwhile, so a covered Crest window
+does not stop it either; a minimized window still does. When PiP ends, the
+view leaves the window unless a tab shows it again or a hidden Space still
+holds it, which takes it back as before. Closing, explicitly
 unloading, navigating, or terminating the source ends its presentation.
 Locking a protected Space also closes its video, including a Space in the
 background, as the core asks.

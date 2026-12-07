@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "webkit-pip-keeps-page-rendering",
+      "category": "fixed",
+      "message": "A video in Picture in Picture from a page in WebKit keeps its page updating while you switch tabs or Spaces or another app covers Crest, so captions keep up with the video. YouTube subtitles there show once. Thanks to HC (@hcbille).",
+      "platforms": ["mac"]
+    }
+  ]
+}

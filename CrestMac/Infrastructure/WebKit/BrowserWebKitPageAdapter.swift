@@ -52,7 +52,10 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     /// whenever it starts or stops keeping the page's video on screen.
     private(set) lazy var pictureInPicture: (any BrowserPagePictureInPictureController)? = {
         let controller = BrowserPictureInPicturePageController(webView: webView)
-        controller.residencyProtectionChanged = { [weak self] in self?.reporter?.stateChanged() }
+        controller.residencyProtectionChanged = { [weak self, weak controller] in
+            self?.reporter?.stateChanged()
+            self?.webView.keepsRenderingOutOfSight = controller?.protectsPageResidency == true
+        }
         return controller
     }()
     private(set) lazy var linkHover: BrowserLinkHoverController? = BrowserLinkHoverController(webView: webView)
@@ -214,6 +217,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         webView.linkHover = nil
         webView.linkDrag = nil
         webView.stopLoading()
+        webView.keepsRenderingOutOfSight = false
         webView.removeFromSuperview()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
