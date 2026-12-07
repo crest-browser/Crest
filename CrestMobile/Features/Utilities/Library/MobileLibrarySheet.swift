@@ -131,6 +131,7 @@ struct MobileLibrarySheet: View {
         BrowserUtilityListActions(
             restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
             openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
+            removeHistoryEntry: { entry, _ in removeHistoryEntry(entry) },
             downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
             performDownloadAction: performDownloadAction
         )
@@ -170,6 +171,11 @@ struct MobileLibrarySheet: View {
         guard space != nil, let url = URL(string: entry.url) else { return }
         openURL(url)
         dismiss()
+    }
+
+    private func removeHistoryEntry(_ entry: HistoryEntryState) {
+        guard space != nil else { return }
+        browser.removeHistoryAddress(entry.url, in: request.assignment.spaceID)
     }
 
     // MARK: - Actions - Downloads

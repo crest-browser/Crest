@@ -4,12 +4,18 @@
 
     /**
      * One visit's row in the sidebar's History list, drawing the core's
-     * HistoryUtilityRow and opening its visit on activation.
+     * HistoryUtilityRow, opening its visit on activation and its menu on a
+     * right-click.
      */
     let { model }: { model: HistoryRowModel } = $props();
 </script>
 
-<button class="utility-row" aria-label={model.row.accessibilityLabel} onclick={() => model.open()}>
+<button
+    class="utility-row"
+    aria-label={model.row.accessibilityLabel}
+    onclick={() => model.open()}
+    oncontextmenu={(event) => model.openContextMenu(event)}
+>
     <span class="utility-row-icon"><SymbolIcon name="globe" size={16} /></span>
     <span class="utility-row-text">
         <span class="utility-row-title">{model.row.title}</span>

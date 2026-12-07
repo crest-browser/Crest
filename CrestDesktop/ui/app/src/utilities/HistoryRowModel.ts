@@ -1,12 +1,14 @@
-import { type HistoryUtilityRow, OpenTab, type SpaceState, TabPlacement } from "@crest/contracts";
+import { HistoryRowMenu, type HistoryUtilityRow, OpenTab, type SpaceState, TabPlacement } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 
 /**
  * One visit's row in a Space's History list, as the Mac's
- * `BrowserUtilityListRow` draws a history entry: the core's row, and opening
- * its page in a new tab after the one the window shows in the Space.
+ * `BrowserUtilityListRow` draws a history entry: the core's row, opening its
+ * page in a new tab after the one the window shows in the Space, and its menu
+ * (`HistoryRowMenu`), which removes it.
  */
 export class HistoryRowModel {
     // #region Variables
@@ -14,6 +16,7 @@ export class HistoryRowModel {
     public readonly row: HistoryUtilityRow;
     private readonly session: Session;
     private readonly space: SpaceState;
+    private readonly menus: CoreMenuPresenter;
 
     /** The tab the window shows in the Space, which the visit opens after. */
     private get shownTabId(): string | null {
@@ -25,10 +28,11 @@ export class HistoryRowModel {
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, row: HistoryUtilityRow) {
+    public constructor(session: Session, space: SpaceState, row: HistoryUtilityRow, menus: CoreMenuPresenter) {
         this.session = session;
         this.space = space;
         this.row = row;
+        this.menus = menus;
     }
 
     // #endregion
@@ -55,6 +59,19 @@ export class HistoryRowModel {
             .catch((error: unknown) => {
                 if (!(error instanceof CoreRejection)) throw error;
             });
+    }
+
+    // #endregion
+
+    // #region Actions - Menus
+
+    /** The menu of the visit's row, right-clicked. */
+    public openContextMenu(event: MouseEvent): void {
+        const { workspaceId, windowId } = this.session;
+        this.menus.openAt(
+            event,
+            HistoryRowMenu({ workspaceId, windowId, spaceId: this.space.id, address: this.row.historyEntry.url }),
+        );
     }
 
     // #endregion
