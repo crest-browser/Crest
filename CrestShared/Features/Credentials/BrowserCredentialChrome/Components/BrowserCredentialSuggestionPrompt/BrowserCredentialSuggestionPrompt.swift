@@ -9,6 +9,9 @@ import SwiftUI
 /// resemblance.
 struct BrowserCredentialSuggestionPrompt: View {
     let request: BrowserCredentialFillRequest
+    /// Why the login chosen on the username step didn't fill this password
+    /// step by itself, which the popup says when it opens.
+    let unfilledReason: LocalizedStringResource?
     let port: BrowserCredentialFillPort
     let browser: BrowserStore
     let metrics: BrowserCredentialPromptMetrics
@@ -36,7 +39,7 @@ struct BrowserCredentialSuggestionPrompt: View {
             )
         }
         .task(id: request.id) {
-            fillErrorMessage = nil
+            fillErrorMessage = unfilledReason.map { String(localized: $0) }
             await model.load(request, in: port.spaceID, using: browser)
             // Return and the arrows go to the popup only once it has a row
             // to take; otherwise Return sends the form.
