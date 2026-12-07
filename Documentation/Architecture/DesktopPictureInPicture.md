@@ -70,6 +70,13 @@ embeds the video's Viz surface and sends its Core Animation layers to the panel.
 The source tab keeps its own player and media session. Blink renders WebVTT
 outside the video surface, so the host reads the showing caption and subtitle
 cues from the active PiP document and displays their text in the floating view.
+The text is centred near the video's bottom, at a size that follows the video's,
+in the caption style chosen in the system's Accessibility settings: the style's
+window colour at its opacity, with its corner radius, is the box round the text;
+its background colour at its opacity sits behind each line only when that
+opacity is above zero; and the text takes its text colour at its opacity, or
+white. A style without a window colour gets a dark box. The host draws the text
+once, so translucent colours keep the opacity the style sets.
 The host stops reading cues when the presentation ends. The playback
 and close callbacks go through Chromium's existing video controller and window
 manager. The host reports the controller's media position to the presenter and
