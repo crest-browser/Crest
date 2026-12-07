@@ -14,7 +14,7 @@ struct BrowserRootDragPreviewLayer: View {
     var body: some View {
         BrowserDragPreviewWindowBridge(
             content: content,
-            sidebarReorder: model.sidebarInteraction.sidebarReorderState
+            sidebarReorder: sidebarReorder
         )
         .frame(width: 0, height: 0)
         .allowsHitTesting(false)
@@ -29,7 +29,8 @@ struct BrowserRootDragPreviewLayer: View {
             return .sidebarLift(sidebar)
         }
         if let lift = model.extensionTileLift.lift {
-            return .extensionTileLift(.init(lift: lift, reduceMotion: reduceMotion))
+            return .extensionTileLift(
+                .init(lift: lift, pointer: model.extensionTileLift.pointer, reduceMotion: reduceMotion))
         }
         return nil
     }
@@ -60,12 +61,19 @@ struct BrowserRootDragPreviewLayer: View {
         )
     }
 
-    /// A lifted row always belongs to the Space on show: the sidebar only offers
-    /// the selected Space's rows as drag sources, so a lift that reaches this
-    /// point is one of these by construction.
+    /// The sidebar surface whose lift is travelling: the cards of the Space
+    /// manager on show while they carry one, and otherwise the window's
+    /// sidebar.
+    private var sidebarReorder: BrowserSidebarReorderState {
+        if let board = model.spaceBoardDrag?.rows.sidebarReorderState, board.liftPreview != nil { return board }
+        return model.sidebarInteraction.sidebarReorderState
+    }
+
+    /// A lifted row belongs to a Space the window lays out: the one on show,
+    /// or, on the Space manager, the one whose card it was lifted from.
     private var sidebarLiftContent: BrowserSidebarLiftPreviewContent? {
-        guard let lift = model.sidebarInteraction.sidebarReorderState.liftPreview,
-            let space = model.browser.spaceModel(model.browser.selectedSpaceID),
+        guard let lift = sidebarReorder.liftPreview,
+            let space = model.browser.spaceModel(matching: lift.item.spaceAssignment),
             let subject = subject(for: lift.item, in: space)
         else { return nil }
         return BrowserSidebarLiftPreviewContent(
@@ -82,7 +90,7 @@ struct BrowserRootDragPreviewLayer: View {
         for item: BrowserSidebarReorderItem,
         in space: SpaceModel
     ) -> BrowserSidebarLiftPreviewSubject? {
-        let reorder = model.sidebarInteraction.sidebarReorderState
+        let reorder = sidebarReorder
         if item.selection != nil, let lift = reorder.liftPreview {
             let rows = BrowserSidebarSelectionPreviewRow.resolve(
                 lift.previewRows, in: space,
@@ -95,7 +103,6 @@ struct BrowserRootDragPreviewLayer: View {
                 })
             return rows.isEmpty ? nil : .selection(rows)
         }
-        return item.liftPreviewSubject(
-            in: space, previewRows: model.sidebarInteraction.sidebarReorderState.liftPreview?.previewRows ?? [])
+        return item.liftPreviewSubject(in: space, previewRows: reorder.liftPreview?.previewRows ?? [])
     }
 }

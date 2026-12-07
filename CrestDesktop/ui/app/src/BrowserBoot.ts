@@ -405,6 +405,7 @@ export class BrowserBoot {
                     restoresTabs: saved,
                 }),
             );
+            if (saved) await shell.browserReady();
             const comparison =
                 !shell &&
                 (import.meta.env.DEV || this.isComparisonBuild) &&
@@ -532,7 +533,10 @@ export class BrowserBoot {
                 restoresTabs: true,
             }),
         );
-        if (session.shell) await BrowserBoot.reopenLaunchWindows(session.shell, held.plan);
+        if (session.shell) {
+            await session.shell.browserReady();
+            await BrowserBoot.reopenLaunchWindows(session.shell, held.plan);
+        }
         session.setup.current = null;
     }
 

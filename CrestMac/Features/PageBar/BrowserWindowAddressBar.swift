@@ -54,9 +54,9 @@ struct BrowserWindowAddressBar: View {
         .padding(.trailing, insets.trailing + Self.horizontalPadding)
         .frame(maxWidth: .infinity)
         .frame(height: BrowserPageBarMetrics.topSectionHeight)
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpacePagerColorScheme(spaces: model.browser.availableSpaces, shown: space))
         .modifier(SpaceForegroundBlend(spaces: model.browser.availableSpaces, selectedSpaceID: space.id))
-        .blur(radius: isLocked ? BrowserSidebarMetrics.lockedSpaceBlurRadius : 0)
+        .modifier(BrowserLockedAddressBarBlur(isLocked: isLocked))
         .redacted(reason: isLocked ? .placeholder : [])
         .allowsHitTesting(!isLocked)
         .accessibilityHidden(isLocked)
@@ -149,5 +149,20 @@ struct BrowserWindowAddressBar: View {
     private var windowControlsClearance: CGFloat {
         guard model.windowControlsStandOverPage(in: layoutDirection), windowCornerRadius != nil else { return 0 }
         return max(0, BrowserPageBarMetrics.windowControlsClearance - insets.leading - Self.horizontalPadding)
+    }
+}
+
+/// Applies the locked-Space blur only while locked so unlocked address bars
+/// never maintain an offscreen CoreAnimation blur pass.
+private struct BrowserLockedAddressBarBlur: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content.blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+        } else {
+            content
+        }
     }
 }

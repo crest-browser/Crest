@@ -172,14 +172,16 @@ final class SpaceBackdropBlendView<Background: View>: NSView {
                 index, near: transition?.startPosition ?? position, count: count)
             layer.zPosition = CGFloat(placed)
             if let transition {
-                transition.animate(
-                    layer, keyPath: "opacity",
-                    values: transition.positions.map {
-                        SpacePagerInterpolation.backdropOpacity(at: $0, index: placed)
-                    })
+                let opacities = transition.positions.map {
+                    SpacePagerInterpolation.backdropOpacity(at: $0, index: placed)
+                }
+                flatten(layer, whileFading: opacities)
+                transition.animate(layer, keyPath: "opacity", values: opacities)
             } else {
                 layer.removeAnimation(forKey: "spaceTransition.opacity")
-                layer.opacity = SpacePagerInterpolation.backdropOpacity(at: position, index: placed)
+                let opacity = SpacePagerInterpolation.backdropOpacity(at: position, index: placed)
+                flatten(layer, whileFading: [opacity])
+                layer.opacity = opacity
             }
         }
         CATransaction.commit()
@@ -195,6 +197,24 @@ final class SpaceBackdropBlendView<Background: View>: NSView {
             host.frame = bounds
         }
         if let fallback, fallback.frame != bounds { fallback.frame = bounds }
+    }
+
+    /// Draws a background flattened into one picture while it fades or rests
+    /// part of the way through, and live again once it is fully shown or
+    /// hidden.
+    ///
+    /// Faded layer by layer, a background would show the window's light base
+    /// color through its Space's colors, so a switch between two dark Spaces
+    /// would pass through grey. AppKit keeps group opacity off on the layers
+    /// behind its views, so the picture is rasterized instead. It stays still
+    /// while it fades, so it is drawn once per fade.
+    private func flatten(_ layer: CALayer, whileFading opacities: [Float]) {
+        // A slide's values run from where it starts to where it ends, and
+        // the animation fills in the opacities between them.
+        let fades = opacities.min() != opacities.max() || opacities.contains { $0 > 0 && $0 < 1 }
+        guard layer.shouldRasterize != fades else { return }
+        layer.rasterizationScale = window?.backingScaleFactor ?? 2
+        layer.shouldRasterize = fades
     }
 
     private func addHost(root: SpaceBackdropRoot<Background>) -> NSHostingView<SpaceBackdropRoot<Background>> {

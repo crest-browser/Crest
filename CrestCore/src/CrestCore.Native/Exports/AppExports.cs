@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
@@ -87,6 +88,27 @@ public static unsafe partial class Exports {
         }
     }
 
+    /// The persisted window inventory used to reconcile native frame geometry.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_saved_windows_for_launch_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopSavedWindowsForLaunch(ulong app, CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        if (crest.Storage?.Device is null) return CoreStatus.InvalidState;
+        var writer = new WireWriter();
+        try {
+            var windows = crest.Device.SavedWindowsForLaunch();
+            writer.WriteCount(windows.Count);
+            foreach (var window in windows) writer.WriteGuid(window);
+            *output = Allocate(writer.WrittenSpan);
+            return CoreStatus.Ok;
+        } catch {
+            return CoreStatus.InternalError;
+        } finally {
+            writer.Clear();
+        }
+    }
+
     /// Checks or publishes a desktop frame handoff on the browser thread.
     [UnmanagedCallersOnly(EntryPoint = "crest_desktop_handoff_page_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int DesktopHandoffPage(ulong app, byte* page, byte* source, byte* destination, int commit,
@@ -112,6 +134,28 @@ public static unsafe partial class Exports {
             ContractCodec.WriteRejection(writer, rejected.Rejection);
             *output = Allocate(writer.WrittenSpan);
             return CoreStatus.Rejected;
+        } catch {
+            return CoreStatus.InternalError;
+        }
+    }
+
+    /// The file of the finished download `download`, an identity in text, as
+    /// UTF-8: the path or file address the core recorded for it, or nothing
+    /// when the core holds no such download, or it has not finished or was
+    /// never saved. The desktop host reads a download's file only through
+    /// this, never from a path its interface names.
+    [UnmanagedCallersOnly(EntryPoint = "crest_desktop_download_file_v1", CallConvs = [typeof(CallConvCdecl)])]
+    public static int DesktopDownloadFile(ulong app, byte* download, CrestBuffer* output) {
+        if (output == null) return CoreStatus.InvalidArgument;
+        *output = default;
+        if (download == null) return CoreStatus.InvalidArgument;
+        if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
+        try {
+            if (!Guid.TryParseExact(Marshal.PtrToStringUTF8((nint)download), "D", out var downloadId))
+                return CoreStatus.InvalidArgument;
+            var file = crest.FinishedDownloadFile(downloadId);
+            *output = Allocate(file is null ? [] : Encoding.UTF8.GetBytes(file));
+            return CoreStatus.Ok;
         } catch {
             return CoreStatus.InternalError;
         }

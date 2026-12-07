@@ -46,6 +46,12 @@ internal sealed partial class SqliteConnection {
                 Sqlite.ColumnBlob(statement, 2), Sqlite.ColumnBlob(statement, 3));
         });
 
+    internal Guid? ReadLoginVaultId() => Query<Guid?>("SELECT vault_id FROM vault_key WHERE slot = 0", statement => {
+        int result = Sqlite.sqlite3_step(statement);
+        if (result == Sqlite.Done) return null;
+        return result == Sqlite.Row ? Identity(statement, 0) : throw Failure(result);
+    });
+
     #endregion
 
     #region Actions - Vault rows
@@ -76,11 +82,27 @@ internal sealed partial class SqliteConnection {
         });
 
     internal bool CanAddLogin(Guid owner, int count = 1) =>
-        Query("SELECT count(*) FROM vault_record WHERE owner = ?", statement => {
+        count == 0 || Query("SELECT count(*) FROM vault_record WHERE owner = ?", statement => {
             Bind(statement, 1, Spelling(owner));
             int result = Sqlite.sqlite3_step(statement);
             return result == Sqlite.Row ? Sqlite.sqlite3_column_int64(statement, 0) + count <= LoginVault.MaximumRecordsPerSpace
                 : throw Failure(result);
+        });
+
+    /// Reads a bounded batch before a handover updates the rows' owners. The
+    /// owner index also orders by rowid, which the updates leave unchanged.
+    internal List<(long Position, LoginVaultRow Row)> ReadLoginBatch(Guid owner, long after, int count) =>
+        Query($"SELECT {LoginVaultColumns}, rowid FROM vault_record WHERE owner = ? AND rowid > ? ORDER BY rowid LIMIT ?", statement => {
+            Bind(statement, 1, Spelling(owner));
+            Checked(Sqlite.sqlite3_bind_int64(statement, 2, after));
+            Checked(Sqlite.sqlite3_bind_int64(statement, 3, count));
+            var batch = new List<(long, LoginVaultRow)>(count);
+            while (true) {
+                int result = Sqlite.sqlite3_step(statement);
+                if (result == Sqlite.Done) return batch;
+                if (result != Sqlite.Row) throw Failure(result);
+                batch.Add((Sqlite.sqlite3_column_int64(statement, 6), LoginRow(statement)));
+            }
         });
 
     private static LoginVaultRow LoginRow(nint statement) => new(
@@ -104,6 +126,9 @@ internal sealed partial class SqliteConnection {
 
     internal void RemoveLogin(Guid id) =>
         Insert("DELETE FROM vault_record WHERE id = ?", statement => Bind(statement, 1, Spelling(id)));
+
+    internal void RemoveVaultOwner(Guid owner) =>
+        Insert("DELETE FROM vault_record WHERE owner = ?", statement => Bind(statement, 1, Spelling(owner)));
 
     private void BindVaultRow(nint statement, LoginVaultRevision version, LoginVaultRecordKind kind, byte[] envelope) {
         Bind(statement, 1, Spelling(version.Owner));

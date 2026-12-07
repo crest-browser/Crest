@@ -134,7 +134,7 @@ struct BrowserFolderGroupConfiguration {
     /// The tab the window shows, when the folder holds it. Reading it observes
     /// only this folder's tabs' slots of the window's shown tabs.
     var shownFolderTabID: UUID? {
-        folderTabIDs.first { context.window.shownTabIDs.contains($0) }
+        folderTabIDs.first { context.shows($0) }
     }
 
     /// The folder's tabs that hold a page, whatever its kind.

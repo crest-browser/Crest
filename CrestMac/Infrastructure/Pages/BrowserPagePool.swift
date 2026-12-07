@@ -600,6 +600,11 @@ final class BrowserPagePool:
         }
     }
 
+    func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {
+        tabPictures.relieveMemoryPressure(level)
+        runtimeStore.relieveMemoryPressure(level)
+    }
+
     /// Lets go of everything the private workspace kept, in each of the
     /// Spaces `spaces` names, as its last window closes.
     func closePrivateBrowsingSession(_ spaces: [BrowserSpaceRuntimeAssignment]) {
@@ -753,10 +758,12 @@ final class BrowserPagePool:
     /// Hands the keyboard back to the active tab's page as the Peek page
     /// holding it closes, as closing find hands it back to the page searched.
     /// An engine that focuses a page it shows, as Chromium does, gives the
-    /// Peek the keyboard when it opens.
+    /// Peek the keyboard when it opens. An engine that keeps its own active
+    /// page shows the active tab's page again first, and places focus itself.
     func returnFocus(fromPeek peek: BrowserPage) {
-        guard let page = activePage, page !== peek,
-            let responder = peek.nativeView.window?.firstResponder as? NSView,
+        guard let page = activePage, page !== peek else { return }
+        if page.engineAdapter.restorePresentation(replacing: peek.engineAdapter) { return }
+        guard let responder = peek.nativeView.window?.firstResponder as? NSView,
             responder.isDescendant(of: peek.nativeView)
         else { return }
         page.focusRestoration.requestPageFocus(displacing: peek.nativeView)

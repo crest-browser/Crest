@@ -5,6 +5,7 @@ import type { ShortcutBinding } from "@crest/contracts";
 import { Browsing } from "../core/Browsing";
 import { Downloads } from "../Downloads.svelte";
 import { ExtensionStore } from "../ExtensionStore";
+import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
 import { LocalDocuments } from "../LocalDocuments";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
@@ -87,8 +88,14 @@ export class BrowserWindowModel implements CardHost {
     /** The active window supplied by the parent. */
     private readonly source: BrowserWindowSource;
 
-    /** The window's entry count, read by each card. */
-    private readonly contents: WindowContents;
+    /** What the window shows, whose entry count each card reads. */
+    public readonly contents: WindowContents;
+
+    /** The modifier keys held over the window. */
+    public readonly modifiers: HeldModifiers;
+
+    /** The Space manager over the window, which Show Spaces, Settings and Edit Space open. */
+    public readonly spaceBoard: SpaceBoardState;
 
     /** The core's assigned shortcuts, once published. */
     public readonly currentBindings: readonly ShortcutBinding[] | undefined;
@@ -255,6 +262,7 @@ export class BrowserWindowModel implements CardHost {
         const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
         const utilities = new UtilityPresentation(opened);
         const windowSettings = new WindowSettings(opened, contents);
+        this.spaceBoard = new SpaceBoardState(opened);
         $effect(() => {
             const shell = this.session.shell;
             if (!shell) return;
@@ -403,6 +411,7 @@ export class BrowserWindowModel implements CardHost {
 
         this.downloads = downloads;
         this.contents = contents;
+        this.modifiers = modifiers;
         this.windowQuestions = windowQuestions;
         this.windowSidebar = windowSidebar;
         this.utilities = utilities;
@@ -439,9 +448,16 @@ export class BrowserWindowModel implements CardHost {
 
     // #region Actions - Keyboard
 
-    /** Leaves page fullscreen before the window handles Escape for another surface. */
+    /**
+     * Leaves page fullscreen before the window handles Escape for another
+     * surface; then a verification under way, and then what the Space
+     * manager opened last, unless a menu or a question has the keys.
+     */
     public captureKey(event: KeyboardEvent): void {
-        if (!this.layout.fullscreen.exitOnEscape(event)) SpaceAccess.shared.verificationKey(this.session, event);
+        if (this.layout.fullscreen.exitOnEscape(event)) return;
+        SpaceAccess.shared.verificationKey(this.session, event);
+        if (event.defaultPrevented) return;
+        this.spaceBoard.escape(event, this.menus.showsMenu || this.windowQuestions.current !== null);
     }
 
     // #endregion

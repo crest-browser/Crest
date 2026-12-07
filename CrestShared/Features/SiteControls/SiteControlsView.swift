@@ -11,10 +11,11 @@ import SwiftUI
 /// and that page's rows.
 struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
     let model: SiteControlsModel
-    let extensionTiles: (_ openPage: @escaping () -> Void) -> ExtensionTiles
+    let extensionTiles: () -> ExtensionTiles
     let extensionsPage: () -> ExtensionsPage
 
     @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.siteControlsMaxHeight) private var maxHeight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -25,9 +26,16 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
                     .transition(transition(edge: .trailing))
                     .id(page)
             } else if metrics.keepsRootHeight {
-                SiteControlsRoot(model: model, extensionTiles: extensionTiles)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
-                    .transition(transition(edge: .leading))
+                // A popover is as tall as its root, up to the room it has,
+                // and scrolls to the rest.
+                SiteControlsHeightLimit(maxHeight: maxHeight) {
+                    ScrollView {
+                        SiteControlsRoot(model: model, extensionTiles: extensionTiles)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { model.rootHeight = $0 }
+                .transition(transition(edge: .leading))
             } else {
                 // A sheet shows what fits its height and scrolls to the rest.
                 ScrollView {
@@ -37,16 +45,15 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
             }
         }
         .frame(width: metrics.width, alignment: .top)
-        // The root takes the height its content needs, and a page the
-        // root's, so the popover fits what it shows with nothing left over.
+        // The root takes the height its content needs, up to the room the
+        // popover has, and a page the root's, so the popover fits what it
+        // shows with nothing left over.
         .fixedSize(horizontal: false, vertical: metrics.keepsRootHeight)
         // An action being dragged follows the pointer as its tile, over
         // everything Site Controls show.
         .coordinateSpace(SiteControlsModel.space)
         .overlay(alignment: .topLeading) {
-            if let drag = model.drag {
-                SiteControlsDragPreview(model: model, drag: drag)
-            }
+            SiteControlsDragOverlay(model: model)
         }
         .animation(CrestMotion.navigation.unlessReducingMotion(reduceMotion), value: model.path)
         .accessibilityElement(children: .contain)
@@ -55,7 +62,7 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
 
     init(
         model: SiteControlsModel,
-        @ViewBuilder extensionTiles: @escaping (_ openPage: @escaping () -> Void) -> ExtensionTiles,
+        @ViewBuilder extensionTiles: @escaping () -> ExtensionTiles,
         @ViewBuilder extensionsPage: @escaping () -> ExtensionsPage
     ) {
         self.model = model
@@ -70,36 +77,49 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
     }
 }
 
-/// The root of Site Controls, top to bottom: who the page is, the
-/// actions on top, what waits on the person, extensions, blocking, toggles, zoom and
-/// the rows that open pages.
+/// Isolates high-frequency `model.drag` pointer updates from `SiteControlsView`
+/// so dragging an action tile does not re-evaluate the entire panel.
+private struct SiteControlsDragOverlay: View {
+    let model: SiteControlsModel
+
+    var body: some View {
+        if let drag = model.drag {
+            SiteControlsDragPreview(model: model, drag: drag)
+        }
+    }
+}
+
+/// The root of Site Controls, top to bottom: who the page is, then cards an
+/// even gap apart with no labels over them: the actions on top, what waits on
+/// the person, the page's extensions, blocking, toggles, and last one card of
+/// zoom and the rows that open pages.
 private struct SiteControlsRoot<ExtensionTiles: View>: View {
     let model: SiteControlsModel
-    let extensionTiles: (_ openPage: @escaping () -> Void) -> ExtensionTiles
+    let extensionTiles: () -> ExtensionTiles
 
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: metrics.sectionSpacing) {
+        VStack(alignment: .leading, spacing: metrics.tileSpacing) {
+            // The header stands a little apart, as far from the cards as the
+            // cards from the edge.
             SiteControlsHeader(model: model)
-            SiteControlsActionTiles(model: model)
+                .padding(.bottom, metrics.padding - metrics.tileSpacing)
+            SiteControlsActionRow(model: model)
             if let item = SiteControlsWaitingItem.Content(model: model) {
                 SiteControlsWaitingItem(model: model, content: item)
             }
             if model.platform.offersExtensions {
-                SiteControlsExtensionsSection(model: model) {
-                    extensionTiles { model.open(.extensions) }
-                }
+                extensionTiles()
             }
             if model.offersContentBlocking {
                 SiteControlsBlockingTile(model: model)
             }
             SiteControlsPageToggles(model: model)
-            SiteControlsZoomRow(model: model)
-            Divider()
-                .overlay(CrestBrandTheme.line)
-                .padding(.horizontal, CrestSpacing.extraSmall)
-            SiteControlsValueRows(model: model)
+            SiteControlsRowGroup {
+                SiteControlsZoomRow(model: model)
+                SiteControlsValueRows(model: model)
+            }
         }
         .padding(metrics.padding)
         .fixedSize(horizontal: false, vertical: true)
@@ -109,7 +129,7 @@ private struct SiteControlsRoot<ExtensionTiles: View>: View {
 extension SiteControlsView where ExtensionTiles == EmptyView, ExtensionsPage == EmptyView {
     /// Site Controls for a page whose engine has no extensions to add.
     init(model: SiteControlsModel) {
-        self.init(model: model) { _ in
+        self.init(model: model) {
             EmptyView()
         } extensionsPage: {
             EmptyView()

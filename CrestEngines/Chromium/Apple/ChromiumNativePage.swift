@@ -160,6 +160,18 @@
             return responder.isDescendant(of: surface)
         }
 
+        /// Re-selects the page under a closing Peek so Chromium won't pick a
+        /// hidden tab when it removes the Peek from its tab strip. The page
+        /// takes the keyboard only when the Peek held it.
+        func restorePresentation(replacing peek: ChromiumNativePage) -> Bool {
+            guard isShown, surface.presentation == .presented, let window = surface.window,
+                peek.isShown, peek.surface.window === window, profileID == peek.profileID
+            else { return false }
+            let responder = window.firstResponder as? NSView
+            show(in: window, takingFocus: responder?.isDescendant(of: peek.surface) == true)
+            return isShown
+        }
+
         /// Asks the engine to show the page. The engine focuses a page it
         /// shows; one that may not take focus hands it back to what held it.
         private func show(in window: NSWindow, takingFocus takesFocus: Bool) {

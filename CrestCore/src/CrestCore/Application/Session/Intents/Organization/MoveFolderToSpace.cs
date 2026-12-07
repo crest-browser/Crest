@@ -41,7 +41,7 @@ public sealed record MoveFolderToSpace(Guid WorkspaceId, Guid WindowId, Guid Spa
         var fallback = shown is { } active && moving.Contains(active)
             ? followUp.FallbackAfterDismissing(space.Id, active, space.Tabs.Select(tab => tab.Id).Where(id => !moving.Contains(id)).ToHashSet())
             : null;
-        var (next, moved) = edited.TransferFolderTo(receiving, FolderId, shown, fallback, turn.Ids, turn.Now);
+        var (next, moved, _) = edited.TransferFolderTo(receiving, FolderId, shown, fallback, turn.Ids, turn.Now);
         edited.PruneSplitMetadata();
         receiving.PruneSplitMetadata();
         followUp.ShowTab(space.Id, next);

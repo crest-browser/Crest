@@ -94,7 +94,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zsh
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: CrestCore/global.json
 
@@ -130,7 +130,7 @@ jobs:
           ref: ${{ inputs.source_sha || github.sha }}
           allow-unsafe-pr-checkout: ${{ github.event.pull_request.merged == true }}
 
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: CrestCore/global.json
 
@@ -185,7 +185,7 @@ jobs:
 
   # Pull requests and pushes to main build only the apps their files can
   # affect. Manual CI builds every app. Publication validates the desktop
-  # only when Windows ships, and builds the Mac product in its signing job.
+  # only when Windows ships, and builds the Mac product in its own job.
   changes:
     name: Changed areas
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -214,8 +214,8 @@ jobs:
       # A draft pull request waits until it is ready for review. A push to main
       # from a merged pull request was built on its branch, and the release
       # builds the merge commit again. The release's own validation skips them
-      # because its signing job builds the Mac product. A direct push to main
-      # has no other check, so it builds.
+      # because the release builds the Mac product in its own job. A direct
+      # push to main has no other check, so it builds.
       - name: Decide whether this run builds the Apple apps
         id: apple
         env:

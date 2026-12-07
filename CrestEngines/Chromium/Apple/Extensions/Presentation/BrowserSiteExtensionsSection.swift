@@ -1,10 +1,31 @@
 import SwiftUI
 
-/// The page's extension tiles in Site Controls: one row, so the root keeps
-/// its height. The last tile opens the Extensions page when more extensions
-/// act on the page than the row holds, and a Chrome Web Store page offers to
-/// install its extension there.
+/// The page's extension tiles in Site Controls: every extension that acts on
+/// the page, in rows that grow as more do, in the order the person left
+/// them. A tile dragged a few points lifts out of the grid and follows the
+/// pointer, the others making room where it would land, and letting it go
+/// keeps that order. A Chrome Web Store page adds a tile that installs its
+/// extension.
 struct BrowserSiteExtensionsSection: View {
+    // MARK: - Types
+
+    /// A tile the person is dragging: its extension, where the pointer holds
+    /// it, and the place it would land, in the grid's own space.
+    private struct Lift: Equatable {
+        let id: String
+        let grab: CGSize
+        var location: CGPoint
+        var index: Int
+    }
+
+    // MARK: - Static Variables
+
+    /// How far a pointer moves before a tile lifts, so a sloppy click still
+    /// runs it.
+    private static let liftDistance: CGFloat = 4
+
+    // MARK: - Variables
+
     let actions: [BrowserExtensionActionPresentation]
     let perform: (BrowserExtensionActionPresentation, BrowserExtensionPopupAnchor?) -> Void
     let togglePinned: (BrowserExtensionActionPresentation) -> Void
@@ -13,64 +34,189 @@ struct BrowserSiteExtensionsSection: View {
             Void = { _, _ in }
     /// Installs the extension a Chrome Web Store page shows, or nil elsewhere.
     var install: (() -> Void)?
-    let openPage: () -> Void
+    /// Keeps the extensions in the order given, first to last.
+    let arrange: ([String]) -> Void
+
+    @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lift: Lift?
+    @State private var gridSize = CGSize.zero
+    /// Set as a tile lands, so the click that let it go runs nothing.
+    @State private var suppressesActivation = false
+    /// Whether a drag is under way, which falls back when it ends or is cut
+    /// off; one cut off drops its tile where it came from.
+    @GestureState private var isDragging = false
+
+    private var columns: Int { BrowserSiteControlMetrics.extensionColumnCount }
 
     var body: some View {
-        let columns = BrowserSiteControlMetrics.extensionColumnCount
-        let extra = (install == nil ? 0 : 1)
-        let overflows = actions.count + extra > columns
-        let shown = Array(actions.prefix(overflows ? columns - 1 - extra : columns))
-        if actions.isEmpty && install == nil {
-            Label("No extension actions for this page", systemImage: "puzzlepiece.extension")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 2)
-                .frame(height: BrowserSiteControlMetrics.extensionActionHeight)
-        } else {
+        if !actions.isEmpty || install != nil {
+            let shown = shownActions
             LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: BrowserSiteControlMetrics.extensionGridSpacing),
-                    count: columns),
-                spacing: BrowserSiteControlMetrics.extensionGridSpacing
+                columns: Array(repeating: GridItem(.flexible(), spacing: metrics.tileSpacing), count: columns),
+                spacing: metrics.tileSpacing
             ) {
                 ForEach(shown) { action in
-                    BrowserSiteExtensionActionButton(
-                        action: action,
-                        perform: { perform(action, $0) },
-                        togglePinned: { togglePinned(action) },
-                        presentMenu: { presentMenu(action, $0) }
-                    )
+                    if action.id == lift?.id { gap } else { tile(action) }
                 }
                 if let install {
-                    tile("Install Extension…", systemImage: "plus.app", action: install)
-                        .accessibilityIdentifier("site-control-install-extension")
-                }
-                if overflows {
-                    tile("All Extensions", systemImage: "ellipsis", action: openPage)
-                        .overlay(alignment: .topTrailing) {
-                            Text(verbatim: "+\(actions.count - shown.count)")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.secondary)
-                                .padding(4)
-                        }
+                    installTile(install)
                 }
             }
+            .onGeometryChange(for: CGSize.self, of: \.size) { gridSize = $0 }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: Self.liftDistance, coordinateSpace: .local)
+                    .updating($isDragging) { _, isDragging, _ in isDragging = true }
+                    .onChanged { moved(start: $0.startLocation, location: $0.location) }
+                    .onEnded { _ in land() }
+            )
+            .onChange(of: isDragging) { _, isDragging in
+                // A drag that ended lands first; only one cut off still
+                // holds its tile a turn later, and only it goes back.
+                guard !isDragging, let id = lift?.id else { return }
+                Task { @MainActor in
+                    await Task.yield()
+                    if lift?.id == id { lift = nil }
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if let lift, let action = actions.first(where: { $0.id == lift.id }) {
+                    preview(action, lift: lift)
+                }
+            }
+            .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: shown.map(\.id))
         }
     }
 
-    private func tile(_ title: LocalizedStringResource, systemImage: String, action: @escaping () -> Void) -> some View
-    {
-        Button(action: action) {
-            Image(systemName: systemImage)
+    // MARK: - Actions - Order
+
+    /// The tiles as they show now: a lifted one out of its place and into
+    /// the one it would land in.
+    private var shownActions: [BrowserExtensionActionPresentation] {
+        guard let lift, let from = actions.firstIndex(where: { $0.id == lift.id }) else { return actions }
+        var shown = actions
+        let action = shown.remove(at: from)
+        shown.insert(action, at: min(lift.index, shown.count))
+        return shown
+    }
+
+    /// Lifts the tile under `start` once the pointer moves, then carries it
+    /// to `location`, its place following the tile's center.
+    private func moved(start: CGPoint, location: CGPoint) {
+        if var lifted = lift {
+            lifted.location = location
+            lifted.index = place(
+                at: CGPoint(x: location.x - lifted.grab.width, y: location.y - lifted.grab.height), clamped: true)
+            lift = lifted
+            return
+        }
+        guard actions.count > 1, gridSize.width > 0 else { return }
+        let index = place(at: start, clamped: false)
+        guard actions.indices.contains(index) else { return }
+        let center = center(of: index)
+        lift = Lift(
+            id: actions[index].id, grab: CGSize(width: start.x - center.x, height: start.y - center.y),
+            location: location, index: index)
+    }
+
+    /// Lets the lifted tile go where it shows, keeping the order when it
+    /// moved.
+    private func land() {
+        guard lift != nil else { return }
+        let order = shownActions.map(\.id)
+        lift = nil
+        suppressesActivation = true
+        Task { @MainActor in
+            await Task.yield()
+            suppressesActivation = false
+        }
+        if order != actions.map(\.id) { arrange(order) }
+    }
+
+    /// Moves a tile one place along, as VoiceOver's Move Left and Move Right
+    /// do.
+    private func move(_ action: BrowserExtensionActionPresentation, by offset: Int) {
+        var order = actions.map(\.id)
+        guard let from = order.firstIndex(of: action.id), order.indices.contains(from + offset) else { return }
+        order.swapAt(from, from + offset)
+        arrange(order)
+    }
+
+    // MARK: - Actions - Geometry
+
+    private var tileWidth: CGFloat {
+        max((gridSize.width - metrics.tileSpacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+    }
+
+    /// The place of the tile at `point`, counting along the rows; `clamped`
+    /// keeps it among the page's extensions.
+    private func place(at point: CGPoint, clamped: Bool) -> Int {
+        let column = min(max(Int(point.x / (tileWidth + metrics.tileSpacing)), 0), columns - 1)
+        let row = max(Int(point.y / (metrics.extensionTileHeight + metrics.tileSpacing)), 0)
+        let place = point.x < 0 || point.y < 0 ? -1 : row * columns + column
+        return clamped ? min(max(place, 0), actions.count - 1) : place
+    }
+
+    private func center(of place: Int) -> CGPoint {
+        CGPoint(
+            x: CGFloat(place % columns) * (tileWidth + metrics.tileSpacing) + tileWidth / 2,
+            y: CGFloat(place / columns) * (metrics.extensionTileHeight + metrics.tileSpacing)
+                + metrics.extensionTileHeight / 2)
+    }
+
+    // MARK: - Actions - Drawing
+
+    private func tile(_ action: BrowserExtensionActionPresentation) -> some View {
+        BrowserSiteExtensionActionButton(
+            action: action,
+            perform: { anchor in
+                guard lift == nil, !suppressesActivation else { return }
+                perform(action, anchor)
+            },
+            togglePinned: { togglePinned(action) },
+            presentMenu: { presentMenu(action, $0) },
+            move: { move(action, by: $0) }
+        )
+    }
+
+    /// The place a lifted tile would land in.
+    private var gap: some View {
+        RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
+            .fill(CrestColor.chromeSurface.opacity(0.5))
+            .frame(maxWidth: .infinity)
+            .frame(height: metrics.extensionTileHeight)
+            .accessibilityHidden(true)
+    }
+
+    /// A lifted tile, under the pointer where it holds it, over the grid.
+    private func preview(_ action: BrowserExtensionActionPresentation, lift: Lift) -> some View {
+        BrowserSiteExtensionActionLabel(action: action)
+            .frame(width: tileWidth)
+            .siteControlsCard()
+            .background(CrestColor.windowBackground, in: .rect(cornerRadius: metrics.cardRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
+                    .strokeBorder(CrestColor.subtleBorder, lineWidth: 1)
+            }
+            .crestElevation(.lifted)
+            .scaleEffect(1.05)
+            .position(x: lift.location.x - lift.grab.width, y: lift.location.y - lift.grab.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func installTile(_ install: @escaping () -> Void) -> some View {
+        Button(action: install) {
+            Image(systemName: "plus.app")
                 .font(.system(size: BrowserSiteControlMetrics.extensionGlyphSize - 3, weight: .medium))
                 .frame(maxWidth: .infinity)
-                .frame(height: BrowserSiteControlMetrics.extensionActionHeight)
+                .frame(height: metrics.extensionTileHeight)
                 .contentShape(.rect)
         }
-        .buttonStyle(
-            CrestChromeButtonStyle(controlSize: nil, cornerRadius: CrestRadius.compact, showsRestingFill: true)
-        )
-        .accessibilityLabel(Text(title))
-        .help(Text(title))
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.cardRadius))
+        .siteControlsCard()
+        .accessibilityLabel(Text("Install Extension…"))
+        .accessibilityIdentifier("site-control-install-extension")
+        .help(Text("Install Extension…"))
     }
 }

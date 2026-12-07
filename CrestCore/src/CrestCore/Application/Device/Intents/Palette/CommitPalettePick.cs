@@ -68,17 +68,33 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var app = context.App;
         var workspaceId = context.Workspace.WorkspaceId;
         if (Origin.Surface.FollowsWindow && app.Pages.PalettePage(Origin, workspaceId) is { } page) {
-            var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
-            Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
-                AddressResolution.Held(target.Address, internalPages)
-                ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
-            app.PublishEngines(context.Changes.Publish);
+            LoadInPage(page, target, context);
             return;
         }
-        if (app.Pages.PageShowing(workspaceId, Origin.WindowId, tabId) is not null)
-            throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
-        new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { ReplacesUnhostedPage = true }.Commit(app, context.Changes);
+        if (app.Pages.PageShowing(workspaceId, Origin.WindowId, tabId) is { } shown) {
+            // A window may keep a page behind a Start Page, as iOS always does and the Mac does once it presents
+            // the Start Page's card, as after closing a tab; its field loads there. The tab takes the address at
+            // once, as a Start Page without a page does, so the window shows the page loading instead of keeping
+            // the Start Page up until the engine reports where the load landed.
+            if (!Origin.Surface.RequiresStartPage || shown.WindowId != Origin.WindowId || shown.SpaceId != Origin.SpaceId)
+                throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
+            new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { HoldsAddress = true }.Commit(app, context.Changes);
+            LoadInPage(shown, target, context);
+            return;
+        }
+        new NavigateTab(workspaceId, Origin.SpaceId, tabId, target.Address) { ReplacesUnhostedPage = true, HoldsAddress = true }
+            .Commit(app, context.Changes);
         ArmFallback(target, context, tabId);
+    }
+
+    /// Loads the address in a page that already shows the origin's tab.
+    private void LoadInPage(Page page, PaletteAddressTarget target, PaletteCommitContext context) {
+        var app = context.App;
+        var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
+        Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
+            AddressResolution.Held(target.Address, internalPages)
+            ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
+        app.PublishEngines(context.Changes.Publish);
     }
 
     /// Uses the session's foreground path, which can reuse a Start Page.

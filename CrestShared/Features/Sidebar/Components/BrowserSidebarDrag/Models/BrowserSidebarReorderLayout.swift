@@ -4,12 +4,15 @@ import Foundation
 /// A temporary layout for one lift. The session remains unchanged until drop.
 /// Removing the source interval and inserting one destination interval moves
 /// every following section, including headers and nested folder boundaries.
+/// Each moves only what shares its column: the source's column closes where
+/// the lift left it, and the gap opens in the column of the Space it is
+/// aimed at, which may be another Space's laid out beside it.
 struct BrowserSidebarReorderLayout: Equatable {
     struct Gap: Equatable {
         enum Anchor: Equatable {
             case before(BrowserSidebarReorderItemID)
             case after(BrowserSidebarReorderItemID)
-            case emptySection(BrowserSidebarReorderSection)
+            case emptySection(BrowserSidebarReorderSection, BrowserSpaceRuntimeAssignment)
         }
 
         let section: BrowserSidebarReorderSection
@@ -24,8 +27,10 @@ struct BrowserSidebarReorderLayout: Equatable {
     var hiddenIDs: Set<BrowserSidebarReorderItemID> = []
     var gap: Gap?
     var sourceIsGrid = false
-    var gridFrame: CGRect?
-    var gridHeightDelta: CGFloat = 0
+    /// The pinned grids the lift resizes, each moving what lies below it in
+    /// its column: the source's, which a lifted pin leaves, and the one a pin
+    /// is aimed into.
+    var grids: [Grid] = []
     var removedFrames: [CGRect] = []
     var batchHeight: CGFloat?
 
@@ -36,7 +41,9 @@ struct BrowserSidebarReorderLayout: Equatable {
 
     var gapFrame: CGRect? {
         gap.map {
-            CGRect(x: $0.frame.minX, y: removingSource(at: $0.frame.minY), width: $0.frame.width, height: gapHeight)
+            CGRect(
+                x: $0.frame.minX, y: resting($0.frame.minY, inColumnOf: $0.frame), width: $0.frame.width,
+                height: gapHeight)
         }
     }
 
@@ -48,12 +55,12 @@ struct BrowserSidebarReorderLayout: Equatable {
         gap?.anchor == .after(id) ? gapHeight : 0
     }
 
-    func emptySpace(for section: BrowserSidebarReorderSection) -> CGFloat {
-        gap?.anchor == .emptySection(section) ? gapHeight : 0
+    func emptySpace(for section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment) -> CGFloat {
+        gap?.anchor == .emptySection(section, space) ? gapHeight : 0
     }
 
     func frame(for row: BrowserSidebarReorderRow) -> CGRect? {
-        guard isActive, !row.usesGridOrdering, sharesColumn(row.frame) else { return row.frame }
+        guard isActive, !row.usesGridOrdering else { return row.frame }
         guard !hiddenIDs.contains(row.id) else { return nil }
         let containsGap = row.id.folderID.map { gap?.containingFolders.contains($0) == true } ?? false
         return project(row.frame, containsGap: containsGap)
@@ -67,8 +74,7 @@ struct BrowserSidebarReorderLayout: Equatable {
     /// `frame` as the lift moves what shares its column: the source removed
     /// and the gap opened, with the gap inside it when it `containsGap`.
     func projected(_ frame: CGRect, containsGap: Bool) -> CGRect {
-        guard sharesColumn(frame) else { return frame }
-        return project(frame, containsGap: containsGap)
+        project(frame, containsGap: containsGap)
     }
 
     /// Whether the run `section`, measured at `frame`, holds the open gap:
@@ -79,27 +85,43 @@ struct BrowserSidebarReorderLayout: Equatable {
             || (gap.map { frame.minY < $0.frame.minY && frame.maxY >= $0.frame.minY } ?? false)
     }
 
-    private func sharesColumn(_ frame: CGRect) -> Bool {
-        frame.maxX > sourceFrame.minX && frame.minX < sourceFrame.maxX
+    private static func sharesColumn(_ frame: CGRect, with other: CGRect) -> Bool {
+        frame.maxX > other.minX && frame.minX < other.maxX
     }
 
-    private func removingSource(at y: CGFloat) -> CGFloat {
-        let intervals = removedFrames.isEmpty ? (sourceIsGrid ? [] : [sourceFrame]) : removedFrames
-        let sourceRemoval = intervals.reduce(CGFloat.zero) { $0 + min($1.height, max(0, y - $1.minY)) }
-        let gridShift = gridFrame.map { y >= $0.maxY - 0.5 ? gridHeightDelta : 0 } ?? 0
-        return y - sourceRemoval + gridShift
+    /// Where `y`, in the column of `frame`, rests once the source leaves its
+    /// column and each grid in that column takes its new height.
+    private func resting(_ y: CGFloat, inColumnOf frame: CGRect) -> CGFloat {
+        var result = y
+        if Self.sharesColumn(frame, with: sourceFrame) {
+            let intervals = removedFrames.isEmpty ? (sourceIsGrid ? [] : [sourceFrame]) : removedFrames
+            result -= intervals.reduce(CGFloat.zero) { $0 + min($1.height, max(0, y - $1.minY)) }
+        }
+        for grid in grids where Self.sharesColumn(frame, with: grid.frame) && y >= grid.frame.maxY - 0.5 {
+            result += grid.heightDelta
+        }
+        return result
     }
 
     private func project(_ frame: CGRect, containsGap: Bool) -> CGRect {
+        let top = resting(frame.minY, inColumnOf: frame)
         var result = CGRect(
-            x: frame.minX, y: removingSource(at: frame.minY), width: frame.width,
-            height: max(0, removingSource(at: frame.maxY) - removingSource(at: frame.minY)))
-        guard let gapFrame else { return result }
+            x: frame.minX, y: top, width: frame.width,
+            height: max(0, resting(frame.maxY, inColumnOf: frame) - top))
+        guard let gap, let gapFrame, Self.sharesColumn(frame, with: gap.frame) else { return result }
         if containsGap {
             result.size.height += gapHeight
         } else if result.minY >= gapFrame.minY - 0.5 {
             result.origin.y += gapHeight
         }
         return result
+    }
+}
+
+extension BrowserSidebarReorderLayout {
+    /// A pinned grid at `frame` whose lift changes its height by `heightDelta`.
+    struct Grid: Equatable {
+        let frame: CGRect
+        let heightDelta: CGFloat
     }
 }

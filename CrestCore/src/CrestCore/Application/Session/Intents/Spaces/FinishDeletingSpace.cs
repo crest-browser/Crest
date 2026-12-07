@@ -18,6 +18,9 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         workspace.RequireOwnedSpaces();
         var (space, pending) = workspace.Deleting(turn.Basis, SpaceId);
         if (pending is null || pending.Id != OperationId) throw new Rejected(new WrongDeletionOperation(space.Id));
+        // The predecessor must finish handing over before this link can leave the chain.
+        if (turn.Basis.PendingHandoverDestinations().Contains(space.Id))
+            throw new Rejected(new SpaceDataNotErased(space.Id));
         SessionState.RequireRemovable(turn.Basis.Spaces.Count);
         var index = turn.Basis.Spaces.ToList().IndexOf(space);
         var remaining = turn.Basis.SpaceDeletions.Where(deletion => deletion != pending).Select(deletion => deletion.SpaceId).ToHashSet();
@@ -43,10 +46,11 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
     /// except the site choices a primary kept for the group it handed over,
     /// which its successor keeps, and the profiles it erased keep no zoom.
     internal override void Commit(CrestApp app, ChangeFeed changes) {
-        var deletion = app.Device.Workspace(WorkspaceId).Current.PendingDeletion(SpaceId);
+        var workspace = app.Device.Workspace(WorkspaceId);
+        var deletion = workspace.Current.PendingDeletion(SpaceId);
         if (deletion is not null && deletion.Erasing.Any(profile => !app.DataDeletions.Erased(profile)))
             throw new Rejected(new SpaceDataNotErased(SpaceId));
-        base.Commit(app, changes);
+        workspace.Handle(this, app.Clock.Now, app.Ids, app.Pages, app.VaultCleanup(workspace, SpaceId));
         if (deletion?.SuccessorId is { } successor) app.Device.HandOverSitePermissions(SpaceId, successor, changes);
         app.Device.ForgetSitePermissions(SpaceId, changes);
         app.Device.ForgetLinks(SpaceId, changes);

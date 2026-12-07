@@ -72,10 +72,18 @@ class CoreLibrary {
   CoreReply Dispatch(uint64_t app, const std::vector<uint8_t>& intent);
   // Discards a removed transient frame's workspace, even without its UI.
   CoreReply FrameRemoved(uint64_t app, const std::string& window);
+  // The core's saved launch inventory. No answer means placement is left alone.
+  std::optional<std::vector<engine::Guid>> SavedWindowsForLaunch(uint64_t app);
+  // The file the download `download` finished in, as the core recorded it:
+  // a path or a file address. Empty while the core holds no finished, saved
+  // download of that identity, or exports no answer.
+  std::string DownloadFile(uint64_t app, const std::string& download);
   CoreReply HandoffPage(uint64_t app, const std::string& page, const std::string& source,
                         const std::string& destination, bool commit);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
   bool EnableFilterDownloads(uint64_t app, bool protects_scriptlets);
+  bool HasLoginVaultRegistration() const { return register_login_vault_ != nullptr; }
+  bool RegisterLoginVault(uint64_t app, const base::FilePath& profile);
   CoreReply DueFilterDownloads(uint64_t app);
   CoreReply FinishFilterDownload(uint64_t app, const engine::Bytes& result);
   // The core's embedded source, with debug hooks off. Native callers install
@@ -188,6 +196,8 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
   crest_status_t (CREST_CALL* frame_removed_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* saved_windows_for_launch_)(uint64_t, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* download_file_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* handoff_page_)(uint64_t, const char*, const char*, const char*,
                                            int32_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* enable_filter_downloads_)(uint64_t, int32_t) = nullptr;
@@ -198,6 +208,7 @@ class CoreLibrary {
       uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
   decltype(login_open_) login_open_with_cards_ = nullptr;
   decltype(login_open_) login_open_with_http_auth_ = nullptr;
+  crest_status_t(CREST_CALL* register_login_vault_)(uint64_t, const uint8_t*, size_t) = nullptr;
   crest_status_t(CREST_CALL* login_choose_with_cards_)(
       uint64_t, const uint8_t*, size_t, const uint8_t*, void*, LoginFillSink,
       AddressFillSink, int32_t) = nullptr;

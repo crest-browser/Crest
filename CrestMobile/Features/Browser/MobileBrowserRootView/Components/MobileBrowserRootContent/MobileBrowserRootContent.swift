@@ -240,6 +240,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         transientBrowsing: transientBrowsing,
                         didPromoteTransientPage: model.activateSelectedTab,
                         showHistory: presentHistoryFromCommand,
+                        showDownloads: { presentListSheet(.downloads) },
                         paletteMode: $commandPaletteMode,
                         openLocation: openLocation
                     )
@@ -337,24 +338,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     navigation.adaptToFoldedSplit(splits)
                 }
                 .overlay {
-                    MobileRegularUtilityFanLayer(
-                        layout: layout,
-                        layoutDirection: layoutDirection,
+                    MobileRegularDownloadFeedbackLayer(
                         triggerFrameInGlobal: navigation.utilityPresentation
                             .triggerFrameInGlobal,
                         sidebarIsPresented:
                             navigation.regularSidebarIsPresented,
-                        isExpanded: navigation.utilityPresentation
-                            .isSwitcherExpanded,
-                        selectedSurface: navigation.utilityPresentation.surface,
-                        badgeColor: browser.shownSpace?.settings.look.primaryColor.color
-                            ?? CrestBrandTheme.accent,
-                        downloads: model.selectedUtilityDownloads,
-                        newDownloadCount: model.newUtilityDownloads.count,
                         downloadCenter: pages.downloadCenter,
                         profileID: browser.shownSpace?.profileID,
-                        spaceID: browser.shownSpace?.id,
-                        select: navigation.utilityPresentation.present
+                        spaceID: browser.shownSpace?.id
                     )
                 }
                 .overlay {

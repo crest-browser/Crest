@@ -18,10 +18,11 @@ struct BrowserSidebarSpacePage: View {
     private let utilityPresentation: BrowserUtilityPresentationState
     private let utilityActions: BrowserUtilityListActions
     private let utilitySearchText: Binding<String>
-    private let utilityFilter: Binding<BrowserUtilityListFilter>
+    private let utilityFilter: Binding<UtilityFilter>
     private let downloadCenter: BrowserDownloadCenter
     private let dismissUtilityOnBlankSpace: () -> Void
     private let confirmClearHistory: (SpaceModel) -> Void
+    private let reorder: BrowserSidebarReorderState
 
     init(
         space: SpaceModel,
@@ -49,6 +50,7 @@ struct BrowserSidebarSpacePage: View {
         downloadCenter = context.pageAccess.downloadCenter
         dismissUtilityOnBlankSpace = context.dismissUtilityOnBlankSpace
         confirmClearHistory = context.confirmClearHistory
+        reorder = context.sidebarInteraction.sidebarReorderState
     }
 
     @ViewBuilder
@@ -66,6 +68,13 @@ struct BrowserSidebarSpacePage: View {
             !spaceAccess.isLocked(space)
         else { return false }
         return utilityPresentation.consumeSearchFocusRequest(request, for: surface)
+    }
+
+    /// Opens a Library page, its tab in the Space the window shows beside the
+    /// Library, which stays open, or the Space manager over the window.
+    private func openLibraryPage(_ page: BrowserLibraryPage) {
+        guard page.open(in: browser) else { return }
+        pages.select()
     }
 
     private func content(for space: SpaceModel) -> some View {
@@ -90,15 +99,16 @@ struct BrowserSidebarSpacePage: View {
             utilitySurface: utilityPresentation.surface,
             utilitySearchText: utilitySearchText,
             utilityFilter: utilityFilter,
-            utilityDownloads: downloadCenter.items(
-                for: space.profileID
-            ),
+            downloadCenter: downloadCenter,
             utilityActions: utilityActions,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
             clearHistory: { confirmClear(pageSpace) },
+            chooseUtilitySurface: utilityPresentation.present,
+            openLibraryPage: openLibraryPage,
             utilitySearchFocusRequest: utilityPresentation.searchFocusRequest,
             consumeUtilitySearchFocusRequest: consumeSearchFocusRequest
         )
+        .modifier(BrowserSidebarReorderColumnModifier(space: assignment, state: reorder))
         .environment(\.sidebarSpacePresentation, SidebarSpacePresentation(space: space, isUnlocked: !isLocked))
         .environment(\.sidebarSpaceIsSelected, isSelected)
         // Blur and redaction are drawing effects; rows still run their tasks.
@@ -109,12 +119,7 @@ struct BrowserSidebarSpacePage: View {
             if locked, isSelected { browser.tabMultiSelection.clear() }
         }
         .modifier(SpaceColorScheme(branding: space.settings.look))
-        .blur(
-            radius: isLocked
-                ? BrowserSidebarMetrics.lockedSpaceBlurRadius
-                : 0
-        )
-        .redacted(reason: isLocked ? .placeholder : [])
+        .modifier(BrowserSidebarLockedSpaceEffect(isLocked: isLocked))
         .allowsHitTesting(isSelected && !isLocked)
         // Retained offscreen pages must not participate when AppKit rebuilds
         // keyboard navigation for a newly focused Start Page command field.
@@ -125,4 +130,21 @@ struct BrowserSidebarSpacePage: View {
         .accessibilityLabel("\(space.settings.name) Space")
     }
 
+}
+
+/// Applies blur and redaction only while a Space is locked so unlocked
+/// sidebars scroll without an always-on filter wrapper over their scroll view.
+private struct BrowserSidebarLockedSpaceEffect: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content
+                .blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+                .redacted(reason: .placeholder)
+        } else {
+            content
+        }
+    }
 }

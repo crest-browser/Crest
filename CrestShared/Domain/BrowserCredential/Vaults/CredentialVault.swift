@@ -58,15 +58,28 @@ extension CredentialVault {
 
     // MARK: - Actions - Moving
 
-    /// Saves every credential the Space `source` keeps into the Space
-    /// `destination`'s, each with its identity, leaving the source's in place.
-    /// Copying again after an interruption skips the credentials already
-    /// copied, so it never replaces an edit made to a copy since.
-    func copyAll(from source: UUID, to destination: UUID) async throws {
+    /// Moves every credential the Space `source` keeps into the Space
+    /// `destination`'s, each with its identity, notes and code. Each is
+    /// written there before it leaves here, so a stop partway leaves a copy,
+    /// never a loss. Moving again after an interruption keeps a copy already
+    /// made as it is now, edits included, but gives one that has no notes or
+    /// code the ones its original keeps, as for a login an earlier build
+    /// copied without them. A moved login is gone from `source`, so nothing
+    /// cleared or deleted from its copy since comes back.
+    func moveAll(from source: UUID, to destination: UUID) async throws {
         let copied = Set(try await descriptors(in: destination).map(\.id))
-        for descriptor in try await descriptors(in: source) where !copied.contains(descriptor.id) {
+        for descriptor in try await descriptors(in: source) {
             guard let credential = try await credential(id: descriptor.id, in: source) else { continue }
-            try await save(credential.moved(to: destination), in: destination)
+            let copy = credential.moved(to: destination)
+            if !copied.contains(descriptor.id) {
+                try await save(copy, in: destination)
+            }
+            if let extras = try await extras(id: descriptor.id, in: source),
+                try await self.extras(id: descriptor.id, in: destination) == nil
+            {
+                try await saveExtras(extras, for: copy.descriptor, in: destination)
+            }
+            try await delete(id: descriptor.id, in: source)
         }
     }
 }

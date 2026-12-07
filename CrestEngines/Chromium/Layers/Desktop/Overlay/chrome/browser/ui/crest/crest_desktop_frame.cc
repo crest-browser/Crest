@@ -45,9 +45,15 @@
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/uuid.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_version.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/install_static/install_util.h"
+#include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "ui/base/win/shell.h"
 #include "ui/native_theme/os_settings_provider.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
@@ -58,6 +64,14 @@
 namespace crest {
 
 namespace {
+
+#if BUILDFLAG(IS_WIN)
+constexpr std::string_view kPlacementPrefix = "crest-";
+
+std::string PlacementKey(std::string_view window) {
+  return std::string(kPlacementPrefix) + std::string(window);
+}
+#endif
 
 // The window a first launch opens, which fits a laptop's work area.
 constexpr gfx::Size kInitialSize(1280, 820);
@@ -196,9 +210,26 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   }
 
   void SetFullscreen(bool fullscreen, int64_t target_display_id) override {
+    if (fullscreen && !IsFullscreen()) save_placement_.Run();
     auto weak = GetWeakPtr();
     DesktopWindowTreeHostWin::SetFullscreen(fullscreen, target_display_id);
     if (weak) RefreshMaterial();
+  }
+
+  void SetPlacementSaver(base::RepeatingClosure save) { save_placement_ = std::move(save); }
+
+  void MaximizeForPlacement() {
+    const HWND hwnd = GetHWND();
+    const HWND active = ::GetActiveWindow();
+    const HWND above = ::GetWindow(hwnd, GW_HWNDPREV);
+    Maximize();
+    // Win32 maximization can activate and raise the window. Restore the
+    // thread's previously active window and keep this one's stacking position.
+    if (active != hwnd && ::GetActiveWindow() == hwnd) ::SetActiveWindow(active);
+    if (active != hwnd && above && above != ::GetWindow(hwnd, GW_HWNDPREV) &&
+        !(::GetWindowLong(above, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+      ::SetWindowPos(hwnd, above, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    }
   }
 
   void SetBackgroundColor(SkColor color) override {
@@ -215,14 +246,15 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
 
   bool GetClientAreaInsets(gfx::Insets* insets, int frame_thickness) const override {
     if (!ShouldUseNativeFrame()) return false;
-    if (GetWidget()->IsFullscreen()) {
+    // Win32 can recalculate the frame while closing, after Widget has detached.
+    if (IsFullscreen()) {
       *insets = gfx::Insets();
       return true;
     }
     // A maximized window extends past the screen by the frame's thickness on
     // every side; any other keeps no non-client area along its top, where
     // Windows would otherwise draw its own title bar.
-    const int top = GetWidget()->IsMaximized() ? frame_thickness : 0;
+    const int top = IsMaximized() ? frame_thickness : 0;
     *insets = gfx::Insets::TLBR(top, frame_thickness, frame_thickness, frame_thickness);
     return true;
   }
@@ -233,6 +265,8 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   }
 
  private:
+  base::RepeatingClosure save_placement_;
+
   void OnMaterialSettingsChanged(bool force_notify) { RefreshMaterial(); }
 
   void ApplyMaterialTone() {
@@ -439,7 +473,9 @@ DesktopFrame::DesktopFrame(std::string window,
 #if BUILDFLAG(IS_WIN)
   auto* native_widget = new views::DesktopNativeWidgetAura(widget_.get());
   params.native_widget = native_widget;
-  params.desktop_window_tree_host = new DesktopTreeHost(widget_.get(), native_widget);
+  auto* tree_host = new DesktopTreeHost(widget_.get(), native_widget);
+  tree_host->SetPlacementSaver(base::BindRepeating(&DesktopFrame::SaveBrowserPlacement, weak_factory_.GetWeakPtr()));
+  params.desktop_window_tree_host = tree_host;
 #endif
   widget_->Init(std::move(params));
   InterceptClose();
@@ -633,6 +669,84 @@ void DesktopFrame::Adopt(std::string window) {
   launches_ = false;
 }
 
+void DesktopFrame::PruneBrowserPlacements(Profile* profile,
+                                          const std::vector<std::string>& windows) {
+#if BUILDFLAG(IS_WIN)
+  auto* prefs = profile->GetPrefs();
+  std::vector<std::string> obsolete;
+  for (auto [key, value] : prefs->GetDict(prefs::kAppWindowPlacement)) {
+    if (!key.starts_with(kPlacementPrefix)) continue;
+    const auto window = base::Uuid::ParseCaseInsensitive(key.substr(kPlacementPrefix.size()));
+    if (!window.is_valid()) continue;
+    const std::string id = base::ToUpperASCII(window.AsLowercaseString());
+    if (key == PlacementKey(id) && std::ranges::find(windows, id) == windows.end()) {
+      obsolete.push_back(key);
+    }
+  }
+  if (obsolete.empty()) return;
+  ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+  for (const auto& key : obsolete) placements->Remove(key);
+#endif
+}
+
+void DesktopFrame::RestoreBrowserPlacement() {
+#if BUILDFLAG(IS_WIN)
+  if (kind_ != WindowKind::kBrowser || launches_ || defers_browser_ || finishing_ ||
+      std::exchange(keeps_placement_, true)) return;
+  const auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
+  const auto* saved = prefs->GetDict(prefs::kAppWindowPlacement).FindDict(PlacementKey(window_));
+  if (!saved) return;
+
+  const auto x = saved->FindInt("x");
+  const auto y = saved->FindInt("y");
+  const auto width = saved->FindInt("width");
+  const auto height = saved->FindInt("height");
+  const std::string* display_id = saved->FindString("display");
+  int64_t id;
+  if (!x || !y || !width || !height || *width <= 0 || *height <= 0 ||
+      !display_id || !base::StringToInt64(*display_id, &id)) return;
+
+  auto* screen = display::Screen::Get();
+  display::Display display;
+  if (!screen->GetDisplayWithDisplayId(id, &display)) display = screen->GetPrimaryDisplay();
+  const gfx::Rect work_area = display.work_area();
+  if (work_area.IsEmpty()) return;
+  // Keep logical size and work-area-relative position after a DPI, monitor
+  // arrangement or taskbar change. Fit the whole window on a usable display.
+  const gfx::Size minimum = MinimumSizeFor(kind_);
+  const int fitted_width = std::min(std::max(*width, minimum.width()), work_area.width());
+  const int fitted_height = std::min(std::max(*height, minimum.height()), work_area.height());
+  widget_->SetBounds(gfx::Rect(work_area.x() + std::clamp(*x, 0, work_area.width() - fitted_width),
+                              work_area.y() + std::clamp(*y, 0, work_area.height() - fitted_height),
+                              fitted_width, fitted_height));
+  if (saved->FindBool("maximized").value_or(false)) {
+    auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+    native->MaximizeForPlacement();
+  }
+#endif
+}
+
+void DesktopFrame::SaveBrowserPlacement() {
+#if BUILDFLAG(IS_WIN)
+  if (!keeps_placement_ || widget_->IsFullscreen()) return;
+  const gfx::Rect bounds = widget_->GetRestoredBounds();
+  if (bounds.IsEmpty()) return;
+  const auto display = display::Screen::Get()->GetDisplayNearestWindow(widget_->GetNativeWindow());
+  const gfx::Rect work_area = display.work_area();
+  const bool maximized = widget_->IsMinimized() ? was_maximized_ : widget_->IsMaximized();
+  auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
+  ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+  placements->Set(PlacementKey(window_),
+                  base::DictValue()
+                      .Set("display", base::NumberToString(display.id()))
+                      .Set("x", bounds.x() - work_area.x())
+                      .Set("y", bounds.y() - work_area.y())
+                      .Set("width", bounds.width())
+                      .Set("height", bounds.height())
+                      .Set("maximized", maximized));
+#endif
+}
+
 void DesktopFrame::SetMaximizeButtonBounds(gfx::Rect bounds) {
   if (client_view_) client_view_->SetMaximizeButtonBounds(bounds);
 }
@@ -687,6 +801,19 @@ void DesktopFrame::CancelClose() {
 
 void DesktopFrame::Finish() {
   if (finishing_) return;
+#if BUILDFLAG(IS_WIN)
+  if (keeps_placement_) {
+    // A completed close may have discarded this window. On timeout or
+    // shutdown, the core's record can still keep it for the next launch.
+    if (DesktopHost::Get().RetainsBrowserPlacement(window_)) {
+      SaveBrowserPlacement();
+    } else {
+      auto* prefs = Profile::FromBrowserContext(interface_contents()->GetBrowserContext())->GetPrefs();
+      ScopedDictPrefUpdate placements(prefs, prefs::kAppWindowPlacement);
+      placements->Remove(PlacementKey(window_));
+    }
+  }
+#endif
   finishing_ = true;
   close_timeout_.Stop();
   widget_->Hide();
@@ -745,6 +872,11 @@ void DesktopFrame::OnWidgetActivationChanged(views::Widget* widget, bool active)
 
 void DesktopFrame::OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& new_bounds) {
   ReportState();
+}
+
+void DesktopFrame::OnWidgetShowStateChanged(views::Widget* widget) {
+  // Minimizing keeps the underlying normal or maximized presentation.
+  if (!widget->IsMinimized() && !widget->IsFullscreen()) was_maximized_ = widget->IsMaximized();
 }
 
 bool DesktopFrame::AcceleratorPressed(const ui::Accelerator& accelerator) {

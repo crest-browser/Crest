@@ -8,6 +8,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <memory>
@@ -49,6 +50,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/crest/crest_desktop_default_browser.h"
+#include "chrome/browser/ui/crest/crest_desktop_file_drag.h"
+#include "chrome/browser/ui/crest/crest_desktop_file_picture.h"
 #include "chrome/browser/ui/crest/crest_desktop_updates.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
@@ -92,14 +95,23 @@
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/menu_label_accelerator_util.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
+#include "ui/base/layout.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_conversions.h"
+#include "ui/gfx/geometry/size_f.h"
+#include "ui/gfx/geometry/vector2d_conversions.h"
+#include "ui/gfx/geometry/vector2d_f.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
@@ -138,6 +150,10 @@ constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
       })");
 
 constexpr int64_t kMaximumFetchBytes = 64 * 1024;
+
+// The longest side, in pixels, the interface may ask a file's picture to fit:
+// a Library tile's, 240 by 168 points, at four times the screen's density.
+constexpr int kMaximumPicturePixels = 1024;
 
 // Reads one of the interface's files. A path that leaves the interface's
 // folder answers nothing.
@@ -728,6 +744,19 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
   }
   if (op == "readClipboardText") {
     ReadClipboardText(arguments[0].Clone());
+    return;
+  }
+  if (op == "downloadPicture") {
+    DrawDownloadPicture(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3),
+                        StringAt(arguments, 4), StringAt(arguments, 5));
+    return;
+  }
+  if (op == "dragDownloadFile") {
+    DragDownloadFile(arguments[0].Clone(), arguments);
+    return;
+  }
+  if (op == "downloadFilesPresent") {
+    DownloadFilesPresent(arguments[0].Clone(), arguments);
     return;
   }
   static constexpr std::pair<std::string_view, ReaderModeAction> kReaderActions[] = {
@@ -1428,6 +1457,178 @@ void DesktopBridge::ChooseFolder(base::Value id, const std::string& title, const
                        weak_factory_.GetWeakPtr(), std::move(id)));
 }
 
+void DesktopBridge::DrawDownloadPicture(base::Value id,
+                                        const std::string& download,
+                                        const std::string& width,
+                                        const std::string& height,
+                                        const std::string& scale) {
+  double points_width = 0;
+  double points_height = 0;
+  double factor = 0;
+  if (!base::Uuid::ParseCaseInsensitive(download).is_valid() || !base::StringToDouble(width, &points_width) ||
+      !base::StringToDouble(height, &points_height) || !base::StringToDouble(scale, &factor) ||
+      !std::isfinite(points_width * factor) || !std::isfinite(points_height * factor) || points_width <= 0 ||
+      points_height <= 0 || factor <= 0) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  // Only a download the core recorded as finished and saved has a file to
+  // draw, and only where it says the file is: never a path the interface
+  // names.
+  const base::FilePath file = DownloadPath(DesktopHost::Get().DownloadFile(download));
+  if (file.empty()) {
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  const gfx::Size pixels = gfx::ToCeiledSize(gfx::SizeF(
+      std::min(points_width * factor, static_cast<double>(kMaximumPicturePixels)),
+      std::min(points_height * factor, static_cast<double>(kMaximumPicturePixels))));
+  DrawFilePicture(file, pixels,
+                  base::BindOnce(
+                      [](base::WeakPtr<DesktopBridge> bridge, base::Value id, std::optional<FilePicture> picture) {
+                        if (!bridge) return;
+                        if (!picture) {
+                          bridge->Reply(id, {CREST_EMPTY, {}});
+                          return;
+                        }
+                        base::DictValue answer;
+                        answer.Set("png", base::Base64Encode(picture->png));
+                        answer.Set("showsContents", picture->shows_contents);
+                        bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+                      },
+                      weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
+void DesktopBridge::DragDownloadFile(base::Value id, const base::ListValue& arguments) {
+  const std::string download = StringAt(arguments, 2);
+  // The place's x, y, width and height, then the press's x and y.
+  std::array<double, 6> values{};
+  for (size_t index = 0; index < values.size(); ++index) {
+    if (!base::StringToDouble(StringAt(arguments, index + 3), &values[index]) || !std::isfinite(values[index])) {
+      Reply(id, {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+  }
+  const gfx::RectF place(values[0], values[1], values[2], values[3]);
+  if (!base::Uuid::ParseCaseInsensitive(download).is_valid() || place.IsEmpty()) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  DesktopFrame* frame = DesktopHost::Get().FrameFor(Window());
+  views::Widget* widget = frame && frame->web_view() ? frame->web_view()->GetWidget() : nullptr;
+  // Only a download the core recorded as finished and saved has a file to
+  // carry, and only where it says the file is: never a path the interface
+  // names.
+  const base::FilePath file = DownloadPath(DesktopHost::Get().DownloadFile(download));
+  if (!widget || carries_file_ || file.empty()) {
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  // The picture is drawn at the window's density, as the interface's own is,
+  // and no larger than a tile's at four times it.
+  const float scale = std::min(ui::GetScaleFactorForNativeView(widget->GetNativeView()),
+                               kMaximumPicturePixels / std::max(place.width(), place.height()));
+  const gfx::Size room = gfx::ToCeiledSize(gfx::ScaleSize(place.size(), scale));
+  // Held where the press caught it, which lies on the picture.
+  const gfx::Vector2dF grip(std::clamp(static_cast<float>(values[4]) - place.x(), 0.0f, place.width()),
+                            std::clamp(static_cast<float>(values[5]) - place.y(), 0.0f, place.height()));
+  carries_file_ = true;
+  DrawFilePicture(
+      file, room,
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::FilePath file, gfx::Size room,
+             gfx::Vector2dF grip, float scale, std::optional<FilePicture> picture) {
+            if (!bridge) return;
+            if (!picture) {
+              bridge->carries_file_ = false;
+              bridge->Reply(id, {CREST_EMPTY, {}});
+              return;
+            }
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_BLOCKING},
+                base::BindOnce([](std::vector<uint8_t> png, gfx::Size room) { return PictureInRoom(png, room); },
+                               std::move(picture->png), room),
+                base::BindOnce(&DesktopBridge::CarryDownloadFile, bridge, std::move(id), std::move(file), grip,
+                               scale));
+          },
+          weak_factory_.GetWeakPtr(), std::move(id), file, room, grip, scale));
+}
+
+void DesktopBridge::CarryDownloadFile(base::Value id,
+                                      base::FilePath file,
+                                      gfx::Vector2dF grip,
+                                      float scale,
+                                      SkBitmap picture) {
+  DesktopFrame* frame = DesktopHost::Get().FrameFor(Window());
+  content::WebContents* contents = frame && frame->web_view() ? frame->web_view()->web_contents() : nullptr;
+  if (!contents || picture.drawsNothing()) {
+    carries_file_ = false;
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  // The window, and this bridge with it, can close while the system's drag
+  // loop runs.
+  const base::WeakPtr<DesktopBridge> bridge = weak_factory_.GetWeakPtr();
+  const std::optional<FileDrop> drop = CarryFile(contents->GetContentNativeView(), file,
+                                                 gfx::ImageSkia::CreateFromBitmap(picture, scale),
+                                                 gfx::ToRoundedVector2d(grip));
+  if (!bridge) return;
+  carries_file_ = false;
+  frame = DesktopHost::Get().FrameFor(Window());
+  if (!drop || !frame || !frame->web_view()) {
+    Reply(id, {CREST_EMPTY, {}});
+    return;
+  }
+  // The interface's coordinates are its view's, in CSS pixels, which are
+  // DIPs at the interface's zoom.
+  gfx::Point point = drop->screen_point;
+  views::View::ConvertPointFromScreen(frame->web_view(), &point);
+  base::DictValue answer;
+  answer.Set("handedOn", drop->handed_on);
+  answer.Set("x", point.x());
+  answer.Set("y", point.y());
+  Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+}
+
+void DesktopBridge::DownloadFilesPresent(base::Value id, const base::ListValue& arguments) {
+  // The Library button piles up three files; this allows any list it shows.
+  constexpr size_t kMaximumFiles = 64;
+  constexpr size_t kFirstDownload = 2;
+  if (arguments.size() < kFirstDownload || arguments.size() - kFirstDownload > kMaximumFiles) {
+    Reply(id, {CREST_INVALID_ARGUMENT, {}});
+    return;
+  }
+  std::vector<std::pair<std::string, base::FilePath>> files;
+  for (size_t index = kFirstDownload; index < arguments.size(); ++index) {
+    const std::string download = StringAt(arguments, index);
+    if (!base::Uuid::ParseCaseInsensitive(download).is_valid()) {
+      Reply(id, {CREST_INVALID_ARGUMENT, {}});
+      return;
+    }
+    // Only where the core says the file is: never a path the interface names.
+    files.emplace_back(download, DownloadPath(DesktopHost::Get().DownloadFile(download)));
+  }
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(
+          [](std::vector<std::pair<std::string, base::FilePath>> files) {
+            base::ListValue present;
+            for (const auto& [download, file] : files) {
+              if (!file.empty() && base::PathExists(file) && !base::DirectoryExists(file)) present.Append(download);
+            }
+            return present;
+          },
+          std::move(files)),
+      base::BindOnce(
+          [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::ListValue present) {
+            if (!bridge) return;
+            base::DictValue answer;
+            answer.Set("present", std::move(present));
+            bridge->Reply(id, Text(base::WriteJson(answer).value_or("{}")));
+          },
+          weak_factory_.GetWeakPtr(), std::move(id)));
+}
+
 void DesktopBridge::ReadClipboardText(base::Value id) {
   if (HasProtectedPasswordClipboard()) {
     Reply(id, Text("{\"text\":\"\"}"));
@@ -1721,7 +1922,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "hello") {
     base::DictValue hello;
     hello.Set("window", Window());
+#if BUILDFLAG(IS_WIN)
+    // BrowserBoot opens session storage under the same root as vault maintenance.
+    hello.Set("userData", host.profile_root().AsUTF8Unsafe());
+#else
     hello.Set("userData", base::PathService::CheckedGet(chrome::DIR_USER_DATA).AsUTF8Unsafe());
+#endif
     // A precision touchpad's phases arrive as crestWheel, so the interface
     // follows its swipes by them rather than by the page's wheel events.
     hello.Set("wheelPhases", true);
@@ -2080,6 +2286,8 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       host.OpenWindow(saved, /*activates=*/false);
     } else if (frame && action == "adopt" && names_free_window && frame->launches()) {
       frame->Adopt(saved);
+    } else if (frame && action == "browserReady") {
+      host.BrowserReady(*frame);
     } else if (action == "focus") {
       // With no explicit target, bring this live interface's own frame forward.
       DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);

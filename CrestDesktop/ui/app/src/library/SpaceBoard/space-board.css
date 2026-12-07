@@ -1,0 +1,299 @@
+/* The Space manager (BrowserSpaceManager): over the whole window, in the
+   window's own appearance and ink, never a Space's. Closed, it stays built
+   but takes no room, pointer or reading; it takes the pointer once it covers
+   the window. */
+.space-board {
+    --primary-rgb: 0 0 0;
+    --fg: var(--crest-display-ink);
+    --fg-secondary: var(--crest-secondary-ink);
+    --space-board-card-radius: 18px;
+    --space-board-margin: var(--crest-space-extraLarge);
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    color: var(--crest-display-ink);
+    font: var(--crest-type-body);
+    pointer-events: none;
+    outline: none;
+}
+
+:where(:root[data-appearance="dark"]) .space-board {
+    --primary-rgb: 255 255 255;
+}
+
+.space-board.presented {
+    display: block;
+}
+
+.space-board.takes-pointer {
+    pointer-events: auto;
+}
+
+/* Windows' caption buttons stand at the window's top right, over the bar. */
+.browser-window.with-title-bar .space-board {
+    --space-board-caption-room: calc(3 * 46px);
+}
+
+/* Settings' ground, growing in over the window as it shrinks away. */
+.space-board-ground {
+    position: absolute;
+    inset: 0;
+    background: var(--crest-canvas);
+    pointer-events: none;
+}
+
+/* The bar (BrowserSpaceManagerBar): its name, then its options, a new Space
+   and Done at its far end. Its empty parts move the window, and it stops
+   short of the caption buttons, whose presses stay theirs. */
+.space-board-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: var(--space-board-caption-room, 0px);
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    padding-inline: var(--space-board-margin);
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+.space-board-bar button {
+    -webkit-app-region: no-drag;
+}
+
+.space-board-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font: var(--crest-type-label);
+}
+
+/* CrestButtonStyle's regular pills. */
+.space-board-bar .crest-capsule-button {
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 16px;
+    color: inherit;
+    font: var(--crest-type-button-title);
+}
+
+.space-board-bar .crest-capsule-button.primary {
+    padding-inline: 18px;
+    color: white;
+}
+
+.space-board-bar .crest-capsule-button:disabled {
+    opacity: var(--crest-opacity-disabled-control);
+}
+
+.space-board-body {
+    position: absolute;
+    inset: 0;
+}
+
+/* The board scrolls sideways; while a Space's settings show it holds still. */
+.space-board-scroller {
+    position: absolute;
+    inset: 0;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+}
+
+.space-board.editing .space-board-scroller {
+    overflow-x: hidden;
+}
+
+/* Cards are carried, so a press across them selects no text. */
+.space-board-cards {
+    position: relative;
+    height: 100%;
+    isolation: isolate;
+    user-select: none;
+}
+
+/* Each card's place on the board; inside it, its slide in as the cards are
+   dealt, and inside that, its move for a Space's settings. */
+.space-board-slot {
+    position: absolute;
+    top: var(--space-board-margin);
+    left: 0;
+}
+
+.space-board-deal,
+.space-board-focus {
+    position: absolute;
+    inset: 0;
+}
+
+/* A Space's card (BrowserSidebarCardSurface): the floating sidebar's card,
+   with no rim, its shadow on the ground. Its page starts below a selected
+   pin's glow and ends above the strip at its foot. */
+.space-board-card.sidebar {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 12px var(--crest-space-small) 34px;
+    border-radius: var(--space-board-card-radius);
+    box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
+    -webkit-app-region: no-drag;
+}
+
+.space-board-card .sidebar-card-dressing,
+.space-board-tray .sidebar-card-dressing {
+    border-radius: inherit;
+}
+
+/* BrowserSpaceBoardGroupTray: behind a group's cards, in its primary's look,
+   standing out past them on every side, with a rim in the primary's colour
+   as a carried Sub-Space strains at the group. */
+.space-board-tray {
+    position: absolute;
+    top: calc(-1 * var(--crest-space-small));
+    left: calc(-1 * var(--crest-space-small));
+    height: calc(100% + 2 * var(--crest-space-small));
+    isolation: isolate;
+    border-radius: calc(var(--space-board-card-radius) + var(--crest-space-small));
+    box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
+    pointer-events: none;
+}
+
+.space-board-tray::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--tray-rim);
+}
+
+/* The strip at a card's foot, in its Space's ink: the grabber across it, the
+   trash at its start and the gear at its end. */
+.space-board-foot {
+    position: absolute;
+    z-index: 3;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--crest-space-small);
+}
+
+.space-board-foot .chrome-button {
+    z-index: 1;
+}
+
+.space-board-grabber {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    cursor: grab;
+}
+
+.space-board-grabber-bar {
+    border-radius: 100vmax;
+    background: rgb(var(--primary-rgb) / 0.3);
+    transition: background-color var(--crest-control-state-motion);
+}
+
+.space-board-grabber:hover .space-board-grabber-bar {
+    background: var(--fg-secondary);
+}
+
+/* BrowserSpaceBoardNewSpaceCard: a chrome button as large as a card, at rest
+   on its fill, in the window's ink. */
+.space-board-new-space.chrome-button {
+    --crest-control-rest: var(--crest-opacity-quiet-button-rest);
+    --crest-control-hover: var(--crest-opacity-quiet-button-hover);
+    --crest-control-press: var(--crest-opacity-quiet-button-press);
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--crest-space-small);
+    border-radius: var(--space-board-card-radius);
+    font: var(--crest-type-control-title);
+    -webkit-app-region: no-drag;
+}
+
+/* A Space's page of Settings beside its card, on a card of its own. */
+.space-board-settings {
+    position: absolute;
+    z-index: 2;
+    top: var(--space-board-margin);
+    right: var(--space-board-margin);
+    bottom: var(--space-board-margin);
+    overflow: hidden;
+    border-radius: var(--space-board-card-radius);
+    box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
+    -webkit-app-region: no-drag;
+}
+
+.space-board-overlay {
+    z-index: 5;
+    border-radius: 0;
+}
+
+/* The options flyout: "Animation", and Instant to Normal. */
+.space-board-options-content {
+    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --settings-primary: var(--crest-text-display-light);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: var(--crest-space-small);
+    padding: var(--crest-space-medium);
+}
+
+:where(:root[data-appearance="dark"]) .space-board-options-content {
+    --settings-primary: var(--crest-text-display-dark);
+}
+
+.space-board-options-heading {
+    font: var(--crest-type-label);
+}
+
+.space-board-options-slider {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    color: var(--crest-secondary-ink);
+    font: var(--crest-type-metadata);
+}
+
+.space-board-options-slider .settings-appearance-slider {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .space-board-card.sidebar,
+    .space-board-tray,
+    .space-board-settings {
+        box-shadow: none;
+    }
+}
+
+/* The window under the Space manager (BrowserSpaceManagerRecede): it shrinks
+   away onto Settings' ground, so the Space's colours show nowhere around it,
+   and goes out of sight once covered; its caption buttons take the window's
+   ink over the board. */
+.browser-window.space-board-presented {
+    background: var(--crest-canvas);
+}
+
+.browser-window.space-board-presented .window-controls {
+    --fg: var(--crest-display-ink);
+}
+
+.browser-window.space-board-covered > :not(.space-board, .title-bar, .fullscreen-disclosure),
+.browser-window.space-board-covered > .title-bar > :not(.window-controls) {
+    opacity: 0 !important;
+}

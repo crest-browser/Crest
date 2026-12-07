@@ -43,6 +43,10 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
   core->frame_removed_ = reinterpret_cast<decltype(core->frame_removed_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
+  core->saved_windows_for_launch_ = reinterpret_cast<decltype(core->saved_windows_for_launch_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_saved_windows_for_launch_v1"));
+  core->download_file_ = reinterpret_cast<decltype(core->download_file_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_download_file_v1"));
   core->handoff_page_ = reinterpret_cast<decltype(core->handoff_page_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_handoff_page_v1"));
   core->bridge_source_ = reinterpret_cast<decltype(core->bridge_source_)>(
@@ -135,6 +139,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
   core->enable_filter_downloads_ = reinterpret_cast<decltype(core->enable_filter_downloads_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_enable_filter_downloads_v1"));
+  core->register_login_vault_ = reinterpret_cast<decltype(core->register_login_vault_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_register_login_vault_v1"));
   core->due_filter_downloads_ = reinterpret_cast<decltype(core->due_filter_downloads_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_due_filter_downloads_v1"));
   core->finish_filter_download_ = reinterpret_cast<decltype(core->finish_filter_download_)>(
@@ -192,6 +198,24 @@ CoreReply CoreLibrary::HandoffPage(uint64_t app, const std::string& page, const 
   return {status, Take(output)};
 }
 
+std::optional<std::vector<engine::Guid>> CoreLibrary::SavedWindowsForLaunch(uint64_t app) {
+  if (!saved_windows_for_launch_) return std::nullopt;
+  crest_buffer_t buffer{};
+  const auto status = saved_windows_for_launch_(app, &buffer);
+  const auto bytes = Take(buffer);
+  if (status != CREST_OK) return std::nullopt;
+  return engine::Decode<std::vector<engine::Guid>>(bytes.data(), bytes.size());
+}
+
+std::string CoreLibrary::DownloadFile(uint64_t app, const std::string& download) {
+  if (!download_file_) return {};
+  crest_buffer_t buffer{};
+  const auto status = download_file_(app, download.c_str(), &buffer);
+  const auto bytes = Take(buffer);
+  if (status != CREST_OK) return {};
+  return std::string(bytes.begin(), bytes.end());
+}
+
 CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {
   crest_buffer_t output{};
   CoreReply reply;
@@ -203,6 +227,12 @@ CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {
 bool CoreLibrary::EnableFilterDownloads(uint64_t app, bool protects_scriptlets) {
   return enable_filter_downloads_ && due_filter_downloads_ && finish_filter_download_ &&
          enable_filter_downloads_(app, protects_scriptlets) == CREST_OK;
+}
+
+bool CoreLibrary::RegisterLoginVault(uint64_t app, const base::FilePath& profile) {
+  const std::string path = profile.AsUTF8Unsafe();
+  return register_login_vault_ &&
+         register_login_vault_(app, reinterpret_cast<const uint8_t*>(path.data()), path.size()) == CREST_OK;
 }
 
 CoreReply CoreLibrary::DueFilterDownloads(uint64_t app) {

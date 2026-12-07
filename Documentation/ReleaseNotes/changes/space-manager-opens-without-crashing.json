@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-manager-opens-without-crashing",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Opening the Space manager from Settings or the Library, and closing a Sub-Space's tabs in it, no longer crashes Crest or leaves it unresponsive."
+    }
+  ]
+}

@@ -180,6 +180,15 @@ final class BrowserUtilityPresentationState {
         }
     }
 
+    /// Opens the Library, or closes whichever of its views is open.
+    func toggleLibrary() {
+        if surface == nil {
+            present(.library)
+        } else {
+            dismiss()
+        }
+    }
+
     func handleInteraction(_ interactionSurface: BrowserUtilityInteractionSurface) {
         guard interactionSurface.dismissesUtilities else { return }
         dismiss()

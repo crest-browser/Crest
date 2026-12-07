@@ -25,6 +25,9 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     let isSelected: Bool
     let isHovering: Bool
     var selectionEmphasis = false
+    /// The corners of a control drawn as a tab is but shaped by its own
+    /// container, such as a segment of a picker's well, or nil for a row's.
+    var cornerRadius: CGFloat? = nil
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
@@ -40,7 +43,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Body
 
     func body(content: Content) -> some View {
-        let radius = BrowserSidebarMetrics.layerCornerRadius(depth: depth)
+        let radius = cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth)
         let showsBorder = appearance.borders == .all || (isPinned && appearance.borders == .pinned)
         // Each choice is read only where it shows, so a drag of the pin fill
         // or the hover tint re-renders the pins or the hovered row alone, and

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -140,6 +141,47 @@ class ReleaseNotePublicationTests(unittest.TestCase):
             )
             self.assertEqual(["shared-change", "windows-change"], [note["id"] for note in windows["notes"]["0.1.1"]])
             self.assertEqual(["0.1.3"], [release["version"] for release in history["mac"]["channels"]["development"]])
+
+
+    def test_testflight_history_lists_recorded_uploads_after_the_versions_before_them(self) -> None:
+        exporter = load_script_module("export_release_history", "export-release-history.py")
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = pathlib.Path(temporary)
+
+            def git(*arguments: str, date: str = "2024-01-01T12:00:00Z") -> None:
+                environment = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "PATH": os.environ["PATH"]}
+                subprocess.run(["git", *arguments], cwd=repository, check=True, capture_output=True, env=environment)
+
+            git("init", "-b", "main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            notes = repository / "Documentation/ReleaseNotes/0.1"
+            notes.mkdir(parents=True)
+            for patch, platforms in [(1, ["ios"]), (2, ["ios"]), (3, ["ios"]), (4, ["mac"]), (5, ["ios"])]:
+                (notes / f"0.1.{patch}.json").write_text(json.dumps({"entries": [
+                    {"id": f"change-{patch}", "category": "new", "message": f"Change {patch}", "platforms": platforms},
+                ]}))
+            git("add", ".")
+            git("commit", "-m", "Add release notes")
+
+            git("switch", "-c", "updates")
+            record = repository / "testflight.json"
+            # Each upload replaces the record; 0.1.5 hasn't been uploaded yet.
+            for patch, build, day in [(2, 1002, "02"), (4, 1004, "04")]:
+                record.write_text(json.dumps({"schemaVersion": 1, "commit": "0" * 40, "version": f"0.1.{patch}",
+                                              "build": build}))
+                git("add", record.name)
+                git("commit", "-m", f"Record 0.1.{patch}", date=f"2024-01-{day}T12:00:00Z")
+            git("update-ref", "refs/remotes/origin/updates", "HEAD")
+            git("switch", "main")
+
+            testflight = exporter.release_history(repository)["platforms"]["ios"]["channels"]["testflight"]
+            # Versions before the first recorded upload stand in for the
+            # uploads made before the record began.
+            self.assertEqual(
+                [("0.1.4", "2024-01-04", ["0.1.4", "0.1.3"]), ("0.1.2", "2024-01-02", ["0.1.2"]), ("0.1.1", None, ["0.1.1"])],
+                [(release["version"], release["date"], release["covers"]) for release in testflight],
+            )
 
 
 if __name__ == "__main__":

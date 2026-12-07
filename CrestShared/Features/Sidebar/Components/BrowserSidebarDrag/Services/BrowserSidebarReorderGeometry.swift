@@ -120,13 +120,21 @@ final class BrowserSidebarReorderGeometry {
         [BrowserSpaceRuntimeAssignment: [BrowserSidebarReorderItemID: Set<UUID>]] = [:]
     /// Fixed-stride recycled tab runs, keyed by Space and run ID.
     @ObservationIgnored private var virtualRuns: [BrowserSpaceRuntimeAssignment: [UUID: VirtualRowRun]] = [:]
+    @ObservationIgnored private var cachedFrozenRows:
+        (space: BrowserSpaceRuntimeAssignment, revision: Int, rows: [BrowserSidebarReorderItemID: RegisteredRow])?
     @ObservationIgnored private(set) var scrollRegions: [UUID: CGRect] = [:]
     /// The live global origin of each scrolling list's content coordinate space.
     @ObservationIgnored private var scrollContentOrigins: [UUID: CGPoint] = [:]
+    /// On-demand live content-origin readers backed by the host scroll view,
+    /// avoiding per-scroll-frame dictionary writes during smooth scrolling.
+    @ObservationIgnored private var scrollContentOriginProviders: [UUID: @MainActor () -> CGPoint?] = [:]
     /// Scroll content origins snapshotted while a lift is in flight, shifted
     /// uniformly by `scrollableContentDidMove(in:by:)`.
     @ObservationIgnored private var frozenScrollContentOrigins: [UUID: CGPoint]?
     @ObservationIgnored private(set) var sidebarViewports: [UUID: CGRect] = [:]
+    /// Where each page lays out its Space's sidebar, by page.
+    @ObservationIgnored private var columns:
+        [UUID: (space: BrowserSpaceRuntimeAssignment, frame: CGRect, sidebarViewportID: UUID?)] = [:]
     @ObservationIgnored private(set) var splitCards: [Key<UUID>: SplitCard] = [:]
     /// What the views of registered rows and zones measured while a lift held
     /// their registrations still, by view, until the lift ends.
@@ -159,6 +167,13 @@ final class BrowserSidebarReorderGeometry {
 
     /// `space`'s rows, by item, resolved into global coordinates.
     func rows(in space: BrowserSpaceRuntimeAssignment) -> [BrowserSidebarReorderItemID: RegisteredRow] {
+        if frozenScrollContentOrigins != nil,
+            let cached = cachedFrozenRows,
+            cached.space == space,
+            cached.revision == rowsRevision
+        {
+            return cached.rows
+        }
         var result = (rows[space] ?? [:]).mapValues(resolved)
         if let spaceRuns = virtualRuns[space] {
             for run in spaceRuns.values where run.rowStride > 0 && !run.frame.isEmpty {
@@ -176,6 +191,9 @@ final class BrowserSidebarReorderGeometry {
                     )
                 }
             }
+        }
+        if frozenScrollContentOrigins != nil {
+            cachedFrozenRows = (space, rowsRevision, result)
         }
         return result
     }
@@ -255,16 +273,30 @@ final class BrowserSidebarReorderGeometry {
     /// Snapshots scroll content origins at the start of a lift so rows stay
     /// frozen in global space unless `scrollableContentDidMove` advances them.
     func freezeScrollOrigins() {
-        frozenScrollContentOrigins = scrollContentOrigins
+        var snapshot = scrollContentOrigins
+        for (id, provider) in scrollContentOriginProviders {
+            if let live = provider() {
+                snapshot[id] = live
+            }
+        }
+        frozenScrollContentOrigins = snapshot
+        cachedFrozenRows = nil
+        rowsRevision &+= 1
     }
 
     /// Releases snapshotted scroll origins when a lift ends.
     func unfreezeScrollOrigins() {
         frozenScrollContentOrigins = nil
+        cachedFrozenRows = nil
+        rowsRevision &+= 1
     }
 
     func register(scrollContentOrigin origin: CGPoint, for id: UUID) {
         scrollContentOrigins[id] = origin
+    }
+
+    func register(scrollContentOriginProvider provider: (@MainActor () -> CGPoint?)?, for id: UUID) {
+        scrollContentOriginProviders[id] = provider
     }
 
     /// Forgets `owner`'s registration of the item. When it was the one in
@@ -311,6 +343,7 @@ final class BrowserSidebarReorderGeometry {
     ) {
         guard virtualRuns[space]?[id]?.visibleIndices != visibleIndices else { return }
         virtualRuns[space]?[id]?.visibleIndices = visibleIndices
+        rowsRevision &+= 1
     }
 
     func removeVirtualRun(for id: UUID, in space: BrowserSpaceRuntimeAssignment) {
@@ -592,6 +625,7 @@ final class BrowserSidebarReorderGeometry {
     func removeScrollRegion(for id: UUID) {
         scrollRegions[id] = nil
         scrollContentOrigins[id] = nil
+        scrollContentOriginProviders[id] = nil
         frozenScrollContentOrigins?[id] = nil
         var removedRows: [UUID] = []
         var removedReplacements: [UUID] = []
@@ -660,23 +694,57 @@ final class BrowserSidebarReorderGeometry {
         }
     }
 
-    func restingZone(for section: BrowserSidebarReorderSection, inColumn frame: CGRect)
-        -> BrowserSidebarReorderZone?
-    {
+    func restingZone(
+        for section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment, inColumn frame: CGRect
+    ) -> BrowserSidebarReorderZone? {
         let target = BrowserSidebarReorderZone.Target.section(section)
         let matching = resolvedZones.map(\.zone).filter { zone in
-            zone.target == target && zone.frame.maxX > frame.minX && zone.frame.minX < frame.maxX
+            zone.target == target && (zone.space == nil || zone.space == space) && zone.frame.maxX > frame.minX
+                && zone.frame.minX < frame.maxX
         }
         return matching.min { $0.frame.height < $1.frame.height }
     }
 
+    // MARK: - Columns
+
+    func register(
+        column frame: CGRect, of space: BrowserSpaceRuntimeAssignment, sidebarViewportID: UUID?, for id: UUID
+    ) {
+        columns[id] = (space, frame, sidebarViewportID)
+    }
+
+    func removeColumn(for id: UUID) { columns[id] = nil }
+
+    /// The Space whose column holds `point` where its viewport shows it, or
+    /// nil over none. A page kept beside its viewport, as a sidebar keeps its
+    /// neighbouring Spaces' pages, holds no point there, as its rows don't.
+    func column(at point: CGPoint) -> BrowserSpaceRuntimeAssignment? {
+        columns.values.first { column in
+            visibleGlobalFrame(
+                column.frame, scrollRegionID: nil, sidebarViewportID: column.sidebarViewportID,
+                isContentRelative: false
+            )?.contains(point) == true
+        }?.space
+    }
+
+    /// Where `space`'s column stands, or nil while no page lays it out.
+    func column(of space: BrowserSpaceRuntimeAssignment) -> CGRect? {
+        columns.values.first { $0.space == space }?.frame
+    }
+
     private func contentOrigin(for scrollRegionID: UUID?, isContentRelative: Bool) -> CGPoint {
         guard isContentRelative, let scrollRegionID else { return .zero }
-        return frozenScrollContentOrigins?[scrollRegionID] ?? scrollContentOrigins[scrollRegionID] ?? .zero
+        if let frozen = frozenScrollContentOrigins?[scrollRegionID] {
+            return frozen
+        }
+        return liveContentOrigin(for: scrollRegionID, isContentRelative: true)
     }
 
     private func liveContentOrigin(for scrollRegionID: UUID?, isContentRelative: Bool) -> CGPoint {
         guard isContentRelative, let scrollRegionID else { return .zero }
+        if let live = scrollContentOriginProviders[scrollRegionID]?() {
+            return live
+        }
         return scrollContentOrigins[scrollRegionID] ?? .zero
     }
 

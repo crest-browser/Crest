@@ -23,6 +23,9 @@ struct BrowserNotice: Equatable, Hashable {
         systemImage: "arrow.down.circle"
     )
 
+    /// A palette or Start Page field could not open what the person picked.
+    static let pickRefused = failure(String(localized: "Couldn’t open that"))
+
     /// The symbol a finished download is shown with, in the window's notice
     /// and in a Quick Window's download card.
     static let downloadFinishedSymbol = "checkmark.circle.fill"
