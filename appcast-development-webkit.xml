@@ -6,28 +6,30 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.12.17</title>
-            <pubDate>Mon, 07 Dec 2026 00:37:34 +0000</pubDate>
+            <title>0.12.18</title>
+            <pubDate>Mon, 07 Dec 2026 01:01:50 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1871</sparkle:version>
-            <sparkle:shortVersionString>0.12.17</sparkle:shortVersionString>
+            <sparkle:version>1872</sparkle:version>
+            <sparkle:shortVersionString>0.12.18</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### Fixed
+### Improved
 
-- A Start Page that shows after you close a tab shows the page loading as soon as you press Return or click a result.
+- Scrolling long tab lists and switching between Spaces is smoother and stays responsive with hundreds of open tabs and folders.
+- Switching between All, History, Archive, and Downloads in the Library and scrolling large histories is much faster.
+- Picking up, dragging, and dropping tabs in the sidebar is more responsive and no longer pauses when a Space has a large browsing history.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.12.17/) · [View all changes](https://github.com/crest-browser/Crest/compare/a5c54d608c9ccb880e54db1633cca61cbfe57ccb...5358ffaad133cfdd4f721abf4f01f092b73ba994) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.17-2026-12-07-1871-r871.1/Installer-Crest-0.12.17-development-2026-12-07-5358ffa.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.12.18/) · [View all changes](https://github.com/crest-browser/Crest/compare/5358ffaad133cfdd4f721abf4f01f092b73ba994...fba4da87014ab0f9f0a41aa7fc32318cf9880ad5) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.12.18-2026-12-07-1872-r872.1/Installer-Crest-0.12.18-development-2026-12-07-fba4da8.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.17-2026-12-07-1871-r871.1/Installer-Crest-0.12.17-development-2026-12-07-5358ffa.dmg" length="425378806" type="application/octet-stream" sparkle:edSignature="mbU9XRrZ7mp/Pwefd9tSa+9UtEPYWulAzyyW8K+IDGaPIay73YbZjMoEi4BEFpCweN1Ir9Q+R767xOGuGQouCA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.12.18-2026-12-07-1872-r872.1/Installer-Crest-0.12.18-development-2026-12-07-fba4da8.dmg" length="425864181" type="application/octet-stream" sparkle:edSignature="vn9a8gXM6jrN9K5REdo91kvFCCsiwnaRNgYcjNqIvy9WMcvP6LAdBM5NPYx5j0QzftJgTP0kDIVE7CkJJ2mABw=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -89,6 +91,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 2GymfnAECO/c1AqyXAK0mE735wRM4NBC4S7MVHumy4/RKZ68wyCg6j4DmkRp5mMbu00fVZwitJzFsSMVxiNSDA==
-length: 6842
+edSignature: hzu3FHCjTl5iSnpQVzCRKVMr8ZCe3n1vgyb/iE03hqSwGc7rLzgm/RA/DOxQngGjCTNickrm99ffvYxak1XHCg==
+length: 7114
 -->
