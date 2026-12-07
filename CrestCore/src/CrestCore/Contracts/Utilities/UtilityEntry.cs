@@ -29,7 +29,6 @@ internal sealed class UtilityEntry {
     public UtilityListRow Row { get; }
     public DateTimeOffset Date => Row.Date;
     public ArchiveFilterGroup? ArchiveFilterGroup { get; }
-    public DateTimeOffset? HistoryVisitedAt { get; }
     public DownloadPhase? DownloadPhase { get; }
 
     private readonly string primarySearchText;
@@ -40,13 +39,11 @@ internal sealed class UtilityEntry {
     #region Constructors
 
     private UtilityEntry(UtilityListRow row, string primarySearchText, string? secondarySearchText,
-        ArchiveFilterGroup? archiveFilterGroup = null, DateTimeOffset? historyVisitedAt = null,
-        DownloadPhase? downloadPhase = null) {
+        ArchiveFilterGroup? archiveFilterGroup = null, DownloadPhase? downloadPhase = null) {
         Row = row;
         this.primarySearchText = primarySearchText;
         this.secondarySearchText = secondarySearchText;
         ArchiveFilterGroup = archiveFilterGroup;
-        HistoryVisitedAt = historyVisitedAt;
         DownloadPhase = downloadPhase;
     }
 
@@ -69,7 +66,8 @@ internal sealed class UtilityEntry {
             archived.Reason.Tone,
             new UtilityFormattedText(UtilityLabel.RestoreTab, new UtilityLiteralText(archived.Tab.DisplayTitle)),
             "arrow.uturn.backward",
-            archived);
+            archived,
+            TileSubtitleOf(reasonText, archived.ArchivedAt));
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup);
     }
 
@@ -85,14 +83,25 @@ internal sealed class UtilityEntry {
             subtitle,
             new UtilityFormattedText(UtilityLabel.OpenHistoryEntry, new UtilityLiteralText(entry.Title)),
             "arrow.up.forward",
-            entry);
-        return new(row, entry.Title, entry.Url, historyVisitedAt: entry.LastVisitedAt);
+            entry,
+            TileSubtitleOf(new UtilityLiteralText(host), entry.LastVisitedAt));
+        return new(row, entry.Title, entry.Url);
     }
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {
-        var row = new DownloadUtilityRow(download.Id, download.CreatedAt, DownloadRowPresentation.Of(download, platform));
+        var presentation = DownloadRowPresentation.Of(download, platform);
+        UtilityText tileSubtitle = download.Phase.IsComplete
+            ? TileSubtitleOf(new UtilityByteSizeText(download.Telemetry.BytesReceived, platform.Downloads.ByteSizeStyle),
+                download.CreatedAt)
+            : presentation.StatusText;
+        var row = new DownloadUtilityRow(download.Id, download.CreatedAt, presentation, tileSubtitle);
         return new(row, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), downloadPhase: download.Phase);
     }
+
+    /// A Library tile's line under its title: `lead`, then the time of day of
+    /// `date`.
+    private static UtilityText TileSubtitleOf(UtilityText lead, DateTimeOffset date) =>
+        new UtilityJoinedText(TextJoinStyle.MiddleDot, [lead, new UtilityDateText(date, DateTextStyle.Time)]);
 
     #endregion
 
@@ -109,8 +118,38 @@ internal sealed class UtilityEntry {
 
     private static string? HostOf(string? url) {
         if (string.IsNullOrEmpty(url)) return null;
+        if (TryFastAsciiHttpHost(url, out string? fastHost)) return fastHost;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         return uri.Host.Length > 0 ? uri.Host : null;
+    }
+
+    /// Extracts lowercase ASCII hosts from plain `http://` and `https://` URLs
+    /// without allocating a `Uri`, falling back to `Uri.TryCreate` for ports,
+    /// userinfo, IPv6 literals, uppercase hosts, percent escapes, or IDN.
+    private static bool TryFastAsciiHttpHost(string url, out string? host) {
+        host = null;
+        ReadOnlySpan<char> span = url.AsSpan();
+        int start;
+        if (span.StartsWith("https://", StringComparison.Ordinal)) {
+            start = 8;
+        } else if (span.StartsWith("http://", StringComparison.Ordinal)) {
+            start = 7;
+        } else {
+            return false;
+        }
+        ReadOnlySpan<char> rest = span[start..];
+        int end = 0;
+        while (end < rest.Length) {
+            char c = rest[end];
+            if (c is '/' or '?' or '#') break;
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c is '.' or '-')) {
+                return false;
+            }
+            end++;
+        }
+        if (end == 0 || rest[0] == '.' || rest[end - 1] == '.') return false;
+        host = url.Substring(start, end);
+        return true;
     }
 
     #endregion

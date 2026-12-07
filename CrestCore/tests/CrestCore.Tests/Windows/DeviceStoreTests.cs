@@ -15,8 +15,9 @@ namespace CrestCore.Tests;
 public sealed partial class BrowserContractsTests {
     /// An app over a new file holding the installed session, with its
     /// persistent workspace and the session's Spaces.
-    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null) {
-        var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+    private static (CrestApp App, Guid Workspace, JsonArray Spaces) DeviceApp(StorageDirectory directory, JsonObject? core = null,
+        DevicePlatform? platform = null) {
+        var app = new CrestApp(new AppConfiguration(directory.Path, platform ?? DevicePlatform.Desktop));
         var (installedCore, installed, _) = InstalledDefaults();
         var session = core ?? installedCore;
         if (app.StoredSync is null) app.Send(new AdoptLegacySession(installed with { Core = Bytes(session) }, SeedSession()));
@@ -276,6 +277,14 @@ public sealed partial class BrowserContractsTests {
         updated.Send(new AdoptSetupCompletion(Completed: true));
         updated.Send(new NoteLaunchRelease("0.10.101"));
         Assert.Equal([new ReleaseNotesDue("0.10.101")], TakenNotes(updated));
+
+        // On iPhone and iPad, the App Store and TestFlight say what changed.
+        using var mobileDirectory = new StorageDirectory();
+        var (mobile, _, _) = DeviceApp(mobileDirectory, platform: DevicePlatform.Mobile);
+        using var mobileDisposal = mobile;
+        mobile.Send(new AdoptSetupCompletion(Completed: true));
+        mobile.Send(new NoteLaunchRelease("0.10.101"));
+        Assert.Empty(TakenNotes(mobile));
     }
 
     [Fact]

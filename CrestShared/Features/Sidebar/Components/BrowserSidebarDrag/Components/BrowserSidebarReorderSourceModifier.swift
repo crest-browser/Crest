@@ -56,7 +56,7 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
             return
         }
         guard source.isAvailable(in: reorder), isEnabled,
-            reorder.browser.selectedSpaceID == item.spaceAssignment.spaceID,
+            reorder.browser.presentsSpace(item.spaceAssignment.spaceID),
             !state.hasLiftInFlight
         else { return }
         guard let (lifted, liftedSection, plan) = liftedItem(in: reorder) else {

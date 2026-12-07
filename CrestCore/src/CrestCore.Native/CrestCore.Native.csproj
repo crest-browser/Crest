@@ -4,10 +4,15 @@
     <NativeLib>Shared</NativeLib>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Favor compact memory residency over throughput-oriented heap retention inside a desktop/mobile browser host. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
     <CrestRuntimeFamily Condition="$(RuntimeIdentifier.StartsWith('osx-')) or $(RuntimeIdentifier.StartsWith('ios'))">apple</CrestRuntimeFamily>
     <CrestRuntimeFamily Condition="$(RuntimeIdentifier.StartsWith('win-'))">windows</CrestRuntimeFamily>
     <CrestRuntimeFamily Condition="$(RuntimeIdentifier.StartsWith('linux-'))">linux</CrestRuntimeFamily>
   </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+  </ItemGroup>
   <!-- Each platform's deployment target (project.yml), which the content filter is built for too. -->
   <PropertyGroup>
     <AppleMinOSVersion Condition="$(RuntimeIdentifier.StartsWith('osx-'))">15.0</AppleMinOSVersion>

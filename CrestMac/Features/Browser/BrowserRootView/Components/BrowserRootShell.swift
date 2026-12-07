@@ -16,7 +16,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var downloadFeedback = BrowserMacDownloadFeedbackState()
-    @State private var spacePagerPresentation = SpacePagerPresentation()
     private var revealsSidebarInFullscreen: Bool { BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen }
 
     /// The shell places the sidebar; the page frames under it read the rest.
@@ -121,7 +120,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         // per tab through the tree between them.
         .environment(downloadFeedback)
         .environment(model.extensionTileLift)
-        .environment(\.spacePagerPresentation, spacePagerPresentation)
+        .environment(\.spacePagerPresentation, model.chrome.spacePagerPresentation)
         .onChange(
             of: model.chrome.utilityPresentation.isSidebarInteractionActive
         ) { _, isActive in
@@ -154,10 +153,13 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
 
     private var standardContent: some View {
         ZStack(alignment: .leading) {
+            BrowserSpaceManagerBackdrop(state: model.spaceManager)
+
             BrowserRootBackdrop(
                 space: model.browser.shownSpace,
                 spaces: model.browser.availableSpaces
             )
+            .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
 
             BrowserSidebarPageLayout(
                 presentation: model.sidebarPresentation,
@@ -184,9 +186,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     commandSurfaceNamespace: commandSurfaceNamespace)
             }
             .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
+            .modifier(BrowserSpaceManagerRecede(state: model.spaceManager))
 
-            BrowserRootUtilityFanLayer(model: model, sidebarOnRight: sidebarOnRight)
-                .zIndex(BrowserRootMetrics.utilityFanZIndex)
+            // Over the whole window, the sidebar and the page with its bars.
+            BrowserSpaceManager(model: model)
+                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
 
             BrowserMacDownloadFeedbackLayer(model: model, feedback: downloadFeedback)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 1)
@@ -221,7 +225,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         ) {
             BrowserRootSidebarContent(
                 model: model,
-                spaceSettingsPresentation: spaceSettingsPresentation,
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 tabPromotionNamespace: tabPromotionNamespace
             )
@@ -337,15 +340,17 @@ private struct BrowserSidebarPointerNavigationHost: View {
 }
 
 /// Reads `showsPageCardBars` in a leaf view so swapping address bar placement
-/// never invalidates `BrowserRootShell.body`.
+/// never invalidates `BrowserRootShell.body`. The Space manager's bar holds
+/// the window's buttons at its leading end while it stands over the window.
 private struct BrowserNativeWindowControlsHost: View {
     let model: BrowserRootModel
     let sidebarOnRight: Bool
 
     var body: some View {
+        let managesSpaces = model.spaceManager.isPresented
         BrowserNativeWindowControlsBridge(
-            isVisible: model.sidebarPresentation.showsWindowControls || model.showsPageCardBars,
-            sidebarOnRight: sidebarOnRight && !model.showsPageCardBars,
+            isVisible: model.sidebarPresentation.showsWindowControls || model.showsPageCardBars || managesSpaces,
+            sidebarOnRight: sidebarOnRight && !model.showsPageCardBars && !managesSpaces,
             sidebarWidth: model.sidebarWidth
         )
         .frame(maxWidth: .infinity)

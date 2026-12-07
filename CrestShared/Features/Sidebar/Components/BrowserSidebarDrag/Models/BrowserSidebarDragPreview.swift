@@ -28,7 +28,7 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     let shape: BrowserTabDragPreviewShape
     let progress: CGFloat
     /// The pointer, in the global space frames are registered in.
-    let pointer: CGPoint
+    var pointer: CGPoint
     /// Where inside the row the pointer grabbed it.
     let grabOffset: CGSize
     /// The width the row form of the preview is drawn at.
@@ -99,7 +99,13 @@ struct BrowserSidebarReorderLanding: Equatable, Sendable {
 /// The Mac's child window starts motion during the release event.
 @MainActor
 protocol BrowserSidebarLandingPresenter: AnyObject {
-    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool
+    /// Keeps the preview of `item` for `landing`, which `reorder` lands: the
+    /// presenter calls `reorder` back to fly and finish it, whichever surface
+    /// it follows by then.
+    func retainPreview(
+        for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem,
+        from reorder: BrowserSidebarReorderState
+    ) -> Bool
     func animateLanding(_ landing: BrowserSidebarReorderLanding) -> Bool
     func landingRowIsReady(_ id: UUID)
     func removeLanding(_ id: UUID)

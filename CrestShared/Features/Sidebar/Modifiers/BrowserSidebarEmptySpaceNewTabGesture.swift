@@ -6,11 +6,14 @@ struct BrowserSidebarEmptySpaceNewTabGesture: ViewModifier {
     let tabActions: BrowserSidebarTabActions
     let openNewTab: () -> Void
 
+    @Environment(\.browserInteractionCapabilities) private var capabilities
+
     func body(content: Content) -> some View {
         content.simultaneousGesture(
             TapGesture(count: 2).onEnded {
                 tabActions.openNewTab(openNewTab)
-            }
+            },
+            isEnabled: capabilities.opensNewTabs
         )
     }
 }

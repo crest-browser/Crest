@@ -38,6 +38,7 @@ public sealed class ShortcutMenu {
         Numbered(NumberedSelectionTarget.Tab)
     ]);
     public static readonly ShortcutMenu Spaces = new(name: "spaces", title: "Spaces", symbol: "rectangle.3.group", groups: [
+        [ShortcutCommand.ShowSpaces],
         [ShortcutCommand.PreviousSpace, ShortcutCommand.NextSpace],
         Numbered(NumberedSelectionTarget.Space)
     ]);

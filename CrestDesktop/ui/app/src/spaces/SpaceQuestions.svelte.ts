@@ -29,6 +29,8 @@ export interface PendingGroupChange {
     readonly unlockingSpaceIds: readonly string[];
     readonly question: SettingsConfirmedCommit;
     readonly updateNotice: string | null;
+    /** What follows the change once it is made, such as the order a card was let go in on the Space manager. */
+    readonly then: Intent | null;
 }
 
 /** A Space deletion the core asked the window to confirm. */
@@ -66,6 +68,9 @@ export class SpaceQuestions {
     private readonly erasure: SpaceErasure;
     private showingCredits = $state(false);
 
+    /** What follows the next change to a Space's group the core asks to confirm, for the Space it names. */
+    private following: { readonly spaceId: string; readonly then: Intent } | null = null;
+
     /** How the credits' backdrop fades in and out, Motion's own fade for opacity, as a question's does. */
     public readonly backdropFade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
 
@@ -100,6 +105,7 @@ export class SpaceQuestions {
                 unlockingSpaceIds: action.unlockingSpaceIds,
                 question: action.question,
                 updateNotice: null,
+                then: this.takeFollowing(action.spaceId),
             }),
         );
     }
@@ -112,6 +118,7 @@ export class SpaceQuestions {
                 unlockingSpaceIds: action.unlockingSpaceIds,
                 question: action.question,
                 updateNotice: action.updateNotice,
+                then: this.takeFollowing(action.spaceId),
             }),
         );
     }
@@ -163,6 +170,16 @@ export class SpaceQuestions {
         this.showingCredits = false;
     }
 
+    /**
+     * Sends `then` once the person confirms the next change to the group of
+     * `spaceId` the core asks about, as the Mac's `BrowserSpaceGroupChange.followed`
+     * orders the Spaces after a card let go of joins or leaves a group. A
+     * change cancelled, or asked about another Space, drops it.
+     */
+    public follow(spaceId: string, then: Intent): void {
+        this.following = { spaceId, then };
+    }
+
     /** The person confirmed `change`, which runs once its question has closed. */
     public changeGroup(change: PendingGroupChange): void {
         setTimeout(() => void this.applyGroupChange(change), SpaceQuestions.closing);
@@ -187,6 +204,7 @@ export class SpaceQuestions {
         try {
             await this.session.core.send(change.question.intent);
             if (change.updateNotice !== null) this.showUpdateNoticeIfDue(change.updateNotice);
+            if (change.then !== null) await this.session.core.send(change.then);
         } catch (error: unknown) {
             const reason = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
             WindowNotices.shared.postFailure(reason ?? "Crest couldn’t change the Space’s group.");
@@ -235,6 +253,13 @@ export class SpaceQuestions {
             return;
         }
         WindowNotices.shared.post({ message, symbol: "arrow.down.circle" });
+    }
+
+    /** What follows a change to the group of `spaceId`, taken once, as its question is asked. */
+    private takeFollowing(spaceId: string): Intent | null {
+        const following = this.following;
+        this.following = null;
+        return following?.spaceId === spaceId ? following.then : null;
     }
 
     private space(spaceId: string): SpaceState | undefined {

@@ -9,6 +9,7 @@ import SwiftUI
 struct SpaceSidebarBrowsingContent: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spaceSidebarBands) private var sidebarBands
+    @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
 
     let space: SpaceModel
     let browser: BrowserStore
@@ -25,9 +26,9 @@ struct SpaceSidebarBrowsingContent: View {
     let createSpace: (() -> Void)?
 
     /// The clear-current-tabs control appears while a pointer rests anywhere
-    /// over the list, so the state belongs to the whole scrolling region rather
-    /// than to the seam that draws it.
-    @State private var isHoveringTabList = false
+    /// over the list. Kept in an observable leaf box so pointer entry/exit
+    /// updates only the seam rather than rebuilding the whole Space column.
+    @State private var tabListHover = BrowserSidebarTabListHover()
 
     var body: some View {
         if let listContext {
@@ -102,12 +103,12 @@ struct SpaceSidebarBrowsingContent: View {
         } content: {
             BrowserSidebarTabList(
                 context: listContext,
-                showsClearAction: isHoveringTabList,
                 openNewTab: openNewTab
             )
             .equatable()
+            .environment(\.browserSidebarTabListHover, tabListHover)
         }
-        .onHover { isHoveringTabList = $0 }
+        .onHover { tabListHover.isHovering = $0 }
         .background {
             BrowserSidebarSelectionReconciler(
                 context: listContext, interaction: sidebarInteraction)
@@ -136,7 +137,7 @@ struct SpaceSidebarBrowsingContent: View {
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation)
+            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {
@@ -144,17 +145,28 @@ struct SpaceSidebarBrowsingContent: View {
     }
 
     private var tabActions: BrowserSidebarTabActions {
-        BrowserSidebarTabActions(
+        var actions = BrowserSidebarTabActions(
             assignment: BrowserSpaceRuntimeAssignment(space: space),
             browser: browser, reorderState: sidebarInteraction.sidebarReorderState,
             pages: pages,
             spaceAccess: spaceAccess
         )
+        actions.actsAsShown = actsAsShown
+        return actions
     }
 
     /// Selection and presentation in the one order that works: the page a
     /// shell brings on screen is whichever one the session now points at.
     private func activate(_ tabID: UUID) {
+        // A page standing for a Space the window doesn't show brings that
+        // Space up with the tab.
+        if actsAsShown, browser.selectedSpaceID != space.id {
+            browser.selectSpace(space.id)
+            guard browser.selectedSpaceID == space.id else { return }
+            browser.selectTab(tabID)
+            pages.selectSpace(accessController: spaceAccess)
+            return
+        }
         browser.tabMultiSelection.click(
             tabID,
             units: BrowserSidebarSelection.itemUnits(in: browser))

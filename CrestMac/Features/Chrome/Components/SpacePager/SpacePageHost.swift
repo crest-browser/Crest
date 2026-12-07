@@ -51,4 +51,10 @@ final class SpacePageHost<Content: View>: NSView {
         super.layout()
         if hostingView.frame != bounds { hostingView.frame = bounds }
     }
+
+    /// A retained page lies beside the viewport, where AppKit would count
+    /// none of it visible: a list inside it would let go of its rows there
+    /// and make them all again in the first frame of a slide that brings the
+    /// page in. The page counts itself whole, so its rows stay ready.
+    override var visibleRect: NSRect { bounds }
 }

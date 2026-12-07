@@ -1,4 +1,4 @@
-// Verify window placement and private browsing in installed Crest.
+// Verify window placement, private browsing, and page zoom in installed Crest.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, unlink } from "node:fs/promises";
@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 // Settle a wait by its deadline, so a window that never answers still reaches cleanup.
@@ -20,13 +21,46 @@ const within = (promise, deadline, message) => {
 const profile = await mkdtemp(join(tmpdir(), "crest-alpha-"));
 const executable = process.argv[2] ?? join(process.env.LOCALAPPDATA, "Crest", "Application", "chrome.exe");
 let browser;
-let socket;
+let connection;
 
 async function debugTargets() {
   const port = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
   if (!port) return [];
   return fetch(`http://127.0.0.1:${Number(port.split("\n")[0])}/json/list`,
     { signal: AbortSignal.timeout(2000) }).then(response => response.json()).catch(() => []);
+}
+
+async function connect(target) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const pending = new Map();
+  let sent = 0;
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    pending.get(message.id)?.(message);
+  };
+  await within(new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error(`Could not connect to ${target.url}`));
+  }), Date.now() + 45_000, `Timed out connecting to ${target.url}`);
+  async function send(method, params) {
+    const id = ++sent;
+    try {
+      const message = await within(new Promise(resolve => {
+        pending.set(id, resolve);
+        socket.send(JSON.stringify({ id, method, params }));
+      }), Date.now() + 5_000, `${target.url} did not answer ${method}`);
+      if (message.error) throw new Error(message.error.message);
+      return message.result;
+    } finally {
+      pending.delete(id);
+    }
+  }
+  async function evaluate(expression) {
+    const answer = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (answer.exceptionDetails) throw new Error(JSON.stringify(answer.exceptionDetails));
+    return answer.result.value;
+  }
+  return { send, evaluate, close: () => socket.close() };
 }
 
 async function openWindow(allowsSetup) {
@@ -45,35 +79,19 @@ async function openWindow(allowsSetup) {
     const list = await debugTargets();
     const target = list.find(page => page.url.split("/")[2] === "crest-desktop" && page.url.startsWith("chrome://"));
     if (target) {
-      socket = new WebSocket(target.webSocketDebuggerUrl);
+      connection = await connect(target);
       break;
     }
     await delay(250);
   }
-  if (!socket) throw new Error("Crest did not open its desktop WebUI");
+  if (!connection) throw new Error("Crest did not open its desktop WebUI");
   const settles = Date.now() + 45_000;
-  await within(new Promise((resolve, reject) => {
-    socket.onopen = resolve;
-    socket.onerror = () => reject(new Error("Could not connect to the installed window"));
-  }), settles, "The installed window did not accept a connection");
-  const answers = new Map();
-  const connected = socket;
-  connected.onmessage = ({ data }) => {
-    const message = JSON.parse(data);
-    answers.get(message.id)?.(message);
-    answers.delete(message.id);
-  };
-  let sent = 0;
-  const evaluate = expression => new Promise(resolve => {
-    const id = ++sent;
-    answers.set(id, resolve);
-    connected.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
-  });
+  const { evaluate } = connection;
   // The window's page may still be loading, or load again, when the target first lists: the
   // engine then answers with an error and no value, so ask again until it settles.
   let ready, detail;
   while (ready === undefined && Date.now() < settles) {
-    const message = await within(evaluate(`(() => {
+    const value = await evaluate(`(() => {
       const failure = document.querySelector(".boot-failure");
       if (failure) return failure.textContent;
       const setup = document.querySelector(".setup-window");
@@ -83,22 +101,14 @@ async function openWindow(allowsSetup) {
           .findLast(button => button.offsetWidth && !button.closest("[inert]"));
         next?.click();
       }
-    })()`), settles, "The installed interface did not respond").catch(error => ({ error: error.message }));
-    const value = message.result?.result?.value;
+    })()`).catch(error => { detail = error.message; });
     if (value === true || typeof value === "string") ready = value;
     else {
-      detail = JSON.stringify(message.error ?? message.result?.exceptionDetails ?? message.result);
       await delay(500);
     }
   }
   if (ready !== true) throw new Error(`The installed interface failed to open: ${ready ?? detail ?? "it did not finish opening"}`);
-  return async expression => {
-    const message = await within(evaluate(expression), Date.now() + 5_000, "The browser window did not answer");
-    if (message.error || message.result.exceptionDetails) {
-      throw new Error(JSON.stringify(message.error ?? message.result.exceptionDetails));
-    }
-    return message.result.result.value;
-  };
+  return evaluate;
 }
 
 async function shell(evaluate, ...args) {
@@ -210,8 +220,74 @@ async function quit(evaluate) {
   const exited = new Promise(resolve => browser.once("exit", resolve));
   await shell(evaluate, "quit");
   assert.equal(await within(exited, Date.now() + 30_000, "Crest did not quit"), 0);
-  socket.close();
-  socket = undefined;
+  connection.close();
+  connection = undefined;
+}
+
+async function verifyPageZoom(frame, page) {
+  const scales = "[devicePixelRatio, visualViewport.scale]";
+  const shellBaseline = await frame.evaluate(scales);
+  const pageBaseline = await page.evaluate(scales);
+  // Sample both layout and compositor zoom. The latter can magnify the entire
+  // sidebar without changing its CSS width or the zoom shown by Site Controls.
+  async function center(selector) {
+    const deadline = Date.now() + 5_000;
+    do {
+      const point = await frame.evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        if (!element) return null;
+        const bounds = element.getBoundingClientRect();
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        return element.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      })()`);
+      if (point) return point;
+      await delay(50);
+    } while (Date.now() < deadline);
+    throw new Error(`Could not target ${selector} in the installed window`);
+  }
+  async function expectPageZoom(name, enlarged) {
+    const settles = Date.now() + 5_000;
+    while (true) {
+      const [layout, visual] = await page.evaluate(scales);
+      if ((enlarged ? layout > pageBaseline[0] : layout === pageBaseline[0]) && visual === pageBaseline[1]) break;
+      if (Date.now() >= settles) throw new Error(`${name} did not reach the webpage (layout ${layout}, visual ${visual})`);
+      await delay(50);
+    }
+    assert.deepEqual(await frame.evaluate(scales), shellBaseline, `${name} scaled the browser controls`);
+  }
+  const guest = await center("embed.page-frame");
+  // Windows supplies a wheel tick that Chromium uses to distinguish native
+  // site zoom from a wheel event synthesized through the debugging protocol.
+  const input = fileURLToPath(new URL("./Tests/windows_zoom_input.py", import.meta.url));
+  const native = (...args) => promisify(execFile)("python", [input, String(browser.pid), ...args], { windowsHide: true });
+  await native("wheel", String(guest.x), String(guest.y));
+  await expectPageZoom("Ctrl+wheel", true);
+  await frame.evaluate(`document.querySelector(".site-control-trigger").click()`);
+  const deadline = Date.now() + 5_000;
+  while (!await frame.evaluate(`!!document.querySelector('.zoom [aria-label="Actual Size"]:enabled')`)) {
+    if (Date.now() >= deadline) throw new Error("Site Controls did not offer a page zoom reset");
+    await delay(50);
+  }
+  await frame.evaluate(`document.querySelector('.zoom [aria-label="Actual Size"]').click()`);
+  await expectPageZoom("Actual Size", false);
+  await frame.evaluate(`document.querySelector(".site-control-trigger").click()`);
+  const point = await center(".site-control-trigger");
+  // Deliver to the shell itself, where a pinch that starts over browser
+  // controls would otherwise enter Chromium's default visual zoom path.
+  await frame.send("Input.synthesizePinchGesture", { ...point, scaleFactor: 1.6, gestureSourceType: "mouse" });
+  assert.deepEqual(await frame.evaluate(scales), shellBaseline, "A touchpad pinch magnified the browser controls");
+  assert.deepEqual(await page.evaluate(scales), pageBaseline, "Pinching the sidebar changed the webpage zoom");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await frame.send("Input.dispatchMouseEvent", { type, ...guest, button: "left", clickCount: 1 });
+  }
+  for (const [key, enlarged] of [
+    ["equal", true], ["minus", false], ["plus", true], ["reset", false],
+    ["keypad-plus", true], ["keypad-minus", false], ["keypad-plus", true], ["keypad-reset", false],
+  ]) {
+    await native(key);
+    await expectPageZoom(`Ctrl+${key}`, enlarged);
+  }
 }
 
 async function verifyPrivateNavigation(evaluate) {
@@ -230,9 +306,23 @@ async function verifyPrivateNavigation(evaluate) {
     const deadline = Date.now() + 15_000;
     do {
       const pages = await debugTargets();
-      const privateWindow = pages.some(page => page.url.startsWith("chrome://crest-desktop/") &&
+      const privateWindow = pages.find(page => page.url.startsWith("chrome://crest-desktop/") &&
         new URL(page.url).searchParams.get("kind") === "private");
-      if (privateWindow && pages.some(page => page.url === url && page.title === title)) return;
+      const target = pages.find(page => page.url === url && page.title === title);
+      if (privateWindow && target) {
+        const frame = await connect(privateWindow);
+        try {
+          const page = await connect(target);
+          try {
+            await verifyPageZoom(frame, page);
+          } finally {
+            page.close();
+          }
+        } finally {
+          frame.close();
+        }
+        return;
+      }
       await delay(100);
     } while (Date.now() < deadline);
     throw new Error("The installed Private Window did not load its first page");
@@ -263,8 +353,9 @@ try {
   await quit(evaluate);
   console.log(`Installed Crest restored window ${window}, maximized, with Restore Down bounds ${JSON.stringify(restored)}.`);
   console.log("Installed Crest loaded the first page in a Private Window.");
+  console.log("Page zoom accepted Ctrl+wheel, top-row and keypad shortcuts, and Site Controls. Browser controls kept their scale during pinch.");
 } finally {
-  socket?.close();
+  connection?.close();
   if (browser?.pid && browser.exitCode === null) {
     const stop = spawn("taskkill", ["/T", "/F", "/PID", String(browser.pid)], { stdio: "inherit" });
     await new Promise(resolve => stop.once("exit", resolve));

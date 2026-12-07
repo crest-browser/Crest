@@ -24,6 +24,15 @@ struct BrowserInteractionCapabilities: Equatable, Sendable {
     /// Allows selecting multiple sidebar items for shared batch actions.
     var supportsMultiSelection = true
 
+    /// Moves the window when the sidebar's empty space is dragged. A
+    /// sidebar drawn as a card that is itself picked up turns this off.
+    var movesWindowFromEmptySpace = true
+
+    /// Offers a new tab from the New Tab row, the Space's menu and a double
+    /// click on the sidebar's empty space. A sidebar drawn as a card of the
+    /// Space manager turns this off, since a new tab would leave it.
+    var opensNewTabs = true
+
     var allowsMultiSelection: Bool { supportsOrganization && supportsMultiSelection }
 
     /// The least a control gives the least precise input the shell accepts.
