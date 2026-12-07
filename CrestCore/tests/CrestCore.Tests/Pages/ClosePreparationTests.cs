@@ -153,6 +153,28 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
     }
 
+    /// An engine that never reports the downloads a quit stopped holds it
+    /// only briefly: the quit goes after the limit without a word from it, as
+    /// nothing else would end it.
+    [Fact]
+    public void AQuitWaitsOnlyBrieflyForEnginesToReportTheDownloadsItStopped() {
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+        var (app, engine, _, page, workspace, _, space, _) = LivePage(clock);
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Downloading, received: 40)));
+        app.Drain();
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var asked = Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+        Assert.DoesNotContain(app.Send(new AnswerQuitWithDownloads(asked.PromptId, Quits: true)), change => change is CloseReady);
+        clock.Advance(ClosePreparations.DownloadStopLimit - TimeSpan.FromMilliseconds(1));
+        Assert.DoesNotContain(app.Drain(), change => change is CloseReady);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
     [Fact]
     public void TabCloseAndClearWaitForPermissionAndOfferUndoOnlyAfterClearing() {
         var fixture = SavedSession();

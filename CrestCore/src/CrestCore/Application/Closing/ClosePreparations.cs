@@ -9,9 +9,10 @@ namespace CrestCore.Application;
 /// that goes meanwhile has nothing to ask, and one that shows another document
 /// after it agreed voids the answer. Quitting with downloads in progress then
 /// asks the person; a quit they agree to stops the downloads and goes once
-/// their engines report them stopped, and one whose downloads all end while
-/// the person is asked has nothing left to ask. A quit allowed tells the
-/// device, whose windows then stay the ones the next launch reopens.
+/// their engines report them stopped, or after a few seconds without word,
+/// and one whose downloads all end while the person is asked has nothing
+/// left to ask. A quit allowed tells the device, whose windows then stay the
+/// ones the next launch reopens.
 internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads, DataDeletions deletions,
     IIdSource ids) {
     #region Types
@@ -34,7 +35,18 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         /// The person chose to quit and stop the downloads in progress, and
         /// the quit waits for their engines to stop them.
         public bool StopsDownloads { get; set; }
+        /// Ends the wait for the engines to stop the downloads, while it runs.
+        public IDisposable? StopLimit { get; set; }
     }
+
+    #endregion
+
+    #region Static Variables
+
+    /// How long a quit waits for the engines to report the downloads it
+    /// stopped. An engine that never does still gets the quit, and asks about
+    /// a download it still runs on its own.
+    internal static readonly TimeSpan DownloadStopLimit = TimeSpan.FromSeconds(3);
 
     #endregion
 
@@ -217,14 +229,24 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// The person chose to quit and stop the downloads in progress. Each is
     /// stopped on its engine, and the quit goes once none is live, as the
     /// engines report them stopped: an engine handed the quit while one of
-    /// its downloads still runs would ask about it again on its own.
-    internal void StopDownloads(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    /// its downloads still runs would ask about it again on its own. An
+    /// engine that has not reported by `DownloadStopLimit` holds the quit no
+    /// longer.
+    internal void StopDownloads(CrestApp app, ChangeFeed changes) {
         var preparation = underway!;
         if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
         preparation.PromptId = null;
         preparation.StopsDownloads = true;
-        engineDownloads.StopAll(changes, issue);
+        app.EngineDownloads.StopAll(changes, app.Issue);
         DownloadsChanged(changes);
+        if (ReferenceEquals(underway, preparation))
+            preparation.StopLimit = app.After(DownloadStopLimit, elapsed => StopWaiting(preparation, elapsed));
+    }
+
+    /// The engines did not report every download the quit stopped in time:
+    /// the quit goes anyway, unless it went already.
+    private void StopWaiting(Preparation preparation, ChangeFeed changes) {
+        if (ReferenceEquals(underway, preparation)) Finish(allowed: true, changes);
     }
 
     /// The downloads changed. A quit that waits on them goes once none is
@@ -275,6 +297,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     internal void Finish(bool allowed, ChangeFeed changes) {
         var preparation = underway!;
         underway = null;
+        preparation.StopLimit?.Dispose();
         allowed = allowed && StillAgreed(preparation);
         if (preparation.Quits && allowed) device.AcceptQuit();
         if (preparation.PromptId is { } prompt) changes.Publish(new PromptSettled(prompt));
