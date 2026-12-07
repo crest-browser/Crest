@@ -17,6 +17,15 @@ internal sealed partial class Device {
         }
     }
 
+    /// The order the person keeps extensions in among Site Controls' tiles.
+    private SiteControlExtensionOrder siteControlExtensionOrder = SiteControlExtensionOrder.Empty;
+
+    internal SiteControlExtensionOrder SiteControlExtensionOrder {
+        get {
+            lock (gate) return siteControlExtensionOrder;
+        }
+    }
+
     #endregion
 
     #region Actions - Site Controls
@@ -43,6 +52,19 @@ internal sealed partial class Device {
             storage?.EnqueueDevice(Records());
             if (!chosen.Equals(SiteControlTopActions.DefaultsFor(Platform)))
                 changes.Publish(new SiteControlTopActionsChanged(SiteControlTopActions.DefaultsFor(Platform)));
+        }
+    }
+
+    /// Keeps the order `revise` makes of the device's own, and publishes it
+    /// when it changed.
+    internal void ReviseSiteControlExtensionOrder(ChangeFeed changes,
+        Func<SiteControlExtensionOrder, SiteControlExtensionOrder> revise) {
+        lock (gate) {
+            var revised = revise(siteControlExtensionOrder);
+            if (revised.Equals(siteControlExtensionOrder)) return;
+            siteControlExtensionOrder = revised;
+            storage?.EnqueueDevice(Records());
+            changes.Publish(new SiteControlExtensionOrderChanged(revised));
         }
     }
 

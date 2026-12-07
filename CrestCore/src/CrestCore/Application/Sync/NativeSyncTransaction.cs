@@ -55,7 +55,7 @@ internal sealed class NativeSyncTransaction : IDisposable {
     /// 2001.
     internal void Stage(SessionState session, SyncDeletionReason reason,
         IReadOnlyDictionary<string, SyncDeletionReason> removals, double now, IReadOnlySet<string>? emptied = null) {
-        Journal = Journal.Stage(StoredSessionCodec.Encode(session), reason, now, removals, emptied);
+        Journal = Journal.Stage(session, reason, now, removals, emptied);
         _ = Journal.Read();
     }
 

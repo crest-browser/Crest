@@ -20,6 +20,7 @@ import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
 import type { WindowContents } from "../WindowContents.svelte";
 import { SidebarElements } from "./SidebarElements";
 import { SidebarItem } from "./SidebarItem";
+import { SidebarLiftReach } from "./SidebarLiftReach";
 import { SidebarMultiSelection } from "./SidebarMultiSelection.svelte";
 import { type SidebarProjection, VisibleSidebar } from "./VisibleSidebar.svelte";
 
@@ -82,6 +83,8 @@ export class WindowSidebar {
     private readonly session: Session;
     private readonly questions: WindowQuestions;
     private readonly contents: WindowContents;
+    /** Whose rows the sidebar renames: the shown Space's, or every presented Space's on the Space manager's board. */
+    private readonly reach: SidebarLiftReach;
 
     /** The modifier keys held in the window now, which Clear beside the open tabs reads. */
     public readonly modifiers: HeldModifiers;
@@ -111,6 +114,9 @@ export class WindowSidebar {
 
     /** The folder being renamed in place, or null. */
     public renamedFolder = $state<string | null>(null);
+
+    /** The Space of the tab or folder being renamed in place, or null. */
+    public renamedSpace = $state<string | null>(null);
 
     /** The split whose header is being renamed in place, or null. */
     public renamedSplit = $state<string | null>(null);
@@ -151,16 +157,21 @@ export class WindowSidebar {
 
     // #region Constructors
 
-    /** The sidebar of the window open over `session`, which asks its questions on that window's `questions`. */
+    /**
+     * The sidebar of the window open over `session`, which asks its questions
+     * on that window's `questions` and reaches the rows `reach` says.
+     */
     public constructor(
         session: Session,
         contents: WindowContents,
         modifiers: HeldModifiers,
         questions: WindowQuestions,
+        reach: SidebarLiftReach = SidebarLiftReach.sidebar,
     ) {
         this.session = session;
         this.questions = questions;
         this.contents = contents;
+        this.reach = reach;
         this.modifiers = modifiers;
         this.visibility = new VisibleSidebar();
         this.selection = new SidebarMultiSelection();
@@ -194,9 +205,7 @@ export class WindowSidebar {
 
     /** Starts renaming a tab where it stands; a pinned tile has no room for a field, so it asks in a dialog. */
     public renameTab(spaceId: string, tabId: string): void {
-        const tab = this.shows(spaceId)
-            ? this.contents.space?.tabs.find((candidate) => candidate.id === tabId)
-            : undefined;
+        const tab = this.renamable(spaceId)?.tabs.find((candidate) => candidate.id === tabId);
         if (!tab) return;
         if (tab.placement === TabPlacement.pinned) {
             this.ask({ spaceId, tab });
@@ -204,13 +213,15 @@ export class WindowSidebar {
         }
         this.endRename();
         this.renamedTab = tabId;
+        this.renamedSpace = spaceId;
     }
 
     /** Starts renaming a folder where it stands. */
     public renameFolder(spaceId: string, folderId: string): void {
-        if (!this.shows(spaceId)) return;
+        if (!this.renamable(spaceId)) return;
         this.endRename();
         this.renamedFolder = folderId;
+        this.renamedSpace = spaceId;
     }
 
     /** Starts renaming a split in its header, as the Mac's BrowserSidebarSplitGroupHeader does. */
@@ -233,21 +244,34 @@ export class WindowSidebar {
 
     /** Ends the rename under way, giving its tab or folder `title` unless the person let it go. */
     public finishRename(title: string | null): void {
-        const space = this.contents.space;
+        const spaceId = this.renamedSpace;
         const tabId = this.renamedTab;
         const folderId = this.renamedFolder;
         this.endRename();
-        if (!space || title === null) return;
+        if (spaceId === null || title === null) return;
         const { workspaceId } = this.session;
-        if (tabId !== null) this.send(RenameTab({ workspaceId, spaceId: space.id, tabId, title }));
-        if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId: space.id, folderId, title }));
+        if (tabId !== null) this.send(RenameTab({ workspaceId, spaceId, tabId, title }));
+        if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId, folderId, title }));
     }
 
     /** Lets a rename go without renaming, as showing another Space does. */
     public endRename(): void {
         this.renamedTab = null;
         this.renamedFolder = null;
+        this.renamedSpace = null;
         this.renamedSplit = null;
+    }
+
+    /**
+     * The Space whose rows a rename may start in: the Space the window shows,
+     * or on the Space manager's board any presented Space, as each card acts
+     * as the shown one (the Mac's `sidebarSpaceActsAsShown`).
+     */
+    private renamable(spaceId: string): SpaceState | undefined {
+        const shown = this.contents.space;
+        if (shown?.id === spaceId) return shown;
+        if (!this.reach.spansSpaces) return undefined;
+        return this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
     }
 
     // #endregion

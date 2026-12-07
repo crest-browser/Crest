@@ -386,6 +386,60 @@ class ReleasePreflightTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual((outputs["mac"], outputs["windows"]), ("true", windows))
 
+    def test_every_channel_sends_ios_to_testflight_only_after_it_changed(self):
+        self.publish_appcast("nightly", self.current_commit, "nightly-current", build=1070, version="0.5.26")
+
+        def record(commit: str, build: str = "1070") -> None:
+            self.git("checkout", "updates")
+            (self.repository / "testflight.json").write_text(
+                json.dumps({"schemaVersion": 1, "commit": commit, "version": "0.5.26", "build": int(build)}) + "\n"
+            )
+            self.git("add", "testflight.json")
+            self.git("commit", "-m", "Record TestFlight build")
+            self.git("checkout", "main")
+
+        def publish(expected, **environment) -> dict[str, str]:
+            result, outputs = self.preflight(**({"IOS_ENABLED": "true"} | environment))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((outputs["mac"], outputs["ios"], outputs["should_publish"]), expected)
+            return outputs
+
+        # Nothing on TestFlight yet; then the recorded commit needs no new build.
+        publish(("false", "true", "true"))
+        publish(("false", "false", "false"), IOS_ENABLED="")
+        record(self.current_commit)
+        publish(("false", "false", "false"))
+        self.commit_paths("CrestMac/Browser.swift")
+        publish(("true", "false", "true"))
+        self.commit_paths("CrestMobile/App/Browser.swift")
+        publish(("true", "true", "true"))
+        # A merge sends it to TestFlight too, as it publishes Development.
+        publish(("true", "true", "true"), GITHUB_EVENT_NAME="push")
+
+        # A merge that changes only the iOS app publishes nothing for the Mac
+        # or Windows, but still reserves its build number like every release.
+        head = self.git("rev-parse", "HEAD")
+        self.publish_appcast("development", head, "development-current", build=1075, version="0.5.27")
+        self.publish_appcast("development", head, "windows-development-current", build=1075,
+                             version="0.5.27", platform="windows")
+        mobile = self.commit_paths("CrestMobile/App/Settings.swift")
+        development = publish(("false", "true", "true"), GITHUB_EVENT_NAME="push", WINDOWS_ENABLED="true")
+        self.assertEqual(development["windows"], "false")
+        self.assertGreater(int(development["build_number"]), 1075)
+        self.assertRegex(development["release_tag"], rf"^development-.+-{development['build_number']}-r61\.1$")
+        record(mobile, development["build_number"])
+
+        # Nightly then skips the build TestFlight has, and a later change gets
+        # a build number above the Development upload's.
+        publish(("true", "false", "true"))
+        self.commit_paths("CrestMobile/App/Tabs.swift")
+        nightly = publish(("true", "true", "true"), GITHUB_RUN_NUMBER="62")
+        self.assertGreater(int(nightly["build_number"]), int(development["build_number"]))
+        # A delayed run of an older commit can't replace the newer upload.
+        self.git("checkout", "--detach", head)
+        publish(("false", "false", "false"), GITHUB_EVENT_NAME="push")
+        self.git("checkout", "main")
+
     def test_nightly_cannot_displace_waiting_windows_development(self):
         def concurrency(workflow: pathlib.Path) -> dict[str, str]:
             block = re.search(r"(?m)^( *)concurrency:\n((?:\1  [^\n]+\n)+)", workflow.read_text())
@@ -450,7 +504,7 @@ class ReleasePreflightTests(unittest.TestCase):
         tag = "experimental-0.5.26-preview-2026-09-03-1081-r81.1"
         asset_base = f"Crest-0.5.26-experimental-2026-09-03-{self.current_commit[:7]}"
         self.publish_appcast("experimental", self.current_commit, tag, build=1081, version="0.5.26")
-        gate = workflow_script("Check both Experimental feeds before building", EXPERIMENTAL_WORKFLOW)
+        gate = workflow_script("Check both Experimental feeds before signing", EXPERIMENTAL_WORKFLOW)
         environment = dict(GITHUB_WORKFLOW_SHA=workflow_sha, SOURCE_SHA=self.current_commit,
                            RELEASE_BUILD_NUMBER="1081", RELEASE_MARKETING_VERSION="0.5.26",
                            RELEASE_TAG=tag, RELEASE_ASSET_BASE=asset_base)

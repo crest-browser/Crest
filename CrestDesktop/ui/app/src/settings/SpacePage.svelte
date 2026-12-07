@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import ChromeButton from "../shell/ChromeButton.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Group, Segmented } from "./controls";
@@ -129,6 +130,15 @@
     >
         <SymbolIcon name="ellipsis.circle" size={16} />
     </button>
+    <!-- Beside a card of the Space manager the page closes with a button beside its actions, as the Mac's. -->
+    {#if model.close}
+        <ChromeButton
+            symbol="xmark"
+            label={model.closeText}
+            className="settings-space-close"
+            onClick={() => model.close?.()}
+        />
+    {/if}
 </header>
 {#if !model.isPrivate}
     {@render groupCrestRow()}

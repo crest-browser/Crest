@@ -59,7 +59,8 @@ struct BrowserReleasePage: Equatable, Sendable {
 
     /// The page of the release this launch follows an update to, for the
     /// first window over the person's own Spaces that asks once it opens;
-    /// nil for every other window, and after any other launch.
+    /// nil for every other window, after any other launch, and on iPhone and
+    /// iPad, where the App Store and TestFlight say what changed.
     @MainActor static func dueAtLaunch(in browser: BrowserStore) async -> BrowserReleasePage? {
         guard browser.family.keepsWindowRecords else { return nil }
         let due = ((try? browser.core.send(TakeReleaseNotes())) ?? []).lazy.compactMap { change -> ReleaseNotesDue? in

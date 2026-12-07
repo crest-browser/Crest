@@ -11,8 +11,7 @@ struct MobileBrowserSidebarSpaceSurface: View {
 
         MobileBrowserSidebarSpaceContent(
             configuration: configuration,
-            space: space,
-            isSelected: isSelected
+            space: space
         )
         .environment(\.colorScheme, spaceColorScheme)
         // Blur and redaction are drawing effects; rows still run their tasks.

@@ -27,10 +27,10 @@ struct BrowserUtilityListRowLabel<Icon: View, Trailing: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: BrowserUtilityListMetrics.iconSpacing) {
             icon
                 .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
+                .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize)
 
             VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
                 Text(title)
@@ -45,7 +45,7 @@ struct BrowserUtilityListRowLabel<Icon: View, Trailing: View>: View {
 
             trailing
         }
-        .padding(.horizontal, CrestSpacing.extraSmall)
+        .padding(.horizontal, BrowserUtilityListMetrics.contentInset)
         .padding(.vertical, CrestSpacing.small)
         .contentShape(.rect)
     }

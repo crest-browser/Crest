@@ -32,12 +32,15 @@ struct BrowserTabPreviewSource: ViewModifier {
     private var preview: BrowserTabPreviewState? { previewOverride ?? sidebarInteraction?.tabPreview }
 
     /// Whether the pointer or the keyboard rests on the row while it may be
-    /// previewed.
+    /// previewed. Checking pointer/keyboard rest first keeps non-hovered rows
+    /// from observing drag and preview state across every scroll frame.
     private var isRested: Bool {
-        guard let preview, preview.isHosted, preview.isSidebarShown, let context, context.capabilities.supportsHover,
+        guard let context else { return false }
+        guard isPointerOver || isKeyboardFocused(in: context) else { return false }
+        guard let preview, preview.isHosted, preview.isSidebarShown, context.capabilities.supportsHover,
             subject.isTurnedOn, !isDragging, context.isCurrentAndUnlocked
         else { return false }
-        return isPointerOver || isKeyboardFocused(in: context)
+        return true
     }
 
     private var isDragging: Bool {

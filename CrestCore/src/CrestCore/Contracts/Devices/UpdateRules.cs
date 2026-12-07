@@ -20,6 +20,12 @@ internal sealed class UpdateRules {
     /// which no platform reads.
     internal bool SupportsReleaseNotes { get; }
 
+    /// Whether the first window of a launch that follows an update opens the
+    /// release's notes, as the Mac and Windows do. On iPhone and iPad, the App
+    /// Store and TestFlight say what changed, so a launch opens none and About
+    /// still links to them.
+    internal bool OpensReleaseNotesAfterUpdate { get; }
+
     /// Whether the updater forgets the channel the person chose when a build
     /// packaged for another channel replaces the one they chose it in, and
     /// follows the new build's channel, as the Mac's
@@ -50,6 +56,7 @@ internal sealed class UpdateRules {
     internal UpdateRules(
         bool supportsSoftwareUpdates,
         bool supportsReleaseNotes,
+        bool opensReleaseNotesAfterUpdate,
         bool resetsChannelWhenRepackaged,
         bool refusesOlderDisplayedVersion,
         string releasePagePlatform,
@@ -57,6 +64,7 @@ internal sealed class UpdateRules {
         IReadOnlyList<ReleasePageChannel> releasePageChannels) {
         SupportsSoftwareUpdates = supportsSoftwareUpdates;
         SupportsReleaseNotes = supportsReleaseNotes;
+        OpensReleaseNotesAfterUpdate = opensReleaseNotesAfterUpdate;
         ResetsChannelWhenRepackaged = resetsChannelWhenRepackaged;
         RefusesOlderDisplayedVersion = refusesOlderDisplayedVersion;
         ReleasePagePlatform = releasePagePlatform;

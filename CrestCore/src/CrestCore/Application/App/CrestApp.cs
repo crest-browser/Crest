@@ -215,6 +215,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         lock (gate) return query.Answer(this);
     }
 
+    /// The file the download `downloadId` finished in, for a desktop host
+    /// that reads a download's file only where the core recorded it. Null
+    /// while it has none.
+    internal string? FinishedDownloadFile(Guid downloadId) {
+        lock (gate) return downloads.FinishedFile(downloadId);
+    }
+
     #endregion
 
     #region Actions - Content filter

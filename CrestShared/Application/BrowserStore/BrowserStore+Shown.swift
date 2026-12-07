@@ -41,6 +41,19 @@ extension BrowserStore {
 
     // MARK: - Actions - Reading
 
+    /// Whether this window lays every Space it can show out over its pages,
+    /// as the Space manager does.
+    var showsSpaceManager: Bool {
+        windowModel?.showsSpaceManager == true
+    }
+
+    /// Whether this window lays out `spaceID`'s sidebar for a person to work
+    /// in, as the core's `Window.Presents` says: the Space it shows, or, while
+    /// it shows the Space manager, every Space it can show.
+    func presentsSpace(_ spaceID: UUID) -> Bool {
+        spaceID == selectedSpaceID || (showsSpaceManager && availableSpaces.contains { $0.id == spaceID })
+    }
+
     /// The tabs this window's content shows side by side in `space`, in
     /// column order, or none where it shows no tab there.
     func cards(in space: SpaceModel) -> [TabStateModel] {
