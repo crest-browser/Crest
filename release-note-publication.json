@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "desktop-site-controls-every-extension",
+    "development": "space-manager-opens-without-crashing",
     "nightly": "site-controls-every-extension"
   }
 }
