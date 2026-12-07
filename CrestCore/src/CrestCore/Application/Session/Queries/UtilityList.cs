@@ -65,14 +65,17 @@ public sealed record UtilityList(
 
         var collected = Surface.Collect(context);
         var refreshesAt = RefreshMoment(collected, activeFilter, calendar);
-        var matched = collected
-            .Where(entry => entry.Matches(trimmed) && activeFilter.Includes(entry, calendar))
-            .OrderByDescending(entry => entry.Date);
-
-        var sections = GroupByTime(matched, calendar);
-        if (sections.Count == 0) {
+        var matched = new List<UtilityEntry>(collected.Count);
+        foreach (var entry in collected) {
+            if (entry.Matches(trimmed) && activeFilter.Includes(entry, calendar)) {
+                matched.Add(entry);
+            }
+        }
+        if (matched.Count == 0) {
             return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt);
         }
+
+        var sections = GroupByTime(matched.OrderByDescending(static entry => entry.Date), calendar);
         return new UtilityListSections(Surface, activeFilter, refreshesAt, sections);
     }
 
@@ -94,23 +97,42 @@ public sealed record UtilityList(
 
     private static IReadOnlyList<UtilityListSection> GroupByTime(IEnumerable<UtilityEntry> entries, UtilityCalendar calendar) {
         var headings = new List<UtilityTimeHeading>();
-        var rowsById = new Dictionary<string, List<UtilityListRow>>(StringComparer.Ordinal);
+        var rowGroups = new List<List<UtilityListRow>>();
+        var indexByKey = new Dictionary<long, int>();
+        bool hasLast = false;
+        long lastKey = 0;
+        List<UtilityListRow>? lastRows = null;
         foreach (var entry in entries) {
-            var heading = UtilityTimeSection.Of(entry.Date, calendar);
-            if (!rowsById.TryGetValue(heading.Id, out var rows)) {
-                headings.Add(heading);
-                rows = [];
-                rowsById[heading.Id] = rows;
+            long key = UtilityTimeSection.BucketKey(entry.Date, calendar);
+            if (hasLast && key == lastKey) {
+                lastRows!.Add(entry.Row);
+                continue;
             }
-            rows.Add(entry.Row);
+            if (!indexByKey.TryGetValue(key, out int groupIndex)) {
+                groupIndex = headings.Count;
+                indexByKey[key] = groupIndex;
+                headings.Add(UtilityTimeSection.Of(entry.Date, calendar));
+                lastRows = [];
+                rowGroups.Add(lastRows);
+            } else {
+                lastRows = rowGroups[groupIndex];
+            }
+            hasLast = true;
+            lastKey = key;
+            lastRows.Add(entry.Row);
         }
-        return [.. headings.Select(heading => new UtilityListSection(
-            heading.Id,
-            heading.Section,
-            heading.Title,
-            heading.Caption,
-            heading.SortDate,
-            rowsById[heading.Id]))];
+        var sections = new UtilityListSection[headings.Count];
+        for (int i = 0; i < headings.Count; i++) {
+            var heading = headings[i];
+            sections[i] = new UtilityListSection(
+                heading.Id,
+                heading.Section,
+                heading.Title,
+                heading.Caption,
+                heading.SortDate,
+                rowGroups[i]);
+        }
+        return sections;
     }
 
     private static UtilityListEmpty EmptyAnswer(UtilitySurface surface, UtilityFilter filter, string trimmedQuery,

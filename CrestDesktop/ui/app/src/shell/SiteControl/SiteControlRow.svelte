@@ -5,6 +5,7 @@
 
     import SymbolIcon from "../../SymbolIcon.svelte";
 
+    /** A row on a Site Controls card, as the Mac's `SiteControlsRow`: its symbol, title, value and page chevron. */
     let {
         title,
         symbol,
@@ -37,38 +38,17 @@
 {/snippet}
 
 {#if onClick}
-    <button type="button" class="row" data-site-page={page} disabled={inactive} onclick={onClick}>
+    <button type="button" class="site-control-row" data-site-page={page} disabled={inactive} onclick={onClick}>
         {@render face()}
     </button>
 {:else}
-    <div class="row">
+    <div class="site-control-row">
         {@render face()}
         {@render trailing?.()}
     </div>
 {/if}
 
 <style>
-    .row {
-        display: flex;
-        align-items: center;
-        gap: var(--crest-space-small);
-        min-height: var(--crest-layout-site-controls-row-height);
-        min-width: 0;
-        width: 100%;
-        padding: var(--crest-space-extraExtraSmall) var(--crest-space-extraSmall);
-        border-radius: var(--crest-radius-compact);
-        text-align: start;
-        font: var(--crest-type-note);
-    }
-
-    button.row:hover:enabled {
-        background: var(--site-tile-hover);
-    }
-
-    button.row:disabled {
-        opacity: var(--crest-opacity-disabled);
-    }
-
     .words {
         display: flex;
         flex-direction: column;
@@ -80,6 +60,10 @@
     small,
     .value {
         color: var(--prompt-ink-secondary);
+        font: var(--crest-type-note);
+    }
+
+    small {
         font: var(--crest-type-metadata);
     }
 

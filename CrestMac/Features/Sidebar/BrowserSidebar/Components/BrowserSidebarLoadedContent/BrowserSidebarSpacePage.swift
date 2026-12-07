@@ -99,9 +99,7 @@ struct BrowserSidebarSpacePage: View {
             utilitySurface: utilityPresentation.surface,
             utilitySearchText: utilitySearchText,
             utilityFilter: utilityFilter,
-            utilityDownloads: downloadCenter.items(
-                for: space.profileID
-            ),
+            downloadCenter: downloadCenter,
             utilityActions: utilityActions,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
             clearHistory: { confirmClear(pageSpace) },
@@ -121,12 +119,7 @@ struct BrowserSidebarSpacePage: View {
             if locked, isSelected { browser.tabMultiSelection.clear() }
         }
         .modifier(SpaceColorScheme(branding: space.settings.look))
-        .blur(
-            radius: isLocked
-                ? BrowserSidebarMetrics.lockedSpaceBlurRadius
-                : 0
-        )
-        .redacted(reason: isLocked ? .placeholder : [])
+        .modifier(BrowserSidebarLockedSpaceEffect(isLocked: isLocked))
         .allowsHitTesting(isSelected && !isLocked)
         // Retained offscreen pages must not participate when AppKit rebuilds
         // keyboard navigation for a newly focused Start Page command field.
@@ -137,4 +130,21 @@ struct BrowserSidebarSpacePage: View {
         .accessibilityLabel("\(space.settings.name) Space")
     }
 
+}
+
+/// Applies blur and redaction only while a Space is locked so unlocked
+/// sidebars scroll without an always-on filter wrapper over their scroll view.
+private struct BrowserSidebarLockedSpaceEffect: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content
+                .blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+                .redacted(reason: .placeholder)
+        } else {
+            content
+        }
+    }
 }

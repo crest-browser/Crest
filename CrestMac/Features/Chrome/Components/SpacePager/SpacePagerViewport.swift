@@ -130,11 +130,14 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         let assignmentsChanged = shownAssignments != assignments
         let selectionChanged = self.selectedSpaceID != selectedSpaceID
         let accessPoliciesChanged = shownAccessPolicies != accessPolicies
+        let lockChanged = self.isInteractionLocked != isInteractionLocked
+        let topInsetsChanged = pendingContentTopInsets != contentTopInsets
+        let refreshesAllRoots =
+            assignmentsChanged || accessPoliciesChanged
+            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
         shownAssignments = assignments
         shownAccessPolicies = accessPolicies
-        let invalidatesMotion =
-            assignmentsChanged || accessPoliciesChanged || isInteractionLocked
-            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
+        let invalidatesMotion = refreshesAllRoots || isInteractionLocked
         self.presentation = presentation
         presentation?.takeChoices(from: self)
         pendingContentTopInsets = contentTopInsets
@@ -200,9 +203,16 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         }
         if presentationSpaceID == nil { presentationSpaceID = selectedSpaceID }
         applyContentTopInsets(animated: !invalidatesMotion && !selectionChanged)
-        // A changed Space or access policy reaches every retained root, so no
-        // root built under an earlier policy lingers offscreen.
-        prepareHosts(around: presentationSpaceID ?? selectedSpaceID, refreshingAll: invalidatesMotion)
+        // Locking or unlocking horizontal Space swipes during a tab drag must
+        // not replace `rootView` on all retained Space pages; only Space,
+        // policy, accessibility, or content updates need root refreshes.
+        let onlyLockChanged =
+            lockChanged && !refreshesAllRoots && !selectionChanged && !topInsetsChanged && newSpaceStep == nil
+        prepareHosts(
+            around: presentationSpaceID ?? selectedSpaceID,
+            refreshContent: !onlyLockChanged,
+            refreshingAll: refreshesAllRoots
+        )
         positionHosts()
         updateAccessibility()
         publishPresentation()
@@ -255,6 +265,25 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             positionHosts()
             publishPresentation()
         }
+    }
+
+    func finishSettling() {
+        guard let current = motion, let destination = current.settledDestination else { return }
+        finishMotion(token: current.generation, destination: destination)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if let current = motion, let destination = current.settledDestination {
+            finishMotion(token: current.generation, destination: destination)
+            let local = convert(event.locationInWindow, from: nil)
+            if let key = assignment(for: destination),
+                let target = hosts[key]?.hitTest(local), target !== self
+            {
+                target.mouseDown(with: event)
+                return
+            }
+        }
+        super.mouseDown(with: event)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -861,6 +890,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private func startPresentationSampling() {
         guard motionDisplayLink == nil, window != nil else { return }
         let link = displayLink(target: frameObserver, selector: #selector(SpacePagerFrameObserver.sample(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         motionDisplayLink = link
     }
@@ -1078,7 +1108,9 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         copy.compositingFilter = layer.compositingFilter
         copy.backgroundFilters = layer.backgroundFilters
         let sublayers = (layer.sublayers ?? []).filter { !$0.isHidden }
-        let splits = sublayers.contains(where: needsOwnCopy)
+        let splits = sublayers.contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
         let shown = splits ? layer.bounds.intersection(visible) : area
         if !shown.isEmpty {
             // Whole pixels, so the image is never stretched.
@@ -1147,20 +1179,27 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     }
 
     /// Where `layer` and the shown layers beneath it draw, in its own
-    /// coordinates.
+    /// coordinates. Respects `masksToBounds` so clipped scroll containers do
+    /// not walk hundreds of offscreen row sublayers on every Space switch.
     private static func extent(of layer: CALayer) -> CGRect {
-        (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
+        if layer.masksToBounds { return layer.bounds }
+        return (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
             $0.union(layer.convert(extent(of: $1), from: $1))
         }
     }
 
-    /// Whether `layer` or a shown layer beneath it needs a copy of its own:
-    /// one that filters, or one of a material's.
-    private static func needsOwnCopy(_ layer: CALayer) -> Bool {
-        guard !layer.isHidden else { return false }
-        return !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
+    /// Whether `layer` or a shown layer beneath it within `visible` needs a
+    /// copy of its own: one that filters, or one of a material's.
+    private static func needsOwnCopy(_ layer: CALayer, inside visible: CGRect) -> Bool {
+        guard !layer.isHidden, !extent(of: layer).intersection(visible).isEmpty else { return false }
+        if !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
             || !(layer.backgroundFilters ?? []).isEmpty || isMaterial(layer)
-            || (layer.sublayers ?? []).contains(where: needsOwnCopy)
+        {
+            return true
+        }
+        return (layer.sublayers ?? []).contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
     }
 
     /// Whether `layer`'s own coordinates run down the screen: they do when an

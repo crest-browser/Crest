@@ -118,8 +118,38 @@ internal sealed class UtilityEntry {
 
     private static string? HostOf(string? url) {
         if (string.IsNullOrEmpty(url)) return null;
+        if (TryFastAsciiHttpHost(url, out string? fastHost)) return fastHost;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         return uri.Host.Length > 0 ? uri.Host : null;
+    }
+
+    /// Extracts lowercase ASCII hosts from plain `http://` and `https://` URLs
+    /// without allocating a `Uri`, falling back to `Uri.TryCreate` for ports,
+    /// userinfo, IPv6 literals, uppercase hosts, percent escapes, or IDN.
+    private static bool TryFastAsciiHttpHost(string url, out string? host) {
+        host = null;
+        ReadOnlySpan<char> span = url.AsSpan();
+        int start;
+        if (span.StartsWith("https://", StringComparison.Ordinal)) {
+            start = 8;
+        } else if (span.StartsWith("http://", StringComparison.Ordinal)) {
+            start = 7;
+        } else {
+            return false;
+        }
+        ReadOnlySpan<char> rest = span[start..];
+        int end = 0;
+        while (end < rest.Length) {
+            char c = rest[end];
+            if (c is '/' or '?' or '#') break;
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c is '.' or '-')) {
+                return false;
+            }
+            end++;
+        }
+        if (end == 0 || rest[0] == '.' || rest[end - 1] == '.') return false;
+        host = url.Substring(start, end);
+        return true;
     }
 
     #endregion

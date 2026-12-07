@@ -240,6 +240,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                         transientBrowsing: transientBrowsing,
                         didPromoteTransientPage: model.activateSelectedTab,
                         showHistory: presentHistoryFromCommand,
+                        showDownloads: { presentListSheet(.downloads) },
                         paletteMode: $commandPaletteMode,
                         openLocation: openLocation
                     )
@@ -323,6 +324,12 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                             && layout.reservesSidebarWidth,
                         commands: commandContext.paletteRegistry
                     )
+                    // A Quick Window has the page's place, so the page under
+                    // it gives up the keyboard.
+                    .transformEnvironment(\.spaceContentIsInteractive) {
+                        [covered = transientBrowsing.quickWindowRequest != nil] isInteractive in
+                        if covered { isInteractive = false }
+                    }
                     .overlay {
                         MobileTransientBrowsingOverlay(
                             browser: browser, pages: pages, coordinator: transientBrowsing,
@@ -337,24 +344,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     navigation.adaptToFoldedSplit(splits)
                 }
                 .overlay {
-                    MobileRegularUtilityFanLayer(
-                        layout: layout,
-                        layoutDirection: layoutDirection,
+                    MobileRegularDownloadFeedbackLayer(
                         triggerFrameInGlobal: navigation.utilityPresentation
                             .triggerFrameInGlobal,
                         sidebarIsPresented:
                             navigation.regularSidebarIsPresented,
-                        isExpanded: navigation.utilityPresentation
-                            .isSwitcherExpanded,
-                        selectedSurface: navigation.utilityPresentation.surface,
-                        badgeColor: browser.shownSpace?.settings.look.primaryColor.color
-                            ?? CrestBrandTheme.accent,
-                        downloads: model.selectedUtilityDownloads,
-                        newDownloadCount: model.newUtilityDownloads.count,
                         downloadCenter: pages.downloadCenter,
                         profileID: browser.shownSpace?.profileID,
-                        spaceID: browser.shownSpace?.id,
-                        select: navigation.utilityPresentation.present
+                        spaceID: browser.shownSpace?.id
                     )
                 }
                 .overlay {

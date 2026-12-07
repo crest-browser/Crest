@@ -60,8 +60,32 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
             .environment(\.tabFaviconBadgeIsTaken, hasActiveBadge && !replacesIcon && anchor.takesFaviconCorner)
             .environment(\.tabFaviconIsReplaced, replacesIcon)
             .environment(\.tabFaviconNeedsBounds, hasActiveBadge)
-            .overlayPreferenceValue(TabFaviconBoundsKey.self) { iconBounds in
-                if let mark, let tab, let iconBounds {
+            .modifier(
+                BrowserTabStatusBadgeOverlay(
+                    mark: mark,
+                    tab: tab,
+                    anchor: anchor,
+                    replacesIcon: replacesIcon,
+                    iconScale: iconScale
+                )
+            )
+    }
+}
+
+/// Collects favicon anchor bounds only when a tab carries an active status
+/// mark, avoiding per-row preference collection across idle sidebar rows.
+private struct BrowserTabStatusBadgeOverlay: ViewModifier {
+    let mark: BrowserTabStatusMark?
+    let tab: BrowserTabStatusSource?
+    let anchor: BrowserTabStatusBadgeAnchor
+    let replacesIcon: Bool
+    let iconScale: Double
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let mark, let tab {
+            content.overlayPreferenceValue(TabFaviconBoundsKey.self) { iconBounds in
+                if let iconBounds {
                     GeometryReader { proxy in
                         let icon = proxy[iconBounds]
                         let scale = BrowserSidebarDensity(iconScale).contentScale
@@ -79,5 +103,8 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
                     }
                 }
             }
+        } else {
+            content
+        }
     }
 }

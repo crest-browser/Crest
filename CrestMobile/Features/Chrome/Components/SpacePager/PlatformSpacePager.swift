@@ -5,8 +5,23 @@ import SwiftUI
 /// Only a scroll a person drives settles on another Space: a hardware keyboard's
 /// focus also scrolls this view, and the pager then returns to the selected one.
 /// A Space chosen further away than next door scrolls in as a neighbour does:
-/// the strip puts it next door until the scroll comes to rest.
+/// the strip puts it next door until the scroll comes to rest. A Space chosen
+/// in the switcher slides in first and is selected once the scroll comes to
+/// rest, as a swiped one is. Selecting it first had the window lay the Space
+/// out before the slide could move, which held it back until it was all but
+/// over.
 struct PlatformSpacePager<Content: View>: View {
+    // MARK: - Types
+
+    /// What a slide to a chosen Space depends on. When it changes, the pager
+    /// hands its choices a new way to start one.
+    private struct ChoiceInputs: Equatable {
+        let presentation: ObjectIdentifier?
+        let spaceIDs: [UUID]
+        let isInteractionLocked: Bool
+        let reduceMotion: Bool
+    }
+
     // MARK: - Variables
 
     let spaces: [SpaceModel]
@@ -18,6 +33,7 @@ struct PlatformSpacePager<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var presentation
     @State private var progress = TouchSpacePagerProgress()
+    @State private var choices = TouchSpacePagerChoices()
     @State private var visibleSpaceID: UUID?
     /// The order the strip runs along while it scrolls to a Space further
     /// away than next door, or nil for the Spaces' own order.
@@ -93,6 +109,12 @@ struct PlatformSpacePager<Content: View>: View {
                 .onChange(of: selectedSpaceID) { _, spaceID in
                     show(spaceID)
                 }
+                .onChange(of: choiceInputs, initial: true) {
+                    takeChoices()
+                }
+                .onDisappear {
+                    presentation?.releaseChoices(from: choices)
+                }
                 .onChange(of: jumpOrder) { _, _ in
                     // The Space a jump reached stands elsewhere in the
                     // Spaces' own order, which the strip takes again here.
@@ -127,6 +149,32 @@ struct PlatformSpacePager<Content: View>: View {
     }
 
     // MARK: - Actions - Selection
+
+    private var choiceInputs: ChoiceInputs {
+        ChoiceInputs(
+            presentation: presentation.map(ObjectIdentifier.init), spaceIDs: spaces.map(\.id),
+            isInteractionLocked: isInteractionLocked, reduceMotion: reduceMotion)
+    }
+
+    /// Takes the Spaces the person chooses in the switcher, as this pager
+    /// stands now.
+    private func takeChoices() {
+        choices.slideToSpace = { spaceID in slide(to: spaceID) }
+        presentation?.takeChoices(from: choices)
+    }
+
+    /// Starts the slide to `spaceID`, a Space the person chose, which selects
+    /// it once it comes to rest. False where the pager can't slide there, and
+    /// the switcher selects the Space without it: with Reduce Motion on the
+    /// pager doesn't scroll, so nothing would come to rest.
+    private func slide(to spaceID: UUID) -> Bool {
+        guard !isInteractionLocked, !reduceMotion, spaceID != visibleSpaceID,
+            spaces.contains(where: { $0.id == spaceID })
+        else { return false }
+        progress.choose()
+        show(spaceID)
+        return true
+    }
 
     private func commitVisibleSpace() {
         guard !isInteractionLocked, let spaceID = visibleSpaceID,

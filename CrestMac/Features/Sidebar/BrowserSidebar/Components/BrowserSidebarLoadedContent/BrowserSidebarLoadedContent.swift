@@ -143,7 +143,10 @@ struct BrowserSidebarLoadedContent: View {
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
                 SpaceForegroundBlend(
-                    spaces: context.availableSpaces, selectedSpaceID: context.browser.selectedSpaceID)
+                    spaces: context.availableSpaces,
+                    selectedSpaceID: context.browser.selectedSpaceID,
+                    publishesProgress: BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots
+                )
             )
             // The Library button's pile of new files, and the list of
             // downloads that grows up out of its corner, over the switcher

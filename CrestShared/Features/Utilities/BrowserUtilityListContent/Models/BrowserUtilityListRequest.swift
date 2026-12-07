@@ -45,8 +45,8 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
     /// A locked Space's list never asks the core for rows, so no title or
     /// address the lock withholds is ever read into the list.
     let isUnlocked: Bool
-    private let archivedTabs: [ArchivedTabState]
-    private let history: [HistoryEntryState]
+    private let archiveRevision: UInt64
+    private let historyRevisions: [SpaceHistoryRevision]
     private let downloadPreparationIdentities: [BrowserUtilityDownloadPreparationIdentity]
 
     @MainActor
@@ -64,8 +64,8 @@ struct BrowserUtilityListRequest: Equatable, Sendable {
         self.searchText = searchText
         self.filter = filter
         self.isUnlocked = isUnlocked
-        archivedTabs = isUnlocked && surface.reads(.archive) ? space.archive.entries : []
-        history = isUnlocked && surface.reads(.history) ? space.groupHistory : []
+        archiveRevision = isUnlocked && surface.reads(.archive) ? space.archive.revision : 0
+        historyRevisions = isUnlocked && surface.reads(.history) ? space.groupHistoryRevisions : []
         let listed = isUnlocked && surface.reads(.downloads) ? downloads : []
         downloadPreparationIdentities = listed.filter { $0.profileID == assignment.profileID }.map(
             BrowserUtilityDownloadPreparationIdentity.init)

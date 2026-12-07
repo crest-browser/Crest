@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-interface-lint-tooling-minimatch",
+      "category": "internal",
+      "message": "The desktop interface's lint tooling uses the patched minimatch release.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

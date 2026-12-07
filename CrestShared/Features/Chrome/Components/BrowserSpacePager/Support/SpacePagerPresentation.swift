@@ -12,6 +12,13 @@ protocol SpacePagerChooser: AnyObject {
     /// heading to, wrapping at the ends as Next and Previous Space do; false
     /// where the pager can't slide there.
     func slide(_ direction: AdjacentDirection) -> Bool
+    /// Completes an in-flight settling slide at once so a click during its
+    /// final frames lands on the destination Space instead of being dropped.
+    func finishSettling()
+}
+
+extension SpacePagerChooser {
+    func finishSettling() {}
 }
 
 extension EnvironmentValues {
@@ -132,6 +139,12 @@ final class SpacePagerPresentation {
     /// took it, and the caller asks the core for the step itself.
     func chooseAdjacent(_ direction: AdjacentDirection) -> Bool {
         chooser?.slide(direction) ?? false
+    }
+
+    /// Completes an in-flight settling slide immediately so a pointer click
+    /// during its final frames is delivered to the destination surface.
+    func finishSettling() {
+        chooser?.finishSettling()
     }
 
     // MARK: - Actions - Order

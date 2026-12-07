@@ -36,15 +36,61 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
             self.isActive
             && (!requiresSelectedSpace
                 || SidebarSpaceRole.permitsInteraction(isSelected: isSelected, isAvailable: true))
+        let contentSpace = visibleRegion == nil ? scrollContentSpace : nil
+        // Zones inside a scrolling list are only queried during an active
+        // drag lift. Mounting the geometry observer in a conditional background
+        // keeps `content`'s structural identity intact while eliminating dozens
+        // of per-scroll-frame AttributeGraph geometry passes when idle.
+        let observesZone =
+            contentSpace == nil || (isActive && isSelected != false && state.hasLiftInFlight)
+        content
+            .background {
+                if observesZone {
+                    BrowserSidebarReorderZoneGeometryObserver(
+                        target: target,
+                        state: state,
+                        isActive: isActive,
+                        topInset: topInset,
+                        minimumHeight: minimumHeight,
+                        visibleRegion: visibleRegion,
+                        identity: identity,
+                        supportsTouch: capabilities.supportsTouch,
+                        scrollRegionID: scrollRegionID,
+                        contentSpace: contentSpace,
+                        sidebarViewportID: sidebarViewportID,
+                        space: presentation?.assignment
+                    )
+                }
+            }
+    }
+}
+
+private struct BrowserSidebarReorderZoneGeometryObserver: View {
+    let target: BrowserSidebarReorderZone.Target
+    let state: BrowserSidebarReorderState
+    let isActive: Bool
+    let topInset: CGFloat
+    let minimumHeight: CGFloat
+    let visibleRegion: CGRect?
+    let identity: UUID
+    let supportsTouch: Bool
+    let scrollRegionID: UUID?
+    let contentSpace: NamedCoordinateSpace?
+    let sidebarViewportID: UUID?
+    let space: BrowserSpaceRuntimeAssignment?
+
+    var body: some View {
+        let isActive = isActive
         let target = target
         let topInset = topInset
         let minimumHeight = minimumHeight
         let visibleRegion = visibleRegion
-        let supportsTouch = capabilities.supportsTouch
-        let space = presentation?.assignment
-        let contentSpace = visibleRegion == nil ? scrollContentSpace : nil
-        return
-            content
+        let supportsTouch = supportsTouch
+        let space = space
+        let contentSpace = contentSpace
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
             .onGeometryChange(for: BrowserSidebarReorderZone?.self) { proxy in
                 guard isActive else { return nil }
                 let measuredFrame =

@@ -16,7 +16,7 @@ struct SpaceSidebarContent: View {
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
     @Binding var utilityFilter: UtilityFilter
-    let utilityDownloads: [DownloadState]
+    let downloadCenter: BrowserDownloadCenter
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
     let clearHistory: () -> Void
@@ -52,7 +52,7 @@ struct SpaceSidebarContent: View {
     }
 
     private var stripSurface: BrowserUtilitySurface? {
-        isStripSettled ? shownSurface : utilitySurface
+        isStripSettled ? (utilitySurface ?? shownSurface) : utilitySurface
     }
 
     var body: some View {
@@ -136,7 +136,7 @@ struct SpaceSidebarContent: View {
             searchText: $utilitySearchText,
             filter: $utilityFilter,
             commandSurfaceNamespace: commandSurfaceNamespace,
-            downloads: utilityDownloads,
+            downloads: downloadCenter.items(for: space.profileID),
             actions: utilityActions,
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
             clearHistory: clearHistory,

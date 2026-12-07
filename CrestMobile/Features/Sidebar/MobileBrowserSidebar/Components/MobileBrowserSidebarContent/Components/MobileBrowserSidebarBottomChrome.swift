@@ -39,7 +39,6 @@ struct MobileBrowserSidebarBottomChrome: View {
             MobileSpaceActionButtons(
                 browser: configuration.context.browser,
                 pages: configuration.pages,
-                utilityPresentationStyle: configuration.utilityPresentationStyle,
                 configuration: configuration.spaceActionsConfiguration
             )
             .toolbarItems(placement: controlPlacement.spaceControlsPlacement)
@@ -157,7 +156,6 @@ struct MobileBrowserSidebarBottomChrome: View {
         MobileSpaceActions(
             browser: configuration.context.browser,
             pages: configuration.pages,
-            utilityPresentationStyle: configuration.utilityPresentationStyle,
             configuration: configuration.spaceActionsConfiguration,
             leading: leading
         )

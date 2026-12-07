@@ -6,9 +6,9 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xbb, 0xda, 0x0f, 0x0e, 0xc2, 0x42, 0xbc, 0x30, 0xcd, 0x11, 0xe3, 0xc6, 0x93, 0xa5, 0x89, 0xe7, 0xef, 0x1f, 0x56, 0xc3, 0x4e, 0x98, 0xa8, 0xc5, 0x48, 0xa5, 0xd9, 0xd9, 0x8c, 0xdf, 0xe9, 0x45);
+export const fingerprint = Uint8Array.of(0x71, 0xe9, 0x0b, 0x05, 0x7e, 0x2c, 0xdc, 0x1b, 0xae, 0x82, 0x5e, 0x5c, 0xb0, 0x5e, 0x68, 0x38, 0x87, 0x62, 0x81, 0x3e, 0x3b, 0x9c, 0x5b, 0x3d, 0x48, 0x27, 0x4e, 0x32, 0x70, 0x4f, 0x20, 0x35);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
-export const engineFingerprint = Uint8Array.of(0x8c, 0xcd, 0x31, 0xd4, 0x0a, 0x55, 0xb4, 0xc0, 0x24, 0x10, 0xca, 0xa4, 0x92, 0x40, 0xc9, 0x48, 0xa5, 0xda, 0xf4, 0x23, 0x09, 0x5c, 0xb0, 0x81, 0x8b, 0x55, 0x34, 0x7b, 0x09, 0xa3, 0xaf, 0x1c);
+export const engineFingerprint = Uint8Array.of(0xea, 0x3e, 0xd0, 0xd9, 0x77, 0x59, 0x8d, 0x98, 0x86, 0x78, 0x71, 0xe1, 0x27, 0xfc, 0x1f, 0x9a, 0x36, 0x48, 0x11, 0xa2, 0x8c, 0xc9, 0x69, 0x8d, 0xd1, 0xa8, 0x6f, 0xea, 0x11, 0x94, 0xc9, 0xba);
 
 // Enums
 
@@ -3690,7 +3690,7 @@ const DesignLayout_FocusRing: DesignLayout = Object.freeze({ tag: 1, name: "focu
 const DesignLayout_PinnedAccentBorderWidth: DesignLayout = Object.freeze({ tag: 2, name: "pinnedAccentBorderWidth", points: 2 });
 const DesignLayout_SidebarRowHeight: DesignLayout = Object.freeze({ tag: 3, name: "sidebarRowHeight", points: 40 });
 const DesignLayout_TabPreviewWidth: DesignLayout = Object.freeze({ tag: 4, name: "tabPreviewWidth", points: 280 });
-const DesignLayout_SiteControlsWidth: DesignLayout = Object.freeze({ tag: 5, name: "siteControlsWidth", points: 320 });
+const DesignLayout_SiteControlsWidth: DesignLayout = Object.freeze({ tag: 5, name: "siteControlsWidth", points: 352 });
 const DesignLayout_MenuRowHeight: DesignLayout = Object.freeze({ tag: 6, name: "menuRowHeight", points: 28 });
 const DesignLayout_AddressFieldHeight: DesignLayout = Object.freeze({ tag: 7, name: "addressFieldHeight", points: 36 });
 const DesignLayout_AddressFieldInset: DesignLayout = Object.freeze({ tag: 8, name: "addressFieldInset", points: 9 });
@@ -3759,9 +3759,9 @@ const DesignLayout_PeekControlHeight: DesignLayout = Object.freeze({ tag: 70, na
 const DesignLayout_PeekDestinationWidth: DesignLayout = Object.freeze({ tag: 71, name: "peekDestinationWidth", points: 206 });
 const DesignLayout_PeekControlGap: DesignLayout = Object.freeze({ tag: 72, name: "peekControlGap", points: 10 });
 const DesignLayout_PeekCardRadius: DesignLayout = Object.freeze({ tag: 73, name: "peekCardRadius", points: 15 });
-const DesignLayout_SiteControlsActionHeight: DesignLayout = Object.freeze({ tag: 74, name: "siteControlsActionHeight", points: 46 });
-const DesignLayout_SiteControlsRowHeight: DesignLayout = Object.freeze({ tag: 75, name: "siteControlsRowHeight", points: 32 });
-const DesignLayout_SiteControlsChipHeight: DesignLayout = Object.freeze({ tag: 76, name: "siteControlsChipHeight", points: 24 });
+const DesignLayout_SiteControlsActionHeight: DesignLayout = Object.freeze({ tag: 74, name: "siteControlsActionHeight", points: 44 });
+const DesignLayout_SiteControlsRowHeight: DesignLayout = Object.freeze({ tag: 75, name: "siteControlsRowHeight", points: 34 });
+const DesignLayout_SiteControlsChipHeight: DesignLayout = Object.freeze({ tag: 76, name: "siteControlsChipHeight", points: 26 });
 const DesignLayout_SidebarWidgetArtwork: DesignLayout = Object.freeze({ tag: 77, name: "sidebarWidgetArtwork", points: 50 });
 const DesignLayout_SidebarWidgetBadge: DesignLayout = Object.freeze({ tag: 78, name: "sidebarWidgetBadge", points: 30 });
 const DesignLayout_SidebarWidgetFavicon: DesignLayout = Object.freeze({ tag: 79, name: "sidebarWidgetFavicon", points: 22 });
@@ -3774,6 +3774,9 @@ const DesignLayout_SidePanelWidth: DesignLayout = Object.freeze({ tag: 85, name:
 const DesignLayout_SidePanelMinimum: DesignLayout = Object.freeze({ tag: 86, name: "sidePanelMinimum", points: 280 });
 const DesignLayout_SidePanelMaximum: DesignLayout = Object.freeze({ tag: 87, name: "sidePanelMaximum", points: 600 });
 const DesignLayout_SidePanelHeader: DesignLayout = Object.freeze({ tag: 88, name: "sidePanelHeader", points: 32 });
+const DesignLayout_SiteControlsToggleHeight: DesignLayout = Object.freeze({ tag: 89, name: "siteControlsToggleHeight", points: 48 });
+const DesignLayout_SiteControlsToggleSymbol: DesignLayout = Object.freeze({ tag: 90, name: "siteControlsToggleSymbol", points: 28 });
+const DesignLayout_SiteControlsIcon: DesignLayout = Object.freeze({ tag: 91, name: "siteControlsIcon", points: 36 });
 export const DesignLayout = Object.freeze({
     sidebarMinimumRowHeight: 24,
     sidebarPinHeight: 47,
@@ -3875,7 +3878,10 @@ export const DesignLayout = Object.freeze({
     sidePanelMinimum: DesignLayout_SidePanelMinimum,
     sidePanelMaximum: DesignLayout_SidePanelMaximum,
     sidePanelHeader: DesignLayout_SidePanelHeader,
-    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius, DesignLayout_SiteControlsActionHeight, DesignLayout_SiteControlsRowHeight, DesignLayout_SiteControlsChipHeight, DesignLayout_SidebarWidgetArtwork, DesignLayout_SidebarWidgetBadge, DesignLayout_SidebarWidgetFavicon, DesignLayout_SidebarWidgetPlayback, DesignLayout_SidebarWidgetControl, DesignLayout_SidebarWidgetPeek, DesignLayout_SidebarWidgetDot, DesignLayout_SidebarWidgetDragThreshold, DesignLayout_SidePanelWidth, DesignLayout_SidePanelMinimum, DesignLayout_SidePanelMaximum, DesignLayout_SidePanelHeader] as readonly DesignLayout[],
+    siteControlsToggleHeight: DesignLayout_SiteControlsToggleHeight,
+    siteControlsToggleSymbol: DesignLayout_SiteControlsToggleSymbol,
+    siteControlsIcon: DesignLayout_SiteControlsIcon,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight, DesignLayout_TabPreviewWidth, DesignLayout_SiteControlsWidth, DesignLayout_MenuRowHeight, DesignLayout_AddressFieldHeight, DesignLayout_AddressFieldInset, DesignLayout_AddressFieldGap, DesignLayout_AddressEditingStroke, DesignLayout_PaletteRadius, DesignLayout_PaletteWidth, DesignLayout_PaletteResultHeight, DesignLayout_PaletteFieldHeight, DesignLayout_PaletteRowHeight, DesignLayout_PaletteRowGap, DesignLayout_PaletteIconPlate, DesignLayout_PaletteResultInset, DesignLayout_PaletteChipStrip, DesignLayout_PaletteInlineWidth, DesignLayout_SettingsSidebarWidth, DesignLayout_SettingsFormWidth, DesignLayout_SettingsFormInset, DesignLayout_SettingsHeaderHeight, DesignLayout_SettingsBuildIcon, DesignLayout_SettingsPreviewHeight, DesignLayout_SettingsPreviewPageMinimum, DesignLayout_SidebarIdealWidth, DesignLayout_SetupRoomMinimumWidth, DesignLayout_SetupPanelMinimumWidth, DesignLayout_SetupPanelMaximumWidth, DesignLayout_SetupPreviewInset, DesignLayout_SetupWelcomeMark, DesignLayout_RecentTabThumbnailHeight, DesignLayout_RecentTabSingleWidth, DesignLayout_RecentTabSplitWidth, DesignLayout_RecentTabTitleHeight, DesignLayout_RecentTabRing, DesignLayout_FailurePlate, DesignLayout_FailureGap, DesignLayout_FailureWidth, DesignLayout_FailureInset, DesignLayout_FailureCardInset, DesignLayout_SessionRecoveryWidth, DesignLayout_QuickDestinationTitleWidth, DesignLayout_QuickDestinationMenuWidth, DesignLayout_QuickDestinationInset, DesignLayout_SidebarNavigationTarget, DesignLayout_SidebarScrollBubble, DesignLayout_FeedbackCapsuleHeight, DesignLayout_FeedbackCapsuleWidth, DesignLayout_FeedbackInset, DesignLayout_FeedbackInlinePadding, DesignLayout_InfoBarWidth, DesignLayout_InfoBarBlockPadding, DesignLayout_InfoBarControlSize, DesignLayout_FindFieldWidth, DesignLayout_FindStatusWidth, DesignLayout_FindBarHeight, DesignLayout_FindBarInset, DesignLayout_LinkStatusWidth, DesignLayout_LinkStatusRadius, DesignLayout_DownloadFlightWidth, DesignLayout_DownloadFlightHeight, DesignLayout_UtilityFanButton, DesignLayout_UtilityFanSpace, DesignLayout_UtilityFanOffset, DesignLayout_DownloadControlStroke, DesignLayout_FindBarGap, DesignLayout_PeekControlHeight, DesignLayout_PeekDestinationWidth, DesignLayout_PeekControlGap, DesignLayout_PeekCardRadius, DesignLayout_SiteControlsActionHeight, DesignLayout_SiteControlsRowHeight, DesignLayout_SiteControlsChipHeight, DesignLayout_SidebarWidgetArtwork, DesignLayout_SidebarWidgetBadge, DesignLayout_SidebarWidgetFavicon, DesignLayout_SidebarWidgetPlayback, DesignLayout_SidebarWidgetControl, DesignLayout_SidebarWidgetPeek, DesignLayout_SidebarWidgetDot, DesignLayout_SidebarWidgetDragThreshold, DesignLayout_SidePanelWidth, DesignLayout_SidePanelMinimum, DesignLayout_SidePanelMaximum, DesignLayout_SidePanelHeader, DesignLayout_SiteControlsToggleHeight, DesignLayout_SiteControlsToggleSymbol, DesignLayout_SiteControlsIcon] as readonly DesignLayout[],
     named(name: string | null | undefined): DesignLayout | undefined {
         return DesignLayout.all.find(member => member.name === name);
     },
@@ -9792,7 +9798,7 @@ const SiteControlLabel_AllowPopups: SiteControlLabel = Object.freeze({ tag: 13, 
 const SiteControlLabel_AllowPopupsHint: SiteControlLabel = Object.freeze({ tag: 14, name: "allowPopupsHint", text: "Saves this permission in the current Space. Retry the action on the site afterward" });
 const SiteControlLabel_NoticeAndControls: SiteControlLabel = Object.freeze({ tag: 15, name: "noticeAndControls", text: "%@. Site Controls" });
 const SiteControlLabel_Extensions: SiteControlLabel = Object.freeze({ tag: 16, name: "extensions", text: "Extensions" });
-const SiteControlLabel_ManageExtensions: SiteControlLabel = Object.freeze({ tag: 17, name: "manageExtensions", text: "Manage Extensions" });
+const SiteControlLabel_ManageExtensions: SiteControlLabel = Object.freeze({ tag: 17, name: "manageExtensions", text: "Manage Extensions…" });
 const SiteControlLabel_NoExtensionActions: SiteControlLabel = Object.freeze({ tag: 18, name: "noExtensionActions", text: "No extension actions for this page" });
 const SiteControlLabel_PinExtension: SiteControlLabel = Object.freeze({ tag: 19, name: "pinExtension", text: "Pin Extension" });
 const SiteControlLabel_UnpinExtension: SiteControlLabel = Object.freeze({ tag: 20, name: "unpinExtension", text: "Unpin Extension" });
@@ -9836,6 +9842,11 @@ const SiteControlLabel_AllowedOn: SiteControlLabel = Object.freeze({ tag: 57, na
 const SiteControlLabel_Allowed: SiteControlLabel = Object.freeze({ tag: 58, name: "allowed", text: "%@ allowed" });
 const SiteControlLabel_Blocked: SiteControlLabel = Object.freeze({ tag: 59, name: "blocked", text: "%@ blocked" });
 const SiteControlLabel_Done: SiteControlLabel = Object.freeze({ tag: 60, name: "done", text: "Done" });
+const SiteControlLabel_OffForSite: SiteControlLabel = Object.freeze({ tag: 61, name: "offForSite", text: "Off for this site" });
+const SiteControlLabel_OffInSpace: SiteControlLabel = Object.freeze({ tag: 62, name: "offInSpace", text: "Off in this Space" });
+const SiteControlLabel_OnThisPage: SiteControlLabel = Object.freeze({ tag: 63, name: "onThisPage", text: "On this page" });
+const SiteControlLabel_PinnedToToolbar: SiteControlLabel = Object.freeze({ tag: 64, name: "pinnedToToolbar", text: "Pinned to the toolbar" });
+const SiteControlLabel_Options: SiteControlLabel = Object.freeze({ tag: 65, name: "options", text: "%@ Options" });
 export const SiteControlLabel = Object.freeze({
     controls: SiteControlLabel_Controls,
     permissions: SiteControlLabel_Permissions,
@@ -9898,7 +9909,12 @@ export const SiteControlLabel = Object.freeze({
     allowed: SiteControlLabel_Allowed,
     blocked: SiteControlLabel_Blocked,
     done: SiteControlLabel_Done,
-    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension, SiteControlLabel_PermissionWaiting, SiteControlLabel_Connection, SiteControlLabel_SiteData, SiteControlLabel_Downloads, SiteControlLabel_MoreActions, SiteControlLabel_EditActions, SiteControlLabel_ResetActions, SiteControlLabel_SavedOnDevice, SiteControlLabel_ShowAllDownloads, SiteControlLabel_DownloadsInProgress, SiteControlLabel_NewDownloads, SiteControlLabel_InSpace, SiteControlLabel_OpenThisPageIn, SiteControlLabel_OpenInAnotherSpace, SiteControlLabel_Zoom, SiteControlLabel_PageZoom, SiteControlLabel_Back, SiteControlLabel_SelectSlot, SiteControlLabel_InSlot, SiteControlLabel_PutInSlot, SiteControlLabel_RemoveAction, SiteControlLabel_BlockingLevel, SiteControlLabel_BlockingInSpace, SiteControlLabel_ClearsSignIn, SiteControlLabel_Actions, SiteControlLabel_Edit, SiteControlLabel_EditTopActions, SiteControlLabel_EditActionsHint, SiteControlLabel_SpaceChip, SiteControlLabel_MoveLeft, SiteControlLabel_MoveRight, SiteControlLabel_RemoveFromActions, SiteControlLabel_ReplaceWith, SiteControlLabel_Custom, SiteControlLabel_HiddenByYou, SiteControlLabel_BlockedOn, SiteControlLabel_AllowedOn, SiteControlLabel_Allowed, SiteControlLabel_Blocked, SiteControlLabel_Done] as readonly SiteControlLabel[],
+    offForSite: SiteControlLabel_OffForSite,
+    offInSpace: SiteControlLabel_OffInSpace,
+    onThisPage: SiteControlLabel_OnThisPage,
+    pinnedToToolbar: SiteControlLabel_PinnedToToolbar,
+    options: SiteControlLabel_Options,
+    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension, SiteControlLabel_PermissionWaiting, SiteControlLabel_Connection, SiteControlLabel_SiteData, SiteControlLabel_Downloads, SiteControlLabel_MoreActions, SiteControlLabel_EditActions, SiteControlLabel_ResetActions, SiteControlLabel_SavedOnDevice, SiteControlLabel_ShowAllDownloads, SiteControlLabel_DownloadsInProgress, SiteControlLabel_NewDownloads, SiteControlLabel_InSpace, SiteControlLabel_OpenThisPageIn, SiteControlLabel_OpenInAnotherSpace, SiteControlLabel_Zoom, SiteControlLabel_PageZoom, SiteControlLabel_Back, SiteControlLabel_SelectSlot, SiteControlLabel_InSlot, SiteControlLabel_PutInSlot, SiteControlLabel_RemoveAction, SiteControlLabel_BlockingLevel, SiteControlLabel_BlockingInSpace, SiteControlLabel_ClearsSignIn, SiteControlLabel_Actions, SiteControlLabel_Edit, SiteControlLabel_EditTopActions, SiteControlLabel_EditActionsHint, SiteControlLabel_SpaceChip, SiteControlLabel_MoveLeft, SiteControlLabel_MoveRight, SiteControlLabel_RemoveFromActions, SiteControlLabel_ReplaceWith, SiteControlLabel_Custom, SiteControlLabel_HiddenByYou, SiteControlLabel_BlockedOn, SiteControlLabel_AllowedOn, SiteControlLabel_Allowed, SiteControlLabel_Blocked, SiteControlLabel_Done, SiteControlLabel_OffForSite, SiteControlLabel_OffInSpace, SiteControlLabel_OnThisPage, SiteControlLabel_PinnedToToolbar, SiteControlLabel_Options] as readonly SiteControlLabel[],
     named(name: string | null | undefined): SiteControlLabel | undefined {
         return SiteControlLabel.all.find(member => member.name === name);
     },
@@ -20159,6 +20175,7 @@ export interface PageOffered {
     readonly spaceId: string | null;
     readonly url: string;
     readonly foreground: boolean;
+    readonly placesAsNewTab: boolean;
 }
 export function PageOffered(fields: Omit<PageOffered, "$kind">): PageOffered {
     return { $kind: "PageOffered", ...fields };
@@ -24567,17 +24584,11 @@ export interface SiteControlActionSection {
     readonly actions: readonly SiteControlActionReading[];
 }
 
-export interface SiteControlBlockingBadge {
-    readonly title: string;
-    readonly symbol: string;
-    readonly isActive: boolean;
-}
-
 export interface SiteControlBlockingPage {
     readonly link: SiteControlPageLink;
     readonly detail: string;
     readonly level: string;
-    readonly badges: readonly SiteControlBlockingBadge[];
+    readonly state: string;
     readonly actions: readonly SiteControlActionReading[];
 }
 
@@ -24629,7 +24640,6 @@ export function SiteControlExtensionOrderChanged(fields: Omit<SiteControlExtensi
 export interface SiteControlNavigation {
     readonly space: SiteControlSpace | null;
     readonly connection: SiteControlPageLink | null;
-    readonly extensions: SiteControlPageLink | null;
     readonly blocking: SiteControlBlockingPage | null;
     readonly zoom: SiteControlZoom | null;
     readonly rootPages: readonly SiteControlPageLink[];
@@ -31054,8 +31064,8 @@ const menuLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> 
     58: Object.freeze({ one: "Unpin Tab", other: "Unpin %lld Tabs" }),
     59: Object.freeze({ one: "Save Tab", other: "Save %lld Tabs" }),
     60: Object.freeze({ one: "Unsave Tab", other: "Unsave %lld Tabs" }),
-    68: Object.freeze({ other: "Duplicate %lld Tabs" }),
-    69: Object.freeze({ other: "Unload %lld Pages" }),
+    68: Object.freeze({ one: "Duplicate Tab", other: "Duplicate %lld Tabs" }),
+    69: Object.freeze({ one: "Unload Page", other: "Unload %lld Pages" }),
     71: Object.freeze({ one: "Delete %lld Tab", other: "Delete %lld Tabs" }),
 });
 
@@ -48494,7 +48504,8 @@ export function readPageOffered(reader: WireReader): PageOffered {
     const spaceId = (reader.readPresence() ? reader.readGuid() : null);
     const url = reader.readString();
     const foreground = reader.readBool();
-    return { $kind: "PageOffered", offerId, profileId, sourcePageId, windowId, spaceId, url, foreground };
+    const placesAsNewTab = reader.readBool();
+    return { $kind: "PageOffered", offerId, profileId, sourcePageId, windowId, spaceId, url, foreground, placesAsNewTab };
 }
 export function writePageOffered(writer: WireWriter, value: PageOffered): void {
     writer.writeGuid(value.offerId);
@@ -48519,6 +48530,7 @@ export function writePageOffered(writer: WireWriter, value: PageOffered): void {
     }
     writer.writeString(value.url);
     writer.writeBool(value.foreground);
+    writer.writeBool(value.placesAsNewTab);
 }
 
 export function readPageOpened(reader: WireReader): PageOpened {
@@ -54853,34 +54865,19 @@ export function writeSiteControlActionSection(writer: WireWriter, value: SiteCon
     }
 }
 
-export function readSiteControlBlockingBadge(reader: WireReader): SiteControlBlockingBadge {
-    const title = reader.readString();
-    const symbol = reader.readString();
-    const isActive = reader.readBool();
-    return { title, symbol, isActive };
-}
-export function writeSiteControlBlockingBadge(writer: WireWriter, value: SiteControlBlockingBadge): void {
-    writer.writeString(value.title);
-    writer.writeString(value.symbol);
-    writer.writeBool(value.isActive);
-}
-
 export function readSiteControlBlockingPage(reader: WireReader): SiteControlBlockingPage {
     const link = readSiteControlPageLink(reader);
     const detail = reader.readString();
     const level = reader.readString();
-    const badges = reader.readList(() => readSiteControlBlockingBadge(reader));
+    const state = reader.readString();
     const actions = reader.readList(() => readSiteControlActionReading(reader));
-    return { link, detail, level, badges, actions };
+    return { link, detail, level, state, actions };
 }
 export function writeSiteControlBlockingPage(writer: WireWriter, value: SiteControlBlockingPage): void {
     writeSiteControlPageLink(writer, value.link);
     writer.writeString(value.detail);
     writer.writeString(value.level);
-    writer.writeCount(value.badges.length);
-    for (const badgesItem of value.badges) {
-        writeSiteControlBlockingBadge(writer, badgesItem);
-    }
+    writer.writeString(value.state);
     writer.writeCount(value.actions.length);
     for (const actionsItem of value.actions) {
         writeSiteControlActionReading(writer, actionsItem);
@@ -54962,13 +54959,12 @@ export function writeSiteControlExtensionOrderChanged(writer: WireWriter, value:
 export function readSiteControlNavigation(reader: WireReader): SiteControlNavigation {
     const space = (reader.readPresence() ? readSiteControlSpace(reader) : null);
     const connection = (reader.readPresence() ? readSiteControlPageLink(reader) : null);
-    const extensions = (reader.readPresence() ? readSiteControlPageLink(reader) : null);
     const blocking = (reader.readPresence() ? readSiteControlBlockingPage(reader) : null);
     const zoom = (reader.readPresence() ? readSiteControlZoom(reader) : null);
     const rootPages = reader.readList(() => readSiteControlPageLink(reader));
     const downloads = readSiteControlDownloads(reader);
     const actionList = readSiteControlActionList(reader);
-    return { space, connection, extensions, blocking, zoom, rootPages, downloads, actionList };
+    return { space, connection, blocking, zoom, rootPages, downloads, actionList };
 }
 export function writeSiteControlNavigation(writer: WireWriter, value: SiteControlNavigation): void {
     if (value.space !== null && value.space !== undefined) {
@@ -54980,12 +54976,6 @@ export function writeSiteControlNavigation(writer: WireWriter, value: SiteContro
     if (value.connection !== null && value.connection !== undefined) {
         writer.writePresence(true);
         writeSiteControlPageLink(writer, value.connection);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.extensions !== null && value.extensions !== undefined) {
-        writer.writePresence(true);
-        writeSiteControlPageLink(writer, value.extensions);
     } else {
         writer.writePresence(false);
     }
