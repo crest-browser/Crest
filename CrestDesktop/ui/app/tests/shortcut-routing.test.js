@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
-test("the Windows plus chord follows the effective Zoom In binding without taking assigned keys", async (context) => {
+test("alternate zoom chords follow effective bindings and yield to assigned keys", async (context) => {
     const server = await createServer({
         root: fileURLToPath(new URL("../", import.meta.url)),
         server: { middlewareMode: true, watch: null, ws: false },
@@ -29,4 +29,23 @@ test("the Windows plus chord follows the effective Zoom In binding without takin
     assert.equal(plus([defaultZoom, reassignedPlus], [ShortcutCommand.zoomOut]), undefined);
     assert.equal(plus([binding(ShortcutCommand.zoomIn, "j")]), undefined);
     assert.equal(plus([binding(ShortcutCommand.zoomIn, null)]), undefined);
+
+    for (const [command, key, keypad] of [
+        [ShortcutCommand.zoomIn, "=", 0x6b],
+        [ShortcutCommand.zoomOut, "-", 0x6d],
+        [ShortcutCommand.actualSize, "0", 0x60],
+    ]) {
+        const chord = { ...binding(command, key), preference: ShortcutPreference.preferCrest };
+        const findKeypad = (bindings, unavailable) =>
+            WindowShortcuts.commandBindings(bindings, unavailable).find((entry) => entry.key === keypad);
+
+        const alternate = findKeypad([chord]);
+        assert.equal(alternate?.command, command.name);
+        assert.equal(alternate?.control, true);
+        assert.equal(alternate?.shift, false);
+        assert.equal(alternate?.beforePage, true);
+        assert.equal(findKeypad([chord], [command]), undefined);
+        assert.equal(findKeypad([binding(command, null)]), undefined);
+        assert.equal(findKeypad([binding(command, "j")]), undefined);
+    }
 });

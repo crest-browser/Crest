@@ -18,6 +18,7 @@
 #include "base/time/time.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "content/public/browser/audio_service.h"
 #include "content/public/browser/media_session.h"
@@ -64,6 +65,13 @@ constexpr base::TimeDelta kHiddenDepartureWindow = base::Seconds(1);
 
 std::optional<std::string> Text(const std::u16string& value) {
   return value.empty() ? std::nullopt : std::optional<std::string>(base::UTF16ToUTF8(value));
+}
+
+content::VideoPictureInPictureWindowController* FloatingVideo(content::WebContents* contents) {
+  if (!contents->HasPictureInPictureVideo()) {
+    return nullptr;
+  }
+  return content::PictureInPictureWindowController::GetOrCreateVideoPictureInPictureController(contents);
 }
 
 // The loopback stream's own observer, which has nothing to do.
@@ -369,7 +377,7 @@ void PageMedia::PlayerStopped(const content::MediaPlayerId& id) {
     last_playing_ = false;
     shown_playing_ = false;
   }
-  if (was_preview || stopped_playing) {
+  if (was_preview || stopped_playing || contents_->HasPictureInPictureVideo()) {
     Publish();
   }
 }
@@ -423,6 +431,7 @@ void PageMedia::AudioChanged() {
 }
 
 void PageMedia::DocumentChanged() {
+  CancelPictureInPictureEntry();
   document_.clear();
   seen_active_ = false;
   last_playing_ = false;
@@ -448,6 +457,9 @@ void PageMedia::AddressChanged() {
 }
 
 void PageMedia::VisibilityChanged(bool visible) {
+  if (visible) {
+    CancelPictureInPictureEntry();
+  }
   played_before_hidden_ = !visible && !playing_videos_.empty();
   videos_before_hidden_.clear();
   if (!visible) {
@@ -468,7 +480,12 @@ std::vector<content::MediaPlayerId> PageMedia::PlayingVideos() const {
 }
 
 void PageMedia::PictureInPictureChanged(bool active) {
-  if (active || leaving_picture_in_picture_) {
+  Publish();
+  if (active) {
+    CancelPictureInPictureEntry();
+    return;
+  }
+  if (leaving_picture_in_picture_) {
     return;
   }
   leaving_picture_in_picture_ = true;
@@ -514,7 +531,10 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
 // instead (one with sound first, then the one that started last), or else the
 // first that played as the page left the screen, as long as the page has not
 // paused it itself.
-bool PageMedia::EnterPictureInPicture(bool includes_muted) {
+bool PageMedia::EnterPictureInPicture(
+    bool includes_muted,
+    const std::vector<content::MediaPlayerId>& hidden_players) {
+  CancelPictureInPictureEntry();
   if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
   }
@@ -534,10 +554,49 @@ bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (videos.empty() && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
     videos = videos_before_hidden_;
   }
-  // The first its page allows floats.
-  return std::ranges::any_of(videos, [this](const content::MediaPlayerId& id) {
-    return content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, id);
-  });
+  // The desktop surface can hide before the page receives its departure
+  // command. Keep that snapshot as the last fallback, in the existing order.
+  std::set<content::MediaPlayerId> included(videos.begin(), videos.end());
+  picture_in_picture_candidates_.assign(videos.begin(), videos.end());
+  for (const auto& player : hidden_players) {
+    if (included.insert(player).second) {
+      picture_in_picture_candidates_.push_back(player);
+    }
+  }
+  picture_in_picture_deadline_ = base::TimeTicks::Now() + kHiddenDepartureWindow;
+  return RequestNextPictureInPicturePlayer();
+}
+
+void PageMedia::CancelPictureInPictureEntry() {
+  picture_in_picture_attempt_.InvalidateWeakPtrs();
+  picture_in_picture_candidates_.clear();
+}
+
+bool PageMedia::RequestNextPictureInPicturePlayer() {
+  if (base::TimeTicks::Now() >= picture_in_picture_deadline_ ||
+      PictureInPictureWindowManager::GetInstance()->IsInPictureInPicture()) {
+    CancelPictureInPictureEntry();
+    return false;
+  }
+  while (!picture_in_picture_candidates_.empty()) {
+    const auto player = picture_in_picture_candidates_.front();
+    picture_in_picture_candidates_.pop_front();
+    if (content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(
+            contents_, player,
+            base::BindOnce(&PageMedia::PictureInPicturePlayerReplied,
+                           picture_in_picture_attempt_.GetWeakPtr()))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void PageMedia::PictureInPicturePlayerReplied(bool accepted) {
+  if (accepted) {
+    CancelPictureInPictureEntry();
+  } else {
+    RequestNextPictureInPicturePlayer();
+  }
 }
 
 bool PageMedia::SessionFloats(bool includes_muted) const {
@@ -558,6 +617,7 @@ bool PageMedia::SessionFloats(bool includes_muted) const {
 // video goes back to its element and keeps playing. It keeps one window for
 // every page, so the page asks only while that window is its own.
 bool PageMedia::ExitPictureInPicture() {
+  CancelPictureInPictureEntry();
   if (!contents_->HasPictureInPictureVideo() && !contents_->HasPictureInPictureDocument()) {
     return false;
   }
@@ -577,6 +637,16 @@ bool PageMedia::Activate(const std::string& document) {
 bool PageMedia::Perform(const std::string& document, engine::MediaSessionAction action) {
   if (document.empty() || document != document_) {
     return false;
+  }
+  if (auto* video = FloatingVideo(contents_)) {
+    if (action == engine::MediaSessionAction::kPlay) {
+      video->Play();
+      return true;
+    }
+    if (action == engine::MediaSessionAction::kPause) {
+      video->Pause();
+      return true;
+    }
   }
   auto* session = content::MediaSession::Get(contents_);
   if (!session) {
@@ -719,22 +789,24 @@ void PageMedia::Publish() {
   } else if (!contents_->IsAudioMuted()) {
     last_playing_ = false;
   }
+  // When Chromium drops a muted tab's session, keep the last playback state.
   const bool active = engine_active || (info_ && seen_active_ && contents_->IsAudioMuted());
   // A page declares a preview playing too.
   if (!hold_.IsRunning() || !sounding_.empty()) {
     shown_playing_ = last_playing_ && (!sounding_.empty() || previews_.empty());
   }
+  // The floating video is the playback target even if Crest treats it as a
+  // silent preview or another player in the tab is playing.
+  auto* video = FloatingVideo(contents_);
+  const bool playing = video ? video->IsPlayerActive() : shown_playing_;
   engine::MediaSessionChanged session{
       .page_id = page_,
       .document = document_,
       .sequence = ++sequence_,
       .location = PresentedURL(contents_->GetLastCommittedURL()),
       .active = active,
-      // While muted the engine reports no playback; the last state it did
-      // report stands.
-      .playback = !active         ? engine::MediaPlayback::kNone
-                  : shown_playing_ ? engine::MediaPlayback::kPlaying
-                                   : engine::MediaPlayback::kPaused,
+      .playback = active ? (playing ? engine::MediaPlayback::kPlaying : engine::MediaPlayback::kPaused)
+                         : engine::MediaPlayback::kNone,
       .audible = contents_->IsCurrentlyAudible(),
       .muted = contents_->IsAudioMuted(),
   };

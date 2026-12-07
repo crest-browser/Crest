@@ -24,13 +24,13 @@ final class CoreReadModelTests: XCTestCase {
                     spaceID: UUID(), tabIDs: [UUID(), UUID()], splitGroupID: UUID(), canClearOthers: false,
                     focusedDeck: [], columnShares: [], heldUnloadedTabIDs: [])
             ],
-            unavailableCommands: [.duplicateTab, .archiveTab])
+            unavailableCommands: [.duplicateTab, .archiveTab], showsSpaceManager: true)
         let model = WindowStateModel(value)
         XCTAssertEqual(model.value, value)
         let next = WindowState(
             id: value.id, workspaceID: UUID(), shownSpaceID: UUID(),
             shownTabs: [ShownTab(spaceID: UUID(), tabID: nil)], splitColumnShares: [], cards: [],
-            unavailableCommands: [.reloadPage])
+            unavailableCommands: [.reloadPage], showsSpaceManager: false)
         model.update(next)
         XCTAssertEqual(model.value, next)
         XCTAssertFalse(model.shownTabIDs.contains(value.shownTabs[0].tabID ?? UUID()))
@@ -156,7 +156,7 @@ final class CoreReadModelTests: XCTestCase {
                 WindowChanged(
                     window: WindowState(
                         id: windowID, workspaceID: workspaceID, shownSpaceID: UUID(), shownTabs: [],
-                        splitColumnShares: [], cards: [], unavailableCommands: [])
+                        splitColumnShares: [], cards: [], unavailableCommands: [], showsSpaceManager: false)
                 ).apply(to: detached)
             })
         let pageID = UUID()

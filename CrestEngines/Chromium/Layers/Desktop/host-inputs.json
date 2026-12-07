@@ -4,7 +4,7 @@
     "before": "4022d0abf658fe582323bb782cd76b4e9d1c3fdedc4167c50cac07e89282300b"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "4315fb70ddba6073f68dec8a6c9ecf39a5978c3016c50871d41002690d2d72e9",
+    "after": "45c6558b95ebcd52e2d19dab826a7ca074efaea46ee97612e075be6e44cd6c70",
     "before": "923e6a3bbfabfe8e47f305770b6aad5c630014a81d48cf5f0c5219bd8a09feb5"
   },
   "chrome/browser/chrome_browser_field_trials.cc": {

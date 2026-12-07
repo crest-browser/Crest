@@ -2,10 +2,11 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A utility list a Space shows: its archive, its history or its downloads.
-/// Each surface carries its presentation, the filters it offers and how it
-/// collects its entries. Matches the Mac's `BrowserUtilitySurface`. `All` is
-/// append-only, since a surface travels as its index.
+/// A utility list a Space shows: its archive, its history, its downloads, or
+/// its Library, which lists all three on one timeline. Each surface carries
+/// its presentation, the filters it offers and how it collects its entries.
+/// Matches the Mac's `BrowserUtilitySurface`. `All` is append-only, since a
+/// surface travels as its index.
 public sealed class UtilitySurface {
     #region Static Variables
 
@@ -14,6 +15,9 @@ public sealed class UtilitySurface {
         title: "Archive",
         symbol: "archivebox",
         searchPrompt: "Search Archive…",
+        spaceSearchPromptFormat: "Search %@ Archive",
+        libraryViewTitle: "Archive",
+        libraryViewRank: 2,
         emptyTitle: "No Archived Tabs",
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
         noResultsFormat: "No archived tabs in this Space match “%@”.",
@@ -28,11 +32,14 @@ public sealed class UtilitySurface {
         title: "History",
         symbol: "clock.arrow.circlepath",
         searchPrompt: "Search History…",
+        spaceSearchPromptFormat: "Search %@ History",
+        libraryViewTitle: "History",
+        libraryViewRank: 1,
         emptyTitle: "No History",
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
         noResultsFormat: "No history entries in this Space match “%@”.",
         filterLabel: "Filter History",
-        filters: [UtilityFilter.Everything, .. UtilityFilter.History],
+        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
         collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)],
         clearActionTitle: "Clear History",
         clearActionSymbol: "trash");
@@ -42,6 +49,9 @@ public sealed class UtilitySurface {
         title: "Downloads",
         symbol: "arrow.down.circle",
         searchPrompt: "Search Downloads…",
+        spaceSearchPromptFormat: "Search %@ Downloads",
+        libraryViewTitle: "Downloads",
+        libraryViewRank: 3,
         emptyTitle: "No Downloads",
         emptyDescription: "Downloads from this Space appear here.",
         noResultsFormat: "No downloads in this Space match “%@”.",
@@ -52,8 +62,45 @@ public sealed class UtilitySurface {
             .DistinctBy(download => download.Id)
             .Select(download => UtilityEntry.FromDownload(download, context.Platform))]);
 
-    /// The surfaces, in the order the switcher offers them.
-    public static IReadOnlyList<UtilitySurface> All { get; } = [Archive, History, Downloads];
+    /// Everything the Space keeps on one timeline: its archive, its history
+    /// and its downloads. A page closed into the archive is listed once, as
+    /// the archived tab that brings it back, rather than again as a visit to
+    /// the same address.
+    public static readonly UtilitySurface Library = new(
+        name: "library",
+        title: "Library",
+        symbol: "books.vertical",
+        searchPrompt: "Search Library…",
+        spaceSearchPromptFormat: "Search %@ Library",
+        libraryViewTitle: "All",
+        libraryViewRank: 0,
+        emptyTitle: "Nothing Here Yet",
+        emptyDescription: "Pages you visit, tabs you close and files you download in this Space appear here.",
+        noResultsFormat: "Nothing in this Space matches “%@”.",
+        filterLabel: "Filter Library",
+        filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
+        collect: context => {
+            var archivedAddresses = context.Space.ArchivedTabs
+                .Select(archived => archived.Tab.Url)
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
+            return [
+                .. Archive.Collect(context),
+                .. context.Session.GroupHistory(context.Space)
+                    .Where(entry => !archivedAddresses.Contains(entry.Url))
+                    .Select(UtilityEntry.FromHistory),
+                .. Downloads.Collect(context)
+            ];
+        },
+        clearActionTitle: "Clear History",
+        clearActionSymbol: "trash",
+        gathersLists: true);
+
+    /// Every surface, in the order it travels.
+    public static IReadOnlyList<UtilitySurface> All { get; } = [Archive, History, Downloads, Library];
+
+    /// The lists the Library button's menu opens on their own, in its order.
+    internal static IReadOnlyList<UtilitySurface> Lists { get; } = [.. All.Where(surface => !surface.GathersLists)];
 
     #endregion
 
@@ -71,6 +118,21 @@ public sealed class UtilitySurface {
 
     [Localized]
     public string SearchPrompt { get; }
+
+    /// The prompt of a search that names the Space it searches beside that
+    /// Space's crest, with `%@` standing for the Space's name.
+    [Localized]
+    public string SpaceSearchPromptFormat { get; }
+
+    /// What the Library's view picker calls the surface: "All" for the
+    /// Library itself, beside its lists.
+    [Localized]
+    public string LibraryViewTitle { get; }
+
+    /// Where the Library's view picker offers the surface, the Library first
+    /// and then its lists, as the Mac's `BrowserUtilitySurface.libraryViews`
+    /// orders them.
+    public int LibraryViewRank { get; }
 
     [Localized]
     public string EmptyTitle { get; }
@@ -98,18 +160,27 @@ public sealed class UtilitySurface {
     /// Whether the filter menu also offers to clear the Space's history.
     public bool ClearsHistory => ClearActionTitle is not null;
 
+    /// Whether the surface gathers the Space's other lists onto one timeline,
+    /// as the Library does, rather than being one of the lists the Library
+    /// button's menu opens on its own.
+    public bool GathersLists { get; }
+
     #endregion
 
     #region Constructors
 
-    private UtilitySurface(string name, string title, string symbol, string searchPrompt, string emptyTitle,
+    private UtilitySurface(string name, string title, string symbol, string searchPrompt,
+        string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
         string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
         Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
-        string? clearActionSymbol = null) {
+        string? clearActionSymbol = null, bool gathersLists = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
         SearchPrompt = searchPrompt;
+        SpaceSearchPromptFormat = spaceSearchPromptFormat;
+        LibraryViewTitle = libraryViewTitle;
+        LibraryViewRank = libraryViewRank;
         EmptyTitle = emptyTitle;
         EmptyDescription = emptyDescription;
         NoResultsFormat = noResultsFormat;
@@ -117,6 +188,7 @@ public sealed class UtilitySurface {
         Filters = filters;
         ClearActionTitle = clearActionTitle;
         ClearActionSymbol = clearActionSymbol;
+        GathersLists = gathersLists;
         this.collect = collect;
     }
 
@@ -141,14 +213,14 @@ public sealed class UtilitySurface {
 
     #region Actions - Menus
 
-    /// The row of the Common Lists button's menu in `scope`'s Space that makes
-    /// this surface the list the button opens, checked while it is `chosen`.
-    internal MenuRow ChooserRow(MenuSpace scope, UtilitySurface chosen) => new MenuToggleRow(new MenuUtilitySurfaceTitle(this),
-        new SymbolMenuIcon(Symbol), new UtilitySurfaceMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsChecked: this == chosen);
+    /// The row of the Library button's menu in `scope`'s Space that opens
+    /// this surface on its own, as the Mac's `BrowserSidebarLibraryButton`
+    /// offers it.
+    internal MenuRow LibraryMenuRow(MenuSpace scope) => new MenuActionRow(new MenuUtilitySurfaceTitle(this),
+        new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
-    /// Asks the platform to make this surface the list the Common Lists button
-    /// opens in the Space `spaceId`, which keeps its own choice.
-    internal void Choose(Guid spaceId, MenuTurn turn) => turn.Request(new ChooseUtilitySurface(spaceId, this));
+    /// Asks the platform to open this surface on its own.
+    internal void Present(MenuTurn turn) => turn.Request(new PresentUtility(this));
 
     /// The destructive row this surface's filter menu appends in `scope`'s
     /// Space, or null where it appends none.

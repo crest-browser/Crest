@@ -1,10 +1,13 @@
 name: Publish iOS build
 
-# Publish platform releases calls this for a Nightly or Stable publication
-# whose iPhone and iPad app changed since the last TestFlight upload; the
-# build shares the Mac's version and build number. A manual run builds the
-# commit it starts on. Only the App Store export runs, so the ad hoc export
-# that Apple's Default Web Browser grant doesn't cover never runs.
+# Publish platform releases calls this for a Development, Nightly or Stable
+# publication whose iPhone and iPad app changed since the last TestFlight
+# upload, so TestFlight keeps up with Development; the build shares the
+# publication's version and build number. Development and Nightly builds go to
+# Crest Internal alone, and Stable builds to the external testers too. A
+# manual run builds the commit it starts on. Only the App Store export runs, so
+# the ad hoc export that Apple's Default Web Browser grant doesn't cover never
+# runs.
 on:
   workflow_call:
     inputs:
@@ -42,7 +45,8 @@ env:
   # receive every upload by themselves.
   EXTERNAL_GROUP: Early Testers
   # The updates branch records the newest TestFlight build, which the release
-  # preflight compares the next Nightly with.
+  # preflight compares the next publication with. Its history lists every
+  # upload for the TestFlight release notes on crestbrowser.com.
   TESTFLIGHT_RECORD: testflight.json
 
 jobs:
@@ -433,16 +437,46 @@ jobs:
           trap 'rm -rf "$key_directory"' EXIT
           export TESTFLIGHT_API_KEY_PATH="$key_directory/AuthKey_${TESTFLIGHT_API_KEY_ID}.p8"
           (umask 077 && printf '%s' "$TESTFLIGHT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$TESTFLIGHT_API_KEY_PATH")
+
+          # What to Test lists the changes since the build TestFlight had
+          # before, which the updates branch records. A build that is already
+          # recorded keeps the notes it was sent with.
+          git fetch --quiet origin updates
+          previous=""
+          if git cat-file -e "FETCH_HEAD:$TESTFLIGHT_RECORD" 2>/dev/null; then
+            previous="$(git show "FETCH_HEAD:$TESTFLIGHT_RECORD" | jq -r '.commit // empty')"
+          fi
+          what_to_test=()
+          if [[ "$previous" != "$SOURCE_SHA" ]]; then
+            since=()
+            if [[ -n "$previous" ]] && git rev-parse --verify --quiet "${previous}^{commit}" >/dev/null \
+                && git merge-base --is-ancestor "$previous" "$SOURCE_SHA"; then
+              since=(--since "$previous")
+            fi
+            notes="$RUNNER_TEMP/crest-what-to-test.txt"
+            # Notes that can't be read leave What to Test empty rather than
+            # hold the build back from its testers.
+            if python3 Scripts/testflight.py notes --version "$RELEASE_MARKETING_VERSION" "${since[@]}" > "$notes"; then
+              what_to_test=(--what-to-test "$notes")
+              { printf 'What to Test for %s (%s):\n\n```\n' "$RELEASE_MARKETING_VERSION" "$RELEASE_BUILD_NUMBER"
+                cat "$notes"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not list the changes for What to Test."
+            fi
+          fi
+
           groups=()
           if [[ "$EXTERNAL" == true ]]; then groups+=(--group "$EXTERNAL_GROUP"); fi
           python3 Scripts/testflight.py distribute \
-            --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER" "${groups[@]}"
+            --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER" "${groups[@]}" "${what_to_test[@]}"
 
       - name: Record the TestFlight build
         shell: bash
         run: |
           set -euo pipefail
-          # Only main's builds set what the next Nightly compares with.
+          # Only main's builds set what the next publication compares with and
+          # what the TestFlight release notes list. The record keeps the newest
+          # build, so a run that finishes late never replaces a newer one.
           git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
           if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
             echo "${SOURCE_SHA:0:7} is not on main, so the TestFlight record stays as it is." >> "$GITHUB_STEP_SUMMARY"
@@ -487,4 +521,4 @@ jobs:
       - name: Remove generated release data
         if: always()
         shell: bash
-        run: rm -rf "$RUNNER_TEMP/crest-ios-updates"
+        run: rm -rf "$RUNNER_TEMP/crest-ios-updates" "$RUNNER_TEMP/crest-what-to-test.txt"

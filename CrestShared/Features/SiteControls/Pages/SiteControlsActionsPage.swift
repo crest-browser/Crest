@@ -11,7 +11,7 @@ struct SiteControlsActionsPage: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             ForEach(SiteControlActionGroup.all, id: \.self) { group in
                 let actions = actions(in: group)
                 if !actions.isEmpty {

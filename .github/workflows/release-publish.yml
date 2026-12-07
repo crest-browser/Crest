@@ -210,12 +210,15 @@ jobs:
             require_newer windows "$windows_feed"
           fi
 
-          # Nightly and Stable send iPhone and iPad builds to TestFlight when
-          # the app changed since the build the updates branch records. Every
-          # commit is a new version, which external testers get only after
-          # Beta App Review, so Development builds stay off TestFlight.
+          # Every channel sends the iPhone and iPad app to TestFlight when it
+          # changed since the build the updates branch records, so TestFlight
+          # keeps up with Development as the Mac does. Development and Nightly
+          # builds go to Crest Internal alone, which needs no Beta App Review;
+          # only Stable builds go to the external testers. A publication in
+          # which only the iOS app changed runs no Mac or Windows job, so it
+          # creates no GitHub release and leaves the appcasts alone.
           ios=false
-          if [[ "$channel" != "development" && "${IOS_ENABLED:-}" == "true" ]]; then
+          if [[ "${IOS_ENABLED:-}" == "true" ]]; then
             testflight_record=testflight.json
             read_feed "$testflight_record"
             ios_previous_commit=""
@@ -330,11 +333,13 @@ jobs:
   # signing secrets and publishes nothing; the release job signs its products
   # only once validation has passed. When preflight finds the release needs no
   # new build, this job finishes without building and the release goes ahead.
+  # On Blacksmith's larger Mac the build takes under a third of the time;
+  # signing stays on GitHub's runner.
   build:
     name: Build for Mac
     needs: preflight
     if: needs.preflight.outputs.mac == 'true'
-    runs-on: xcode-27
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 120
     permissions:
       contents: read
@@ -928,5 +933,6 @@ jobs:
       source_sha: ${{ needs.preflight.outputs.source_sha }}
       build_number: ${{ needs.preflight.outputs.build_number }}
       marketing_version: ${{ needs.preflight.outputs.marketing_version }}
-      # Stable builds also go to the external testers.
+      # Development and Nightly builds go to Crest Internal alone; Stable
+      # builds also go to the external testers, after Beta App Review.
       external: ${{ needs.preflight.outputs.channel == 'stable' }}

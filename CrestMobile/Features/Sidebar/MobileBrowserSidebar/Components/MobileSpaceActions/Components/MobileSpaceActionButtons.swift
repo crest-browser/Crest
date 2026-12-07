@@ -5,15 +5,11 @@ import SwiftUI
 struct MobileSpaceActionButtons: View {
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
-    let utilityPresentationStyle: MobileBrowserSidebarUtilityPresentationStyle
     let configuration: MobileSpaceActionsConfiguration
 
     var body: some View {
         privateBrowsingButton
-        archiveButton
-        if utilityPresentationStyle == .sheet {
-            downloadsButton
-        }
+        libraryButton
         settingsButton
     }
 
@@ -23,12 +19,8 @@ struct MobileSpaceActionButtons: View {
     func toolbarItems(placement: ToolbarItemPlacement) -> some ToolbarContent {
         ToolbarItem(placement: placement) { privateBrowsingButton }
             .collapsing(at: .privateBrowsing)
-        ToolbarItem(placement: placement) { archiveButton }
-            .collapsing(at: .commonLists)
-        if utilityPresentationStyle == .sheet {
-            ToolbarItem(placement: placement) { downloadsButton }
-                .collapsing(at: .downloads)
-        }
+        ToolbarItem(placement: placement) { libraryButton }
+            .collapsing(at: .library)
         ToolbarItem(placement: placement) { settingsButton }
             .collapsing(at: .settings)
     }
@@ -41,26 +33,15 @@ struct MobileSpaceActionButtons: View {
         )
     }
 
-    private var archiveButton: some View {
-        MobileSpaceArchiveButton(
-            utilityPresentationStyle: utilityPresentationStyle,
-            archivedTabCount: browser.shownSpace?.archive.entries.count ?? 0,
-            commonListsAreExpanded: configuration.commonListsAreExpanded,
+    private var libraryButton: some View {
+        MobileSpaceLibraryButton(
+            isOpen: configuration.libraryIsOpen,
             downloads: downloads,
             newDownloads: newDownloads,
             badgeColor: downloadBadgeColor,
-            showArchive: configuration.showArchive,
-            toggleCommonLists: configuration.toggleCommonLists,
-            recordCommonListsTriggerFrame: configuration.recordCommonListsTriggerFrame
-        )
-    }
-
-    private var downloadsButton: some View {
-        MobileSpaceDownloadsButton(
-            downloads: downloads,
-            newDownloads: newDownloads,
-            badgeColor: downloadBadgeColor,
-            action: configuration.showDownloads
+            toggle: configuration.toggleLibrary,
+            open: configuration.openLibraryList,
+            recordFrame: configuration.recordLibraryButtonFrame
         )
     }
 

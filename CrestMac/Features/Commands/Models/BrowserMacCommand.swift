@@ -150,6 +150,7 @@ struct BrowserMacCommand {
     static let collapseAllFolders = BrowserMacCommand(
         .collapseAllFolders, isAvailable: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
     static let showHistory = BrowserMacCommand(.showHistory) { $0.chrome.toggleUtility(.history) }
+    static let showSpaces = BrowserMacCommand(.showSpaces) { $0.showSpaceManager() }
     static let showArchive = BrowserMacCommand(.showArchive) { $0.chrome.toggleUtility(.archive) }
     static let showDownloads = BrowserMacCommand(
         .showDownloads, isAvailable: { $0.supportsEngineCapability(.downloads) },
@@ -202,7 +203,7 @@ struct BrowserMacCommand {
         sharePage, exportPDF, saveWebArchive, printPage, capturePage, clearSiteCookies, clearSiteCache,
         toggleSidebar, collapseAllFolders, showHistory, showArchive, showDownloads,
         showWebInspector,
-        toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, selectNumbered,
+        toggleTranslationToolbar, toggleDeveloperToolbar, openNextExtension, selectNumbered, showSpaces,
     ]
 
     // MARK: - Variables

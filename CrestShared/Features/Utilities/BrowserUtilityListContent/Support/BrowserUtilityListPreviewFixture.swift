@@ -52,17 +52,16 @@ enum BrowserUtilityListPreviewFixture {
         history: [historyEntry]
     )
 
-    /// The history Space as the read model of a preview store holds it.
+    /// A preview store whose core holds the history Space.
     @MainActor
-    static var historySpaceModel: SpaceModel? {
+    static var historyBrowser: BrowserStore {
         BrowserStore(
             seed: SessionState.Seed(spaces: [historySpace]),
             images: Dictionary(
                 uniqueKeysWithValues: (historySpace.tabs.map(\.id) + historySpace.archivedTabs.map(\.tab.id)).map {
                     ($0, inlineFaviconData)
                 }), showing: historySpace.id
-        ).spaceModel(
-            historySpace.id)
+        )
     }
 
     static let preparingDownload = download(
@@ -91,14 +90,6 @@ enum BrowserUtilityListPreviewFixture {
         phase: .failed,
         message: "The connection was interrupted."
     )
-
-    static var fixedCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        if let timeZone = TimeZone(secondsFromGMT: 0) {
-            calendar.timeZone = timeZone
-        }
-        return calendar
-    }
 
     private static func download(
         id: UUID,

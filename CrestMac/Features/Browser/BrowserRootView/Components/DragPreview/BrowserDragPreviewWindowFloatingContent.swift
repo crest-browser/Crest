@@ -21,7 +21,7 @@ struct BrowserDragPreviewWindowFloatingContent: View {
     @ViewBuilder
     private var preview: some View {
         switch presentation.content {
-        case .sidebarLift(let sidebar):
+        case .sidebarLift(let sidebar)?:
             BrowserSidebarLiftFloatingPreview(
                 subject: sidebar.subject,
                 favicons: sidebar.favicons,
@@ -30,10 +30,12 @@ struct BrowserDragPreviewWindowFloatingContent: View {
                 selectedTabID: sidebar.selectedTabID,
                 loadedTabIDs: sidebar.loadedTabIDs
             )
-        case .splitCardLift(let card):
+        case .splitCardLift(let card)?:
             BrowserSplitCardLiftFloatingPreview(content: card)
-        case .extensionTileLift(let tile):
+        case .extensionTileLift(let tile)?:
             BrowserExtensionTileLiftFloatingPreview(content: tile)
+        case nil:
+            EmptyView()
         }
     }
 }

@@ -1,23 +1,32 @@
 import SwiftUI
 
-/// Who the page is: its icon and title, its host with a lock tinted by the
-/// connection, which opens Connection, and the Space it is in, whose chip
-/// opens the page in another of the window's Spaces.
+/// Who the page is: its icon, its site in Crest's display face with a lock
+/// tinted by the connection, which opens Connection, its title under that,
+/// and the Space it is in, whose chip opens the page in another of the
+/// window's Spaces. A page with no site shows its title alone.
 struct SiteControlsHeader: View {
     let model: SiteControlsModel
 
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        HStack(spacing: CrestSpacing.small + 2) {
+        HStack(spacing: CrestSpacing.medium) {
             icon
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: model.title)
-                    .font(metrics.titleFont)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+            VStack(alignment: .leading, spacing: 2) {
                 if let host = model.host {
                     hostButton(host)
+                    if model.title != host {
+                        Text(verbatim: model.title)
+                            .font(metrics.detailFont)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                } else {
+                    Text(verbatim: model.title)
+                        .font(metrics.titleFont)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -25,7 +34,7 @@ struct SiteControlsHeader: View {
                 SiteControlsSpaceChip(model: model, space: space)
             }
         }
-        .frame(minHeight: metrics.faviconSize + 4)
+        .frame(minHeight: metrics.faviconSize)
     }
 
     @ViewBuilder
@@ -34,34 +43,36 @@ struct SiteControlsHeader: View {
             if let tab = model.platform.tab {
                 TabStateFaviconView(
                     tab: tab, favicons: model.core.state.favicons, profileID: model.page.profileID,
-                    size: metrics.faviconSize * 0.6)
+                    size: metrics.faviconSize * 0.56)
             } else {
                 Image(systemName: "globe")
-                    .font(.system(size: metrics.faviconSize * 0.5, weight: .medium))
+                    .font(.system(size: metrics.faviconSize * 0.46, weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
         .frame(width: metrics.faviconSize, height: metrics.faviconSize)
-        .background(CrestColor.chromeSurface, in: .rect(cornerRadius: CrestRadius.compact))
+        .siteControlsCard()
         .accessibilityHidden(true)
     }
 
+    /// The site, which opens Connection: its lock, its host in the display
+    /// face, and a chevron.
     private func hostButton(_ host: String) -> some View {
         Button {
             model.open(.connection)
         } label: {
-            HStack(spacing: CrestSpacing.extraSmall) {
+            HStack(spacing: CrestSpacing.extraSmall + 1) {
                 Image(systemName: model.security.isSecure ? "lock.fill" : "lock.open.fill")
-                    .font(.system(size: metrics.glyphSize * 0.65, weight: .semibold))
+                    .font(.system(size: metrics.glyphSize * 0.7, weight: .semibold))
                     .foregroundStyle(model.security.isSecure ? Color.secondary : CrestColor.danger)
                 Text(verbatim: host)
+                    .font(metrics.titleFont)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 CrestFormDisclosureChevron()
-                    .scaleEffect(0.8)
+                    .scaleEffect(0.85)
             }
-            .font(metrics.detailFont)
-            .foregroundStyle(.secondary)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -111,16 +122,15 @@ private struct SiteControlsSpaceChip: View {
                 }
             }
             .font(metrics.detailFont.weight(.semibold))
-            .padding(.leading, 5)
-            .padding(.trailing, 7)
+            .padding(.leading, CrestSpacing.small - 2)
+            .padding(.trailing, CrestSpacing.small + 1)
             .frame(height: metrics.chipHeight)
             .contentShape(.capsule)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(
-            CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.chipHeight / 2, showsRestingFill: true)
-        )
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.chipHeight / 2))
+        .background(CrestColor.chromeSurface, in: .capsule)
         .disabled(!opens)
         .fixedSize()
         .accessibilityLabel(Text("\(space.identity.name) Space"))

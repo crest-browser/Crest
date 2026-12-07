@@ -14,6 +14,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
 
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
     var body: some View {
         styledMenu
@@ -51,6 +52,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
     @ViewBuilder
     private var items: some View {
         Button(ShortcutCommand.newTab, action: actions.openNewTab)
+            .disabled(!capabilities.opensNewTabs)
 
         if let openNewWindow = actions.openNewWindow, supportsMultipleWindows {
             Button(ShortcutCommand.newWindow, action: openNewWindow)

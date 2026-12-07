@@ -58,7 +58,7 @@ struct BrowserPageLoadingPresentation: NSViewRepresentable {
             estimatedProgress: phase == .waiting ? page.estimatedProgress : 0,
             isNavigating: phase == .waiting
         )
-        view.present(phase, pageID: page.corePage.id, appearance: appearance, progress: progress)
+        view.present(phase, loadID: page.corePage.id, appearance: appearance, progress: progress)
         view.setLoadingAccessibilityLabel(phase == .waiting ? openingLabel : nil)
     }
 

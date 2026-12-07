@@ -209,6 +209,22 @@ final class ChromiumExtensionStore {
         observeChanges(of: page.profileID)
         return page.extensions
     }
+    /// The actions `page` offers in Site Controls, in the order the person
+    /// left them there: those this device ordered first, then the rest by
+    /// name.
+    func siteControlActions(for page: ChromiumNativePage) -> [BrowserExtensionActionPresentation] {
+        let actions = actions(for: page)
+        guard let order = core?.state.siteControlExtensionOrder.extensionIDs, !order.isEmpty else { return actions }
+        let rank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return actions.enumerated()
+            .sorted { (rank[$0.element.id] ?? .max, $0.offset) < (rank[$1.element.id] ?? .max, $1.offset) }
+            .map(\.element)
+    }
+    /// Keeps `extensionIDs` in this order among Site Controls' tiles, as the
+    /// person left them.
+    func arrangeSiteControlActions(_ extensionIDs: [String]) {
+        send(ArrangeSiteControlExtensions(extensionIDs: extensionIDs))
+    }
     /// The pinned actions of a Space's own toolbar row, in the order the
     /// person left them.
     ///

@@ -102,13 +102,12 @@ struct ChromiumExtensionControls: View {
     let space: SpaceModel
     let url: URL?
     let dismiss: () -> Void
-    let openPage: () -> Void
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
     @Environment(BrowserExtensionSidePanelHost.self) private var sidePanel: BrowserExtensionSidePanelHost?
 
     var body: some View {
         BrowserSiteExtensionsSection(
-            actions: store.actions(for: page),
+            actions: store.siteControlActions(for: page),
             perform: { action, anchor in
                 let retained = anchor?.replacingSourceWindow(page.surface.window)
                 afterDismiss { page.runExtension(action.id, anchor: retained) }
@@ -124,7 +123,7 @@ struct ChromiumExtensionControls: View {
                     closeSource: dismiss)
             },
             install: installAction,
-            openPage: openPage)
+            arrange: { store.arrangeSiteControlActions($0) })
     }
 
     /// Installs the extension a Chrome Web Store page shows, where the Space

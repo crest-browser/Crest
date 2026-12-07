@@ -6,7 +6,6 @@ import SwiftUI
 struct MobileSpaceActions<Leading: View>: View {
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
-    let utilityPresentationStyle: MobileBrowserSidebarUtilityPresentationStyle
     let configuration: MobileSpaceActionsConfiguration
     @ViewBuilder var leading: Leading
 
@@ -16,7 +15,6 @@ struct MobileSpaceActions<Leading: View>: View {
             MobileSpaceActionButtons(
                 browser: browser,
                 pages: pages,
-                utilityPresentationStyle: utilityPresentationStyle,
                 configuration: configuration
             )
         }
@@ -32,11 +30,8 @@ extension MobileSpaceActions where Leading == EmptyView {
     init(
         browser: BrowserStore,
         pages: MobileBrowserPageStore,
-        utilityPresentationStyle: MobileBrowserSidebarUtilityPresentationStyle,
         configuration: MobileSpaceActionsConfiguration
     ) {
-        self.init(
-            browser: browser, pages: pages, utilityPresentationStyle: utilityPresentationStyle,
-            configuration: configuration, leading: { EmptyView() })
+        self.init(browser: browser, pages: pages, configuration: configuration, leading: { EmptyView() })
     }
 }

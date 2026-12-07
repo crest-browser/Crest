@@ -31,7 +31,7 @@ struct BrowserSidebar<Content: View>: View {
     @ViewBuilder let content: (BrowserSidebarContext) -> Content
 
     @State private var utilitySearchText = ""
-    @State private var utilityFilter = BrowserUtilityListFilter.all
+    @State private var utilityFilter = UtilityFilter.everything
     @State private var clearHistoryConfirmation: BrowserSidebarClearHistoryConfirmation?
 
     init(
@@ -71,7 +71,7 @@ struct BrowserSidebar<Content: View>: View {
             .onChange(of: utilityPresentation.surface) { previous, current in
                 if previous != current {
                     utilitySearchText = ""
-                    utilityFilter = .all
+                    utilityFilter = .everything
                 }
                 utilityCoordinator.acknowledgeDownloads(ifPresented: current)
             }

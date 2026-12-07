@@ -2,18 +2,22 @@ import SwiftUI
 
 /// The control that opens Site Controls for the page the window shows: a
 /// sheet on iPhone and in a narrow iPad window, a popover in a wide one. A
-/// permission request opens them on its own, where it waits, and once it is
-/// answered they close again unless the person opened them; closing them over
-/// a waiting request dismisses it. The control wears a dot while a pop-up
-/// waits on the person, and the new downloads badge.
+/// permission request never opens them: it waits at their top, and the
+/// control wears a mark until the person opens them and answers, or closes
+/// them over it, which dismisses it. The control wears the same mark while a
+/// pop-up waits on the person, and the new downloads badge.
 struct MobilePageActionsMenu: View {
-    /// The dot that says a pop-up was blocked, at the glyph's top trailing
-    /// corner.
+    // MARK: - Static Variables
+
+    /// The dot that says a permission request or a blocked pop-up waits, at
+    /// the glyph's top trailing corner.
     private static let noticeDotSize: CGFloat = 7
     private static let noticeDotOffset = CGSize(width: 3, height: -3)
     /// Where the new downloads badge sits over the glyph's top trailing
     /// corner.
     private static let badgeOffset = CGSize(width: 9, height: -7)
+
+    // MARK: - Variables
 
     let browser: BrowserStore
     let pages: MobileSelectedPageActionPort
@@ -28,9 +32,6 @@ struct MobilePageActionsMenu: View {
     /// Where the menu's control sits in the window.
     @State private var frame: CGRect?
     @State private var showsSiteControls = false
-    /// Whether a permission request opened Site Controls, rather than the
-    /// person.
-    @State private var opensForRequest = false
     @Environment(\.mobileBrowserCommandContext) private var commands
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -39,7 +40,7 @@ struct MobilePageActionsMenu: View {
             menu {
                 Label("Page Actions", systemImage: systemImage)
             }
-            .badge(downloadsAccess?.newItemCount ?? 0)
+            .badge(toolbarBadge)
         } else {
             menu {
                 chromeLabel
@@ -50,6 +51,8 @@ struct MobilePageActionsMenu: View {
             .buttonStyle(.plain)
         }
     }
+
+    // MARK: - Actions - Presentation
 
     private func menu(@ViewBuilder label: () -> some View) -> some View {
         Button {
@@ -77,16 +80,26 @@ struct MobilePageActionsMenu: View {
         .accessibilityIdentifier(BrowserMobileAccessibilityID.pageActionsMenu)
         .pagePermissionHost(pages.activePage?.sitePermissionRequests)
         .preference(key: MobileSiteControlsHoldsSidebarKey.self, value: showsSiteControls)
-        .onChange(of: pages.activePage?.sitePermissionRequests.current?.id, initial: true) { _, request in
-            if request != nil {
-                guard !showsSiteControls else { return }
-                opensForRequest = true
-                showsSiteControls = true
-            } else if opensForRequest {
-                opensForRequest = false
-                showsSiteControls = false
-            }
-        }
+    }
+
+    /// Whether a site's permission request waits at the top of Site Controls.
+    private var waitsOnPermission: Bool {
+        pages.activePage?.sitePermissionRequests.current != nil
+    }
+
+    /// Whether something waits on the person in Site Controls: a permission
+    /// request or a blocked pop-up.
+    private var waits: Bool {
+        waitsOnPermission || pages.blockedPopupNotice != nil
+    }
+
+    /// The system's badge on the toolbar item, whose content the bar draws in
+    /// its own style and clips: a mark while a permission request waits,
+    /// otherwise the new downloads.
+    private var toolbarBadge: Text? {
+        if waitsOnPermission { return Text(verbatim: "!") }
+        guard let count = downloadsAccess?.newItemCount, count > 0 else { return nil }
+        return Text(count, format: .number)
     }
 
     /// Whether Site Controls show. Closing them over a waiting request
@@ -98,7 +111,6 @@ struct MobilePageActionsMenu: View {
             if !isPresented, let requests = pages.activePage?.sitePermissionRequests, requests.current != nil {
                 requests.cancelAll()
             }
-            if !isPresented { opensForRequest = false }
             showsSiteControls = isPresented
         }
     }
@@ -107,12 +119,8 @@ struct MobilePageActionsMenu: View {
         ZStack(alignment: .topTrailing) {
             Image(systemName: systemImage)
                 .font(CrestTypography.compactControlGlyph)
-                .foregroundStyle(
-                    pages.blockedPopupNotice == nil
-                        ? Color.secondary
-                        : CrestColor.warning
-                )
-            if pages.blockedPopupNotice != nil {
+                .foregroundStyle(waits ? CrestColor.warning : Color.secondary)
+            if waits {
                 Circle()
                     .fill(CrestColor.warning)
                     .frame(width: Self.noticeDotSize, height: Self.noticeDotSize)
@@ -132,11 +140,15 @@ struct MobilePageActionsMenu: View {
         .contentShape(.rect)
     }
 
+    // MARK: - Actions - Accessibility
+
     private var accessibilityLabel: String {
         var label =
-            pages.blockedPopupNotice?.chromeAccessibilityLabel(
-                surfaceName: "Page Actions"
-            ) ?? "Page Actions"
+            if waitsOnPermission {
+                String(localized: "Page Actions, permission request waiting")
+            } else {
+                pages.blockedPopupNotice?.chromeAccessibilityLabel(surfaceName: "Page Actions") ?? "Page Actions"
+            }
         if let downloadsAccess, downloadsAccess.newItemCount > 0 {
             label += ", \(downloadsAccess.unreadAccessibilityValue)"
         }
@@ -144,7 +156,7 @@ struct MobilePageActionsMenu: View {
     }
 
     private var accessibilityHint: String {
-        guard pages.blockedPopupNotice != nil else {
+        guard !waitsOnPermission, pages.blockedPopupNotice != nil else {
             return "Opens controls for this webpage"
         }
         return "Opens the Automatic Pop-ups permission and retry guidance"

@@ -26,7 +26,7 @@ import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import { PopoverEdge } from "../pickers/PopoverEdge";
 import { PopoverModel } from "../pickers/PopoverModel.svelte";
-import type { PopoverArrow } from "../pickers/PopoverSide";
+import { type PopoverArrow, PopoverSide } from "../pickers/PopoverSide";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SurfaceFocus } from "../SurfaceFocus";
@@ -79,6 +79,9 @@ export class SiteControlPanelModel {
 
     /** The panel's top edge in its address area's coordinates. */
     public topOffset = $state<string>();
+
+    /** The room below the trigger, once the panel has been too tall to hang there. */
+    public maxHeight = $state<string>();
 
     public rootHeight = $state(0);
     public page = $state.raw<SiteControlPageView | null>(null);
@@ -346,13 +349,19 @@ export class SiteControlPanelModel {
         };
     }
 
-    /** Uses the popover's top attachment first and picks another edge when it would clip. */
+    /**
+     * Hangs the panel below its trigger. A panel too tall for the room there shrinks to it and scrolls, as the Mac's
+     * popover stays on its top edge, instead of moving to the trigger's side; it then keeps following that room.
+     */
     private place(element: HTMLElement, area: Element, trigger: Element): void {
         const areaBounds = area.getBoundingClientRect();
-        const { top, left, side, along } = PopoverEdge.bottom.place(trigger.getBoundingClientRect(), element);
+        const anchor = trigger.getBoundingClientRect();
+        const { top, left, side, along } = PopoverEdge.bottom.place(anchor, element);
+        if (side !== PopoverSide.below || this.maxHeight !== undefined)
+            this.maxHeight = `${Math.floor(innerHeight - anchor.bottom - PopoverSide.reach - PopoverSide.margin)}px`;
         this.leftOffset = `${left - areaBounds.left}px`;
         this.topOffset = `${top - areaBounds.top}px`;
-        this.arrow = side && along !== undefined ? side.arrow(along, element.offsetWidth) : null;
+        this.arrow = side && along !== undefined ? side.arrow(along, element.offsetWidth, element.offsetHeight) : null;
     }
 
     /** Routes outside presses and Escape to the popover while it is mounted. */

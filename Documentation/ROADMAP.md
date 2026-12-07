@@ -31,7 +31,6 @@ the live status for each issue.
 - [ ] [Keep find in page in step with what you type](https://github.com/crest-browser/Crest/issues/278)
 - [ ] [Pointer reappears during playback and the sidebar opens on its own](https://github.com/crest-browser/Crest/issues/304)
 - [ ] [Sidebar toggle and download animation don't follow a right-side sidebar or right-to-left layout](https://github.com/crest-browser/Crest/issues/329)
-- [ ] [feature: Reorder Spaces in the drawer and rearrange the extension bar below the address bar](https://github.com/crest-browser/Crest/issues/339)
 - [ ] [feature: Per-site developer mode toggle in the URL bar menu, persistent per origin](https://github.com/crest-browser/Crest/issues/351)
 - [ ] [feature: Show extension actions next to the address field in Developer Mode](https://github.com/crest-browser/Crest/issues/352)
 - [ ] [Hold-space cursor control doesn't work in the iPhone address bar](https://github.com/crest-browser/Crest/issues/370)
@@ -45,6 +44,10 @@ the live status for each issue.
 - [ ] [feature: Share one extension install across chosen Spaces](https://github.com/crest-browser/Crest/issues/527)
 - [ ] [Keep a Quick Window from another app clear of a new tab's keyboard on iPhone](https://github.com/crest-browser/Crest/issues/563)
 - [ ] [Say so when a link from another app needs a locked Space](https://github.com/crest-browser/Crest/issues/564)
+
+#### Completed
+
+- [x] [feature: Reorder Spaces in the drawer and rearrange the extension bar below the address bar](https://github.com/crest-browser/Crest/issues/339)
 
 <!-- crest-roadmap-sync:end -->
 
