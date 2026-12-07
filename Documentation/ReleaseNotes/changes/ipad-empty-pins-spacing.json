@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ipad-empty-pins-spacing",
+      "category": "fixed",
+      "message": "The iPad sidebar gives tabs more room when nothing is pinned and shows where to drop the first pin.",
+      "platforms": ["ios"]
+    }
+  ]
+}
