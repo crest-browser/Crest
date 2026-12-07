@@ -20,6 +20,7 @@ struct BrowserPageNavigationCommitted: BrowserPageEngineEvent {
         page.webContentFailureMessage = nil
         page.linkHover?.didCommitNavigation()
         page.mediaSessionCoordinator?.didCommitNavigation()
+        BrowserPictureInPicturePresenter.navigationDidCommit(in: page)
         page.committedNavigationCount += 1
         if !isLoading {
             page.completedNavigationCount += 1

@@ -68,9 +68,11 @@ The Crest host implements Chromium's video overlay window interface through the
 shared picture-in-picture presentation entry point. A dedicated compositor
 embeds the video's Viz surface and sends its Core Animation layers to the panel.
 The source tab keeps its own player and media session. Blink renders WebVTT
-outside the video surface, so the host reads the showing caption and subtitle
-cues from the active PiP document and displays their text in the floating view.
-The host stops reading cues when the presentation ends. The playback
+outside the video surface, so the host reads the Text-Track Subtitles, the
+showing caption and subtitle cues, from the active PiP document and displays
+their text in the floating view. The host stops reading cues when the
+presentation ends. Page Subtitles reach the player another way, as
+"Subtitles" below describes. The playback
 and close callbacks go through Chromium's existing video controller and window
 manager. The host reports the controller's media position to the presenter and
 carries out its skip action through the controller's seek, which uses the
@@ -84,6 +86,39 @@ content when it shows no web page, naming the site that asks, and brings the
 window forward when another window or app is in front. The picker takes the
 keyboard while it shows: Escape or its close button refuses, and closing the
 asking tab withdraws the question.
+
+## Subtitles
+
+The player shows two kinds of subtitles. Text-Track Subtitles are the video's
+own showing WebVTT cues of kind captions or subtitles, which Chromium's host
+reads and draws as above. Page Subtitles are lines a site draws as page
+elements over its video, which no engine sees as part of the video.
+
+The core-owned `page_subtitles` content bridge reads Page Subtitles on both
+engines, in every frame of a page, so a video embedded from another site is
+read in its own frame. Its table of Site Caption Readers gives each site's
+hosts, the selector of its subtitle container and the selector of each line in
+it. YouTube (`youtube.com`, `m.youtube.com` and `youtube-nocookie.com`, with
+their subdomains) is the only entry. The bridge acts only in the document whose
+video enters Picture in Picture. It ties the container to that video through
+the player around it, so another player's or an unrelated video's subtitles
+are never read, and watches that player for changes. It posts the lines, at
+most 500 characters, only when they change, and posts none when the video
+leaves Picture in Picture or the page hides. The player mirrors the page:
+subtitles show only while the site shows them, so turning them off in the page
+clears them from the player.
+
+The lines go from the bridge to the page and on to the presenter, never
+through the core. The presenter shows only the lines of the page whose video
+it presents, and clears them when the player closes. The player draws them
+between the video and its controls in the caption style from Accessibility
+settings: its window colour, opacity and corner radius as the band's box, its
+background colour and opacity behind the text, and its text colour and
+opacity, or white on a dark band where it gives none. They sit at 5.5% of the
+video's height and 9% of it above the video's bottom, as Chromium's host
+places Text-Track Subtitles. While the controls show, the subtitles rise clear of the
+timeline. YouTube gives its videos no showing text track, so the two kinds do
+not show together there.
 
 ## Ownership and tab transitions
 
@@ -261,5 +296,5 @@ page and media pipeline alive.
 
 The Chromium adapter uses the same macOS controller WebKit uses for its
 remote layer. Both engines own their live media and send the system a
-presentation surface. Text tracks follow the engine's rendering of that
-surface. See [WebKit's controller integration](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/mac/VideoPresentationInterfaceMac.mm).
+presentation surface. Text-Track Subtitles follow the engine's rendering of
+that surface; Page Subtitles come from the page, as "Subtitles" describes. See [WebKit's controller integration](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/platform/mac/VideoPresentationInterfaceMac.mm).
