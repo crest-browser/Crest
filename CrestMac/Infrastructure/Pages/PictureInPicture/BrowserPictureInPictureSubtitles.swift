@@ -8,17 +8,17 @@ import Observation
 final class BrowserPictureInPictureSubtitles {
     // MARK: - Variables
 
-    /// The lines shown now, one per line break, or empty for none.
-    private(set) var lines = ""
+    /// The lines shown now, or none.
+    private(set) var text = BrowserPageSubtitleText.none
 
     // MARK: - Mutators
 
-    func show(_ lines: String) {
-        guard lines != self.lines else { return }
-        self.lines = lines
+    func show(_ text: BrowserPageSubtitleText) {
+        guard text != self.text else { return }
+        self.text = text
     }
 
     func clear() {
-        show("")
+        show(.none)
     }
 }

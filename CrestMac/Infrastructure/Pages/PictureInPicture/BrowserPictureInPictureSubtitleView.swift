@@ -23,6 +23,66 @@ final class BrowserPictureInPictureSubtitleView: NSView {
 
     // MARK: - Types
 
+    /// The text colour and opacity of the person's caption style, and whether
+    /// a page's own colour and opacity win over each, as WebKit decides it:
+    /// the style wins only where it says to use its value and the person
+    /// customized it.
+    struct Foreground {
+        // MARK: - Variables
+
+        /// The style's text colour, if it gives one, and its opacity.
+        let color: NSColor?
+        let opacity: CGFloat
+        let contentColorWins: Bool
+        let contentOpacityWins: Bool
+
+        // MARK: - Initializers
+
+        init(
+            color: NSColor?, opacity: CGFloat, colorBehavior: MACaptionAppearanceBehavior,
+            opacityBehavior: MACaptionAppearanceBehavior, isCustomized: Bool
+        ) {
+            self.color = color
+            self.opacity = opacity
+            contentColorWins = Self.contentWins(colorBehavior, isCustomized: isCustomized)
+            contentOpacityWins = Self.contentWins(opacityBehavior, isCustomized: isCustomized)
+        }
+
+        // MARK: - Actions - Caption Style
+
+        /// The person's caption style for `domain` as it stands now.
+        static func current(in domain: MACaptionAppearanceDomain) -> Foreground {
+            var colorBehavior = MACaptionAppearanceBehavior.useContentIfAvailable
+            var opacityBehavior = MACaptionAppearanceBehavior.useContentIfAvailable
+            let color = NSColor(
+                cgColor: MACaptionAppearanceCopyForegroundColor(domain, &colorBehavior).takeRetainedValue())
+            let opacity = MACaptionAppearanceGetForegroundOpacity(domain, &opacityBehavior)
+            return Foreground(
+                color: color, opacity: opacity, colorBehavior: colorBehavior, opacityBehavior: opacityBehavior,
+                isCustomized: MACaptionAppearanceIsCustomized(domain))
+        }
+
+        // MARK: - Actions - Colour
+
+        /// Whether a page's value wins over a style property that behaves as
+        /// `behavior`.
+        static func contentWins(_ behavior: MACaptionAppearanceBehavior, isCustomized: Bool) -> Bool {
+            !(behavior == .useValue && isCustomized)
+        }
+
+        /// The colour a run in `content` is drawn in: the page's colour and
+        /// alpha where each wins, the style's otherwise, or the style's alone
+        /// when the page gives none. A style with no colour draws white.
+        func color(for content: BrowserPageSubtitleText.Color?) -> NSColor {
+            guard let content else { return (color ?? .white).withAlphaComponent(opacity) }
+            let page = NSColor(
+                srgbRed: CGFloat(content.red) / 255, green: CGFloat(content.green) / 255,
+                blue: CGFloat(content.blue) / 255, alpha: 1)
+            let base = contentColorWins ? page : color ?? .white
+            return base.withAlphaComponent(contentOpacityWins ? content.alpha : opacity)
+        }
+    }
+
     /// The band: the caption style's window as its box, and the lines drawn
     /// once inside its padding, each run on the style's text background.
     /// A text field would paint translucent colours twice and fill its whole
@@ -127,7 +187,7 @@ final class BrowserPictureInPictureSubtitleView: NSView {
     }
 
     private func layoutBand(animated: Bool = false) {
-        let lines = subtitles.lines
+        let lines = subtitles.text
         // A band that was hidden appears in place rather than sliding in
         // from where it last stood.
         let wasHidden = band.isHidden
@@ -146,13 +206,14 @@ final class BrowserPictureInPictureSubtitleView: NSView {
     }
 
     /// Takes the person's caption style: its text scale, its window as the
-    /// band's box, its background behind the text and its text colour, each
-    /// at its opacity, or white on a dark band where it gives none.
-    private func styledText(_ lines: String) -> NSAttributedString {
+    /// band's box and its background behind the text, each at its opacity,
+    /// or a dark band where it gives none. Each run keeps the page's italic,
+    /// bold and underline, and its colour where `Foreground` lets it win.
+    private func styledText(_ lines: BrowserPageSubtitleText) -> NSAttributedString {
         let domain = MACaptionAppearanceDomain.user
         let scale = MACaptionAppearanceGetRelativeCharacterSize(domain, nil)
         let size = max(Self.minimumTextSize, bounds.height * Self.relativeTextSize) * (scale > 0 ? scale : 1)
-        let foreground = NSColor(cgColor: MACaptionAppearanceCopyForegroundColor(domain, nil).takeRetainedValue())
+        let foreground = Foreground.current(in: domain)
         let background = NSColor(cgColor: MACaptionAppearanceCopyBackgroundColor(domain, nil).takeRetainedValue())
         let window = NSColor(cgColor: MACaptionAppearanceCopyWindowColor(domain, nil).takeRetainedValue())
         band.layer?.backgroundColor =
@@ -161,23 +222,43 @@ final class BrowserPictureInPictureSubtitleView: NSView {
         band.layer?.cornerRadius = MACaptionAppearanceGetWindowRoundedCornerRadius(domain, nil)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
+        let font = NSFont.systemFont(ofSize: size)
         var attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: size),
-            .foregroundColor: foreground?.withAlphaComponent(MACaptionAppearanceGetForegroundOpacity(domain, nil))
-                ?? NSColor.white,
+            .font: font,
+            .foregroundColor: foreground.color(for: nil),
             .paragraphStyle: paragraph,
         ]
         let backgroundOpacity = MACaptionAppearanceGetBackgroundOpacity(domain, nil)
         if let background, backgroundOpacity > 0 {
             attributes[.backgroundColor] = background.withAlphaComponent(backgroundOpacity)
         }
-        return NSAttributedString(string: lines, attributes: attributes)
+        let text = NSMutableAttributedString()
+        for (index, line) in lines.lines.enumerated() {
+            if index > 0 { text.append(NSAttributedString(string: "\n", attributes: attributes)) }
+            for run in line {
+                var runAttributes = attributes
+                runAttributes[.font] = Self.font(font, for: run)
+                runAttributes[.foregroundColor] = foreground.color(for: run.color)
+                if run.underline { runAttributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+                text.append(NSAttributedString(string: run.text, attributes: runAttributes))
+            }
+        }
+        return text
+    }
+
+    /// `font` with the italic and bold `run` asks for.
+    private static func font(_ font: NSFont, for run: BrowserPageSubtitleText.Run) -> NSFont {
+        var traits: NSFontDescriptor.SymbolicTraits = []
+        if run.italic { traits.insert(.italic) }
+        if run.bold { traits.insert(.bold) }
+        guard !traits.isEmpty else { return font }
+        return NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: font.pointSize) ?? font
     }
 
     /// Lays the band out again whenever the lines change.
     private func observeSubtitles() {
         withObservationTracking {
-            _ = subtitles.lines
+            _ = subtitles.text
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.layoutBand()

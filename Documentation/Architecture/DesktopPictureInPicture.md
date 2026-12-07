@@ -97,24 +97,44 @@ elements over its video, which no engine sees as part of the video.
 The core-owned `page_subtitles` content bridge reads Page Subtitles on both
 engines, in every frame of a page, so a video embedded from another site is
 read in its own frame. Its table of Site Caption Readers gives each site's
-hosts, the selector of its subtitle container and the selector of each line in
-it. YouTube (`youtube.com`, `m.youtube.com` and `youtube-nocookie.com`, with
+hosts, the selector of its subtitle container, the selector of each line in
+it and the selector of each separately styled segment of a line (`segment`).
+YouTube (`youtube.com`, `m.youtube.com` and `youtube-nocookie.com`, with
 their subdomains) is the only entry. The bridge acts only in the document whose
 video enters Picture in Picture. It ties the container to that video through
 the player around it, so another player's or an unrelated video's subtitles
-are never read, and watches that player for changes. It posts the lines, at
-most 500 characters, only when they change, and posts none when the video
-leaves Picture in Picture or the page hides. The player mirrors the page:
-subtitles show only while the site shows them, so turning them off in the page
-clears them from the player.
+are never read, and watches that player for changes. Each line is a list of
+runs, one for each stretch of text in one style, which the bridge reads from
+each segment's inline style as the site renders it, the viewer's own caption
+options in the site included: its text colour, as the CSS string, and whether
+it is italic, bold or underlined. Empty segments are dropped, whitespace is
+collapsed across a line's runs, and neighbouring runs in the same style are
+joined. The message is `{"lines": [[{"text", "color", "italic", "bold",
+"underline"}, …], …]}`, with no lines for no subtitles, and carries at most
+500 UTF-16 units of text in at most 64 runs, the last run cut short. The bridge
+posts only when the lines change, and posts none when the video leaves Picture
+in Picture or the page hides. The player mirrors the page: subtitles show only
+while the site shows them, so turning them off in the page clears them from
+the player.
 
 The lines go from the bridge to the page and on to the presenter, never
 through the core. The presenter shows only the lines of the page whose video
-it presents, and clears them when the player closes. The player draws them
-between the video and its controls in the caption style from Accessibility
-settings: its window colour, opacity and corner radius as the band's box, its
-background colour and opacity behind the text, and its text colour and
-opacity, or white on a dark band where it gives none. They sit at 5.5% of the
+it presents, and clears them when the player closes. Crest applies the same
+caps when it decodes the message, and also accepts the lines as one plain
+string, which it shows as unstyled runs. It reads a colour only in the `rgb()`
+and `rgba()` forms a browser gives an inline colour in; a run in any other
+colour takes the caption style's. The player draws the lines between the video
+and its controls in the caption style from Accessibility settings: its window
+colour, opacity and corner radius as the band's box, and its background colour
+and opacity behind the text, or a dark band where it gives none. The site's
+segment background is ignored. Each run keeps the page's italic, bold and
+underline. Its text colour and opacity follow WebKit's rule for each property:
+the page's value wins unless the person chose a customized caption style with
+"Allow video to override" off for that property, which macOS reports as its
+use-value behavior. A run with no page colour takes the style's text colour and
+opacity, and for any other run each property the style wins takes the style's
+value, with white where the style gives no colour. The accessibility value
+stays the plain text. They sit at 5.5% of the
 video's height and 9% of it above the video's bottom, as Chromium's host
 places Text-Track Subtitles. While the controls show, the subtitles rise clear of the
 timeline. YouTube gives its videos no showing text track, so the two kinds do
@@ -275,9 +295,11 @@ and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover the player's resize geometry. The core's tests cover
-ending PiP when a page comes back on screen, and the return control's routing
-to the owning window, Space and tab.
+Retained tests cover the player's resize geometry, the decoding of Page
+Subtitles messages, and the rule for whether a run's text colour and opacity
+come from the page or the caption style. The core's tests cover ending PiP when
+a page comes back on screen, and the return control's routing to the owning
+window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including
