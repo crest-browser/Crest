@@ -50,6 +50,36 @@ final class BrowserHostedWebNotificationAuthorizationTests: XCTestCase {
         XCTAssertEqual(center.requestCount, 0)
     }
 
+    /// A notification taken down while the person answers the system's prompt
+    /// is not shown once they allow notifications.
+    func testNotificationTakenDownWhileThePersonAnswersIsNotShown() async {
+        let center = TestHostedWebNotificationCenter(authorization: .notDetermined, answer: .authorized)
+        var isPosted = true
+        center.whenAsked = { isPosted = false }
+
+        let shown = await center.show(
+            Self.delivery("one"), askingSystem: true, while: { isPosted }, eventHandler: { _ in })
+
+        XCTAssertFalse(shown)
+        XCTAssertTrue(center.added.isEmpty)
+        XCTAssertEqual(center.requestCount, 1)
+    }
+
+    /// A notification that stays current while the person answers waits for
+    /// their answer and is shown once they allow notifications.
+    func testNotificationStillCurrentWhenThePersonAnswersIsShown() async {
+        let center = TestHostedWebNotificationCenter(authorization: .notDetermined, answer: .authorized)
+        var deliveredWhileAsking: [String]?
+        center.whenAsked = { [unowned center] in deliveredWhileAsking = center.deliveries.map(\.identifier) }
+
+        let shown = await center.show(
+            Self.delivery("one"), askingSystem: true, while: { true }, eventHandler: { _ in })
+
+        XCTAssertTrue(shown)
+        XCTAssertEqual(deliveredWhileAsking, [])
+        XCTAssertEqual(center.deliveries.map(\.identifier), ["one"])
+    }
+
     // MARK: - Actions - Fixtures
 
     private static func delivery(_ identifier: String) -> BrowserHostedWebNotificationDelivery {
@@ -60,16 +90,21 @@ final class BrowserHostedWebNotificationAuthorizationTests: XCTestCase {
     }
 }
 
-/// A system notification center that answers `answer` when asked, and counts
-/// how often it is.
+/// A system notification center that answers `answer` when asked, once
+/// `whenAsked` has run in place of the person, and counts how often it is.
 @MainActor
 private final class TestHostedWebNotificationCenter: BrowserHostedWebNotificationCentering {
     // MARK: - Variables
 
     private(set) var deliveries: [BrowserHostedWebNotificationDelivery] = []
+    /// Every identifier handed to the system, including ones removed since.
+    private(set) var added: [String] = []
     private(set) var requestCount = 0
     /// Runs each time the center reports where the system stands.
     var whenRead: (@MainActor () -> Void)?
+    /// Runs while the person answers the system's prompt, before the answer
+    /// returns.
+    var whenAsked: (@MainActor () -> Void)?
     private var authorization: BrowserSystemAuthorization
     private let answer: BrowserSystemAuthorization
 
@@ -89,6 +124,7 @@ private final class TestHostedWebNotificationCenter: BrowserHostedWebNotificatio
 
     func requestAuthorization() async -> BrowserSystemAuthorization {
         requestCount += 1
+        whenAsked?()
         authorization = answer
         return authorization
     }
@@ -97,6 +133,7 @@ private final class TestHostedWebNotificationCenter: BrowserHostedWebNotificatio
         _ delivery: BrowserHostedWebNotificationDelivery,
         eventHandler: @escaping @MainActor (BrowserHostedWebNotificationEvent) -> Void
     ) async throws {
+        added.append(delivery.identifier)
         deliveries.append(delivery)
     }
 
