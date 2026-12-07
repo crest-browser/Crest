@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tidy-mark-sync-upgrade",
+      "category": "fixed",
+      "message": "Synced groups keep their Tidy mark after updating Crest.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

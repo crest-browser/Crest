@@ -117,6 +117,31 @@ public sealed class NativeSyncJournal {
 
     #endregion
 
+    #region Actions - Session upgrade
+
+    /// Earlier clients kept Tidy's mark in the journal but could not store it
+    /// on the folder. Restore that creation provenance before the launch stage
+    /// projects the session, using only live records of folders it still holds.
+    internal SessionState RestoreTidyMarks(SessionState session) {
+        SpaceState[]? spaces = null;
+        for (int spaceIndex = 0; spaceIndex < session.Spaces.Count; spaceIndex++) {
+            var space = session.Spaces[spaceIndex];
+            FolderState[]? folders = null;
+            for (int folderIndex = 0; folderIndex < space.Folders.Count; folderIndex++) {
+                var folder = space.Folders[folderIndex];
+                if (folder.MadeByTidy || !records.TryGetValue(SyncRecordKind.Folder.RecordName(folder.Id), out var json)) continue;
+                var record = new SyncJournalRecord(json);
+                if (record.IsTombstone || record.SpaceId != space.Id || record.Payload?[SyncPayload.Key.Value] is not JsonObject value
+                    || value[StoredSessionCodec.Key.MadeByTidy]?.GetValueKind() != JsonValueKind.True) continue;
+                (folders ??= space.Folders.ToArray())[folderIndex] = folder with { MadeByTidy = true };
+            }
+            if (folders is not null) (spaces ??= session.Spaces.ToArray())[spaceIndex] = space with { Folders = folders };
+        }
+        return spaces is null ? session : session with { Spaces = spaces };
+    }
+
+    #endregion
+
     #region Actions - Journal updates
 
     /// The journal of a restored checkpoint, owned by a new device identity so

@@ -58,7 +58,8 @@ public sealed partial class CrestApp {
         SessionState repaired;
         IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins;
         try {
-            repaired = NativeSessionMaintenance.Repair(stored, clock.Now, null, new SystemIdSource(), out origins);
+            var restored = journal?.RestoreTidyMarks(stored) ?? stored;
+            repaired = NativeSessionMaintenance.Repair(restored, clock.Now, null, new SystemIdSource(), out origins);
         } catch (BrowserRuleException) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }

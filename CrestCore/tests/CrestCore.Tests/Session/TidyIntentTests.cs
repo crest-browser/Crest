@@ -1,6 +1,8 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
 
+using CrestCore.Tests.Session;
+
 using Xunit;
 
 namespace CrestCore.Tests;
@@ -107,6 +109,49 @@ public sealed partial class BrowserContractsTests {
                 .Where(tab => tab!["folderID"] is { } filed && StoredSessionCodec.Identity(filed) == group)
                 .Select(tab => StoredSessionCodec.Identity(tab!["id"])));
         }
+    }
+
+    [Fact]
+    public void UpgradeRestoresATidyMarkTheOldSessionKeptOnlyInItsJournal() {
+        var (space, folder, first, second, loose) = (Fixed(1_820), Fixed(1_821), Fixed(1_822), Fixed(1_823), Fixed(1_824));
+        var edited = GroupOf(folder, "Reading list");
+        edited["isCollapsed"] = true;
+        edited["collapseModifiedAt"] = At(900);
+        var legacy = SessionOf(SpaceOf(space, Fixed(1_825), folders: [edited], tabs: [
+            TabOf(first, folder: folder), TabOf(second, folder: folder), TabOf(loose)
+        ]));
+        var synced = legacy.DeepClone().AsObject();
+        SpaceIn(synced, space)!["folders"]![0]!["madeByTidy"] = true;
+        var acknowledged = new JournalUnderTest(Fixed(1_826));
+        acknowledged.Stage(synced);
+        acknowledged.MarkUploaded();
+        using var directory = new StorageDirectory();
+        WriteStoredFile(directory.File, Canonical(legacy), acknowledged.Document);
+        using var peer = new SyncingDevice(synced, Fixed(1_827));
+        peer.MarkUploaded();
+        peer.Edit(workspace => new RenameTab(workspace, space, loose, "From the peer"));
+
+        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        var (upgraded, opened) = TestWorkspaces.OpenStored(app);
+        Assert.True(Assert.Single(opened.OfType<WorkspaceOpened>().Single().Session.Spaces.Single().Folders).MadeByTidy);
+        app.SettleSync();
+        app.Send(new MergeSyncRecords([.. Pending(peer.Journal).Select(Cloud)]));
+
+        var stored = StoredSessionCodec.DecodeSession(StoredCore(StoredParts(directory.File))).Spaces.Single();
+        var restored = Assert.Single(stored.Folders);
+        Assert.Equal((folder, "Reading list", true, true), (restored.Id, restored.Title, restored.IsCollapsed, restored.MadeByTidy));
+        Assert.Equal([first, second], stored.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));
+        Assert.Equal("From the peer", stored.Tabs.Single(tab => tab.Id == loose).CustomTitle);
+        var reference = new SyncRecordReference(SyncRecordKind.Folder, folder);
+        Assert.DoesNotContain(reference, app.Query(new PendingUploads()).Records);
+
+        app.Send(new DeleteFolder(upgraded, space, folder));
+        app.SettleSync();
+        var deletion = new JournalUnderTest(app.StoredSync!.Snapshot);
+        Assert.NotNull(deletion.Record(SyncRecordKind.Folder, folder)!["tombstone"]);
+        var after = SpaceIn(peer.Merge(Pending(deletion)), space)!;
+        Assert.Empty(after["folders"]!.AsArray());
+        Assert.Equal(3, after["tabs"]!.AsArray().Count);
     }
 
     #endregion
