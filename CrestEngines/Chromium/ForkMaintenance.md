@@ -295,6 +295,21 @@ and crash upload (no consent, no UI), the variations seed (fetched only with
 on-device AI (no consent, no components), translation (Crest translates pages
 itself), the Privacy Sandbox ad APIs, and the hangout services extension.
 
+## Where the fork departs from upstream's own design
+
+The overlay replaces and adds more than the patches show, so an upstream
+update cannot report these as a conflict. They are what a maintainer reading
+upstream's version of the same area has to know.
+
+| Departure | Status |
+| --- | --- |
+| Tab sharing has one writer. `Overlay/chrome/browser/ui/crest/crest_engine_screen_sharing.cc` keeps the tab-capture registry and the `TabSharingIndicator` that reports into it, `tab-sharing-lifecycle.patch` gives Chromium the hooks that feed the registry, and the engine command that switches a running share changes the capture there. The registry is also what writes a page's media state (`PageMedia::SetTabSharing`), where `PageMediaActivity.Capturing` comes from, so the engine keeps no participation of its own and the contract's `TabSharingChanged` presentation is gone. | Permanent. An upstream change to how capture is reported is a change to hooks the registry reads, not a second writer of the page's sharing. |
+| The core publishes tab sharing as state. `PageLiveState.TabSharing` carries each page's sessions, the sessions it is the shared side of, and any pending switch, and every interface reads it: the Mac's sidebar and the desktop shell's marks, the row control that offers a switch, and the tab menu row. `BrowserPageTabSharingChanged` and its Chromium Swift adapter are deleted. | Permanent. A missing mark or an offer that does not withdraw is a core-state defect, not a reason to restore the presentation. |
+| The wire carries members upstream has no equivalent for: the engine command `SwitchSharedTabSource`, the engine event `TabSharingSessionsReported`, the core query `CanSwitchSharedTab`, the core intent `SwitchSharedTab`, `SharedTabSwitchOptions`, `TabSharingSession`, `TabSharingAttempt`, `TabSharingPageFacts`, `TabSharingSessionFact` and nine tab-sharing rejections. | Permanent. `crest_contracts.h` and `crest_engine_contract.h` therefore differ from upstream's, which is why every host needs an engine published from these patches. |
+| A capture's identity travels in the contract: a session carries the origin and the document that asked for it. Only the core reads them, to decide whether the request came from Meet and to match a reported document to the capture that asked. | Revisit if no view needs them: the identity could stay engine-side, in the registry, and the contract would shrink. |
+| The core names Meet. `Pages.MeetOrigin` is the only origin whose captures a switch may change. | Product policy. Make it a named set of origins before a second conferencing app is offered the same control. |
+| The shared `tab-sharing-lifecycle.patch` forwards a capture's lifecycle on the Mac, while the registry it feeds is shared. `desktop-host.patch` widens that forward, and the capture's surface report, to Windows and Linux, and only the `is_win` target compiles them today. | Temporary until a Linux host exists; that host takes them by naming itself in its profile, as the layer already expects. |
+
 ## Browser requests to Google
 
 `Overlay/services/network/crest_request_policy.cc` decides each request in the
