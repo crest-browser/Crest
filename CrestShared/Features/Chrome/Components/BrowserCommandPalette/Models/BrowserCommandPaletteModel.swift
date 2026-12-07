@@ -183,6 +183,12 @@ final class BrowserCommandPaletteModel {
 
     private var isUnscoped: Bool { activeProvider == nil && activeScope == nil }
 
+    /// The selected row's identity, which a fresh answer to the same text
+    /// keeps selected.
+    private var selectedItemID: String? {
+        items.indices.contains(selectedResultIndex) ? items[selectedResultIndex].id : nil
+    }
+
     private var availableSourceAssignment: BrowserTabRuntimeAssignment? {
         guard let sourceAssignment, isSourceAvailableAction(sourceAssignment) else { return nil }
         return sourceAssignment
@@ -512,7 +518,7 @@ final class BrowserCommandPaletteModel {
     /// answers the same text.
     func refreshRestingRows() {
         guard !isClosed, isCompletionSourceAvailable, query.isEmpty else { return }
-        requestAnswer()
+        requestAnswer(keepingSelection: true)
     }
 
     func sourceBecameUnavailable() {
@@ -658,8 +664,9 @@ final class BrowserCommandPaletteModel {
         }
     }
 
-    /// A newer edit replaces the question and any fetch it had started.
-    private func requestAnswer() {
+    /// A newer edit replaces the question and any fetch it had started. A
+    /// fresh answer to the same text keeps the selected row selected.
+    private func requestAnswer(keepingSelection: Bool = false) {
         sequence &+= 1
         answerTask?.cancel()
         guard !isClosed, let question = question() else { return }
@@ -670,7 +677,7 @@ final class BrowserCommandPaletteModel {
             guard !Task.isCancelled, let self, asked == sequence else { return }
             switch result {
             case .success(let answer):
-                show(answer, for: asked)
+                show(answer, for: asked, keeping: keepingSelection ? selectedItemID : nil)
                 await mergeSuggestions(for: answer, revision: asked)
             case .failure(let rejection):
                 answerRefused(rejection)
@@ -712,8 +719,7 @@ final class BrowserCommandPaletteModel {
         guard !Task.isCancelled, revision == sequence, isCurrent else { return }
         switch result {
         case .success(let merged):
-            let selected = items.indices.contains(selectedResultIndex) ? items[selectedResultIndex].id : nil
-            show(merged, for: revision, keeping: selected)
+            show(merged, for: revision, keeping: selectedItemID)
         case .failure(let rejection):
             answerRefused(rejection)
         }
