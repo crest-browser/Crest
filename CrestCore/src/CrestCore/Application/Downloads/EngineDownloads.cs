@@ -43,6 +43,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         public string? ApprovalToken { get; set; }
         /// The site's choices refused it, and it waits for the person to retry it.
         public bool IsBlocked { get; set; }
+        /// The core asked its engine to cancel it, and the engine has not
+        /// reported since that it no longer runs it.
+        public bool Stopping { get; set; }
         /// Why the core judged it dangerous, and whether the person kept it
         /// knowing that.
         public IReadOnlyList<DownloadRiskReason> Reasons { get; set; } = [];
@@ -84,6 +87,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// The downloads' prompts waiting on the person.
     internal Dictionary<Guid, Waiting> WaitingPrompts => waiting;
+
+    /// An engine asked to cancel a download has not yet reported it stopped.
+    internal bool AnyStopping => byDownload.Values.Any(download => download.Stopping);
 
     /// Where the identities of new records come from.
     internal IIdSource Ids => ids;
@@ -158,7 +164,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     internal void StopAll(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         foreach (var record in downloads.Ledger.Items.Where(item => item.Phase.IsLive).ToArray()) {
             if (Tracking(record.Id) is { IsLive: true, IsBlocked: false } download)
-                issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
+                Cancel(download, issue);
             else
                 Record(new CancelDownload(record.Id, CanceledMessage), changes);
         }
@@ -249,6 +255,13 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         downloads.Updated(downloads.Ledger.Resume(download.DownloadId), changes);
         download.Estimator = null;
         download.IsLive = true;
+    }
+
+    /// Asks the engine that runs `download` to cancel it. It stays stopping
+    /// until the engine reports it no longer runs it, which a quit waits for.
+    internal void Cancel(Tracked download, Action<Engine, EngineCommand> issue) {
+        download.Stopping = true;
+        issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
     }
 
     /// The download ended: what it asked no longer waits, and later reports

@@ -153,6 +153,31 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
     }
 
+    /// A download the person cancels while asked whether to quit leaves the
+    /// question nothing to ask, but the quit still waits for its engine to
+    /// report it stopped.
+    [Fact]
+    public void ADownloadCanceledWhileAskedHoldsTheQuitUntilItsEngineStopsIt() {
+        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        var running = Transfer(profile, page, EngineDownloadState.Downloading, received: 40);
+        app.Report(engine, new EngineDownloadChanged(running));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToQuit(request));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Single(app.Drain().OfType<QuitWithDownloadsAsked>());
+
+        var canceled = app.Send(new CancelDownload(app.Downloads.Ledger.Items[0].Id, "Canceled."));
+        Assert.DoesNotContain(canceled, change => change is CloseReady);
+        Assert.Equal(new CancelEngineDownload(profile, running.DownloadId), binding.Commands[^1]);
+
+        app.Report(engine, new EngineDownloadChanged(running with { State = EngineDownloadState.Canceled }));
+        Assert.Contains(new CloseReady(request, Allowed: true), app.Drain());
+    }
+
     /// An engine that never reports the downloads a quit stopped holds it
     /// only briefly: the quit goes after the limit without a word from it, as
     /// nothing else would end it.

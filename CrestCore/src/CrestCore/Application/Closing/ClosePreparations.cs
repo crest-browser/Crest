@@ -13,8 +13,8 @@ namespace CrestCore.Application;
 /// and one whose downloads all end while the person is asked has nothing
 /// left to ask. A quit allowed tells the device, whose windows then stay the
 /// ones the next launch reopens.
-internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads, DataDeletions deletions,
-    IIdSource ids) {
+internal sealed class ClosePreparations(Device device, Pages pages, Prompts prompts, Downloads downloads,
+    EngineDownloads engineDownloads, DataDeletions deletions, IIdSource ids) {
     #region Types
 
     internal sealed class Preparation(Guid requestId, bool quits, IReadOnlyList<Guid> pageIds, Action<bool, ChangeFeed>? completion) {
@@ -250,11 +250,14 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     }
 
     /// The downloads changed. A quit that waits on them goes once none is
-    /// live: one stopping them as the last stops, and one still asking the
-    /// person as the last ends, since the question has nothing left to ask.
+    /// live and no engine asked to cancel one still runs it: one stopping
+    /// them as the last stops, and one still asking the person as the last
+    /// ends, since the question has nothing left to ask. A download the
+    /// person cancels meanwhile ends at once, but still holds the quit until
+    /// its engine reports it stopped.
     internal void DownloadsChanged(ChangeFeed changes) {
         if (underway is not { Quits: true } preparation || (preparation.PromptId is null && !preparation.StopsDownloads)
-            || downloads.LiveCount > 0)
+            || downloads.LiveCount > 0 || engineDownloads.AnyStopping)
             return;
         Finish(allowed: true, changes);
     }
