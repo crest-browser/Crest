@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "pip-youtube-subtitles",
+      "category": "fixed",
+      "message": "Picture in Picture now shows YouTube's subtitles while they're on in the video, in your caption style from Accessibility settings. Thanks to HC (@hcbille).",
+      "platforms": ["mac"]
+    }
+  ]
+}

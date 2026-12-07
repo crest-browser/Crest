@@ -18812,8 +18812,14 @@ struct ContentBridge: Hashable, Sendable {
         handlerName: "crestFirstPaint",
         mainFrameOnly: true
     )
+    static let pageSubtitles = ContentBridge(
+        tag: 5,
+        name: "page_subtitles",
+        handlerName: "crestPageSubtitles",
+        mainFrameOnly: false
+    )
 
-    static let all: [ContentBridge] = [cosmeticFilter, credentials, readerMode, translation, firstPaint]
+    static let all: [ContentBridge] = [cosmeticFilter, credentials, readerMode, translation, firstPaint, pageSubtitles]
 
     static func named(_ name: String?) -> ContentBridge? {
         all.first { $0.name == name }
