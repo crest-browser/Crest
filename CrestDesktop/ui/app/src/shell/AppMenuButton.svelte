@@ -13,7 +13,7 @@
 </script>
 
 <button
-    bind:this={menu.button}
+    {@attach (button) => menu.followButton(button)}
     type="button"
     class="chrome-button app-menu-button"
     aria-label={menu.label}

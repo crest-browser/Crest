@@ -19,7 +19,7 @@ public sealed class LookAndFeelGroup {
         ],
         switches: [
             AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.RevealsSidebarInFullScreen,
-            AppearanceSwitch.RevealsSidebarOnSpaceShortcut
+            AppearanceSwitch.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.AutoHidesTitleBar
         ],
         choices: (appearance, standard) => AppearanceColor.All.Aggregate(
             appearance with { Mode = standard.Mode, SurfaceMaterial = standard.SurfaceMaterial, SurfaceTone = standard.SurfaceTone },

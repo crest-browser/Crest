@@ -10,7 +10,6 @@
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import AppMenuButton from "./AppMenuButton.svelte";
-    import BorderlessWindowChrome from "./BorderlessWindowChrome.svelte";
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
@@ -31,7 +30,6 @@
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
-    import { WindowFrameState } from "./WindowFrameState";
 
     const props: BrowserWindowSource = $props();
     const model = untrack(() => new BrowserWindowModel(props));
@@ -110,7 +108,7 @@
                 inert={projection.shownSpaceLocked}
                 transition:ChromeBarTransition.top={layout.appearance.sidebarOnRight}
             >
-                {@render pageBar(space, projection.shownTabId, projection.page, true, true, !layout.borderlessWindow)}
+                {@render pageBar(space, projection.shownTabId, projection.page, true, true, !layout.autoHidesTitleBar)}
             </div>
         {/if}
     {/snippet}
@@ -128,7 +126,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
-        class:floating-window-chrome={layout.borderlessWindow}
+        class:auto-hide-title-bar={layout.autoHidesTitleBar}
         class:space-board-presented={model.spaceBoard.isPresented}
         class:space-board-covered={model.spaceBoard.hidesWindow}
         data-native-material={layout.material.isNative}
@@ -174,7 +172,7 @@
                 {shell}
                 edgeHost={layout.edgeHost}
                 menuLayer={props.menuLayer}
-                appMenuOpen={layout.borderlessWindow && model.appMenu.isOpen}
+                appMenuOpen={layout.autoHidesTitleBar && model.appMenu.isOpen}
             >
                 <Sidebar
                     {session}
@@ -187,8 +185,8 @@
                     pagesByTab={projection.pagesByTab}
                     previews={layers}
                     addressInSidebar={!layout.topAddress}
-                    movesWindow={layout.borderlessWindow}
-                    showsNavigation={layout.borderlessWindow || (!shell && !layout.topAddress)}
+                    movesWindow={layout.autoHidesTitleBar}
+                    showsNavigation={layout.autoHidesTitleBar || (!shell && !layout.topAddress)}
                     downloads={shell ? downloads : null}
                     {windowSidebar}
                     {sidebarMenus}
@@ -197,7 +195,7 @@
                     onToggleDock={() => layout.toggleDock()}
                 >
                     {#snippet toolbarLeading()}
-                        {#if layout.borderlessWindow}<AppMenuButton menu={model.appMenu} />{/if}
+                        {#if layout.autoHidesTitleBar}<AppMenuButton menu={model.appMenu} />{/if}
                     {/snippet}
                 </Sidebar>
             </SidebarSlot>
@@ -212,7 +210,7 @@
             onRest={() => focus.restore()}
         >
             {#snippet toolbar()}
-                {#if !shell || layout.borderlessWindow}{@render windowBar()}{/if}
+                {#if !shell}{@render windowBar()}{/if}
             {/snippet}
             {#snippet render(candidate: SpaceState, live: boolean)}
                 <!-- Another Space's cards are its preview in passing, still, as the Mac's. -->
@@ -368,11 +366,21 @@
          those before it and doesn't clip them to scrolling, so a page or
          list scrolled up beneath the title bar would otherwise take back
          the stretch that moves the window. -->
-        {#if shell && !layout.borderlessWindow}
-            <TitleBar {shell}>
-                {#snippet leading()}<AppMenuButton menu={model.appMenu} />{/snippet}
+        {#if shell}
+            <TitleBar
+                {shell}
+                appearance={session.appearance}
+                floating={layout.autoHidesTitleBar}
+                menuOpen={props.menuLayer.isOpen || model.appMenu.isOpen}
+            >
+                {#snippet background()}
+                    <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
+                {/snippet}
+                {#snippet leading()}
+                    {#if !layout.autoHidesTitleBar}<AppMenuButton menu={model.appMenu} />{/if}
+                {/snippet}
                 {@render windowBar()}
-                {#if !layout.topAddress}
+                {#if !layout.topAddress && !layout.autoHidesTitleBar}
                     <div
                         class="title-bar-navigation-buttons"
                         transition:ChromeBarTransition.sidebar={layout.appearance.sidebarOnRight}
@@ -386,8 +394,6 @@
                     </div>
                 {/if}
             </TitleBar>
-        {:else if shell && !WindowFrameState.frameOf(shell).fullscreen}
-            <BorderlessWindowChrome {shell} />
         {/if}
         <!-- The Space manager comes after the title bar, so its bar's buttons keep their presses where
          Chromium lays each box's drag area over those before it; the caption buttons stay above it. -->

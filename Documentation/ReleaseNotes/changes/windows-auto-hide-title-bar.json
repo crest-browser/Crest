@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-auto-hide-title-bar",
+      "category": "new",
+      "message": "Automatically hide the title bar and reveal it over the page from the top edge, with your choice of window border. Thanks to Lucas (@saurL).",
+      "platforms": ["windows"]
+    }
+  ]
+}

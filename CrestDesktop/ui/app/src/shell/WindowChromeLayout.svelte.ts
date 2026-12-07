@@ -124,13 +124,13 @@ export class WindowChromeLayout {
     /** Whether the address bar sits on the page cards. */
     public readonly topAddress: boolean;
 
-    /** A zero window border opts Windows browser windows into floating controls. */
-    public get borderlessWindow(): boolean {
+    /** The revealed title bar overlays the page independently of the window border. */
+    public get autoHidesTitleBar(): boolean {
         const { session } = this.source;
         return (
             !!session.shell &&
             session.platform === DevicePlatform.windows &&
-            this.appearance.isBorderless &&
+            this.appearance.autoHidesTitleBar &&
             !this.fullscreen.active
         );
     }
@@ -240,7 +240,7 @@ export class WindowChromeLayout {
      */
     public windowClass(space: SpaceState): string {
         const { shell, paints } = this.source.session;
-        return `browser-window main-chrome ${shell && !this.borderlessWindow ? "with-title-bar" : ""} ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        return `browser-window main-chrome ${shell && !this.autoHidesTitleBar ? "with-title-bar" : ""} ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
     /** Takes the device's chosen accent, or, with no override, that of the Space the chrome wears over `space`. */

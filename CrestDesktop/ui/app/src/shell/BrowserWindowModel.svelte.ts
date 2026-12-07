@@ -320,7 +320,7 @@ export class BrowserWindowModel implements CardHost {
         );
         const editing = new WindowEditing(opened.shell, commandContext);
         const appMenu = new WindowAppMenu(opened, windowMenus, commandContext, editing, () =>
-            layout.borderlessWindow ? layout.sidebarMorph.current?.revealForMenu() : undefined,
+            layout.autoHidesTitleBar ? layout.sidebarMorph.current?.revealForMenu() : undefined,
         );
         const commands = new WindowCommands(
             opened,

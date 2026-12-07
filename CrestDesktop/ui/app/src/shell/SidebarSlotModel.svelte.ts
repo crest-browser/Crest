@@ -49,7 +49,7 @@ export interface SidebarSlotProps {
     edgeHost: HTMLElement | null;
     /** The window's menus, whose open menu keeps a floating sidebar out. */
     menuLayer: MenuLayer;
-    /** Holds the sidebar while the Crest menu is opening or visible. */
+    /** Keeps the sidebar available while the Crest menu opens. */
     appMenuOpen?: boolean;
     children?: Snippet;
 }
@@ -76,7 +76,7 @@ interface SidebarMorph {
 export class SidebarSlotModel {
     // #region Static Variables
 
-    private static readonly edgeSlack = 24;
+    public static readonly edgeSlack = 24;
     private static readonly still: SidebarPose = { x: 0, y: 0, dressing: 0, shadow: 0 };
 
     /** How far the floating card is inset from the window's edge. */
@@ -149,12 +149,12 @@ export class SidebarSlotModel {
         return this.props.presentation.isFloating;
     }
 
-    private get gestureHoldsSidebar(): boolean {
-        return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
-    }
-
     private get menuHoldsSidebar(): boolean {
         return !!this.props.appMenuOpen || this.props.menuLayer.isOpen;
+    }
+
+    private get gestureHoldsSidebar(): boolean {
+        return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
     /** Whether moving off the float into a guest page can put the card away. */
@@ -409,13 +409,10 @@ export class SidebarSlotModel {
         this.begin(SidebarMorphStep.reveal);
     }
 
-    /** Waits for the final position, including any handoff between docking phases. */
+    /** Waits through interrupted flights before measuring a menu anchor. */
     public async revealForMenu(): Promise<boolean> {
         this.revealNow();
-        while (this.running) {
-            const { flight } = this.running;
-            await flight.finished.catch(() => undefined);
-        }
+        while (this.running) await this.running.flight.finished.catch(() => undefined);
         return !!this.slot?.isConnected && !this.props.presentation.isCollapsed;
     }
 

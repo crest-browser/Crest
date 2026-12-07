@@ -6256,6 +6256,7 @@ struct DeviceAppearance: Equatable, Sendable {
         groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
         spaceManagerOpenLength: 1,
         libraryLayout: LibraryLayout.list,
+        autoHidesTitleBar: false,
         isBorderless: false,
         shownSpaceIcons: SpaceIconDisplay.icons,
         tabContentScale: 1,
@@ -6297,6 +6298,7 @@ struct DeviceAppearance: Equatable, Sendable {
     let groups: GroupAppearance
     let spaceManagerOpenLength: Double
     let libraryLayout: LibraryLayout
+    let autoHidesTitleBar: Bool
     let isBorderless: Bool
     let shownSpaceIcons: SpaceIconDisplay
     let tabContentScale: Double
@@ -6340,6 +6342,7 @@ struct DeviceAppearance: Equatable, Sendable {
         var groups: GroupAppearance
         var spaceManagerOpenLength: Double
         var libraryLayout: LibraryLayout
+        var autoHidesTitleBar: Bool
     }
 
     /// The record's fields alone, as a platform sends it back.
@@ -6378,7 +6381,8 @@ struct DeviceAppearance: Equatable, Sendable {
             folders: folders,
             groups: groups,
             spaceManagerOpenLength: spaceManagerOpenLength,
-            libraryLayout: libraryLayout
+            libraryLayout: libraryLayout,
+            autoHidesTitleBar: autoHidesTitleBar
         )
     }
 }
@@ -16111,6 +16115,7 @@ struct AppearanceSwitch: Hashable, Sendable {
     static let groupsShowTabCounts = AppearanceSwitch(tag: 25, name: "groupsShowTabCounts", standard: false)
     static let groupsShowBorders = AppearanceSwitch(tag: 26, name: "groupsShowBorders", standard: false)
     static let groupsTintTitle = AppearanceSwitch(tag: 27, name: "groupsTintTitle", standard: false)
+    static let autoHidesTitleBar = AppearanceSwitch(tag: 28, name: "autoHidesTitleBar", standard: false)
 
     static let all: [AppearanceSwitch] = [
         sidebarOnRight,
@@ -16140,7 +16145,8 @@ struct AppearanceSwitch: Hashable, Sendable {
         groupsAlwaysVisible,
         groupsShowTabCounts,
         groupsShowBorders,
-        groupsTintTitle
+        groupsTintTitle,
+        autoHidesTitleBar
     ]
 
     static func named(_ name: String?) -> AppearanceSwitch? {
@@ -37958,6 +37964,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle"
     )
+    static let autoHidesTitleBar = SettingsItem(
+        tag: 165,
+        name: "autoHidesTitleBar",
+        title: LocalizedStringResource("Automatically hide title bar"),
+        subtitle: nil,
+        accessibilityIdentifier: "auto-hide-title-bar"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -38124,7 +38137,8 @@ struct SettingsItem: Hashable, Sendable {
         resetSitePermissions,
         websiteData,
         clearBrowsingData,
-        showsNowPlaying
+        showsNowPlaying,
+        autoHidesTitleBar
     ]
 
     static func named(_ name: String?) -> SettingsItem? {

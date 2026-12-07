@@ -415,6 +415,9 @@ public sealed class SettingsItem {
     public static readonly SettingsItem SpaceIconScale = new(name: "spaceIconScale", title: "Space icon size",
         accessibilityIdentifier: "space-icon-size");
 
+    public static readonly SettingsItem AutoHidesTitleBar = new(name: "autoHidesTitleBar", title: "Automatically hide title bar",
+        accessibilityIdentifier: "auto-hide-title-bar");
+
     public static readonly SettingsItem WindowBorderWidth = new(name: "windowBorderWidth", title: "Window border",
         accessibilityIdentifier: "window-border-width");
 
@@ -595,7 +598,7 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AutoHidesTitleBar
     ];
 
     #endregion

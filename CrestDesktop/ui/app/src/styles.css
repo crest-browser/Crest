@@ -1206,6 +1206,19 @@ button {
     -webkit-app-region: initial;
 }
 
+/* Like the sidebar, catch movement over the embedded document until the
+   pointer crosses the title bar's retreat margin. */
+.main-chrome.auto-hide-title-bar:has(> .title-bar.tracking-retreat)
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    -webkit-app-region: initial;
+}
+
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
    grip that shows a thin bar while it moves. It rides above a floating card. */
 .sidebar-resize-handle {
@@ -1357,114 +1370,54 @@ button {
     height: 100%;
 }
 
-.browser-window.floating-window-chrome {
+/* The title bar floats over the existing window border and page. */
+.browser-window.auto-hide-title-bar {
+    --title-bar-height: 0px;
+    --floating-title-bar-height: 48px;
     --sidebar-card-top: var(--sidebar-card-inset);
-    --caption-button-width: 46px;
-    --caption-button-height: 34px;
-    -webkit-app-region: initial;
 }
-
-.floating-window-chrome > .sidebar-slot.docked {
-    margin-top: var(--sidebar-card-top);
+.auto-hide-title-bar.window-address {
+    --floating-title-bar-height: 52px;
 }
-
-.floating-window-chrome .sidebar-resize-handle {
-    top: var(--sidebar-card-top);
-}
-
-/* The toolbar's empty stretch and the sidebar's outer gutters move the window.
-   The tabs, scroll area and other controls retain their client input regions. */
-.floating-window-chrome .sidebar {
-    -webkit-app-region: drag;
-}
-
-/* Keep the gaps between controls in the same client input region as the buttons. */
-.floating-window-chrome .sidebar > .sidebar-toolbar {
-    -webkit-app-region: no-drag;
-}
-
-.floating-window-chrome .sidebar-toolbar > .window-drag {
-    -webkit-app-region: drag;
-}
-
-.floating-window-chrome .sidebar-slot.docked > .sidebar:has(.sidebar-toolbar) {
-    padding-top: var(--crest-space-small);
-}
-
-.borderless-caption,
-.borderless-handle {
-    position: absolute;
-    top: 0;
-    z-index: 12;
-    pointer-events: none;
-    -webkit-app-region: initial;
-}
-
-.borderless-caption {
-    right: 0;
-    width: calc(3 * var(--caption-button-width));
-}
-
-.borderless-handle {
-    inset-inline: 25%;
-}
-
-.borderless-caption .frame-reveal,
-.borderless-handle .frame-reveal {
+.browser-window.auto-hide-title-bar .title-bar.sliding-title-bar {
+    --title-bar-height: var(--floating-title-bar-height);
+    grid-area: auto;
     position: absolute;
     inset: 0 0 auto;
-    height: 12px;
-    pointer-events: auto;
-    -webkit-app-region: no-drag;
-}
-
-.floating-caption,
-.floating-window-grip {
-    transition: opacity var(--crest-row-surface-duration) var(--crest-row-surface-easing);
-}
-
-.floating-caption {
-    --fg: var(--crest-display-ink);
+    top: var(--title-bar-offset, 0px);
+    margin: 0;
+    z-index: 12;
+    isolation: isolate;
     overflow: hidden;
-    background: var(--crest-flyout);
-    border-end-start-radius: var(--crest-radius-compact);
-    pointer-events: auto;
-    -webkit-app-region: no-drag;
 }
-
-.floating-caption .window-control {
-    width: var(--caption-button-width);
-    height: var(--caption-button-height);
+.title-bar-background {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100vh;
+    z-index: -1;
+    pointer-events: none;
+    /* Chromium collects native drag regions beyond the visual clip. */
+    -webkit-app-region: initial;
 }
-
-.floating-window-grip {
-    display: grid;
-    place-items: center;
-    /* Stop the drag target before the sidebar toolbar, even in narrow windows. */
-    height: min(24px, calc(var(--sidebar-card-top) + var(--crest-space-small)));
-    pointer-events: auto;
-    -webkit-app-region: drag;
-}
-
-.floating-window-grip::before {
-    content: "";
-    width: 36px;
-    height: 4px;
-    border-radius: var(--crest-radius-compact);
-    background: var(--crest-display-ink);
-}
-
-.frame-hidden {
-    opacity: 0;
+.auto-hide-title-bar .title-bar-hidden {
+    --title-bar-offset: calc(-1 * var(--title-bar-height));
     pointer-events: none;
     -webkit-app-region: initial;
 }
-
-@media (prefers-reduced-motion: reduce) {
-    .floating-caption,
-    .floating-window-grip {
-        transition: none;
-    }
+.auto-hide-title-bar .title-bar-reveal {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 12;
+    -webkit-app-region: no-drag;
+}
+.auto-hide-title-bar > .sidebar-slot.docked {
+    margin-top: var(--sidebar-card-inset);
+}
+.auto-hide-title-bar .sidebar {
+    -webkit-app-region: drag;
+}
+.auto-hide-title-bar .sidebar > .sidebar-toolbar {
+    -webkit-app-region: no-drag;
 }
 
 /* Crest's own window on Windows: a title bar across the top, which moves the

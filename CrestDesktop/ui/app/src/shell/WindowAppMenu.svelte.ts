@@ -29,7 +29,7 @@ export class WindowAppMenu {
     private readonly presenter: CoreMenuPresenter;
     private readonly context: WindowCommandContext;
     private readonly editing: WindowEditing;
-    private readonly revealSidebar: () => Promise<boolean> | undefined;
+    private readonly revealAnchor: () => Promise<boolean> | undefined;
 
     /** The button that opens the menu, while it is on screen. */
     public button = $state.raw<HTMLButtonElement | null>(null);
@@ -50,18 +50,26 @@ export class WindowAppMenu {
         presenter: CoreMenuPresenter,
         context: WindowCommandContext,
         editing: WindowEditing,
-        revealSidebar: () => Promise<boolean> | undefined,
+        revealAnchor: () => Promise<boolean> | undefined,
     ) {
         this.session = session;
         this.presenter = presenter;
         this.context = context;
         this.editing = editing;
-        this.revealSidebar = revealSidebar;
+        this.revealAnchor = revealAnchor;
     }
 
     // #endregion
 
     // #region Actions - Opening
+
+    /** Follows the menu button when its home changes with the title bar setting. */
+    public followButton(button: HTMLButtonElement): () => void {
+        this.button = button;
+        return () => {
+            if (this.button === button) this.button = null;
+        };
+    }
 
     /**
      * The Edit menu acts on what had the keyboard before the button takes it.
@@ -100,13 +108,13 @@ export class WindowAppMenu {
         await this.open(true, true);
     }
 
-    private async open(highlightsFirst: boolean, revealsSidebar = false): Promise<void> {
+    private async open(highlightsFirst: boolean, revealsAnchor = false): Promise<void> {
         if (this.isOpen) return;
         const showing = new AbortController();
         this.showing = showing;
         this.isOpen = true;
         try {
-            const reveal = revealsSidebar && this.revealSidebar();
+            const reveal = revealsAnchor && this.revealAnchor();
             if (reveal && !(await reveal)) return;
             const button = this.button;
             if (!button?.isConnected || showing.signal.aborted) return;

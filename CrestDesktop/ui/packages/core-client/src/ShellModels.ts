@@ -60,6 +60,8 @@ export interface ShellFrame {
     readonly inMoveSizeLoop?: boolean;
     /** Whether Windows owns the pointer over a caption or maximize hit target. */
     readonly captionHovered?: boolean;
+    /** Native caption pointer height as a fraction of the window's client height, independent of DPI. */
+    readonly captionPointerFractionY?: number;
     /** Whether the pointer is over the native maximize hit target for Snap Layouts. */
     readonly maximizeHovered?: boolean;
 }
