@@ -284,8 +284,21 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             return;
         }
         if (Tab(page) is not { } tab) return;
+        var (workspaceId, windowId, spaceId, document) = (page.WorkspaceId, page.WindowId, page.SpaceId, page.Documents);
+        void Close(ChangeFeed _) {
+            if (!ReferenceEquals(Hosted(page.Id), page) || page.WorkspaceId != workspaceId || page.WindowId != windowId
+                || page.SpaceId != spaceId || page.TabId != tab.Id || page.Documents != document
+                || Tab(page)?.Placement != tab.Placement) return;
+            workspace.Handle(new CloseTab(workspaceId, windowId, spaceId, tab.Id, returningTo), clock.Now, ids, this);
+        }
         try {
-            workspace.Handle(new CloseTab(page.WorkspaceId, page.WindowId, page.SpaceId, tab.Id, returningTo), clock.Now, ids, this);
+            if (tab.Placement.IsDurable && device.Platform.Tabs.PreparesTabDismissal) {
+                // The engine already closed or asked the opener. Its Peek still has its own answer.
+                turn.Closing.PrepareTabPages(workspace, windowId, () => PeeksPutAway(workspaceId, windowId, spaceId, tab.Id),
+                    turn.Changes, turn.Issue, Close);
+            } else {
+                Close(turn.Changes);
+            }
         } catch (Rejected) {
             // The Space is locked, or its only tab is the Start Page.
         }
@@ -295,11 +308,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Queries
 
-    /// The live pages the engine can ask before dismissal, in the order of the tabs.
-    internal Guid[] DismissiblePagesOfTabs(Guid workspaceId, IReadOnlyList<Guid> tabs) {
-        var byTab = open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase == PagePhase.Live
-            && page.Engine.Supports(EngineCapability.BeforeUnload)).ToLookup(page => page.TabId);
-        return [.. tabs.SelectMany(tab => byTab[tab]).Select(page => page.Id)];
+    /// The hosted pages of the tabs in their dismissal order.
+    internal IEnumerable<Page> PagesOfTabs(Guid workspaceId, IReadOnlyList<Guid> tabs) {
+        var byTab = open.Values.Where(page => page.WorkspaceId == workspaceId).ToLookup(page => page.TabId);
+        return tabs.SelectMany(tab => byTab[tab]);
     }
 
     /// The live state of the page that shows `tabId` of a workspace in
@@ -320,25 +332,32 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         return elsewhere;
     }
 
-    /// Releases the issuing window's Peek for the tab, and releases the tab's
-    /// page unless another window still shows that page through the workspace.
-    internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
-        foreach (var transient in open.Values.Where(candidate => candidate.WorkspaceId == putAway.WorkspaceId
-                     && candidate.WindowId == putAway.WindowId && candidate.SpaceId == putAway.SpaceId
-                     && candidate.UnloadsWithTab == putAway.TabId).ToArray())
-            new ReleasePage(transient.Id, KeepsState: false).Apply(this, turn);
-
-        var page = PageShowing(putAway.WorkspaceId, putAway.WindowId, putAway.TabId);
-        if (page is null) return;
-        var otherWindows = device.WindowsShowingTab(putAway.WorkspaceId, putAway.TabId)
-            .Where(window => window != putAway.WindowId).ToArray();
-        if (otherWindows.Any(window => ReferenceEquals(PageShowing(putAway.WorkspaceId, window, putAway.TabId), page))) return;
-        new ReleasePage(page.Id, putAway.KeepsState).Apply(this, turn);
+    /// The tab's page if no other window still shows it, and the Peek the
+    /// issuing window would release with it.
+    internal IEnumerable<Page> PagesPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) {
+        if (PageShowing(workspaceId, windowId, tabId) is { } page &&
+            !device.WindowsShowingTab(workspaceId, tabId).Any(window => window != windowId
+                && ReferenceEquals(PageShowing(workspaceId, window, tabId), page)))
+            yield return page;
+        foreach (var peek in PeeksPutAway(workspaceId, windowId, spaceId, tabId))
+            yield return peek;
     }
 
+    private IEnumerable<Page> PeeksPutAway(Guid workspaceId, Guid windowId, Guid spaceId, Guid tabId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.WindowId == windowId
+            && page.SpaceId == spaceId && page.UnloadsWithTab == tabId);
+
+    internal void PutAway(TabPagePutAway putAway, PageTurn turn) {
+        foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
+            new ReleasePage(page.Id, KeepsState: page.TabId is not null && putAway.KeepsState).Apply(this, turn);
+    }
+
+    internal IEnumerable<Page> PagesUnloaded(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
+            && (page.TabId ?? page.UnloadsWithTab) is { } tabId && tabIds.Contains(tabId));
+
     internal void UnloadTabs(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds, PageTurn turn) {
-        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId && page.SpaceId == spaceId
-                     && (page.TabId ?? page.UnloadsWithTab) is { } tabId && tabIds.Contains(tabId)).ToArray())
+        foreach (var page in PagesUnloaded(workspaceId, spaceId, tabIds).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null).Apply(this, turn);
     }
 
