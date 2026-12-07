@@ -235,6 +235,7 @@ enum BrowserPictureInPictureScript {
             'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'BODY', 'DIV', 'FOOTER',
             'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'MAIN', 'NAV', 'P', 'SECTION', 'SPAN'
           ]);
+          let mutationObserverPaused = false;
           const discover = (root, scannedRoots = new WeakSet()) => {
             if (!root.querySelectorAll) return;
             // A batch can report both an inserted ancestor and its descendants.
@@ -248,15 +249,19 @@ enum BrowserPictureInPictureScript {
               const tag = element.tagName;
               if (tag === 'VIDEO' && knownVideos.size < 32) knownVideos.add(element);
               else if (tag === 'IFRAME' && knownFrames.size < 64) knownFrames.add(element);
-              if (element.shadowRoot && !roots.has(element.shadowRoot)) {
-                roots.add(element.shadowRoot);
-                mutationObserver.observe(element.shadowRoot, { childList: true, subtree: true });
-                if (!observedRoots.has(element.shadowRoot)) {
-                  observedRoots.add(element.shadowRoot);
-                  element.shadowRoot.addEventListener('playing', observeMedia, true);
+              if (element.shadowRoot) {
+                if (!roots.has(element.shadowRoot)) {
+                  roots.add(element.shadowRoot);
+                  if (!mutationObserverPaused) {
+                    mutationObserver.observe(element.shadowRoot, { childList: true, subtree: true });
+                  }
+                  if (!observedRoots.has(element.shadowRoot)) {
+                    observedRoots.add(element.shadowRoot);
+                    element.shadowRoot.addEventListener('playing', observeMedia, true);
+                  }
+                  if (observesAttributes) attributeObserver.observe(element.shadowRoot, observerOptions);
                 }
-                if (observesAttributes) attributeObserver.observe(element.shadowRoot, observerOptions);
-                discover(element.shadowRoot, scannedRoots);
+                if (!scannedRoots.has(element.shadowRoot)) discover(element.shadowRoot, scannedRoots);
               }
             };
             inspect(root);
@@ -292,7 +297,6 @@ enum BrowserPictureInPictureScript {
               attributeObserver.observe(root, observerOptions);
             }
           };
-          let mutationObserverPaused = false;
           const flushDiscovery = () => {
             if (discoveryTimer !== null) clearTimeout(discoveryTimer);
             discoveryTimer = null;
@@ -307,12 +311,25 @@ enum BrowserPictureInPictureScript {
             if (!pendingRoots.size) return;
             const hadMedia = knownVideos.size > 0 || knownFrames.size > 0;
             const scannedRoots = new WeakSet();
-            for (const root of pendingRoots) if (root === document || root.isConnected) discover(root, scannedRoots);
+            for (const root of pendingRoots) {
+              if (root === document || root.isConnected || root.host?.isConnected) discover(root, scannedRoots);
+            }
             pendingRoots.clear();
             if (hadMedia || knownVideos.size > 0 || knownFrames.size > 0) {
               updateObservation();
               schedule();
             }
+          };
+          const queueFullRescan = pauseObserver => {
+            pendingRoots.clear();
+            for (const root of roots) {
+              if (root === document || root.host?.isConnected) pendingRoots.add(root);
+            }
+            if (pauseObserver && !mutationObserverPaused) {
+              mutationObserverPaused = true;
+              mutationObserver.disconnect();
+            }
+            if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
           };
           const queueDiscovery = node => {
             if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -320,15 +337,10 @@ enum BrowserPictureInPictureScript {
             if (tag !== 'VIDEO' && tag !== 'IFRAME' && !node.firstElementChild && !node.shadowRoot) return;
             if (pendingRoots.has(document)) return;
             if (pendingRoots.size >= 16) {
-              pendingRoots.clear();
-              pendingRoots.add(document);
-              if (!knownVideos.size && !knownFrames.size && !mutationObserverPaused) {
-                mutationObserverPaused = true;
-                mutationObserver.disconnect();
-              }
-            } else {
-              pendingRoots.add(node);
+              queueFullRescan(!knownVideos.size && !knownFrames.size);
+              return;
             }
+            pendingRoots.add(node);
             if (discoveryTimer !== null) return;
             discoveryTimer = setTimeout(flushDiscovery, 250);
           };
@@ -336,13 +348,7 @@ enum BrowserPictureInPictureScript {
           const mutationObserver = new MutationObserver(records => {
             const hadMedia = knownVideos.size > 0 || knownFrames.size > 0;
             if (!hadMedia && records.length >= 64) {
-              pendingRoots.clear();
-              pendingRoots.add(document);
-              if (!mutationObserverPaused) {
-                mutationObserverPaused = true;
-                mutationObserver.disconnect();
-              }
-              if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
+              queueFullRescan(true);
               return;
             }
             for (const record of records) for (const node of record.addedNodes) queueDiscovery(node);

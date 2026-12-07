@@ -435,12 +435,14 @@ enum BrowserMediaSessionContentBridge {
             }
           };
           const attachShadowRoot = (shadow, scannedRoots) => {
-            if (!shadow || observedRoots.has(shadow)) return;
-            observedRoots.add(shadow);
-            roots.add(shadow);
-            mutationObserver.observe(shadow, { childList:true, subtree:true });
-            if (observesAttributes) attributeObserver.observe(shadow, attributeObserverOptions);
-            discover(shadow, scannedRoots);
+            if (!shadow) return;
+            if (!observedRoots.has(shadow)) {
+              observedRoots.add(shadow);
+              roots.add(shadow);
+              if (!mutationObserverPaused) mutationObserver.observe(shadow, { childList:true, subtree:true });
+              if (observesAttributes) attributeObserver.observe(shadow, attributeObserverOptions);
+            }
+            if (!scannedRoots.has(shadow)) discover(shadow, scannedRoots);
           };
           const discover = (root, scannedRoots = new WeakSet()) => {
             if (!root || !root.querySelectorAll) return;
@@ -480,7 +482,7 @@ enum BrowserMediaSessionContentBridge {
             const hadMedia = knownElements.size > 0 || qualifiedElements.size > 0;
             const scannedRoots = new WeakSet();
             for (const root of pendingRoots) {
-              if (root === document || root.isConnected) discover(root, scannedRoots);
+              if (root === document || root.isConnected || root.host?.isConnected) discover(root, scannedRoots);
             }
             pendingRoots.clear();
             if (hadMedia || knownElements.size > 0 || qualifiedElements.size > 0) {
@@ -488,6 +490,17 @@ enum BrowserMediaSessionContentBridge {
               updateAttributeObservation();
               schedule();
             }
+          };
+          const queueFullRescan = pauseObserver => {
+            pendingRoots.clear();
+            for (const root of roots) {
+              if (root === document || root.host?.isConnected) pendingRoots.add(root);
+            }
+            if (pauseObserver && !mutationObserverPaused) {
+              mutationObserverPaused = true;
+              mutationObserver.disconnect();
+            }
+            if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
           };
           const queueDiscovery = node => {
             if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -500,15 +513,10 @@ enum BrowserMediaSessionContentBridge {
             if (!node.firstElementChild && !node.shadowRoot) return;
             if (pendingRoots.has(document)) return;
             if (pendingRoots.size >= 16) {
-              pendingRoots.clear();
-              pendingRoots.add(document);
-              if (!knownElements.size && !qualifiedElements.size && !mutationObserverPaused) {
-                mutationObserverPaused = true;
-                mutationObserver.disconnect();
-              }
-            } else {
-              pendingRoots.add(node);
+              queueFullRescan(!knownElements.size && !qualifiedElements.size);
+              return;
             }
+            pendingRoots.add(node);
             if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
           };
           const attributeObserver = new MutationObserver(() => {
@@ -517,13 +525,7 @@ enum BrowserMediaSessionContentBridge {
           const mutationObserver = new MutationObserver(records => {
             const hadMedia = knownElements.size > 0 || qualifiedElements.size > 0;
             if (!hadMedia && records.length >= 64) {
-              pendingRoots.clear();
-              pendingRoots.add(document);
-              if (!mutationObserverPaused) {
-                mutationObserverPaused = true;
-                mutationObserver.disconnect();
-              }
-              if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
+              queueFullRescan(true);
               return;
             }
             for (const record of records) {

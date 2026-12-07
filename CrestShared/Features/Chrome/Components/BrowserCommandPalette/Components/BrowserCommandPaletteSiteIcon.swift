@@ -81,7 +81,9 @@ struct BrowserCommandPaletteSiteIcon<Placeholder: View>: View {
 
     private func decode(_ icon: FaviconAssets.Image) async {
         let pixelSize = maximumDecodedPixelSize
-        if BrowserFaviconImageCache.shared.cachedImage(for: icon.identity, maximumPixelSize: pixelSize) != nil {
+        if let cached = BrowserFaviconImageCache.shared.cachedImage(for: icon.identity, maximumPixelSize: pixelSize) {
+            decoded = Decoded(
+                identity: icon.identity, image: Image(decorative: cached, scale: TabFaviconMetrics.renderedImageScale))
             return
         }
         guard

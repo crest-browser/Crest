@@ -415,7 +415,6 @@
   // Closes the popup open, or loading, for the focused form and gives
   // its keys back.
   let listeningForFieldGeometry = false;
-  let listeningForPopupKeys = false;
   let listeningForBubbleInput = false;
   const syncFieldGeometryListeners = () => {
     const needed = trackedField !== null;
@@ -429,35 +428,28 @@
       removeEventListener("resize", reportFieldGeometry);
     }
   };
+  // Captured at the window ahead of page scripts so held popup keys never
+  // reach a page's own capture listeners, while staying a single null-check
+  // when no popup is open.
   const popupKeys = { ArrowDown: "down", ArrowUp: "up", Enter: "choose", Escape: "dismiss" };
-  const handlePopupKeydown = (event) => {
+  addEventListener("keydown", (event) => {
+    if (!heldForm || !event.isTrusted || event.isComposing || agentInputs.size) return;
     const key = popupKeys[event.key];
-    if (!heldForm || !key || !event.isTrusted || event.isComposing || agentInputs.size) return;
+    if (!key) return;
     const input = inputFromEvent(event);
     if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const formID = heldForm;
-    if (key === "choose" || key === "dismiss") {
-      heldForm = null;
-      syncPopupKeyListener();
-    }
+    if (key === "choose" || key === "dismiss") heldForm = null;
     post({ event: "key", trusted: true, formID, key });
-  };
-  const syncPopupKeyListener = () => {
-    const needed = heldForm !== null;
-    if (needed === listeningForPopupKeys) return;
-    listeningForPopupKeys = needed;
-    if (needed) addEventListener("keydown", handlePopupKeydown, true);
-    else removeEventListener("keydown", handlePopupKeydown, true);
-  };
+  }, true);
 
   const dismissOffer = () => {
     const formID = heldForm || offeredForm;
     heldForm = null;
     offeredForm = null;
     watchedFill = null;
-    syncPopupKeyListener();
     syncMutationObservers();
     if (formID) post({ event: "key", trusted: true, formID, key: "dismiss" });
   };
@@ -465,7 +457,6 @@
   const reportFocus = (input) => {
     heldForm = null;
     offeredForm = null;
-    syncPopupKeyListener();
     const reading = read(rootFor(input));
     const index = reading.inputs.indexOf(input);
     if (index < 0) return false;
@@ -710,7 +701,6 @@
         if (heldForm === formID) heldForm = null;
         if (watchedFill?.formID === formID) watchedFill = null;
       }
-      syncPopupKeyListener();
       syncMutationObservers();
       return true;
     },
@@ -753,7 +743,6 @@
       trackedFieldRect = null;
       heldForm = null;
       syncFieldGeometryListeners();
-      syncPopupKeyListener();
       if (watchedFill !== null) {
         watchedFill = null;
         syncMutationObservers();

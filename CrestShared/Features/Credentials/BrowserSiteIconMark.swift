@@ -69,9 +69,10 @@ struct BrowserSiteIconMark: View {
         let data: Data?
         if let knownIconData {
             let identity = BrowserFaviconPayloadIdentity(hashing: knownIconData)
-            if BrowserFaviconImageCache.shared.cachedImage(
-                for: identity, maximumPixelSize: Self.maximumPixelSize) != nil
+            if let cached = BrowserFaviconImageCache.shared.cachedImage(
+                for: identity, maximumPixelSize: Self.maximumPixelSize)
             {
+                shown = (requested, Image(decorative: cached, scale: 2))
                 return
             }
             data = knownIconData
