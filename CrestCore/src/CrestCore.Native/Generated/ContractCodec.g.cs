@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xa8, 0xb2, 0x88, 0xad, 0x51, 0x50, 0x1b, 0x6a, 0x04, 0x95, 0xb3, 0x17, 0x92, 0x26, 0xae, 0x8d, 0xd3, 0x62, 0x39, 0x0b, 0x47, 0x5b, 0xab, 0x43, 0x22, 0x79, 0x09, 0x2a, 0x66, 0xf6, 0x43, 0x9c
+        0xc8, 0x95, 0xd0, 0xcf, 0x3a, 0x00, 0xc4, 0x32, 0x8a, 0x25, 0x57, 0xda, 0x2f, 0x12, 0x06, 0xc5, 0xb8, 0xf2, 0x52, 0x8e, 0x21, 0xae, 0xd2, 0xba, 0x8a, 0x7f, 0xc7, 0x2a, 0xb0, 0x82, 0xc1, 0x5c
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -32500,29 +32500,13 @@ public static class ContractCodec {
         WriteSiteControlAction(writer, value.Action);
     }
 
-    public static SiteControlBlockingBadge ReadSiteControlBlockingBadge(WireReader reader) {
-        ArgumentNullException.ThrowIfNull(reader);
-        return new SiteControlBlockingBadge(
-            reader.ReadString(),
-            reader.ReadString(),
-            reader.ReadBool());
-    }
-
-    public static void WriteSiteControlBlockingBadge(WireWriter writer, SiteControlBlockingBadge value) {
-        ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(value);
-        writer.WriteString(value.Title);
-        writer.WriteString(value.Symbol);
-        writer.WriteBool(value.IsActive);
-    }
-
     public static SiteControlBlockingPage ReadSiteControlBlockingPage(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new SiteControlBlockingPage(
             ReadSiteControlPageLink(reader),
             reader.ReadString(),
             reader.ReadString(),
-            reader.ReadList(() => ReadSiteControlBlockingBadge(reader)),
+            reader.ReadString(),
             reader.ReadList(() => ReadSiteControlActionReading(reader)));
     }
 
@@ -32532,10 +32516,7 @@ public static class ContractCodec {
         WriteSiteControlPageLink(writer, value.Link);
         writer.WriteString(value.Detail);
         writer.WriteString(value.Level);
-        writer.WriteCount(value.Badges.Count);
-        foreach (var itemBadges in value.Badges) {
-            WriteSiteControlBlockingBadge(writer, itemBadges);
-        }
+        writer.WriteString(value.State);
         writer.WriteCount(value.Actions.Count);
         foreach (var itemActions in value.Actions) {
             WriteSiteControlActionReading(writer, itemActions);
@@ -32728,7 +32709,6 @@ public static class ContractCodec {
         return new SiteControlNavigation(
             reader.ReadPresence() ? (SiteControlSpace?)ReadSiteControlSpace(reader) : null,
             reader.ReadPresence() ? (SiteControlPageLink?)ReadSiteControlPageLink(reader) : null,
-            reader.ReadPresence() ? (SiteControlPageLink?)ReadSiteControlPageLink(reader) : null,
             reader.ReadPresence() ? (SiteControlBlockingPage?)ReadSiteControlBlockingPage(reader) : null,
             reader.ReadPresence() ? (SiteControlZoom?)ReadSiteControlZoom(reader) : null,
             reader.ReadList(() => ReadSiteControlPageLink(reader)),
@@ -32748,12 +32728,6 @@ public static class ContractCodec {
         if (value.Connection is { } presentConnection) {
             writer.WritePresence(true);
             WriteSiteControlPageLink(writer, presentConnection);
-        } else {
-            writer.WritePresence(false);
-        }
-        if (value.Extensions is { } presentExtensions) {
-            writer.WritePresence(true);
-            WriteSiteControlPageLink(writer, presentExtensions);
         } else {
             writer.WritePresence(false);
         }

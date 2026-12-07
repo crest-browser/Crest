@@ -148,6 +148,13 @@ struct BrowserSpaceManager: View {
 /// back as the Space manager goes. The window itself keeps its size. The
 /// shrinking is drawn alone, so nothing in the view measures itself again
 /// as it shrinks.
+///
+/// The view shrinks as one group. Without it, SwiftUI moves the platform
+/// views under each clip in the view, such as the sidebar's card and the
+/// page area, into a new container each time the shrinking starts or ends.
+/// That takes every Space page out of the window and puts it back, and a
+/// platform list put back in the window can free one of its own rows'
+/// constraints while it sizes its columns, then use it.
 struct BrowserSpaceManagerRecede: ViewModifier {
     let state: BrowserSpaceManagerState
 
@@ -156,6 +163,7 @@ struct BrowserSpaceManagerRecede: ViewModifier {
     func body(content: Content) -> some View {
         let scale = state.covers && !reduceMotion ? CrestMotion.entranceScale : 1
         content
+            .geometryGroup()
             .visualEffect { effect, _ in effect.scaleEffect(scale) }
             .opacity(state.hidesWindow ? 0 : 1)
             .allowsHitTesting(!state.isPresented)

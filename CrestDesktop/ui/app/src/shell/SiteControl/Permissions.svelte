@@ -15,9 +15,9 @@
     } = $props();
 </script>
 
-<div class="site-permissions">
+<div class="site-control-card rows">
     {#each rows as row (row.permission.name)}
-        <div class="site-permission">
+        <div class="site-control-row site-permission">
             <span class="site-permission-label">
                 <SymbolIcon name={row.permission.symbol} role={glyphs.row} />
                 {row.permission.title}
