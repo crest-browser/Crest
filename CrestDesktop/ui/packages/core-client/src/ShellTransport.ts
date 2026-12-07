@@ -12,9 +12,12 @@ import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResul
 import type {
     ShellBlankWindow,
     ShellDeferredLaunch,
+    ShellDownloadPicture,
     ShellExternalApplication,
     ShellFetched,
+    ShellFileDrop,
     ShellFileFilter,
+    ShellFileLift,
     ShellFrame,
     ShellHello,
     ShellHistorySwipe,
@@ -26,6 +29,7 @@ import type {
     ShellPasswordImportResult,
     ShellPasswordList,
     ShellPasswordSelection,
+    ShellPictureSize,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
@@ -77,6 +81,21 @@ interface SaveFilePayload {
 
 interface PathPayload {
     readonly path?: string | null;
+}
+
+interface DownloadPicturePayload {
+    readonly png?: string;
+    readonly showsContents?: boolean;
+}
+
+interface FileDropPayload {
+    readonly handedOn?: boolean;
+    readonly x?: number;
+    readonly y?: number;
+}
+
+interface FilesPresentPayload {
+    readonly present?: readonly string[];
 }
 
 interface ClipboardTextPayload {
@@ -843,6 +862,83 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Shows a finished download's file in its folder. */
     public showDownload(destination: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.showDownload, destination);
+    }
+
+    /**
+     * A picture of the file the download `downloadId` finished in, fitting
+     * `size`, as the system draws it: the file's own thumbnail where the
+     * system has one for its kind, such as an image, a PDF, a video or a
+     * document, or else its icon. The shell finds the file through the core,
+     * by the download's identity alone. Null when there is no picture: the
+     * download has not finished, was never saved or its file is gone, or the
+     * system draws none, as on Linux, where the row shows the file's kind.
+     */
+    public async downloadPicture(
+        downloadId: string,
+        size: ShellPictureSize,
+        signal?: AbortSignal,
+    ): Promise<ShellDownloadPicture | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.downloadPicture,
+            [downloadId, String(size.width), String(size.height), String(size.scale)],
+            signal,
+        );
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { png, showsContents } = this.channel.decodeJson<DownloadPicturePayload>(reply.bytes);
+        if (!png) return null;
+        return { url: `data:image/png;base64,${png}`, showsContents: showsContents === true };
+    }
+
+    /**
+     * Carries the file the download `downloadId` finished in with the pointer,
+     * as the system drags a file out of its file manager, its picture lifted
+     * from where `lift` says it lies in the window, under the pointer exactly
+     * where the press caught it. The file is copied wherever it is put down,
+     * so a folder copies it and a page or an app takes it in. The shell finds
+     * the file through the core, by the download's identity alone, and
+     * answers once the file is put down. Null where the shell carries no
+     * file: the download has not finished, was never saved or its file is
+     * gone, or the shell has no such drag.
+     */
+    public async dragDownloadFile(
+        downloadId: string,
+        lift: ShellFileLift,
+        signal?: AbortSignal,
+    ): Promise<ShellFileDrop | null> {
+        const reply = await this.channel.callMany(
+            ShellRequest.dragDownloadFile,
+            [
+                downloadId,
+                String(lift.x),
+                String(lift.y),
+                String(lift.width),
+                String(lift.height),
+                String(lift.pointerX),
+                String(lift.pointerY),
+            ],
+            signal,
+        );
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { handedOn, x, y } = this.channel.decodeJson<FileDropPayload>(reply.bytes);
+        return { handedOn: handedOn === true, x: x ?? lift.pointerX, y: y ?? lift.pointerY };
+    }
+
+    /**
+     * Which of the downloads `downloadIds` still have their finished file
+     * where it was saved, as the Mac's `DownloadState.finishedFileURL` looks
+     * on disk: a file moved or deleted since, or a download that has not
+     * finished or was never saved, has none. The shell finds each file
+     * through the core, by the download's identity alone. Null where the
+     * shell cannot tell.
+     */
+    public async downloadFilesPresent(
+        downloadIds: readonly string[],
+        signal?: AbortSignal,
+    ): Promise<ReadonlySet<string> | null> {
+        const reply = await this.channel.callMany(ShellRequest.downloadFilesPresent, downloadIds, signal);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        const { present } = this.channel.decodeJson<FilesPresentPayload>(reply.bytes);
+        return present ? new Set(present) : null;
     }
 
     /**

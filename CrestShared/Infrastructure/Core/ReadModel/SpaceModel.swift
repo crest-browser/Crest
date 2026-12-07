@@ -141,6 +141,13 @@ final class SpaceModel: ObservedModel, Identifiable {
         return members.flatMap(\.history.entries).sorted { $0.lastVisitedAt > $1.lastVisitedAt }
     }
 
+    /// Lightweight revision tokens for every member's history in this Space's
+    /// group, observed in O(1) without copying or sorting history arrays on
+    /// the main thread.
+    var groupHistoryRevisions: [SpaceHistoryRevision] {
+        groupMembers.map { SpaceHistoryRevision(spaceID: $0.id, revision: $0.history.revision) }
+    }
+
     /// The pinned tabs the Space's sidebar shows, in order: the ones its
     /// group shares, or its own.
     var shownPins: [TabStateModel] {

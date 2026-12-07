@@ -58,7 +58,7 @@ struct SidebarScrollAffordance: ViewModifier {
     var reveal: SidebarScrollReveal? = nil
     /// Called once the affordance took `reveal`, whether or not it moved.
     var didTakeReveal: () -> Void = {}
-    @State private var activity = SidebarScrollActivity()
+    @State private var activity = SidebarScrollActivity(tracksBarMetrics: Self.drawsIndicator)
     @State private var position = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -191,13 +191,24 @@ private final class SidebarScrollActivity {
     private static let revealTopMargin: CGFloat = 8
     private static let revealBottomMargin: CGFloat = CrestLayout.minimumHitTarget
 
-    var contentHeight: CGFloat = 0
-    var hasMoreBelow: Bool { contentHeight > metrics.visibleBottom + 1 }
-    private(set) var metrics = SidebarScrollMetrics()
+    @ObservationIgnored private let tracksBarMetrics: Bool
+    @ObservationIgnored var contentHeight: CGFloat = 0 {
+        didSet { updateHasMoreBelow() }
+    }
+    private(set) var hasMoreBelow = false
+    /// Kept outside `@Observable` so shells using AppKit's native scroll bar
+    /// incur zero Observation registrar notifications per scroll frame.
+    @ObservationIgnored private(set) var metrics = SidebarScrollMetrics()
+    private(set) var barMetrics = SidebarScrollMetrics()
     private(set) var showsIndicator = false
+
+    init(tracksBarMetrics: Bool) {
+        self.tracksBarMetrics = tracksBarMetrics
+    }
     @ObservationIgnored private var isScrolling = false
     @ObservationIgnored private var isPersonScrolling = false
     @ObservationIgnored private var idleTask: Task<Void, Never>?
+    @ObservationIgnored private var idleDeadline: ContinuousClock.Instant?
     /// The reveal in progress, which a newer one replaces.
     @ObservationIgnored var revealing: Task<Void, Never>?
     /// When the person last moved the list, and until when movement is the
@@ -247,6 +258,8 @@ private final class SidebarScrollActivity {
             abs(value.offset - metrics.offset) > 0.5
             && value.viewportHeight == metrics.viewportHeight && value.contentHeight == metrics.contentHeight
         metrics = value
+        if tracksBarMetrics { barMetrics = value }
+        updateHasMoreBelow()
         // Discrete mouse wheels and programmatic drag autoscrolling may move
         // without a native gesture phase. They use the same idle deadline.
         if moved {
@@ -254,7 +267,7 @@ private final class SidebarScrollActivity {
             // a gesture phase, such as a discrete mouse wheel, unless the list
             // moved itself.
             if isPersonScrolling || (!isScrolling && ContinuousClock.now > ownMoveUntil) { personMovedAt = .now }
-            showsIndicator = true
+            if !showsIndicator { showsIndicator = true }
             if !isScrolling { scheduleIdle() }
         }
     }
@@ -265,26 +278,45 @@ private final class SidebarScrollActivity {
         if byPerson || isPersonScrolling { personMovedAt = .now }
         isScrolling = scrolling
         isPersonScrolling = byPerson
-        idleTask?.cancel()
-        if scrolling { showsIndicator = true } else { scheduleIdle() }
+        if scrolling {
+            idleTask?.cancel()
+            idleTask = nil
+            idleDeadline = nil
+            if !showsIndicator { showsIndicator = true }
+        } else {
+            scheduleIdle()
+        }
     }
 
     func reset() {
         idleTask?.cancel()
         idleTask = nil
+        idleDeadline = nil
         revealing?.cancel()
         revealing = nil
         isScrolling = false
         isPersonScrolling = false
-        showsIndicator = false
+        if showsIndicator { showsIndicator = false }
+    }
+
+    private func updateHasMoreBelow() {
+        let next = contentHeight > metrics.visibleBottom + 1
+        if next != hasMoreBelow { hasMoreBelow = next }
     }
 
     private func scheduleIdle() {
-        idleTask?.cancel()
+        idleDeadline = .now + Self.indicatorIdleDelay
+        guard idleTask == nil else { return }
         idleTask = Task { [weak self] in
-            do { try await Task.sleep(for: Self.indicatorIdleDelay) } catch { return }
-            self?.showsIndicator = false
-            self?.idleTask = nil
+            while let self, let deadline = self.idleDeadline {
+                let remaining = ContinuousClock.now.duration(to: deadline)
+                guard remaining > .zero else { break }
+                do { try await Task.sleep(for: remaining) } catch { return }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.idleTask = nil
+            self.idleDeadline = nil
+            if self.showsIndicator { self.showsIndicator = false }
         }
     }
 }
@@ -311,52 +343,64 @@ private struct SidebarScrollIndicator: View {
     }
 
     var body: some View {
+        ZStack(alignment: .bottom) {
+            if drawsBar {
+                SidebarScrollIndicatorBar(activity: activity, barOpacity: Self.barOpacity)
+            }
+
+            // The bubble stands on the device's material, as the pins do,
+            // and takes presses a full hit target around it, so a touch
+            // just beside it scrolls rather than reaching the row behind.
+            Button(action: scrollDown) {
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(
+                CrestChromeButtonStyle(
+                    controlSize: CGSize(width: Self.bubbleDiameter, height: Self.bubbleDiameter),
+                    cornerRadius: Self.bubbleDiameter / 2, restsOnMaterial: true,
+                    hitOutset: (CrestLayout.minimumHitTarget - Self.bubbleDiameter) / 2)
+            )
+            .scaleEffect(reduceMotion || showsBubble ? 1 : 0.5, anchor: .bottom)
+            .offset(y: reduceMotion || showsBubble ? Self.bubbleDrop : CrestLayout.minimumHitTarget + 8)
+            .opacity(showsBubble ? 1 : 0)
+            .allowsHitTesting(showsBubble)
+            .accessibilityHidden(!showsBubble)
+            .accessibilityLabel("Show more tabs")
+            .accessibilityIdentifier("sidebar-more-tabs")
+        }
+        // The stack fills the list whether or not it draws the bar, so
+        // the bubble stays at the foot of the list.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .animation(reduceMotion ? nil : .easeInOut(duration: Self.fadeDuration), value: showsBubble)
+        .clipped()
+    }
+}
+
+/// Draws the touch scroll bar in its own leaf so shells using AppKit's native
+/// scroll bar never observe per-frame scroll offsets here.
+private struct SidebarScrollIndicatorBar: View {
+    let activity: SidebarScrollActivity
+    let barOpacity: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
         GeometryReader { geometry in
             let track = max(0, geometry.size.height - 8)
-            let metrics = activity.metrics
+            let metrics = activity.barMetrics
             let height = min(track, max(24, track * metrics.viewportHeight / max(1, metrics.contentHeight)))
             let fraction = min(1, max(0, metrics.offset / max(1, metrics.maximumOffset)))
-            ZStack(alignment: .bottom) {
-                if drawsBar {
-                    Capsule()
-                        .fill(.primary.opacity(Self.barOpacity))
-                        .frame(width: 3, height: height)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.trailing, 3)
-                        .offset(y: 4 + (track - height) * fraction)
-                        .opacity(activity.showsIndicator && metrics.maximumOffset > 1 ? 1 : 0)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-
-                // The bubble stands on the device's material, as the pins do,
-                // and takes presses a full hit target around it, so a touch
-                // just beside it scrolls rather than reaching the row behind.
-                Button(action: scrollDown) {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(
-                    CrestChromeButtonStyle(
-                        controlSize: CGSize(width: Self.bubbleDiameter, height: Self.bubbleDiameter),
-                        cornerRadius: Self.bubbleDiameter / 2, restsOnMaterial: true,
-                        hitOutset: (CrestLayout.minimumHitTarget - Self.bubbleDiameter) / 2)
-                )
-                .scaleEffect(reduceMotion || showsBubble ? 1 : 0.5, anchor: .bottom)
-                .offset(y: reduceMotion || showsBubble ? Self.bubbleDrop : CrestLayout.minimumHitTarget + 8)
-                .opacity(showsBubble ? 1 : 0)
-                .allowsHitTesting(showsBubble)
-                .accessibilityHidden(!showsBubble)
-                .accessibilityLabel("Show more tabs")
-                .accessibilityIdentifier("sidebar-more-tabs")
-            }
-            // The stack fills the list whether or not it draws the bar, so
-            // the bubble stays at the foot of the list.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .animation(reduceMotion ? nil : .easeInOut(duration: Self.fadeDuration), value: activity.showsIndicator)
-            .animation(reduceMotion ? nil : .easeInOut(duration: Self.fadeDuration), value: showsBubble)
-            .clipped()
+            Capsule()
+                .fill(.primary.opacity(barOpacity))
+                .frame(width: 3, height: height)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.trailing, 3)
+                .offset(y: 4 + (track - height) * fraction)
+                .opacity(activity.showsIndicator && metrics.maximumOffset > 1 ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: activity.showsIndicator)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }

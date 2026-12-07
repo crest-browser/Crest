@@ -57,21 +57,24 @@ struct SpaceSidebarTabListScroll<Background: View, Content: View>: View {
                     BrowserSidebarDragAutoscrollObserver(
                         regionID: scrollRegionID,
                         viewport: viewport,
+                        visibleBand: visibleBand,
                         state: sidebarInteraction.sidebarReorderState
                     )
                     .frame(width: 1, height: 1)
                 }
             }
             .environment(\.browserSidebarScrollRegionID, scrollRegionID)
-            .onScrollGeometryChange(for: CGRect.self) {
-                $0.visibleRect
+            .onScrollPhaseChange { _, phase in
+                visibleBand.setGestureScrolling(phase != .idle && phase != .animating)
+            }
+            .onScrollGeometryChange(for: CGRect.self) { geometry in
+                let rect = geometry.visibleRect
+                let step = BrowserSidebarVisibleBand.viewportQuantizationStep
+                let quantizedY = (rect.minY / step).rounded(.down) * step
+                let quantizedHeight = (rect.height / step).rounded(.up) * step
+                return CGRect(x: rect.minX, y: quantizedY, width: rect.width, height: quantizedHeight)
             } action: { _, rect in
                 visibleBand.follow(rect)
-                viewport.visibleOrigin = rect.origin
-                viewport.publishScrollContentOrigin(
-                    for: scrollRegionID,
-                    to: sidebarInteraction.sidebarReorderState
-                )
             }
             .onChange(of: sidebarInteraction.sidebarReorderState.hasLiftInFlight, initial: true) { _, isLifting in
                 visibleBand.hold(isLifting)
@@ -162,10 +165,26 @@ private final class BrowserSidebarScrollViewport {
 
     func publishScrollContentOrigin(for regionID: UUID, to state: BrowserSidebarReorderState) {
         guard !frame.isEmpty else { return }
-        state.register(
-            scrollContentOrigin: CGPoint(x: frame.minX - visibleOrigin.x, y: frame.minY - visibleOrigin.y),
-            for: regionID
-        )
+        if let origin = liveContentOrigin() {
+            state.register(scrollContentOrigin: origin, for: regionID)
+        } else {
+            state.register(
+                scrollContentOrigin: CGPoint(x: frame.minX - visibleOrigin.x, y: frame.minY - visibleOrigin.y),
+                for: regionID
+            )
+        }
+    }
+
+    func liveContentOrigin() -> CGPoint? {
+        guard !frame.isEmpty, let scrollView else { return nil }
+        let clipBounds = scrollView.contentView.bounds
+        let originY: CGFloat
+        if let documentView = scrollView.documentView, !documentView.isFlipped {
+            originY = max(0, documentView.bounds.maxY - clipBounds.maxY)
+        } else {
+            originY = clipBounds.origin.y
+        }
+        return CGPoint(x: frame.minX - clipBounds.origin.x, y: frame.minY - originY)
     }
 }
 
@@ -197,6 +216,7 @@ private struct BrowserSidebarScrollViewportObserver: View {
 private struct BrowserSidebarDragAutoscrollObserver: View {
     let regionID: UUID
     let viewport: BrowserSidebarScrollViewport
+    let visibleBand: BrowserSidebarVisibleBand
     let state: BrowserSidebarReorderState
 
     var body: some View {
@@ -205,8 +225,8 @@ private struct BrowserSidebarDragAutoscrollObserver: View {
         BrowserSidebarDragAutoscrollBridge(
             regionID: regionID,
             scrollViewport: viewport,
+            visibleBand: visibleBand,
             viewport: viewport.frame,
-            pointer: state.pointer,
             isDragging: state.isDragging,
             state: state
         )
@@ -217,8 +237,8 @@ private struct BrowserSidebarDragAutoscrollBridge: NSViewRepresentable {
     let regionID: UUID
     /// Where the bridge leaves the scroll view it finds, which a reveal reads.
     let scrollViewport: BrowserSidebarScrollViewport
+    let visibleBand: BrowserSidebarVisibleBand
     let viewport: CGRect
-    let pointer: CGPoint
     let isDragging: Bool
     let state: BrowserSidebarReorderState
 
@@ -233,8 +253,8 @@ private struct BrowserSidebarDragAutoscrollBridge: NSViewRepresentable {
         nsView.update(
             regionID: regionID,
             scrollViewport: scrollViewport,
+            visibleBand: visibleBand,
             viewport: viewport,
-            pointer: pointer,
             isDragging: isDragging,
             state: state
         )
@@ -256,8 +276,11 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
 
     private weak var reorderState: BrowserSidebarReorderState?
     private weak var scrollViewport: BrowserSidebarScrollViewport?
+    private weak var visibleBand: BrowserSidebarVisibleBand?
+    private weak var connectedClipView: NSClipView?
     private weak var observedClipView: NSClipView?
     private var boundsObserver: NSObjectProtocol?
+    private var pointerObserverID: UUID?
     private var clipViewWasPostingBoundsChanges = false
     private lazy var autoscrollClock = BrowserDragAutoscrollClock { [weak self] scale in
         self?.advanceScroll(scale: scale)
@@ -323,30 +346,66 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
     func update(
         regionID: UUID,
         scrollViewport: BrowserSidebarScrollViewport,
+        visibleBand: BrowserSidebarVisibleBand,
         viewport: CGRect,
-        pointer: CGPoint,
         isDragging: Bool,
         state: BrowserSidebarReorderState
     ) {
         self.regionID = regionID
         self.scrollViewport = scrollViewport
-        if let scrollView = observedClipView?.enclosingScrollView { scrollViewport.scrollView = scrollView }
+        self.visibleBand = visibleBand
+        wheelScroll.onActivityChange = { [weak visibleBand] isActive in
+            visibleBand?.setWheelScrolling(isActive)
+        }
+        if let scrollView = connectedClipView?.enclosingScrollView { scrollViewport.scrollView = scrollView }
         self.viewport = viewport
-        self.pointer = pointer
+        let dragChanged = self.isDragging != isDragging
+        let stateChanged = reorderState !== state
+        if stateChanged {
+            stopObservingPointer()
+        }
         self.isDragging = isDragging
         reorderState = state
+        if isDragging {
+            self.pointer = state.pointer
+        }
         scheduleConnection()
+        if dragChanged || stateChanged {
+            updatePointerObservation()
+            updateBoundsObservation()
+        }
         updateAutoscroll()
     }
 
+    private func updatePointerObservation() {
+        guard isDragging, let state = reorderState else {
+            stopObservingPointer()
+            return
+        }
+        guard pointerObserverID == nil else { return }
+        pointerObserverID = state.addPointerObserver { [weak self] pointer in
+            guard let self else { return }
+            self.pointer = pointer
+            self.updateAutoscroll()
+        }
+    }
+
+    private func stopObservingPointer() {
+        if let pointerObserverID {
+            reorderState?.removePointerObserver(pointerObserverID)
+            self.pointerObserverID = nil
+        }
+    }
+
     private func scheduleConnection() {
-        guard window != nil, observedClipView == nil, !connectionIsScheduled else { return }
+        guard window != nil, connectedClipView == nil, !connectionIsScheduled else { return }
         connectionIsScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             connectionIsScheduled = false
             guard window != nil else { return }
             connectToEnclosingScrollView()
+            updateBoundsObservation()
             updateAutoscroll()
         }
     }
@@ -357,9 +416,29 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
         }
         let clipView = scrollView.contentView
         scrollViewport?.scrollView = scrollView
+        if let scrollViewport {
+            reorderState?.register(
+                scrollContentOriginProvider: { [weak scrollViewport] in
+                    scrollViewport?.liveContentOrigin()
+                },
+                for: regionID
+            )
+        }
         wheelScroll.attach(to: scrollView)
-        guard observedClipView !== clipView else { return }
+        if connectedClipView !== clipView {
+            stopObservingBounds()
+            connectedClipView = clipView
+        }
+    }
 
+    /// Observes clip-view bounds changes only while a reorder drag is in
+    /// flight so normal scrolling incurs zero NotificationCenter traffic.
+    private func updateBoundsObservation() {
+        guard isDragging, let clipView = connectedClipView else {
+            stopObservingBounds()
+            return
+        }
+        guard observedClipView !== clipView else { return }
         stopObservingBounds()
         observedClipView = clipView
         lastScrollOriginY = clipView.bounds.origin.y
@@ -434,7 +513,11 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
     func disconnect() {
         autoscrollClock.stop()
         wheelScroll.detach()
+        visibleBand?.setWheelScrolling(false)
+        stopObservingPointer()
+        reorderState?.register(scrollContentOriginProvider: nil, for: regionID)
         stopObservingBounds()
+        connectedClipView = nil
     }
 
     private func stopObservingBounds() {

@@ -32,6 +32,10 @@ struct BrowserSidebarListContext {
     /// How a saved or pinned tab gets back to the page it was saved from, where
     /// the host offers it.
     var restoreSavedLocation: ((UUID) -> Void)? = nil
+    /// Whether the rows stand for the Space as its sidebar would with the
+    /// window showing it, while the window shows another: they act on it, and
+    /// show the tab it would show. The Space manager draws every Space so.
+    var actsAsShown = false
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -78,13 +82,14 @@ struct BrowserSidebarListContext {
         isCurrent(assignment)
     }
 
-    /// Whether the window shows the Space `assignment` names, unlocked, with
-    /// the same profile, so a row drawn for it may act. A row captures its
-    /// assignment when it draws; a profile replaced since refuses it. Reading
-    /// it observes which Space the window shows, the Space's membership and
-    /// profile, and the Space's lock.
+    /// Whether the window shows the Space `assignment` names, or the rows act
+    /// as though it did, unlocked, with the same profile, so a row drawn for
+    /// it may act. A row captures its assignment when it draws; a profile
+    /// replaced since refuses it. Reading it observes which Space the window
+    /// shows, the Space's membership and profile, and the Space's lock.
     @MainActor func isCurrent(_ assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard window.shownSpaceID == assignment.spaceID, browser.spaceModel(assignment.spaceID) === space,
+        guard window.shownSpaceID == assignment.spaceID || actsAsShown && assignment.spaceID == space.id,
+            browser.spaceModel(assignment.spaceID) === space,
             space.profileID == assignment.profileID
         else { return false }
         return !spaceAccess.isLocked(space)
@@ -99,6 +104,19 @@ struct BrowserSidebarListContext {
     }
 
     // MARK: - Actions - Tabs
+
+    /// Whether the rows show the tab as the one on show: the window shows it,
+    /// or, for rows that act as though the window showed their Space, it is
+    /// the tab the Space would show, or with it in a split. Reading it
+    /// observes the window's slot for the tab, as rows always did.
+    @MainActor func shows(_ tabID: UUID) -> Bool {
+        if window.shownTabIDs.contains(tabID) { return true }
+        guard actsAsShown, window.shownSpaceID != space.id, let selected = browser.selectedTabID(in: space.id)
+        else { return false }
+        if selected == tabID { return true }
+        guard let group = space.tabs.model(selected)?.splitGroupID else { return false }
+        return space.tabs.model(tabID)?.splitGroupID == group
+    }
 
     /// The tab at the other end of the tab sharing the tab's page takes part
     /// in, when Crest knows it and the Space holds it.
@@ -161,5 +179,6 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.browser === rhs.browser && lhs.spaceAccess === rhs.spaceAccess
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
+            && lhs.actsAsShown == rhs.actsAsShown
     }
 }

@@ -158,7 +158,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
     }
 
     private var usesMatchedGeometryPromotion: Bool {
-        configuration.capabilities.usesMatchedGeometryPromotionDestination
+        configuration.isSelected
+            && configuration.capabilities.usesMatchedGeometryPromotionDestination
     }
 }
 
@@ -212,11 +213,11 @@ private struct BrowserSidebarTabRowAppearance: ViewModifier {
 /// A selected row reads as its selected tab style draws it: ink on Crest's
 /// white paper on every Space, or on the device's material, the label color
 /// in the scheme its material color gives it. Any other row keeps the
-/// Space's ink.
+/// Space's ink. The Library's chips read the same way.
 ///
 /// Both states set the same modifiers, so selecting a row changes values
 /// rather than the row's structure.
-private struct BrowserSelectedTabRowAppearance: ViewModifier {
+struct BrowserSelectedTabRowAppearance: ViewModifier {
     let isSelected: Bool
 
     @Environment(\.colorScheme) private var colorScheme
@@ -247,17 +248,17 @@ private struct BrowserSidebarCurrentTabNestTarget: ViewModifier {
     let state: BrowserSidebarReorderState
     let isEnabled: Bool
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        if isEnabled, state.isDragging {
-            content
-                .overlay {
+        // Keep the overlay structurally stable around `content` and check the
+        // scoped `createFolderTargetTabID` inside it so picking up or dropping
+        // a tab never destroys and recreates every open tab row subtree.
+        content
+            .overlay {
+                if isEnabled, state.createFolderTargetTabID == tabID {
                     BrowserFolderNestDropHighlight(
                         state: state, target: .currentTab(tabID))
                 }
-        } else {
-            content
-        }
+            }
     }
 }
 
@@ -277,26 +278,30 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
 
     @Environment(\.browserSidebarScrollContentSpace) private var scrollContentSpace
     @State private var owner = UUID()
+    @State private var disabledTabID: UUID?
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if joinsReorder, scrollContentSpace != nil {
             content
                 .onChange(of: isSelectionEnabled, initial: true) { _, enabled in
-                    state.setRowSelectionDisabled(!enabled, for: .tab(tabID), in: assignment, owner: owner)
+                    updateDisabledSelection(tabID: tabID, assignment: assignment, enabled: enabled)
                 }
                 .onChange(of: tabID) { oldTabID, newTabID in
-                    state.setRowSelectionDisabled(false, for: .tab(oldTabID), in: assignment, owner: owner)
-                    state.setRowSelectionDisabled(
-                        !isSelectionEnabled, for: .tab(newTabID), in: assignment, owner: owner)
+                    if disabledTabID == oldTabID || !isSelectionEnabled {
+                        clearDisabledSelection(for: oldTabID, in: assignment)
+                        updateDisabledSelection(tabID: newTabID, assignment: assignment, enabled: isSelectionEnabled)
+                    }
                 }
                 .onChange(of: assignment) { oldAssignment, newAssignment in
-                    state.setRowSelectionDisabled(false, for: .tab(tabID), in: oldAssignment, owner: owner)
-                    state.setRowSelectionDisabled(
-                        !isSelectionEnabled, for: .tab(tabID), in: newAssignment, owner: owner)
+                    if let disabledTabID {
+                        state.setRowSelectionDisabled(false, for: .tab(disabledTabID), in: oldAssignment, owner: owner)
+                        self.disabledTabID = nil
+                    }
+                    updateDisabledSelection(tabID: tabID, assignment: newAssignment, enabled: isSelectionEnabled)
                 }
                 .onDisappear {
-                    state.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
+                    clearDisabledSelection(for: disabledTabID ?? tabID, in: assignment)
                 }
         } else {
             content
@@ -312,5 +317,25 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
                     )
                 )
         }
+    }
+
+    private func updateDisabledSelection(
+        tabID: UUID, assignment: BrowserSpaceRuntimeAssignment, enabled: Bool
+    ) {
+        if enabled {
+            clearDisabledSelection(for: tabID, in: assignment)
+        } else {
+            if let existing = disabledTabID, existing != tabID {
+                state.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
+            }
+            disabledTabID = tabID
+            state.setRowSelectionDisabled(true, for: .tab(tabID), in: assignment, owner: owner)
+        }
+    }
+
+    private func clearDisabledSelection(for tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
+        guard disabledTabID != nil else { return }
+        disabledTabID = nil
+        state.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
     }
 }

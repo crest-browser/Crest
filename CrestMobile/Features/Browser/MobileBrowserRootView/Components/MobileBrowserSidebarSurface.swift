@@ -140,7 +140,8 @@ struct MobileBrowserSidebarSurface: View {
             presentedSpaceSheet: $presentedSpaceSheet,
             selectedSpaceAssignment: selectedSpaceAssignment,
             selectTab: selectTab,
-            openURL: openURL
+            openURL: openURL,
+            openSettings: presentSettings
         )
     }
 
@@ -179,12 +180,10 @@ struct MobileBrowserSidebarSurface: View {
     ) -> MobileSpaceActionsConfiguration {
         MobileSpaceActionsConfiguration(
             showSettings: presentSettings,
-            showArchive: { context.chromeActions.presentArchive?() },
-            showDownloads: { context.chromeActions.presentDownloads?() },
-            commonListsAreExpanded: utilityPresentation.isSwitcherExpanded,
-            toggleCommonLists: context.toggleUtilitySwitcher,
-            recordCommonListsTriggerFrame:
-                utilityPresentation.recordTriggerFrame,
+            libraryIsOpen: utilityPresentationStyle.showsLibrary(in: self),
+            toggleLibrary: { utilityPresentationStyle.toggleLibrary(from: self) },
+            openLibraryList: { utilityPresentationStyle.present($0, from: self) },
+            recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
     }
@@ -202,7 +201,7 @@ struct MobileBrowserSidebarSurface: View {
     }
 
     private func presentHistory() {
-        utilityPresentationStyle.presentHistory(from: self)
+        utilityPresentationStyle.present(.history, from: self)
     }
 
     /// Puts one of the Space's lists up as a sheet, and refuses unless the Space
@@ -219,6 +218,15 @@ struct MobileBrowserSidebarSurface: View {
         if surface == .downloads {
             pages.downloadCenter.acknowledgeItems(for: assignment.profileID)
         }
+    }
+
+    /// Whether one of the Space's lists is up as a sheet.
+    var showsSpaceSheet: Bool {
+        presentedSpaceSheet != nil
+    }
+
+    func dismissSpaceSheet() {
+        presentedSpaceSheet = nil
     }
 
     /// Brings the address field back in step once the session has moved.

@@ -4,13 +4,15 @@ namespace CrestCore.Contracts;
 
 /// One row of a utility list, `Id` naming what it lists and `Date` when it
 /// happened: an archived tab, a history visit or a download, each a case of
-/// its own. Matches the Mac's `BrowserUtilityListItem`, which
-/// `BrowserUtilityListRow` draws.
+/// its own, which the Library lists side by side. Matches the Mac's
+/// `BrowserUtilityListItem`, which `BrowserUtilityListRow` draws.
 [ContractUnion(HasVisitor = true)]
 public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
 
-/// An archived tab in the Archive list, which restores the tab: its title,
-/// why it was archived and from where, in the reason's symbol and tone.
+/// An archived tab in the Archive list or the Library, which restores the
+/// tab: its title, why it was archived and from where, in the reason's symbol
+/// and tone. As a Library tile it says why and at what time
+/// (`TileSubtitle`), as the Mac's `BrowserUtilityGridTile` does.
 public sealed record ArchiveUtilityRow(
     Guid Id,
     DateTimeOffset Date,
@@ -20,10 +22,12 @@ public sealed record ArchiveUtilityRow(
     StatusTone? SubtitleTone,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    ArchivedTabState ArchivedTab) : UtilityListRow(Id, Date);
+    ArchivedTabState ArchivedTab,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
-/// A visit in the History list, which opens its page in a new tab: its title,
-/// and its host with how often it was visited.
+/// A visit in the History list or the Library, which opens its page in a new
+/// tab: its title, and its host with how often it was visited. As a Library
+/// tile it names its host and the time of the visit (`TileSubtitle`).
 public sealed record HistoryUtilityRow(
     Guid Id,
     DateTimeOffset Date,
@@ -31,37 +35,47 @@ public sealed record HistoryUtilityRow(
     UtilityText Subtitle,
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
-    HistoryEntryState HistoryEntry) : UtilityListRow(Id, Date);
+    HistoryEntryState HistoryEntry,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
-/// A download in the Downloads list, as its presentation shows it.
+/// A download in the Downloads list or the Library, as its presentation
+/// shows it. As a Library tile a finished file gives its size and the time it
+/// started, and one still arriving where it stands (`TileSubtitle`).
 public sealed record DownloadUtilityRow(
     Guid Id,
     DateTimeOffset Date,
-    DownloadRowPresentation Presentation) : UtilityListRow(Id, Date);
+    DownloadRowPresentation Presentation,
+    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 #endregion
 
 #region Answers
 
-/// One time-grouped section of rows in a utility list, under its heading.
+/// One time-grouped section of rows in a utility list, under its running
+/// head `Title` with `Caption`, its date, set beside it.
 public sealed record UtilityListSection(
     string Id,
     UtilityTimeSection TimeSection,
     UtilityText Title,
+    UtilityText Caption,
     DateTimeOffset SortDate,
     IReadOnlyList<UtilityListRow> Rows);
 
 /// The core's answer for a Space's utility list on `Surface` under the
 /// normalized `Filter`: the rows it lists in sections, or what it says when it
-/// lists none.
+/// lists none. `RefreshesAt` is the next moment the answer changes with time
+/// alone, the next local midnight or a row growing too old for the filter,
+/// for the platform to ask again then; it is null when the list holds
+/// nothing that grows older.
 [ContractUnion(HasVisitor = true)]
-public abstract record UtilityListAnswer(UtilitySurface Surface, UtilityFilter Filter);
+public abstract record UtilityListAnswer(UtilitySurface Surface, UtilityFilter Filter, DateTimeOffset? RefreshesAt);
 
 /// The rows a utility list shows, grouped by when, newest first.
 public sealed record UtilityListSections(
     UtilitySurface Surface,
     UtilityFilter Filter,
-    IReadOnlyList<UtilityListSection> Sections) : UtilityListAnswer(Surface, Filter);
+    DateTimeOffset? RefreshesAt,
+    IReadOnlyList<UtilityListSection> Sections) : UtilityListAnswer(Surface, Filter, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves
@@ -70,8 +84,9 @@ public sealed record UtilityListSections(
 public sealed record UtilityListEmpty(
     UtilitySurface Surface,
     UtilityFilter Filter,
+    DateTimeOffset? RefreshesAt,
     string Symbol,
     UtilityText Title,
-    UtilityText Description) : UtilityListAnswer(Surface, Filter);
+    UtilityText Description) : UtilityListAnswer(Surface, Filter, RefreshesAt);
 
 #endregion

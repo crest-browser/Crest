@@ -22,6 +22,9 @@ final class BrowserChromeState {
     let utilityPresentation: BrowserUtilityPresentationState
     /// The notice this window shows at its top.
     let notices = BrowserNotices()
+    /// The window's Space pager, which slides to a Space a command chooses
+    /// before the window selects it, as it does for one clicked.
+    let spacePagerPresentation = SpacePagerPresentation()
     var columnVisibility: NavigationSplitViewVisibility {
         get { observed(\.columnVisibilityStorage, as: \.columnVisibility) }
         set { publish(newValue, into: \.columnVisibilityStorage, as: \.columnVisibility) }

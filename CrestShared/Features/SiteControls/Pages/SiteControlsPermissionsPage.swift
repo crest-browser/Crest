@@ -10,7 +10,7 @@ struct SiteControlsPermissionsPage: View {
         let permissions = model.permissions
         let asked = permissions.filter { model.wasAsked(for: $0.permission, decision: $0.decision) }
         let others = permissions.filter { !model.wasAsked(for: $0.permission, decision: $0.decision) }
-        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
+        VStack(alignment: .leading, spacing: CrestSpacing.large) {
             if !asked.isEmpty {
                 SiteControlsPageSection(title: "Asked by this site") {
                     ForEach(asked, id: \.permission) { row($0.permission, $0.decision) }

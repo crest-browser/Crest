@@ -9,13 +9,13 @@ struct SiteControlsActionSlots: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: metrics.labelSpacing) {
             SiteControlsActionRow(model: model, isEditing: true)
             hint
                 .font(metrics.detailFont)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 2)
+                .padding(.horizontal, metrics.cardPadding)
         }
     }
 

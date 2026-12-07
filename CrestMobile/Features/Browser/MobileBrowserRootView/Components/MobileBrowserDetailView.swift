@@ -29,6 +29,9 @@ struct MobileBrowserDetailView: View {
     /// Opens History from the compact toolbar's history menus; a detail without
     /// that toolbar never calls it.
     var showHistory: () -> Void = {}
+    /// Opens the Library on Downloads from the compact toolbar's downloads
+    /// button; a detail without that toolbar never calls it.
+    var showDownloads: () -> Void = {}
     /// The command palette that rises from the compact address bar, which a
     /// compact window shows there instead of over its page; nil where the bar
     /// edits in place.
@@ -44,7 +47,6 @@ struct MobileBrowserDetailView: View {
     /// every page the area draws, the shown tab and the tabs the address
     /// bar's swipe slides in beside it, so each lays its page out alike.
     @State private var resolvedSafeAreaInsets = EdgeInsets()
-    @State private var downloadsAssignment: BrowserSpaceRuntimeAssignment?
     /// The address bar's swipe through the shown Space's tabs, which moves
     /// the page area and the bar together.
     @State private var tabSwipe = MobileTabSwipe()
@@ -232,14 +234,6 @@ struct MobileBrowserDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardIsShown = false
         }
-        .sheet(item: $downloadsAssignment) { assignment in
-            MobileDownloadsView(
-                browser: browser,
-                pages: pages,
-                assignment: assignment,
-                spaceAccess: spaceAccess
-            )
-        }
     }
 
     /// One page of the swipe stage. A live page draws one way in every place,
@@ -375,10 +369,7 @@ struct MobileBrowserDetailView: View {
     }
 
     private func presentCompactDownloads() {
-        guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
-        _ = pages.downloadCenter.acknowledgeItems(for: space.profileID)
-        downloadsAssignment = assignment
+        showDownloads()
     }
 
     /// The four questions the find bar asks, bound to the page it is over.

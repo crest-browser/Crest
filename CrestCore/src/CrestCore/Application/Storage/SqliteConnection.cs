@@ -158,6 +158,7 @@ internal sealed partial class SqliteConnection : IDisposable {
         Downloads = ReadDownloads(),
         SyncsWithICloud = ReadSyncsWithICloud(),
         SiteControlTopActions = ReadSiteControlTopActions(),
+        SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
         SiteZoom = ReadSiteZoom(),
         Appearance = ReadAppearance()
     };
@@ -216,6 +217,15 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (SiteControlAction.Named(Sqlite.ColumnText(statement, 0)) is { } action) actions.Add(action);
         });
         return actions;
+    }
+
+    /// The extensions the person ordered among Site Controls' tiles, first to
+    /// last.
+    private List<string> ReadSiteControlExtensionOrder() {
+        var extensions = new List<string>();
+        Rows("SELECT extension FROM device_site_control_extension ORDER BY position",
+            statement => extensions.Add(Sqlite.ColumnText(statement, 0)));
+        return extensions;
     }
 
     /// The lists the person turned on or off. A list this build does not know
@@ -537,6 +547,15 @@ internal sealed partial class SqliteConnection : IDisposable {
             Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));
             Bind(statement, 2, action.Name);
         });
+    }
+
+    internal void WriteSiteControlExtensionOrder(IReadOnlyList<string> extensions) {
+        Execute("DELETE FROM device_site_control_extension");
+        InsertInOrder("INSERT INTO device_site_control_extension(position, extension) VALUES(?,?)", extensions,
+            (statement, extension, index) => {
+                Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));
+                Bind(statement, 2, extension);
+            });
     }
 
     internal void WriteSyncsWithICloud(bool syncs) {

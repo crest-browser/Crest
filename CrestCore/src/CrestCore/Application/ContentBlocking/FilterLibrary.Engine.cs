@@ -170,6 +170,7 @@ internal sealed partial class FilterLibrary {
             }
         }
         if (again) RebuildEngine();
+        else ReclaimCompilationMemory();
     }
 
     /// The key of the engine filter `inputs` compile to: it changes with any

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+import hashlib
 import pathlib
 import importlib.util
 import plistlib
@@ -15,6 +17,10 @@ PACKAGING_SPEC = importlib.util.spec_from_file_location(
     "package_chromium_host", REPOSITORY_ROOT / "Scripts/control-plane/package-chromium-host.py")
 PACKAGING = importlib.util.module_from_spec(PACKAGING_SPEC)
 PACKAGING_SPEC.loader.exec_module(PACKAGING)
+ENTITLEMENTS_SPEC = importlib.util.spec_from_file_location(
+    "resolve_release_entitlements", REPOSITORY_ROOT / "Scripts/resolve-release-entitlements.py")
+ENTITLEMENTS = importlib.util.module_from_spec(ENTITLEMENTS_SPEC)
+ENTITLEMENTS_SPEC.loader.exec_module(ENTITLEMENTS)
 
 class DirectDistributionContractTests(unittest.TestCase):
 
@@ -89,9 +95,7 @@ class DirectDistributionContractTests(unittest.TestCase):
 
         for required in (
             "DEVELOPER_ID_PROVISIONING_PROFILE_BASE64",
-            'CODE_SIGN_STYLE=Manual',
-            'CODE_SIGN_IDENTITY="Developer ID Application"',
-            'CREST_PROVISIONING_PROFILE_SPECIFIER="Crest Developer ID"',
+            "resolve-release-entitlements.py",
             "com.apple.application-identifier",
             "com.apple.developer.aps-environment",
             "com.apple.developer.icloud-container-identifiers:0",
@@ -103,12 +107,71 @@ class DirectDistributionContractTests(unittest.TestCase):
             with self.subTest(required=required):
                 self.assertIn(required, workflow)
 
-        archive = workflow.split("xcodebuild archive", 1)[1].split("xcodebuild -exportArchive", 1)[0]
-        self.assertNotIn("CODE_SIGNING_ALLOWED=NO", archive)
         self.assertIn('--distribution', workflow)
         self.assertIn('codesign --verify --deep --strict --verbose=2 "$chromium_app"', workflow)
-        self.assertNotIn("CODE_SIGN_STYLE=Automatic", workflow)
         self.assertNotIn("hdiutil create", workflow)
+
+    def test_release_entitlements_expand_build_settings_and_take_only_what_the_profile_grants(self) -> None:
+        certificate = b"Developer ID Application certificate"
+        identity = hashlib.sha1(certificate).hexdigest()
+        profile = {
+            "TeamIdentifier": ["TEAM123456"], "ApplicationIdentifierPrefix": ["TEAM123456"], "Platform": ["OSX"],
+            "ExpirationDate": datetime(2044, 9, 9), "DeveloperCertificates": [certificate],
+            "Entitlements": {
+                "com.apple.application-identifier": "TEAM123456.com.pauldavis.crest",
+                "com.apple.developer.team-identifier": "TEAM123456",
+                "com.apple.developer.aps-environment": "production",
+                "com.apple.developer.icloud-container-environment": ["Development", "Production"],
+                "com.apple.developer.icloud-services": "*",
+                "com.apple.developer.web-browser.public-key-credential": True,
+                "keychain-access-groups": ["TEAM123456.*"],
+            },
+        }
+        settings = {"CODE_SIGN_ENTITLEMENTS": "App.entitlements", "PRODUCT_BUNDLE_IDENTIFIER": "com.pauldavis.crest",
+                    "APS_ENVIRONMENT": "production", "ICLOUD_CONTAINER_ENVIRONMENT": "Production"}
+        requested = {
+            "com.apple.developer.aps-environment": "$(APS_ENVIRONMENT)",
+            "com.apple.developer.icloud-container-environment": "${ICLOUD_CONTAINER_ENVIRONMENT}",
+            "com.apple.developer.icloud-services": ["CloudKit"],
+            "com.apple.developer.web-browser.public-key-credential": True,
+            "com.apple.security.device.camera": True,
+            "keychain-access-groups": ["$(AppIdentifierPrefix)com.pauldavis.crest"],
+        }
+        now = datetime(2026, 12, 3, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = pathlib.Path(temporary)
+
+            def resolve(entitlements=requested, settings=settings, profile=profile, identity=identity):
+                (repository / "App.entitlements").write_bytes(plistlib.dumps(entitlements))
+                return ENTITLEMENTS.resolve(settings, profile, identity, repository, now)
+
+            self.assertEqual(resolve(), {
+                "com.apple.application-identifier": "TEAM123456.com.pauldavis.crest",
+                "com.apple.developer.team-identifier": "TEAM123456",
+                "com.apple.developer.aps-environment": "production",
+                "com.apple.developer.icloud-container-environment": "Production",
+                "com.apple.developer.icloud-services": ["CloudKit"],
+                "com.apple.developer.web-browser.public-key-credential": True,
+                "com.apple.security.device.camera": True,
+                "keychain-access-groups": ["TEAM123456.com.pauldavis.crest"],
+            })
+            grants = profile["Entitlements"]
+            for refusal, arguments in (
+                ("grants com.apple.developer.aps-environment", {"settings": settings | {"APS_ENVIRONMENT": "development"}}),
+                ("grants com.apple.application-identifier",
+                 {"settings": settings | {"PRODUCT_BUNDLE_IDENTIFIER": "com.pauldavis.other"}}),
+                ("grants keychain-access-groups",
+                 {"profile": profile | {"Entitlements": grants | {"keychain-access-groups": ["OTHER12345.*"]}}}),
+                ("does not grant com.apple.developer.associated-domains",
+                 {"entitlements": requested | {"com.apple.developer.associated-domains": ["webcredentials:example.com"]}}),
+                ("No build setting ICLOUD_CONTAINER_ENVIRONMENT",
+                 {"settings": {key: value for key, value in settings.items() if key != "ICLOUD_CONTAINER_ENVIRONMENT"}}),
+                ("signing certificate", {"identity": hashlib.sha1(b"another certificate").hexdigest()}),
+                ("expired", {"profile": profile | {"ExpirationDate": datetime(2026, 12, 1)}}),
+                ("not for macOS", {"profile": profile | {"Platform": ["iOS"]}}),
+            ):
+                with self.subTest(refusal=refusal), self.assertRaisesRegex(ValueError, refusal):
+                    resolve(**arguments)
 
 if __name__ == "__main__":
     unittest.main()

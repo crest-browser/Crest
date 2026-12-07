@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "site-controls-refined-look",
+      "category": "improved",
+      "message": "Site Controls have more room and Crest’s own look: the site’s name leads, everything sits on evenly spaced cards, and the actions you keep on top show just their icons, with their names when you point at them.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "site-controls-ads-and-trackers-tile",
+      "category": "improved",
+      "message": "Ads and trackers in Site Controls is one tile, like Reader and Translate: press it to switch blocking for the site, or its chevron for more.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "site-controls-every-extension",
+      "category": "improved",
+      "message": "Site Controls show every extension for the page, and you can drag them into the order you like.",
+      "platforms": ["mac"]
+    }
+  ]
+}

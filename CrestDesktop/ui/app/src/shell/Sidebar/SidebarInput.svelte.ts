@@ -14,6 +14,7 @@ import { SpacePager } from "../../spaces/SpacePager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
 import { type Landing, SidebarLift } from "./SidebarLift.svelte";
+import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -45,6 +46,7 @@ export class SidebarInput {
     private readonly session: Session;
     private readonly sidebar: WindowSidebar;
     private readonly menus: SidebarMenus;
+    private readonly reach: SidebarLiftReach;
     private liftRevision: number | null;
 
     /** This window's prepared drag and drop. */
@@ -65,20 +67,32 @@ export class SidebarInput {
 
     // #region Constructors
 
-    /** Binds this mounted sidebar's keys and presses to its own window. */
-    public constructor(session: Session, sidebar: WindowSidebar, menus: SidebarMenus) {
+    /**
+     * Binds this mounted sidebar's keys and presses to its own window. The
+     * Space manager's board (`reach`) lifts its cards' rows with the same
+     * drag, and leaves the window's keys and selection to the window's sidebar.
+     */
+    public constructor(
+        session: Session,
+        sidebar: WindowSidebar,
+        menus: SidebarMenus,
+        reach: SidebarLiftReach = SidebarLiftReach.sidebar,
+    ) {
         this.session = session;
         this.sidebar = sidebar;
         this.menus = menus;
+        this.reach = reach;
         this.liftRevision = null;
         this.shaken = $state.raw<ReadonlySet<string>>(new Set());
-        this.drag = new SidebarLift(session, sidebar, this);
+        this.drag = new SidebarLift(session, sidebar, this, reach);
         this.motion = new SidebarRowMotion(session, sidebar, this.drag);
-        $effect(() => this.listen());
-        $effect(() => {
-            const lifting = this.drag.lift !== null;
-            untrack(() => SpacePager.shared.setLocked(lifting));
-        });
+        if (reach.selects) {
+            $effect(() => this.listen());
+            $effect(() => {
+                const lifting = this.drag.lift !== null;
+                untrack(() => SpacePager.shared.setLocked(lifting));
+            });
+        }
         $effect(() => {
             if (!this.shaken.size) return;
             const timer = setTimeout(() => {
@@ -95,6 +109,10 @@ export class SidebarInput {
     /** Begins a drag or takes a modifier press on a selectable row. */
     public press(item: string, event: PointerEvent & { currentTarget: HTMLElement }): void {
         if (event.button !== 0) return;
+        if (!this.reach.selects) {
+            this.drag.press(SidebarItem.parts(item), event);
+            return;
+        }
         const selection = this.sidebar.selection;
         if (event.ctrlKey || event.shiftKey) {
             selection.click(item, event.ctrlKey, event.shiftKey, this.active);

@@ -345,7 +345,7 @@ private struct BrowserFolderHeaderTitle: View, @MainActor Equatable {
 
     private var holdsShownTab: Bool {
         guard emphasizesShownTab else { return false }
-        return context.space.tabIDs(inFolder: folder.id).contains { context.window.shownTabIDs.contains($0) }
+        return context.space.tabIDs(inFolder: folder.id).contains { context.shows($0) }
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {

@@ -69,7 +69,7 @@
                                             symbol={space.settings.symbol}
                                             branding={look}
                                             paint={space.settings.paint}
-                                            size={20}
+                                            size={22}
                                         />
                                     </span>
                                 </span>

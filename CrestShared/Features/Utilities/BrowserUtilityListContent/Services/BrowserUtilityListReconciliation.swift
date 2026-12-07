@@ -1,53 +1,37 @@
 import Foundation
 
 enum BrowserUtilityListReconciliation {
+    /// `sections` as the core answered them, each download row showing its
+    /// download as it is now, so progress moves without asking the core
+    /// again, and without the downloads removed since. Only `profileID`'s
+    /// downloads stand in for a row.
     nonisolated static func sections(
-        preparedSections: [BrowserUtilityListSection],
+        _ sections: [BrowserUtilityListSection],
         surface: BrowserUtilitySurface,
-        assignment: BrowserSpaceRuntimeAssignment,
-        downloads: [DownloadState],
-        searchText: String,
-        filter: BrowserUtilityListFilter
+        profileID: UUID,
+        downloads: [DownloadState]
     ) -> [BrowserUtilityListSection] {
-        guard surface == .downloads else { return preparedSections }
+        guard surface.reads(.downloads), sections.contains(where: \.hasDownloads) else { return sections }
 
-        let liveDownloads = downloads.reduce(
-            into: [UUID: DownloadState]()
-        ) { result, item in
-            guard item.profileID == assignment.profileID else { return }
+        let liveDownloads = downloads.reduce(into: [UUID: DownloadState]()) { result, item in
+            guard item.profileID == profileID else { return }
             result[item.id] = item
         }
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let activeFilter = filter.normalized(for: .downloads)
-        var emittedDownloadIDs: Set<UUID> = []
-
-        return preparedSections.compactMap { section in
-            let items: [BrowserUtilityListItem] = section.items.compactMap {
-                item -> BrowserUtilityListItem? in
-                guard case .download(let preparedDownload) = item,
-                    emittedDownloadIDs.insert(preparedDownload.id).inserted,
-                    let currentDownload = liveDownloads[preparedDownload.id],
-                    matchesSearch(currentDownload, query: query),
-                    activeFilter.includes(.download(currentDownload), at: Date(), in: .autoupdatingCurrent)
-                else { return nil }
-                return BrowserUtilityListItem.download(currentDownload)
+        return sections.compactMap { section in
+            guard section.hasDownloads else { return section }
+            var hasDownloads = false
+            let items: [BrowserUtilityListItem] = section.items.compactMap { item in
+                // A list that reads more than downloads keeps its other rows
+                // as the core answered them.
+                guard case .download(let answered) = item else { return item }
+                guard let current = liveDownloads[answered.id] else { return nil }
+                hasDownloads = true
+                return .download(current)
             }
             guard !items.isEmpty else { return nil }
             return BrowserUtilityListSection(
-                timeframe: section.timeframe,
-                items: items
-            )
+                id: section.id, title: section.title, caption: section.caption,
+                items: items, hasDownloads: hasDownloads)
         }
-    }
-
-    nonisolated private static func matchesSearch(
-        _ item: DownloadState,
-        query: String
-    ) -> Bool {
-        query.isEmpty
-            || item.filename.localizedStandardContains(query)
-            || BrowserDownloadRowPresentation.status(of: item)
-                .resolvedForSearch()
-                .localizedStandardContains(query)
     }
 }

@@ -14,6 +14,21 @@ final class TouchSpacePagerProgress {
     /// come to rest. Keyboard focus scrolls the pager too, to show an item it
     /// moved to on another Space's page, and that must never choose the Space.
     private(set) var isPersonDriven = true
+    /// Whether the slide about to start goes to a Space the person chose in
+    /// the switcher, which the pager selects once it lands, as after a swipe.
+    private var commitsChoice = false
+
+    // MARK: - Actions - Choosing
+
+    /// Has the slide the pager starts next, or the one under way, select the
+    /// Space it lands on.
+    func choose() {
+        if phase == .idle {
+            commitsChoice = true
+        } else {
+            isPersonDriven = true
+        }
+    }
 
     // MARK: - Actions - Scrolling
 
@@ -38,8 +53,9 @@ final class TouchSpacePagerProgress {
         if next == .tracking {
             isPersonDriven = true
         } else if self.phase == .idle && next == .settling {
-            isPersonDriven = false
+            isPersonDriven = commitsChoice
         }
+        commitsChoice = false
         self.phase = next
         publish(ids: ids, presentation: presentation)
     }
