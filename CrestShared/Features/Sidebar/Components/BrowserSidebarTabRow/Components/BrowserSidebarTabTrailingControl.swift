@@ -94,8 +94,7 @@ private struct BrowserSidebarTabCloseButton: View {
 
     var body: some View {
         Button {
-            guard configuration.isCurrentAndUnlocked else { return }
-            configuration.browser.closeTab(
+            configuration.context.closeTab(
                 configuration.tab.id,
                 matching: configuration.assignment
             )
