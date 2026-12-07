@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc8, 0x95, 0xd0, 0xcf, 0x3a, 0x00, 0xc4, 0x32, 0x8a, 0x25, 0x57, 0xda, 0x2f, 0x12, 0x06, 0xc5, 0xb8, 0xf2, 0x52, 0x8e, 0x21, 0xae, 0xd2, 0xba, 0x8a, 0x7f, 0xc7, 0x2a, 0xb0, 0x82, 0xc1, 0x5c
+        0xfe, 0x53, 0xe6, 0xec, 0xf2, 0xfc, 0x1d, 0xfe, 0x19, 0x84, 0x4f, 0x89, 0x34, 0x4e, 0x6d, 0xeb, 0x40, 0xa6, 0xc3, 0xf1, 0x05, 0xd8, 0x0f, 0xea, 0x71, 0x5d, 0x51, 0xb8, 0x58, 0xd4, 0xa9, 0x71
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -28266,13 +28266,23 @@ public static class ContractCodec {
     public static SelectAllSidebarItems ReadSelectAllSidebarItems(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new SelectAllSidebarItems(
-            reader.ReadGuid());
+            reader.ReadGuid(),
+            reader.ReadPresence() ? (IReadOnlyList<TabPlacement>?)reader.ReadList(() => ReadTabPlacement(reader)) : null);
     }
 
     public static void WriteSelectAllSidebarItems(WireWriter writer, SelectAllSidebarItems value) {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.SpaceId);
+        if (value.Sections is { } presentSections) {
+            writer.WritePresence(true);
+            writer.WriteCount(presentSections.Count);
+            foreach (var itemSectionsValue in presentSections) {
+                WriteTabPlacement(writer, itemSectionsValue);
+            }
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static SelectDefaultEngine ReadSelectDefaultEngine(WireReader reader) {

@@ -419,9 +419,21 @@ export class WindowSidebar {
         return true;
     }
 
-    /** Selects every row the sidebar shows. */
-    public selectAll(spaceId: string): void {
-        if (this.shows(spaceId)) this.selection.selectAll();
+    /** Selects visible tab units in the requested sections, or all visible items. */
+    public selectAll(spaceId: string, sections: readonly TabPlacement[] | null): void {
+        if (!this.shows(spaceId)) return;
+        const units = this.selection.units;
+        const tabSections = this.projection?.tabSections;
+        this.selection.selectAll(
+            sections
+                ? units.filter((unit) =>
+                      unit.every((item) => {
+                          const section = tabSections?.get(item);
+                          return section !== undefined && sections.includes(section);
+                      }),
+                  )
+                : units,
+        );
     }
 
     /** Lets the selection go, unless it changed since revision `expected`. */

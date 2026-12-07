@@ -370,6 +370,33 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void SelectAllUsesTheScopeNamedByTheTabAndFolderMenus() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        SelectAllSidebarItems Run(MenuChoice choice) {
+            var action = Assert.IsType<SelectAllSidebarItems>(Assert.Single(PlatformActionsIn(fixture.Choose(choice))));
+            Assert.Equal(fixture.Space, action.SpaceId);
+            return action;
+        }
+        MenuChoice TabRow(Guid tabId) => Choosable(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
+            fixture.Space, tabId, InterfaceLayoutDirection.LeftToRight)).Rows).Single(row =>
+                row.Choice is TabMenuChoice choice && choice.Action == TabMenuAction.SelectAllTabs).Choice;
+
+        var folderMenu = fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder));
+        var folderRow = Choosable(folderMenu.Rows).Single(row => row.Choice is FolderMenuChoice choice &&
+            choice.Action == FolderMenuAction.SelectAllItems);
+        var tabs = SelectionRow(fixture, [fixture.Shown], [], SelectionMenuAction.SelectAllTabs);
+        var acrossSections = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.SelectAllTabs);
+        var items = SelectionRow(fixture, [fixture.Shown], [fixture.Folder], SelectionMenuAction.SelectAllItems);
+
+        Assert.Equal([TabPlacement.Current], Run(TabRow(fixture.Shown)).Sections);
+        Assert.Equal([TabPlacement.Pinned], Run(TabRow(fixture.Pinned)).Sections);
+        Assert.Equal([TabPlacement.Current], Run(tabs).Sections);
+        Assert.True(Run(acrossSections).Sections!.ToHashSet().SetEquals([TabPlacement.Current, TabPlacement.Pinned]));
+        Assert.Null(Run(folderRow.Choice).Sections);
+        Assert.Null(Run(items).Sections);
+    }
+
+    [Fact]
     public void SelectionShortcutsApplyTheBatchRulesWhenThePicksIncludeAFolder() {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows);
         Guid[] tabs = [fixture.Second, fixture.Third, fixture.Pinned];

@@ -66,10 +66,12 @@ public sealed partial class SelectionMenuAction {
         isDestructive: true);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
-        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId), offers: HoldsTabsAlone);
+        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId,
+            [.. subject.Selected.Members.Select(member => member.Placement).Distinct()]),
+        offers: HoldsTabsAlone);
 
     public static readonly SelectionMenuAction SelectAllItems = Requesting(name: "selectAllItems", MenuLabel.SelectAllItems,
-        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId),
+        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId, Sections: null),
         offers: subject => subject.HoldsFolders);
 
     public static readonly SelectionMenuAction DeselectAll = Requesting(name: "deselectAll", MenuLabel.DeselectAll,
