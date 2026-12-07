@@ -195,7 +195,8 @@ enum BrowserPictureInPictureScript {
             }
           };
           const observeInteraction = event => {
-            if (!event.isTrusted || (event.type === 'keydown' && ![' ', 'Enter', 'k', 'K'].includes(event.key))) return;
+            if (!event.isTrusted || (!knownVideos.size && !knownFrames.size)) return;
+            if (event.type === 'keydown' && ![' ', 'Enter', 'k', 'K'].includes(event.key)) return;
             for (const video of videos()) {
               let container = video;
               for (let depth = 0; container && depth < 4; depth++, container = parentOf(container)) {
@@ -219,8 +220,8 @@ enum BrowserPictureInPictureScript {
           document.addEventListener('pointerdown', observeInteraction, true);
           document.addEventListener('keydown', observeInteraction, true);
           document.addEventListener('visibilitychange', () => { lastState = ''; schedule(); });
-          addEventListener('resize', schedule);
-          addEventListener('scroll', schedule, { passive: true, capture: true });
+          addEventListener('resize', () => { if (knownVideos.size || knownFrames.size) schedule(); });
+          addEventListener('scroll', () => { if (knownVideos.size || knownFrames.size) schedule(); }, { passive: true, capture: true });
           addEventListener('pageshow', () => { lastState = ''; schedule(); });
           addEventListener('pagehide', () => send({ kind: 'removed' }));
           // Keep discovery cheap on documents without media, including app-like
@@ -230,6 +231,10 @@ enum BrowserPictureInPictureScript {
           const observerOptions = { subtree: true, attributes: true,
             attributeFilter: ['controls', 'autoplay', 'loop', 'muted', 'hidden', 'aria-hidden',
                              'disablepictureinpicture', 'role', 'class', 'style'] };
+          const shadowHostTags = new Set([
+            'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'BODY', 'DIV', 'FOOTER',
+            'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'MAIN', 'NAV', 'P', 'SECTION', 'SPAN'
+          ]);
           const discover = (root, scannedRoots = new WeakSet()) => {
             if (!root.querySelectorAll) return;
             // A batch can report both an inserted ancestor and its descendants.
@@ -240,8 +245,9 @@ enum BrowserPictureInPictureScript {
             connected(knownVideos);
             connected(knownFrames);
             const inspect = element => {
-              if (element.matches?.('video') && knownVideos.size < 32) knownVideos.add(element);
-              if (element.matches?.('iframe') && knownFrames.size < 64) knownFrames.add(element);
+              const tag = element.tagName;
+              if (tag === 'VIDEO' && knownVideos.size < 32) knownVideos.add(element);
+              else if (tag === 'IFRAME' && knownFrames.size < 64) knownFrames.add(element);
               if (element.shadowRoot && !roots.has(element.shadowRoot)) {
                 roots.add(element.shadowRoot);
                 mutationObserver.observe(element.shadowRoot, { childList: true, subtree: true });
@@ -259,13 +265,18 @@ enum BrowserPictureInPictureScript {
             // general walk used to discover further open shadow roots.
             for (const element of root.querySelectorAll('video, iframe')) inspect(element);
             let visited = 0;
-            const elements = root.querySelectorAll('*');
-            for (const element of elements) {
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+            let element = walker.nextNode();
+            while (element) {
               if (++visited > 10000) break;
-              inspect(element);
+              const tag = element.tagName;
+              if (element.shadowRoot && (shadowHostTags.has(tag) || tag.includes('-'))) {
+                inspect(element);
+              }
+              element = walker.nextNode();
             }
             // A truncated scan must not suppress later records beyond its limit.
-            if (elements.length <= 10000) scannedRoots.add(root);
+            if (visited <= 10000) scannedRoots.add(root);
           };
           const updateObservation = () => {
             let removedRoot = false;
@@ -281,28 +292,64 @@ enum BrowserPictureInPictureScript {
               attributeObserver.observe(root, observerOptions);
             }
           };
+          let mutationObserverPaused = false;
           const flushDiscovery = () => {
             if (discoveryTimer !== null) clearTimeout(discoveryTimer);
             discoveryTimer = null;
+            if (mutationObserverPaused) {
+              mutationObserverPaused = false;
+              for (const root of roots) {
+                if (root === document || root.host?.isConnected) {
+                  mutationObserver.observe(root, { childList: true, subtree: true });
+                }
+              }
+            }
             if (!pendingRoots.size) return;
+            const hadMedia = knownVideos.size > 0 || knownFrames.size > 0;
             const scannedRoots = new WeakSet();
-            for (const root of pendingRoots) if (root.isConnected) discover(root, scannedRoots);
+            for (const root of pendingRoots) if (root === document || root.isConnected) discover(root, scannedRoots);
             pendingRoots.clear();
-            updateObservation();
+            if (hadMedia || knownVideos.size > 0 || knownFrames.size > 0) {
+              updateObservation();
+              schedule();
+            }
           };
           const queueDiscovery = node => {
             if (node.nodeType !== Node.ELEMENT_NODE) return;
+            const tag = node.tagName;
+            if (tag !== 'VIDEO' && tag !== 'IFRAME' && !node.firstElementChild && !node.shadowRoot) return;
             if (pendingRoots.has(document)) return;
-            if (pendingRoots.size >= 256) { pendingRoots.clear(); pendingRoots.add(document); }
-            else pendingRoots.add(node);
+            if (pendingRoots.size >= 16) {
+              pendingRoots.clear();
+              pendingRoots.add(document);
+              if (!knownVideos.size && !knownFrames.size && !mutationObserverPaused) {
+                mutationObserverPaused = true;
+                mutationObserver.disconnect();
+              }
+            } else {
+              pendingRoots.add(node);
+            }
             if (discoveryTimer !== null) return;
-            discoveryTimer = setTimeout(() => { flushDiscovery(); schedule(); }, 100);
+            discoveryTimer = setTimeout(flushDiscovery, 250);
           };
           const attributeObserver = new MutationObserver(schedule);
           const mutationObserver = new MutationObserver(records => {
+            const hadMedia = knownVideos.size > 0 || knownFrames.size > 0;
+            if (!hadMedia && records.length >= 64) {
+              pendingRoots.clear();
+              pendingRoots.add(document);
+              if (!mutationObserverPaused) {
+                mutationObserverPaused = true;
+                mutationObserver.disconnect();
+              }
+              if (discoveryTimer === null) discoveryTimer = setTimeout(flushDiscovery, 250);
+              return;
+            }
             for (const record of records) for (const node of record.addedNodes) queueDiscovery(node);
-            updateObservation();
-            schedule();
+            if (hadMedia) {
+              updateObservation();
+              schedule();
+            }
           });
           mutationObserver.observe(document, { childList: true, subtree: true });
           discover(document);
