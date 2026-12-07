@@ -18,7 +18,8 @@ public sealed record HoveredLinkClick(Guid PageId, string Url, bool TopLevel, Sh
     internal override HoveredLinkClickAnswer Answer(CrestApp app) {
         if (Modifiers == ShortcutModifiers.None || Modifiers.HasFlag(ShortcutModifiers.Control)) return new(Outcome: null);
         var gesture = new LinkGesture(UserActivated: true, TopLevel, Modifiers, MiddleClick: false);
-        var decision = app.Device.Answer(new LinkNavigation(PageId, Url, gesture), app.Pages).Decision;
+        // Verified, so the hint names the Space route that a real Chromium click takes.
+        var decision = app.Device.Answer(new LinkNavigation(PageId, Url, gesture, VerifiedLinkClick: true), app.Pages).Decision;
         return new(decision.Outcome ?? EngineOutcome(app));
     }
 

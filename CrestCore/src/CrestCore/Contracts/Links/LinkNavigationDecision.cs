@@ -16,8 +16,10 @@ public sealed class LinkNavigationDecision {
         outcome: LinkClickOutcome.BackgroundTab, opensTab: true);
     public static readonly LinkNavigationDecision ForegroundTab = new(name: "foregroundTab", outcome: LinkClickOutcome.NewTab,
         opensTab: true, selectsTab: true);
-    public static readonly LinkNavigationDecision RouteToSpace = new(name: "routeToSpace", selectsTab: true, routesToSpace: true);
-    public static readonly LinkNavigationDecision RouteToBackgroundSpace = new(name: "routeToBackgroundSpace", routesToSpace: true);
+    public static readonly LinkNavigationDecision RouteToSpace = new(name: "routeToSpace", outcome: LinkClickOutcome.NewTab,
+        selectsTab: true, routesToSpace: true);
+    public static readonly LinkNavigationDecision RouteToBackgroundSpace = new(name: "routeToBackgroundSpace",
+        outcome: LinkClickOutcome.BackgroundTab, routesToSpace: true);
 
     public static IReadOnlyList<LinkNavigationDecision> All { get; } =
         [Navigate, PeekModifier, PeekSavedSite, BackgroundTab, ForegroundTab, RouteToSpace, RouteToBackgroundSpace];

@@ -136,6 +136,8 @@ public sealed partial class BrowserContractsTests {
         Assert.False(app.Ask(engine, click with { VerifiedLinkClick = false }).Decision.RoutesToSpace);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { TopLevel = false } }).Decision.RoutesToSpace);
         Assert.False(app.Ask(engine, click with { Gesture = click.Gesture with { UserActivated = false } }).Decision.RoutesToSpace);
+        Assert.Equal(LinkClickOutcome.NewTab, app.Query(new HoveredLinkClick(page, url, true, ShortcutModifiers.Shift)).Outcome);
+        Assert.Equal(LinkClickOutcome.BackgroundTab, app.Query(new HoveredLinkClick(page, url, true, ShortcutModifiers.Command)).Outcome);
 
         var followed = new InternalLinkFollowed(page, url, Foreground: true, placement, SourceIsCurrent: true);
         app.Send(new EditLinkRoute(internalRoute, null, null, null, alternateSpace));
