@@ -60,7 +60,6 @@
     barPage: PageState | null,
     focused: boolean,
     leading: boolean,
-    showsNavigation = true,
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
@@ -72,9 +71,7 @@
             onClick={() => layout.toggleDock()}
         />
     {/if}
-    {#if showsNavigation}
-        <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
-    {/if}
+    <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
     <div class="page-address-host address-area">
         <PageAddress
             {session}
@@ -108,7 +105,7 @@
                 inert={projection.shownSpaceLocked}
                 transition:ChromeBarTransition.top={layout.appearance.sidebarOnRight}
             >
-                {@render pageBar(space, projection.shownTabId, projection.page, true, true, !layout.autoHidesTitleBar)}
+                {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
             </div>
         {/if}
     {/snippet}
@@ -186,7 +183,7 @@
                     previews={layers}
                     addressInSidebar={!layout.topAddress}
                     movesWindow={layout.autoHidesTitleBar}
-                    showsNavigation={layout.autoHidesTitleBar || (!shell && !layout.topAddress)}
+                    showsNavigation={!layout.topAddress && (layout.autoHidesTitleBar || !shell)}
                     downloads={shell ? downloads : null}
                     {windowSidebar}
                     {sidebarMenus}
@@ -195,7 +192,7 @@
                     onToggleDock={() => layout.toggleDock()}
                 >
                     {#snippet toolbarLeading()}
-                        {#if layout.autoHidesTitleBar}<AppMenuButton menu={model.appMenu} />{/if}
+                        {#if layout.autoHidesTitleBar && !layout.topAddress}<AppMenuButton menu={model.appMenu} />{/if}
                     {/snippet}
                 </Sidebar>
             </SidebarSlot>
@@ -377,7 +374,7 @@
                     <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
                 {/snippet}
                 {#snippet leading()}
-                    {#if !layout.autoHidesTitleBar}<AppMenuButton menu={model.appMenu} />{/if}
+                    {#if !layout.autoHidesTitleBar || layout.topAddress}<AppMenuButton menu={model.appMenu} />{/if}
                 {/snippet}
                 {@render windowBar()}
                 {#if !layout.topAddress && !layout.autoHidesTitleBar}

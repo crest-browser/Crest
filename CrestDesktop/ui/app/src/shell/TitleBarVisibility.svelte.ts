@@ -14,6 +14,7 @@ export class TitleBarVisibility {
     public element = $state.raw<HTMLElement | null>(null);
     public hidden = $state(true);
     public animating = $state(false);
+    private focusInside = $state(false);
     private flight: SidebarFlight | null = null;
     private reveal: ReturnType<typeof setTimeout> | undefined;
     private retreatFrame: number | null = null;
@@ -30,6 +31,7 @@ export class TitleBarVisibility {
             this.floating() &&
             !this.hidden &&
             !this.animating &&
+            !this.focusInside &&
             !this.menuOpen() &&
             !WindowFrameState.frameOf(this.shell()).inMoveSizeLoop
         );
@@ -88,7 +90,12 @@ export class TitleBarVisibility {
     }
 
     public focus(): void {
-        this.retreat();
+        queueMicrotask(() => {
+            const active = document.activeElement;
+            this.focusInside =
+                active instanceof HTMLElement && !!this.element?.contains(active) && active.matches(":focus-visible");
+            this.retreat();
+        });
     }
 
     // #endregion
@@ -115,16 +122,22 @@ export class TitleBarVisibility {
     private retreatIfOutside(): void {
         if (!this.floating() || this.hidden || !this.element) return;
         const frame = WindowFrameState.frameOf(this.shell());
-        const active = document.activeElement;
-        const focused =
-            active instanceof HTMLElement && this.element.contains(active) && active.matches(":focus-visible");
         const bounds = this.element.getBoundingClientRect();
         // A client move is newer than the last native caption message.
         const pointerY =
             this.pointer?.y ?? (frame.captionHovered ? (frame.captionPointerFractionY ?? -1) * innerHeight : -1);
         const inside =
             pointerY !== undefined && pointerY >= 0 && pointerY <= bounds.bottom + SidebarSlotModel.retreatMargin;
-        if (frame.active && (this.outside || inside || focused || this.menuOpen() || frame.inMoveSizeLoop)) return;
+        if (
+            frame.active &&
+            (this.outside ||
+                inside ||
+                this.focusInside ||
+                this.menuOpen() ||
+                frame.maximizeHovered ||
+                frame.inMoveSizeLoop)
+        )
+            return;
         this.move(true);
     }
 

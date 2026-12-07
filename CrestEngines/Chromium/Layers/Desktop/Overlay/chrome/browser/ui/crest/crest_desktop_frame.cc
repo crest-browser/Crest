@@ -167,7 +167,7 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     if (message == WM_EXITSIZEMOVE) SetFrameInput(in_move_size_loop_, false);
     if (message == WM_NCMOUSEMOVE) SetCaptionHover(w_param, l_param);
     if (message == WM_NCMOUSELEAVE || message == WM_MOUSEMOVE)
-      SetCaptionHover(HTNOWHERE);
+      RefreshCaptionHover(message == WM_NCMOUSELEAVE);
 
     if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
         w_param == HTMAXBUTTON && SupportsSnapLayouts()) {
@@ -354,6 +354,30 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   bool material_visible_ = false;
   base::RepeatingClosure material_changed_;
   base::CallbackListSubscription material_settings_;
+  // Snap Layouts can hand input between client and non-client routing while
+  // the cursor remains over maximize. Validate that handoff against the real
+  // cursor before reporting a leave to the interface.
+  void RefreshCaptionHover(bool track_leave) {
+    POINT screen;
+    if (!::GetCursorPos(&screen)) {
+      SetCaptionHover(HTNOWHERE);
+      return;
+    }
+    const HWND under_pointer = ::WindowFromPoint(screen);
+    POINT client = screen;
+    if ((under_pointer != GetHWND() && !::IsChild(GetHWND(), under_pointer)) ||
+        !::ScreenToClient(GetHWND(), &client)) {
+      SetCaptionHover(HTNOWHERE);
+      return;
+    }
+    const int hit = GetNonClientComponent(gfx::Point(client.x, client.y));
+    SetCaptionHover(hit, MAKELPARAM(screen.x, screen.y));
+    if (track_leave && caption_hovered()) {
+      TRACKMOUSEEVENT tracking = {sizeof(tracking), TME_LEAVE | TME_NONCLIENT, GetHWND(), 0};
+      ::TrackMouseEvent(&tracking);
+    }
+  }
+
   // Snap Layouts take the maximize hover out of the WebUI's mouse input.
   void SetCaptionHover(WPARAM hit, LPARAM position = 0) {
     if (hit != HTCAPTION && hit != HTMAXBUTTON) hit = HTNOWHERE;

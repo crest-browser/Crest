@@ -158,7 +158,7 @@ button {
     --sidebar-retreat-right: 0px;
 }
 
-.browser-window.main-chrome.top-address {
+.browser-window.main-chrome.top-address:not(.auto-hide-title-bar) {
     --sidebar-card-top: 52px;
 }
 
@@ -867,8 +867,8 @@ button {
     padding-top: var(--overlay-frame);
 }
 
-.browser-window.window-address:not(.with-title-bar) .space-content-page:not(:has(.page-columns.several)),
-.browser-window.window-address:not(.with-title-bar) .space-content-overlay {
+.browser-window.window-address:not(.with-title-bar):not(.auto-hide-title-bar) .space-content-page:not(:has(.page-columns.several)),
+.browser-window.window-address:not(.with-title-bar):not(.auto-hide-title-bar) .space-content-overlay {
     padding-top: 52px;
 }
 
@@ -1388,15 +1388,20 @@ button {
     margin: 0;
     z-index: 12;
     isolation: isolate;
-    overflow: hidden;
 }
 .title-bar-background {
     position: absolute;
-    inset: 0 0 auto;
-    height: 100vh;
+    inset: 0;
+    overflow: hidden;
     z-index: -1;
     pointer-events: none;
     /* Chromium collects native drag regions beyond the visual clip. */
+    -webkit-app-region: initial;
+}
+.title-bar-background-field {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 100vh;
     -webkit-app-region: initial;
 }
 .auto-hide-title-bar .title-bar-hidden {

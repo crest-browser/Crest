@@ -54,9 +54,14 @@
     class:tracking-retreat={model.tracksRetreat}
     bind:this={model.element}
     inert={floating && model.hidden}
+    onfocusin={() => model.focus()}
     onfocusout={() => model.focus()}
 >
-    {#if floating && background}<div class="title-bar-background">{@render background()}</div>{/if}
+    {#if floating && background}
+        <div class="title-bar-background">
+            <div class="title-bar-background-field">{@render background()}</div>
+        </div>
+    {/if}
     {#if leading}<div class="title-bar-leading">{@render leading()}</div>{/if}
     <div class="title-bar-navigation">
         {@render children?.()}
