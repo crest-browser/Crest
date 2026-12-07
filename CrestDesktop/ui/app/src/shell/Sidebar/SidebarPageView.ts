@@ -114,8 +114,12 @@ export class SidebarPageView {
     /** Whether the Clear Others control is available on the current tabs divider. */
     public readonly canClearOthers: boolean;
 
-    /** Whether this page renders the open utility list instead of the Space's tabs. */
-    public readonly showsUtilityList: boolean;
+    /**
+     * Whether the window's Library takes the place of the Space's tabs, on
+     * this page and on the pages beside it, so a swipe between Spaces carries
+     * their Libraries as it carries their tabs.
+     */
+    public readonly opensLibrary: boolean;
 
     /** Whether this page renders its Space content blurred and inert while locked. */
     public readonly showsLocked: boolean;
@@ -185,9 +189,9 @@ export class SidebarPageView {
         this.rest = rows.roots;
         this.canClearAll = canClearAll;
         this.canClearOthers = canClearOthers;
-        this.showsUtilityList = hasUtilitySurface && live;
-        this.showsLocked = !hasUtilitySurface && locked;
-        this.showsContent = !hasUtilitySurface && !locked;
+        this.opensLibrary = hasUtilitySurface && !locked;
+        this.showsLocked = locked;
+        this.showsContent = !locked;
         this.visibleRootLists = this.rest.filter(
             (list) => list.folderId === null && (list.rows.length > 0 || !!lift || SidebarPageView.isCurrentTop(list)),
         );

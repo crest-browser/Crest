@@ -4,6 +4,10 @@ import SwiftUI
 struct BrowserSettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     let browser: BrowserStore
+    /// The window Settings shows in, whose Space manager the Spaces row
+    /// opens. In a temporary window `browser` is the store that edits the
+    /// profile, not this one.
+    let window: BrowserStore
     let pages: BrowserPagePool
     let cloudSync: BrowserCloudSyncController
     let spaceAccess: BrowserSpaceAccessController
@@ -17,6 +21,7 @@ struct BrowserSettingsView: View {
 
     init(
         browser: BrowserStore,
+        window: BrowserStore,
         pages: BrowserPagePool,
         cloudSync: BrowserCloudSyncController,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
@@ -31,6 +36,7 @@ struct BrowserSettingsView: View {
         self.tabState = tabState
         self.tabAssignment = tabAssignment
         self.browser = browser
+        self.window = window
         self.pages = pages
         self.cloudSync = cloudSync
         self.spaceAccess = spaceAccess
@@ -42,11 +48,8 @@ struct BrowserSettingsView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            BrowserSettingsSidebar(
-                tabState: tabState, browser: browser, spaceAccess: spaceAccess, dataDeleter: dataDeleter,
-                openSpace: openSpaceAction, addSpace: addSpace, addSubSpace: addSubSpace
-            )
-            .frame(width: 224)
+            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
+                .frame(width: 224)
             Divider()
 
             // The page stays built while its Space is off screen, as a webpage
@@ -168,22 +171,9 @@ struct BrowserSettingsView: View {
         pages.select()
     }
 
-    /// Adds a Space and opens its Appearance page with its name ready to type.
-    private func addSpace() {
-        tabState.isArrangingSpaces = false
-        do throws(Rejection) {
-            try browser.addSpace()
-        } catch {
-            BrowserNoticeCenter.shared.post(.failure(error.explanation))
-            return
-        }
-        openAddedSpace()
-    }
-
     /// Adds a Sub-Space after `spaceID`, in its group, and opens it as a new
     /// Space opens.
     private func addSubSpace(after spaceID: UUID) {
-        tabState.isArrangingSpaces = false
         do throws(Rejection) {
             try browser.addSubSpace(after: spaceID)
         } catch {
@@ -232,6 +222,7 @@ struct BrowserSettingsView: View {
     let browser = BrowserStore.preview()
     BrowserSettingsView(
         browser: browser,
+        window: browser,
         pages: BrowserPagePool(browser: browser),
         cloudSync: BrowserCloudSyncController(core: browser.core, configuration: nil),
         shortcuts: BrowserShortcutStore()

@@ -5,7 +5,7 @@ import SwiftUI
 /// Retains native page roots and moves their actual views without publishing
 /// gesture progress into the SwiftUI trees those roots contain.
 @MainActor
-final class SpacePagerViewport<Content: View>: NSView {
+final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     struct Motion {
         let generation: UInt
         let origin: BrowserSpaceRuntimeAssignment
@@ -18,6 +18,13 @@ final class SpacePagerViewport<Content: View>: NSView {
         var transition: SpacePagerSettlement?
         var hasPreparedNeighbors = false
         var commitsSelection: Bool
+    }
+
+    /// How a slide re-aimed at another Space goes on: one page forward or
+    /// back, along the order of the Spaces or of a jump between two of them.
+    struct Route {
+        let step: Int
+        let jump: (origin: UUID, target: UUID)?
     }
 
     /// The order the strip runs along: every Space in its order, except
@@ -97,6 +104,14 @@ final class SpacePagerViewport<Content: View>: NSView {
         return CGRect(x: bounds.minX, y: bounds.minY - inset, width: bounds.width, height: bounds.height + inset)
     }
 
+    /// Whether most of the pager lies inside its window, where a slide is
+    /// seen. A hidden sidebar is laid beside the window, not hidden, and a
+    /// slide there would only hold the Space back.
+    private var liesInWindow: Bool {
+        guard let content = window?.contentView, bounds.width > 0 else { return false }
+        return convert(bounds, to: content).intersection(content.bounds).width > bounds.width / 2
+    }
+
     func update(
         spaces: [SpaceModel], selectedSpaceID: UUID,
         isInteractionLocked: Bool, spaceStep: BrowserSpaceStep? = nil, reduceMotion: Bool,
@@ -115,12 +130,16 @@ final class SpacePagerViewport<Content: View>: NSView {
         let assignmentsChanged = shownAssignments != assignments
         let selectionChanged = self.selectedSpaceID != selectedSpaceID
         let accessPoliciesChanged = shownAccessPolicies != accessPolicies
+        let lockChanged = self.isInteractionLocked != isInteractionLocked
+        let topInsetsChanged = pendingContentTopInsets != contentTopInsets
+        let refreshesAllRoots =
+            assignmentsChanged || accessPoliciesChanged
+            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
         shownAssignments = assignments
         shownAccessPolicies = accessPolicies
-        let invalidatesMotion =
-            assignmentsChanged || accessPoliciesChanged || isInteractionLocked
-            || self.reduceMotion != reduceMotion || self.layoutDirection != layoutDirection
+        let invalidatesMotion = refreshesAllRoots || isInteractionLocked
         self.presentation = presentation
+        presentation?.takeChoices(from: self)
         pendingContentTopInsets = contentTopInsets
         self.bands = bands
         allSpaces = spaces
@@ -148,17 +167,15 @@ final class SpacePagerViewport<Content: View>: NSView {
             // Actual authoritative selection changes supersede native motion;
             // unrelated updates carrying the old ID do not.
             expectedSelection = nil
-            // A jump's strip doesn't hold the Spaces in their order, so a
-            // selection made during one starts again from where it began.
-            if let heading = motion?.settledDestination, jump == nil, !reduceMotion,
-                let step = step(from: heading, to: selectedSpaceID)
+            if let heading = motion?.settledDestination, !reduceMotion,
+                let route = continuation(from: heading, to: selectedSpaceID)
             {
                 // The slide no longer decides the selection, even if it ends
                 // before the continuation starts. Its page is readied now,
                 // with this update, so the continuation's own commit is light.
                 motion?.commitsSelection = false
                 prepareHosts(around: heading, retaining: selectedSpaceID, refreshContent: false)
-                continueSettlingOnScreen(to: selectedSpaceID, from: heading, step: step)
+                continueSettlingOnScreen(to: selectedSpaceID, from: heading, route: route)
             } else {
                 let wasMoving = motion != nil
                 cancelMotion()
@@ -170,8 +187,9 @@ final class SpacePagerViewport<Content: View>: NSView {
                         ?? (wasMoving ? nil : beginJump(from: origin, to: selectedSpaceID))
                 {
                     // Retained pages keep their visible content until the slide
-                    // finishes. The latest roots are supplied at completion.
-                    prepareHosts(around: selectedSpaceID, retaining: origin, refreshContent: false)
+                    // finishes. The latest roots are supplied at completion,
+                    // with the pages beyond the destination.
+                    prepareHosts(around: origin, retaining: selectedSpaceID, refreshContent: false)
                     animate(to: selectedSpaceID, step: step, commitsSelection: false)
                     return
                 }
@@ -185,9 +203,16 @@ final class SpacePagerViewport<Content: View>: NSView {
         }
         if presentationSpaceID == nil { presentationSpaceID = selectedSpaceID }
         applyContentTopInsets(animated: !invalidatesMotion && !selectionChanged)
-        // A changed Space or access policy reaches every retained root, so no
-        // root built under an earlier policy lingers offscreen.
-        prepareHosts(around: presentationSpaceID ?? selectedSpaceID, refreshingAll: invalidatesMotion)
+        // Locking or unlocking horizontal Space swipes during a tab drag must
+        // not replace `rootView` on all retained Space pages; only Space,
+        // policy, accessibility, or content updates need root refreshes.
+        let onlyLockChanged =
+            lockChanged && !refreshesAllRoots && !selectionChanged && !topInsetsChanged && newSpaceStep == nil
+        prepareHosts(
+            around: presentationSpaceID ?? selectedSpaceID,
+            refreshContent: !onlyLockChanged,
+            refreshingAll: refreshesAllRoots
+        )
         positionHosts()
         updateAccessibility()
         publishPresentation()
@@ -242,6 +267,25 @@ final class SpacePagerViewport<Content: View>: NSView {
         }
     }
 
+    func finishSettling() {
+        guard let current = motion, let destination = current.settledDestination else { return }
+        finishMotion(token: current.generation, destination: destination)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if let current = motion, let destination = current.settledDestination {
+            finishMotion(token: current.generation, destination: destination)
+            let local = convert(event.locationInWindow, from: nil)
+            if let key = assignment(for: destination),
+                let target = hosts[key]?.hitTest(local), target !== self
+            {
+                target.mouseDown(with: event)
+                return
+            }
+        }
+        super.mouseDown(with: event)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local), !isHiddenOrHasHiddenAncestor else { return nil }
@@ -254,6 +298,7 @@ final class SpacePagerViewport<Content: View>: NSView {
     }
 
     func teardown() {
+        presentation?.releaseChoices(from: self)
         gesture.attach(to: nil)
         releaseSharedBand()
         presentationSpaceID = expectedSelection ?? selectedSpaceID
@@ -432,6 +477,68 @@ final class SpacePagerViewport<Content: View>: NSView {
         updateAccessibility()
     }
 
+    // MARK: - Actions - Choosing
+
+    /// Starts the slide to `id`, a Space the person chose, and selects it
+    /// once the slide has landed, as a swipe does. Selecting a Space lays the
+    /// window out again: selected first, it held the slide back until the
+    /// window was done, and selected during the slide, it could stop the
+    /// slide partway. False where the pager can't slide there, and the window
+    /// selects the Space without it.
+    func slide(to id: UUID) -> Bool {
+        slide(to: id, aroundEnds: nil)
+    }
+
+    /// Slides to the Space beside the one shown, or the one a slide is
+    /// heading to, so steps pressed in quick succession each go one further.
+    func slide(_ direction: AdjacentDirection) -> Bool {
+        guard let shown = motion?.settledDestination ?? presentationSpaceID,
+            let index = allSpaces.firstIndex(where: { $0.id == shown }), allSpaces.count > 1
+        else { return false }
+        let count = allSpaces.count
+        let next = index + direction.step
+        // Past an end the step slides on one page the way it goes, as it does
+        // between neighbours. Of two Spaces the other lies next door anyway.
+        let wraps = !allSpaces.indices.contains(next) && count > 2
+        return slide(to: allSpaces[(next + count) % count].id, aroundEnds: wraps ? direction.step : nil)
+    }
+
+    /// `aroundEnds` is the way a Next or Previous step that wraps slides.
+    private func slide(to id: UUID, aroundEnds: Int?) -> Bool {
+        guard liesInWindow, !isHiddenOrHasHiddenAncestor, !isInteractionLocked,
+            !reduceMotion, expectedSelection == nil,
+            let shown = motion?.settledDestination ?? presentationSpaceID, assignment(for: id) != nil
+        else { return false }
+        guard id != shown else { return true }
+        if motion != nil {
+            guard let route = aroundEnds.map({ Route(step: $0, jump: nil) }) ?? continuation(from: shown, to: id),
+                continueSettling(to: id, from: shown, route: route, commitsSelection: true)
+            else { return false }
+        } else {
+            guard let step = aroundEnds ?? step(from: shown, to: id) ?? beginJump(from: shown, to: id)
+            else { return false }
+            prepareHosts(around: shown, retaining: id, refreshContent: false)
+            animate(to: id, step: step, commitsSelection: true)
+        }
+        // The slide goes to the screen now, not after whatever else the
+        // press that chose the Space updates.
+        CATransaction.flush()
+        return true
+    }
+
+    /// How the slide heading to `heading` goes on to `target`: along the order
+    /// on screen where they lie next door there, as a jump's origin does to
+    /// its target; else along the Spaces' own order, or a jump of its own.
+    private func continuation(from heading: UUID, to target: UUID) -> Route? {
+        if let step = step(from: heading, to: target) { return Route(step: step, jump: jump) }
+        if let step = step(from: heading, to: target, in: allSpaces) { return Route(step: step, jump: nil) }
+        guard SpacePagerPresentation.jumpOrder(allSpaces, from: heading, to: target, id: \.id) != nil,
+            let headingIndex = allSpaces.firstIndex(where: { $0.id == heading }),
+            let targetIndex = allSpaces.firstIndex(where: { $0.id == target })
+        else { return nil }
+        return Route(step: targetIndex > headingIndex ? 1 : -1, jump: (heading, target))
+    }
+
     private func animate(to destination: UUID, step: Int, commitsSelection: Bool) {
         guard let presentationSpaceID, let origin = assignment(for: presentationSpaceID),
             let target = assignment(for: destination)
@@ -451,11 +558,15 @@ final class SpacePagerViewport<Content: View>: NSView {
     /// forward or back, between neighbours or for a Next or Previous step
     /// around the ends of the Spaces; nil for a choice further away.
     private func step(from origin: UUID, to target: UUID) -> Int? {
-        guard let originIndex = spaces.firstIndex(where: { $0.id == origin }),
-            let targetIndex = spaces.firstIndex(where: { $0.id == target })
+        step(from: origin, to: target, in: spaces)
+    }
+
+    private func step(from origin: UUID, to target: UUID, in order: [SpaceModel]) -> Int? {
+        guard let originIndex = order.firstIndex(where: { $0.id == origin }),
+            let targetIndex = order.firstIndex(where: { $0.id == target })
         else { return nil }
         if abs(targetIndex - originIndex) == 1 { return targetIndex - originIndex }
-        guard spaces.count > 2, let direction = newSpaceStep?.direction(from: origin, to: target) else { return nil }
+        guard order.count > 2, let direction = newSpaceStep?.direction(from: origin, to: target) else { return nil }
         return direction == .next ? 1 : -1
     }
 
@@ -484,14 +595,17 @@ final class SpacePagerViewport<Content: View>: NSView {
     /// a continuation read from its position now would draw the page back by
     /// the distance covered by then. A slide that finished in the meantime
     /// slides on from the Space it reached.
-    private func continueSettlingOnScreen(to destination: UUID, from heading: UUID, step: Int) {
+    private func continueSettlingOnScreen(to destination: UUID, from heading: UUID, route: Route) {
         Task { @MainActor [weak self] in
             guard let self, self.selectedSpaceID == destination, self.expectedSelection == nil,
                 !self.isInteractionLocked
             else { return }
-            if !self.continueSettling(to: destination, from: heading, step: step) {
-                guard self.motion == nil, self.presentationSpaceID == heading, !self.reduceMotion else { return }
-                self.prepareHosts(around: destination, retaining: heading, refreshContent: false)
+            if !self.continueSettling(to: destination, from: heading, route: route) {
+                guard self.motion == nil, self.presentationSpaceID == heading, !self.reduceMotion,
+                    let step = self.step(from: heading, to: destination)
+                        ?? self.beginJump(from: heading, to: destination)
+                else { return }
+                self.prepareHosts(around: heading, retaining: destination, refreshContent: false)
                 self.animate(to: destination, step: step, commitsSelection: false)
             }
             // Main-actor work queued behind this can hold the run loop's
@@ -506,12 +620,18 @@ final class SpacePagerViewport<Content: View>: NSView {
     /// what is on screen, starting at the Space that slide was heading to.
     /// Measured from the Space shown before the slide, the next one along
     /// would look two pages away and appear without motion.
-    private func continueSettling(to destination: UUID, from heading: UUID, step: Int) -> Bool {
+    private func continueSettling(
+        to destination: UUID, from heading: UUID, route: Route, commitsSelection: Bool = false
+    ) -> Bool {
         guard !reduceMotion, let current = motion, current.settledDestination == heading,
             let origin = assignment(for: heading), hosts[origin] != nil,
             let target = assignment(for: destination)
         else { return false }
         let offset = settlingOffset(for: origin, during: current) ?? visibleOffset(for: origin, during: current)
+        let step = route.step
+        // The offset is read along the order on screen; the continuation
+        // runs along its own from here.
+        if route.jump?.origin != jump?.origin || route.jump?.target != jump?.target { jump = route.jump }
         let holdsBand = heldBand != nil
         gesture.cancelCurrentGesture()
         stopPresentationSampling()
@@ -522,7 +642,7 @@ final class SpacePagerViewport<Content: View>: NSView {
         motion = Motion(
             generation: generation, origin: origin, target: target, offset: offset, initialOffset: offset,
             direction: (step > 0 ? -1 : 1) * (layoutDirection == .leftToRight ? 1 : -1),
-            commitsSelection: false)
+            commitsSelection: commitsSelection)
         // The page the slide left is still partly on screen, so the cache
         // keeps the strip around the heading Space rather than the new one.
         prepareHosts(around: heading, retaining: destination, refreshContent: false)
@@ -770,6 +890,7 @@ final class SpacePagerViewport<Content: View>: NSView {
     private func startPresentationSampling() {
         guard motionDisplayLink == nil, window != nil else { return }
         let link = displayLink(target: frameObserver, selector: #selector(SpacePagerFrameObserver.sample(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         motionDisplayLink = link
     }
@@ -987,7 +1108,9 @@ final class SpacePagerViewport<Content: View>: NSView {
         copy.compositingFilter = layer.compositingFilter
         copy.backgroundFilters = layer.backgroundFilters
         let sublayers = (layer.sublayers ?? []).filter { !$0.isHidden }
-        let splits = sublayers.contains(where: needsOwnCopy)
+        let splits = sublayers.contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
         let shown = splits ? layer.bounds.intersection(visible) : area
         if !shown.isEmpty {
             // Whole pixels, so the image is never stretched.
@@ -1056,20 +1179,27 @@ final class SpacePagerViewport<Content: View>: NSView {
     }
 
     /// Where `layer` and the shown layers beneath it draw, in its own
-    /// coordinates.
+    /// coordinates. Respects `masksToBounds` so clipped scroll containers do
+    /// not walk hundreds of offscreen row sublayers on every Space switch.
     private static func extent(of layer: CALayer) -> CGRect {
-        (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
+        if layer.masksToBounds { return layer.bounds }
+        return (layer.sublayers ?? []).filter { !$0.isHidden }.reduce(layer.bounds) {
             $0.union(layer.convert(extent(of: $1), from: $1))
         }
     }
 
-    /// Whether `layer` or a shown layer beneath it needs a copy of its own:
-    /// one that filters, or one of a material's.
-    private static func needsOwnCopy(_ layer: CALayer) -> Bool {
-        guard !layer.isHidden else { return false }
-        return !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
+    /// Whether `layer` or a shown layer beneath it within `visible` needs a
+    /// copy of its own: one that filters, or one of a material's.
+    private static func needsOwnCopy(_ layer: CALayer, inside visible: CGRect) -> Bool {
+        guard !layer.isHidden, !extent(of: layer).intersection(visible).isEmpty else { return false }
+        if !(layer.filters ?? []).isEmpty || layer.compositingFilter != nil
             || !(layer.backgroundFilters ?? []).isEmpty || isMaterial(layer)
-            || (layer.sublayers ?? []).contains(where: needsOwnCopy)
+        {
+            return true
+        }
+        return (layer.sublayers ?? []).contains {
+            needsOwnCopy($0, inside: $0.convert(visible, from: layer))
+        }
     }
 
     /// Whether `layer`'s own coordinates run down the screen: they do when an

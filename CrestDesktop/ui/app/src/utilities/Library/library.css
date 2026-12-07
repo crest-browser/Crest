@@ -1,0 +1,754 @@
+/* The Library in a Space's sidebar page, as the Mac draws it in
+   SpaceSidebarUtilityContent and BrowserUtilityListContent. */
+
+/* CrestSpaceIconPickerStyle.compact: segments 30 tall in a well 3 in, as tall
+   as the address field, whose corners follow the person's corner setting up
+   to a capsule; the well's corner and a tile's are concentric with it. */
+.library-pane,
+.library-search {
+    --library-segment-height: calc(var(--crest-layout-address-field-height) - 2 * var(--library-track-padding));
+    --library-track-padding: 3px;
+    --library-segment-radius: min(var(--sidebar-user-radius), calc(var(--library-segment-height) / 2));
+    --library-well-radius: calc(var(--library-segment-radius) + var(--library-track-padding));
+    /* BrowserUtilityListMetrics: a row's contents stand in as a tab row's do,
+       its icon 24 square, as far from its title as the address field's gap. */
+    --library-row-inset: 9px;
+    --library-icon-size: 24px;
+}
+
+.library-pane {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The search, in the address field's place and look: the crest in the lock's
+   28 slot, the prompt centred on the field, the clear button, then the
+   switch and the filter 2 apart. */
+.library-search {
+    flex: none;
+}
+
+.library-pane > .library-search {
+    margin-bottom: var(--crest-space-small);
+}
+
+.library-search:has(.library-search-input:focus-visible) {
+    box-shadow:
+        inset 0 0 0 1.5px rgb(255 255 255 / 0.4),
+        0 0 0 3px rgb(255 255 255 / 0.12);
+}
+
+.library-search-crest {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--crest-sidebar-pointer-target);
+    height: var(--crest-sidebar-pointer-target);
+}
+
+.library-search-crest-growth {
+    display: grid;
+    place-items: center;
+}
+
+.library-search-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    /* Centred on the field rather than between its controls: it gives back on
+       its leading side what the trailing controls take beyond the crest's slot. */
+    padding: 0;
+    padding-inline-start: calc(var(--crest-sidebar-pointer-target) + var(--crest-space-extraExtraSmall));
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--fg);
+    font: var(--crest-type-note);
+    text-align: center;
+    text-overflow: ellipsis;
+}
+
+.library-search-input::placeholder {
+    color: var(--fg-secondary);
+}
+
+.library-search-clear {
+    flex: none;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: rgb(var(--primary-rgb) / 0.3);
+    -webkit-app-region: no-drag;
+}
+
+.library-search-accessories {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.library-search .chrome-button {
+    -webkit-app-region: no-drag;
+}
+
+.library-layout-switch.chrome-button {
+    color: var(--fg-secondary);
+}
+
+/* SpaceSidebarLibraryPageTiles: chrome buttons at rest on their fill, as
+   tall as the address field, 4 apart, their names led by their symbols and
+   ended by the mark of a place of their own. */
+.library-page-tiles {
+    position: relative;
+    flex: none;
+    display: flex;
+    gap: var(--crest-space-extraSmall);
+    margin-top: var(--crest-space-small);
+}
+
+.library-page-tile.chrome-button {
+    --crest-control-rest: var(--crest-opacity-quiet-button-rest);
+    --crest-control-hover: var(--crest-opacity-quiet-button-hover);
+    --crest-control-press: var(--crest-opacity-quiet-button-press);
+    --crest-control-fill: rgb(var(--primary-rgb));
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    height: var(--crest-layout-address-field-height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--crest-space-small);
+    padding: 0 var(--crest-space-medium);
+    border-radius: min(
+        calc(var(--crest-layout-address-field-height) / 2),
+        calc(var(--library-segment-radius) + var(--library-track-padding))
+    );
+    color: var(--fg);
+    font: var(--crest-type-note);
+    font-weight: 500;
+    -webkit-app-region: no-drag;
+}
+
+.library-page-tile.titled {
+    justify-content: flex-start;
+}
+
+.library-page-title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    text-align: start;
+}
+
+.library-page-tile .library-page-mark {
+    color: var(--fg-secondary);
+}
+
+/* ViewThatFits: an unseen copy at its own width says whether the names fit. */
+.library-fits-probe {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    display: flex;
+    gap: inherit;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.library-fits-probe .library-page-tile.chrome-button,
+.library-fits-probe .library-view-segment {
+    flex: none;
+}
+
+/* SpaceSidebarLibraryViewPicker: segments in the Space picker's well, each
+   as wide as what it shows and an equal share of the room left. */
+.library-view-picker {
+    position: relative;
+    flex: none;
+    display: flex;
+    padding: var(--library-track-padding);
+    margin-top: var(--crest-space-small);
+    margin-bottom: var(--crest-space-extraExtraSmall);
+    border-radius: var(--library-well-radius);
+    background: var(--library-well);
+}
+
+.library-view-picker.library-fits-probe {
+    position: absolute;
+    margin: 0;
+}
+
+.library-view-segment {
+    position: relative;
+    isolation: isolate;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: var(--library-segment-height);
+    display: grid;
+    place-items: center;
+    padding: 0 var(--crest-space-small);
+    border-radius: var(--library-segment-radius);
+    corner-shape: squircle;
+    color: var(--fg-secondary);
+    font: var(--crest-type-note);
+    white-space: nowrap;
+    -webkit-app-region: no-drag;
+}
+
+.library-view-segment.selected {
+    color: var(--fg);
+    font-weight: 600;
+}
+
+.library-view-segment > :not(.row-selection) {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+}
+
+.library-view-segment.selected > .row-selection {
+    opacity: 1;
+}
+
+.library-view-segment:not(.selected) > .row-selection {
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
+}
+
+.library-view-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The views come and go at once, the list below them filling the rest. */
+.library-bodies {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.library-body {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* The list scrolls edge to edge of the page, its rows keeping the page's gutters. */
+.library-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin-inline: calc(-1 * var(--crest-space-small));
+    padding-inline: var(--crest-space-small);
+    scrollbar-width: thin;
+    overscroll-behavior-y: none;
+}
+
+.library-tiles {
+    padding-bottom: var(--crest-space-medium);
+}
+
+/* BrowserUtilityRunningHead: the day in the display face, its date beside it
+   in small caps, in line with what it heads, with a day's room above it. */
+.library-running-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--crest-space-small);
+    margin: 0;
+    padding: var(--crest-space-medium) var(--library-row-inset) var(--crest-space-extraExtraSmall);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.library-rows .library-running-head {
+    margin-block: var(--crest-space-extraExtraSmall);
+}
+
+.library-running-head.over-tiles {
+    padding-inline: var(--crest-space-extraSmall);
+}
+
+.library-running-title {
+    flex: none;
+    font: var(--crest-type-section-heading);
+    color: var(--fg);
+}
+
+.library-running-caption {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: var(--crest-type-caps-label);
+    letter-spacing: var(--crest-type-caps-label-tracking);
+    text-transform: uppercase;
+    color: var(--fg-secondary);
+}
+
+/* BrowserUtilityListRow: 2 above and below, the hover surface in the
+   sidebar's layer corners, its contents 9 in and 8 down, the icon 24 square
+   and 7 from the title and the line under it. */
+.utility-row,
+.utility-row-download {
+    width: 100%;
+    margin-block: var(--crest-space-extraExtraSmall);
+}
+
+.utility-row {
+    --crest-control-fill: rgb(var(--primary-rgb));
+    display: flex;
+    align-items: center;
+    gap: var(--crest-layout-address-field-gap);
+    padding: var(--crest-space-small) var(--library-row-inset);
+    border: 0;
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+    background: none;
+    color: var(--fg);
+    text-align: start;
+}
+
+.utility-row-icon {
+    flex: none;
+    width: var(--library-icon-size);
+    height: var(--library-icon-size);
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+}
+
+.utility-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.utility-row-title,
+.utility-row-subtitle {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.utility-row-title {
+    font: var(--crest-type-body);
+}
+
+.utility-row-subtitle {
+    font: var(--crest-type-compact-metadata);
+    color: var(--fg-secondary);
+}
+
+.utility-row-subtitle > svg {
+    vertical-align: -1px;
+}
+
+.utility-row-trailing {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+}
+
+.utility-row-trailing.tertiary {
+    color: rgb(var(--primary-rgb) / 0.3);
+}
+
+.library-rows .download-row {
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+}
+
+.library-rows .download-label {
+    gap: var(--crest-layout-address-field-gap);
+    padding: var(--crest-space-small) var(--crest-space-extraSmall) var(--crest-space-small) var(--library-row-inset);
+}
+
+.library-rows .download-label:dir(rtl) {
+    padding: var(--crest-space-small) var(--library-row-inset) var(--crest-space-small) var(--crest-space-extraSmall);
+}
+
+/* BrowserUtilityListSectionGrid: tiles at least 110 wide, 8 apart across
+   and 10 down, 4 below their running head and above the next. */
+.library-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    align-items: start;
+    gap: 10px var(--crest-space-small);
+    padding-block: var(--crest-space-extraSmall);
+}
+
+/* BrowserUtilityGridTile: flat on the sidebar in its layer corners, taking
+   its hover and pressed surfaces, its contents 4 in. */
+.library-tile-download {
+    position: relative;
+    min-width: 0;
+}
+
+.library-tile.chrome-button,
+.library-tile {
+    --crest-control-fill: rgb(var(--primary-rgb));
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    place-items: initial;
+    padding: var(--crest-space-extraSmall);
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+    color: var(--fg);
+    text-align: start;
+    -webkit-app-region: no-drag;
+}
+
+/* BrowserUtilityGridTileLabel: the picture on an 84-tall card one container
+   in, its corners concentric with the tile's, edged with a hairline. */
+.library-tile-card {
+    --library-card-radius: max(
+        var(--sidebar-radius-floor),
+        calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall))
+    );
+    position: relative;
+    height: 84px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: var(--library-card-radius);
+    corner-shape: squircle;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--surface-border);
+    color: var(--fg-secondary);
+}
+
+.library-tile-title {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--crest-space-extraSmall) + var(--crest-space-extraExtraSmall));
+    min-width: 0;
+    padding-top: calc(var(--crest-space-extraSmall) + var(--crest-space-extraExtraSmall));
+}
+
+.library-tile-badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+}
+
+.library-tile-name,
+.library-tile-subtitle {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.library-tile-name {
+    font: var(--crest-type-note);
+}
+
+.library-tile-subtitle {
+    padding-top: var(--crest-space-extraExtraSmall);
+    font: var(--crest-type-compact-metadata);
+    color: var(--fg-secondary);
+}
+
+/* BrowserDownloadThumbnail: the file whole and in its own proportions within
+   its room, never cut or stretched, rounded 4 and edged with a hairline; a
+   text file's laid at the top of a letter page (8.5 by 11); its icon, where
+   the system draws none of its contents, or its kind while it arrives. */
+.download-thumbnail {
+    --thumbnail-radius: 4px;
+    flex: none;
+    width: var(--thumbnail-frame, 100%);
+    height: var(--thumbnail-frame, 100%);
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    color: var(--fg-secondary);
+}
+
+.download-thumbnail > * {
+    grid-area: 1 / 1;
+}
+
+/* A tile's card holds the file 4 in from its edge, its corners the card's
+   less that inset, no rounder than 2, so the two stay concentric. */
+.download-thumbnail.tile {
+    --thumbnail-radius: max(2px, calc(var(--library-card-radius, 4px) - var(--crest-space-extraSmall)));
+    padding: var(--crest-space-extraSmall);
+}
+
+.download-thumbnail-file {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+}
+
+.download-thumbnail-file > img,
+.download-thumbnail-file.page {
+    border-radius: var(--thumbnail-radius);
+    outline: var(--crest-layout-hairline) solid var(--crest-divider);
+    outline-offset: calc(-1 * var(--crest-layout-hairline));
+}
+
+.download-thumbnail-file > img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.download-thumbnail-file.page {
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 8.5 / 11;
+    place-items: start center;
+    overflow: hidden;
+    background: white;
+}
+
+.download-thumbnail-file.page > img {
+    width: 100%;
+    max-height: none;
+    border-radius: 0;
+    outline: none;
+}
+
+.download-thumbnail-icon,
+.download-thumbnail-glyph {
+    width: var(--thumbnail-icon);
+    height: var(--thumbnail-icon);
+    max-width: 100%;
+    max-height: 100%;
+}
+
+.download-thumbnail-icon {
+    object-fit: contain;
+}
+
+.download-thumbnail-glyph {
+    display: grid;
+    place-items: center;
+}
+
+.library-tile-action.chrome-button {
+    position: absolute;
+    inset-block-start: var(--crest-space-extraSmall);
+    inset-inline-end: var(--crest-space-extraSmall);
+    z-index: 1;
+    -webkit-app-region: no-drag;
+}
+
+/* ContentUnavailableView: the symbol, the title and what to do, centred. */
+.library-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: var(--crest-space-extraExtraLarge) var(--crest-space-large);
+    text-align: center;
+    color: var(--fg-secondary);
+    font: var(--crest-type-body);
+}
+
+.library-empty > svg {
+    margin-bottom: 6px;
+}
+
+.library-empty strong {
+    color: var(--fg);
+    font: var(--crest-type-display-page);
+}
+
+/* The page-loading shimmer, run down the list in the list's own ink, a pass
+   at a time while its rows are prepared. */
+.library-blank {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.library-shimmer {
+    --library-shimmer-ink: rgb(var(--primary-rgb) / var(--library-shimmer-peak));
+    position: absolute;
+    inset: 0 0 auto;
+    height: 200%;
+    background: linear-gradient(
+        to bottom in srgb,
+        transparent 0%,
+        color-mix(in srgb, var(--library-shimmer-ink) 10%, transparent) 12%,
+        color-mix(in srgb, var(--library-shimmer-ink) 50%, transparent) 28%,
+        color-mix(in srgb, var(--library-shimmer-ink) 88%, transparent) 41%,
+        var(--library-shimmer-ink) 50%,
+        color-mix(in srgb, var(--library-shimmer-ink) 88%, transparent) 59%,
+        color-mix(in srgb, var(--library-shimmer-ink) 50%, transparent) 72%,
+        color-mix(in srgb, var(--library-shimmer-ink) 10%, transparent) 88%,
+        transparent 100%
+    );
+    animation: library-shimmer ease-in-out infinite;
+    pointer-events: none;
+}
+
+.library-loading-label {
+    position: absolute;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@keyframes library-shimmer {
+    from {
+        transform: translateY(-100%);
+    }
+    to {
+        transform: translateY(50%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .library-shimmer {
+        display: none;
+    }
+}
+
+/* BrowserSidebarLibraryCornerLayer: laid over the whole sidebar, taking no
+   part in moving the window and no pointer but its list's, the list under
+   the pile and the badge over both. */
+.sidebar > .library-corner-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+/* BrowserSidebarLibraryStack: each file a 40 picture placed by its middle,
+   turned and scaled about it, shadowed along its own shape. */
+.library-pile-file {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    transform-origin: center;
+    filter: drop-shadow(var(--crest-elevation-control));
+}
+
+/* The badge in the button's frame, at its corner, over the pile, tucked
+   under the list while the list covers it. */
+.library-corner-badge {
+    position: absolute;
+    z-index: 3;
+}
+
+.library-corner-badge.covered {
+    z-index: 0;
+    opacity: 0;
+}
+
+/* BrowserSidebarLibraryFlyout: as wide as the sidebar's layers, its rows 4
+   in, on the floating flyout surface at the panel's elevation, its corners
+   the layer's, concentric with its rows' highlights one container in. */
+.library-flyout {
+    --fg: var(--prompt-ink);
+    --fg-secondary: var(--prompt-ink-secondary);
+    --surface: var(--site-tile-hover);
+    --library-row-inset: 9px;
+    --library-icon-size: 24px;
+    position: absolute;
+    left: var(--crest-space-small);
+    right: var(--crest-space-small);
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: var(--crest-space-extraSmall);
+    border-radius: var(--sidebar-layer-radius);
+    corner-shape: squircle;
+    background: var(--prompt-surface);
+    color: var(--prompt-ink);
+    box-shadow:
+        inset 0 0 0 var(--crest-layout-hairline) var(--prompt-border),
+        var(--crest-elevation-panel);
+    pointer-events: auto;
+    -webkit-app-region: no-drag;
+}
+
+/* BrowserDownloadRowLabel in the list: the picture's place 40 square, the
+   words as far from it as the address field's gap, 8 above and below. */
+.library-flyout-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-layout-address-field-gap);
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: var(--crest-space-small) var(--crest-space-extraSmall) var(--crest-space-small) var(--library-row-inset);
+    border: 0;
+    border-radius: max(var(--sidebar-radius-floor), calc(var(--sidebar-layer-radius) - var(--crest-space-extraSmall)));
+    corner-shape: squircle;
+    background: none;
+    color: var(--fg);
+    text-align: start;
+    transition: background var(--crest-row-surface-duration) var(--crest-row-surface-easing);
+}
+
+button.library-flyout-row:hover {
+    background: var(--surface);
+}
+
+.library-flyout-place {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+}
+
+.library-flyout-picture {
+    filter: drop-shadow(var(--crest-elevation-control));
+}
+
+/* Open Library's symbol, 15 and medium, in the pictures' column. */
+.library-flyout-symbol {
+    height: var(--library-icon-size);
+    color: var(--fg);
+}
+
+.library-flyout-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* BrowserDownloadFilePickUpView's carried picture: over the window and its
+   menus, taking no pointer and no part in moving the window. */
+.download-carrier {
+    position: fixed;
+    z-index: 90;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}

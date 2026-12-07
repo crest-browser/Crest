@@ -207,6 +207,9 @@ internal sealed partial class FilterLibrary {
     private (string Digest, ParameterFilterList Filters)? linkTracking;
     private ContentRuleListSet published = new([]);
     private string? publishedKey;
+    /// Whether a WebKit engine has asked for compiled content rules; platforms
+    /// running Chromium alone skip converting 100k+ WebKit JSON rules until needed.
+    private bool rulesRequested;
     /// The set in force before the published one, whose rules the device
     /// keeps for a switch back.
     private (string Key, ContentRuleListSet Set)? previous;

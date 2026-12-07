@@ -1,28 +1,8 @@
 import SwiftUI
 
-/// The actions the person keeps on top, under their label with Edit
-/// beside it. A tile that turns something on says so in place, in Crest
-/// blue. A tile's context menu replaces or moves it, or opens the editor.
-struct SiteControlsActionTiles: View {
-    let model: SiteControlsModel
-
-    @Environment(\.siteControlsMetrics) private var metrics
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SiteControlsSectionHeader(title: "Actions") {
-                Button("Edit") { model.editActions() }
-                    .buttonStyle(SiteControlsTextButtonStyle())
-                    .accessibilityLabel("Edit Top Actions")
-                    .accessibilityIdentifier("site-controls-edit-actions")
-            }
-            SiteControlsActionRow(model: model)
-        }
-    }
-}
-
-/// One action as a tile: its symbol over its short title, with its full
-/// title and keys as help. A tile whose state is on wears Crest blue.
+/// One action as a tile: only its symbol, since the person chose it, with
+/// its full title and keys as help for a pointer that rests on it. A tile
+/// whose state is on wears Crest blue.
 struct SiteControlsActionTile: View {
     let item: SiteControlsModel.ActionItem
     let height: CGFloat
@@ -34,37 +14,31 @@ struct SiteControlsActionTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: CrestSpacing.extraSmall) {
-                Image(systemName: item.symbol)
-                    .font(.system(size: metrics.actionGlyphSize, weight: .medium))
-                    .frame(height: metrics.actionGlyphSize + 2)
-                Text(item.shortTitle)
-                    .font(metrics.tileFont)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            .padding(.horizontal, CrestSpacing.extraSmall)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .overlay(alignment: .topLeading) {
-                if let slotNumber {
-                    Text(verbatim: "\(slotNumber)")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(isSelected ? CrestBrandTheme.accentText : .secondary)
-                        .padding(.leading, 6)
-                        .padding(.top, 4)
+            Image(systemName: item.symbol)
+                .font(.system(size: metrics.actionGlyphSize, weight: .medium))
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .overlay(alignment: .topLeading) {
+                    if let slotNumber {
+                        Text(verbatim: "\(slotNumber)")
+                            .font(.system(size: 9, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(isSelected ? CrestBrandTheme.accentText : .secondary)
+                            .padding(.leading, CrestSpacing.small - 1)
+                            .padding(.top, CrestSpacing.extraSmall + 1)
+                    }
                 }
-            }
-            .contentShape(.rect)
+                .contentShape(.rect)
         }
         .buttonStyle(
             CrestChromeButtonStyle(
-                controlSize: nil, cornerRadius: CrestRadius.compact, showsRestingFill: true,
-                isSelected: item.isOn || isSelected, tint: item.isOn || isSelected ? CrestBrandTheme.accentText : nil)
+                controlSize: nil, cornerRadius: metrics.cardRadius,
+                tint: item.isOn || isSelected ? CrestBrandTheme.accentText : nil)
         )
+        .siteControlsCard()
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: CrestRadius.compact)
+                RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
                     .strokeBorder(CrestBrandTheme.accent, lineWidth: 2)
                     .allowsHitTesting(false)
             }

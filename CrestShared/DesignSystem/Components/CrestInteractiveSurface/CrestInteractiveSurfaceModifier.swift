@@ -45,8 +45,18 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
 
         content
             .background {
-                surface(in: shape)
-                    .overlay { if selectionEmphasis { shape.fill(CrestColor.hover) } }
+                if isEmphasized && !reduceTransparency {
+                    surface(in: shape)
+                        .overlay { if selectionEmphasis { shape.fill(CrestColor.hover) } }
+                        .shadow(
+                            color: shadowColor.opacity(shadowOpacity),
+                            radius: shadowRadius,
+                            y: shadowYOffset
+                        )
+                } else {
+                    surface(in: shape)
+                        .overlay { if selectionEmphasis { shape.fill(CrestColor.hover) } }
+                }
             }
             .overlay {
                 if isEmphasized || restingBorderColor != .clear {
@@ -58,11 +68,6 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
                         .allowsHitTesting(false)
                 }
             }
-            .shadow(
-                color: shadowColor.opacity(shadowOpacity),
-                radius: isEmphasized ? shadowRadius : 0,
-                y: isEmphasized ? shadowYOffset : 0
-            )
             .animation(accessibleSurfaceAnimation, value: isHovering)
             .animation(accessibleSurfaceAnimation, value: selectionEmphasis)
             // Selection shows at once, as browsers switch tabs; only a press

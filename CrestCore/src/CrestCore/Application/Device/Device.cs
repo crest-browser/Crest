@@ -130,6 +130,7 @@ internal sealed partial class Device {
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
+        siteControlExtensionOrder = new([.. records.SiteControlExtensionOrder.Distinct()]);
     }
 
     #endregion
@@ -382,6 +383,7 @@ internal sealed partial class Device {
         Downloads = [.. downloads],
         SyncsWithICloud = syncsWithICloud,
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
+        SiteControlExtensionOrder = siteControlExtensionOrder.ExtensionIds,
         SiteZoom = [.. keptSiteZoom.Choices],
         Appearance = appearance
     };

@@ -1,4 +1,4 @@
-import { spacing } from "@crest/design";
+import { radius, spacing } from "@crest/design";
 
 // #region Types
 
@@ -9,6 +9,15 @@ export interface PopoverArrow {
     readonly bottom?: string;
     readonly transform?: string;
     readonly origin: string;
+    readonly corners: PopoverCorners;
+}
+
+/** The panel's corner radii the arrow narrows; a corner left out keeps its own. */
+export interface PopoverCorners {
+    readonly topLeft?: string;
+    readonly topRight?: string;
+    readonly bottomLeft?: string;
+    readonly bottomRight?: string;
 }
 
 /** A placed popover, with an arrow when it hangs from an anchor. */
@@ -99,10 +108,11 @@ export class PopoverSide {
             : { left: position, top, side: this, along: arrowY };
     }
 
-    /** Returns where the arrow rests and where the panel grows from. */
-    public arrow(along: number, width: number): PopoverArrow {
+    /** Returns where the arrow rests, where the panel grows from and the corners it narrows. */
+    public arrow(along: number, width: number, height: number): PopoverArrow {
         const half = PopoverSide.arrowWidth / 2;
         const originEdge = this.forward ? "-10px" : "calc(100% + 10px)";
+        const corners = this.corners(along - half, (this.vertical ? width : height) - along - half);
         if (this.vertical) {
             return {
                 left: `${along - half}px`,
@@ -110,6 +120,7 @@ export class PopoverSide {
                 bottom: this.forward ? undefined : "-10.5px",
                 transform: this.rotation,
                 origin: `${along}px ${originEdge}`,
+                corners,
             };
         }
         return {
@@ -117,7 +128,25 @@ export class PopoverSide {
             top: `${along - 5.5}px`,
             transform: this.rotation,
             origin: `${originEdge} ${along}px`,
+            corners,
         };
+    }
+
+    /**
+     * Rounds the corners at either end of the arrow's edge no further than the arrow's feet, so an arrow
+     * that comes into a corner runs into the panel's side, as the Mac's popover does near a screen edge.
+     */
+    private corners(start: number, end: number): PopoverCorners {
+        const first = PopoverSide.corner(start);
+        const last = PopoverSide.corner(end);
+        if (this.vertical) {
+            return this.forward ? { topLeft: first, topRight: last } : { bottomLeft: first, bottomRight: last };
+        }
+        return this.forward ? { topLeft: first, bottomLeft: last } : { topRight: first, bottomRight: last };
+    }
+
+    private static corner(foot: number): string | undefined {
+        return foot < radius.card ? `${Math.max(foot, 0)}px` : undefined;
     }
 
     // #endregion

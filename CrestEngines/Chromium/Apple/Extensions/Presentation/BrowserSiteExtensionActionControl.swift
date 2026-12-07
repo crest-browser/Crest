@@ -5,6 +5,11 @@ struct BrowserSiteExtensionActionControl: View {
     let perform: () -> Void
     let togglePinned: () -> Void
     var presentMenu: (BrowserExtensionPopupAnchor?) -> Void = { _ in }
+    /// Moves the tile along its grid by the places given, or nil where it
+    /// keeps its place.
+    var move: ((_ offset: Int) -> Void)?
+
+    @Environment(\.siteControlsMetrics) private var metrics
 
     /// Whether the action can run now, as the pinned tile decides: the page
     /// allows it and the extension has finished loading.
@@ -14,9 +19,8 @@ struct BrowserSiteExtensionActionControl: View {
         Button(action: perform) {
             BrowserSiteExtensionActionLabel(action: action)
         }
-        .buttonStyle(
-            CrestChromeButtonStyle(controlSize: nil, cornerRadius: CrestRadius.compact, showsRestingFill: true)
-        )
+        .buttonStyle(CrestChromeButtonStyle(controlSize: nil, cornerRadius: metrics.cardRadius))
+        .siteControlsCard()
         // Only running the action waits on the page and on the extension
         // loading: an extension it can't run there still opens its menu and
         // can be pinned.
@@ -39,6 +43,8 @@ struct BrowserSiteExtensionActionControl: View {
             named: action.isPinned ? "Unpin Extension" : "Pin Extension",
             togglePinned
         )
+        .accessibilityAction(named: "Move Left") { move?(-1) }
+        .accessibilityAction(named: "Move Right") { move?(1) }
         .help(action.displayName)
     }
 }

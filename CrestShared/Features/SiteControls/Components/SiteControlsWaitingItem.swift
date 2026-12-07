@@ -119,13 +119,9 @@ struct SiteControlsWaitingItem: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: CrestSpacing.small + 1) {
-                Image(systemName: content.symbol)
-                    .font(.system(size: metrics.glyphSize, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: metrics.glyphSize + 4)
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: CrestSpacing.small - 2) {
+            HStack(spacing: CrestSpacing.small + 2) {
+                SiteControlsSymbolCircle(symbol: content.symbol, isOn: true)
                 VStack(alignment: .leading, spacing: 1) {
                     content.title
                         .font(metrics.rowFont.weight(.semibold))
@@ -153,15 +149,14 @@ struct SiteControlsWaitingItem: View {
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
                 #endif
-                .padding(.leading, metrics.glyphSize + 4 + CrestSpacing.small + 1)
+                .padding(.leading, metrics.toggleSymbolSize + CrestSpacing.small + 2)
                 .accessibilityIdentifier("site-permission-remember")
             }
         }
-        .padding(.vertical, 7)
-        .padding(.leading, 10)
-        .padding(.trailing, CrestSpacing.small)
+        .padding(.vertical, CrestSpacing.small + 2)
+        .padding(.horizontal, metrics.cardPadding - CrestSpacing.extraSmall)
         .frame(minHeight: metrics.waitingHeight)
-        .background(CrestColor.chromeSurface, in: .rect(cornerRadius: CrestRadius.control))
+        .siteControlsCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(content.identifier)
     }

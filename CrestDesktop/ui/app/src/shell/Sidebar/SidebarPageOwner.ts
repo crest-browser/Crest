@@ -1,0 +1,62 @@
+import type { FolderState, SpaceState, TabState } from "@crest/contracts";
+
+import type { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
+import type { SidebarInput } from "./SidebarInput.svelte";
+import type { SidebarMenus } from "./SidebarMenus";
+import type { SidebarModel } from "./SidebarModel.svelte";
+import type { SidebarPageView } from "./SidebarPageView";
+import type { WindowSidebar } from "./WindowSidebar.svelte";
+
+/**
+ * What one Space's page of the sidebar reads and acts through, as the Mac's
+ * `BrowserSidebarContext` is for `BrowserSidebarSpacePage`: the window's
+ * sidebar (`SidebarModel`), or a card of the Space manager
+ * (`SpaceBoardCardSidebar`), which draws the same page for its own Space.
+ */
+export interface SidebarPageOwner {
+    /** The sidebar's elements, renames, selection and modifiers the page's rows read. */
+    readonly owner: WindowSidebar;
+    /** The menus the page's rows open. */
+    readonly menus: SidebarMenus;
+    /** The presses, lift and row motion of the page's rows. */
+    readonly input: SidebarInput;
+    /** The utility lists an open one of which takes the page, or null where none opens. */
+    readonly utilities: UtilityPresentation | null;
+    /** Whether the page offers a new tab, which a card of the Space manager leaves out (Mac `opensNewTabs`). */
+    readonly opensNewTabs: boolean;
+    /** Whether the page shows the pinned extensions, which act on the page the window shows. */
+    readonly showsExtensions: boolean;
+    /** Whether the page names its saved tabs under a caption, as the practice does, instead of the Space's header. */
+    readonly captionsSavedTabs: boolean;
+    readonly newTabLabel: string;
+    readonly savedCaption: string;
+    readonly privateSpaceLabel: string;
+    readonly spaceActionsLabel: string;
+    readonly extensionPageKey: string;
+
+    /** The page of `space`, the live one or one passing in a slide. */
+    pageView(space: SpaceState, isLive: boolean): SidebarPageView;
+    /** The sidebar a tab row's trailing controls act through, where the page offers them. */
+    rowSidebar(view: SidebarPageView): SidebarModel | undefined;
+    openNewTab(): void;
+    folderHasTabsToClose(view: SidebarPageView, folder: FolderState): boolean;
+    pressFolder(folderId: string, renaming: boolean, event: PointerEvent & { currentTarget: HTMLElement }): void;
+    toggleFolder(folder: FolderState, event: MouseEvent | KeyboardEvent): void;
+    closeFolderTabs(view: SidebarPageView, folder: FolderState): void;
+    folderContextMenu(folderId: string, event: MouseEvent): void;
+    residesWithoutPage(tabId: string): boolean;
+    activatesRow(event: MouseEvent | KeyboardEvent): boolean;
+    pressTab(tabId: string, renaming: boolean, event: PointerEvent & { currentTarget: HTMLElement }): void;
+    activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void;
+    tabContextMenu(tabId: string, event: MouseEvent): void;
+    tabLoading(pageId: string | null): boolean;
+    pinnedDescription(loaded: boolean, pageId: string | null): string;
+    pressPinnedKey(event: KeyboardEvent): void;
+    returnToSavedLocation(tabId: string, event: MouseEvent): boolean;
+    pinnedAuxClick(tab: TabState, event: MouseEvent): void;
+    tileTitle(tab: TabState): string | undefined;
+    toggleSavedTabs(space: SpaceState): void;
+    spaceActions(anchor: HTMLElement): void;
+    backgroundContextMenu(event: MouseEvent): void;
+    doubleClickBackground(event: MouseEvent): void;
+}

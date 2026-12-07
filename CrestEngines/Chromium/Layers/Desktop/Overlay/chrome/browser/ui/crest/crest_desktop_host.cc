@@ -2028,6 +2028,10 @@ CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   return core_->Query(app_, query);
 }
 
+std::string DesktopHost::DownloadFile(const std::string& download) {
+  return app_ ? core_->DownloadFile(app_, download) : std::string();
+}
+
 void DesktopHost::ConfigurePageSpelling(bool enabled) {
   if (!page_spelling_) page_spelling_ = std::make_unique<PageSpelling>(enabled);
 }

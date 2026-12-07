@@ -132,9 +132,9 @@ extension MobileBrowserRootContent {
     }
 
     func listSheetContent(_ request: MobileBrowserSidebarSpaceSheet) -> some View {
-        MobileBrowserSpaceListSheet(
+        MobileLibrarySheet(
             request: request, browser: browser, pages: pages, spaceAccess: spaceAccess, selectTab: selectTab,
-            openURL: openURL)
+            openURL: openURL, openSettings: model.openSettings)
     }
 
     /// Puts the shown Space's `surface` up as a sheet, unless the Space is

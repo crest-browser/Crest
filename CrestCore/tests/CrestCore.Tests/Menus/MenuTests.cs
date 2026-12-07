@@ -182,7 +182,7 @@ public sealed partial class BrowserContractsTests {
         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
         .. UtilitySurface.All.Select(surface => ($"{surface.Name} filters", (Func<MenuFixture, Query<MenuAnswer>>)(fixture =>
             new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, surface, surface.Filters[^1])))),
-        ("common lists", fixture => new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History))
+        ("library", fixture => new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space))
     ];
 
     #endregion
@@ -296,7 +296,7 @@ public sealed partial class BrowserContractsTests {
             new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
             new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
             new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History, UtilityFilter.Everything),
-            new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.Archive)
+            new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space)
         ];
         // A command's row runs as the command does, by the command's own rules, so
         // only the menus' own rows are the Space's to refuse.
@@ -346,22 +346,6 @@ public sealed partial class BrowserContractsTests {
             new DownloadDestinationChoice(privateWorkspace, privateSpace, fixture.Finished, DownloadDestination.Open)
         ];
         foreach (var choice in forbidden) Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, context)));
-    }
-
-    /// Choosing a list from a Space's Common Lists menu asks the window to make
-    /// it the list that Space's button opens, naming the Space, since each
-    /// Space keeps its own and the window may show another by the time it acts.
-    [Fact]
-    public void ChoosingACommonListNamesTheSpaceItWasChosenFor() {
-        using var fixture = MenuFixture.Build();
-        foreach (var spaceId in new[] { fixture.Space, fixture.OtherSpace }) {
-            var history = Choosable(fixture.Answer(new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, spaceId,
-                UtilitySurface.Archive)).Rows).Single(row => row.Choice is UtilitySurfaceMenuChoice { Surface: var surface }
-                && surface == UtilitySurface.History);
-            var requested = Assert.IsType<PlatformActionRequested>(Assert.Single(fixture.Choose(history.Choice)));
-            Assert.Equal(new ChooseUtilitySurface(spaceId, UtilitySurface.History), requested.Action);
-            Assert.Equal(fixture.Window, requested.WindowId);
-        }
     }
 
     /// Choosing a dimmed row of a selection's menu says why the core refuses

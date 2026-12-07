@@ -11,14 +11,16 @@ struct BrowserSidebarBackgroundInteractionView: View {
     let createSubSpace: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
     var body: some View {
-        // Dragging the empty sidebar moves the window. Its double-click opens a
-        // new tab (`BrowserSidebarEmptySpaceNewTabGesture`) rather than acting
-        // as the title bar, as it has since Crest offered it.
+        // Dragging the empty sidebar moves the window, where the shell lets
+        // it. Its double-click opens a new tab
+        // (`BrowserSidebarEmptySpaceNewTabGesture`) rather than acting as the
+        // title bar, as it has since Crest offered it.
         Color.clear
             .contentShape(.rect)
-            .gesture(WindowDragGesture())
+            .gesture(WindowDragGesture(), isEnabled: capabilities.movesWindowFromEmptySpace)
             .allowsWindowActivationEvents()
             .contextMenu {
                 ForEach(
@@ -38,6 +40,8 @@ struct BrowserSidebarBackgroundInteractionView: View {
                 .crestMenuActionLabelStyle()
             }
             .accessibilityLabel("Sidebar background")
-            .accessibilityHint("Drag to move the window or open Space actions")
+            .accessibilityHint(
+                capabilities.movesWindowFromEmptySpace
+                    ? "Drag to move the window or open Space actions" : "Open Space actions")
     }
 }
