@@ -26,6 +26,8 @@ import {
     type SetupFlowState,
     type ShortcutsChanged,
     type SiteContentBlocking,
+    type SiteControlExtensionOrder,
+    SiteControlExtensionOrderStatics,
     type SitePermissionRecordState,
     type SpaceDeletionState,
     type SpaceDownloadPreferences,
@@ -104,6 +106,8 @@ export class CoreState {
     public links: LinkPreferences | null = null;
     /** How Crest looks on this device, as the core last published it, or null before it has. */
     public appearance: DeviceAppearance | null = null;
+    /** The order the person keeps extensions in among Site Controls' tiles on this device. */
+    public siteControlExtensionOrder: SiteControlExtensionOrder = SiteControlExtensionOrderStatics.empty;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
     public sitePermissionRevision = 0;
     /** The extensions each profile's engine lists, by profile, as the core last published them. */
