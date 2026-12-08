@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "palette-pick-opens-after-window-changes",
+    "development": "space-manager-responds-again",
     "nightly": "locked-space-link-notice"
   }
 }
