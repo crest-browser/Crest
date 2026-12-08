@@ -150,7 +150,7 @@ constexpr NSStringDrawingOptions kCaptionDrawingOptions =
 }
 
 - (void)setText:(NSString*)text {
-  _text = [text copy];
+  _text = [text copy] ?: @"";
   self.accessibilityValue = _text;
 }
 

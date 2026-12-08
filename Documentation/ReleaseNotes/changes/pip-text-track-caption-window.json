@@ -3,7 +3,7 @@
     {
       "id": "pip-text-track-caption-window",
       "category": "fixed",
-      "message": "Subtitles in Picture in Picture in Chromium Spaces now follow your caption style's window colour, opacity and rounded corners, and a translucent subtitle background keeps the opacity you chose instead of looking darker.",
+      "message": "Subtitles in Picture in Picture in Chromium Spaces now follow your caption style's window colour, opacity and rounded corners, and a translucent subtitle background keeps the opacity you chose instead of looking darker. Thanks to HC (@hcbille).",
       "platforms": ["mac"]
     }
   ]
