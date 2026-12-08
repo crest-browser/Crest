@@ -422,6 +422,9 @@ button {
     inset: 0;
     display: grid;
     padding: var(--page-seam) var(--window-inset) var(--window-inset);
+    /* An invisible prepared Space can overlap the live card. Keep its wrapper
+       out of the native drag region, even before it has a page card. */
+    -webkit-app-region: initial;
 }
 
 .browser-window:not(.with-title-bar) .space-content-page {
