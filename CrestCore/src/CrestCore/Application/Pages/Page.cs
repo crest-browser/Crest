@@ -51,9 +51,14 @@ internal sealed class Page {
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
-    /// Whether the next document the page starts loading gives its tab the address, while that tab still shows the
-    /// Start Page that keeps this page behind it: a palette pick on that Start Page loads here.
-    internal bool GivesStartPageItsAddress { get; set; }
+    /// The address a palette pick on the Start Page that keeps this page behind it loads here. The tab, while it still
+    /// shows that Start Page, takes the address once the page starts loading it, and no other: a document the page
+    /// starts loading on its own leaves the Start Page up. A load that fails, or a load of another address, ends the
+    /// wait.
+    internal string? StartPageAddress { get; set; }
+
+    /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.
+    internal bool IsStartPageAddress(string url) => StartPageAddress is { } picked && Canonical(picked).IsSamePage(Canonical(url));
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
@@ -431,6 +436,7 @@ internal sealed class Page {
     /// The page is asked to load `url`, and shows it heading there at once.
     /// A load the person asks for starts crash recovery over.
     public void Load(string url) {
+        if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
         failure = null;
         httpFallback = null;
         crashes = 0;
@@ -514,6 +520,10 @@ internal sealed class Page {
         Icon = icon;
         return TabId is not null && isRecorded;
     }
+
+    /// `url` spelled as its absolute address, so a host spelled without a path names the same page as with one.
+    private static WebAddress Canonical(string url) =>
+        new(Uri.TryCreate(url, UriKind.Absolute, out var address) ? address.AbsoluteUri : url);
 
     #endregion
 

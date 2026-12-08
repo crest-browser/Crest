@@ -348,6 +348,41 @@ public sealed partial class BrowserContractsTests {
         Assert.Single(binding.Commands, command => command is LoadPage);
     }
 
+    /// The Start Page gives its tab only the address its pick loads. A document the page starts on its own leaves the
+    /// Start Page up, a failed pick ends the wait, and a second pick's address replaces the first's.
+    [Fact]
+    public void StartPageTakesOnlyTheAddressItsPickStartsLoading() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var start = Guid.NewGuid();
+        device.Send(new ShowStartPage(device.Workspace, window, space, start, OutsideSplits: true));
+        var blank = device.ShowPage(window, space, start, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, start, null, PaletteSurface.Embedded);
+        TabState Tab() => device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start);
+        void Pick(string text) =>
+            device.Send(Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, text)))[0].Primary.Move).Commit);
+
+        Pick("first.example");
+        device.Report(new NavigationStarted(blank, "https://elsewhere.example/", SameDocument: false));
+        Assert.True(Tab().IsStartPage);
+
+        device.Report(new NavigationFailed(blank, new PageFailure(NavigationError.CannotFindServer, "https://first.example/",
+            ReplacedDocument: false, "net", -105)));
+        device.Report(new NavigationStarted(blank, "https://first.example/", SameDocument: false));
+        Assert.True(Tab().IsStartPage);
+
+        Pick("second.example");
+        Pick("third.example");
+        device.Report(new NavigationStarted(blank, "https://second.example/", SameDocument: false));
+        Assert.True(Tab().IsStartPage);
+        device.Report(new NavigationStarted(blank, "https://third.example/", SameDocument: false));
+        Assert.Equal("https://third.example/", Tab().Url);
+    }
+
     /// A new tab in a second window opens a Start Page of its own rather than the one another window shows, so what is
     /// typed in its field opens there instead of being refused, and the other window keeps its Start Page and page.
     [Fact]

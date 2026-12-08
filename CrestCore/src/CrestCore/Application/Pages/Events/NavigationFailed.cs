@@ -10,6 +10,8 @@ public sealed record NavigationFailed(Guid PageId, PageFailure Failure) : PageEv
     #region Actions - Pages
 
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
+        // A Start Page waiting for its pick to start loading keeps showing.
+        page.StartPageAddress = null;
         if (page.PublishesSiteControlDocument && Failure.ReplacedDocument)
             pages.Update(page, turn.Changes, () => page.NoteSiteControlFailure(Failure));
         if (page.TakeHttpFallback(Failure) is { } http && page.Phase.HoldsEnginePage) {

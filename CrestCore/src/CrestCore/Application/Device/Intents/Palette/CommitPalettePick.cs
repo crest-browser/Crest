@@ -101,7 +101,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
                 OpenInNewTab(target, context, shows: true);
                 return;
             }
-            shown.GivesStartPageItsAddress = true;
+            shown.StartPageAddress = target.Address;
             LoadInPage(shown, target, context);
             return;
         }
