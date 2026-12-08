@@ -6,6 +6,44 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
+            <title>0.12.51</title>
+            <pubDate>Tue, 08 Dec 2026 20:47:43 +0000</pubDate>
+            <link>https://crestbrowser.com/</link>
+            <sparkle:channel>nightly</sparkle:channel>
+            <sparkle:version>1902</sparkle:version>
+            <sparkle:shortVersionString>0.12.51</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[## Highlights
+
+### Improved
+
+- Heavy web apps stay more responsive during rapid DOM updates and programmatic input focus changes.
+
+### Fixed
+
+- An open palette's Recent Tabs now update when a tab is closed, opened or renamed in another window or on another device, instead of offering to switch to a tab that's gone.
+- Quitting while a download is running asks only once: Quit cancels the download and quits, Keep Browsing leaves your pages as they were, and Crest quits on its own if the download finishes while it asks. A second question no longer appears, and answering it can no longer leave Crest with blank pages that won’t quit.
+- Windows that extensions open show their page, leave your tabs where they are, and close completely when the extension closes them.
+- The sidebar button, back, forward and reload line up with the window's close, minimize and zoom buttons, in a floating sidebar too, and so do the Space manager's title and buttons. With the sidebar on the right, the sidebar button no longer covers the close button.
+- The floating sidebar moves as one card. No pale or dark panel shows where it is about to slide in or has just slid away, the window's close, minimize and zoom buttons stay on it as it comes out, goes away, docks and lifts off, docking no longer shows the page through the sidebar, and its corners follow the window's.
+- A new tab in a second window opens a Start Page of its own, so what you type there opens in that window and the other window keeps its Start Page.
+- An address or search picked in the command palette after its window moved to another tab or page opens in a new tab of that window, instead of not opening.
+- The Space manager responds again on Mac: closing tabs, a Space’s settings, deleting a Space, the new Space card, scrolling and dragging cards all work, instead of clicks doing nothing and drags moving the window. Thanks to Nathan (@nathancars24).
+- With the address bar on top, the window's close, minimize and zoom buttons line up with the bars along the top of a split's cards.
+- In a right-to-left language, a hidden sidebar slides fully out of the window instead of staying over the page.
+- In a right-to-left language, the window's close, minimize and zoom buttons stay on a floating sidebar after the window changes size.
+
+---
+
+Nightly builds contain the newest changes and may be less reliable than stable releases.
+
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.12.51/) · [View all changes](https://github.com/crest-browser/Crest/compare/891aaaeedd140a0a5aab64786b1304d9fa89c9fb...4a991518347a4272c6d3f851f008330e543f1e79) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.12.51-2026-12-08-1902-r902.1/Installer-Crest-0.12.51-nightly-2026-12-08-4a99151.dmg)
+
+[Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
+]]></description>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.12.51-2026-12-08-1902-r902.1/Installer-Crest-0.12.51-nightly-2026-12-08-4a99151.dmg" length="426189806" type="application/octet-stream" sparkle:edSignature="8UWjMPDKZspVtBQdu1BBHev/Fxh7G+FHK8HyHqg9fatTK6QR9BrhvD7Q06fmhtE79HdTF+YzIaqPRwvO1IHwAA=="/>
+        </item>
+        <item>
             <title>0.12.40</title>
             <pubDate>Mon, 07 Dec 2026 22:17:34 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
@@ -456,6 +494,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: eIUuzEleHmkevrYge+cpYj7LbjvDLW8qaJYMb3A1v31UED7D3su8d16EetlKMV6zprvV5gcG5MVWanwBfCzgBw==
-length: 48073
+edSignature: J36bPbTw8yuREYeELq2s+vy6aD71294Lc1YqeXkdZgyoXlIMMKIZiYvI5g59xk/hUuxj7371NFn5tNjsXB2bAQ==
+length: 51854
 -->

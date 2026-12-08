@@ -3,6 +3,6 @@
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
     "development": "right-to-left-window-buttons-on-sidebar",
-    "nightly": "locked-space-link-notice"
+    "nightly": "right-to-left-window-buttons-on-sidebar"
   }
 }
