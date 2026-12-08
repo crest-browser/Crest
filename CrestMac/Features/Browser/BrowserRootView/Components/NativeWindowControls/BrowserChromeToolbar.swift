@@ -20,8 +20,8 @@ final class BrowserChromeToolbar: NSToolbar {
     /// The window whose title bar the toolbar measures.
     weak var chromeWindow: NSWindow?
     /// How far below AppKit's own place Crest has lowered the window's
-    /// buttons, as a floating sidebar carries them, so whatever follows
-    /// AppKit's centre line can still find it.
+    /// buttons, as a floating sidebar carries them or over a split's cards,
+    /// so whatever follows AppKit's centre line can still find it.
     var windowControlsDrop: CGFloat = 0
 
     override var isVisible: Bool {
