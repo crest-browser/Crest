@@ -95,8 +95,9 @@ export class SpaceCardModel {
     private readonly presentation: { readonly current: PagePresentation | null };
     private focusRequest: number;
 
-    /** The active Space id, memoized so unrelated Space updates do not recreate the palette. */
+    /** The card's Space and tab IDs stay stable when the window's column entries are rebuilt. */
     private readonly spaceId = $derived.by(() => this.source.space.id);
+    private readonly tabId = $derived.by(() => this.source.tabId);
 
     /** The tab currently shown by this card, if still present in its Space. */
     public readonly tab = $derived.by(() =>
@@ -173,7 +174,7 @@ export class SpaceCardModel {
 
     /** The focus request counter scoped to this card's tab. */
     private readonly focusCount = $derived.by(() => {
-        if (this.source.host.startPageFocus.tabId === this.source.tabId) {
+        if (this.source.host.startPageFocus.tabId === this.tabId) {
             this.focusRequest = this.source.host.startPageFocus.count;
         }
         return this.focusRequest;
@@ -184,7 +185,7 @@ export class SpaceCardModel {
         if (!this.showsStartPage) return null;
         const standIn = this.source.passive && this.tab?.surface === TabSurface.webPage;
         const spaceId = this.spaceId;
-        const tabId = this.source.tabId;
+        const tabId = this.tabId;
         const commands = this.source.host.commands;
         void this.focusCount;
         return untrack(() => commands.palette.forCard(spaceId, tabId, standIn));
