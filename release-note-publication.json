@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "window-buttons-on-split-card-bars",
+    "development": "right-to-left-window-buttons-on-sidebar",
     "nightly": "locked-space-link-notice"
   }
 }
