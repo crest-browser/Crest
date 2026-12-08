@@ -6,14 +6,14 @@
     <description>Crest for Windows updates</description>
     <language>en</language>
     <item>
-      <title>0.12.44</title>
-      <pubDate>Tue, 08 Dec 2026 03:13:17 GMT</pubDate>
-      <sparkle:version>1894</sparkle:version>
-      <sparkle:shortVersionString>0.12.44</sparkle:shortVersionString>
+      <title>0.12.47</title>
+      <pubDate>Tue, 08 Dec 2026 15:06:36 GMT</pubDate>
+      <sparkle:version>1897</sparkle:version>
+      <sparkle:shortVersionString>0.12.47</sparkle:shortVersionString>
       <sparkle:channel>development</sparkle:channel>
       <sparkle:minimumSystemVersion>10.0.19041</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.12.44-2026-12-08-1894-r894.1</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.12.44-2026-12-08-1894-r894.1/Installer-Crest-0.12.44-development-2026-12-08-7dd79a0-windows-x64.exe" length="155397479" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="InAXqtw+e79Nyw53c4AhLbcTdTn2oAT512dAiSsO6LHJutPmM/jQv1qah+oqvxc8mCoKsWfvKEWstEyAYvkoBQ==" />
+      <sparkle:releaseNotesLink>https://github.com/crest-browser/Crest/releases/tag/windows-development-0.12.47-2026-12-08-1897-r897.1</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/crest-browser/Crest/releases/download/windows-development-0.12.47-2026-12-08-1897-r897.1/Installer-Crest-0.12.47-development-2026-12-08-5ab0639-windows-x64.exe" length="155397083" type="application/octet-stream" sparkle:os="windows" sparkle:edSignature="OiVsyromDjvzLlp5i+nNpTgdjmOyYeE77JTlRgH2VdyGTfel/2yLPAGPNYHyDUMjJ6LUeH67Kkf7EEcdPjo+Bw==" />
     </item>
   </channel>
 </rss>
