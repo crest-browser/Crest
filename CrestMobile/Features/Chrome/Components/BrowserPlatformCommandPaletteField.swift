@@ -164,6 +164,9 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }.margins(.all, 0).makeContentView()
         private var renderedSuffix = ""
         private var renderedFont: UIFont?
+        /// The presses the window held for a new palette as they began,
+        /// whose other phases never reach the text system either.
+        private var heldPresses: Set<UIPress> = []
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -238,16 +241,36 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         }
 
         /// A held modifier key shows where Return opens the selected row.
+        /// Keys pressed as a new palette replaces this one belong to the new
+        /// palette, which the window holds them for.
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = BrowserCommandPaletteTypeahead.take(presses, in: window)
+            heldPresses.formUnion(held)
+            let presses = presses.subtracting(held)
             model?.updateHeldModifiers(EventModifiers(event?.modifierFlags ?? []))
-            super.pressesBegan(presses, with: event)
+            if !presses.isEmpty { super.pressesBegan(presses, with: event) }
+        }
+
+        override func pressesChanged(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let presses = presses.subtracting(heldPresses)
+            if !presses.isEmpty { super.pressesChanged(presses, with: event) }
         }
 
         override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = presses.intersection(heldPresses)
+            heldPresses.subtract(held)
+            let presses = presses.subtracting(held)
             model?.updateHeldModifiers(
                 EventModifiers(event?.modifierFlags ?? []).subtracting(
                     EventModifiers(presses.compactMap(\.key?.modifierFlags).reduce([]) { $0.union($1) })))
-            super.pressesEnded(presses, with: event)
+            if !presses.isEmpty { super.pressesEnded(presses, with: event) }
+        }
+
+        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            let held = presses.intersection(heldPresses)
+            heldPresses.subtract(held)
+            let presses = presses.subtracting(held)
+            if !presses.isEmpty { super.pressesCancelled(presses, with: event) }
         }
 
         override func layoutSubviews() {

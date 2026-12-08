@@ -11,6 +11,9 @@ import UIKit
 /// anything typed since, then Return when one was pressed. What is held for
 /// a palette that never takes the keyboard goes nowhere, as it would have.
 ///
+/// Keys the system still sends to a field that is giving up the keyboard, as
+/// one that had it when the new palette was asked for, are held too.
+///
 /// Crest's own shortcuts still run as they are pressed: the hidden view sits
 /// in the window's responder chain, and keys pressed with Command or Control
 /// pass on.
@@ -54,7 +57,7 @@ final class BrowserCommandPaletteTypeahead {
         override var canBecomeFirstResponder: Bool { true }
 
         override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            let took = presses.filter { press in press.key.map { typeahead?.take($0) == true } ?? false }
+            let took = typeahead?.take(presses) ?? []
             taken.formUnion(took)
             let passed = presses.subtracting(took)
             if !passed.isEmpty { super.pressesBegan(passed, with: event) }
@@ -137,6 +140,14 @@ final class BrowserCommandPaletteTypeahead {
         return typed
     }
 
+    /// Takes the keys among `presses` that reach a field in `window` while the
+    /// window holds keys, as reach one giving up the keyboard to the hidden
+    /// view, and answers those it took.
+    static func take(_ presses: Set<UIPress>, in window: UIWindow?) -> Set<UIPress> {
+        guard let window, let typeahead = holding, typeahead.catcher.window === window else { return [] }
+        return typeahead.take(presses)
+    }
+
     /// Stops holding keys. What was held goes nowhere.
     static func release() {
         guard let typeahead = holding else { return }
@@ -157,6 +168,11 @@ final class BrowserCommandPaletteTypeahead {
     }
 
     // MARK: - Actions - Keys
+
+    /// Takes the keys among `presses` this window holds, and answers them.
+    private func take(_ presses: Set<UIPress>) -> Set<UIPress> {
+        presses.filter { press in press.key.map(take) ?? false }
+    }
 
     /// Takes a key pressed while the palette is on its way: text, Delete and
     /// Return, and anything after Return. Keys pressed with Command or
