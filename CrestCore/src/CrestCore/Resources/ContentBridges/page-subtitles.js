@@ -96,7 +96,14 @@
   };
 
   const attach = element => {
-    if (video === element) return;
+    // On WebKit the presentation mode changes before the player opens, and
+    // the app drops lines that arrive while no player is open, so when the
+    // video then enters Picture in Picture, post its current line again.
+    if (video === element) {
+      posted = "";
+      post(read());
+      return;
+    }
     detach();
     video = element;
     // The site may draw its container only once subtitles are on, so watch

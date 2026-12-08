@@ -104,9 +104,11 @@ video enters Picture in Picture. It ties the container to that video through
 the player around it, so another player's or an unrelated video's subtitles
 are never read, and watches that player for changes. It posts the lines, at
 most 500 characters, only when they change, and posts none when the video
-leaves Picture in Picture or the page hides. The player mirrors the page:
-subtitles show only while the site shows them, so turning them off in the page
-clears them from the player.
+leaves Picture in Picture or the page hides. On WebKit the presentation mode
+can change before the player opens, so when the same video then enters Picture
+in Picture the bridge posts its current lines again, even unchanged. The
+player mirrors the page: subtitles show only while the site shows them, so
+turning them off in the page clears them from the player.
 
 The lines go from the bridge to the page and on to the presenter, never
 through the core. The presenter shows only the lines of the page whose video
