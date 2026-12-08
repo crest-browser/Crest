@@ -12,7 +12,7 @@ import {
     type SidebarOutline,
     type SidebarRowKind,
     type SpaceState,
-    TabPlacement,
+    type TabPlacement,
     ToastNotice,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -380,7 +380,14 @@ export class SidebarLift {
                 return;
             }
             try {
-                if (now.pointer.x !== x || now.pointer.y !== y) this.aimAt(x, y);
+                if (now.pointer.x !== x || now.pointer.y !== y) {
+                    const gap = now.aim?.gap;
+                    const releasesInShownGap =
+                        gap?.folderId &&
+                        gap.folderId === this.pressScope?.source.folderId &&
+                        SidebarLiftGeometry.showsGapAt(this.pageFor(gap), gap, x, y);
+                    if (!releasesInShownGap) this.aimAt(x, y);
+                }
                 if (!this.current?.aim) {
                     cancel();
                     return;
@@ -807,11 +814,7 @@ export class SidebarLift {
         const page = gap ? this.pageFor(gap) : this.shownPage;
         const room = new Map<HTMLElement, number>();
         if (next && gap && !next.refusal && page) {
-            const list = [...page.querySelectorAll<HTMLElement>("[data-list-section]")].find(
-                (element) =>
-                    TabPlacement.named(element.dataset.listSection) === gap.section &&
-                    (element.dataset.listFolder || null) === gap.folderId,
-            );
+            const list = SidebarLiftGeometry.listForGap(page, gap);
             if (list && !gap.section.isGrid) {
                 const rows = SidebarLiftGeometry.rowsOf(list);
                 const anchor = rows.find((row) => row.dataset.row === gap.beforeRowId);
