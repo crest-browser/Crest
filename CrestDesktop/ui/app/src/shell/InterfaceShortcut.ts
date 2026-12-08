@@ -34,6 +34,22 @@ export class InterfaceShortcut {
         commands.showAppMenu(),
     );
 
+    public static readonly revealTitleBar = new InterfaceShortcut(
+        "revealTitleBar",
+        new ShortcutKeys({ key: ShortcutSpecialKey.f8.name, isSpecialKey: true, modifiers: 0 }),
+        true,
+        (commands) => {
+            void commands.context.chrome.titleBar?.revealFromKeyboard();
+        },
+    );
+
+    public static readonly dismissTitleBar = new InterfaceShortcut(
+        "dismissTitleBar",
+        new ShortcutKeys({ key: SpecialKey.escape.key.name, isSpecialKey: true, modifiers: 0 }),
+        true,
+        (commands) => commands.context.chrome.titleBar?.dismiss(true),
+    );
+
     public static readonly focusNextRegion = new InterfaceShortcut(
         "focusNextRegion",
         new ShortcutKeys({ key: ShortcutSpecialKey.f6.name, isSpecialKey: true, modifiers: 0 }),
@@ -49,6 +65,8 @@ export class InterfaceShortcut {
     );
 
     public static readonly all: readonly InterfaceShortcut[] = [
+        InterfaceShortcut.revealTitleBar,
+        InterfaceShortcut.dismissTitleBar,
         InterfaceShortcut.openSettings,
         InterfaceShortcut.closePeek,
         InterfaceShortcut.showAppMenu,

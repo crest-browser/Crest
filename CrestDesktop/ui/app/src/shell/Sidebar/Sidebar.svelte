@@ -99,7 +99,11 @@
     }: SidebarProps = $props();
 
     const outlineId = $props.id();
-    const windowDrag = new SidebarWindowDrag(() => (movesWindow ? session.shell : null));
+    const windowDrag = new SidebarWindowDrag({
+        get shell() {
+            return movesWindow ? session.shell : null;
+        },
+    });
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),

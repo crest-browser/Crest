@@ -166,7 +166,8 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
     if (message == WM_ENTERSIZEMOVE) SetFrameInput(in_move_size_loop_, true);
     if (message == WM_EXITSIZEMOVE) SetFrameInput(in_move_size_loop_, false);
     if (message == WM_NCMOUSEMOVE) SetCaptionHover(w_param, l_param);
-    if (message == WM_NCMOUSELEAVE || message == WM_MOUSEMOVE)
+    if ((message == WM_NCMOUSELEAVE || message == WM_MOUSEMOVE) &&
+        (track_caption_pointer_ || caption_hovered()))
       RefreshCaptionHover(message == WM_NCMOUSELEAVE);
 
     if ((message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK) &&
@@ -227,6 +228,11 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
 
   void SetFrameInputObserver(base::RepeatingClosure observer) { frame_input_changed_ = std::move(observer); }
   bool in_move_size_loop() const { return in_move_size_loop_; }
+  void SetTrackCaptionPointer(bool enabled) {
+    if (track_caption_pointer_ == enabled) return;
+    track_caption_pointer_ = enabled;
+    if (!enabled) SetCaptionHover(caption_hit_);
+  }
   bool caption_hovered() const { return caption_hit_ != HTNOWHERE; }
   bool maximize_hovered() const { return caption_hit_ == HTMAXBUTTON; }
   std::optional<double> caption_pointer_fraction_y() const { return caption_pointer_fraction_y_; }
@@ -380,9 +386,9 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
 
   // Snap Layouts take the maximize hover out of the WebUI's mouse input.
   void SetCaptionHover(WPARAM hit, LPARAM position = 0) {
-    if (hit != HTCAPTION && hit != HTMAXBUTTON) hit = HTNOWHERE;
+    if (hit != HTMAXBUTTON && (hit != HTCAPTION || !track_caption_pointer_)) hit = HTNOWHERE;
     std::optional<double> fraction_y;
-    if (hit != HTNOWHERE) {
+    if (track_caption_pointer_ && hit != HTNOWHERE) {
       POINT point = {static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
       RECT client;
       if (::ScreenToClient(GetHWND(), &point) && ::GetClientRect(GetHWND(), &client) && client.bottom > 0)
@@ -407,6 +413,7 @@ class DesktopTreeHost : public views::DesktopWindowTreeHostWin {
   base::RepeatingClosure frame_input_changed_;
   bool in_move_size_loop_ = false;
   WPARAM caption_hit_ = HTNOWHERE;
+  bool track_caption_pointer_ = false;
   std::optional<double> caption_pointer_fraction_y_;
   bool taskbar_ready_ = false;
   bool maximize_pressed_ = false;
@@ -840,6 +847,13 @@ void DesktopFrame::SaveBrowserPlacement() {
                       .Set("width", bounds.width())
                       .Set("height", bounds.height())
                       .Set("maximized", maximized));
+#endif
+}
+
+void DesktopFrame::SetTrackCaptionPointer(bool enabled) {
+#if BUILDFLAG(IS_WIN)
+  auto* native = static_cast<DesktopTreeHost*>(widget_->GetNativeWindow()->GetHost());
+  native->SetTrackCaptionPointer(enabled);
 #endif
 }
 

@@ -3,7 +3,7 @@
     {
       "id": "windows-auto-hide-title-bar",
       "category": "new",
-      "message": "Automatically hide the title bar and reveal it over the page from the top edge, with your choice of window border. Thanks to Lucas (@saurL).",
+      "message": "Automatically hide the title bar and reveal it over the page from the top edge, with your choice of window border. Press F8 to reach its window buttons with the keyboard. Thanks to Lucas (@saurL).",
       "platforms": ["windows"]
     }
   ]

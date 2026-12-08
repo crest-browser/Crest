@@ -1,11 +1,25 @@
+import { tick } from "svelte";
+
 import type { ShellTransport } from "@crest/core-client";
 import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+import { ShownPage } from "./ShownPage";
 import { SidebarFlight } from "./SidebarFlight";
 import { SidebarSlotModel } from "./SidebarSlotModel.svelte";
 import { WindowFrameState } from "./WindowFrameState";
+
+// #region Types
+
+export interface TitleBarVisibilityInput {
+    readonly shell: ShellTransport;
+    readonly appearance: WindowAppearance | undefined;
+    readonly floating: boolean;
+    readonly menuOpen: boolean;
+}
+
+// #endregion
 
 /** The title bar follows the sidebar's edge delay, retreat margin and spring motion. */
 export class TitleBarVisibility {
@@ -14,26 +28,24 @@ export class TitleBarVisibility {
     public element = $state.raw<HTMLElement | null>(null);
     public hidden = $state(true);
     public animating = $state(false);
+    public heldOpen = $state(false);
     private focusInside = $state(false);
     private flight: SidebarFlight | null = null;
     private reveal: ReturnType<typeof setTimeout> | undefined;
     private retreatFrame: number | null = null;
     private outside = false;
     private pointer: { x: number; y: number } | null = null;
-    private readonly shell: () => ShellTransport;
-    private readonly appearance: () => WindowAppearance | undefined;
-    private readonly floating: () => boolean;
-    private readonly menuOpen: () => boolean;
+    private readonly input: TitleBarVisibilityInput;
 
     /** The embedded page needs the same temporary mouse surface as the floating sidebar. */
     public get tracksRetreat(): boolean {
         return (
-            this.floating() &&
+            this.input.floating &&
             !this.hidden &&
             !this.animating &&
-            !this.focusInside &&
-            !this.menuOpen() &&
-            !WindowFrameState.frameOf(this.shell()).inMoveSizeLoop
+            (this.heldOpen || !this.focusInside) &&
+            !this.input.menuOpen &&
+            !WindowFrameState.frameOf(this.input.shell).inMoveSizeLoop
         );
     }
 
@@ -41,20 +53,22 @@ export class TitleBarVisibility {
 
     // #region Constructors
 
-    public constructor(
-        shell: () => ShellTransport,
-        appearance: () => WindowAppearance | undefined,
-        floating: () => boolean,
-        menuOpen: () => boolean,
-    ) {
-        this.shell = shell;
-        this.appearance = appearance;
-        this.floating = floating;
-        this.menuOpen = menuOpen;
+    public constructor(input: TitleBarVisibilityInput) {
+        this.input = input;
+        $effect(() => {
+            const shell = this.input.shell;
+            void shell.trackCaptionPointer(this.input.floating).catch(() => undefined);
+            return () => {
+                void shell.trackCaptionPointer(false).catch(() => undefined);
+            };
+        });
         $effect(() => this.listen());
         $effect(() => {
-            const frame = WindowFrameState.frameOf(this.shell());
+            const frame = WindowFrameState.frameOf(this.input.shell);
             if (!frame.active) {
+                clearTimeout(this.reveal);
+                this.reveal = undefined;
+                this.heldOpen = false;
                 this.outside = false;
                 this.pointer = null;
             }
@@ -63,10 +77,11 @@ export class TitleBarVisibility {
                 this.pointer = null;
                 if ((frame.captionPointerFractionY ?? -1) >= 0) this.outside = false;
             }
-            if (!this.menuOpen()) this.retreat();
+            if (!this.input.menuOpen) this.retreat();
         });
         $effect(() => {
-            if (!this.floating()) {
+            if (!this.input.floating) {
+                this.heldOpen = false;
                 this.flight?.cancel();
                 this.flight = null;
                 this.animating = false;
@@ -80,15 +95,46 @@ export class TitleBarVisibility {
 
     // #region Actions - Reveal
 
+    /** Starts the shared edge-hover delay before revealing the title bar. */
     public reach(): void {
-        if (!this.floating() || this.reveal !== undefined || !WindowFrameState.frameOf(this.shell()).active) return;
-        const delay = this.appearance()?.current.sidebarRevealDelay ?? 0;
+        if (!this.input.floating || this.reveal !== undefined || !WindowFrameState.frameOf(this.input.shell).active)
+            return;
+        const delay = this.input.appearance?.current.sidebarRevealDelay ?? 0;
         this.reveal = setTimeout(() => {
             this.reveal = undefined;
             this.show();
         }, delay);
     }
 
+    /** Reveals the title bar immediately when its edge is clicked or tapped. */
+    public revealNow(): void {
+        if (!this.input.floating) return;
+        this.heldOpen = true;
+        this.show();
+    }
+
+    /** Reveals the window buttons before moving keyboard focus into them. */
+    public async revealFromKeyboard(): Promise<void> {
+        this.revealNow();
+        await tick();
+        const flight = this.flight;
+        if (flight) await flight.finished.catch(() => undefined);
+        if (!this.heldOpen || this.hidden) return;
+        this.element?.querySelector<HTMLButtonElement>(".window-control")?.focus({ preventScroll: true });
+    }
+
+    /** Ends an explicit reveal; Escape returns the keyboard to the page. */
+    public dismiss(restoreFocus = false): void {
+        this.heldOpen = false;
+        this.outside = false;
+        this.focusInside = false;
+        clearTimeout(this.reveal);
+        this.reveal = undefined;
+        if (this.input.floating && !this.hidden) this.move(true);
+        if (restoreFocus) ShownPage.focus();
+    }
+
+    /** Keeps controls available while keyboard focus is inside the title bar. */
     public focus(): void {
         queueMicrotask(() => {
             const active = document.activeElement;
@@ -100,13 +146,13 @@ export class TitleBarVisibility {
 
     // #endregion
 
-    // #region Mutators
+    // #region Actions - Visibility
 
     private show(): void {
         clearTimeout(this.reveal);
         this.reveal = undefined;
-        if (this.menuOpen() && this.hidden) return;
-        if (this.floating() && this.hidden) this.move(false);
+        if (this.input.menuOpen && this.hidden) return;
+        if (this.input.floating && this.hidden) this.move(false);
     }
 
     private retreat(): void {
@@ -120,8 +166,8 @@ export class TitleBarVisibility {
     }
 
     private retreatIfOutside(): void {
-        if (!this.floating() || this.hidden || !this.element) return;
-        const frame = WindowFrameState.frameOf(this.shell());
+        if (!this.input.floating || this.hidden || !this.element) return;
+        const frame = WindowFrameState.frameOf(this.input.shell);
         const bounds = this.element.getBoundingClientRect();
         // A client move is newer than the last native caption message.
         const pointerY =
@@ -129,15 +175,17 @@ export class TitleBarVisibility {
         const inside =
             pointerY !== undefined && pointerY >= 0 && pointerY <= bounds.bottom + SidebarSlotModel.retreatMargin;
         const panel = this.pointer
-            ? (document.elementFromPoint(this.pointer.x, this.pointer.y)?.closest(".site-control-panel:not([inert])") ?? null)
+            ? (document.elementFromPoint(this.pointer.x, this.pointer.y)?.closest(".site-control-panel:not([inert])") ??
+              null)
             : null;
         if (
             frame.active &&
-            (this.outside ||
+            (this.heldOpen ||
+                this.outside ||
                 inside ||
                 this.element.contains(panel) ||
                 this.focusInside ||
-                this.menuOpen() ||
+                this.input.menuOpen ||
                 frame.maximizeHovered ||
                 frame.inMoveSizeLoop)
         )
@@ -156,7 +204,7 @@ export class TitleBarVisibility {
         const destination = hidden ? -element.offsetHeight : 0;
         // SidebarFlight animates an offset from the committed layout position.
         element.style.top = hidden ? "calc(-1 * var(--title-bar-height))" : "0px";
-        const factor = this.appearance()?.sidebarMotionFactor ?? 1;
+        const factor = this.input.appearance?.sidebarMotionFactor ?? 1;
         if (!factor || Timed.reducesMotion()) {
             this.flight = null;
             this.animating = false;
@@ -191,11 +239,22 @@ export class TitleBarVisibility {
         const abort = new AbortController();
         const options = { signal: abort.signal, capture: true };
         window.addEventListener(
+            "click",
+            (event) => {
+                if (!this.heldOpen || !(event.target instanceof Node) || this.element?.contains(event.target)) return;
+                // Let pointerdown finish its default focus change before returning
+                // focus to an embedded page; sidebar clicks keep their own focus.
+                const onPage = event.target instanceof Element && !!event.target.closest(".space-content");
+                this.dismiss(onPage);
+            },
+            options,
+        );
+        window.addEventListener(
             "pointermove",
             (event) => {
                 this.pointer = { x: event.clientX, y: event.clientY };
                 this.outside = false;
-                if (event.clientY > (this.appearance()?.current.sidebarRevealWidth ?? 7)) {
+                if (event.clientY > (this.input.appearance?.current.sidebarRevealWidth ?? 7)) {
                     clearTimeout(this.reveal);
                     this.reveal = undefined;
                 }
@@ -214,19 +273,8 @@ export class TitleBarVisibility {
                 this.pointer = onBar ? to : null;
                 this.outside =
                     to.y < 0 && x >= -SidebarSlotModel.edgeSlack && x <= innerWidth + SidebarSlotModel.edgeSlack;
-                if (this.outside && WindowFrameState.frameOf(this.shell()).active) this.show();
+                if (this.outside && WindowFrameState.frameOf(this.input.shell).active) this.show();
                 else this.retreat();
-            },
-            options,
-        );
-        window.addEventListener(
-            "blur",
-            () => {
-                clearTimeout(this.reveal);
-                this.reveal = undefined;
-                this.outside = false;
-                this.pointer = null;
-                this.retreat();
             },
             options,
         );

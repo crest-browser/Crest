@@ -159,6 +159,7 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // The maximize button in interface coordinates, empty when hidden.
   void SetMaximizeButtonBounds(gfx::Rect bounds);
+  void SetTrackCaptionPointer(bool enabled);
   // Presents a system backdrop where the OS and its settings allow it.
   void SetWindowMaterial(WindowMaterial material, bool dark);
   // The aggregate of all active downloads, with no percentage when unknown.

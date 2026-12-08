@@ -2,6 +2,10 @@ import { type ShellTransport, ShellWindowCommand } from "@crest/core-client";
 
 // #region Types
 
+interface SidebarWindowDragInput {
+    readonly shell: ShellTransport | null;
+}
+
 interface BackgroundPress {
     readonly pointer: number;
     readonly x: number;
@@ -22,14 +26,14 @@ export class SidebarWindowDrag {
     // #region Variables
 
     private press: BackgroundPress | null = null;
-    private readonly shell: () => ShellTransport | null;
+    private readonly input: SidebarWindowDragInput;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(shell: () => ShellTransport | null) {
-        this.shell = shell;
+    public constructor(input: SidebarWindowDragInput) {
+        this.input = input;
     }
 
     // #endregion
@@ -38,7 +42,7 @@ export class SidebarWindowDrag {
 
     /** Arms a press on the background itself, leaving rows and other controls to their owners. */
     public begin(event: PointerEvent & { currentTarget: HTMLElement }, live: boolean): void {
-        if (!live || !this.shell() || event.target !== event.currentTarget) return;
+        if (!live || !this.input.shell || event.target !== event.currentTarget) return;
         if (!event.isPrimary || event.button !== 0 || event.pointerType !== SidebarWindowDrag.mouse) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         this.press = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
@@ -52,9 +56,7 @@ export class SidebarWindowDrag {
         this.end(event);
         if (event.currentTarget.hasPointerCapture(event.pointerId))
             event.currentTarget.releasePointerCapture(event.pointerId);
-        void this.shell()
-            ?.window(ShellWindowCommand.moveFromSidebar.name)
-            .catch(() => undefined);
+        void this.input.shell?.window(ShellWindowCommand.moveFromSidebar.name).catch(() => undefined);
     }
 
     /** Releases a click or cancelled press without starting a move. */

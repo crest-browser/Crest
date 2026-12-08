@@ -7,6 +7,7 @@ import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPo
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -31,6 +32,7 @@ export class WindowCommandContext {
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
     private readonly extensionPopups: WindowExtensionPopups;
+    public readonly chrome: WindowChromeLayout;
 
     /** Which way the window reads, as its document's direction says. */
     private get layoutDirection(): InterfaceLayoutDirection {
@@ -53,6 +55,7 @@ export class WindowCommandContext {
         zoom: PageZoom,
         reader: WindowReaderMode,
         extensionPopups: WindowExtensionPopups,
+        chrome: WindowChromeLayout,
     ) {
         this.session = session;
         this.contents = contents;
@@ -63,6 +66,7 @@ export class WindowCommandContext {
         this.zoom = zoom;
         this.reader = reader;
         this.extensionPopups = extensionPopups;
+        this.chrome = chrome;
     }
 
     // #endregion

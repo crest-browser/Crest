@@ -117,11 +117,17 @@ export class WindowShortcuts {
         const bindings = this.bindings;
         const unavailable = this.unavailable;
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
+        const titleBar = this.commands.context.chrome.titleBar;
+        const revealsTitleBar = this.commands.context.chrome.autoHidesTitleBar;
+        const dismissesTitleBar =
+            revealsTitleBar && !!titleBar?.heldOpen && !this.palette.isOpen && !this.menuLayer.isOpen;
         const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
         untrack(() => {
             this.table = holdsKeys
                 ? []
                 : [
+                      ...(revealsTitleBar ? InterfaceShortcut.revealTitleBar.bindings : []),
+                      ...(dismissesTitleBar ? InterfaceShortcut.dismissTitleBar.bindings : []),
                       ...(holdsEscape ? InterfaceShortcut.closePeek.bindings : []),
                       ...InterfaceShortcut.openSettings.bindings,
                       ...InterfaceShortcut.focusNextRegion.bindings,
@@ -195,7 +201,12 @@ export class WindowShortcuts {
         if (shell) {
             const regionKey = (event: KeyboardEvent): void => {
                 const binding = InterfaceShortcut.focusNextRegion.bindings[0];
-                if (event.keyCode === binding.key && !event.defaultPrevented) this.pressed(event);
+                const titleKeys = [InterfaceShortcut.revealTitleBar, InterfaceShortcut.dismissTitleBar];
+                if (
+                    !event.defaultPrevented &&
+                    (event.keyCode === binding.key || titleKeys.some((key) => key.bindings[0]?.key === event.keyCode))
+                )
+                    this.pressed(event);
             };
             window.addEventListener("keydown", regionKey);
             shell.onShortcut = (name): void => this.ran(name);

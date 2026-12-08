@@ -22,6 +22,7 @@
         appearance,
         floating = false,
         menuOpen = false,
+        visibility = $bindable(null),
     }: {
         shell: ShellTransport;
         leading?: Snippet;
@@ -30,21 +31,38 @@
         appearance?: WindowAppearance;
         floating?: boolean;
         menuOpen?: boolean;
+        visibility?: TitleBarVisibility | null;
     } = $props();
-    const model = new TitleBarVisibility(
-        () => shell,
-        () => appearance,
-        () => floating,
-        () => menuOpen,
-    );
+    const model = new TitleBarVisibility({
+        get shell() {
+            return shell;
+        },
+        get appearance() {
+            return appearance;
+        },
+        get floating() {
+            return floating;
+        },
+        get menuOpen() {
+            return menuOpen;
+        },
+    });
+    $effect(() => {
+        visibility = model;
+        return () => {
+            visibility = null;
+        };
+    });
 </script>
 
 {#if floating && model.hidden}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
         class="title-bar-reveal"
         style:height="{appearance?.current.sidebarRevealWidth ?? 7}px"
         aria-hidden="true"
         onpointerenter={() => model.reach()}
+        onclick={() => model.revealNow()}
     ></div>
 {/if}
 <header

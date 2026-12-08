@@ -2,7 +2,6 @@ import { tick, untrack } from "svelte";
 
 import {
     AppearanceNumber,
-    DevicePlatform,
     PeekLabel,
     SettingsSection,
     SidebarChromeLabel,
@@ -25,6 +24,7 @@ import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
 import { SidebarTreatments } from "./SidebarTreatments";
+import type { TitleBarVisibility } from "./TitleBarVisibility.svelte";
 import { WindowFrameState } from "./WindowFrameState";
 import { WindowMaterial } from "./WindowMaterial.svelte";
 
@@ -71,6 +71,9 @@ export class WindowChromeLayout {
 
     /** The sidebar's morph between the dock, floating card and reveal edge. */
     public readonly sidebarMorph: WindowSidebar["morph"];
+
+    /** The mounted title bar, used by this window's keyboard commands. */
+    public titleBar = $state.raw<TitleBarVisibility | null>(null);
 
     /** The sidebar reveal edge's portal target, above the page area. */
     public edgeHost = $state<HTMLDivElement | null>(null);
@@ -127,12 +130,7 @@ export class WindowChromeLayout {
     /** The revealed title bar overlays the page independently of the window border. */
     public get autoHidesTitleBar(): boolean {
         const { session } = this.source;
-        return (
-            !!session.shell &&
-            session.platform === DevicePlatform.windows &&
-            this.appearance.autoHidesTitleBar &&
-            !this.fullscreen.active
-        );
+        return !!session.shell && this.appearance.autoHidesTitleBar && !this.fullscreen.active;
     }
 
     /** The border and seam together, in pixels. */

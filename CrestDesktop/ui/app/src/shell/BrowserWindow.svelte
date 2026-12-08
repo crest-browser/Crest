@@ -367,6 +367,7 @@
             <TitleBar
                 {shell}
                 appearance={session.appearance}
+                bind:visibility={layout.titleBar}
                 floating={layout.autoHidesTitleBar}
                 menuOpen={props.menuLayer.isOpen || model.appMenu.isOpen}
             >
