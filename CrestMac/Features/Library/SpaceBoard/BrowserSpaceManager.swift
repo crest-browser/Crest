@@ -33,6 +33,11 @@ struct BrowserSpaceManager: View {
         let shows = browser.showsSpaceManager
         let isPresented = state.isPresented
         ZStack {
+            // Under the board, so the cards take the pointer and only the
+            // ground they leave bare moves the window.
+            if isPresented {
+                BrowserSpaceManagerGroundSurface(state: state)
+            }
             if isPresented || keepsBoard {
                 BrowserSpaceManagerBoardOverlay(model: model, drag: drag, state: state, isPresented: isPresented)
             }
@@ -151,6 +156,21 @@ private struct BrowserSpaceManagerBoardOverlay: View {
     }
 }
 
+/// The Space manager's ground wherever no card covers it, which moves the
+/// window as the window's ground does, reading `state.covers` in this layer
+/// alone. It lies under the board: above it, its platform view would take
+/// every press, scroll and secondary click meant for the cards.
+private struct BrowserSpaceManagerGroundSurface: View {
+    let state: BrowserSpaceManagerState
+
+    var body: some View {
+        BrowserWindowTitleBarSurface()
+            .ignoresSafeArea()
+            .allowsHitTesting(state.covers)
+            .accessibilityHidden(true)
+    }
+}
+
 /// Hosts the Space manager's title bar chrome and Escape handler while isolating
 /// `state.covers` observation from the board below.
 private struct BrowserSpaceManagerChromeOverlay: View {
@@ -163,13 +183,6 @@ private struct BrowserSpaceManagerChromeOverlay: View {
     var body: some View {
         let covers = state.covers
         ZStack {
-            // Wherever no card covers the ground, it moves the window, as
-            // the window's ground does.
-            BrowserWindowTitleBarSurface()
-                .ignoresSafeArea()
-                .allowsHitTesting(covers)
-                .accessibilityHidden(true)
-                .zIndex(-1)
             BrowserSpaceManagerBar(model: model, addSpace: addSpace, done: done)
                 .opacity(covers ? 1 : 0)
                 .frame(maxHeight: .infinity, alignment: .top)

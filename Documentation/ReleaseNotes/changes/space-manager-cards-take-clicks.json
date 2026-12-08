@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-manager-cards-take-clicks-again",
+      "category": "fixed",
+      "message": "Space cards in the Space manager respond to clicks, scrolling and right-clicks again, so their settings and Delete Space buttons work. Thanks to Nathan (@nathancars24).",
+      "platforms": ["mac"]
+    }
+  ]
+}
