@@ -5,14 +5,19 @@ import SwiftUI
 /// with it: an edit made just before would wait on this device, and what other
 /// devices sent meanwhile would wait for the next edit or for the person to
 /// ask. So a window going to the background sends what is left to upload, and
-/// the app syncs when it comes back, at most once a minute, so moving back and
-/// forth between apps never queues sync after sync.
+/// the app syncs once it has stayed back a few seconds, at most once a minute,
+/// so moving back and forth between apps never queues sync after sync. A merge
+/// holds the core while it saves, so one that started the moment the app came
+/// back would hold up what the person does first, such as a search.
 @MainActor
 final class MobileCloudSyncLifecycle {
     // MARK: - Static Variables
 
     /// The least time between two syncs on return.
     static let returnInterval: Duration = .seconds(60)
+
+    /// How long the app stays active after coming back before it syncs.
+    static let returnDelay: Duration = .seconds(8)
 
     /// How long a window going to the background waits for this device's
     /// edits to reach iCloud, well inside the time iOS grants a background
@@ -28,6 +33,8 @@ final class MobileCloudSyncLifecycle {
     /// active.
     private var wentToBackground = false
     private var lastReturnSync: ContinuousClock.Instant?
+    /// The sync on return waiting for `returnDelay` to pass.
+    private var returnSync: Task<Void, Never>?
 
     // MARK: - Initializers
 
@@ -45,6 +52,8 @@ final class MobileCloudSyncLifecycle {
         switch phase {
         case .background:
             wentToBackground = true
+            returnSync?.cancel()
+            returnSync = nil
         case .active:
             guard wentToBackground else { return }
             wentToBackground = false
@@ -75,14 +84,20 @@ final class MobileCloudSyncLifecycle {
         deadline.cancel()
     }
 
-    /// Fetches what other devices sent and sends this device's edits, unless a
-    /// return synced less than `returnInterval` ago. The core decides the
-    /// rest: nothing happens while sync is off or already running, and sync
-    /// starts again if it had stopped.
+    /// Fetches what other devices sent and sends this device's edits once the
+    /// app has stayed active for `returnDelay`, unless a return synced less
+    /// than `returnInterval` ago. Going to the background again first drops
+    /// it. The core decides the rest: nothing happens while sync is off or
+    /// already running, and sync starts again if it had stopped.
     private func syncOnReturn() {
-        let now = clock.now
-        if let lastReturnSync, lastReturnSync.duration(to: now) < Self.returnInterval { return }
-        lastReturnSync = now
-        Task { await cloudSync.syncNow() }
+        if let lastReturnSync, lastReturnSync.duration(to: clock.now) < Self.returnInterval { return }
+        returnSync?.cancel()
+        returnSync = Task { [weak self] in
+            do { try await Task.sleep(for: Self.returnDelay) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            returnSync = nil
+            lastReturnSync = clock.now
+            await cloudSync.syncNow()
+        }
     }
 }

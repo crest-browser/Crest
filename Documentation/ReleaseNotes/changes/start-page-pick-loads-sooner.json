@@ -5,6 +5,12 @@
       "category": "fixed",
       "message": "Pressing Return or tapping a result on the Start Page starts loading the page sooner on iPhone and iPad.",
       "platforms": ["ios"]
+    },
+    {
+      "id": "ios-return-sync-waits",
+      "category": "fixed",
+      "message": "Searching right after coming back to Crest on iPhone and iPad no longer waits for iCloud sync to finish.",
+      "platforms": ["ios"]
     }
   ]
 }
