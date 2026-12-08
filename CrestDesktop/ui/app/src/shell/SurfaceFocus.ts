@@ -1,4 +1,5 @@
 import type { Attachment } from "svelte/attachments";
+import { SvelteSet } from "svelte/reactivity";
 
 import { SpecialKey } from "../core/SpecialKey";
 
@@ -9,7 +10,17 @@ export class SurfaceFocus {
     private static readonly candidates =
         "a[href], button, input, select, textarea, iframe, embed, [tabindex], [contenteditable]";
     private static readonly open: HTMLElement[] = [];
+    private static readonly modals = new SvelteSet<HTMLElement>();
     private static readonly visible = "visible";
+
+    // #endregion
+
+    // #region Variables
+
+    /** Whether a mounted modal surface currently owns keyboard focus. */
+    public static get hasModal(): boolean {
+        return SurfaceFocus.modals.size > 0;
+    }
 
     // #endregion
 
@@ -53,6 +64,7 @@ export class SurfaceFocus {
                 (next ?? element).focus({ preventScroll: true });
             };
             if (modal) {
+                SurfaceFocus.modals.add(element);
                 host.addEventListener("focusin", contain);
                 element.addEventListener("keydown", cycle);
             }
@@ -62,6 +74,7 @@ export class SurfaceFocus {
             return () => {
                 const index = SurfaceFocus.open.indexOf(element);
                 SurfaceFocus.open.splice(index, 1);
+                SurfaceFocus.modals.delete(element);
                 host.removeEventListener("focusin", contain);
                 element.removeEventListener("keydown", cycle);
                 if (!(previous instanceof HTMLElement) || index !== SurfaceFocus.open.length) return;

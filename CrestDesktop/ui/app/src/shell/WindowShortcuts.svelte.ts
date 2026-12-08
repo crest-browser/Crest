@@ -12,6 +12,7 @@ import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { WindowNotices } from "../WindowNotices";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
+import { SurfaceFocus } from "./SurfaceFocus";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
@@ -78,6 +79,11 @@ export class WindowShortcuts {
         return this.table;
     }
 
+    /** Modal surfaces and menus keep their own focus and dismissal keys. */
+    private get titleBarAvailable(): boolean {
+        return !this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen && !SurfaceFocus.hasModal;
+    }
+
     /** The keys each command the device offers answers to, in catalog order. */
     private readonly bindings: readonly ShortcutBinding[];
     private readonly unavailable: readonly ShortcutCommand[] | undefined;
@@ -118,9 +124,8 @@ export class WindowShortcuts {
         const unavailable = this.unavailable;
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
         const titleBar = this.commands.context.chrome.titleBar;
-        const revealsTitleBar = this.commands.context.chrome.autoHidesTitleBar;
-        const dismissesTitleBar =
-            revealsTitleBar && !!titleBar?.heldOpen && !this.palette.isOpen && !this.menuLayer.isOpen;
+        const revealsTitleBar = this.commands.context.chrome.autoHidesTitleBar && this.titleBarAvailable;
+        const dismissesTitleBar = revealsTitleBar && !!titleBar?.heldOpen;
         const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
         untrack(() => {
             this.table = holdsKeys
@@ -242,6 +247,11 @@ export class WindowShortcuts {
     private ran(name: string): void {
         const own = InterfaceShortcut.named(name);
         if (own) {
+            if (
+                (own === InterfaceShortcut.revealTitleBar || own === InterfaceShortcut.dismissTitleBar) &&
+                !this.titleBarAvailable
+            )
+                return;
             own.run(this.commands);
             return;
         }

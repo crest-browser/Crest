@@ -8,6 +8,7 @@ import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { ShownPage } from "./ShownPage";
 import { SidebarFlight } from "./SidebarFlight";
 import { SidebarSlotModel } from "./SidebarSlotModel.svelte";
+import { SurfaceFocus } from "./SurfaceFocus";
 import { WindowFrameState } from "./WindowFrameState";
 
 // #region Types
@@ -115,11 +116,12 @@ export class TitleBarVisibility {
 
     /** Reveals the window buttons before moving keyboard focus into them. */
     public async revealFromKeyboard(): Promise<void> {
+        if (SurfaceFocus.hasModal) return;
         this.revealNow();
         await tick();
         const flight = this.flight;
         if (flight) await flight.finished.catch(() => undefined);
-        if (!this.heldOpen || this.hidden) return;
+        if (!this.heldOpen || this.hidden || SurfaceFocus.hasModal) return;
         this.element?.querySelector<HTMLButtonElement>(".window-control")?.focus({ preventScroll: true });
     }
 
@@ -242,10 +244,15 @@ export class TitleBarVisibility {
             "click",
             (event) => {
                 if (!this.heldOpen || !(event.target instanceof Node) || this.element?.contains(event.target)) return;
-                // Let pointerdown finish its default focus change before returning
-                // focus to an embedded page; sidebar clicks keep their own focus.
-                const onPage = event.target instanceof Element && !!event.target.closest(".space-content");
-                this.dismiss(onPage);
+                // Only the temporary ::after cover intercepts clicks that need
+                // forwarding focus to the embedded page. Other controls keep focus.
+                const onCover =
+                    this.tracksRetreat &&
+                    event.target instanceof Element &&
+                    event.target.matches(".page-columns") &&
+                    getComputedStyle(event.target, "::after").content !== "none" &&
+                    getComputedStyle(event.target, "::after").content !== "normal";
+                this.dismiss(onCover);
             },
             options,
         );
