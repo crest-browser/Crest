@@ -789,25 +789,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             phase: event.phase, momentumPhase: event.momentumPhase,
             invertedFromDevice: event.isDirectionInvertedFromDevice, time: event.timestamp)
         self.swipe = swipe
-        switch step {
-        case .moved:
-            setFrameOrigin(swipe.frame.origin)
-            scheduleSwipeIdleTimeout()
-        case .lifted:
-            setFrameOrigin(swipe.frame.origin)
-            endSwipe(at: event.timestamp, throwing: true)
-        case .cancelled:
-            endSwipe(at: event.timestamp, throwing: false)
-        case .ignored:
-            break
-        case .stale:
-            // A wheel's click means the swipe lost its end; the cursor comes
-            // back where it is rather than onto the window.
-            showCursor(placingOnWindow: false)
-            endSwipe(at: event.timestamp, throwing: false)
-            return false
-        }
-        return true
+        return step.apply(to: self, at: event.timestamp)
     }
 
     /// Lets go of the swiped window: thrown to a corner by a fast swipe, by
@@ -816,7 +798,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     /// `holdingLeftovers` is for a swipe ended while its fingers may still be
     /// down, by a click or the idle timeout: the rest of that gesture is held
     /// back rather than scrolling the page.
-    private func endSwipe(at time: TimeInterval, throwing: Bool, holdingLeftovers: Bool = false) {
+    func endSwipe(at time: TimeInterval, throwing: Bool, holdingLeftovers: Bool = false) {
         guard let swipe else { return }
         self.swipe = nil
         swipeIdleTimeout?.cancel()
@@ -846,7 +828,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     /// Ends a swipe whose fingers have sent nothing for a while, as when the
     /// system never delivers its end.
-    private func scheduleSwipeIdleTimeout() {
+    func scheduleSwipeIdleTimeout() {
         swipeIdleTimeout?.cancel()
         swipeIdleTimeout = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.swipeIdleLimit)
@@ -942,7 +924,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     /// rest it first goes to the spot of the window it was over when the
     /// swipe started, as if it had travelled with the window, unless a mouse
     /// moved it meanwhile: then it shows where it is.
-    private func showCursor(placingOnWindow: Bool) {
+    func showCursor(placingOnWindow: Bool) {
         if placingOnWindow, let cursorOffset, let cursorLocation,
             !Swipe.pointerMoved(from: cursorLocation, to: NSEvent.mouseLocation),
             let primary = NSScreen.screens.first
@@ -1061,7 +1043,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     /// The corner of `visible` a throw at `velocity` sends `settled` to. An
     /// axis the throw barely moves along keeps the half of the screen the
     /// window is on.
-    static func thrown(_ settled: CGRect, velocity: CGVector, in visible: CGRect) -> CGRect {
+    private static func thrown(_ settled: CGRect, velocity: CGVector, in visible: CGRect) -> CGRect {
         let horizontal = abs(velocity.dx) >= abs(velocity.dy) * 0.25 ? velocity.dx > 0 : settled.midX > visible.midX
         let vertical = abs(velocity.dy) >= abs(velocity.dx) * 0.25 ? velocity.dy > 0 : settled.midY > visible.midY
         let x = horizontal ? visible.maxX - settled.width - Self.inset : visible.minX + Self.inset

@@ -3,7 +3,7 @@
     {
       "id": "picture-in-picture-swipe-gesture",
       "category": "new",
-      "message": "Swipe the Picture in Picture player with two fingers on a trackpad to move it, or swipe quickly to throw it to a corner.",
+      "message": "Swipe the Picture in Picture player with two fingers on a trackpad to move it, or swipe quickly to throw it to a corner. Thanks to HC (@hcbille).",
       "platforms": ["mac"]
     }
   ]

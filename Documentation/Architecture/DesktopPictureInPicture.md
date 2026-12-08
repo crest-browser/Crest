@@ -255,10 +255,10 @@ and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover the player's resize geometry and its two-finger swipe:
-the swipe's direction, ignored momentum and throw. The core's tests cover
-ending PiP when a page comes back on screen, and the return control's routing
-to the owning window, Space and tab.
+Retained tests cover the player's resize geometry and the guard that holds
+back momentum after a two-finger swipe. The core's tests cover ending PiP when
+a page comes back on screen, and the return control's routing to the owning
+window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including

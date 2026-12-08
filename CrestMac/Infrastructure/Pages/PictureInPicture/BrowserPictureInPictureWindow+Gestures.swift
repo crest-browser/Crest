@@ -73,22 +73,6 @@ extension BrowserPictureInPictureWindow {
         /// alone during a swipe.
         private static let pointerTolerance: CGFloat = 2
 
-        // MARK: - Types
-
-        /// What one scroll event does to the swipe.
-        enum Step: Equatable {
-            /// The fingers moved the window.
-            case moved
-            /// The fingers lifted; the window may be thrown.
-            case lifted
-            /// The system cancelled the gesture; the window stays where it is.
-            case cancelled
-            /// The system's momentum, which doesn't move the window.
-            case ignored
-            /// A scroll outside any gesture: the swipe missed its end.
-            case stale
-        }
-
         // MARK: - Variables
 
         let original: CGRect
@@ -124,7 +108,7 @@ extension BrowserPictureInPictureWindow {
         /// points with y up. With natural scrolling the deltas already follow
         /// the fingers; without it the system reverses them, so they reverse
         /// back.
-        static func translation(ofScrollingDelta delta: CGVector, invertedFromDevice: Bool) -> CGVector {
+        private static func translation(ofScrollingDelta delta: CGVector, invertedFromDevice: Bool) -> CGVector {
             let direction: CGFloat = invertedFromDevice ? 1 : -1
             return CGVector(dx: direction * delta.dx, dy: -direction * delta.dy)
         }
@@ -132,17 +116,17 @@ extension BrowserPictureInPictureWindow {
         mutating func receive(
             scrollingDelta: CGVector, phase: NSEvent.Phase, momentumPhase: NSEvent.Phase,
             invertedFromDevice: Bool, time: TimeInterval
-        ) -> Step {
-            guard momentumPhase.isEmpty else { return .ignored }
+        ) -> any Step {
+            guard momentumPhase.isEmpty else { return Ignored() }
             lastEventTime = time
-            guard !phase.isEmpty else { return .stale }
-            guard !phase.contains(.cancelled) else { return .cancelled }
+            guard !phase.isEmpty else { return Stale() }
+            guard !phase.contains(.cancelled) else { return Cancelled() }
             let step = Self.translation(ofScrollingDelta: scrollingDelta, invertedFromDevice: invertedFromDevice)
             translation = CGVector(dx: translation.dx + step.dx, dy: translation.dy + step.dy)
             // Lifting is the release, which a mouse never records either.
-            guard !phase.contains(.ended) else { return .lifted }
+            guard !phase.contains(.ended) else { return Lifted(origin: frame.origin) }
             if step != .zero { flick.record(PointerSample(location: location, time: time)) }
-            return .moved
+            return Moved(origin: frame.origin)
         }
 
         /// The throw's velocity when the fingers lifted at `time`, by the
