@@ -373,7 +373,8 @@ public sealed partial class BrowserContractsTests {
 
     /// An address picked after its window moved to another tab still opens, in a new tab of that window and Space, and
     /// the tabs it ranked beside keep their pages. The same pick sent again is refused, so a repeated Return opens one
-    /// tab, and a pick in a Space that locked after it ranked stays refused.
+    /// tab. An address for a tab that closed is refused, while one a new tab's palette picked over that tab opens, and
+    /// a pick in a Space that locked after it ranked stays refused.
     [Fact]
     public void AnAddressPickedAfterItsWindowChangedTabsOpensInANewTab() {
         var shown = Guid.NewGuid();
@@ -383,9 +384,12 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(session);
         var window = device.Open(space, (space, shown));
         var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
-        PaletteCommitMove Pick(string text) => Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, text)))[0].Primary.Move);
-        var move = Pick("destination.example");
-        var later = Pick("later.example");
+        PaletteCommitMove Pick(string text, PaletteOrigin from) =>
+            Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(from, text)))[0].Primary.Move);
+        var move = Pick("destination.example", origin);
+        var closed = Pick("closed.example", origin);
+        var fresh = Pick("fresh.example", origin with { Surface = PaletteSurface.NewTab });
+        var later = Pick("later.example", origin);
 
         device.Send(new ShowTab(window, space, other));
         device.Send(move.Commit);
@@ -396,6 +400,12 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal("https://other.example/", tabs.Single(tab => tab.Id == other).Url);
         Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
         Assert.Equal(3, device.Authority.Current.ViewedSpace(space)!.Tabs.Count);
+
+        device.Send(new CloseTab(device.Workspace, window, space, shown));
+        Assert.IsType<UnknownTab>(Assert.Throws<Rejected>(() => device.Send(closed.Commit)).Rejection);
+        device.Send(fresh.Commit);
+        Assert.Equal("https://fresh.example", device.Authority.Current.ViewedSpace(space)!.Tabs
+            .Single(tab => tab.Id == device.Tab(window, space)).Url);
 
         device.Send(new SetSpaceAccess(device.Workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         device.Send(new LockSpace(space));

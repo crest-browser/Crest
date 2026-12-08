@@ -1,4 +1,5 @@
 import GameController
+import SwiftUI
 import UIKit
 
 /// What a person types on a hardware keyboard into a window while a new
@@ -23,8 +24,8 @@ final class BrowserCommandPaletteTypeahead {
 
     /// How long keys wait for a field that never takes the keyboard.
     private static let patience: Duration = .seconds(1)
-    /// The keys the window whose palette is on its way holds. Only the key
-    /// window takes keys, so one window holds them at a time.
+    /// The keys the window whose palette is on its way holds. Keys reach one
+    /// window at a time, so one window holds them at a time.
     private static var holding: BrowserCommandPaletteTypeahead?
 
     // MARK: - Types
@@ -35,6 +36,32 @@ final class BrowserCommandPaletteTypeahead {
         let text: String
         /// Whether Return followed the text.
         let returns: Bool
+    }
+
+    /// The window a browser's new-tab palettes open in, which holds the keys
+    /// typed for them. Each window of the app can be key in its own scene,
+    /// so the browser that asks for a palette names its own.
+    @MainActor
+    final class Anchor {
+        /// A view in the window, which `Marker` puts there.
+        fileprivate weak var view: UIView?
+    }
+
+    /// Puts an anchor in the window this view is shown in.
+    struct Marker: UIViewRepresentable {
+        let anchor: Anchor
+
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            view.isAccessibilityElement = false
+            anchor.view = view
+            return view
+        }
+
+        func updateUIView(_ uiView: UIView, context: Context) {
+            anchor.view = uiView
+        }
     }
 
     /// The view that takes the keys: off screen, and out of reach of touch
@@ -105,14 +132,12 @@ final class BrowserCommandPaletteTypeahead {
         _ = GCKeyboard.coalesced
     }
 
-    /// Holds what is typed into the key window from now on, as a new tab's
+    /// Holds what is typed into `anchor`'s window from now on, as a new tab's
     /// palette opens there, keeping what it already holds. Without a
     /// hardware keyboard nothing can be typed before the field has the
     /// keyboard, so nothing is held.
-    static func hold() {
-        guard GCKeyboard.coalesced != nil,
-            let window = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene })
-                .flatMap(\.windows).first(where: \.isKeyWindow),
+    static func hold(in anchor: Anchor) {
+        guard GCKeyboard.coalesced != nil, let window = anchor.view?.window,
             let host = window.rootViewController?.view
         else { return }
         if let holding, holding.catcher.window === window {

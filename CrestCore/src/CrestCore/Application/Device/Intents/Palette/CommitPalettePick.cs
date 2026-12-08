@@ -26,7 +26,8 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     /// The live source. An address picked after its window changed the tab or page it ranked in still has its window
     /// and Space while they stay open and unlocked, as a source that changed. A tab, Space or archived row, a pick
     /// from a palette that opens natively or stands in for a remembered tab, and the pick this device just committed
-    /// stay refused, so a repeated Return never opens a second tab.
+    /// stay refused, so a repeated Return never opens a second tab. So does an address for a tab that closed, unless
+    /// the palette opens a new tab, which never needed the tab it opened over.
     private PaletteCommitContext Source(CrestApp app, ChangeFeed changes) {
         try {
             var (_, workspace, space) = app.Device.PaletteSource(Origin, app.Pages, followsWindow: true, allowsLocked: false);
@@ -34,6 +35,8 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         } catch (Rejected refused) when (refused.Rejection is PaletteSourceChanged && Target is PaletteAddressTarget
             && !Origin.Surface.OpensNatively && !app.Device.JustCommitted(this)) {
             var (_, workspace, space) = app.Device.PaletteSpace(Origin, allowsLocked: false);
+            if (!Origin.Surface.StartsNewTab && Origin.TabId is { } tab && !space.Tabs.Any(candidate => candidate.Id == tab))
+                throw new Rejected(new UnknownTab(tab));
             return new(app, changes, workspace, space, SourceChanged: true);
         }
     }
