@@ -2,16 +2,20 @@ import SwiftUI
 
 struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
     let isVisible: Bool
-    var sidebarOnRight = false
-    var sidebarWidth: CGFloat = BrowserChromeLayout.sidebarIdealWidth
-    var sidebarInset: CGFloat = 0
+    /// The sidebar card, which carries the window's buttons while
+    /// `carriesControls` says so: they keep their place on it however it
+    /// moves. Nil where no sidebar card stands in the window.
+    var anchor: BrowserWindowControlsAnchor?
+    var carriesControls = false
+    /// Where the window's buttons are centred, down from its top, while no
+    /// card carries them and a split's cards carry bars of their own; nil at
+    /// the height AppKit gives them.
+    var centerY: CGFloat?
 
     func makeNSView(context: Context) -> BrowserNativeWindowControlsHostView {
         let view = BrowserNativeWindowControlsHostView()
-        view.sidebarOnRight = sidebarOnRight
-        view.sidebarWidth = sidebarWidth
-        view.sidebarInset = sidebarInset
-        view.isVisible = isVisible
+        view.centerY = centerY
+        view.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
         return view
     }
 
@@ -19,17 +23,16 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
         _ nsView: BrowserNativeWindowControlsHostView,
         context: Context
     ) {
-        nsView.sidebarWidth = sidebarWidth
-        nsView.sidebarInset = sidebarInset
-        nsView.isVisible = isVisible
-        guard nsView.sidebarOnRight != sidebarOnRight else {
+        nsView.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
+        guard !carriesControls, nsView.centerY != centerY else {
+            nsView.centerY = centerY
             nsView.applyBrowserChrome()
             return
         }
-        // The sidebar crosses the window in this update's animation, and the
-        // controls go with it on the same curve.
+        // The cards' bars come or go in this update's animation, and the
+        // buttons go with them on the same curve.
         context.animate {
-            nsView.moveWindowControls(sidebarOnRight: sidebarOnRight)
+            nsView.moveWindowControls(centerY: centerY)
         } completion: {
             nsView.finishMovingWindowControls()
         }
