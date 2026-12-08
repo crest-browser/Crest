@@ -12,6 +12,10 @@ Crest builds on macOS with Xcode and, for the desktop shell, on Windows and Linu
 
 The configuration requires mise 2026.11.10 or later because the tasks use task locks and tags, which earlier versions lack. Code: `.config/mise/config.toml` (`min_version`).
 
+### Tool downloads are pinned by checksum
+
+`.config/mise/mise.lock` records, for every platform Crest builds on, the URL and checksum of each tool mise downloads, and CI installs in locked mode, so a job installs only those exact files and stops when a pinned tool has no entry. .NET and Rust have their own installers, so the lock records only their versions. Code: `.config/mise/mise.lock`, `.github/actions/setup-mise/action.yml` (`MISE_LOCKED`).
+
 ### The .NET pin lives in the root global.json
 
 `global.json` pins .NET for both mise and the .NET SDK. mise reads idiomatic version files only from the directory it starts in, so the file stays at the repository root. The CI cache key hashes it explicitly because mise-action's default key covers the mise configuration and the tool list but not `global.json`. Code: `.config/mise/config.toml` (`idiomatic_version_file_enable_tools`), `.github/actions/setup-mise/action.yml` (`cache_key_prefix`).
@@ -62,7 +66,7 @@ The engine sources count as Apple-only for change detection because the desktop 
 
 ## Consequences
 
-- Adding a tool means pinning it in `.config/mise/config.toml` (or `global.json` for .NET) and, for CI jobs that install a subset, adding it to that job's `tools` list.
+- Adding or updating a tool means pinning it in `.config/mise/config.toml` (or `global.json` for .NET), running `mise lock --platform linux-x64,linux-arm64,macos-arm64,macos-x64,windows-x64` and, for CI jobs that install a subset, adding it to that job's `tools` list.
 - A task with `sources` must list every file it reads, or mise skips it while its output is stale.
 - Never commit generated contract sources; any new build path that compiles them must generate them itself.
 - Any new MSBuild invocation from Xcode or a task must keep `TARGETNAME` and other stray environment variables out, and pass `CrestPython` when it builds the core.
