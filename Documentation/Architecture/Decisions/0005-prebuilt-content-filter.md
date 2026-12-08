@@ -18,7 +18,7 @@ Apple, Windows and Linux each have an archive of their own under the same key, b
 
 ### CI builds, attests and publishes every archive
 
-The `Content filter` workflow builds every family's archive on hosted runners whenever the lock's key has no release, and in the merge queue or on main publishes them as the key's one `content-filter-<key>` release, each with a `.sha256` manifest and a build-provenance attestation, so no maintainer builds or uploads it by hand. Builds that download an archive check it against both, and use it only once the attestation names that exact archive: the manifest comes from the same release, so anyone able to replace the archive could replace it too, and the lock holds only the key. A build that can't check the attestation compiles the library from source instead, or stops when it requires the attestation. Code: `.github/workflows/content-filter.yml` (`build`, `publish`), `.config/mise/tasks/filter/fetch.py` (`verified`, `check_attestation`).
+The `Content filter` workflow builds every family's archive on hosted runners whenever the lock's key has no release, and in the merge queue or on main publishes them as the key's one `content-filter-<key>` release, each with a `.sha256` manifest and a build-provenance attestation, so no maintainer builds or uploads it by hand. Builds that download an archive check it against both, and use it only once the attestation names that exact archive and comes from a run on main or in main's merge queue, the two that publish: the manifest comes from the same release, so anyone able to replace the archive could replace it too, and the lock holds only the key. A build that can't check the attestation compiles the library from source instead, or stops when it requires the attestation. Code: `.github/workflows/content-filter.yml` (`build`, `publish`), `.config/mise/tasks/filter/fetch.py` (`verified`, `check_attestation`).
 
 ### The required check runs on every pull request and never commits
 
@@ -30,7 +30,7 @@ Publishing adds to a published release only the assets it lacks, while an interr
 
 ### Build from source when the key is not published
 
-An unpublished key is expected between a change to the filter and the workflow publishing it, so fetching falls back to compiling from source. CI installs Rust for that case, and mise pins Rust for it and for publishing; its version must stay the one the crate's `rust-toolchain.toml` pins. The recipe installs the pinned toolchain explicitly, because newer rustup no longer installs a pinned toolchain on first use. Code: `.config/mise/tasks/filter/fetch.py` (`Unpublished`, `resolve`), `.config/mise/config.toml` (`rust`), `.github/workflows/ci.yml` (`core`), `.config/mise/lib/content_filter_recipe.py` (`compile_library`).
+An unpublished key is expected between a change to the filter and the workflow publishing it, so fetching falls back to compiling from source; a release build, which requires the attestation, stops instead, so it links only an attested archive. CI installs Rust for that case, and mise pins Rust for it and for publishing; its version must stay the one the crate's `rust-toolchain.toml` pins. The recipe installs the pinned toolchain explicitly, because newer rustup no longer installs a pinned toolchain on first use. Code: `.config/mise/tasks/filter/fetch.py` (`Unpublished`, `resolve`), `.config/mise/config.toml` (`rust`), `.github/workflows/ci.yml` (`core`), `.config/mise/lib/content_filter_recipe.py` (`compile_library`).
 
 ### Libraries target the app's minimum OS
 
