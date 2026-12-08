@@ -82,6 +82,15 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// until just after it slides away.
     private var fullScreenTitleBarObservation: NSKeyValueObservation?
 
+    /// How far below AppKit's own place the close button stands now, partway
+    /// through a move or wherever the last one left it.
+    var windowControlsDrop: CGFloat {
+        guard let window, let button = window.standardWindowButton(.closeButton), let parent = button.superview,
+            let nativeY = nativeButtonHeights[.closeButton]
+        else { return 0 }
+        return parent.convert(NSPoint(x: 0, y: nativeY), to: nil).y - parent.convert(button.frame.origin, to: nil).y
+    }
+
     // MARK: - Actions - Window
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -213,7 +222,6 @@ final class BrowserNativeWindowControlsHostView: NSView {
         let topEdge = atAppKitPlace ? nil : anchor?.topEdge
         let card = carriesControls ? topEdge.map { cardOffset(of: $0, in: window) } : nil
         let centerY = atAppKitPlace || card != nil ? nil : centerY
-        var controlsDrop = card?.drop ?? 0
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
             if nativeButtonOrigins[type] == nil {
@@ -246,9 +254,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             // height it was never moved to for AppKit's would lower it by the
             // card's drop on every slow step of a slide.
             movedButtonHeights[type] = moves ? target.y : button.frame.minY
-            if type == .closeButton { controlsDrop = drop }
         }
-        chromeToolbar?.windowControlsDrop = controlsDrop
     }
 
     /// Puts the controls on the sidebar card `anchor` marks while it
@@ -355,6 +361,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
         }
 
         toolbar.chromeWindow = window
+        toolbar.windowControlsHost = self
         if window.toolbar !== toolbar {
             window.toolbar = toolbar
         }
