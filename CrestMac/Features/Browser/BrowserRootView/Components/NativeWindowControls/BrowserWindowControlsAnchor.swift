@@ -1,15 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// The top leading corner of the sidebar card that carries the window's own
-/// buttons, which keep their place on it however it moves: docked, floating,
-/// coming out, going away, docking and lifting.
+/// The top edge of the sidebar card that carries the window's own buttons,
+/// which keep their place on it however it moves: docked, floating, coming
+/// out, going away, docking and lifting.
 ///
 /// The buttons are AppKit's, in the title bar, so they cannot ride in the
-/// card's own view tree. A marker at the corner tells the window's chrome each
-/// time SwiftUI moves the card, in the same update that draws the card there,
-/// and the chrome puts the buttons at the same place on it. They never run on
-/// an animation of their own, which would draw them a frame behind the card.
+/// card's own view tree. A marker along the card's top edge tells the window's
+/// chrome each time SwiftUI moves the card, in the same update that draws the
+/// card there, and the chrome puts the buttons at the same place on it. They
+/// never run on an animation of their own, which would draw them a frame
+/// behind the card.
 @MainActor
 final class BrowserWindowControlsAnchor {
     // MARK: - Variables
@@ -18,11 +19,12 @@ final class BrowserWindowControlsAnchor {
     /// The window's chrome, while the card carries the buttons.
     weak var host: BrowserNativeWindowControlsHostView?
 
-    /// The card's top leading corner, in its window's coordinates.
-    var corner: CGPoint? {
+    /// The card's top edge, from its left end to its right, in its window's
+    /// coordinates. The buttons ride at whichever end AppKit puts them at
+    /// the side of, so a right-to-left window keeps them on the card too.
+    var topEdge: CGRect? {
         guard let marker, marker.window != nil else { return nil }
-        let frame = marker.convert(marker.bounds, to: nil)
-        return CGPoint(x: frame.minX, y: frame.maxY)
+        return marker.convert(marker.bounds, to: nil)
     }
 
     // MARK: - Actions - Tracking
@@ -32,8 +34,8 @@ final class BrowserWindowControlsAnchor {
     }
 }
 
-/// Marks the top leading corner of the sidebar card for
-/// ``BrowserWindowControlsAnchor``. It takes no space, presses or focus.
+/// Marks the top edge of the sidebar card for ``BrowserWindowControlsAnchor``.
+/// It takes no space, presses or focus.
 struct BrowserWindowControlsAnchorMarker: NSViewRepresentable {
     let anchor: BrowserWindowControlsAnchor
 
@@ -90,6 +92,11 @@ final class BrowserWindowControlsAnchorView: NSView {
 
     override func setFrameOrigin(_ newOrigin: NSPoint) {
         super.setFrameOrigin(newOrigin)
+        anchor?.markerMoved()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
         anchor?.markerMoved()
     }
 

@@ -224,10 +224,11 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 tabPromotionNamespace: tabPromotionNamespace
             )
-            // The window's buttons ride on the card at its top leading corner.
-            .overlay(alignment: .topLeading) {
+            // The window's buttons ride on the card along its top edge.
+            .overlay(alignment: .top) {
                 BrowserWindowControlsAnchorMarker(anchor: windowControlsAnchor)
-                    .frame(width: 1, height: 1)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 1)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -420,4 +421,3 @@ private struct BrowserCommandPaletteBackgroundGuard: ViewModifier {
             .accessibilityHidden(isPresented)
     }
 }
-

@@ -122,24 +122,38 @@ final class BrowserNativeWindowControlsHostView: NSView {
     private func showWindowControls() {
         guard let window else { return }
         let shows = window.styleMask.showsWindowControls(
-            sidebarPresentationShowsControls: anchor?.corner.map { isInWindow(onCardAt: $0) } ?? isVisible)
+            sidebarPresentationShowsControls: anchor?.topEdge.map { isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
+                ?? isVisible)
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), button.isHidden == shows else { continue }
             button.isHidden = !shows
         }
     }
 
-    /// Whether any of the controls lies inside the window on a card whose top
-    /// leading corner stands at `corner`.
-    private func isInWindow(onCardAt corner: CGPoint) -> Bool {
+    /// Whether any of the controls lies inside the window once moved `offset`
+    /// along from AppKit's place.
+    private func isInWindow(movedBy offset: CGFloat) -> Bool {
         guard let window else { return false }
         let spans = Self.buttonTypes.compactMap { type -> ClosedRange<CGFloat>? in
             guard let nativeX = nativeButtonOrigins[type], let button = window.standardWindowButton(type) else {
                 return nil
             }
-            return (corner.x + nativeX)...(corner.x + nativeX + button.frame.width)
+            return (nativeX + offset)...(nativeX + offset + button.frame.width)
         }
         return spans.contains { $0.upperBound > 0 && $0.lowerBound < window.frame.width }
+    }
+
+    /// How far a card whose top edge is `topEdge` carries the controls from
+    /// AppKit's place: along by as far as its end on the side AppKit puts
+    /// them stands from the window's edge there, which is the right in a
+    /// right-to-left window, and down by as far as its top stands below the
+    /// window's.
+    private func cardOffset(of topEdge: CGRect, in window: NSWindow) -> (x: CGFloat, drop: CGFloat) {
+        let x =
+            window.windowTitlebarLayoutDirection == .rightToLeft
+            ? topEdge.maxX - window.frame.width
+            : topEdge.minX
+        return (x, Swift.max(0, window.frame.height - topEdge.maxY))
     }
 
     /// Shows the title bar as Crest's chrome, transparent and without a title
@@ -166,9 +180,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// back at AppKit's own place. Fullscreen owns placement.
     private func positionWindowControls(atAppKitPlace: Bool = false) {
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
-        let corner = atAppKitPlace ? nil : anchor?.corner
-        let offset = corner?.x ?? 0
-        let drop = corner.map { Swift.max(0, window.frame.height - $0.y) } ?? 0
+        let (offset, drop) = (atAppKitPlace ? nil : anchor?.topEdge).map { cardOffset(of: $0, in: window) } ?? (0, 0)
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
             if nativeButtonOrigins[type] == nil {
