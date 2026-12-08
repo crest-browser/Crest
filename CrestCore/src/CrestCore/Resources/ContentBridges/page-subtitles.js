@@ -183,13 +183,14 @@
   // hidden.
   const hiddenTracks = new Set();
 
-  // While the bridge reads its subtitles, the floated video shows none of
-  // its own text tracks, as the player would draw their cues too, under the
-  // bridge's lines. YouTube shows a track when its video floats on WebKit.
-  // Only a showing track is switched, so the change events the bridge's own
-  // switches fire find nothing left to do. A track the bridge hid that the
-  // site has since switched to another mode is no longer the bridge's to
-  // show again, even if the site hides it later.
+  // While the bridge reads the floated video's subtitles from a caption
+  // container, the video shows none of its own text tracks, as the player
+  // would draw their cues too, under the bridge's lines. YouTube shows a
+  // track when its video floats on WebKit. Only a showing track is switched,
+  // so the change events the bridge's own switches fire find nothing left to
+  // do. A track the bridge hid that the site has since switched to another
+  // mode is no longer the bridge's to show again, even if the site hides it
+  // later.
   const hideTracks = () => {
     for (const track of hiddenTracks) {
       if (track.mode !== "hidden") hiddenTracks.delete(track);
@@ -202,13 +203,36 @@
   };
 
   // Shows again only the tracks the bridge hid that are still the video's
-  // and still hidden, as the site may have changed them since.
+  // and still hidden, as the site may have changed them since. It forgets
+  // every track it hid, so the change events its own switches fire find
+  // nothing left to show.
   const restoreTracks = () => {
     const tracks = Array.from(video?.textTracks ?? []);
     for (const track of hiddenTracks) {
       if (track.mode === "hidden" && tracks.includes(track)) track.mode = "showing";
     }
     hiddenTracks.clear();
+  };
+
+  // Without a caption container the bridge has no lines to show, so the
+  // video keeps its own tracks and the player draws their cues instead. The
+  // container may appear or vanish while the video floats.
+  const syncTracks = () => {
+    if (video && containerFor(video)) hideTracks();
+    else restoreTracks();
+  };
+
+  // Whether a node sits inside a caption container of a reader for this
+  // page, where a style change alters the lines the bridge reads.
+  const inCaptions = node => matching.some(reader => node.closest?.(reader.root));
+
+  // The player's own controls change their inline styles all the time, as
+  // its progress bar does, so only a change of the captions or of the
+  // player's elements reads the subtitles again.
+  const mutated = records => {
+    if (records.every(record => record.type === "attributes" && !inCaptions(record.target))) return;
+    syncTracks();
+    post(read());
   };
 
   // On WebKit, the floated video leaves when its presentation mode changes
@@ -222,8 +246,8 @@
     observer = null;
     video?.removeEventListener("leavepictureinpicture", detach);
     video?.removeEventListener("webkitpresentationmodechanged", presentationChanged);
-    video?.textTracks.removeEventListener("change", hideTracks);
-    video?.textTracks.removeEventListener("addtrack", hideTracks);
+    video?.textTracks.removeEventListener("change", syncTracks);
+    video?.textTracks.removeEventListener("addtrack", syncTracks);
     restoreTracks();
     video = null;
     post([]);
@@ -236,16 +260,20 @@
     // The site may draw its container only once subtitles are on, so watch
     // the player around the video rather than one container.
     const player = containerFor(element)?.player || outermostPlayer(element);
-    observer = new MutationObserver(() => post(read()));
-    observer.observe(player, { childList: true, subtree: true, characterData: true });
+    // A segment's inline style carries its colour and style, which the site
+    // may change without changing its text.
+    observer = new MutationObserver(mutated);
+    observer.observe(player, {
+      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style"],
+    });
     // A video the page removes while it floats no longer passes its events
     // through the document, so hear it leave on the video, by either event.
     element.addEventListener("leavepictureinpicture", detach);
     element.addEventListener("webkitpresentationmodechanged", presentationChanged);
-    // The site may show a track at any time while the video floats.
-    element.textTracks.addEventListener("change", hideTracks);
-    element.textTracks.addEventListener("addtrack", hideTracks);
-    hideTracks();
+    // The site may show or add a track at any time while the video floats.
+    element.textTracks.addEventListener("change", syncTracks);
+    element.textTracks.addEventListener("addtrack", syncTracks);
+    syncTracks();
     post(read());
   };
 

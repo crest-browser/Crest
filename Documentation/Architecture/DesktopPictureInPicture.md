@@ -141,13 +141,17 @@ stays the plain text. They sit at 5.5% of the
 video's height and 9% of it above the video's bottom, as Chromium's host
 places Text-Track Subtitles. While the controls show, the subtitles rise clear of the
 timeline. So that the two kinds never show together, the bridge switches each
-of the floated video's text tracks that is showing to hidden for as long as it
-reads that video's subtitles, and hides any track the site shows or adds
+of the floated video's text tracks that is showing to hidden while it finds a
+caption container for that video, and hides any track the site shows or adds
 meanwhile. YouTube shows a track when its video floats on WebKit, whose player
 would otherwise draw those cues as well; Chromium's host reads only showing
-tracks. When the video leaves Picture in Picture or the page hides, the bridge
-shows again the tracks it hid that are still the video's and that the site has
-not switched to another mode meanwhile, and never changes any other track.
+tracks. Without a container the bridge has no lines to show, so the video keeps
+its tracks and the player draws their cues. When the container goes away, the
+video leaves Picture in Picture or the page hides, the bridge shows again the
+tracks it hid that are still the video's and that the site has not switched to
+another mode meanwhile, and never changes any other track. The bridge reads the
+lines again when the captions' elements, text or inline styles change, so a
+segment whose colour changes without new text shows the new colour.
 
 ## Ownership and tab transitions
 
@@ -324,10 +328,12 @@ and is not subject to the automatic classifier.
 ## Validation
 
 Retained tests cover the player's resize geometry, the decoding of Page
-Subtitles messages, and the rule for whether a run's text colour and opacity
-come from the page or the caption style. The core's tests cover ending PiP when
-a page comes back on screen, and the return control's routing to the owning
-window, Space and tab.
+Subtitles messages, the rule for whether a run's text colour and opacity come
+from the page or the caption style, the bridge hiding a floated video's text
+tracks only while it finds a caption container and showing them again when the
+container goes, and the bridge posting a caption segment's inline style change.
+The core's tests cover ending PiP when a page comes back on screen, and the
+return control's routing to the owning window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including
