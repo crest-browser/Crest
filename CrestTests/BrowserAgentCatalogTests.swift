@@ -32,6 +32,9 @@ final class BrowserAgentCatalogTests: XCTestCase {
                 PageHeader(name: "Content-Type", value: "application/json"),
                 PageHeader(name: "Set-Cookie", value: "sid=2"),
                 PageHeader(name: "Access-Control-Session-Token", value: "secret-3"),
+                PageHeader(name: "location", value: "https://app.example/callback?state=1#access_token=secret-4"),
+                // HTTP/2 and HTTP/3 report header names in lower case.
+                PageHeader(name: "x-auth-token", value: "secret-5"),
             ],
             started: Date(), duration: 1, bytes: 2, failure: nil)
         let detail = try JSONDecoder().decode(
@@ -44,6 +47,9 @@ final class BrowserAgentCatalogTests: XCTestCase {
         XCTAssertEqual(detail["responseHeaders"]?["Content-Type"]?.string, "application/json")
         XCTAssertEqual(detail["responseHeaders"]?["Set-Cookie"]?.string, hidden)
         XCTAssertEqual(detail["responseHeaders"]?["Access-Control-Session-Token"]?.string, hidden)
+        XCTAssertEqual(detail["responseHeaders"]?["x-auth-token"]?.string, hidden)
+        // A fragment is never sent with a request, so only this header would show an OAuth token in one.
+        XCTAssertEqual(detail["responseHeaders"]?["location"]?.string, "https://app.example/callback?state=1")
     }
 
     func testPrivateCreationValidatesBeforeMutationAndNeverExposesPrivateTabs() async throws {

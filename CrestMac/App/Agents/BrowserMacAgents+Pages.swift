@@ -234,8 +234,13 @@ extension BrowserMacAgents {
         /// out; nil when the engine reported none.
         private static func shown(_ headers: [PageHeader]) -> [String: String]? {
             guard !headers.isEmpty else { return nil }
-            let shown = headers.map {
-                ($0.name, shownHeaders.contains($0.name.lowercased()) ? $0.value : "(hidden by Crest)")
+            let shown = headers.map { header -> (String, String) in
+                let name = header.name.lowercased()
+                guard shownHeaders.contains(name) else { return (header.name, "(hidden by Crest)") }
+                // A fragment is never sent with a request, so it is the one part of a
+                // redirect the request's own address does not show, as an OAuth token.
+                guard name == "location" else { return (header.name, header.value) }
+                return (header.name, String(header.value.prefix { $0 != "#" }))
             }
             return Dictionary(shown, uniquingKeysWith: { first, _ in first })
         }
