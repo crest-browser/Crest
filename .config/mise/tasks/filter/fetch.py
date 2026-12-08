@@ -21,10 +21,15 @@ or CREST_CONTENT_FILTER_FROM_SOURCE is 1, the library is compiled from source
 instead, which needs Rust.
 
 A downloaded archive is used only once `gh attestation verify` shows the
-`Content filter` workflow attested that exact archive; the manifest beside it
-is published by the same release, so it can't vouch for it alone. Without an
-authenticated GitHub CLI the library is compiled from source instead, and a
-release build, which sets CREST_CONTENT_FILTER_ATTESTATION=require, stops.
+`Content filter` workflow attested that exact archive in a run on main or in
+main's merge queue, the two that publish it; the manifest beside it is
+published by the same release, so it can't vouch for it alone. Without an
+authenticated GitHub CLI the library is compiled from source instead.
+
+A release build sets CREST_CONTENT_FILTER_ATTESTATION=require and links only
+the attested archive its lock names: where another build would compile the
+filter instead, because the GitHub CLI is missing, the key has no release, or
+the sources differ from the lock, it stops.
 """
 import argparse
 import contextlib
@@ -35,6 +40,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -122,6 +128,14 @@ def attestation_required() -> bool:
     return os.environ.get("CREST_CONTENT_FILTER_ATTESTATION") == "require"
 
 
+def signer_identity(repository: str) -> str:
+    """The certificate identity of a Content filter run on main or in main's
+    merge queue, the two refs whose runs publish the filter. GitHub keeps the
+    repository's own capitalisation, so only that part ignores case."""
+    workflow = re.escape(f"https://github.com/{repository}/{SIGNER_WORKFLOW}")
+    return f"^(?i:{workflow})@refs/heads/(?:main|gh-readonly-queue/main/pr-[0-9]+-[0-9a-f]+)$"
+
+
 def check_attestation(archive: Path, repository: str):
     gh = shutil.which("gh")
     signed_in = gh is not None and subprocess.run([gh, "auth", "status"], capture_output=True).returncode == 0
@@ -130,10 +144,10 @@ def check_attestation(archive: Path, repository: str):
             raise SystemExit(f"Cannot check the attestation of {archive.name}: an authenticated GitHub CLI is needed")
         raise Unattested(f"No authenticated GitHub CLI to check the attestation of {archive.name}")
     result = subprocess.run([gh, "attestation", "verify", str(archive), "--repo", repository,
-                             "--signer-workflow", f"{repository}/{SIGNER_WORKFLOW}", "--format", "json"],
+                             "--cert-identity-regex", signer_identity(repository), "--format", "json"],
                             capture_output=True, text=True)
     if result.returncode:
-        raise SystemExit(f"{archive.name} has no attestation from {repository}'s Content filter workflow:\n"
+        raise SystemExit(f"{archive.name} has no attestation from {repository}'s Content filter workflow on main:\n"
                          f"{(result.stderr or result.stdout).strip()}")
     # The name binds the attestation to this key and family, not just to some build of the workflow.
     subjects = {subject.get("name") for found in json.loads(result.stdout or "[]")
@@ -229,6 +243,9 @@ def main():
 
     from_source = args.from_source
     if not from_source and content_filter.read_lock() != content_filter.artifact_key():
+        if attestation_required():
+            raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK}, and a release "
+                             "links only the attested filter its lock names: run `mise run filter lock`")
         if content_filter.cargo() is None:
             raise SystemExit(f"The content filter's sources differ from {content_filter.LOCK} and no Rust "
                              "toolchain is installed: install rustup, or run `mise run filter lock` if the "
@@ -247,6 +264,9 @@ def resolve(runtime: str, cache: Path, repository: str, from_source: bool) -> Pa
     try:
         return located(runtime, cache, repository, from_source)
     except (Unpublished, Unattested) as error:
+        if attestation_required():
+            raise SystemExit(f"{error}\nA release links only the attested filter its lock names; "
+                             "publish it as CrestCore/native/ContentFilter/README.md describes")
         if from_source or content_filter.cargo() is None:
             raise SystemExit(f"{error}\nSign in with `gh auth login`, or install rustup (`mise install`) to "
                              "compile the content filter from source")
