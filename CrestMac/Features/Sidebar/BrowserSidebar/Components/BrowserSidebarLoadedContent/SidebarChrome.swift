@@ -73,13 +73,16 @@ struct SidebarChrome: View {
     }
 
     /// The navigation strip beside the window's buttons, and the address field
-    /// under it while no list takes its place.
+    /// under it while no list takes its place. The buttons stand at the
+    /// strip's leading end on either side of the window, since they cross
+    /// over with a sidebar on the right.
     @ViewBuilder
     private func navigationAndAddress(_ space: SpaceModel) -> some View {
         BrowserSidebarNavigationControls(
             port: BrowserSidebarNavigationPort(
                 pages: pages, browser: context.browser, showHistory: context.chromeActions.presentHistory),
             capabilities: context.capabilities,
+            besideWindowControls: true,
             accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
             leadingAccessory: { sidebarToggle }
         )
