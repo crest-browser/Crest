@@ -108,8 +108,8 @@ class EngineBrowsers final {
   void CloseProfile(Profile* profile);
   void CloseAll();
   // The person closed the Crest window opened for a normal window an
-  // extension asked for: that window closes too, as closing it in Chromium
-  // would.
+  // extension asked for: the extension's tabs it showed last close too, and
+  // the extension's window with its last tab, as closing it in Chromium would.
   void CloseExtensionWindow(const std::string& window);
 
   // What the platform's BrowserWindow reports: `browser` was created, shown

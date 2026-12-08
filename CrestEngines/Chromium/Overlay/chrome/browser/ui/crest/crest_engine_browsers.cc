@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/platform_util.h"
@@ -125,6 +127,9 @@ struct EngineBrowsers::KeptBrowser final : TabStripModelObserver {
   // When one of its pages was last shown or focused, in the order of every
   // Browser's: the latest of a window's Browsers holds the page in use there.
   uint64_t activated = 0;
+  // For a Browser that keeps its tabs, the window each tab showed in last; a
+  // tab no other window has shown is still in the window the Browser opened.
+  std::vector<std::pair<base::WeakPtr<content::WebContents>, std::string>> tab_windows;
 };
 
 EngineBrowsers::EngineBrowsers(EngineBinding& binding) : binding_(binding) {}
@@ -164,6 +169,9 @@ bool EngineBrowsers::MoveToWindow(content::WebContents* contents,
       return false;
     }
     extension_window->window = window;
+    std::erase_if(extension_window->tab_windows,
+                  [&](const auto& shown) { return !shown.first || shown.first.get() == contents; });
+    extension_window->tab_windows.emplace_back(contents->GetWeakPtr(), window);
     extension_window->strip->ActivateTabAt(extension_window->strip->GetIndexOfWebContents(contents));
     return true;
   }
@@ -301,10 +309,39 @@ void EngineBrowsers::CloseWindow(const std::string& window) {
   Close([&](const KeptBrowser& kept) { return kept.window == window; });
 }
 
-// Only the extension's window closes, and only while its tab shows there: the
-// person's pages that window showed are the Space's, and stay.
+// The extension's tabs that window showed last close with it, and its Browser
+// goes with its last tab. The person's pages that window showed are the
+// Space's, as is a tab of the extension's another window shows now: they stay.
 void EngineBrowsers::CloseExtensionWindow(const std::string& window) {
-  Close([&](const KeptBrowser& kept) { return kept.engine && kept.engine->own == window && kept.window == window; });
+  auto found = std::find_if(kept_.begin(), kept_.end(),
+                            [&](const auto& kept) { return kept->engine && kept->engine->own == window; });
+  if (found == kept_.end() || !(*found)->strip) {
+    return;
+  }
+  KeptBrowser& kept = **found;
+  Browser* browser = kept.browser;
+  auto shown_in = [&](content::WebContents* contents) {
+    auto shown = std::find_if(kept.tab_windows.begin(), kept.tab_windows.end(),
+                              [&](const auto& entry) { return entry.first.get() == contents; });
+    return shown == kept.tab_windows.end() ? window : shown->second;
+  };
+  for (int index = kept.strip->count() - 1; index >= 0; --index) {
+    if (shown_in(kept.strip->GetWebContentsAt(index)) == window) {
+      kept.strip->DetachAndDeleteWebContentsAt(index);
+    }
+  }
+  KeptBrowser* staying = Find(browser);
+  if (!staying || !staying->strip) {
+    return;
+  }
+  if (staying->strip->empty()) {
+    BrowserManagerService::SynchronouslyDestroyBrowser(browser);
+    return;
+  }
+  // Its popup follows the tab it still shows.
+  if (content::WebContents* active = staying->strip->GetActiveWebContents()) {
+    staying->window = shown_in(active);
+  }
 }
 
 void EngineBrowsers::CloseProfile(Profile* profile) {
