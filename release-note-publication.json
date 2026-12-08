@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "meet-pip-stays-open-after-peek",
-    "development": "sidebar-controls-on-window-buttons-line",
+    "development": "floating-sidebar-one-card",
     "nightly": "locked-space-link-notice"
   }
 }
