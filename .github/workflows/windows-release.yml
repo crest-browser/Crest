@@ -37,7 +37,6 @@ jobs:
     env:
       PYTHONUTF8: "1"
       CREST_CONTENT_FILTER_ATTESTATION: require
-      GH_TOKEN: ${{ github.token }}
       RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
       RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
       RELEASE_TAG: ${{ inputs.release_tag }}
@@ -74,6 +73,7 @@ jobs:
         id: release
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           PREVIOUS_COMMIT: ${{ inputs.previous_commit }}
         run: |
           set -euo pipefail
@@ -128,6 +128,8 @@ jobs:
       - name: Publish the Windows prerelease
         if: steps.release.outputs.draft == 'true'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tagged="$(git ls-remote origin "refs/tags/$RELEASE_TAG" | cut -f1)"
@@ -138,6 +140,7 @@ jobs:
         if: steps.feed.outputs.publish == 'true'
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_CHANNEL: development
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
         run: |
