@@ -83,6 +83,7 @@ struct SidebarChrome: View {
             accessories: BrowserSidebarNavigationStripAccessories(leading: true, trailing: false),
             leadingAccessory: { sidebarToggle }
         )
+        .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background {
             // Only the empty navigation-strip background acts as the
             // title bar. Controls and tab gestures keep their input.
@@ -174,7 +175,17 @@ struct SidebarChrome: View {
         .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
         .padding(.trailing, metrics.trailingInset)
         .frame(height: BrowserChromeLayout.sidebarTitlebarHeight)
+        .modifier(BrowserWindowControlsCenterLine(bandCenterY: stripCenterY))
         .background { BrowserWindowTitleBarSurface() }
+    }
+
+    /// How far below the top of the window the strip centres its controls:
+    /// it lies along the top of the docked sidebar, which starts at the
+    /// window's top, or of a floating card, which hangs below it. The strip
+    /// under a bar on top holds the toggle only while docked.
+    private var stripCenterY: CGFloat {
+        let top = isDocked ? 0 : BrowserSidebarPresentation.floatingCardInset
+        return top + BrowserChromeLayout.sidebarTitlebarHeight / 2
     }
 
     /// Hides the sidebar, or docks one floating over the page.
