@@ -158,7 +158,6 @@ jobs:
     environment: app-store
     env:
       CREST_CONTENT_FILTER_ATTESTATION: require
-      GH_TOKEN: ${{ github.token }}
       RELEASE_BUILD_NUMBER: ${{ needs.identity.outputs.build_number }}
       RELEASE_MARKETING_VERSION: ${{ needs.identity.outputs.marketing_version }}
     steps:
@@ -194,6 +193,15 @@ jobs:
           echo "Building with Xcode $version ($build) at $developer_directory" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/prepare-apple-build
+
+      # The archive's core links the content filter only once its attestation
+      # checks, which needs a token; fetching it here keeps the token out of
+      # the step that holds the signing secrets.
+      - name: Fetch the attested content filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run --skip-tools filter:fetch --runtime ios-arm64 >/dev/null
 
       - name: Archive and export for App Store Connect
         shell: zsh {0}

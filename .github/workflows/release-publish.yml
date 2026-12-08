@@ -343,7 +343,6 @@ jobs:
       products_digest: ${{ steps.build.outputs.products_digest }}
     env:
       CREST_CONTENT_FILTER_ATTESTATION: require
-      GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
       RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
       RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
@@ -362,6 +361,9 @@ jobs:
         id: build
         if: needs.preflight.outputs.mac_build == 'true'
         shell: zsh {0}
+        env:
+          # The content filter's download checks its attestation.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
@@ -431,7 +433,6 @@ jobs:
     timeout-minutes: 120
     environment: production
     env:
-      GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
       RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}
       RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
@@ -446,6 +447,7 @@ jobs:
         id: installer
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_TAG: ${{ needs.preflight.outputs.release_tag }}
         run: |
@@ -502,6 +504,7 @@ jobs:
         if: steps.installer.outputs.publish == 'true' && steps.installer.outputs.recovered != 'true'
         shell: zsh {0}
         env:
+          GH_TOKEN: ${{ github.token }}
           PRODUCTS_DIGEST: ${{ needs.build.outputs.products_digest }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -705,6 +708,7 @@ jobs:
         if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
+          GH_TOKEN: ${{ github.token }}
           RECOVERED: ${{ steps.installer.outputs.recovered }}
           PREVIOUS_COMMIT: ${{ needs.preflight.outputs.previous_commit }}
           RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
@@ -749,6 +753,7 @@ jobs:
         if: steps.installer.outputs.publish == 'true'
         shell: zsh {0}
         env:
+          GH_TOKEN: ${{ github.token }}
           RELEASE_ASSET_BASE: ${{ needs.preflight.outputs.asset_base }}
           RELEASE_BUILD_NUMBER: ${{ steps.installer.outputs.build_number }}
           RELEASE_CHANNEL: ${{ needs.preflight.outputs.channel }}

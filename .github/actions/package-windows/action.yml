@@ -63,6 +63,9 @@ runs:
     - name: Publish the Native AOT core
       shell: pwsh
       working-directory: CrestCore
+      env:
+        # The content filter's download checks its attestation.
+        GH_TOKEN: ${{ github.token }}
       run: |
         $env:Path += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
         dotnet publish src/CrestCore.Native -c Release -r win-x64 -p:CrestPython=python -o "$env:RUNNER_TEMP/crest-windows/core"
