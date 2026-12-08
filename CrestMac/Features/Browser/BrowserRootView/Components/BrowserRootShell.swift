@@ -137,9 +137,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
         }
         .ignoresSafeArea(.container, edges: .top)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        .onChange(of: revealsSidebarOverFullscreenPage, initial: true) { _, reveals in
-            model.fullscreenSidebarRevealChanged(reveals)
-        }
+        .modifier(BrowserRootFullscreenSidebarObserver(model: model, revealsInFullscreen: revealsSidebarInFullscreen))
         .onChange(of: model.chrome.spaceShortcutSidebarRequest) {
             model.revealSidebarForSpaceShortcut(reduceMotion: reduceMotion)
         }
@@ -200,10 +198,6 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 reduceMotion: reduceMotion
             )
         }
-    }
-
-    private var revealsSidebarOverFullscreenPage: Bool {
-        revealsSidebarInFullscreen && model.pages.activePage?.isContentFullscreen == true
     }
 
     private var sidebarSurface: some View {
@@ -342,16 +336,20 @@ private struct BrowserSidebarPointerNavigationHost: View {
 /// Reads `showsPageCardBars` in a leaf view so swapping address bar placement
 /// never invalidates `BrowserRootShell.body`. The Space manager's bar holds
 /// the window's buttons at its leading end while it stands over the window.
+/// Over a sidebar on the right they keep their place on it, a floating card
+/// included.
 private struct BrowserNativeWindowControlsHost: View {
     let model: BrowserRootModel
     let sidebarOnRight: Bool
 
     var body: some View {
         let managesSpaces = model.spaceManager.isPresented
+        let presentation = model.sidebarPresentation
         BrowserNativeWindowControlsBridge(
-            isVisible: model.sidebarPresentation.showsWindowControls || model.showsPageCardBars || managesSpaces,
+            isVisible: presentation.showsWindowControls || model.showsPageCardBars || managesSpaces,
             sidebarOnRight: sidebarOnRight && !model.showsPageCardBars && !managesSpaces,
-            sidebarWidth: model.sidebarWidth
+            sidebarWidth: model.sidebarWidth,
+            sidebarInset: presentation.reservesSidebarWidth ? 0 : BrowserSidebarPresentation.floatingCardInset
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)
@@ -381,6 +379,23 @@ private struct BrowserRootNoticeOverlayHost: View {
             insets.top += BrowserPageBarMetrics.topSectionHeight
         }
         return insets
+    }
+}
+
+/// Observes `activePage?.isContentFullscreen` in a leaf modifier so switching
+/// pages or toggling fullscreen never invalidates `BrowserRootShell.body`.
+private struct BrowserRootFullscreenSidebarObserver: ViewModifier {
+    let model: BrowserRootModel
+    let revealsInFullscreen: Bool
+
+    private var revealsOverFullscreenPage: Bool {
+        revealsInFullscreen && model.pages.activePage?.isContentFullscreen == true
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: revealsOverFullscreenPage, initial: true) { _, reveals in
+            model.fullscreenSidebarRevealChanged(reveals)
+        }
     }
 }
 

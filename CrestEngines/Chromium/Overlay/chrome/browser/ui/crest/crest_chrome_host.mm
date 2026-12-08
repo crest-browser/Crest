@@ -697,6 +697,10 @@ ExtensionPopup* PopupShownIn(NSWindow* window) {
 // Browsers themselves.
 class MacShell final : public crest::EngineBinding::Shell {
  public:
+  bool CanHostBrowser(const std::string& profile) override {
+    return ReserveWindow(profile, /*own_window=*/false).has_value();
+  }
+
   std::optional<crest::EngineBinding::WindowPlacement> ReserveWindow(const std::string& profile,
                                                                       bool own_window) override {
     NSUUID* identifier = UUIDFor(profile);
@@ -706,10 +710,15 @@ class MacShell final : public crest::EngineBinding::Shell {
     return crest::EngineBinding::WindowPlacement{.window = KeyFor(placement.window), .space = KeyFor(placement.space)};
   }
 
-  void PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
+  bool PresentWindow(const crest::EngineBinding::WindowPlacement& placement, bool focused) override {
     NSUUID* window = UUIDFor(placement.window);
     NSUUID* space = UUIDFor(placement.space);
     if (window && space) [UI() presentEngineWindow:window space:space focused:focused ? YES : NO];
+    return true;
+  }
+
+  void CloseWindow(const std::string& window) override {
+    if (NSUUID* identifier = UUIDFor(window)) [UI() closeEngineWindow:identifier];
   }
 
   void ReleasePage(const std::string& page) override { State().views.erase(page); }
@@ -967,6 +976,11 @@ using CrestChromiumUIStart = void (*)(id<CrestMacShell> shell, const crest_engin
     binding.Browsers().CloseWindow(id);
   }
   for (NSUUID* identifier in profileIDs) binding.ReleaseProfile(KeyFor(identifier));
+}
+- (void)extensionWindowClosed:(NSUUID*)windowID {
+  CHECK(NSThread.isMainThread);
+  if (State().disposing) return;
+  crest::EngineBinding::Get().Browsers().CloseExtensionWindow(KeyFor(windowID));
 }
 - (void)disposePages {
   CHECK(NSThread.isMainThread);
