@@ -310,21 +310,30 @@ def promote(repository, dry_run=False):
     if not merged_into_main(repository, commit):
         print(f"{commit[:12]} is not on main, so its candidate {candidate} stays a draft.")
         return
-    provenance = verified_candidate(repository, candidate, key)
-    print(f"Verified {candidate}: Chromium {provenance.get('chromium')}, built from {provenance.get('sourceCommit')}.")
-    if dry_run:
+    try:
+        provenance = verified_candidate(repository, candidate, key)
+        print(f"Verified {candidate}: Chromium {provenance.get('chromium')}, built from {provenance.get('sourceCommit')}.")
+        if dry_run:
+            return
+        # ADR 0002: a draft under the engine's tag blocks the rename; never read.
+        # Looked up again, since another promotion may have published it by now.
+        if (stale := release_details(repository, tag)) and stale["isDraft"]:
+            run("gh", "release", "delete", tag, "--repo", repository, "--yes")
+        lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
+        notes = (f"Chromium {lock['chromium']['version']} with Crest's native host, for release packaging.\n\n"
+                 f"Engine key `{key}`, computed by `.config/mise/lib/chromium_engine.py` over the "
+                 f"engine inputs of commit `{provenance.get('sourceCommit')}`, built as the candidate of a scheduled "
+                 f"update and published when commit `{commit}` merged it.\n"
+                 "This is not an installable browser; releases package it with Crest's UI and sign it.")
+        run("gh", "release", "edit", candidate, "--repo", repository, "--tag", tag, "--target", commit,
+            "--title", f"Crest Chromium engine {key[:16]}", "--notes", notes, "--draft=false", "--latest=false")
+    except subprocess.CalledProcessError:
+        # ADR 0003: another promotion renamed the candidate while this one read it
+        found = release_details(repository, tag)
+        if not found or found["isDraft"] or key not in found["body"]:
+            raise
+        print(f"{tag} was published by another promotion meanwhile.")
         return
-    if published:
-        # ADR 0002: a draft under the engine's tag blocks the rename; never read
-        run("gh", "release", "delete", tag, "--repo", repository, "--yes")
-    lock = read_json(repo / "CrestEngines/Chromium/source.lock.json")
-    notes = (f"Chromium {lock['chromium']['version']} with Crest's native host, for release packaging.\n\n"
-             f"Engine key `{key}`, computed by `.config/mise/lib/chromium_engine.py` over the "
-             f"engine inputs of commit `{provenance.get('sourceCommit')}`, built as the candidate of a scheduled "
-             f"update and published when commit `{commit}` merged it.\n"
-             "This is not an installable browser; releases package it with Crest's UI and sign it.")
-    run("gh", "release", "edit", candidate, "--repo", repository, "--tag", tag, "--target", commit,
-        "--title", f"Crest Chromium engine {key[:16]}", "--notes", notes, "--draft=false", "--latest=false")
     print(f"Published {candidate} as {tag}.")
 
 

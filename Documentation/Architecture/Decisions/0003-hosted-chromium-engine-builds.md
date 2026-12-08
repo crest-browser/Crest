@@ -36,6 +36,10 @@ Engine builds never cancel a run in progress: a newer run waits rather than kill
 
 The hosted workflow publishes nothing unless asked to leave a draft candidate, which is the only reason its `merge` job holds `contents: write`. Only a commit on main publishes a candidate as the engine; a branch's candidate stays a draft. Ensure Chromium engine promotes a merged candidate both on the push to main and again before a release looks for its engine, whichever runs first. Code: `.github/workflows/chromium-engine-hosted.yml` (`merge`), `.github/workflows/chromium-engine.yml` (`promote`), `.config/mise/tasks/publish/engine.py` (`promote`).
 
+### Promotions take turns
+
+A push's promotion and a release's can start together for the same engine, so the `promote` job runs in the `crest-chromium-engine-promote` concurrency group with `queue: max`: one promotion at a time, and none cancelled. A promotion that still overlaps another, as a manual run can, and finds its candidate renamed while it read it succeeds when the engine is now published under its full key, and fails otherwise, so a release never stops for losing that race. Code: `.github/workflows/chromium-engine.yml` (`promote` job `concurrency`), `.config/mise/tasks/publish/engine.py` (`promote`), `.config/mise/tests/test_chromium_fork.py` (`test_a_promotion_that_loses_the_race_keeps_the_published_engine`).
+
 ### The release waits only on its own engine jobs
 
 In Ensure Chromium engine, `inspect` runs only for a release's call, which always names its commit, and is skipped on a push. `ready` runs under `always()` with explicit checks that `inspect` succeeded and `build` succeeded or was skipped, so it is skipped with `inspect` on a push and a call's outcome depends only on its own jobs' results. Code: `.github/workflows/chromium-engine.yml` (`inspect`, `ready`).
@@ -59,4 +63,5 @@ A profile-folder launch passes only the switch that reports the folder and `--us
 - Packing must keep nanosecond timestamps and stopping must go through the build wrapper, or every resumed job recompiles from scratch.
 - New workspace folders that later jobs do not need belong in `UNPACKED`; new hosted steps must not hold an archive and its unpacked tree on disk at once.
 - Write access to releases stays limited to the jobs that publish, and only a commit on main turns a candidate into the engine a release uses.
+- Keep every promotion in the one `crest-chromium-engine-promote` group with `queue: max`, so a push's promotion never cancels a release's.
 - Smoke checks must use mock credentials, isolated homes and temporary app copies, and must wait for every helper before deleting anything they wrote.

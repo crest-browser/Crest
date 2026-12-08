@@ -74,7 +74,7 @@ The update reads the toolchains a DEPS file pins through `engine:prepare`'s own 
 
 ### Promotion clears a stale draft under the engine's tag
 
-Promoting a candidate renames it to the engine's tag; a draft already under that tag would block the rename and is never read, since only a published engine is, so it is deleted first. Code: `.config/mise/tasks/publish/engine.py` (`promote`).
+Promoting a candidate renames it to the engine's tag; a draft already under that tag would block the rename and is never read, since only a published engine is, so it is deleted first. The tag is looked up again just before, because another promotion may have published the engine there while this one verified its candidate, and a published engine is never deleted. Code: `.config/mise/tasks/publish/engine.py` (`promote`).
 
 ### The launch sentinel ties the entry point to its check
 

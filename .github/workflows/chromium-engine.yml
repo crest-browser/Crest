@@ -26,6 +26,10 @@ jobs:
     name: Publish a merged engine candidate
     runs-on: blacksmith-4vcpu-ubuntu-2604
     timeout-minutes: 30
+    # ADR 0003: a push's and a release's promotions take turns; none is cancelled
+    concurrency:
+      group: crest-chromium-engine-promote
+      queue: max
     permissions:
       contents: write
     steps:

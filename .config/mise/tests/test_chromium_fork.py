@@ -1,6 +1,8 @@
 """Protect upstream selection, persistent build ownership, and publication gates."""
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -23,6 +25,9 @@ from chromium_engine import asset_name, host_patch, release_ready
 spec = importlib.util.spec_from_file_location("publish_chromium_update", TASKS / "publish/engine-update.py")
 publication = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publication)
+spec = importlib.util.spec_from_file_location("publish_chromium_engine", TASKS / "publish/engine.py")
+engine_publication = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(engine_publication)
 spec = importlib.util.spec_from_file_location("resolve_chromium_upstream", TASKS / "engine/resolve-upstream.py")
 resolution = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resolution)
@@ -475,6 +480,51 @@ class PublicationTests(unittest.TestCase):
                            release | {"assets": [item | {"size": 0} for item in release["assets"]]}):
             with self.subTest(release=incomplete), self.assertRaises(ValueError):
                 release_ready(incomplete, key)
+
+    def promote_alongside(self, other):
+        """Promote main's candidate over a stale draft engine while `other` changes the releases as it verifies."""
+        key = "a" * 64
+        tag, candidate = chromium_engine.release_tag(key), engine_publication.candidate_tag(key)
+        body = f"Engine key `{key}`"
+        releases = {tag: {"isDraft": True, "body": "", "assets": []},
+                    candidate: {"isDraft": True, "body": body, "assets": []}}
+        deleted = []
+
+        def run(*command, **kwargs):
+            if command[0] == "git":
+                return subprocess.CompletedProcess(command, 0, stdout="c" * 40 + "\n")
+            if command[3] not in releases:
+                raise subprocess.CalledProcessError(1, command)
+            if command[2] == "delete":
+                deleted.append(releases.pop(command[3]))
+            else:
+                releases[tag] = releases.pop(command[3]) | {"isDraft": False, "body": body}
+            return subprocess.CompletedProcess(command, 0, stdout="")
+
+        def verified_candidate(repository, name, engine_key):
+            other(releases, tag, candidate, body)
+            return {"engineKey": key}
+
+        with mock.patch.object(engine_publication.chromium_engine, "engine_key", return_value=key), \
+                mock.patch.object(engine_publication, "release_details", side_effect=lambda _, name: releases.get(name)), \
+                mock.patch.object(engine_publication, "merged_into_main", return_value=True), \
+                mock.patch.object(engine_publication, "verified_candidate", side_effect=verified_candidate), \
+                mock.patch.object(engine_publication, "run", side_effect=run), \
+                contextlib.redirect_stdout(io.StringIO()):
+            engine_publication.promote("crest-browser/Crest")
+        return releases.get(tag), deleted
+
+    def test_a_promotion_that_loses_the_race_keeps_the_published_engine(self):
+        def publish(releases, tag, candidate, body):
+            releases[tag] = releases.pop(candidate) | {"isDraft": False, "body": body}
+
+        engine, deleted = self.promote_alongside(publish)
+        self.assertFalse(engine["isDraft"])
+        self.assertEqual(deleted, [])
+
+    def test_a_failed_rename_fails_while_the_engine_is_unpublished(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.promote_alongside(lambda releases, tag, candidate, body: releases.pop(candidate))
 
 
 class StableEngineKeyTests(unittest.TestCase):
